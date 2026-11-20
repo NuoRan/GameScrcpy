@@ -346,7 +346,7 @@ TEST_CASE("R10: editing a timeline changes its settings and removes the wires of
     for (const Wire& keptWire : edited.wires) {
         CHECK_FALSE(keptWire.from.pin.starts_with("track."));
     }
-    CHECK(edited.wires.front().from.pin == "play");
+    CHECK(edited.wires.front().to.pin == "play");
     CHECK(edited.nodes[1].data["tracks"].size() == 1);
     CHECK(edited.nodes[1].data["tracks"][0]["id"] == "k2");
 

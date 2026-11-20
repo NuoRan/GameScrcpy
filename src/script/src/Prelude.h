@@ -4859,7 +4859,7 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
         if (found !== undefined) {
             return found;
         }
-        const value = make();
+        const value = make(f, e);
         e.set(id, value);
         return value;
     };

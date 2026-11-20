@@ -79,7 +79,7 @@ void emitTimelineStart(Build& b, const Graph& graph, const Node& node, bool fiel
         put(b, "}");
     }
     --b.depth;
-    put(b, field ? "};" : "});");
+    put(b, "});");
 }
 
 }
