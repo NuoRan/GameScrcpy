@@ -61,7 +61,8 @@ using CaptureHiddenOf = std::function<bool(const QString& serial)>;
 [[nodiscard]] bool looksLikeCaptureCard(QStringView name);
 [[nodiscard]] bool listedAsCaptureCard(settings::CaptureKind kind, QStringView name);
 [[nodiscard]] std::vector<CaptureCard> captureCardsOf(const std::vector<capture::CaptureDeviceInfo>& devices);
-[[nodiscard]] QVariantList hiddenCaptureCardsOf(const settings::Devices& devices);
+[[nodiscard]] QVariantList hiddenCaptureCardsOf(
+    const std::map<std::string, settings::DeviceSettings, std::less<>>& devices);
 [[nodiscard]] CapturePlan planCaptureCards(const std::vector<capture::CaptureDeviceInfo>& devices,
                                            const std::vector<QString>& shown, const CaptureKindOf& kindOf,
                                            const CaptureHiddenOf& hiddenOf = {});

@@ -51,8 +51,8 @@ TEST_CASE("R10: a corner follows the axis that moved further")
                                   1.0)) == QRect(100, 0, 500, 500));
     CHECK(shapedWindowRect(framed({0, 100, 420, 520}, {0, 0, 400, 400}, ShapeEdge::BottomRight,
                                   1.0)) == QRect(0, 100, 520, 520));
-    CHECK(shapedWindowRect(framed({-50, -50, 550, 550}, {100, 100, 400, 400}, ShapeEdge::TopLeft,
-                                  1.0)) == QRect(-50, -50, 550, 550));
+    CHECK(shapedWindowRect(framed({40, 60, 460, 440}, {100, 100, 400, 400}, ShapeEdge::TopLeft,
+                                  1.0)) == QRect(40, 40, 460, 460));
     CHECK(shapedWindowRect(framed({100, 20, 360, 780}, {100, 100, 360, 640},
                                   ShapeEdge::TopRight)) == QRect(100, 20, 439, 780));
 }
@@ -63,9 +63,9 @@ TEST_CASE("R10: the chrome band is taken out of the client rectangle")
     shape.chrome = QMargins(0, 40, 0, 0);
     CHECK(shapedWindowRect(shape) == QRect(0, 0, 460, 858));
 
-    WindowShape top = framed({0, -40, 500, 700}, {0, 0, 500, 600}, ShapeEdge::Top, 1.0);
+    WindowShape top = framed({0, 60, 500, 700}, {0, 100, 500, 600}, ShapeEdge::Top, 1.0);
     top.chrome = QMargins(0, 40, 0, 0);
-    CHECK(shapedWindowRect(top) == QRect(0, -40, 660, 700));
+    CHECK(shapedWindowRect(top) == QRect(0, 60, 660, 700));
 }
 
 TEST_CASE("R10: growing stops at the work area and the leading axis is clamped")
@@ -76,6 +76,12 @@ TEST_CASE("R10: growing stops at the work area and the leading axis is clamped")
           QRect(0, 100, 360, 640));
     CHECK(shapedWindowRect(framed({100, 100, 360, 2000}, {100, 100, 360, 640},
                                   ShapeEdge::Bottom)) == QRect(100, 100, 551, 980));
+    CHECK(shapedWindowRect(framed({-50, -50, 550, 550}, {100, 100, 400, 400}, ShapeEdge::TopLeft,
+                                  1.0)) == QRect(0, 0, 500, 500));
+
+    WindowShape top = framed({0, -40, 500, 700}, {0, 0, 500, 600}, ShapeEdge::Top, 1.0);
+    top.chrome = QMargins(0, 40, 0, 0);
+    CHECK(shapedWindowRect(top) == QRect(0, 0, 620, 660));
 }
 
 TEST_CASE("R10: the window keeps a least view")

@@ -504,12 +504,12 @@ TEST_CASE("R10: the settings list of hidden devices holds the hidden capture car
     devices.byId["box:alice.box/boxes/desk"].capture.hiddenFromDevices = true;
     devices.byId["box:alice.box/boxes/desk"].capture.hiddenName = "Desk box";
 
-    const QVariantList hidden = hiddenCaptureCardsOf(devices);
+    const QVariantList hidden = hiddenCaptureCardsOf(devices.byId);
     REQUIRE(hidden.size() == 3);
     CHECK(hidden[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Alpha Card"));
     CHECK(hidden[0].toMap().value(QStringLiteral("serial")).toString() == QStringLiteral("capture-3c4d"));
     CHECK(hidden[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Beta Grabber"));
     CHECK(hidden[2].toMap().value(QStringLiteral("serial")).toString() == QStringLiteral("capture-5e6f"));
     CHECK(hidden[2].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("capture-5e6f"));
-    CHECK(hiddenCaptureCardsOf(settings::Devices{}).isEmpty());
+    CHECK(hiddenCaptureCardsOf(settings::Devices{}.byId).isEmpty());
 }

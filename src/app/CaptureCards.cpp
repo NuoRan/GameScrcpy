@@ -92,10 +92,10 @@ std::vector<CaptureCard> captureCardsOf(const std::vector<capture::CaptureDevice
     return cards;
 }
 
-QVariantList hiddenCaptureCardsOf(const settings::Devices& devices)
+QVariantList hiddenCaptureCardsOf(const std::map<std::string, settings::DeviceSettings, std::less<>>& devices)
 {
     std::vector<std::pair<QString, QString>> rows;
-    for (const auto& [id, device] : devices.byId) {
+    for (const auto& [id, device] : devices) {
         if (!device.capture.hiddenFromDevices) {
             continue;
         }

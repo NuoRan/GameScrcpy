@@ -431,7 +431,8 @@ TEST_CASE("R10: an Esc shortcut runs in a mirror window and gives way to typing,
     fixture.press(Qt::Key_Escape);
     fixture.key(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
     CHECK(fixture.host.calls.size() == 1);
-    CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_Escape))});
+    CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_Escape)),
+                                       QStringLiteral("release %1").arg(static_cast<int>(Qt::Key_Escape))});
 
     typing = false;
     editing = true;
@@ -442,7 +443,7 @@ TEST_CASE("R10: an Esc shortcut runs in a mirror window and gives way to typing,
     fixture.mirror.reset();
     fixture.press(Qt::Key_Escape);
     CHECK(fixture.host.calls.size() == 1);
-    CHECK(fixture.log().size() == 3);
+    CHECK(fixture.log().size() == 4);
 }
 
 TEST_CASE("R10: KeyCapture records Esc when it is told to and cancels with it otherwise")
