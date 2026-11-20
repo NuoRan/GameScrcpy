@@ -20,6 +20,10 @@
 class QJSEngine;
 class QQmlEngine;
 
+namespace gs::bp {
+struct Context;
+}
+
 namespace gs::app {
 
 [[nodiscard]] std::vector<DeclaredSpec> componentPropsIn(const QString& code);
@@ -85,6 +89,7 @@ public:
     Q_INVOKABLE bool remove(const QString& ref);
     Q_INVOKABLE void reveal(const QString& ref) const;
     Q_INVOKABLE void reload();
+    void refineComponentContext(gs::bp::Context& context) const;
     QString install(const std::filesystem::path& source);
     void setExtensionComponents(std::vector<ExtensionComponent> components);
     Q_INVOKABLE bool exportPackage(const QString& ref, const QString& fileOrUrl) const;

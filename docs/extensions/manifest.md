@@ -211,7 +211,7 @@ GameScrcpy 载入扩展时对照上表检查 `requires`：不满足的扩展不�
 
 ### `components` 与 `tasks`（扩展点 `component` / `task`，各最多 256 个）
 
-- `components`：`{ "name": "burst", "folder": "components/burst" }`，文件夹里是 `component.ts`（一个继承 `Component` 的类，见 [examples/components](../../examples/components)）。
+- `components`：`{ "name": "burst", "folder": "components/burst" }`，文件夹里是 `component.ts`（一个继承 `Component` 的类）或 `component.gsbp`（蓝图组件），见 [examples/components](../../examples/components)。
 - `tasks`：`{ "name": "daily-check-in", "folder": "tasks/daily" }`，文件夹里是 `task.json`（`gamescrcpy.task` 格式：名字、时间表）、任务的入口 `task.gsbp`（蓝图）或 `task.ts`（继承 `Task` 的类）与它用到的图片，见 [examples/tasks](../../examples/tasks)。
 
 组件与任务里的逻辑同样在低权限子进程里运行，按扩展的权限检查。

@@ -584,14 +584,21 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         named.insert("control");
         const std::string current = textMember(node.data, "control");
         Json control = field("control", say(context, "detail:control"), "choice", current);
-        if (!context.ownControl.empty()) {
+        if (!context.ownControl.empty() || asset.kind == AssetKind::Component) {
             control["choices"].push_back(choiceOf("", say(context, "detail:ownControl")));
         }
         for (const ControlInfo& info : context.controls) {
             control["choices"].push_back(choiceOf(info.id, info.name));
         }
         fields.push_back(std::move(control));
+        const ControlInfo own{.id = "",
+                              .name = say(context, "detail:ownControl"),
+                              .type = baseShapeOf(context),
+                              .key = {}};
         const ControlInfo* info = nullptr;
+        if (current.empty() && asset.kind == AssetKind::Component) {
+            info = &own;
+        }
         for (const ControlInfo& candidate : context.controls) {
             if (candidate.id == (current.empty() ? context.ownControl : current)) {
                 info = &candidate;

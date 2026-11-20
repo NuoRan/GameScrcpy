@@ -329,6 +329,9 @@ std::string controlPath(Build& b, const Graph& graph, const Node& node, std::str
         control = b.context.ownControl;
     }
     if (control.empty()) {
+        if (b.asset.kind == AssetKind::Component) {
+            return "__f.self." + std::string(member);
+        }
         errorAt(b, "bp.needControl", graph.id, node.id, "", "This block has no component yet");
         return std::string();
     }

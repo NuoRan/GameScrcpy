@@ -226,6 +226,7 @@ public:
         flows();
         api();
         controlMembers();
+        ownMembers();
         variables();
         functions();
         macros();
@@ -289,6 +290,7 @@ private:
     void flows();
     void api();
     void controlMembers();
+    void ownMembers();
     void variables();
     void functions();
     void macros();
@@ -464,6 +466,38 @@ void Builder::controlMembers()
                     fill(text(c, "node:set", "Set %1"), name + " · " + memberTitle),
                     control.id + " " + control.name + " " + member->name, "function");
             }
+        }
+    }
+}
+
+void Builder::ownMembers()
+{
+    if (a.kind != AssetKind::Component || c.api == nullptr) {
+        return;
+    }
+    const std::string shape = baseShapeOf(c);
+    const std::string name = a.component.name.empty() ? shape : a.component.name;
+    for (const ApiMember* member : c.api->members(shape)) {
+        if (skippedMember(member->name) || member->construct || hiddenBlock(shape, member->label)) {
+            continue;
+        }
+        const std::string memberTitle = text(c, member->label, member->name);
+        const std::string path = "@this:" + member->name;
+        if (isEventMember(*c.api, *member)) {
+            add("event.control:" + path, "events", made("event.control", {{"event", member->name}}),
+                name + " · " + memberTitle, "this " + member->name, "event");
+            continue;
+        }
+        if (!member->property) {
+            add("call.control:" + path, "components", made("call.control", {{"member", member->name}}),
+                name + " · " + memberTitle, "this " + member->name, "function");
+            continue;
+        }
+        add("get.control:" + path, "components", made("get.control", {{"member", member->name}}),
+            name + " · " + memberTitle, "this " + member->name, member->readonly ? "state" : "property");
+        if (!member->readonly) {
+            add("set.control:" + path, "components", made("set.control", {{"member", member->name}}),
+                fill(text(c, "node:set", "Set %1"), name + " · " + memberTitle), "this " + member->name, "function");
         }
     }
 }

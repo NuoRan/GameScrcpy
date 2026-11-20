@@ -682,6 +682,34 @@ std::vector<External> externalsOf(const Asset& asset, std::string_view file)
     return list;
 }
 
+void readComponentBase(Context& context, const std::filesystem::path& folder, std::string_view module)
+{
+    std::string text;
+    if (!readFile(folder / std::string(module), kMostLibraryBytes, text)) {
+        return;
+    }
+    const ReadResult read = readAsset(text);
+    if (!read.asset || read.asset->kind != AssetKind::Component) {
+        return;
+    }
+    const std::string& base = read.asset->component.base;
+    constexpr std::string_view kBuiltin = "builtin:";
+    constexpr std::string_view kComponent = "component:";
+    if (base.starts_with(kBuiltin)) {
+        const std::string shape = base.substr(kBuiltin.size());
+        if (shape == "none") {
+            return;
+        }
+        if (context.api == nullptr || context.api->interfaces.contains(shape)) {
+            context.baseShape = shape;
+        }
+        return;
+    }
+    if (base.starts_with(kComponent)) {
+        context.baseRef = base.substr(kComponent.size());
+    }
+}
+
 std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::string_view module,
                                      std::shared_ptr<const Api> api, const Labels* labels)
 {
@@ -696,6 +724,7 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     if (readFile(folder / std::string(kCodeLibrary), kMostLibraryBytes, code)) {
         context->external = codeLibraryFunctions(code);
     }
+    readComponentBase(*context, folder, module);
     const std::vector<LoadedBlueprint> blueprints = readBlueprints(folder, module);
     for (const LoadedBlueprint& blueprint : blueprints) {
         if (blueprint.asset.kind == AssetKind::Interface) {
@@ -710,6 +739,12 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     listInterfaces(*context, folder);
     listFiles(*context, folder);
     return context;
+}
+
+const std::string& baseShapeOf(const Context& context) noexcept
+{
+    static const std::string kComponent = "Component";
+    return context.baseShape.empty() ? kComponent : context.baseShape;
 }
 
 }

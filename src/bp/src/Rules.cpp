@@ -550,15 +550,16 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
     if (type == "event.control" || type == "call.control" || type == "get.control" || type == "set.control") {
         const std::string control = textField(data, "control");
         const std::string controlId = control.empty() ? context.ownControl : control;
-        if (controlId.empty()) {
+        const bool own = control.empty() && asset.kind == AssetKind::Component;
+        if (controlId.empty() && !own) {
             missing("bp.missingControl", say.text("diag:noControl"));
             return;
         }
-        if (!controlExists(context, controlId)) {
+        if (!own && !controlExists(context, controlId)) {
             missing("bp.missingControl", say.fill("diag:missingControl", controlId));
             return;
         }
-        const std::string shape = controlShape(context, controlId);
+        const std::string shape = own ? baseShapeOf(context) : controlShape(context, controlId);
         const std::string member = type == "event.control" ? textField(data, "event") : textField(data, "member");
         if (member.empty()) {
             missing("bp.missingExternal", say.text("diag:noChoice"));

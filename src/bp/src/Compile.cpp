@@ -417,18 +417,34 @@ void emitControlEvent(Build& b, const Graph& graph, const Node& node)
     if (control.empty()) {
         control = b.context.ownControl;
     }
-    if (control.empty()) {
+    const std::string event = textData(node, "event", "onPress");
+    const bool consume = !firstIsDefaultAction(graph, node);
+    std::string target;
+    bool own = false;
+    if (control.empty() && b.asset.kind == AssetKind::Component) {
+        target = "this." + event;
+        own = true;
+    } else if (control.empty()) {
         errorAt(b, "bp.needControl", graph.id, node.id, "",
                 "This block has no component yet");
         return;
+    } else {
+        target = "globalThis.controls[" + jsString(control) + "]." + event;
     }
-    const std::string event = textData(node, "event", "onPress");
-    const bool consume = !firstIsDefaultAction(graph, node);
-    put(b, "globalThis.controls[" + jsString(control) + "]." + event + "(");
+    const bool keyed = own && (event == "onPress" || event == "onRelease" || event == "whileHeld");
+    if (keyed) {
+        put(b, "if (this.key !== null) {");
+        ++b.depth;
+    }
+    put(b, target + "(");
     ++b.depth;
     emitHandler(b, graph, node, "__x",
                 ", { again: \"parallel\", consume: " + (consume ? "true" : "false") + " });");
     --b.depth;
+    if (keyed) {
+        --b.depth;
+        put(b, "}");
+    }
 }
 
 void emitRegistration(Build& b, const Graph& graph, const Node& node)
@@ -647,16 +663,38 @@ void emitStaticProps(Build& b)
         }
         if (kind == "position") {
             nlohmann::json value2 = variable.defaultValue;
-            if (!value2.is_object() || !value2.contains("x") || !value2.contains("y")) {
-                value2 = nlohmann::json{{"x", 0.5}, {"y", 0.5}};
+            if (value2.is_null()) {
+                value = "null";
+            } else {
+                if (!value2.is_object() || !value2.contains("x") || !value2.contains("y")) {
+                    value2 = nlohmann::json{{"x", 0.5}, {"y", 0.5}};
+                }
+                value = "[" + numberText(value2.value("x", 0.5)) + ", " + numberText(value2.value("y", 0.5)) + "]";
             }
-            value = "[" + numberText(value2.value("x", 0.5)) + ", " + numberText(value2.value("y", 0.5)) + "]";
+        } else if (variable.defaultValue.is_null() && (kind == "key" || kind == "component")) {
+            value = "null";
         } else {
             value = variable.defaultValue.is_null() ? detail::defaultOf(b, variable.type)
                                                     : detail::literalOf(b, variable.type, variable.defaultValue);
         }
+        std::string label = variable.name;
+        if (variable.extra.is_object()) {
+            const auto found = variable.extra.find("label");
+            if (found != variable.extra.end() && found->is_string() && !found->get<std::string>().empty()) {
+                label = found->get<std::string>();
+            }
+        }
         text += "\n" + std::string(static_cast<std::size_t>(b.depth + 1) * 4, ' ') + variable.name + ": { kind: "
-              + jsString(kind) + ", value: " + value + ", label: " + jsString(variable.name) + " },";
+              + jsString(kind) + ", value: " + value + ", label: " + jsString(label);
+        if (variable.extra.is_object()) {
+            for (const char* limit : {"min", "max"}) {
+                const auto found = variable.extra.find(limit);
+                if (found != variable.extra.end() && found->is_number()) {
+                    text += ", " + std::string(limit) + ": " + numberText(found->get<double>());
+                }
+            }
+        }
+        text += " },";
         any = true;
     }
     if (!any) {
@@ -766,6 +804,9 @@ void emitSetup(Build& b)
     }
     put(b, "setup() {");
     ++b.depth;
+    if (!b.context.baseRef.empty()) {
+        put(b, "super.setup();");
+    }
     if (autoplay) {
         emitTimelineAutoplay(b);
     }
@@ -825,9 +866,17 @@ void emitOverrides(Build& b)
     }
 }
 
+std::string componentBaseExpression(const Build& b)
+{
+    if (!b.context.baseRef.empty()) {
+        return "__bpBase";
+    }
+    return "globalThis." + componentBase(b.asset);
+}
+
 void emitComponentClass(Build& b)
 {
-    put(b, "export default class " + componentClassName(b.asset) + " extends globalThis." + componentBase(b.asset) + " {");
+    put(b, "export default class " + componentClassName(b.asset) + " extends " + componentBaseExpression(b) + " {");
     ++b.depth;
     emitStaticProps(b);
     emitInstanceFields(b);
@@ -951,6 +1000,9 @@ void emitTaskClass(Build& b)
 void emitModule(Build& b)
 {
     emitImports(b);
+    if (b.asset.kind == AssetKind::Component && !b.context.baseRef.empty()) {
+        put(b, "import __bpBase from " + jsString("@component/" + b.context.baseRef) + ";");
+    }
     if (b.debug) {
         put(b, "const __gs = __gsFor(" + jsString(b.module) + ");");
     }

@@ -29,7 +29,7 @@
 - `store.get` / `store.set` 是这个脚本自己的存储（最多 1 MiB 的 JSON，会话脚本按手机分开），程序重启后还在。脚本读不到清单 `settings` 的值，只会收到 `settings.changed` 事件（只有改了哪些键）；脚本自己的选项放在面板里、存进 `store`。
 - `log.info` 等写进程序日志（`logic <名字> on <手机>: …`）。
 - 应用脚本所在的沙箱进程意外停止时，GameScrcpy 一秒后重新启动它；一分钟内停了三次，就停掉这个扩展的逻辑。
-- 开发时在扩展文件夹里放一个 `tsconfig.json`（可以照抄 [examples/components](../../examples/components) 里的），用 `gs check <文件夹>` 做类型检查；`gs types <文件夹>` 把接口的类型声明写进 `types/`，给编辑器用。`gs check` 要求有 `src/main.ts`（或 `src/main.js`），所以把一个脚本放在那里最省事。
+- 开发时在扩展文件夹里放一个 `tsconfig.json`（可以照抄 [examples/extensions/key-list](../../examples/extensions/key-list) 里的），用 `gs check <文件夹>` 做类型检查；`gs types <文件夹>` 把接口的类型声明写进 `types/`，给编辑器用。`gs check` 要求有 `src/main.ts`（或 `src/main.js`），所以把一个脚本放在那里最省事。
 
 ## 面板与界面位置
 

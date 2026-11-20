@@ -29,7 +29,7 @@ The logic of an extension is written in TypeScript (or JavaScript) against the s
 - `store.get` / `store.set` is the script's own store (up to 1 MiB of JSON, one for each phone in a session script), kept across restarts. Scripts cannot read the values of the manifest's `settings`; they only get the `settings.changed` event (with the keys that changed). Keep a script's own options in a panel and in `store`.
 - `log.info` and the like write to the program log (`logic <name> on <phone>: …`).
 - When the sandbox process of an app script stops unexpectedly, GameScrcpy starts it again a second later; after three stops within a minute, it stops the extension's logic.
-- While developing, put a `tsconfig.json` in the extension folder (copy the one in [examples/components](../../examples/components)) and type-check with `gs check <folder>`; `gs types <folder>` writes the API's types into `types/` for your editor. `gs check` wants a `src/main.ts` (or `src/main.js`), so that is the easiest place for one of the scripts.
+- While developing, put a `tsconfig.json` in the extension folder (copy the one in [examples/extensions/key-list](../../examples/extensions/key-list)) and type-check with `gs check <folder>`; `gs types <folder>` writes the API's types into `types/` for your editor. `gs check` wants a `src/main.ts` (or `src/main.js`), so that is the easiest place for one of the scripts.
 
 ## Panels and places in the interface
 

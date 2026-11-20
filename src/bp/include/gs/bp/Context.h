@@ -106,7 +106,11 @@ struct Context {
     std::string fileName;
     std::string ownControl;
     bool readOnly = false;
+    std::string baseShape;
+    std::string baseRef;
 };
+
+[[nodiscard]] const std::string& baseShapeOf(const Context& context) noexcept;
 
 [[nodiscard]] std::string ownControlOf(std::string_view module);
 [[nodiscard]] const InterfaceInfo* findInterface(const Context& context, std::string_view name) noexcept;

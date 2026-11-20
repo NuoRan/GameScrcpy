@@ -1,0 +1,286 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "component",
+  "component": {
+    "name": "TapInTurn",
+    "description": "Each press taps the next of a few places",
+    "icon": "refresh-cw",
+    "category": "",
+    "base": "builtin:Component"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "name": "key",
+      "type": "key",
+      "default": "F",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Key"
+    },
+    {
+      "id": "v2",
+      "name": "second",
+      "type": "point",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Second place"
+    },
+    {
+      "id": "v3",
+      "name": "third",
+      "type": "point",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Third place"
+    },
+    {
+      "id": "v4",
+      "name": "next",
+      "type": "float",
+      "default": 0,
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": false,
+      "public": false
+    }
+  ],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "Key pressed",
+      "nodes": [
+        {
+          "id": "n1",
+          "type": "event.control",
+          "x": 40,
+          "y": 60,
+          "data": { "event": "onPress" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n2",
+          "type": "flow.switch",
+          "x": 320,
+          "y": 60,
+          "data": { "on": "text", "cases": [""] },
+          "values": {},
+          "comment": "the place of this control"
+        },
+        {
+          "id": "n3",
+          "type": "flow.branch",
+          "x": 600,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n4",
+          "type": "call.api",
+          "x": 860,
+          "y": 60,
+          "data": { "member": "touch.tap" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n5",
+          "type": "flow.branch",
+          "x": 860,
+          "y": 240,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n6",
+          "type": "flow.switch",
+          "x": 1140,
+          "y": 240,
+          "data": { "on": "text", "cases": [""] },
+          "values": {},
+          "comment": "the second place"
+        },
+        {
+          "id": "n7",
+          "type": "call.api",
+          "x": 1420,
+          "y": 240,
+          "data": { "member": "touch.tap" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n8",
+          "type": "flow.switch",
+          "x": 1140,
+          "y": 460,
+          "data": { "on": "text", "cases": [""] },
+          "values": {},
+          "comment": "the third place"
+        },
+        {
+          "id": "n9",
+          "type": "call.api",
+          "x": 1420,
+          "y": 460,
+          "data": { "member": "touch.tap" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n10",
+          "type": "var.set",
+          "x": 1700,
+          "y": 60,
+          "data": { "variable": "v4" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n20",
+          "type": "var.get",
+          "x": 40,
+          "y": 620,
+          "data": { "variable": "v4" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n21",
+          "type": "var.get",
+          "x": 40,
+          "y": 740,
+          "data": { "variable": "v2" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n22",
+          "type": "var.get",
+          "x": 40,
+          "y": 860,
+          "data": { "variable": "v3" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n23",
+          "type": "get.control",
+          "x": 40,
+          "y": 980,
+          "data": { "member": "position" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n24",
+          "type": "convert",
+          "x": 300,
+          "y": 980,
+          "data": { "from": "point", "to": "text" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n25",
+          "type": "convert",
+          "x": 300,
+          "y": 860,
+          "data": { "from": "point", "to": "text" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n26",
+          "type": "convert",
+          "x": 300,
+          "y": 740,
+          "data": { "from": "point", "to": "text" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n27",
+          "type": "math.expression",
+          "x": 300,
+          "y": 620,
+          "data": { "expression": "next % 3 == 0" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n28",
+          "type": "math.expression",
+          "x": 560,
+          "y": 620,
+          "data": { "expression": "next % 3 == 1" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n29",
+          "type": "math.expression",
+          "x": 560,
+          "y": 740,
+          "data": { "expression": "next + 1" },
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [
+        { "from": ["n1", "then"], "to": ["n2", "exec"] },
+        { "from": ["n23", "value"], "to": ["n24", "value"] },
+        { "from": ["n24", "result"], "to": ["n2", "value"] },
+        { "from": ["n2", "default"], "to": ["n3", "exec"] },
+        { "from": ["n27", "result"], "to": ["n3", "condition"] },
+        { "from": ["n3", "true"], "to": ["n4", "exec"] },
+        { "from": ["n23", "value"], "to": ["n4", "x"] },
+        { "from": ["n3", "false"], "to": ["n5", "exec"] },
+        { "from": ["n28", "result"], "to": ["n5", "condition"] },
+        { "from": ["n5", "true"], "to": ["n6", "exec"] },
+        { "from": ["n21", "value"], "to": ["n25", "value"] },
+        { "from": ["n25", "result"], "to": ["n6", "value"] },
+        { "from": ["n6", "default"], "to": ["n7", "exec"] },
+        { "from": ["n21", "value"], "to": ["n7", "x"] },
+        { "from": ["n5", "false"], "to": ["n8", "exec"] },
+        { "from": ["n22", "value"], "to": ["n26", "value"] },
+        { "from": ["n26", "result"], "to": ["n8", "value"] },
+        { "from": ["n8", "default"], "to": ["n9", "exec"] },
+        { "from": ["n22", "value"], "to": ["n9", "x"] },
+        { "from": ["n4", "then"], "to": ["n10", "exec"] },
+        { "from": ["n6", "c0"], "to": ["n10", "exec"] },
+        { "from": ["n7", "then"], "to": ["n10", "exec"] },
+        { "from": ["n8", "c0"], "to": ["n10", "exec"] },
+        { "from": ["n9", "then"], "to": ["n10", "exec"] },
+        { "from": ["n20", "value"], "to": ["n27", "next"] },
+        { "from": ["n20", "value"], "to": ["n28", "next"] },
+        { "from": ["n20", "value"], "to": ["n29", "next"] },
+        { "from": ["n29", "result"], "to": ["n10", "value"] }
+      ],
+      "comments": [
+        { "id": "c1", "x": 20, "y": 240, "width": 360, "height": 800, "title": "The three places, and whether each is set", "color": "neutral" },
+        { "id": "c2", "x": 580, "y": 20, "width": 900, "height": 560, "title": "Tap the next place in turn", "color": "blue" },
+        { "id": "c3", "x": 1660, "y": 20, "width": 300, "height": 200, "title": "Next time the next one", "color": "green" }
+      ]
+    }
+  ]
+}

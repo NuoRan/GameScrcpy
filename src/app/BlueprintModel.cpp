@@ -2,6 +2,7 @@
 
 #include "AppSettings.h"
 #include "BlueprintApi.h"
+#include "ComponentLibrary.h"
 #include "DraftDiff.h"
 #include "KeyLabels.h"
 #include "NativeExtensions.h"
@@ -472,6 +473,8 @@ void BlueprintModel::refreshEnvironment()
     m_context = bp::readContext(toPath(root), utf8(documentPath()), m_api, &m_labels);
     if (m_context == nullptr) {
         m_context = std::make_shared<bp::Context>();
+    } else if (ComponentLibrary* library = ComponentLibrary::instance()) {
+        library->refineComponentContext(*m_context);
     }
     m_context->api = m_api;
     m_context->labels = &m_labels;

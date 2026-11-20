@@ -174,6 +174,7 @@ gs_add_unit_test(gs_script_tests
         unit/script/BpCompileTests.cpp
         unit/script/BpImportTests.cpp
         unit/script/BpTimelineTests.cpp
+        unit/script/BpSampleComponentTests.cpp
         unit/script/ExtensionNodeTests.cpp
         unit/script/ExtensionServiceTests.cpp
         unit/script/HardwareApiTests.cpp
@@ -1200,6 +1201,8 @@ gs_add_unit_test(gs_bp_tests
     SOURCES
         unit/bp/AssetTests.cpp
         unit/bp/CompileTests.cpp
+        unit/bp/ComponentBaseTests.cpp
+        unit/bp/ComponentInheritanceTests.cpp
         unit/bp/EditTests.cpp
         unit/bp/Fixture.h
         unit/bp/ImportTests.cpp
@@ -1210,6 +1213,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/RuleTests.cpp
         unit/bp/TimelineTests.cpp
         unit/bp/TaskCompileTests.cpp
+        unit/bp/SampleComponentTests.cpp
         unit/bp/TypeTests.cpp
         unit/bp/ViewTests.cpp
     LIBRARIES
@@ -1219,6 +1223,7 @@ gs_add_unit_test(gs_bp_tests
 )
 target_compile_definitions(gs_bp_tests PRIVATE
     GS_BP_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/bp"
+    GS_EXAMPLE_COMPONENTS_DIR="${PROJECT_SOURCE_DIR}/examples/components"
     GS_SDK_DIR="${PROJECT_SOURCE_DIR}/sdk"
 )
 

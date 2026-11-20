@@ -1,0 +1,143 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "component",
+  "component": {
+    "name": "ShowAllHints",
+    "description": "Hold to see every key at full opacity",
+    "icon": "eye",
+    "category": "",
+    "base": "builtin:Component"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "name": "key",
+      "type": "key",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Key"
+    }
+  ],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "Key pressed",
+      "nodes": [
+        {
+          "id": "n1",
+          "type": "event.control",
+          "x": 40,
+          "y": 60,
+          "data": { "event": "onPress" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n2",
+          "type": "flow.branch",
+          "x": 320,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n3",
+          "type": "get.control",
+          "x": 320,
+          "y": 240,
+          "data": { "member": "enabled" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n4",
+          "type": "call.api",
+          "x": 600,
+          "y": 60,
+          "data": { "member": "hints.reveal" },
+          "values": { "on": true },
+          "comment": ""
+        }
+      ],
+      "wires": [
+        { "from": ["n1", "then"], "to": ["n2", "exec"] },
+        { "from": ["n3", "value"], "to": ["n2", "condition"] },
+        { "from": ["n2", "true"], "to": ["n4", "exec"] }
+      ],
+      "comments": [
+        { "id": "c1", "x": 20, "y": 20, "width": 760, "height": 320, "title": "Every key hint at full opacity while the key is held", "color": "blue" }
+      ]
+    },
+    {
+      "id": "g2",
+      "kind": "event",
+      "name": "Key released",
+      "nodes": [
+        {
+          "id": "n5",
+          "type": "event.control",
+          "x": 40,
+          "y": 60,
+          "data": { "event": "onRelease" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n6",
+          "type": "call.api",
+          "x": 320,
+          "y": 60,
+          "data": { "member": "hints.reveal" },
+          "values": { "on": false },
+          "comment": ""
+        }
+      ],
+      "wires": [
+        { "from": ["n5", "then"], "to": ["n6", "exec"] }
+      ],
+      "comments": [
+        { "id": "c2", "x": 20, "y": 20, "width": 520, "height": 200, "title": "Back to normal when the key comes up", "color": "blue" }
+      ]
+    },
+    {
+      "id": "g3",
+      "kind": "event",
+      "name": "Turned off",
+      "nodes": [
+        {
+          "id": "n7",
+          "type": "event.control",
+          "x": 40,
+          "y": 60,
+          "data": { "event": "onDisabled" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n8",
+          "type": "call.api",
+          "x": 320,
+          "y": 60,
+          "data": { "member": "hints.reveal" },
+          "values": { "on": false },
+          "comment": ""
+        }
+      ],
+      "wires": [
+        { "from": ["n7", "then"], "to": ["n8", "exec"] }
+      ],
+      "comments": [
+        { "id": "c3", "x": 20, "y": 20, "width": 520, "height": 200, "title": "Also back to normal when the component is turned off", "color": "blue" }
+      ]
+    }
+  ]
+}

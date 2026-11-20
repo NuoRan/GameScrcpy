@@ -5,6 +5,7 @@
 #include "TranslateNoop.h"
 
 #include <gs/bp/Asset.h>
+#include <gs/bp/Context.h>
 #include <gs/input/Profile.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
@@ -202,9 +203,10 @@ QString extendedComponent(const QString& name, const QString& type)
         .arg(name, builtInClass(type), firstEventOf(type));
 }
 
-QString derivedComponent(const QString& name, const QString& base, const QString& folder, const QString& type)
+QString derivedComponent(const QString& name, const QString& base, const QString& folder, const QString& type,
+                         const QString& entry)
 {
-    return QStringLiteral("import %2 from \"../%4/component.ts\";\n"
+    return QStringLiteral("import %2 from \"../%4/%5\";\n"
                           "\n"
                           "export default class %1 extends %2 {\n"
                           "    %3() {\n"
@@ -212,12 +214,12 @@ QString derivedComponent(const QString& name, const QString& base, const QString
                           "        log.info(this.name);\n"
                           "    }\n"
                           "}\n")
-        .arg(name, base, firstEventOf(type), folder);
+        .arg(name, base, firstEventOf(type), folder, entry);
 }
 
 QString siblingOf(const QString& from)
 {
-    static const QRegularExpression sibling(QStringLiteral(R"(^\.\./([^/\\]+)/component\.ts$)"));
+    static const QRegularExpression sibling(QStringLiteral(R"(^\.\./([^/\\]+)/component\.(?:ts|gsbp)$)"));
     const QRegularExpressionMatch match = sibling.match(from);
     return match.hasMatch() && match.captured(1) != u"." && match.captured(1) != u".." ? match.captured(1) : QString();
 }
@@ -334,22 +336,52 @@ std::vector<DeclaredSpec> blueprintPropsOf(const bp::Asset& asset)
             continue;
         }
         const QString type = QString::fromStdString(variable.type);
-        const QString kind = type == u"bool"      ? QStringLiteral("toggle")
-                             : type == u"int" || type == u"float" || type == u"duration"
-                                 ? QStringLiteral("number")
-                                 : QStringLiteral("text");
-        QVariant value = QString();
+        QString kind = QStringLiteral("text");
+        if (type == u"bool") {
+            kind = QStringLiteral("toggle");
+        } else if (type == u"int" || type == u"float" || type == u"duration") {
+            kind = QStringLiteral("number");
+        } else if (type == u"key") {
+            kind = QStringLiteral("key");
+        } else if (type == u"point") {
+            kind = QStringLiteral("position");
+        } else if (type == u"component") {
+            kind = QStringLiteral("component");
+        }
+        QVariant value;
         if (kind == u"toggle") {
             value = variable.defaultValue.is_boolean() ? variable.defaultValue.get<bool>() : false;
         } else if (kind == u"number") {
             value = variable.defaultValue.is_number() ? variable.defaultValue.get<double>() : 0.0;
+        } else if (kind == u"key") {
+            if (variable.defaultValue.is_string()) {
+                const QString chord = chordForKey(QString::fromStdString(variable.defaultValue.get<std::string>()));
+                if (!chord.isEmpty()) {
+                    value = chord;
+                }
+            }
+        } else if (kind == u"position") {
+            value = QVariant();
         } else if (variable.defaultValue.is_string()) {
             value = QString::fromStdString(variable.defaultValue.get<std::string>());
         }
-        props.push_back({.name = QString::fromStdString(variable.name),
-                         .kind = kind,
-                         .value = value,
-                         .label = QString::fromStdString(variable.name)});
+        DeclaredSpec spec{.name = QString::fromStdString(variable.name), .kind = kind, .value = value};
+        spec.label = spec.name;
+        if (variable.extra.is_object()) {
+            const auto label = variable.extra.find("label");
+            if (label != variable.extra.end() && label->is_string() && !label->get<std::string>().empty()) {
+                spec.label = QString::fromStdString(label->get<std::string>());
+            }
+            const auto least = variable.extra.find("min");
+            if (least != variable.extra.end() && least->is_number()) {
+                spec.min = least->get<double>();
+            }
+            const auto most = variable.extra.find("max");
+            if (most != variable.extra.end() && most->is_number()) {
+                spec.max = most->get<double>();
+            }
+        }
+        props.push_back(std::move(spec));
     }
     return props;
 }
@@ -381,8 +413,18 @@ std::optional<ComponentEntry> readComponent(const std::filesystem::path& folder,
             return std::nullopt;
         }
         entry.blueprint = true;
+        if (bp::validName(read.asset->component.name)) {
+            entry.className = QString::fromStdString(read.asset->component.name);
+        }
         entry.props = blueprintPropsOf(*read.asset);
-        entry.name = QString::fromStdString(read.asset->component.name).left(kMostName);
+        QString label = QString::fromStdString(read.asset->component.name);
+        if (read.asset->component.extra.is_object()) {
+            const auto found = read.asset->component.extra.find("label");
+            if (found != read.asset->component.extra.end() && found->is_string()) {
+                label = QString::fromStdString(found->get<std::string>());
+            }
+        }
+        entry.name = label.left(kMostName);
         entry.description = QString::fromStdString(read.asset->component.description);
         entry.icon = QString::fromStdString(read.asset->component.icon);
         entry.category = QString::fromStdString(read.asset->component.category);
@@ -521,6 +563,19 @@ std::filesystem::path ComponentLibrary::folderOf(const QString& ref) const
     return entry != nullptr ? toPath(entry->folder) : std::filesystem::path();
 }
 
+void ComponentLibrary::refineComponentContext(gs::bp::Context& context) const
+{
+    if (context.baseRef.empty()) {
+        return;
+    }
+    const ComponentEntry* base = find(QString::fromStdString(context.baseRef));
+    if (base == nullptr) {
+        return;
+    }
+    const QString shape = builtInClass(base->type);
+    context.baseShape = shape.isEmpty() ? QStringLiteral("Component").toStdString() : shape.toStdString();
+}
+
 bool ComponentLibrary::extends(const QString& ref, const QString& base) const
 {
     QString at = ref;
@@ -556,7 +611,8 @@ QString ComponentLibrary::add(const QString& name, const QString& base, const QS
     QString code = starterComponent(tr("Key"));
     if (parent != nullptr) {
         const QString baseClass = parent->className.isEmpty() ? QStringLiteral("Base") : parent->className;
-        code = derivedComponent(classNameFor(id, baseClass), baseClass, parent->ref.section(u'/', 1), parent->type);
+        code = derivedComponent(classNameFor(id, baseClass), baseClass, parent->ref.section(u'/', 1), parent->type,
+                                entryIn(parent->folder));
     } else if (!builtIn.isEmpty()) {
         code = extendedComponent(classNameFor(id, builtIn), base);
     }
@@ -610,8 +666,34 @@ QString ComponentLibrary::copyToMine(const QString& ref)
         std::error_code error;
         std::filesystem::copy(toPath(each.folder), folder, std::filesystem::copy_options::recursive, error);
         made.push_back(folder);
-        if (!error && !std::filesystem::exists(folder / "tsconfig.json", error)) {
+        if (!error && !each.blueprint && !std::filesystem::exists(folder / "tsconfig.json", error)) {
             error = platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig());
+        }
+        if (!error && each.blueprint) {
+            const std::filesystem::path file = folder / toPath(blueprintEntryName());
+            bp::ReadResult read = bp::readAsset(readText(file).toStdString());
+            if (!read.asset) {
+                error = std::make_error_code(std::errc::invalid_argument);
+            } else {
+                if (!read.asset->component.extra.is_object()) {
+                    read.asset->component.extra = nlohmann::json::object();
+                }
+                read.asset->component.extra["label"] = entry.name.toStdString();
+                const std::string base = read.asset->component.base;
+                constexpr std::string_view kBasePrefix = "component:";
+                if (base.starts_with(kBasePrefix)) {
+                    const QString baseFolder = QString::fromStdString(base.substr(kBasePrefix.size())).section(u'/', 1);
+                    for (const auto& [from, to] : renamed) {
+                        if (from == baseFolder) {
+                            read.asset->component.base = "component:mine/" + to.toStdString();
+                            break;
+                        }
+                    }
+                }
+                if (platform::writeFileAtomically(file, bp::writeAsset(*read.asset))) {
+                    error = std::make_error_code(std::errc::io_error);
+                }
+            }
         }
         if (error || !writeInfo(folder, entry)) {
             for (const std::filesystem::path& undone : made) {

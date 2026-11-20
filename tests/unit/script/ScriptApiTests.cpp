@@ -6,12 +6,14 @@
 #include "gs/script/Services.h"
 
 #include <gs/bp/Compile.h>
+#include <gs/bp/Context.h>
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <filesystem>
 #include <format>
 #include <map>
 #include <memory>
@@ -1302,8 +1304,20 @@ export function on() {
 }
 )js");
     gs::script::ScriptSource source = fixture.folder.source();
-    source.components.push_back({.ref = "examples/show-all-hints",
-                                 .folder = std::filesystem::path(GS_EXAMPLE_COMPONENTS_DIR) / "show-all-hints"});
+    const std::filesystem::path exampleFolder =
+        std::filesystem::path(GS_EXAMPLE_COMPONENTS_DIR) / "show-all-hints";
+    const gs::bp::ReadResult read = gs::bp::readAsset(bp_test::readFile(exampleFolder / "component.gsbp"));
+    REQUIRE(read.asset.has_value());
+    const gs::bp::CompileResult compiled =
+        gs::bp::compile(*read.asset,
+                        *gs::bp::readContext(exampleFolder, "component.gsbp", bp_test::api(), &bp_test::labels()),
+                        gs::bp::CompileOptions{.module = "component.gsbp", .debug = false});
+    REQUIRE(compiled.ok);
+    auto modules = std::make_shared<gs::script::ScriptFiles>();
+    modules->emplace("@component/examples/show-all-hints/component.gsbp", compiled.javascript);
+    source.compiled = modules;
+    source.components.push_back({.ref = "examples/show-all-hints", .folder = exampleFolder,
+                                 .entry = "component.gsbp"});
     ScriptId script = 0;
     const auto report = loadScript(*fixture.host, fixture.recorder, source, &script);
     REQUIRE(report.has_value());

@@ -1,6 +1,7 @@
 #include "BlueprintApi.h"
 
 #include "BlueprintLabels.h"
+#include "ComponentLibrary.h"
 #include "NativeExtensions.h"
 
 #include <gs/bp/Compile.h>
@@ -85,7 +86,11 @@ void compileFolderInto(const std::filesystem::path& folder, const std::string& p
         return;
     }
     const bp::ContextFor contextFor = [folder, api, labels](const std::string& module) {
-        return bp::readContext(folder, module, api, labels);
+        std::shared_ptr<bp::Context> context = bp::readContext(folder, module, api, labels);
+        if (ComponentLibrary* library = ComponentLibrary::instance()) {
+            library->refineComponentContext(*context);
+        }
+        return context;
     };
     const bp::FolderResult result = bp::compileFolder(folder, contextFor, debug);
     for (const auto& [module, text] : result.modules) {

@@ -1,0 +1,194 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "component",
+  "component": {
+    "name": "Burst",
+    "description": "Taps several times for each press",
+    "icon": "zap",
+    "category": "",
+    "base": "builtin:Component"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "name": "key",
+      "type": "key",
+      "default": "F",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Key"
+    },
+    {
+      "id": "v2",
+      "name": "times",
+      "type": "int",
+      "default": 3,
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Times",
+      "max": 20,
+      "min": 1
+    },
+    {
+      "id": "v3",
+      "name": "gapMs",
+      "type": "int",
+      "default": 80,
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Gap (ms)",
+      "max": 1000,
+      "min": 20
+    }
+  ],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "Key pressed",
+      "nodes": [
+        {
+          "id": "n1",
+          "type": "event.control",
+          "x": 40,
+          "y": 60,
+          "data": { "event": "onPress" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n2",
+          "type": "flow.switch",
+          "x": 320,
+          "y": 60,
+          "data": { "on": "text", "cases": [""] },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n3",
+          "type": "convert",
+          "x": 40,
+          "y": 300,
+          "data": { "from": "point", "to": "text" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n4",
+          "type": "get.control",
+          "x": 40,
+          "y": 420,
+          "data": { "member": "position" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n5",
+          "type": "flow.forLoop",
+          "x": 600,
+          "y": 60,
+          "data": {},
+          "values": { "first": 1 },
+          "comment": "1 to times"
+        },
+        {
+          "id": "n6",
+          "type": "var.get",
+          "x": 600,
+          "y": 320,
+          "data": { "variable": "v2" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n7",
+          "type": "flow.branch",
+          "x": 860,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n8",
+          "type": "flow.delay",
+          "x": 1120,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n9",
+          "type": "math.expression",
+          "x": 860,
+          "y": 300,
+          "data": { "expression": "index > 1" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n10",
+          "type": "call.api",
+          "x": 1380,
+          "y": 60,
+          "data": { "member": "touch.tap" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n11",
+          "type": "call.api",
+          "x": 1380,
+          "y": 300,
+          "data": { "member": "touch.tap" },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n12",
+          "type": "var.get",
+          "x": 1120,
+          "y": 300,
+          "data": { "variable": "v3" },
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [
+        { "from": ["n1", "then"], "to": ["n2", "exec"] },
+        { "from": ["n4", "value"], "to": ["n3", "value"] },
+        { "from": ["n3", "result"], "to": ["n2", "value"] },
+        { "from": ["n2", "default"], "to": ["n5", "exec"] },
+        { "from": ["n6", "value"], "to": ["n5", "last"] },
+        { "from": ["n5", "body"], "to": ["n7", "exec"] },
+        { "from": ["n5", "index"], "to": ["n9", "index"] },
+        { "from": ["n9", "result"], "to": ["n7", "condition"] },
+        { "from": ["n7", "true"], "to": ["n8", "exec"] },
+        { "from": ["n12", "value"], "to": ["n8", "duration"] },
+        { "from": ["n8", "then"], "to": ["n10", "exec"] },
+        { "from": ["n4", "value"], "to": ["n10", "x"] },
+        { "from": ["n7", "false"], "to": ["n11", "exec"] },
+        { "from": ["n4", "value"], "to": ["n11", "x"] }
+      ],
+      "comments": [
+        { "id": "c1", "x": 20, "y": 240, "width": 360, "height": 300, "title": "No place, nothing happens", "color": "neutral" },
+        { "id": "c2", "x": 580, "y": 20, "width": 1020, "height": 420, "title": "Tap times, a gap before each after the first", "color": "blue" }
+      ]
+    }
+  ]
+}

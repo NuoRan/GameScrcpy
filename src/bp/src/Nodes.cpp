@@ -705,14 +705,15 @@ void Maker::controlEvent()
     const std::string id = dataText(n, "control", c.ownControl);
     const std::string event = dataText(n, "event");
     const ControlInfo* control = controlOf(id);
-    std::string shape = "Component";
-    std::string name = id;
+    const bool own = id.empty() && a.kind == AssetKind::Component;
+    std::string shape = own ? baseShapeOf(c) : std::string("Component");
+    std::string name = own ? a.component.name : id;
     if (control != nullptr) {
         shape = control->type;
         name = control->name.empty() ? control->id : control->name;
     }
     s.title = say("node:controlEvent", "On Component Event");
-    s.subtitle = id;
+    s.subtitle = own ? "this" : id;
     execOut("then");
     const ApiMember* handler = c.api != nullptr ? c.api->member(shape, event) : nullptr;
     if (handler == nullptr) {
@@ -815,8 +816,11 @@ void Maker::overrideEvent()
     }
     std::string base = a.component.base;
     constexpr std::string_view kBuiltin = "builtin:";
+    constexpr std::string_view kComponent = "component:";
     if (base.starts_with(kBuiltin)) {
         base = base.substr(kBuiltin.size());
+    } else if (base.starts_with(kComponent) || base.empty()) {
+        base = baseShapeOf(c);
     }
     const ApiMember* handler = base.empty() ? nullptr : c.api->member(base, event);
     if (handler == nullptr) {
@@ -1050,7 +1054,7 @@ bool Maker::taskBlocks()
         }
         execIn();
         dataIn("text", pinLabel("pin:progressText", "Progress"), "text", false);
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     return false;
@@ -1798,15 +1802,17 @@ bool Maker::calls()
         const std::string id = dataText(n, "control", c.ownControl);
         const std::string memberName = dataText(n, "member");
         const ControlInfo* control = controlOf(id);
-        const std::string shape = control != nullptr ? control->type : "Component";
+        const bool own = control == nullptr && id == c.ownControl && a.kind == AssetKind::Component;
+        const std::string shape = control != nullptr ? control->type : (own ? baseShapeOf(c) : std::string("Component"));
         const ApiMember* member = c.api != nullptr ? c.api->member(shape, memberName) : nullptr;
-        const std::string name = control != nullptr ? (control->name.empty() ? control->id : control->name) : id;
+        const std::string name =
+            control != nullptr ? (control->name.empty() ? control->id : control->name) : (own ? a.component.name : id);
         s.tone = Tone::Action;
         s.icon = "pointer";
-        s.subtitle = "controls." + id + "." + memberName;
+        s.subtitle = own ? "this." + memberName : "controls." + id + "." + memberName;
         if (member == nullptr) {
             s.title = name;
-            s.problem = control == nullptr ? missingControl(id) : unknownTarget(memberName);
+            s.problem = control == nullptr && !own ? missingControl(id) : unknownTarget(memberName);
             execIn();
             execOut("then");
             dataOut("result", pinLabel("pin:result", "Result"), "any");
@@ -1963,15 +1969,21 @@ bool Maker::accessors()
     const bool control = type == "get.control" || type == "set.control";
     std::string id = dataText(n, "control", c.ownControl);
     const ControlInfo* owner = control ? controlOf(id) : nullptr;
-    const std::string shape = control ? (owner != nullptr ? owner->type : "Component") : std::string();
+    const std::string shape =
+        control ? (owner != nullptr ? owner->type
+                                    : (id.empty() && a.kind == AssetKind::Component ? baseShapeOf(c)
+                                                                                    : std::string("Component")))
+                : std::string();
     const ApiMember* member = c.api == nullptr ? nullptr
                              : control ? c.api->member(shape, path)
                                        : c.api->find(path);
-    s.subtitle = control ? "controls." + id + "." + path : path;
+    s.subtitle = control ? (id.empty() && a.kind == AssetKind::Component ? "this." + path
+                                                                          : "controls." + id + "." + path)
+                         : path;
     if (member == nullptr) {
         s.tone = setting ? Tone::Action : Tone::Pure;
         s.title = path;
-        s.problem = control && owner == nullptr ? missingControl(id) : unknownTarget(path);
+        s.problem = control && owner == nullptr && id != c.ownControl ? missingControl(id) : unknownTarget(path);
         if (setting) {
             execIn();
             dataIn("value", pinLabel("pin:value", "Value"), "any", false);
@@ -1984,7 +1996,8 @@ bool Maker::accessors()
     s.apiMember = member->label;
     bool receiver = false;
     if (control) {
-        const std::string name = owner != nullptr ? (owner->name.empty() ? owner->id : owner->name) : id;
+        const std::string name = owner != nullptr ? (owner->name.empty() ? owner->id : owner->name)
+                                 : (id.empty() && a.kind == AssetKind::Component ? a.component.name : id);
         s.tone = setting ? Tone::Action : Tone::Pure;
         s.title = setting ? fill(say("node:set", "Set %1"), name + " · " + memberTitle(*member))
                           : name + " · " + memberTitle(*member);

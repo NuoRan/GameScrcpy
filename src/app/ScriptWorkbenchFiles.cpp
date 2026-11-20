@@ -1,5 +1,7 @@
 #include "ScriptWorkbenchFiles.h"
 
+#include "ComponentLibrary.h"
+
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
@@ -428,7 +430,11 @@ std::shared_ptr<const gs::bp::Api> plainApi()
 
 std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, const QString& module)
 {
-    return bp::readContext(toPath(folder), module.toStdString(), plainApi(), &rawLabels());
+    std::shared_ptr<bp::Context> context = bp::readContext(toPath(folder), module.toStdString(), plainApi(), &rawLabels());
+    if (ComponentLibrary* library = ComponentLibrary::instance()) {
+        library->refineComponentContext(*context);
+    }
+    return context;
 }
 
 QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QString& module, const QString& base)

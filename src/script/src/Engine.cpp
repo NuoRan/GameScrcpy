@@ -2433,14 +2433,22 @@ char* Engine::jsNormalize(JSContext* ctx, const char* base, const char* name, vo
             }
         }
         if (wanted.starts_with(kComponentPrefix)) {
-            const auto found = componentPart(script->components, wanted);
+            std::string canonical(name);
+            const std::string_view rest = wanted.substr(kComponentPrefix.size());
+            if (rest.find('/') == std::string_view::npos) {
+                const auto same = std::ranges::find(script->components, rest, &ComponentModule::ref);
+                if (same != script->components.end() && plainName(same->entry)) {
+                    canonical = std::string(kComponentPrefix) + std::string(rest) + "/" + same->entry;
+                }
+            }
+            const auto found = componentPart(script->components, canonical);
             if (!found ||
-                missingModule(script->files.get(), script->compiled.get(), found->folder, wanted, found->path)) {
+                missingModule(script->files.get(), script->compiled.get(), found->folder, canonical, found->path)) {
                 engine.m_importFailure = base;
                 JS_ThrowReferenceError(ctx, "Cannot find the component module %s", name);
                 return nullptr;
             }
-            return js_strdup(ctx, name);
+            return js_strdup(ctx, canonical.c_str());
         }
         if (inside != nullptr) {
             const std::size_t shelf = inside->ref.find('/');
