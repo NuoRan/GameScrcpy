@@ -176,7 +176,7 @@ def _welcome(w: Writer, f: dict) -> None:
     for e in f["encoders"]:
         encode_encoder(w, e)
     w.u8(enum_value(AUDIO_STATUS, f["audioStatus"]))
-    assert f["capabilities"] < (1 << 13)
+    assert f["capabilities"] < (1 << 14)
     w.u32(f["capabilities"])
     w.boolean(f["resumed"])
 
@@ -448,6 +448,11 @@ def _device_status(w: Writer, f: dict) -> None:
     w.boolean(f["charging"])
     w.i16(f["temperatureDeciC"])
     w.u16(f["cpuPermille"])
+
+
+@message("ScreenState", 0x8306, "control")
+def _screen_state(w: Writer, f: dict) -> None:
+    w.u8((1 if f["awake"] else 0) | (2 if f["displayOff"] else 0))
 
 
 @message("Pong", 0x8401, "control")
@@ -973,6 +978,10 @@ def event_vectors() -> list[dict]:
                                                              "temperatureDeciC": -125, "cpuPermille": 0}),
         ok("device-status-extremes", "DeviceStatus", {"batteryPercent": 100, "charging": True,
                                                       "temperatureDeciC": 32767, "cpuPermille": 1000}),
+        ok("screen-state-awake", "ScreenState", {"awake": True, "displayOff": False}),
+        ok("screen-state-asleep", "ScreenState", {"awake": False, "displayOff": False}),
+        ok("screen-state-awake-display-off", "ScreenState", {"awake": True, "displayOff": True}),
+        ok("screen-state-asleep-display-off", "ScreenState", {"awake": False, "displayOff": True}),
         ok("pong-typical", "Pong", {"nonce": 1, "clientTimeUs": "1000",
                                     "serverTimeUs": "123456789"}),
         ok("pong-zero", "Pong", {"nonce": 0, "clientTimeUs": "0", "serverTimeUs": "0"}),
@@ -1235,7 +1244,7 @@ def malformed_vectors() -> list[dict]:
     welcome_17 = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + struct.pack(">B", 17)
                   + b"\x00" * 15)
     welcome_reserved = (b"\x00" * 4 + struct.pack(">H", 28) + b"\x00" + b"\x00" + b"\x00"
-                        + b"\x00" + struct.pack(">I", 1 << 13))
+                        + b"\x00" + struct.pack(">I", 1 << 14))
     app_entry_reserved = struct.pack(">IHB", 1, 1, 0) + struct.pack(">BQB", 0, 1, 0x08)
     video_session = struct.pack(">BHHIHHB", 1, 1080, 2400, 0, 1080, 2400, 0)
     return [
@@ -1305,6 +1314,12 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x8305, struct.pack(">BBhHB", 82, 1, 365, 230, 0))),
         bad("device-status-out-of-range-and-trailing", "control", "toClient", "TrailingBytes",
             raw_frame(0x8305, struct.pack(">BBhHB", 101, 1, 365, 230, 0))),
+        bad("screen-state-reserved-flags", "control", "toClient", "ReservedBitsSet",
+            raw_frame(0x8306, b"\x04")),
+        bad("screen-state-truncated", "control", "toClient", "Truncated",
+            raw_frame(0x8306, b"")),
+        bad("screen-state-trailing", "control", "toClient", "TrailingBytes",
+            raw_frame(0x8306, b"\x01\x00")),
         bad("subscribe-status-on-bulk", "bulk", "toServer", "UnexpectedType",
             raw_frame(0x030B, struct.pack(">BH", 1, 2000))),
         bad("video-paused-invalid-bool", "control", "toServer", "InvalidBool",

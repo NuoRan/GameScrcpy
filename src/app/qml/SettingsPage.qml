@@ -514,6 +514,10 @@ Item {
                         objectName: "cameraGlowSwitch"
                         path: "display.cameraGlow"
                     }
+                    SwitchSetting {
+                        objectName: "screenOffWhileMirroringSwitch"
+                        path: "display.screenOffWhileMirroring"
+                    }
                     SelectSetting {
                         objectName: "closeWhileEditing"
                         path: "display.closeWhileEditing"

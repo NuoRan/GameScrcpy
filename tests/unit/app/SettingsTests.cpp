@@ -423,6 +423,14 @@ TEST_CASE("the catalog lists the settings the settings page shows, with their fa
     CHECK(toolbar->choices == std::vector<std::string_view>{"dwell", "pinned", "shortcut"});
     CHECK(toolbar->defaultValue == Value(std::string("pinned")));
 
+    const Entry* screenOff = findSetting("display.screenOffWhileMirroring");
+    REQUIRE(screenOff != nullptr);
+    CHECK(screenOff->kind == Kind::Boolean);
+    CHECK(screenOff->page == Page::Video);
+    CHECK(screenOff->facets.scope == Scope::Device);
+    CHECK_FALSE(screenOff->facets.live);
+    CHECK(screenOff->defaultValue == Value(false));
+
     CHECK(findSetting("hubWindow.x") == nullptr);
     CHECK(findSetting("wireless.collapsed") == nullptr);
     CHECK(findSetting("hints.mirrorToolbar") == nullptr);

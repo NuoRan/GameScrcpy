@@ -80,6 +80,7 @@ public:
     void showRecording(const QVariantMap& info);
     void setVolume(double volume);
     void setPhoneStatus(const QVariantMap& state);
+    void setScreenAsleep(bool asleep);
     void showToast(const QString& text, const QString& icon, const QString& actionText = {},
                    const QString& secondActionText = {});
     void showPrompt(quint64 request, const QVariantMap& prompt);
@@ -131,6 +132,7 @@ public:
 
 signals:
     void closedByUser();
+    void wakeRequested();
     void filterStatusChanged();
     void fullScreenChanged();
     void miniChanged();
@@ -184,6 +186,7 @@ private:
     void enablePointer();
     void followWindowState();
     void applyPointer();
+    void applyScreenAsleep();
     void keepClip();
     [[nodiscard]] bool pinCursor(std::uintptr_t window) const;
     void applyClaims();
@@ -232,6 +235,7 @@ private:
     bool m_textInput = false;
     bool m_foreground = false;
     bool m_clipped = false;
+    bool m_screenAsleep = false;
     QRectF m_pictureShare;
     std::shared_ptr<const input::Profile> m_profile;
     std::optional<input::Chord> m_lockKey;

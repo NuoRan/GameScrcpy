@@ -6,6 +6,7 @@
 #include "Settings.h"
 
 #include <gs/adb/AdbClient.h>
+#include <gs/protocol/Codec.h>
 #include <gs/protocol/Messages.h>
 #include <gs/session/AdbServerHost.h>
 #include <gs/session/SessionState.h>
@@ -84,6 +85,23 @@ Settings wantedSettings()
     settings.video.bitrateKbps = 20'000;
     settings.audio.enabled = true;
     return settings;
+}
+
+std::vector<protocol::Bytes> videoStream()
+{
+    protocol::VideoSessionInfo info;
+    info.frameWidth = 1080;
+    info.frameHeight = 2400;
+    info.displayWidth = 1080;
+    info.displayHeight = 2400;
+    const std::array<std::uint8_t, 8> config{0, 0, 0, 1, 0x67, 0x42, 0x00, 0x1F};
+    const std::array<std::uint8_t, 6> frame{0, 0, 0, 1, 0x65, 0x88};
+    std::vector<protocol::Bytes> packets;
+    packets.push_back(*protocol::encodeVideoSession(1, info));
+    packets.push_back(*protocol::encodeMediaConfig(protocol::MediaChannel::Video, 1, config));
+    packets.push_back(*protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {true, false}, 1000, 8000, frame));
+    packets.push_back(*protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 17000, 9000, frame));
+    return packets;
 }
 
 class Rig
@@ -234,6 +252,118 @@ TEST_CASE("ADR-0108: a phone shown without a picture gets a virtual mouse that f
     REQUIRE(reports.size() == 2);
     CHECK(reports[0].report == std::vector<std::uint8_t>{0x00, 0x05, 0x00, 0xFD, 0xFF, 0x00, 0x00});
     CHECK(reports[1].report == std::vector<std::uint8_t>{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R10: turning the screen on uses the wake key while the phone sleeps and lifts a screen the client turned "
+          "off")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = false, .displayOff = false}));
+    REQUIRE(settle([&rig] { return !rig.controller().phoneAwake(); }, 10s));
+
+    rig.controller().setScreenOff(false);
+    REQUIRE(rig.device().waitForReceived<protocol::Key>(2, 10s));
+    const std::vector<protocol::Key> keys = rig.device().received<protocol::Key>();
+    REQUIRE(keys.size() == 2);
+    CHECK(keys[0].keycode == 224);
+    CHECK(keys[0].action == protocol::KeyAction::Down);
+    CHECK(keys[1].keycode == 224);
+    CHECK(keys[1].action == protocol::KeyAction::Up);
+    CHECK(rig.device().received<protocol::SetDisplayPower>().empty());
+
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = true, .displayOff = true}));
+    REQUIRE(settle([&rig] { return rig.controller().phoneDisplayOff(); }, 10s));
+    rig.controller().setScreenOff(false);
+    REQUIRE(rig.device().waitForReceived<protocol::SetDisplayPower>(1, 10s));
+    CHECK(rig.device().received<protocol::SetDisplayPower>().back().on);
+    CHECK(rig.device().received<protocol::Key>().size() == 2);
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R10: a phone whose screen is already on is not woken again")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    rig.controller().wakeScreen();
+    CHECK_FALSE(rig.device().waitForReceived<protocol::Key>(1, 500ms));
+    CHECK_FALSE(rig.device().waitForReceived<protocol::SetDisplayPower>(1, 100ms));
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R10: the screen is turned off once the first picture arrives when the setting is on, and again after a "
+          "resumption")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
+    options.videoPackets = videoStream();
+    Rig rig(std::move(options));
+    Settings settings = wantedSettings();
+    settings.display.screenOffWhileMirroring = true;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+
+    REQUIRE(rig.device().waitForReceived<protocol::SetDisplayPower>(1, 20s));
+    const std::vector<protocol::SetDisplayPower> first = rig.device().received<protocol::SetDisplayPower>();
+    REQUIRE(first.size() == 1);
+    CHECK_FALSE(first.front().on);
+
+    rig.device().dropControl();
+    REQUIRE(rig.device().waitForHandshakes(2, 20s));
+    REQUIRE(rig.device().waitForReceived<protocol::SetDisplayPower>(2, 20s));
+    const std::vector<protocol::SetDisplayPower> after = rig.device().received<protocol::SetDisplayPower>();
+    CHECK(std::ranges::all_of(after, [](const protocol::SetDisplayPower& power) { return !power.on; }));
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R10: the screen stays on while mirroring unless the setting is on")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
+    options.videoPackets = videoStream();
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    REQUIRE(rig.device().waitForVideoOpens(1, 20s));
+    CHECK_FALSE(rig.device().waitForReceived<protocol::SetDisplayPower>(1, 500ms));
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R10: turning the screen off again still reaches a phone the reported state says is lit")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    REQUIRE(rig.device().sendControl(protocol::ScreenState{.awake = true, .displayOff = false}));
+    REQUIRE(settle([&rig] { return rig.controller().phoneAwake(); }, 10s));
+
+    rig.controller().setScreenOff(true);
+    REQUIRE(rig.device().waitForReceived<protocol::SetDisplayPower>(1, 10s));
+    rig.controller().setScreenOff(true);
+    REQUIRE(rig.device().waitForReceived<protocol::SetDisplayPower>(2, 10s));
+    const std::vector<protocol::SetDisplayPower> sent = rig.device().received<protocol::SetDisplayPower>();
+    CHECK(std::ranges::none_of(sent, [](const protocol::SetDisplayPower& power) { return power.on; }));
 
     CHECK(rig.stop());
 }

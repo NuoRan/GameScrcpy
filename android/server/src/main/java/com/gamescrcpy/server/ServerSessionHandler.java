@@ -45,6 +45,7 @@ import com.gamescrcpy.server.device.DeviceStatusSampler;
 import com.gamescrcpy.server.device.ForegroundTracker;
 import com.gamescrcpy.server.device.OrientationLock;
 import com.gamescrcpy.server.device.ScreenPower;
+import com.gamescrcpy.server.device.ScreenStateReporter;
 import com.gamescrcpy.server.device.ScreenshotService;
 import com.gamescrcpy.server.device.ShowTouches;
 import com.gamescrcpy.server.device.SystemPanels;
@@ -69,6 +70,7 @@ import com.gamescrcpy.server.wrappers.ForegroundApps;
 import com.gamescrcpy.server.wrappers.InputInjector;
 import com.gamescrcpy.server.wrappers.PlatformException;
 import com.gamescrcpy.server.wrappers.PowerState;
+import com.gamescrcpy.server.wrappers.ScreenStateWatcher;
 import com.gamescrcpy.server.wrappers.Screenshots;
 import com.gamescrcpy.server.wrappers.StatusBar;
 import com.gamescrcpy.server.wrappers.SystemSettings;
@@ -86,6 +88,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final InputController input;
     private final ClipboardSync clipboard;
     private final ScreenPower screen;
+    private final ScreenStateReporter screenState;
     private final OrientationLock orientation;
     private final ShowTouches touches;
     private final ForegroundTracker foregroundState = new ForegroundTracker();
@@ -128,6 +131,20 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             Log.w("the screen cannot be turned off while mirroring", e);
         }
         this.screen = screenPower;
+        ScreenStateReporter stateReporter = null;
+        try {
+            stateReporter = new ScreenStateReporter(ScreenStateWatcher.create(),
+                    screenPower != null ? screenPower::off : () -> false,
+                    screenPower != null ? screenPower::forget : () -> { }, this::send);
+            stateReporter.start();
+        } catch (PlatformException | RuntimeException e) {
+            Log.w("the phone's screen state will not be reported", e);
+            if (stateReporter != null) {
+                stateReporter.close();
+            }
+            stateReporter = null;
+        }
+        this.screenState = stateReporter;
         OrientationLock orientationLock = null;
         try {
             orientationLock = new OrientationLock(RotationLock.create());
@@ -191,6 +208,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (screen != null) {
             capabilities |= Constants.CAPABILITY_DISPLAY_POWER;
         }
+        if (screenState != null) {
+            capabilities |= Constants.CAPABILITY_SCREEN_STATE;
+        }
         if (orientation != null) {
             capabilities |= Constants.CAPABILITY_ROTATION;
         }
@@ -241,6 +261,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             synchronized (foregroundState) {
                 send(foregroundState.message());
             }
+        }
+        if (screenState != null) {
+            screenState.send();
         }
     }
 
@@ -327,6 +350,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             if (screen != null) {
                 try {
                     screen.set(power.on);
+                    if (screenState != null) {
+                        screenState.changed();
+                    }
                 } catch (PlatformException e) {
                     notice(ErrorCode.INTERNAL_ERROR, e.getMessage());
                 }
@@ -470,6 +496,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                 watcher.close();
                 watcher = null;
             }
+        }
+        if (screenState != null) {
+            screenState.close();
         }
         if (foreground != null) {
             foreground.close();

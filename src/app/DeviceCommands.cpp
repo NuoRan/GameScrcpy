@@ -183,6 +183,13 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .enabled = [](const DeviceFacts& facts) { return facts.screenControl; },
          .checked = [](const DeviceFacts& facts) { return facts.screenOff; },
          .run = [&host](const DeviceFacts& facts) { host.setScreenOff(facts.serial, !facts.screenOff); }});
+    add(table, host,
+        {.id = "device.wake",
+         .title = GS_TRANSLATE_NOOP("Commands", "Wake the phone screen"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "wake screen turn on power light dark asleep"),
+         .icon = "power",
+         .enabled = [](const DeviceFacts& facts) { return facts.screenControl; },
+         .run = [&host](const DeviceFacts& facts) { host.wakeScreen(facts.serial); }});
 
     const Variant orientations[] = {
         {"device.orientation.follow", GS_TRANSLATE_NOOP("Commands", "Follow the device's rotation"), "rotate-cw"},

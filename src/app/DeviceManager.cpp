@@ -731,7 +731,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case ScreenControlRole:
         return hasCapability(row, protocol::Welcome::kDisplayPower);
     case ScreenOffRole:
-        return row.screenOff;
+        return screenOffOf(row);
     case RotationControlRole:
         return hasCapability(row, protocol::Welcome::kRotation);
     case OrientationRole:
@@ -991,6 +991,14 @@ bool DeviceManager::hasCapability(const Row& row, std::uint32_t capability)
     return streaming(row) && row.controller != nullptr && (row.controller->capabilities() & capability) != 0;
 }
 
+bool DeviceManager::screenOffOf(const Row& row)
+{
+    if (hasCapability(row, protocol::Welcome::kScreenState)) {
+        return !row.phoneAwake || row.phoneDisplayOff;
+    }
+    return row.screenOff;
+}
+
 DeviceFacts DeviceManager::factsOf(const Row& row) const
 {
     DeviceFacts facts;
@@ -1005,7 +1013,7 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.volume = row.volume;
     facts.diagnostics = row.diagnostics;
     facts.screenControl = hasCapability(row, protocol::Welcome::kDisplayPower);
-    facts.screenOff = row.screenOff;
+    facts.screenOff = screenOffOf(row);
     facts.rotationControl = hasCapability(row, protocol::Welcome::kRotation);
     facts.orientation = row.orientation;
     facts.transport = static_cast<int>(row.transport);
@@ -2010,9 +2018,28 @@ void DeviceManager::connectDevice(const QString& serial)
         connectApps(serial, row.controller);
         connect(row.controller, &SessionController::deviceStatusArrived, this,
                 [this, serial](const protocol::DeviceStatus& status) { phoneStatusArrived(serial, status); });
+        connect(row.controller, &SessionController::screenStateChanged, this, [this, serial] {
+            const int at = indexOf(serial);
+            if (at < 0) {
+                return;
+            }
+            Row& updated = m_rows[static_cast<std::size_t>(at)];
+            if (updated.controller == nullptr) {
+                return;
+            }
+            updated.phoneAwake = updated.controller->phoneAwake();
+            updated.phoneDisplayOff = updated.controller->phoneDisplayOff();
+            updated.screenOff = updated.controller->screenOff();
+            if (updated.mirror != nullptr) {
+                updated.mirror->setScreenAsleep(!updated.phoneAwake);
+            }
+            rowChanged(at);
+        });
     }
     if (!row.controller->active()) {
         row.screenOff = false;
+        row.phoneAwake = true;
+        row.phoneDisplayOff = false;
         row.orientation = 0;
         row.controller->setPictureSource(usePicture(row));
     }
@@ -2142,6 +2169,22 @@ void DeviceManager::setScreenOff(const QString& serial, bool off)
         qInfo("demo device: screen %s, not sent", off ? "off" : "on");
     } else if (row.controller != nullptr) {
         row.controller->setScreenOff(off);
+    }
+    rowChanged(index);
+}
+
+void DeviceManager::wakeScreen(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    Row& row = m_rows[static_cast<std::size_t>(index)];
+    row.screenOff = false;
+    if (row.demo != nullptr) {
+        qInfo("demo device: wake, not sent");
+    } else if (row.controller != nullptr) {
+        row.controller->wakeScreen();
     }
     rowChanged(index);
 }
@@ -2974,6 +3017,8 @@ void DeviceManager::openMirror(Row& row)
         row.mirror->attachOverlay(*engine);
     }
     connect(row.mirror, &MirrorWindow::closedByUser, this, [this, serial] { mirrorClosed(serial); });
+    connect(row.mirror, &MirrorWindow::wakeRequested, this, [this, serial] { wakeScreen(serial); });
+    row.mirror->setScreenAsleep(!row.phoneAwake);
     connect(row.mirror, &MirrorWindow::filterStatusChanged, this, [this, serial] { checkBudget(serial); });
     connect(row.mirror, &MirrorWindow::fullScreenChanged, this, [this, serial] {
         const int at = indexOf(serial);

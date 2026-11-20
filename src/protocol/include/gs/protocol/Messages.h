@@ -64,6 +64,7 @@ enum class MessageType : std::uint16_t {
     DisplayChanged = 0x8303,
     ForegroundAppChanged = 0x8304,
     DeviceStatus = 0x8305,
+    ScreenState = 0x8306,
     Pong = 0x8401,
     ServerGoodbye = 0x8402,
     Notice = 0x8403,
@@ -199,7 +200,7 @@ struct ClientHello {
 struct Welcome {
     static constexpr MessageType kType = MessageType::Welcome;
     static constexpr std::string_view kName = "Welcome";
-    static constexpr std::uint32_t kCapabilityMask = 0x1FFF;
+    static constexpr std::uint32_t kCapabilityMask = 0x3FFF;
     static constexpr std::uint32_t kClipboard = 1u << 0;
     static constexpr std::uint32_t kText = 1u << 1;
     static constexpr std::uint32_t kUhid = 1u << 2;
@@ -213,6 +214,7 @@ struct Welcome {
     static constexpr std::uint32_t kIndependentDisplay = 1u << 10;
     static constexpr std::uint32_t kDeviceStatus = 1u << 11;
     static constexpr std::uint32_t kUhidGamepad = 1u << 12;
+    static constexpr std::uint32_t kScreenState = 1u << 13;
 
     std::string serverVersion;
     std::string manufacturer;
@@ -1000,6 +1002,22 @@ struct DeviceStatus {
     }
 
     friend bool operator==(const DeviceStatus&, const DeviceStatus&) = default;
+};
+
+struct ScreenState {
+    static constexpr MessageType kType = MessageType::ScreenState;
+    static constexpr std::string_view kName = "ScreenState";
+
+    bool awake = false;
+    bool displayOff = false;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.flag8x2("awake", m.awake, "displayOff", m.displayOff);
+    }
+
+    friend bool operator==(const ScreenState&, const ScreenState&) = default;
 };
 
 struct Pong {

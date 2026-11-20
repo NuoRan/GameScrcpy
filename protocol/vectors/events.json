@@ -309,6 +309,50 @@
       "hex": "83050000000664017fff03e8"
     },
     {
+      "name": "screen-state-awake",
+      "message": "ScreenState",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "awake": true,
+        "displayOff": false
+      },
+      "hex": "83060000000101"
+    },
+    {
+      "name": "screen-state-asleep",
+      "message": "ScreenState",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "awake": false,
+        "displayOff": false
+      },
+      "hex": "83060000000100"
+    },
+    {
+      "name": "screen-state-awake-display-off",
+      "message": "ScreenState",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "awake": true,
+        "displayOff": true
+      },
+      "hex": "83060000000103"
+    },
+    {
+      "name": "screen-state-asleep-display-off",
+      "message": "ScreenState",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "awake": false,
+        "displayOff": true
+      },
+      "hex": "83060000000102"
+    },
+    {
       "name": "pong-typical",
       "message": "Pong",
       "channel": "control",

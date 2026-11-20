@@ -63,6 +63,7 @@ public enum MessageType {
     DISPLAY_CHANGED(0x8303, "DisplayChanged", Messages.DisplayChanged::new),
     FOREGROUND_APP_CHANGED(0x8304, "ForegroundAppChanged", Messages.ForegroundAppChanged::new),
     DEVICE_STATUS(0x8305, "DeviceStatus", Messages.DeviceStatus::new),
+    SCREEN_STATE(0x8306, "ScreenState", Messages.ScreenState::new),
     PONG(0x8401, "Pong", Messages.Pong::new),
     SERVER_GOODBYE(0x8402, "ServerGoodbye", Messages.ServerGoodbye::new),
     NOTICE(0x8403, "Notice", Messages.Notice::new),

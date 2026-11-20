@@ -19,6 +19,14 @@ public final class ScreenPower {
         Log.i(on ? "screen turned on" : "screen turned off while mirroring");
     }
 
+    public synchronized boolean off() {
+        return turnedOff;
+    }
+
+    public synchronized void forget() {
+        turnedOff = false;
+    }
+
     public synchronized void restore() {
         if (!turnedOff) {
             return;

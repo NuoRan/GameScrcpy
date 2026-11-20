@@ -43,6 +43,7 @@ device.transport.auto
 device.transport.wifi
 device.volumeDown
 device.volumeUp
+device.wake
 devices.grid
 devices.tile
 editor.delete

@@ -24,6 +24,7 @@ public:
     void setMuted(const QString& serial, bool muted) override;
     void setVolume(const QString& serial, double volume) override;
     void setScreenOff(const QString& serial, bool off) override;
+    void wakeScreen(const QString& serial) override;
     void setOrientation(const QString& serial, int orientation) override;
     void pressKey(const QString& serial, int keycode) override;
     void setDiagnostics(const QString& serial, bool shown) override;

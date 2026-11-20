@@ -87,6 +87,10 @@ public:
     void setAudioVolume(float volume);
     void setAudioTap(media::AudioTap tap);
     void setScreenOff(bool off);
+    void wakeScreen();
+    [[nodiscard]] bool screenOff() const noexcept;
+    [[nodiscard]] bool phoneAwake() const noexcept { return m_phoneAwake; }
+    [[nodiscard]] bool phoneDisplayOff() const noexcept { return m_phoneDisplayOff; }
     void setOrientation(protocol::OrientationMode mode);
     void setStatusReports(bool on);
     bool showSystemPanel(protocol::SystemPanelAction action);
@@ -133,6 +137,7 @@ signals:
     void touchUnavailable();
     void phoneClipboardRead(bool ok, const QString& text);
     void deviceStatusArrived(const gs::protocol::DeviceStatus& status);
+    void screenStateChanged();
     void padLinkChanged();
     void uhidOutput(quint16 id, const QByteArray& data);
     void uhidStatus(quint16 id, bool recognized, bool vibration);
@@ -167,6 +172,8 @@ private:
     void sendOrientation();
     void applyStatus();
     void sendStatus();
+    void screenStateReported(bool awake, bool displayOff);
+    void autoScreenOff();
 
     const adb::AdbClient m_adb;
     const QString m_serial;
@@ -185,6 +192,10 @@ private:
     bool m_clipboardAsked = false;
     int m_clipboardReads = 0;
     bool m_screenOff = false;
+    bool m_phoneAwake = true;
+    bool m_phoneDisplayOff = false;
+    std::atomic<bool> m_autoScreenOff{false};
+    std::atomic<bool> m_autoScreenOffPending{false};
     bool m_mouseReady = false;
     std::uint8_t m_mouseButtons = 0;
     protocol::OrientationMode m_orientation = protocol::OrientationMode::Follow;

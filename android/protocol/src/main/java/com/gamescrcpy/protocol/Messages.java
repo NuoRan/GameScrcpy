@@ -791,6 +791,20 @@ public final class Messages {
         }
     }
 
+    public static final class ScreenState implements Message {
+        public static final int AWAKE = 1;
+        public static final int DISPLAY_OFF = 2;
+
+        public int flags;
+
+        @Override public MessageType type() { return MessageType.SCREEN_STATE; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            flags = v.flags8(flags, "awake", "displayOff");
+        }
+    }
+
     public static final class Pong implements Message {
         public long nonce;
         public long clientTimeUs;

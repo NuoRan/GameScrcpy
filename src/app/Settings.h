@@ -279,6 +279,7 @@ struct Display {
     StatusCapsule statusCapsule = StatusCapsule::Auto;
     bool phoneStatus = false;
     bool cameraGlow = true;
+    bool screenOffWhileMirroring = false;
     EditingClose closeWhileEditing = EditingClose::Ask;
 
     template <typename V, typename Self>
@@ -339,6 +340,15 @@ struct Display {
                                                                 "lock is on."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "camera lock glow edge border outline orange frame"),
                    .live = true});
+        v.boolean("screenOffWhileMirroring", m.screenOffWhileMirroring,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Turn the phone's screen off while mirroring"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Turns the phone's screen off as soon as its picture "
+                                                                "appears, so the phone uses less power and stays cool; "
+                                                                "the picture, touches and keys keep working. Turn it "
+                                                                "back on with the screen button at any time."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "screen off dark sleep power saving turn off while "
+                                                             "mirroring"),
+                   .scope = Scope::Device});
         v.choice("closeWhileEditing", m.closeWhileEditing, kEditingCloseNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Closing while editing keys"),
                   .description = GS_TRANSLATE_NOOP("Settings", "What the close button of the mirror window does while "

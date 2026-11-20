@@ -286,6 +286,10 @@ void MirrorInputItem::mousePressEvent(QMouseEvent* event)
         return;
     }
     if (button == Qt::LeftButton) {
+        if (m_asleep) {
+            event->accept();
+            return;
+        }
         const std::optional<input::Vec2> at = normalized(m_content, event->position(), false);
         if (!at || m_touching) {
             event->setAccepted(m_touching);
@@ -346,6 +350,11 @@ void MirrorInputItem::mouseReleaseEvent(QMouseEvent* event)
 
 void MirrorInputItem::mouseDoubleClickEvent(QMouseEvent* event)
 {
+    if (event->button() == Qt::LeftButton && m_asleep && !m_relative && !m_capturing) {
+        emit wakeRequested();
+        event->accept();
+        return;
+    }
     event->setAccepted(m_touching || m_keysHeld != Qt::NoButton || m_buttons != 0);
 }
 

@@ -72,6 +72,10 @@ public:
     {
         calls.append(QStringLiteral("screen %1 %2").arg(serial).arg(off ? 1 : 0));
     }
+    void wakeScreen(const QString& serial) override
+    {
+        calls.append(QStringLiteral("wake ") + serial);
+    }
     void setOrientation(const QString& serial, int orientation) override
     {
         calls.append(QStringLiteral("orientation %1 %2").arg(serial).arg(orientation));
@@ -258,6 +262,15 @@ TEST_CASE("toggles report their state and name what they will do")
     CHECK(commands.trigger(QStringLiteral("device.screenOff"), QStringLiteral("B")));
     CHECK(host.calls ==
           QStringList{QStringLiteral("mute B 1"), QStringLiteral("mute B 0"), QStringLiteral("screen B 0")});
+
+    host.calls.clear();
+    CHECK(commands.title(QStringLiteral("device.wake"), QStringLiteral("B")) ==
+          QStringLiteral("Wake the phone screen"));
+    CHECK(commands.isEnabled(QStringLiteral("device.wake"), QStringLiteral("B")));
+    CHECK(commands.trigger(QStringLiteral("device.wake"), QStringLiteral("B")));
+    CHECK(host.calls == QStringList{QStringLiteral("wake B")});
+    host.list.front().screenControl = false;
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.wake"), QStringLiteral("B")));
 }
 
 TEST_CASE("the toolbar command belongs to the mirror window, has no key until the user gives it one, and acts on its device")

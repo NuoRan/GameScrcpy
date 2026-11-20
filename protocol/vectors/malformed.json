@@ -242,6 +242,27 @@
       "hex": "8305000000076501016d00e600"
     },
     {
+      "name": "screen-state-reserved-flags",
+      "channel": "control",
+      "direction": "toClient",
+      "error": "ReservedBitsSet",
+      "hex": "83060000000104"
+    },
+    {
+      "name": "screen-state-truncated",
+      "channel": "control",
+      "direction": "toClient",
+      "error": "Truncated",
+      "hex": "830600000000"
+    },
+    {
+      "name": "screen-state-trailing",
+      "channel": "control",
+      "direction": "toClient",
+      "error": "TrailingBytes",
+      "hex": "8306000000020100"
+    },
+    {
       "name": "subscribe-status-on-bulk",
       "channel": "bulk",
       "direction": "toServer",
@@ -414,7 +435,7 @@
       "channel": "handshake",
       "direction": "toClient",
       "error": "ReservedBitsSet",
-      "hex": "80030000000e00000000001c0000000000002000"
+      "hex": "80030000000e00000000001c0000000000004000"
     },
     {
       "name": "welcome-invalid-resumed",

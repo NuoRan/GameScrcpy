@@ -132,7 +132,7 @@ TEST_CASE("the encoder refuses to produce frames the decoder would reject")
     }
     SUBCASE("reserved capability bits")
     {
-        const auto result = encodeFrame(Welcome{.capabilities = 1U << 13U});
+        const auto result = encodeFrame(Welcome{.capabilities = 1U << 14U});
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error() == EncodeError::ValueOutOfRange);
     }
@@ -230,6 +230,9 @@ TEST_CASE("a phone status starts out unknown in every item and travels on the co
     CHECK(isAllowedIn(FrameContext::Control, static_cast<std::uint16_t>(MessageType::DeviceStatus)));
     CHECK_FALSE(isAllowedIn(FrameContext::Companion, static_cast<std::uint16_t>(MessageType::DeviceStatus)));
     CHECK((Welcome::kCapabilityMask & Welcome::kDeviceStatus) != 0U);
+    CHECK((Welcome::kCapabilityMask & Welcome::kScreenState) != 0U);
+    CHECK(isAllowedIn(FrameContext::Control, static_cast<std::uint16_t>(MessageType::ScreenState)));
+    CHECK_FALSE(isAllowedIn(FrameContext::Bulk, static_cast<std::uint16_t>(MessageType::ScreenState)));
 }
 
 TEST_CASE("the companion's typing and key hint messages stay in their context and within their limits (ADR-0104)")

@@ -65,6 +65,11 @@ void AppCommandHost::setScreenOff(const QString& serial, bool off)
     m_devices.setScreenOff(serial, off);
 }
 
+void AppCommandHost::wakeScreen(const QString& serial)
+{
+    m_devices.wakeScreen(serial);
+}
+
 void AppCommandHost::setOrientation(const QString& serial, int orientation)
 {
     m_devices.setOrientation(serial, orientation);

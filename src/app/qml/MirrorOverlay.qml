@@ -2102,6 +2102,17 @@ Item {
             }
 
             Button {
+                objectName: "miniScreenButton"
+                small: true
+                tone: "secondary"
+                iconName: screenCommand.icon
+                toolTip: screenCommand.title
+                Accessible.name: screenCommand.title
+                enabled: screenCommand.enabled
+                onClicked: screenCommand.trigger()
+            }
+
+            Button {
                 small: true
                 tone: "secondary"
                 iconName: "x"

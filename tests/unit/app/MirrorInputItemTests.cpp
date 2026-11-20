@@ -488,6 +488,31 @@ TEST_CASE("R9: when the camera locks in relative mode the item lets go of the bu
     CHECK(s.buttons == std::vector<int>{1, 0});
 }
 
+TEST_CASE("R10: a double-click on the black picture wakes a sleeping phone and sends no taps, and is a plain click "
+          "while it is awake")
+{
+    Surface s;
+    std::size_t wakes = 0;
+    QObject::connect(s.item, &MirrorInputItem::wakeRequested, [&wakes] { ++wakes; });
+    CHECK_FALSE(s.item->screenAsleep());
+
+    s.item->setScreenAsleep(true);
+    CHECK(s.item->screenAsleep());
+    QTest::mouseDClick(&s.window, Qt::LeftButton, {}, QPoint(150, 75));
+    CHECK(wakes == 1);
+    CHECK(s.touches.empty());
+
+    QTest::mouseClick(&s.window, Qt::LeftButton, {}, QPoint(150, 75));
+    CHECK(s.touches.empty());
+
+    s.item->setScreenAsleep(false);
+    QTest::mouseDClick(&s.window, Qt::LeftButton, {}, QPoint(150, 75));
+    CHECK(wakes == 1);
+    REQUIRE(s.touches.size() == 2);
+    CHECK(s.touches[0].phase == CursorPhase::Down);
+    CHECK(s.touches[1].phase == CursorPhase::Up);
+}
+
 int main(int argc, char** argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");

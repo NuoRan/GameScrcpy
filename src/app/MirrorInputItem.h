@@ -35,6 +35,8 @@ public:
     [[nodiscard]] bool typing() const noexcept { return m_typing; }
     void setRelativeMouse(bool on, QSizeF target = {}, int turn = 0);
     [[nodiscard]] bool relativeMouse() const noexcept { return m_relative; }
+    void setScreenAsleep(bool asleep) { m_asleep = asleep; }
+    [[nodiscard]] bool screenAsleep() const noexcept { return m_asleep; }
 
     [[nodiscard]] static std::optional<input::Vec2> normalized(const QRectF& content, QPointF position, bool clamped);
     [[nodiscard]] static std::int16_t scrollUnits(int angleDelta) noexcept;
@@ -58,6 +60,7 @@ signals:
     void mouseRecenter(int x, int y);
     void mouseParked();
     void mouseButtonsChanged(int buttons);
+    void wakeRequested();
 
 protected:
     bool event(QEvent* event) override;
@@ -102,6 +105,7 @@ private:
     std::map<Qt::MouseButton, std::uint32_t> m_buttonKeys;
     std::map<int, HeldKey> m_heldKeys;
     std::vector<input::Chord> m_claimed;
+    bool m_asleep = false;
 };
 
 }

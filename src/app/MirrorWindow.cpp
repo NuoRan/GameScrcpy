@@ -102,6 +102,7 @@ MirrorWindow::MirrorWindow(const render::GraphicsDevice& graphics, std::shared_p
     connect(m_pointer, &MirrorInputItem::mouseRecenter, this, &MirrorWindow::mouseRecenter);
     connect(m_pointer, &MirrorInputItem::mouseParked, this, &MirrorWindow::mouseParked);
     connect(m_pointer, &MirrorInputItem::mouseButtonsChanged, this, &MirrorWindow::mouseButtonsChanged);
+    connect(m_pointer, &MirrorInputItem::wakeRequested, this, &MirrorWindow::wakeRequested);
     if (lowLatency) {
         QSurfaceFormat unthrottled = requestedFormat();
         unthrottled.setSwapInterval(0);
@@ -455,6 +456,7 @@ void MirrorWindow::setNoPicture(QSize canvas, int turn)
     m_turn = turn;
     m_video->setPlaceholderSize(canvas);
     m_pointer->setRelativeMouse(true, QSizeF(canvas), turn);
+    applyScreenAsleep();
     if (m_overlay != nullptr) {
         m_overlay->setProperty("noPicture", true);
         m_overlay->setProperty("controlTurn", turn);
@@ -868,6 +870,7 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
         fitToPicture();
     }
     applyPointer();
+    applyScreenAsleep();
     updateHints();
     if (m_editor == nullptr) {
         m_pointer->forceActiveFocus(Qt::OtherFocusReason);
@@ -1278,6 +1281,17 @@ void MirrorWindow::setPhoneStatus(const QVariantMap& state)
     if (m_overlay != nullptr) {
         m_overlay->setProperty("phoneStatus", m_phoneStatus);
     }
+}
+
+void MirrorWindow::setScreenAsleep(bool asleep)
+{
+    m_screenAsleep = asleep;
+    applyScreenAsleep();
+}
+
+void MirrorWindow::applyScreenAsleep()
+{
+    m_pointer->setScreenAsleep(m_screenAsleep && m_editor == nullptr && !m_noPicture);
 }
 
 void MirrorWindow::showToast(const QString& text, const QString& icon, const QString& actionText,

@@ -29,6 +29,8 @@ namespace gs::app {
 
 namespace {
 
+constexpr std::uint32_t kKeyWake = 224;
+
 std::int64_t steadyMicros() noexcept
 {
     return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
@@ -166,6 +168,10 @@ public:
 
     void onStateChanged(const session::SessionState& state) override
     {
+        if (state.phase == session::SessionPhase::Streaming) {
+            m_controller.m_autoScreenOffPending.store(m_controller.m_autoScreenOff.load(std::memory_order_relaxed),
+                                                     std::memory_order_release);
+        }
         if (UhidTouchSink* uhid = m_controller.m_uhidSink.get()) {
             uhid->phaseChanged(state.phase);
         }
@@ -279,6 +285,13 @@ public:
                 if (controller->m_statusReports) {
                     emit controller->deviceStatusArrived(reported);
                 }
+            }, Qt::QueuedConnection);
+            return;
+        }
+        if (const auto* screen = std::get_if<protocol::ScreenState>(&message)) {
+            QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, awake = screen->awake,
+                                                      displayOff = screen->displayOff] {
+                controller->screenStateReported(awake, displayOff);
             }, Qt::QueuedConnection);
             return;
         }
@@ -431,6 +444,10 @@ private:
             m_controller.m_benchFrames->put(frame.share());
         }
         m_controller.m_frames->put(std::move(frame));
+        if (m_controller.m_autoScreenOffPending.exchange(false, std::memory_order_acq_rel)) {
+            QMetaObject::invokeMethod(&m_controller, [controller = &m_controller] { controller->autoScreenOff(); },
+                                      Qt::QueuedConnection);
+        }
     }
 
     void measure(LatencyMeter& meter, const media::VideoFrame& frame)
@@ -919,6 +936,10 @@ void SessionController::start(session::TransportChoice transport, const settings
     }
     releaseSession();
     m_screenOff = false;
+    m_phoneAwake = true;
+    m_phoneDisplayOff = false;
+    m_autoScreenOff.store(settings.display.screenOffWhileMirroring, std::memory_order_relaxed);
+    m_autoScreenOffPending.store(m_autoScreenOff.load(std::memory_order_relaxed), std::memory_order_release);
     m_orientation = protocol::OrientationMode::Follow;
     session::SessionOptions options;
     options.clientVersion = std::string(buildInfo().version);
@@ -1095,11 +1116,70 @@ void SessionController::applyLaunch()
 
 void SessionController::setScreenOff(bool off)
 {
-    if (off == m_screenOff) {
+    if (off) {
+        if (m_screenOff && (m_capabilities & protocol::Welcome::kScreenState) == 0) {
+            return;
+        }
+        m_screenOff = true;
+        sendScreen();
         return;
     }
-    m_screenOff = off;
-    sendScreen();
+    wakeScreen();
+}
+
+void SessionController::wakeScreen()
+{
+    const bool reported = (m_capabilities & protocol::Welcome::kScreenState) != 0;
+    const bool asleep = reported && !m_phoneAwake;
+    const bool hidden = reported ? m_phoneDisplayOff : m_screenOff;
+    if (!asleep && !hidden) {
+        return;
+    }
+    m_screenOff = false;
+    if (asleep) {
+        pressKey(kKeyWake);
+    }
+    if (hidden) {
+        sendScreen();
+    }
+}
+
+bool SessionController::screenOff() const noexcept
+{
+    if ((m_capabilities & protocol::Welcome::kScreenState) != 0) {
+        return !m_phoneAwake || m_phoneDisplayOff;
+    }
+    return m_screenOff;
+}
+
+void SessionController::screenStateReported(bool awake, bool displayOff)
+{
+    if (awake == m_phoneAwake && displayOff == m_phoneDisplayOff) {
+        return;
+    }
+    m_phoneAwake = awake;
+    m_phoneDisplayOff = displayOff;
+    emit screenStateChanged();
+}
+
+void SessionController::autoScreenOff()
+{
+    if (!m_session || (m_capabilities & protocol::Welcome::kDisplayPower) == 0) {
+        return;
+    }
+    if (m_phase != session::SessionPhase::Streaming) {
+        m_autoScreenOffPending.store(true, std::memory_order_release);
+        return;
+    }
+    protocol::SetDisplayPower power;
+    power.on = false;
+    if (!m_session->send(power)) {
+        m_autoScreenOffPending.store(true, std::memory_order_release);
+        return;
+    }
+    qInfo("%s: the screen is turned off while mirroring", qUtf8Printable(m_serial));
+    m_screenOff = true;
+    emit screenStateChanged();
 }
 
 void SessionController::setOrientation(protocol::OrientationMode mode)

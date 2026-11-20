@@ -134,7 +134,7 @@ class RobustnessTest {
         assertEncodeError(EncodeError.MALFORMED_UTF8, () -> Codec.encodeFrame(text));
 
         final Welcome reserved = new Welcome();
-        reserved.capabilities = 1L << 13;
+        reserved.capabilities = 1L << 14;
         assertEncodeError(EncodeError.VALUE_OUT_OF_RANGE, () -> Codec.encodeFrame(reserved));
 
         final DeviceStatus overfull = new DeviceStatus();
@@ -350,6 +350,9 @@ class RobustnessTest {
         assertTrue(FrameContext.CONTROL.allows(MessageType.DEVICE_STATUS));
         assertFalse(FrameContext.COMPANION.allows(MessageType.DEVICE_STATUS));
         assertEquals(Constants.CAPABILITY_DEVICE_STATUS, Constants.CAPABILITY_MASK & Constants.CAPABILITY_DEVICE_STATUS);
+        assertEquals(Constants.CAPABILITY_SCREEN_STATE, Constants.CAPABILITY_MASK & Constants.CAPABILITY_SCREEN_STATE);
+        assertTrue(FrameContext.CONTROL.allows(MessageType.SCREEN_STATE));
+        assertFalse(FrameContext.BULK.allows(MessageType.SCREEN_STATE));
     }
 
     @Test

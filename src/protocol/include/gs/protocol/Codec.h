@@ -39,6 +39,7 @@ using ToServerMessage = std::variant<
 using ToClientMessage = std::variant<
     ServerHello, Welcome, HandshakeError, ChannelAccepted,
     UhidOutput, UhidStatus, ClipboardChanged, ClipboardAck, DisplayChanged, ForegroundAppChanged, DeviceStatus,
+    ScreenState,
     Pong, ServerGoodbye, Notice,
     AppList, AppIcon, Screenshot, RequestFailed,
     CompanionWelcome, OverlayChanged,
