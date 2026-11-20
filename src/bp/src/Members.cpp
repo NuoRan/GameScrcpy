@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 
+#include "Families.h"
 #include "TimelineShared.h"
 
 #include "gs/bp/Api.h"
@@ -561,6 +562,7 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
     Json fields = Json::array();
     std::set<std::string, std::less<>> named;
     const std::string& type = node.type;
+    detail::familyFields(asset, graph, node, context, fields, named);
     if (type == "event.key") {
         named.insert("key");
         fields.push_back(field("key", say(context, "detail:key"), "key", textMember(node.data, "key")));
@@ -1746,6 +1748,14 @@ FieldResult editNodeField(Asset& asset, Graph& graph, std::string_view nodeId, c
         node->comment = value.is_string() ? value.get<std::string>() : std::string();
         return handled();
     }
+    if (const detail::FamilyEdit edited = detail::familyEdit(asset, graph, *node, name, value, context);
+        edited.handled) {
+        return edited.reason.empty() ? handled() : failed(edited.reason);
+    }
+    node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
     if (node->type.starts_with("event.")) {
         const FieldResult result = editEventField(asset, graph, nodeId, name, value, context);
         if (result.handled) {
@@ -1826,6 +1836,17 @@ Json Blueprint::details(std::string_view page, std::string_view key) const
         return graphNameDetails(*graph, context);
     }
     return emptyDetails();
+}
+
+nlohmann::ordered_json detail::detailField(std::string name, std::string label, std::string kind,
+                                           nlohmann::ordered_json value)
+{
+    return bp::field(std::move(name), std::move(label), std::move(kind), std::move(value));
+}
+
+nlohmann::ordered_json detail::detailChoice(std::string value, std::string text)
+{
+    return bp::choiceOf(std::move(value), std::move(text));
 }
 
 namespace {

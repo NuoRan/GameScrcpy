@@ -172,6 +172,17 @@ gs_add_unit_test(gs_script_tests
     SOURCES
         unit/script/AiAskTests.cpp
         unit/script/BpCompileTests.cpp
+        unit/script/BpFamCollectionsTests.cpp
+        unit/script/BpFamCompareTests.cpp
+        unit/script/BpFamDelegatesTests.cpp
+        unit/script/BpFamFlowTests.cpp
+        unit/script/BpFamMakeTests.cpp
+        unit/script/BpFamMathTests.cpp
+        unit/script/BpFamObjectsTests.cpp
+        unit/script/BpFamPointsTests.cpp
+        unit/script/BpFamTextTests.cpp
+        unit/script/BpFamTimersTests.cpp
+        unit/script/BpFamValidTests.cpp
         unit/script/BpImportTests.cpp
         unit/script/BpTimelineTests.cpp
         unit/script/BpSampleComponentTests.cpp
@@ -579,6 +590,7 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AutoMirror.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.h"
+            "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabelsFamilies.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.cpp"
@@ -1204,6 +1216,17 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/ComponentBaseTests.cpp
         unit/bp/ComponentInheritanceTests.cpp
         unit/bp/EditTests.cpp
+        unit/bp/FamCollectionsTests.cpp
+        unit/bp/FamCompareTests.cpp
+        unit/bp/FamDelegatesTests.cpp
+        unit/bp/FamFlowTests.cpp
+        unit/bp/FamMakeTests.cpp
+        unit/bp/FamMathTests.cpp
+        unit/bp/FamObjectsTests.cpp
+        unit/bp/FamPointsTests.cpp
+        unit/bp/FamTextTests.cpp
+        unit/bp/FamTimersTests.cpp
+        unit/bp/FamValidTests.cpp
         unit/bp/Fixture.h
         unit/bp/ImportTests.cpp
         unit/bp/InterfaceTests.cpp

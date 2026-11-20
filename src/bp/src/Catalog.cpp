@@ -1,5 +1,6 @@
 #include "gs/bp/Nodes.h"
 
+#include "Families.h"
 #include "TimelineShared.h"
 
 #include "gs/bp/Api.h"
@@ -18,10 +19,10 @@ namespace gs::bp {
 
 namespace {
 
-constexpr std::string_view kGroups[] = {"events", "task", "components", "touch",    "vision",     "flow",
-                                        "wait",   "vars",       "types",    "device",     "ui",
-                                        "mapping", "math",      "text",     "list",       "dict",
-                                        "set",    "log",        "functions", "macros",    "interfaces",
+constexpr std::string_view kGroups[] = {"events",   "task",       "components", "touch",      "vision",   "flow",
+                                        "wait",     "timers",     "vars",       "types",      "objects",  "device",
+                                        "ui",       "mapping",    "math",       "points",     "text",     "list",
+                                        "dict",     "set",        "log",        "functions",  "macros",   "interfaces",
                                         "extensions", "other"};
 
 std::size_t groupIndex(std::string_view group)
@@ -224,6 +225,7 @@ public:
     {
         events();
         flows();
+        families();
         api();
         controlMembers();
         ownMembers();
@@ -284,6 +286,16 @@ private:
     [[nodiscard]] std::string groupTitle(const std::string& group) const
     {
         return text(c, "group:" + group, group);
+    }
+
+    void families()
+    {
+        std::vector<detail::FamilyEntry> entries;
+        detail::familyCatalog(a, g, c, entries);
+        for (detail::FamilyEntry& entry : entries) {
+            add(std::move(entry.id), std::move(entry.group), std::move(entry.node), std::move(entry.english),
+                std::move(entry.keywords));
+        }
     }
 
     void events();

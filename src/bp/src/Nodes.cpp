@@ -1,5 +1,6 @@
 #include "gs/bp/Nodes.h"
 
+#include "Families.h"
 #include "MacroShared.h"
 #include "TimelineShared.h"
 
@@ -230,6 +231,28 @@ PinSpec paramPin(const Asset& asset, const Context& context, const Param& param,
 }
 
 }
+
+std::string detail::nodeText(const Context& context, std::string_view key, std::string_view english)
+{
+    return bp::text(context, key, english);
+}
+
+PinSpec detail::execPinOf(std::string id, std::string label)
+{
+    return bp::execPin(std::move(id), std::move(label));
+}
+
+PinSpec detail::dataPinOf(std::string id, std::string label, std::string type, bool optional, const Asset& asset,
+                          const Context& context)
+{
+    return bp::dataPin(std::move(id), std::move(label), std::move(type), optional, asset, context);
+}
+
+PinSpec detail::paramPinOf(const Asset& asset, const Context& context, const Param& param, bool optional)
+{
+    return bp::paramPin(asset, context, param, optional);
+}
+
 namespace {
 
 NodeSpec specAt(const Asset& asset, const Graph& graph, const Node& node, const Context& context, int depth);
@@ -364,6 +387,9 @@ public:
 
     NodeSpec run()
     {
+        if (detail::familySpec(a, g, n, c, s)) {
+            return s;
+        }
         if (n.type == "default.action") {
             defaultAction();
         } else if (n.type.starts_with("event.")) {

@@ -1,4 +1,5 @@
 #include "CompileShared.h"
+#include "Families.h"
 
 #include <algorithm>
 #include <cctype>
@@ -1225,6 +1226,9 @@ void emitProbe(Build& b, const Graph& graph, const Node& node)
 
 void emitPureBody(Build& b, const Graph& graph, const Node& node)
 {
+    if (familyPure(b, graph, node)) {
+        return;
+    }
     if (node.type == "var.get") {
         put(b, "return { value: " + varRead(b, graph, node) + " };");
         return;
@@ -1330,7 +1334,8 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
     emitProbe(b, graph, node);
     const std::string& type = node.type;
     const std::string leave = graph.kind == GraphKind::Function ? "return __ret;" : "return;";
-    if (type.starts_with("event.") || type == "default.action") {
+    if (familyExec(b, graph, node, runner)) {
+    } else if (type.starts_with("event.") || type == "default.action") {
         emitEventPayload(b, graph, node);
         emitNext(b, graph, node, "then");
     } else if (type == "function.entry" || type == "state.entry") {

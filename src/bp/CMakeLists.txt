@@ -17,6 +17,19 @@ add_library(gs_bp STATIC
     src/CompileShared.h
     src/Context.cpp
     src/Edit.cpp
+    src/FamCollections.cpp
+    src/FamCompare.cpp
+    src/FamDelegates.cpp
+    src/FamFlow.cpp
+    src/FamMake.cpp
+    src/FamMath.cpp
+    src/FamObjects.cpp
+    src/FamPoints.cpp
+    src/FamText.cpp
+    src/FamTimers.cpp
+    src/FamValid.cpp
+    src/Families.cpp
+    src/Families.h
     src/Interface.cpp
     src/Macro.cpp
     src/MacroShared.h

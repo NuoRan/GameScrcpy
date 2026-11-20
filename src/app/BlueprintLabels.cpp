@@ -14,6 +14,8 @@
 
 namespace gs::app {
 
+void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entries);
+
 namespace {
 
 constexpr const char* kContext = "Blueprint";
@@ -1090,6 +1092,7 @@ const std::map<std::string_view, const char*, std::less<>>& table()
         for (const Entry& entry : kEntries) {
             entries.emplace(entry.key, entry.text);
         }
+        addFamilyLabels(entries);
         return entries;
     }();
     return made;

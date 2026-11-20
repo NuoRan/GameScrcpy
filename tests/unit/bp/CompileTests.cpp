@@ -405,7 +405,7 @@ TEST_CASE("R10: a component's timeline and key paths and a task start keep the i
         nlohmann::json::array({node("n1", "event.task"),
                                node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"go"}}})}),
         nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}),
-        "task");
+        "task"));
     INFO((task.diagnostics.empty() ? std::string() : task.diagnostics.front().text));
     REQUIRE(task.ok);
     CHECK(task.javascript.find("const __f0 = __bp.frame(") != std::string::npos);

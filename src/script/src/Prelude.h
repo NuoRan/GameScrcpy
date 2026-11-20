@@ -8,7 +8,7 @@ namespace gs::script::detail {
 
 inline constexpr std::string_view kPreludeName = "<gs>";
 
-inline constexpr std::array<std::string_view, 23> kPreludeParts{
+inline constexpr std::array<std::string_view, 35> kPreludeParts{
     R"js(((host) => {
     "use strict";
     const defineProperty = Object.defineProperty;
@@ -5101,6 +5101,30 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
         return freeze({ x, y });
     };
 )js",
+    R"js(    const bpExtra = {};
+)js",
+    R"js(    bpExtra.objects = freeze({});
+)js",
+    R"js(    bpExtra.make = freeze({});
+)js",
+    R"js(    bpExtra.valid = freeze({});
+)js",
+    R"js(    bpExtra.timers = freeze({});
+)js",
+    R"js(    bpExtra.delegates = freeze({});
+)js",
+    R"js(    bpExtra.compare = freeze({});
+)js",
+    R"js(    bpExtra.text = freeze({});
+)js",
+    R"js(    bpExtra.collections = freeze({});
+)js",
+    R"js(    bpExtra.points = freeze({});
+)js",
+    R"js(    bpExtra.flow = freeze({});
+)js",
+    R"js(    bpExtra.math = freeze({});
+)js",
     R"js(    const bpTimelineValue = (track, at) => {
         const keys = Array.isArray(track.keys) ? track.keys : [];
         if (keys.length === 0) {
@@ -5411,6 +5435,7 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
     defineProperty(globalThis, "__bp", {
         ...replaceable,
         value: freeze({
+            ...bpExtra,
             frame: bpFrame,
             child: bpChild,
             path: bpPath,
