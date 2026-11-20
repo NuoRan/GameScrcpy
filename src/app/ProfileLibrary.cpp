@@ -137,7 +137,9 @@ bool carriesLogic(const QString& source, bool folder)
     }
     const ext::ArchiveListing listing = ext::inspectArchive(path);
     return std::ranges::any_of(listing.files, [](const ext::ArchiveEntry& entry) {
-        return entry.path == "logic.ts" || entry.path == "logic.js" || entry.path.starts_with("components/");
+        return entry.path == "logic.ts" || entry.path == "logic.js" || entry.path == "logic.gsbp" ||
+               entry.path == "task.gsbp" || entry.path == "component.gsbp" ||
+               entry.path.starts_with("components/") || entry.path.starts_with("controls/");
     });
 }
 
@@ -1282,15 +1284,11 @@ QString ProfileLibrary::freeId(const QString& base, const QStringList& reserved)
 
 std::string logicEntryOf(const std::filesystem::path& folder)
 {
-    for (const char* name : {"logic.ts", "logic.js"}) {
+    for (const char* name : {"logic.ts", "logic.js", "logic.gsbp"}) {
         std::error_code error;
         if (std::filesystem::is_regular_file(folder / name, error)) {
             return name;
         }
-    }
-    std::error_code blueprint;
-    if (std::filesystem::is_regular_file(folder / "logic.gsbp", blueprint)) {
-        return "logic.gsbp";
     }
     return script::controlModules(folder).empty() ? std::string() : std::string("logic.ts");
 }

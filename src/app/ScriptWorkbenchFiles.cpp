@@ -1,5 +1,7 @@
 #include "ScriptWorkbenchFiles.h"
 
+#include <gs/bp/Blueprint.h>
+#include <gs/bp/Context.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
@@ -32,6 +34,7 @@ constexpr qsizetype kMostWatchedFolders = 256;
 constexpr auto kCodeSuffixes = std::to_array<std::u16string_view>({u"ts", u"mts", u"cts", u"js", u"mjs", u"cjs"});
 constexpr auto kImageSuffixes = std::to_array<std::u16string_view>({u"png", u"jpg", u"jpeg", u"bmp", u"gif", u"webp"});
 constexpr auto kTextSuffixes = std::to_array<std::u16string_view>({u"json", u"md", u"txt", u"csv", u"yml", u"yaml"});
+constexpr auto kBlueprintSuffixes = std::to_array<std::u16string_view>({u"gsbp"});
 
 template <std::size_t N>
 bool listed(QStringView suffix, const std::array<std::u16string_view, N>& suffixes)
@@ -125,6 +128,20 @@ bool forbiddenSegment(QStringView segment)
                                [forbidden](QChar c) { return c.unicode() < 0x20 || forbidden.contains(c); });
 }
 
+class RawLabels final : public gs::bp::Labels
+{
+public:
+    [[nodiscard]] std::string text(std::string_view key) const override { return std::string(key); }
+    [[nodiscard]] std::string english(std::string_view key) const override { return std::string(key); }
+    [[nodiscard]] std::string keyName(std::string_view key) const override { return std::string(key); }
+};
+
+const gs::bp::Labels& rawLabels()
+{
+    static const RawLabels labels;
+    return labels;
+}
+
 }
 
 QString controlAccess(const QString& id)
@@ -156,6 +173,9 @@ ScriptFileKind fileKindOf(QStringView path)
         return ScriptFileKind::Other;
     }
     const QStringView suffix = name.sliced(dot + 1);
+    if (listed(suffix, kBlueprintSuffixes)) {
+        return ScriptFileKind::Blueprint;
+    }
     if (listed(suffix, kCodeSuffixes)) {
         return ScriptFileKind::Code;
     }
@@ -166,6 +186,23 @@ ScriptFileKind fileKindOf(QStringView path)
         return ScriptFileKind::Text;
     }
     return ScriptFileKind::Other;
+}
+
+bool controlBlueprintsIn(const QString& folder)
+{
+    const QDir controls(QDir(folder).filePath(QStringLiteral("controls")));
+    for (const QFileInfo& info : controls.entryInfoList(QDir::Files | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
+        const QString suffix = info.suffix();
+        if (listed(QStringView(suffix), kBlueprintSuffixes)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool blueprintPath(QStringView path)
+{
+    return fileKindOf(path) == ScriptFileKind::Blueprint;
 }
 
 std::vector<ScriptFile> scriptFiles(const QString& folder, const QSet<QString>& collapsed)
@@ -184,8 +221,9 @@ QStringList watchedFolders(const QString& folder)
 
 QString logicEntryIn(const QString& folder)
 {
-    for (const QString& name : {QStringLiteral("logic.ts"), QStringLiteral("logic.js"), QStringLiteral("task.ts"),
-                                QStringLiteral("component.ts")}) {
+    for (const QString& name : {QStringLiteral("logic.ts"), QStringLiteral("logic.js"), QStringLiteral("logic.gsbp"),
+                                QStringLiteral("task.ts"), QStringLiteral("task.gsbp"),
+                                QStringLiteral("component.ts"), QStringLiteral("component.gsbp")}) {
         if (QFileInfo(QDir(folder).filePath(name)).isFile()) {
             return name;
         }
@@ -361,6 +399,49 @@ QString checkedFileName(const QString& typed, QString& problem)
     }
     problem.clear();
     return name;
+}
+
+std::shared_ptr<const gs::bp::Api> blueprintApi()
+{
+    static const std::shared_ptr<const gs::bp::Api> api = [] {
+        std::string report;
+        std::string declarations;
+        for (const script::ApiFile& file : script::apiFiles()) {
+            if (file.path.ends_with("api-report.json")) {
+                report = file.contents;
+            } else if (file.path.ends_with("gamescrcpy.d.ts")) {
+                declarations = file.contents;
+            }
+        }
+        return bp::loadApi(report, declarations);
+    }();
+    return api;
+}
+
+std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, const QString& module)
+{
+    return bp::readContext(toPath(folder), module.toStdString(), blueprintApi(), &rawLabels());
+}
+
+QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QString& module, const QString& base)
+{
+    gs::bp::Asset asset = bp::Blueprint::starter(kind, *blueprintContext(folder, module));
+    if (!base.isEmpty()) {
+        asset.component.base = base.toStdString();
+    }
+    return QString::fromStdString(bp::writeAsset(asset));
+}
+
+QString staleLayoutOf(const QString& path)
+{
+    QString stem = QDir::fromNativeSeparators(path);
+    for (const QString& extension : {QStringLiteral(".ts"), QStringLiteral(".mts"), QStringLiteral(".js")}) {
+        if (stem.endsWith(extension, Qt::CaseInsensitive) && stem.size() > extension.size()) {
+            stem.chop(extension.size());
+            break;
+        }
+    }
+    return stem + QStringLiteral(".blueprint.json");
 }
 
 }

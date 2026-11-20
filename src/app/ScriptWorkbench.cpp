@@ -10,6 +10,7 @@
 #include <gs/input/Profile.h>
 #include <gs/media/FrameSnapshot.h>
 #include <gs/platform/AtomicFile.h>
+#include <gs/script/ApiFiles.h>
 
 #include <QByteArrayView>
 #include <QClipboard>
@@ -117,6 +118,8 @@ QString kindName(const ScriptFile& file)
     switch (file.kind) {
     case ScriptFileKind::Code:
         return QStringLiteral("code");
+    case ScriptFileKind::Blueprint:
+        return QStringLiteral("blueprint");
     case ScriptFileKind::Text:
         return QStringLiteral("text");
     case ScriptFileKind::Image:
@@ -370,7 +373,7 @@ void ScriptDocument::replaceText(const QString& text)
 
 bool ScriptDocument::edit(std::span<const TextChange> changes)
 {
-    if (readOnly() || !script()) {
+    if (readOnly() || !(script() || blueprint())) {
         return false;
     }
     std::vector<TextChange> ordered(changes.begin(), changes.end());
@@ -929,7 +932,8 @@ QString ScriptWorkbench::fingerprint() const
     QString print;
     const QDir root(m_folder);
     for (const ScriptFile& file : scriptFiles(m_folder, {})) {
-        if (file.folder || (file.kind != ScriptFileKind::Code && !file.path.endsWith(u".json", Qt::CaseInsensitive))) {
+        if (file.folder || (file.kind != ScriptFileKind::Code && file.kind != ScriptFileKind::Blueprint &&
+                            !file.path.endsWith(u".json", Qt::CaseInsensitive))) {
             continue;
         }
         const QFileInfo info(root.filePath(file.path));
@@ -969,20 +973,125 @@ int ScriptWorkbench::openControl(const QString& id)
             break;
         }
     }
+    if (!QFileInfo(QDir(m_folder).filePath(QStringLiteral("controls/%1.ts").arg(id))).isFile() &&
+        QFileInfo(QDir(m_folder).filePath(QStringLiteral("controls/%1.gsbp").arg(id))).isFile()) {
+        return open(QStringLiteral("controls/%1.gsbp").arg(id));
+    }
     return openFresh(QStringLiteral("controls/%1.ts").arg(id), controlStarter(id, shape));
 }
 
 int ScriptWorkbench::openLibrary()
 {
+    if (!QFileInfo(QDir(m_folder).filePath(QStringLiteral("library.ts"))).isFile() &&
+        QFileInfo(QDir(m_folder).filePath(QStringLiteral("library.gsbp"))).isFile()) {
+        return open(QStringLiteral("library.gsbp"));
+    }
     return openFresh(QStringLiteral("library.ts"), QString());
 }
 
-int ScriptWorkbench::openFresh(const QString& path, const QString& initial)
+int ScriptWorkbench::newBlueprint(const QString& kind)
+{
+    QString path;
+    if (kind == u"profile") {
+        path = QStringLiteral("logic.gsbp");
+    } else if (kind == u"library") {
+        path = QStringLiteral("library.gsbp");
+    } else {
+        return -1;
+    }
+    if (documentIndex(path) >= 0 || QFileInfo(QDir(m_folder).filePath(path)).isFile()) {
+        return open(path);
+    }
+    if (m_locked || m_readOnly) {
+        emit notify(tr("This blueprint cannot be written here"), QStringLiteral("warn"));
+        return -1;
+    }
+    const gs::bp::AssetKind assetKind =
+        kind == u"library" ? gs::bp::AssetKind::Library : gs::bp::AssetKind::Profile;
+    const QString text = blueprintStarter(assetKind, m_folder, path);
+    if (const std::error_code error =
+            platform::writeFileAtomically(toPath(QDir(m_folder).filePath(path)), text.toStdString());
+        error) {
+        emit notify(platform::fileBusy(error) ? busyText() : tr("%1 could not be created").arg(path),
+                    QStringLiteral("bad"));
+        return -1;
+    }
+    if (InputReadGrants* grants = InputReadGrants::instance()) {
+        grants->allowFolder(m_folder);
+    }
+    rescan();
+    return open(path);
+}
+
+int ScriptWorkbench::newCode(const QString& kind)
+{
+    QString path;
+    QString text;
+    if (kind == u"profile") {
+        path = QStringLiteral("logic.ts");
+        text = starterLogic(m_controlIds);
+    } else if (kind == u"library") {
+        path = QStringLiteral("library.ts");
+    } else {
+        return -1;
+    }
+    if (documentIndex(path) >= 0 || QFileInfo(QDir(m_folder).filePath(path)).isFile()) {
+        return open(path);
+    }
+    if (m_locked || m_readOnly) {
+        emit notify(tr("This file cannot be written here"), QStringLiteral("warn"));
+        return -1;
+    }
+    if (const std::error_code error =
+            platform::writeFileAtomically(toPath(QDir(m_folder).filePath(path)), text.toStdString());
+        error) {
+        emit notify(platform::fileBusy(error) ? busyText() : tr("%1 could not be created").arg(path),
+                    QStringLiteral("bad"));
+        return -1;
+    }
+    const std::filesystem::path root = toPath(m_folder);
+    std::error_code missing;
+    if (!std::filesystem::exists(root / "tsconfig.json", missing) && !missing) {
+        static_cast<void>(platform::writeFileAtomically(root / "tsconfig.json", script::profileTsconfig()));
+    }
+    if (InputReadGrants* grants = InputReadGrants::instance()) {
+        grants->allowFolder(m_folder);
+    }
+    rescan();
+    const int index = open(path);
+    if (index >= 0) {
+        startTypes();
+        scheduleCheck();
+    }
+    return index;
+}
+
+int ScriptWorkbench::openControlBlueprint(const QString& id)
+{
+    static const QRegularExpression unsafe(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]"));
+    if (id.isEmpty() || id == u"." || id == u".." || id.endsWith(u'.') || id.endsWith(u' ') ||
+        unsafe.match(id).hasMatch()) {
+        return -1;
+    }
+    const QString path = QStringLiteral("controls/%1.gsbp").arg(id);
+    return openFresh(path, blueprintStarter(gs::bp::AssetKind::Control, m_folder, path), ScriptFileKind::Blueprint);
+}
+
+bool ScriptWorkbench::hasOldLayout(const QString& path) const
+{
+    if (path.isEmpty()) {
+        return false;
+    }
+    const QString layout = staleLayoutOf(path);
+    return layout != path && QFileInfo(QDir(m_folder).filePath(layout)).isFile();
+}
+
+int ScriptWorkbench::openFresh(const QString& path, const QString& initial, ScriptFileKind kind)
 {
     if (documentIndex(path) >= 0 || QFileInfo(QDir(m_folder).filePath(path)).isFile()) {
         return open(path);
     }
-    auto* document = new ScriptDocument(*this, m_folder, path, ScriptFileKind::Code, this);
+    auto* document = new ScriptDocument(*this, m_folder, path, kind, this);
     document->markFresh(initial);
     const int index = adopt(document, path);
     if (index >= 0) {
@@ -1579,7 +1688,7 @@ void ScriptWorkbench::rescan()
                                 {QStringLiteral("kind"), kindName(file)}});
     }
     const bool hadLogic = m_hasLogic;
-    m_hasLogic = !logicEntryIn(m_folder).isEmpty();
+    m_hasLogic = !logicEntryIn(m_folder).isEmpty() || controlBlueprintsIn(m_folder);
     if (list != m_fileList || hadLogic != m_hasLogic) {
         m_fileList = std::move(list);
         emit filesChanged();
@@ -1774,7 +1883,7 @@ QVariantMap ScriptWorkbench::openScriptTexts() const
 {
     QVariantMap texts;
     for (const ScriptDocument* document : m_documents.all()) {
-        if (document->script() && !document->recorded()) {
+        if ((document->script() || document->blueprint()) && !document->recorded()) {
             texts.insert(document->path(), document->text());
         }
     }

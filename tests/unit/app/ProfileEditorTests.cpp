@@ -2,6 +2,8 @@
 #include "ComponentLibrary.h"
 #include "ProfileEditor.h"
 
+#include <gs/bp/Asset.h>
+
 #include <doctest/doctest.h>
 
 #include <windows.h>
@@ -2021,4 +2023,82 @@ TEST_CASE("R9: a profile renamed while its editor is open shows the new name and
 
     editor.renameProfile(QString());
     CHECK(editor.profileName() == QStringLiteral("Aim trainer 2"));
+}
+
+TEST_CASE("R10: a code name change reaches the blocks in controls/<id>.gsbp and moves that file with it")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString folder = dir.path();
+    const QByteArray asset = QByteArrayLiteral(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"control",
+        "control":"hold",
+        "graphs":[{"id":"g1","kind":"event","name":"事件图","nodes":[
+            {"id":"n1","type":"event.control","x":0,"y":0,"data":{"control":"hold","event":"onPress"}},
+            {"id":"n2","type":"call.control","x":100,"y":0,"data":{"control":"hold","member":"trigger"}}],
+          "wires":[]}]})");
+    writeAll(folder, QStringLiteral("controls/hold.gsbp"), asset);
+
+    ProfileEditor editor(Profile{}, kScreen);
+    editor.setLogic(folder, QString(), [](QString&) { return QString(); });
+    const QString id = editor.addComponent(QStringLiteral("hold"), 0.5, 0.5).value(QStringLiteral("id")).toString();
+    CHECK(id == QStringLiteral("hold"));
+    CHECK(editor.renameCode(QStringLiteral("hold"), QStringLiteral("fire")));
+
+    CHECK_FALSE(QFile::exists(QDir(folder).filePath(QStringLiteral("controls/hold.gsbp"))));
+    const QByteArray moved = readAll(folder, QStringLiteral("controls/fire.gsbp"));
+    REQUIRE_FALSE(moved.isEmpty());
+    const gs::bp::ReadResult read = gs::bp::readAsset(moved.toStdString());
+    REQUIRE(read.asset.has_value());
+    CHECK(read.asset->control == "fire");
+    REQUIRE(read.asset->graphs.size() == 1);
+    REQUIRE(read.asset->graphs[0].nodes.size() == 2);
+    CHECK(read.asset->graphs[0].nodes[0].data.value("control", std::string()) == std::string("fire"));
+    CHECK(read.asset->graphs[0].nodes[1].data.value("control", std::string()) == std::string("fire"));
+
+    editor.undo();
+    CHECK(QFile::exists(QDir(folder).filePath(QStringLiteral("controls/hold.gsbp"))));
+    CHECK(readAll(folder, QStringLiteral("controls/hold.gsbp")) == asset);
+}
+
+TEST_CASE("R10: deleting a component the blocks of a blueprint file use asks first, and both answers do what they say")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString folder = dir.path();
+    const QByteArray asset = QByteArrayLiteral(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "graphs":[{"id":"g1","kind":"event","name":"事件图","nodes":[
+            {"id":"n1","type":"event.control","x":0,"y":0,"data":{"control":"hold","event":"onPress"}},
+            {"id":"n2","type":"var.get","x":100,"y":0,"data":{"variable":"v1"}}],
+          "wires":[]}]})");
+    writeAll(folder, QStringLiteral("logic.gsbp"), asset);
+    writeAll(folder, QStringLiteral("controls/hold.gsbp"), asset);
+
+    ProfileEditor editor(Profile{}, kScreen);
+    editor.setLogic(folder, QString(), [](QString&) { return QString(); });
+    const QString id = editor.addComponent(QStringLiteral("hold"), 0.5, 0.5).value(QStringLiteral("id")).toString();
+    REQUIRE(id == QStringLiteral("hold"));
+
+    int asked = 0;
+    QObject::connect(&editor, &ProfileEditor::deleteAsked, [&asked](int uses) { asked = uses; });
+    editor.select({id});
+    editor.removeSelection();
+    CHECK(asked == 2);
+    CHECK(readAll(folder, QStringLiteral("logic.gsbp")) == asset);
+
+    editor.deleteSelection(false);
+    CHECK(editor.profile().controls.empty());
+    CHECK(readAll(folder, QStringLiteral("logic.gsbp")) == asset);
+    CHECK(QFile::exists(QDir(folder).filePath(QStringLiteral("controls/hold.gsbp"))));
+
+    editor.undo();
+    REQUIRE(editor.profile().controls.size() == 1);
+    editor.select({QString::fromStdString(editor.profile().controls[0].id)});
+    editor.deleteSelection(true);
+    CHECK(editor.profile().controls.empty());
+    CHECK_FALSE(QFile::exists(QDir(folder).filePath(QStringLiteral("controls/hold.gsbp"))));
+    const gs::bp::ReadResult read = gs::bp::readAsset(readAll(folder, QStringLiteral("logic.gsbp")).toStdString());
+    REQUIRE(read.asset.has_value());
+    REQUIRE(read.asset->graphs.size() == 1);
+    REQUIRE(read.asset->graphs[0].nodes.size() == 1);
+    CHECK(read.asset->graphs[0].nodes[0].id == "n2");
 }

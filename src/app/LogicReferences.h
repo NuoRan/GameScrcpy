@@ -80,6 +80,10 @@ using OpenTexts = std::map<QString, QByteArray>;
 [[nodiscard]] std::optional<std::string> literalValue(std::string_view literal);
 [[nodiscard]] std::string quotedLiteral(std::string_view value, char quote);
 [[nodiscard]] QStringList logicFilesIn(const std::filesystem::path& folder);
+[[nodiscard]] QStringList blueprintFilesIn(const std::filesystem::path& folder);
+[[nodiscard]] std::vector<QString> blueprintControlUseNodes(std::string_view json, std::string_view id);
+[[nodiscard]] std::vector<ControlUse> blueprintControlUsesIn(std::string_view json, const QString& file,
+                                                             std::string_view id);
 [[nodiscard]] std::vector<LogicReference> referencesIn(std::string_view source, const QString& file,
                                                        const ReferenceQuery& query);
 [[nodiscard]] ReferenceSearch findLogicReferences(const std::filesystem::path& folder, const ReferenceQuery& query,

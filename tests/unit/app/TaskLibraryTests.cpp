@@ -270,3 +270,70 @@ TEST_CASE("ADR-0091: a scheduled start wakes the phone, and puts back to sleep o
     CHECK_FALSE(sleepsWhenDone(true, 1));
     CHECK_FALSE(sleepsWhenDone(false, 0));
 }
+
+TEST_CASE("R10: a new task is a blueprint by default and a code task when asked for one")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+
+    const QString blueprint = library.add(QStringLiteral("Farm loop"), QStringLiteral("blueprint"));
+    REQUIRE_FALSE(blueprint.isEmpty());
+    const TaskEntry* entry = library.find(blueprint);
+    REQUIRE(entry != nullptr);
+    CHECK(entry->blueprint);
+    CHECK(QFile::exists(QDir(entry->folder).filePath(QStringLiteral("task.gsbp"))));
+    CHECK_FALSE(QFile::exists(QDir(entry->folder).filePath(QStringLiteral("task.ts"))));
+    CHECK(TaskLibrary::entryIn(entry->folder) == QStringLiteral("task.gsbp"));
+
+    const QString code = library.add(QStringLiteral("Farm loop"), QStringLiteral("code"));
+    REQUIRE_FALSE(code.isEmpty());
+    const TaskEntry* coded = library.find(code);
+    REQUIRE(coded != nullptr);
+    CHECK_FALSE(coded->blueprint);
+    CHECK(QFile::exists(QDir(coded->folder).filePath(QStringLiteral("task.ts"))));
+    CHECK(TaskLibrary::entryIn(coded->folder) == QStringLiteral("task.ts"));
+
+    const QString plain = library.add(QStringLiteral("Farm loop"));
+    REQUIRE_FALSE(plain.isEmpty());
+    CHECK_FALSE(library.find(plain)->blueprint);
+    CHECK(QFile::exists(QDir(library.find(plain)->folder).filePath(QStringLiteral("task.ts"))));
+
+    TaskLibrary reread(pathOf(root));
+    REQUIRE(reread.find(blueprint) != nullptr);
+    CHECK(reread.find(blueprint)->blueprint);
+    CHECK_FALSE(reread.find(code)->blueprint);
+    CHECK(reread.tasks().size() == 3);
+}
+
+TEST_CASE("R10: a blueprint task's settings are its editable variables without running anything")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path folder = pathOf(root) / "farm";
+    std::filesystem::create_directories(folder);
+    const char* asset = R"({"format":"gamescrcpy.blueprint","version":1,"kind":"task",
+        "variables":[{"id":"v1","name":"轮数","type":"int","default":4,"category":"","description":"",
+                      "keep":false,"editable":true,"public":false},
+                     {"id":"v2","name":"开镜","type":"bool","default":true,"category":"","description":"",
+                      "keep":false,"editable":true,"public":false},
+                     {"id":"v3","name":"隐藏","type":"text","default":"x","category":"","description":"",
+                      "keep":false,"editable":false,"public":false}],
+        "graphs":[]})";
+    QFile file(QString::fromStdWString((folder / "task.gsbp").wstring()));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    REQUIRE(file.write(asset) > 0);
+    file.close();
+
+    TaskLibrary library(pathOf(root));
+    const TaskEntry* entry = library.find(QStringLiteral("farm"));
+    REQUIRE(entry != nullptr);
+    CHECK(entry->blueprint);
+    REQUIRE(entry->params.size() == 2);
+    CHECK(entry->params[0].name == QString::fromUtf8("轮数"));
+    CHECK(entry->params[0].kind == QStringLiteral("number"));
+    CHECK(entry->params[0].value.toDouble() == 4.0);
+    CHECK(entry->params[1].name == QString::fromUtf8("开镜"));
+    CHECK(entry->params[1].kind == QStringLiteral("toggle"));
+    CHECK(entry->params[1].value == QVariant(true));
+}

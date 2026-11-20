@@ -39,6 +39,7 @@ struct TaskEntry {
     QString onError = QStringLiteral("stop");
     bool wake = false;
     bool sleepAfter = false;
+    bool blueprint = false;
     QVariantMap values;
     std::vector<TaskParamSpec> params;
     QString lastScheduled;
@@ -106,8 +107,10 @@ public:
     [[nodiscard]] const TaskEntry* find(const QString& id) const;
     [[nodiscard]] QString paramsJson(const QString& id) const;
     [[nodiscard]] static QString entryName() { return QStringLiteral("task.ts"); }
+    [[nodiscard]] static QString blueprintEntryName() { return QStringLiteral("task.gsbp"); }
+    [[nodiscard]] static QString entryIn(const QString& folder);
 
-    Q_INVOKABLE QString add(const QString& name);
+    Q_INVOKABLE QString add(const QString& name, const QString& kind = {});
     QString addWithCode(const QString& name, const QString& code, const QString& declarations);
     Q_INVOKABLE bool remove(const QString& id);
     Q_INVOKABLE bool rename(const QString& id, const QString& name);

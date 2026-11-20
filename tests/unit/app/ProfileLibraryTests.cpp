@@ -1086,3 +1086,28 @@ TEST_CASE("a profile using my components carries them in its package, and import
     CHECK(library.usersOf(QStringLiteral("mine/combo-2")).size() == 1);
     CHECK(library.usersOf(theirs).isEmpty());
 }
+
+TEST_CASE("R10: a profile whose logic is a blueprint counts as having logic")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    REQUIRE(root.mkpath(QStringLiteral("bp-only")));
+    write(root.filePath(QStringLiteral("bp-only/profile.json")), kRacer);
+    write(root.filePath(QStringLiteral("bp-only/logic.gsbp")), "{}");
+    REQUIRE(root.mkpath(QStringLiteral("control-only/controls")));
+    write(root.filePath(QStringLiteral("control-only/profile.json")), kRacer);
+    write(root.filePath(QStringLiteral("control-only/controls/fire.gsbp")), "{}");
+
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
+    const gs::app::ProfileEntry* blueprint = library.find(QStringLiteral("bp-only"));
+    REQUIRE(blueprint != nullptr);
+    CHECK(blueprint->logic);
+    CHECK(gs::app::logicEntryOf(blueprint->folder) == "logic.gsbp");
+    const gs::app::ProfileEntry* control = library.find(QStringLiteral("control-only"));
+    REQUIRE(control != nullptr);
+    CHECK(control->logic);
+    CHECK(gs::app::logicEntryOf(control->folder) == "logic.ts");
+}

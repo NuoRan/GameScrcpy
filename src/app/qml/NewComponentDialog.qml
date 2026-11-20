@@ -13,6 +13,9 @@ Dialog {
         .concat(dialog.bases.map(item => ({ value: item.kind, text: item.text })))
         .concat(ComponentLibrary.mine.map(entry => ({ value: entry.ref, text: entry.name })))
     readonly property var chosen: dialog.choices[Math.max(0, baseSelect.currentIndex)] ?? dialog.choices[0]
+    readonly property var made: [{ value: "blueprint", text: qsTr("Blueprint") },
+                                 { value: "code", text: qsTr("Code") }]
+    readonly property string madeWith: dialog.made[Math.max(0, madeSelect.currentIndex)].value
 
     signal created(string ref)
 
@@ -20,6 +23,7 @@ Dialog {
         nameField.errorText = ""
         nameField.text = dialog.freeName(qsTr("New component"))
         baseSelect.currentIndex = 0
+        madeSelect.currentIndex = 0
         dialog.open()
         nameField.selectAll()
         nameField.forceActiveFocus()
@@ -39,7 +43,7 @@ Dialog {
     function create() {
         if (nameField.text.trim() === "")
             return
-        const ref = ComponentLibrary.add(nameField.text, dialog.chosen.value)
+        const ref = ComponentLibrary.add(nameField.text, dialog.chosen.value, dialog.madeWith)
         if (ref === "") {
             nameField.errorText = qsTr("The component could not be created.")
             return
@@ -104,6 +108,28 @@ Dialog {
             Accessible.name: qsTr("Name")
             onTextEdited: errorText = ""
             onAccepted: dialog.create()
+        }
+
+        Column {
+            width: parent.width
+            spacing: Theme.space.xs + Theme.space.xxs
+
+            Text {
+                textFormat: Text.PlainText
+                text: qsTr("Made with")
+                color: Theme.colors.textPrimary
+                font.pixelSize: Theme.type.label.size
+                font.weight: Theme.type.label.weight
+            }
+
+            Select {
+                id: madeSelect
+
+                objectName: "newComponentMade"
+                width: parent.width
+                model: dialog.made.map(choice => choice.text)
+                Accessible.name: qsTr("Made with")
+            }
         }
 
         Column {

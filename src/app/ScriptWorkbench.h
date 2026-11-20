@@ -55,6 +55,7 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_PROPERTY(bool readOnly READ readOnly CONSTANT FINAL)
     Q_PROPERTY(bool draft READ draft CONSTANT FINAL)
     Q_PROPERTY(bool script READ script CONSTANT FINAL)
+    Q_PROPERTY(bool blueprint READ blueprint CONSTANT FINAL)
     Q_PROPERTY(QUrl source READ source CONSTANT FINAL)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
     Q_PROPERTY(bool changedOnDisk READ changedOnDisk NOTIFY changedOnDiskChanged FINAL)
@@ -84,6 +85,7 @@ public:
     void markRecorded() noexcept;
     [[nodiscard]] QString folder() const { return m_folder; }
     [[nodiscard]] bool script() const noexcept { return m_kind == ScriptFileKind::Code; }
+    [[nodiscard]] bool blueprint() const noexcept { return m_kind == ScriptFileKind::Blueprint; }
     [[nodiscard]] QUrl source() const;
     [[nodiscard]] bool dirty() const { return m_text != m_saved || m_layoutDirty; }
     [[nodiscard]] bool changedOnDisk() const noexcept { return m_changedOnDisk; }
@@ -285,6 +287,10 @@ public:
     Q_INVOKABLE int open(const QString& path);
     Q_INVOKABLE int openControl(const QString& id);
     Q_INVOKABLE int openLibrary();
+    Q_INVOKABLE int newBlueprint(const QString& kind);
+    Q_INVOKABLE int newCode(const QString& kind);
+    Q_INVOKABLE int openControlBlueprint(const QString& id);
+    Q_INVOKABLE bool hasOldLayout(const QString& path) const;
     Q_INVOKABLE void closeDocument(int index);
     Q_INVOKABLE bool save(int index);
     Q_INVOKABLE bool saveAll();
@@ -350,7 +356,7 @@ signals:
 private:
     [[nodiscard]] int documentIndex(const QString& path) const;
     int adopt(ScriptDocument* document, const QString& path);
-    int openFresh(const QString& path, const QString& initial);
+    int openFresh(const QString& path, const QString& initial, ScriptFileKind kind = ScriptFileKind::Code);
     [[nodiscard]] int recordedIndex(const QString& path) const;
     void closeRecorded();
     [[nodiscard]] std::vector<ScriptProblem> problemsFor(const QString& path) const;

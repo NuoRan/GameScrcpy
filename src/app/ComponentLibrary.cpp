@@ -1,8 +1,10 @@
 #include "ComponentLibrary.h"
 
 #include "ExtensionExport.h"
+#include "ScriptWorkbenchFiles.h"
 #include "TranslateNoop.h"
 
+#include <gs/bp/Asset.h>
 #include <gs/input/Profile.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
@@ -12,6 +14,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -282,7 +285,8 @@ QByteArray stampOf(const std::filesystem::path& folder)
          it.increment(error)) {
         const std::filesystem::path extension = it->path().extension();
         if (it->is_regular_file(error) &&
-            (extension == L".ts" || extension == L".js" || extension == L".mts" || extension == L".mjs")) {
+            (extension == L".ts" || extension == L".js" || extension == L".mts" || extension == L".mjs" ||
+             extension == L".gsbp")) {
             files.push_back(it->path());
         }
     }
@@ -314,6 +318,7 @@ QVariantMap itemOf(const ComponentEntry& entry)
             {QStringLiteral("category"), entry.category},
             {QStringLiteral("folder"), entry.folder},
             {QStringLiteral("example"), entry.example},
+            {QStringLiteral("blueprint"), entry.blueprint},
             {QStringLiteral("type"), entry.type},
             {QStringLiteral("parent"), entry.parent},
             {QStringLiteral("props"), props},
@@ -321,24 +326,74 @@ QVariantMap itemOf(const ComponentEntry& entry)
             {QStringLiteral("extensionId"), entry.extensionId}};
 }
 
+std::vector<DeclaredSpec> blueprintPropsOf(const bp::Asset& asset)
+{
+    std::vector<DeclaredSpec> props;
+    for (const bp::Variable& variable : asset.variables) {
+        if (!variable.editable) {
+            continue;
+        }
+        const QString type = QString::fromStdString(variable.type);
+        const QString kind = type == u"bool"      ? QStringLiteral("toggle")
+                             : type == u"int" || type == u"float" || type == u"duration"
+                                 ? QStringLiteral("number")
+                                 : QStringLiteral("text");
+        QVariant value = QString();
+        if (kind == u"toggle") {
+            value = variable.defaultValue.is_boolean() ? variable.defaultValue.get<bool>() : false;
+        } else if (kind == u"number") {
+            value = variable.defaultValue.is_number() ? variable.defaultValue.get<double>() : 0.0;
+        } else if (variable.defaultValue.is_string()) {
+            value = QString::fromStdString(variable.defaultValue.get<std::string>());
+        }
+        props.push_back({.name = QString::fromStdString(variable.name),
+                         .kind = kind,
+                         .value = value,
+                         .label = QString::fromStdString(variable.name)});
+    }
+    return props;
+}
+
 std::optional<ComponentEntry> readComponent(const std::filesystem::path& folder, const QString& ref, bool example,
                                             bool builtIn)
 {
     const QString code = readText(folder / toPath(ComponentLibrary::entryName()));
+    const QString blueprint = readText(folder / toPath(ComponentLibrary::blueprintEntryName()));
     const QString id = pathText(folder.filename());
     ComponentEntry entry{.ref = ref, .folder = pathText(folder), .example = example, .props = componentPropsIn(code)};
-    if (code.isEmpty() || !input::isComponentRef(entry.ref.toStdString())) {
+    if (!input::isComponentRef(entry.ref.toStdString())) {
         return std::nullopt;
     }
-    const DefaultClass head = defaultClassIn(code);
-    entry.className = head.name;
-    if (head.from.isEmpty()) {
-        entry.base = head.base;
-    } else if (const QString sibling = siblingOf(head.from); !sibling.isEmpty()) {
-        entry.parent = (example ? QStringLiteral("examples/") : QStringLiteral("mine/")) + sibling;
-    }
-    for (const auto& [child, className] : childCallsIn(head.body)) {
-        entry.children.push_back({.name = child, .type = builtInType(className)});
+    if (!code.isEmpty()) {
+        const DefaultClass head = defaultClassIn(code);
+        entry.className = head.name;
+        if (head.from.isEmpty()) {
+            entry.base = head.base;
+        } else if (const QString sibling = siblingOf(head.from); !sibling.isEmpty()) {
+            entry.parent = (example ? QStringLiteral("examples/") : QStringLiteral("mine/")) + sibling;
+        }
+        for (const auto& [child, className] : childCallsIn(head.body)) {
+            entry.children.push_back({.name = child, .type = builtInType(className)});
+        }
+    } else if (!blueprint.isEmpty()) {
+        const bp::ReadResult read = bp::readAsset(blueprint.toStdString());
+        if (!read.asset || read.asset->kind != bp::AssetKind::Component) {
+            return std::nullopt;
+        }
+        entry.blueprint = true;
+        entry.props = blueprintPropsOf(*read.asset);
+        entry.name = QString::fromStdString(read.asset->component.name).left(kMostName);
+        entry.description = QString::fromStdString(read.asset->component.description);
+        entry.icon = QString::fromStdString(read.asset->component.icon);
+        entry.category = QString::fromStdString(read.asset->component.category);
+        const QString base = QString::fromStdString(read.asset->component.base);
+        if (base.startsWith(QStringLiteral("builtin:"))) {
+            entry.base = builtInClass(base.section(u':', 1));
+        } else if (base.startsWith(QStringLiteral("component:"))) {
+            entry.parent = base.section(u':', 1);
+        }
+    } else {
+        return std::nullopt;
     }
     const QJsonObject info = QJsonDocument::fromJson(readText(folder / kInfoFile).toUtf8()).object();
     if (builtIn) {
@@ -450,6 +505,14 @@ const ComponentEntry* ComponentLibrary::find(const QString& ref) const
     return found != m_entries.end() ? &*found : nullptr;
 }
 
+QString ComponentLibrary::entryIn(const QString& folder)
+{
+    if (QFileInfo(QDir(folder).filePath(blueprintEntryName())).isFile()) {
+        return blueprintEntryName();
+    }
+    return entryName();
+}
+
 std::filesystem::path ComponentLibrary::folderOf(const QString& ref) const
 {
     const ComponentEntry* entry = find(ref);
@@ -478,7 +541,7 @@ QVariantMap ComponentLibrary::info(const QString& ref) const
     return entry != nullptr ? itemOf(*entry) : QVariantMap();
 }
 
-QString ComponentLibrary::add(const QString& name, const QString& base)
+QString ComponentLibrary::add(const QString& name, const QString& base, const QString& made)
 {
     const ComponentEntry* parent = base.contains(u'/') ? find(base) : nullptr;
     const QString builtIn = base.contains(u'/') ? QString() : builtInClass(base);
@@ -487,6 +550,7 @@ QString ComponentLibrary::add(const QString& name, const QString& base)
     }
     const QString title = freeName(name.trimmed().isEmpty() ? tr("New component") : name.trimmed().left(kMostName));
     const QString id = freeFolder(folderFor(title));
+    const bool blueprint = made == u"blueprint";
     QString code = starterComponent(tr("Key"));
     if (parent != nullptr) {
         const QString baseClass = parent->className.isEmpty() ? QStringLiteral("Base") : parent->className;
@@ -500,8 +564,14 @@ QString ComponentLibrary::add(const QString& name, const QString& base)
         return {};
     }
     const ComponentEntry entry{.ref = QStringLiteral("mine/") + id, .name = title, .icon = QStringLiteral("sparkles")};
-    if (platform::writeFileAtomically(folder / toPath(entryName()), code.toStdString()) ||
-        platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig()) ||
+    const QString baseRef = parent != nullptr ? QStringLiteral("component:") + parent->ref
+                            : !builtIn.isEmpty() ? QStringLiteral("builtin:") + builtIn
+                                                 : QString();
+    const QString entryFile = blueprint ? blueprintEntryName() : entryName();
+    const QString contents =
+        blueprint ? blueprintStarter(gs::bp::AssetKind::Component, pathText(folder), entryFile, baseRef) : code;
+    if (platform::writeFileAtomically(folder / toPath(entryFile), contents.toStdString()) ||
+        (!blueprint && platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig())) ||
         !writeInfo(folder, entry)) {
         std::filesystem::remove_all(folder, error);
         return {};
@@ -788,7 +858,7 @@ void ComponentLibrary::watch()
             continue;
         }
         paths.append(entry.folder);
-        paths.append(entry.folder + u'/' + entryName());
+        paths.append(entry.folder + u'/' + entryIn(entry.folder));
         if (const QString info = entry.folder + u'/' + QLatin1StringView(kInfoFile); QFile::exists(info)) {
             paths.append(info);
         }

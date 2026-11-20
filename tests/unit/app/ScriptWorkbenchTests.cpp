@@ -628,3 +628,92 @@ TEST_CASE("check messages that the program knows are translated, others are kept
     CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS0100"), QStringLiteral("expected ')'")) ==
           QStringLiteral("Syntax error: expected ')'"));
 }
+
+TEST_CASE("R10: blueprint files are listed and opened like code, and an old layout is found next to a code file")
+{
+    CHECK(fileKindOf(u"logic.gsbp") == ScriptFileKind::Blueprint);
+    CHECK(fileKindOf(u"controls/fireMouseLeft.GSBP") == ScriptFileKind::Blueprint);
+    CHECK(fileKindOf(u"library.blueprint.json") == ScriptFileKind::Text);
+    CHECK(blueprintPath(u"task.gsbp"));
+    CHECK_FALSE(blueprintPath(u"task.ts"));
+    CHECK(shownInTree(u"logic.gsbp"));
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    for (const char* name : {"profile.json", "logic.gsbp", "controls/fire.gsbp", "controls/fire.ts"}) {
+        put(dir.filePath(QString::fromLatin1(name)), "x");
+    }
+    const std::vector<ScriptFile> files = scriptFiles(dir.path(), {});
+    CHECK(fileAt(files, QStringLiteral("logic.gsbp")).kind == ScriptFileKind::Blueprint);
+    CHECK(fileAt(files, QStringLiteral("controls/fire.gsbp")).kind == ScriptFileKind::Blueprint);
+    CHECK(fileAt(files, QStringLiteral("controls/fire.ts")).kind == ScriptFileKind::Code);
+
+    CHECK(staleLayoutOf(QStringLiteral("logic.ts")) == QStringLiteral("logic.blueprint.json"));
+    CHECK(staleLayoutOf(QStringLiteral("controls/fire.mts")) == QStringLiteral("controls/fire.blueprint.json"));
+    CHECK(staleLayoutOf(QStringLiteral("a.js")) == QStringLiteral("a.blueprint.json"));
+    CHECK(staleLayoutOf(QStringLiteral("logic.gsbp")) == QStringLiteral("logic.gsbp.blueprint.json"));
+}
+
+TEST_CASE("R10: a folder's logic entry is its code or its blueprint, whichever it has")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    CHECK(logicEntryIn(dir.path()).isEmpty());
+
+    put(dir.filePath(QStringLiteral("logic.gsbp")), "{}\n");
+    CHECK(logicEntryIn(dir.path()) == QStringLiteral("logic.gsbp"));
+
+    put(dir.filePath(QStringLiteral("logic.ts")), QStringLiteral("log.info(1);\n").toUtf8());
+    CHECK(logicEntryIn(dir.path()) == QStringLiteral("logic.ts"));
+
+    QTemporaryDir task;
+    REQUIRE(task.isValid());
+    put(task.filePath(QStringLiteral("task.gsbp")), "{}\n");
+    CHECK(logicEntryIn(task.path()) == QStringLiteral("task.gsbp"));
+    put(task.filePath(QStringLiteral("task.ts")), QStringLiteral("export default class A {}\n").toUtf8());
+    CHECK(logicEntryIn(task.path()) == QStringLiteral("task.ts"));
+
+    QTemporaryDir component;
+    REQUIRE(component.isValid());
+    put(component.filePath(QStringLiteral("component.gsbp")), "{}\n");
+    CHECK(logicEntryIn(component.path()) == QStringLiteral("component.gsbp"));
+}
+
+TEST_CASE("R10: a profile whose only logic is in controls/<id>.gsbp still counts as having logic")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    CHECK_FALSE(controlBlueprintsIn(dir.path()));
+    put(dir.filePath(QStringLiteral("controls/fire.ts")), QStringLiteral("x\n").toUtf8());
+    CHECK_FALSE(controlBlueprintsIn(dir.path()));
+    put(dir.filePath(QStringLiteral("controls/fire.gsbp")), QStringLiteral("{}\n").toUtf8());
+    CHECK(controlBlueprintsIn(dir.path()));
+}
+
+TEST_CASE("R10: a blueprint starter is written in the file format the blueprint library reads back")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")),
+        QByteArray(R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[]})"));
+
+    const QString profile = blueprintStarter(gs::bp::AssetKind::Profile, dir.path(), QStringLiteral("logic.gsbp"));
+    const gs::bp::ReadResult read = gs::bp::readAsset(profile.toStdString());
+    REQUIRE(read.asset.has_value());
+    CHECK(read.asset->kind == gs::bp::AssetKind::Profile);
+    CHECK(profile.contains(QStringLiteral("gamescrcpy.blueprint")));
+
+    const QString control = blueprintStarter(gs::bp::AssetKind::Control, dir.path(),
+                                             QStringLiteral("controls/fire.gsbp"));
+    const gs::bp::ReadResult controlRead = gs::bp::readAsset(control.toStdString());
+    REQUIRE(controlRead.asset.has_value());
+    CHECK(controlRead.asset->kind == gs::bp::AssetKind::Control);
+    CHECK(controlRead.asset->control == "fire");
+
+    const QString component = blueprintStarter(gs::bp::AssetKind::Component, dir.path(),
+                                               QStringLiteral("component.gsbp"), QStringLiteral("builtin:hold"));
+    const gs::bp::ReadResult componentRead = gs::bp::readAsset(component.toStdString());
+    REQUIRE(componentRead.asset.has_value());
+    CHECK(componentRead.asset->kind == gs::bp::AssetKind::Component);
+    CHECK(componentRead.asset->component.base == "builtin:hold");
+}

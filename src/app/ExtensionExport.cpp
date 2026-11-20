@@ -160,8 +160,13 @@ bool copyFolder(const fs::path& from, const fs::path& to)
     return !error;
 }
 
-bool relink(const fs::path& file, const std::vector<std::pair<QString, QString>>& renamed)
+bool relink(const fs::path& file, const std::vector<std::pair<QString, QString>>& renamed,
+            const std::map<QString, QString>& bases)
 {
+    std::error_code missing;
+    if (!fs::is_regular_file(file, missing)) {
+        return true;
+    }
     std::string contents;
     if (platform::readFile(file, kMostCodeBytes, contents)) {
         return false;
@@ -174,6 +179,11 @@ bool relink(const fs::path& file, const std::vector<std::pair<QString, QString>>
         }
         for (const QChar quote : {u'"', u'\''}) {
             code.replace(quote + QStringLiteral("../") + from + u'/', quote + QStringLiteral("../") + to + u'/');
+        }
+    }
+    for (const auto& [from, to] : bases) {
+        if (from != to) {
+            code.replace(QStringLiteral("\"component:%1\"").arg(from), QStringLiteral("\"component:%1\"").arg(to));
         }
     }
     return code == original || !platform::writeFileAtomically(file, code.toStdString());
@@ -202,9 +212,10 @@ std::optional<std::map<QString, QString>> addComponents(ext::Manifest& manifest,
         refs.emplace(component.ref, ref);
         renamed.emplace_back(folder, ref.section(u'/', 1));
         copied.push_back(into / "component.ts");
+        copied.push_back(into / "component.gsbp");
     }
     for (const fs::path& file : copied) {
-        if (!relink(file, renamed)) {
+        if (!relink(file, renamed, refs)) {
             return std::nullopt;
         }
     }

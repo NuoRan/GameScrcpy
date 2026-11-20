@@ -1,8 +1,10 @@
 #include "TaskLibrary.h"
 
 #include "ExtensionExport.h"
+#include "ScriptWorkbenchFiles.h"
 #include "TranslateNoop.h"
 
+#include <gs/bp/Asset.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
@@ -11,6 +13,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -257,6 +260,41 @@ std::vector<TaskParamSpec> taskParamsIn(const QString& code)
                       {QStringLiteral("number"), QStringLiteral("text"), QStringLiteral("toggle")});
 }
 
+QVariant variantOf(const nlohmann::json& value, const QString& kind)
+{
+    if (kind == u"toggle") {
+        return value.is_boolean() ? value.get<bool>() : false;
+    }
+    if (kind == u"number") {
+        return value.is_number() ? value.get<double>() : 0.0;
+    }
+    return value.is_string() ? QString::fromStdString(value.get<std::string>()) : QString();
+}
+
+std::vector<TaskParamSpec> blueprintParamsIn(std::string_view json)
+{
+    std::vector<TaskParamSpec> params;
+    const bp::ReadResult read = bp::readAsset(json);
+    if (!read.asset) {
+        return params;
+    }
+    for (const bp::Variable& variable : read.asset->variables) {
+        if (!variable.editable) {
+            continue;
+        }
+        const QString type = QString::fromStdString(variable.type);
+        const QString kind = type == u"bool"      ? QStringLiteral("toggle")
+                             : type == u"int" || type == u"float" || type == u"duration"
+                                 ? QStringLiteral("number")
+                                 : QStringLiteral("text");
+        params.push_back({.name = QString::fromStdString(variable.name),
+                          .kind = kind,
+                          .value = variantOf(variable.defaultValue, kind),
+                          .label = QString::fromStdString(variable.name)});
+    }
+    return params;
+}
+
 bool hasSchedule(const TaskEntry& entry) noexcept
 {
     return entry.schedule == u"daily" || entry.schedule == u"weekly" || entry.schedule == u"once";
@@ -350,6 +388,14 @@ const TaskEntry* TaskLibrary::find(const QString& id) const
     return found != m_entries.end() ? &*found : nullptr;
 }
 
+QString TaskLibrary::entryIn(const QString& folder)
+{
+    if (QFileInfo(QDir(folder).filePath(blueprintEntryName())).isFile()) {
+        return blueprintEntryName();
+    }
+    return entryName();
+}
+
 TaskEntry* TaskLibrary::entryOf(const QString& id)
 {
     const auto found = std::ranges::find(m_entries, id, &TaskEntry::id);
@@ -369,7 +415,7 @@ QString TaskLibrary::paramsJson(const QString& id) const
     return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
-QString TaskLibrary::add(const QString& name)
+QString TaskLibrary::add(const QString& name, const QString& kind)
 {
     const QString title = name.trimmed().isEmpty() ? tr("New task") : name.trimmed();
     const QString base = idFor(title);
@@ -383,8 +429,15 @@ QString TaskLibrary::add(const QString& name)
         return {};
     }
     TaskEntry entry{.id = id, .name = title, .folder = pathText(folder)};
-    if (platform::writeFileAtomically(folder / "task.ts", starterTask(tr("Rounds")).toStdString()) ||
-        platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig()) || !write(entry)) {
+    const bool blueprint = kind == u"blueprint";
+    entry.blueprint = blueprint;
+    const QString starter =
+        blueprint ? blueprintStarter(gs::bp::AssetKind::Task, pathText(folder), blueprintEntryName())
+                  : starterTask(tr("Rounds"));
+    if (platform::writeFileAtomically(folder / toPath(blueprint ? blueprintEntryName() : entryName()),
+                                      starter.toStdString()) ||
+        (!blueprint && platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig())) ||
+        !write(entry)) {
         std::error_code ignored;
         std::filesystem::remove_all(folder, ignored);
         return {};
@@ -666,7 +719,8 @@ void TaskLibrary::reload()
         }
         const std::filesystem::path folder = it->path();
         const QString code = readText(folder / "task.ts");
-        if (code.isEmpty() && !std::filesystem::exists(folder / "task.json", kind)) {
+        const QString blueprint = readText(folder / "task.gsbp");
+        if (code.isEmpty() && blueprint.isEmpty() && !std::filesystem::exists(folder / "task.json", kind)) {
             continue;
         }
         TaskEntry entry{.id = QString::fromStdWString(folder.filename().wstring()), .folder = pathText(folder)};
@@ -691,7 +745,8 @@ void TaskLibrary::reload()
         entry.values = object.value(QStringLiteral("values")).toObject().toVariantMap();
         entry.lastScheduled = object.value(QStringLiteral("lastScheduled")).toString();
         entry.example = object.value(QStringLiteral("example")).toString();
-        entry.params = taskParamsIn(code);
+        entry.blueprint = !blueprint.isEmpty();
+        entry.params = entry.blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
         entries.push_back(std::move(entry));
     }
     std::ranges::sort(entries, [](const TaskEntry& left, const TaskEntry& right) {
@@ -760,6 +815,7 @@ void TaskLibrary::refreshList()
                                 {QStringLiteral("onError"), entry.onError},
                                 {QStringLiteral("wake"), entry.wake},
                                 {QStringLiteral("sleepAfter"), entry.sleepAfter},
+                                {QStringLiteral("blueprint"), entry.blueprint},
                                 {QStringLiteral("params"), params},
                                 {QStringLiteral("readOnly"), entry.readOnly},
                                 {QStringLiteral("extension"), entry.extensionName},
@@ -780,7 +836,8 @@ void TaskLibrary::watch()
     QStringList paths{pathText(m_directory)};
     for (const TaskEntry& entry : m_entries) {
         if (!entry.readOnly) {
-            paths << entry.folder << entry.folder + QStringLiteral("/task.ts");
+            paths << entry.folder << entry.folder + QStringLiteral("/task.ts")
+                  << entry.folder + QStringLiteral("/task.gsbp");
         }
     }
     paths.removeIf([](const QString& path) { return !QFile::exists(path); });

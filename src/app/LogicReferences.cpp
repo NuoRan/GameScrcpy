@@ -3,6 +3,8 @@
 #include <gs/platform/AtomicFile.h>
 #include <gs/tsstrip/Tokens.h>
 
+#include <nlohmann/json.hpp>
+
 #include <QDir>
 #include <QFileInfo>
 #include <QFileInfoList>
@@ -49,6 +51,35 @@ bool logicFile(const QString& name)
         return false;
     }
     return ends(QStringView(u".ts")) || ends(QStringView(u".mts")) || ends(QStringView(u".js"));
+}
+
+bool blueprintFile(const QString& name)
+{
+    return !name.startsWith(u'.') && name.endsWith(QStringView(u".gsbp"), Qt::CaseInsensitive);
+}
+
+void blueprintFilesInto(QStringList& files, const QDir& root, const QString& relative, int depth)
+{
+    if (depth > kMostLogicDepth) {
+        return;
+    }
+    const QDir directory(relative.isEmpty() ? root.path() : root.filePath(relative));
+    for (const QFileInfo& info : directory.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot |
+                                                            QDir::NoSymLinks,
+                                                        QDir::DirsLast | QDir::Name | QDir::IgnoreCase)) {
+        if (files.size() >= kMostLogicFiles) {
+            return;
+        }
+        const QString name = info.fileName();
+        const QString path = relative.isEmpty() ? name : relative + u'/' + name;
+        if (info.isDir()) {
+            if (!skippedFolder(name, depth)) {
+                blueprintFilesInto(files, root, path, depth + 1);
+            }
+        } else if (blueprintFile(name)) {
+            files.append(path);
+        }
+    }
 }
 
 void logicFilesInto(QStringList& files, const QDir& root, const QString& relative, int depth)
@@ -504,6 +535,79 @@ QStringList logicFilesIn(const std::filesystem::path& folder)
     return files;
 }
 
+QStringList blueprintFilesIn(const std::filesystem::path& folder)
+{
+    QStringList files;
+    blueprintFilesInto(files, QDir(QString::fromStdWString(folder.wstring())), {}, 0);
+    return files;
+}
+
+std::vector<QString> blueprintControlUseNodes(std::string_view json, std::string_view id)
+{
+    std::vector<QString> nodes;
+    if (id.empty() || json.empty()) {
+        return nodes;
+    }
+    const nlohmann::json root = nlohmann::json::parse(json.begin(), json.end(), nullptr, false);
+    if (!root.is_object()) {
+        return nodes;
+    }
+    const auto graphs = root.find("graphs");
+    if (graphs == root.end() || !graphs->is_array()) {
+        return nodes;
+    }
+    const std::string wanted(id);
+    for (const nlohmann::json& graph : *graphs) {
+        const auto list = graph.find("nodes");
+        if (list == graph.end() || !list->is_array()) {
+            continue;
+        }
+        for (const nlohmann::json& node : *list) {
+            const auto data = node.find("data");
+            if (data == node.end() || !data->is_object()) {
+                continue;
+            }
+            const auto control = data->find("control");
+            if (control == data->end() || !control->is_string() || control->get<std::string>() != wanted) {
+                continue;
+            }
+            const auto name = node.find("id");
+            if (name != node.end() && name->is_string()) {
+                nodes.push_back(QString::fromStdString(name->get<std::string>()));
+            }
+        }
+    }
+    return nodes;
+}
+
+std::vector<ControlUse> blueprintControlUsesIn(std::string_view json, const QString& file, std::string_view id)
+{
+    std::vector<ControlUse> found;
+    const std::vector<QString> nodes = blueprintControlUseNodes(json, id);
+    if (nodes.empty()) {
+        return found;
+    }
+    const LineIndex lines(json);
+    for (const QString& node : nodes) {
+        const QByteArray needle = QStringLiteral("\"%1\"").arg(node).toUtf8();
+        const std::size_t at =
+            json.find(std::string_view(needle.constData(), static_cast<std::size_t>(needle.size())));
+        const std::size_t start = at == std::string_view::npos ? 0 : at + 1;
+        const std::size_t size = at == std::string_view::npos ? 0 : static_cast<std::size_t>(node.toUtf8().size());
+        const LogicReference place = lines.reference(file, ReferenceKind::Name, start, size);
+        found.push_back({.file = file,
+                         .line = place.line,
+                         .column = place.column,
+                         .length = place.length,
+                         .start = place.start,
+                         .end = place.end,
+                         .useStart = place.start,
+                         .useEnd = place.end,
+                         .lineText = place.lineText});
+    }
+    return found;
+}
+
 std::vector<LogicReference> referencesIn(std::string_view source, const QString& file, const ReferenceQuery& query)
 {
     std::vector<LogicReference> found;
@@ -690,6 +794,22 @@ ControlUseSearch findControlUses(const std::filesystem::path& folder, std::strin
         }
         searched += contents.size();
         std::vector<ControlUse> found = controlUsesIn(contents, file, id);
+        search.found.insert(search.found.end(), std::make_move_iterator(found.begin()),
+                            std::make_move_iterator(found.end()));
+    }
+    for (const QString& file : blueprintFilesIn(folder)) {
+        const auto given = std::ranges::find_if(open, [&file](const auto& entry) { return samePath(entry.first, file); });
+        std::string contents;
+        if (given != open.end()) {
+            contents.assign(given->second.constData(), static_cast<std::size_t>(given->second.size()));
+        } else if (searched >= kMostSearchedBytes ||
+                   platform::readFile(folder / file.toStdWString(), kMostLogicFileBytes, contents,
+                                      platform::WhenBusy::GiveUp)) {
+            search.unread.append(file);
+            continue;
+        }
+        searched += contents.size();
+        std::vector<ControlUse> found = blueprintControlUsesIn(contents, file, id);
         search.found.insert(search.found.end(), std::make_move_iterator(found.begin()),
                             std::make_move_iterator(found.end()));
     }

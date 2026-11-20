@@ -426,3 +426,69 @@ TEST_CASE("ADR-0091: the starter components that come with the tests are read as
     CHECK(library.find(QStringLiteral("mine/quick-hold-plus"))->type == QStringLiteral("hold"));
     CHECK(library.find(QStringLiteral("mine/jump"))->type == QStringLiteral("tap"));
 }
+
+TEST_CASE("R10: a component made with a blueprint is a folder with component.gsbp, read without running it")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    ComponentLibrary library(pathOf(root) / "examples", pathOf(root) / "mine");
+
+    const QString made = library.add(QStringLiteral("Hold blueprint"), QStringLiteral("hold"), QStringLiteral("blueprint"));
+    REQUIRE_FALSE(made.isEmpty());
+    const ComponentEntry* entry = library.find(made);
+    REQUIRE(entry != nullptr);
+    CHECK(entry->blueprint);
+    CHECK(entry->type == QStringLiteral("hold"));
+    CHECK(QFile::exists(QDir(entry->folder).filePath(QStringLiteral("component.gsbp"))));
+    CHECK_FALSE(QFile::exists(QDir(entry->folder).filePath(QStringLiteral("component.ts"))));
+    CHECK(ComponentLibrary::entryIn(entry->folder) == QStringLiteral("component.gsbp"));
+
+    const QString code = library.add(QStringLiteral("Hold code"), QStringLiteral("hold"));
+    REQUIRE_FALSE(code.isEmpty());
+    CHECK_FALSE(library.find(code)->blueprint);
+    CHECK(QFile::exists(QDir(library.find(code)->folder).filePath(QStringLiteral("component.ts"))));
+
+    const QString derived = library.add(QStringLiteral("Derived blueprint"), made, QStringLiteral("blueprint"));
+    REQUIRE_FALSE(derived.isEmpty());
+    CHECK(library.find(derived)->blueprint);
+    CHECK(library.find(derived)->parent == made);
+    CHECK(library.find(derived)->type == QStringLiteral("hold"));
+
+    ComponentLibrary reread(pathOf(root) / "examples", pathOf(root) / "mine");
+    CHECK(reread.find(made)->blueprint);
+    CHECK(reread.find(made)->type == QStringLiteral("hold"));
+    CHECK_FALSE(reread.find(code)->blueprint);
+    CHECK(reread.find(derived)->parent == made);
+    CHECK(reread.mine().size() == 3);
+}
+
+TEST_CASE("R10: a blueprint component's settings are its editable variables without running anything")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path folder = pathOf(root) / "mine" / "aim";
+    writeText(folder / "component.gsbp", R"({"format":"gamescrcpy.blueprint","version":1,"kind":"component",
+        "component":{"name":"开镜","description":"按住开镜","icon":"target","category":"","base":"builtin:hold"},
+        "variables":[{"id":"v1","name":"按住多久","type":"duration","default":150,"category":"","description":"",
+                      "keep":false,"editable":true,"public":true},
+                     {"id":"v2","name":"提示","type":"text","default":"开镜","category":"","description":"",
+                      "keep":false,"editable":true,"public":false},
+                     {"id":"v3","name":"内部","type":"int","default":1,"category":"","description":"",
+                      "keep":false,"editable":false,"public":false}],
+        "graphs":[]})");
+
+    ComponentLibrary library(pathOf(root) / "examples", pathOf(root) / "mine");
+    const ComponentEntry* entry = library.find(QStringLiteral("mine/aim"));
+    REQUIRE(entry != nullptr);
+    CHECK(entry->blueprint);
+    CHECK(entry->name == QString::fromUtf8("开镜"));
+    CHECK(entry->description == QString::fromUtf8("按住开镜"));
+    CHECK(entry->icon == QStringLiteral("target"));
+    CHECK(entry->type == QStringLiteral("hold"));
+    REQUIRE(entry->props.size() == 2);
+    CHECK(entry->props[0].name == QString::fromUtf8("按住多久"));
+    CHECK(entry->props[0].kind == QStringLiteral("number"));
+    CHECK(entry->props[0].value.toDouble() == 150.0);
+    CHECK(entry->props[1].kind == QStringLiteral("text"));
+    CHECK(entry->props[1].value.toString() == QString::fromUtf8("开镜"));
+}

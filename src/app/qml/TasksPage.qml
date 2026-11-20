@@ -76,8 +76,8 @@ Item {
         }
     }
 
-    function create() {
-        const id = TaskLibrary.add("")
+    function create(kind: string) {
+        const id = TaskLibrary.add("", kind)
         if (id === "") {
             page.notify(qsTr("The task could not be created"), "bad")
             return
@@ -158,9 +158,16 @@ Item {
 
             MenuItem {
                 objectName: "newBlankTask"
-                iconName: "plus"
-                text: qsTr("Blank task")
-                onTriggered: page.create()
+                iconName: "workflow"
+                text: qsTr("Blueprint task")
+                onTriggered: page.create("blueprint")
+            }
+
+            MenuItem {
+                objectName: "newCodeTask"
+                iconName: "code-xml"
+                text: qsTr("Code task")
+                onTriggered: page.create("code")
             }
 
             MenuItem {

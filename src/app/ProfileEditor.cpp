@@ -7,9 +7,12 @@
 #include "KeyLabels.h"
 #include "NativeExtensions.h"
 #include "ProfileForm.h"
+#include "ScriptWorkbenchFiles.h"
 
 #include <gs/base/JsonNesting.h>
 #include <gs/blueprint/Layout.h>
+#include <gs/bp/Blueprint.h>
+#include <gs/bp/Context.h>
 #include <gs/input/DeviceEvents.h>
 #include <gs/platform/AtomicFile.h>
 
@@ -1611,6 +1614,63 @@ std::vector<ProfileEditor::LogicEdit> ProfileEditor::changeLogic(const std::vect
                             .before = QByteArray::fromStdString(before),
                             .after = QByteArray::fromStdString(after)});
     }
+    const auto rewriteBlueprint = [&folder, &renames, &gone](const QString& file,
+                                                             std::string_view text) -> std::string {
+        const bp::ReadResult read = bp::readAsset(text);
+        if (!read.asset) {
+            return {};
+        }
+        const std::string original = bp::writeAsset(*read.asset);
+        std::shared_ptr<const bp::Asset> asset = std::make_shared<const bp::Asset>(*read.asset);
+        const std::shared_ptr<const bp::Context> context =
+            blueprintContext(QString::fromStdWString(folder.wstring()), file);
+        for (const CodeRename& rename : renames) {
+            const bp::Outcome outcome = bp::Blueprint(asset, context).renameControl(rename.from, rename.to);
+            if (!outcome.ok()) {
+                return {};
+            }
+            if (outcome.asset) {
+                asset = outcome.asset;
+            }
+        }
+        for (const std::string& id : gone) {
+            const bp::Outcome outcome = bp::Blueprint(asset, context).removeControlUses(id);
+            if (!outcome.ok()) {
+                return {};
+            }
+            if (outcome.asset) {
+                asset = outcome.asset;
+            }
+        }
+        const std::string updated = bp::writeAsset(*asset);
+        return updated == original ? std::string() : updated;
+    };
+    for (const QString& file : blueprintFilesIn(folder)) {
+        const auto opened = std::ranges::find_if(open, [&file](const auto& entry) {
+            return QDir::cleanPath(QDir::fromNativeSeparators(entry.first))
+                       .compare(QDir::cleanPath(QDir::fromNativeSeparators(file)), Qt::CaseInsensitive) == 0;
+        });
+        std::string before;
+        if (opened != open.end()) {
+            before.assign(opened->second.constData(), static_cast<std::size_t>(opened->second.size()));
+        } else if (platform::readFile(folder / file.toStdWString(), kMostLogicFileBytes, before,
+                                      platform::WhenBusy::GiveUp)) {
+            continue;
+        }
+        std::string after = rewriteBlueprint(file, before);
+        if (after.empty()) {
+            continue;
+        }
+        if (listedPath(unsaved, file)) {
+            if (!skipped.contains(file)) {
+                skipped.append(file);
+            }
+            continue;
+        }
+        prepared.push_back({.file = file,
+                            .before = QByteArray::fromStdString(before),
+                            .after = QByteArray::fromStdString(after)});
+    }
     const auto takeFile = [&prepared, &folder](const QString& file) -> std::optional<LogicEdit> {
         if (const auto found = std::ranges::find(prepared, file, &LogicEdit::file); found != prepared.end()) {
             LogicEdit edit = *found;
@@ -1627,11 +1687,12 @@ std::vector<ProfileEditor::LogicEdit> ProfileEditor::changeLogic(const std::vect
     };
     const auto componentFiles = [](const std::string& id) {
         const QString code = QStringLiteral("controls/%1.ts").arg(QString::fromStdString(id));
-        return std::array<QString, 2>{code, QString::fromStdString(blueprint::layoutFileName(code.toStdString()))};
+        return std::array<QString, 3>{code, QString::fromStdString(blueprint::layoutFileName(code.toStdString())),
+                                      QStringLiteral("controls/%1.gsbp").arg(QString::fromStdString(id))};
     };
     for (const CodeRename& rename : renames) {
-        const std::array<QString, 2> from = componentFiles(rename.from);
-        const std::array<QString, 2> to = componentFiles(rename.to);
+        const std::array<QString, 3> from = componentFiles(rename.from);
+        const std::array<QString, 3> to = componentFiles(rename.to);
         std::error_code error;
         if (std::filesystem::exists(folder / to[0].toStdWString(), error)) {
             continue;

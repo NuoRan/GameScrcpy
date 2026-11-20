@@ -37,6 +37,7 @@ struct ComponentEntry {
     QString category;
     QString folder;
     bool example = false;
+    bool blueprint = false;
     std::vector<DeclaredSpec> props;
     QString type;
     QString parent;
@@ -74,9 +75,11 @@ public:
     [[nodiscard]] bool extends(const QString& ref, const QString& base) const;
     [[nodiscard]] const std::filesystem::path& mineDirectory() const noexcept { return m_mineDirectory; }
     [[nodiscard]] static QString entryName() { return QStringLiteral("component.ts"); }
+    [[nodiscard]] static QString blueprintEntryName() { return QStringLiteral("component.gsbp"); }
+    [[nodiscard]] static QString entryIn(const QString& folder);
 
     Q_INVOKABLE QVariantMap info(const QString& ref) const;
-    Q_INVOKABLE QString add(const QString& name, const QString& base = {});
+    Q_INVOKABLE QString add(const QString& name, const QString& base = {}, const QString& made = {});
     Q_INVOKABLE QString copyToMine(const QString& ref);
     Q_INVOKABLE bool setInfo(const QString& ref, const QString& key, const QString& value);
     Q_INVOKABLE bool remove(const QString& ref);

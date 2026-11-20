@@ -20,6 +20,8 @@ Item {
             return "folder-open"
         case "code":
             return "code-xml"
+        case "blueprint":
+            return "workflow"
         case "image":
             return "camera"
         case "profile":

@@ -358,3 +358,43 @@ TEST_CASE("SCR-020: the uses of a component in the profile's logic files take th
     CHECK(edited.found.size() == 3);
     CHECK(findControlUses(folder, "holdF").found.empty());
 }
+
+TEST_CASE("R10: a blueprint file counts as a use of the component its blocks name, and its graph files are found")
+{
+    const std::string asset = R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "graphs":[
+          {"id":"g1","kind":"event","name":"事件图","nodes":[
+            {"id":"n1","type":"event.control","x":0,"y":0,"data":{"control":"hold6","event":"onPress"}},
+            {"id":"n2","type":"call.control","x":100,"y":0,"data":{"control":"hold6","member":"trigger"}},
+            {"id":"n3","type":"call.control","x":200,"y":0,"data":{"control":"jump","member":"trigger"}},
+            {"id":"n4","type":"var.get","x":300,"y":0,"data":{"variable":"v1"}}],
+           "wires":[]}],
+        "variables":[]})";
+    const std::vector<QString> nodes = blueprintControlUseNodes(asset, "hold6");
+    REQUIRE(nodes.size() == 2);
+    CHECK(nodes[0] == QStringLiteral("n1"));
+    CHECK(nodes[1] == QStringLiteral("n2"));
+    CHECK(blueprintControlUseNodes(asset, "jump").size() == 1);
+    CHECK(blueprintControlUseNodes(asset, "nothing").empty());
+    CHECK(blueprintControlUseNodes("{not json", "hold6").empty());
+
+    const std::vector<ControlUse> uses = blueprintControlUsesIn(asset, QStringLiteral("logic.gsbp"), "hold6");
+    REQUIRE(uses.size() == 2);
+    CHECK(uses[0].file == QStringLiteral("logic.gsbp"));
+    CHECK(uses[0].line == 4);
+    CHECK(uses[0].lineText.contains(QStringLiteral("\"n1\"")));
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir, QStringLiteral("logic.gsbp"), QByteArray::fromStdString(asset));
+    write(dir, QStringLiteral("controls/hold6.gsbp"), QByteArray::fromStdString(asset));
+    write(dir, QStringLiteral("logic.ts"), QByteArrayLiteral("controls.hold6.press();\n"));
+    write(dir, QStringLiteral("node_modules/x/y.gsbp"), QByteArray::fromStdString(asset));
+    const std::filesystem::path folder = dir.path().toStdWString();
+    CHECK(blueprintFilesIn(folder) ==
+          QStringList{QStringLiteral("logic.gsbp"), QStringLiteral("controls/hold6.gsbp")});
+
+    const ControlUseSearch search = findControlUses(folder, "hold6");
+    CHECK(search.found.size() == 5);
+    CHECK(search.unread.isEmpty());
+}
