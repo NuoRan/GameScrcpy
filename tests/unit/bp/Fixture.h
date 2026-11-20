@@ -1,0 +1,83 @@
+#pragma once
+
+#include <gs/bp/Api.h>
+#include <gs/bp/Asset.h>
+#include <gs/bp/Context.h>
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace bp_test {
+
+inline std::string readFile(const std::filesystem::path& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+inline std::shared_ptr<const gs::bp::Api> api()
+{
+    static const std::shared_ptr<const gs::bp::Api> loaded =
+        gs::bp::loadApi(readFile(std::filesystem::path(GS_SDK_DIR) / "api-report.json"),
+                        readFile(std::filesystem::path(GS_SDK_DIR) / "types" / "gamescrcpy.d.ts"));
+    return loaded;
+}
+
+class KeyLabels final : public gs::bp::Labels
+{
+public:
+    std::map<std::string, std::string, std::less<>> texts;
+
+    [[nodiscard]] std::string text(std::string_view key) const override
+    {
+        const auto found = texts.find(key);
+        return found == texts.end() ? std::string(key) : found->second;
+    }
+
+    [[nodiscard]] std::string english(std::string_view key) const override { return std::string(key); }
+
+    [[nodiscard]] std::string keyName(std::string_view key) const override { return std::string(key); }
+};
+
+inline const KeyLabels& labels()
+{
+    static const KeyLabels instance;
+    return instance;
+}
+
+inline std::shared_ptr<gs::bp::Context> context(std::string fileName = "logic.gsbp")
+{
+    auto made = std::make_shared<gs::bp::Context>();
+    made->api = api();
+    made->labels = &labels();
+    made->fileName = fileName;
+    made->ownControl = gs::bp::ownControlOf(fileName);
+    made->controls = {
+        {.id = "holdF", .name = "Fire", .type = "Hold", .key = "F"},
+        {.id = "tapG", .name = "Pick", .type = "Tap", .key = "G"},
+        {.id = "turboMouseLeft", .name = "Burst", .type = "Turbo", .key = "MouseLeft"},
+        {.id = "moveWASD", .name = "Move", .type = "Wasd", .key = "W"},
+        {.id = "camera", .name = "Look", .type = "Camera", .key = "MouseMove"},
+    };
+    made->vars = {{.id = "inCar", .name = "In car", .kind = "toggle"}};
+    made->images = {{.name = "pickup", .preview = ""}};
+    made->regions = {"bag"};
+    made->points = {"door"};
+    return made;
+}
+
+inline gs::bp::Asset parse(std::string_view json)
+{
+    gs::bp::ReadResult read = gs::bp::readAsset(json);
+    return read.asset ? *read.asset : gs::bp::Asset{};
+}
+
+}

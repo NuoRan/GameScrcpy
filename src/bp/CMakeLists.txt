@@ -1,0 +1,26 @@
+add_library(gs_bp STATIC
+    include/gs/bp/Api.h
+    include/gs/bp/Asset.h
+    include/gs/bp/Blueprint.h
+    include/gs/bp/Compile.h
+    include/gs/bp/Context.h
+    include/gs/bp/Nodes.h
+    include/gs/bp/Rules.h
+    include/gs/bp/Types.h
+    src/Api.cpp
+    src/Asset.cpp
+    src/Blueprint.cpp
+    src/Catalog.cpp
+    src/Compile.cpp
+    src/Context.cpp
+    src/Edit.cpp
+    src/Nodes.cpp
+    src/Rules.cpp
+    src/Types.cpp
+    src/View.cpp
+)
+add_library(gs::bp ALIAS gs_bp)
+
+target_include_directories(gs_bp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(gs_bp PUBLIC gs::nlohmann_json PRIVATE gs::tsstrip gs::base)
+gs_apply_compiler_policy(gs_bp)
