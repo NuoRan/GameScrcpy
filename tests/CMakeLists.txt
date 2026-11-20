@@ -1076,6 +1076,8 @@ if(GS_BUILD_APP)
         stability/Trend.cpp
         stability/Trend.h
         unit/adb/FakeAdbServer.h
+        "${PROJECT_SOURCE_DIR}/src/app/AppDisplay.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/AppDisplay.h"
         "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.h"
         "${PROJECT_SOURCE_DIR}/src/app/DemoFeed.cpp"

@@ -82,6 +82,7 @@ public:
     [[nodiscard]] bool gamepad(std::uint64_t session, const PadEvent& pad) override;
     void closeTouch(std::uint64_t session) override;
     [[nodiscard]] bool working() const noexcept override;
+    [[nodiscard]] bool queued() const noexcept override { return true; }
     [[nodiscard]] std::uint64_t openInstance(InstanceKind kind, std::size_t index, std::string_view params,
                                              std::uint64_t seed) override;
     [[nodiscard]] StepOutput step(std::uint64_t instance, const StepInput& input) override;

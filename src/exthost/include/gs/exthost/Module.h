@@ -499,6 +499,7 @@ public:
     [[nodiscard]] virtual bool gamepad(std::uint64_t, const PadEvent&) { return false; }
     virtual void closeTouch(std::uint64_t session) = 0;
     [[nodiscard]] virtual bool working() const noexcept { return true; }
+    [[nodiscard]] virtual bool queued() const noexcept { return false; }
     [[nodiscard]] virtual std::uint64_t openInstance(InstanceKind, std::size_t, std::string_view, std::uint64_t)
     {
         return 0;

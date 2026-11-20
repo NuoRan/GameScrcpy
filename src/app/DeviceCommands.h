@@ -68,7 +68,7 @@ public:
     virtual void setMuted(const QString& serial, bool muted) = 0;
     virtual void setVolume(const QString& serial, double volume) = 0;
     virtual void setScreenOff(const QString& serial, bool off) = 0;
-    virtual void wakeScreen(const QString& serial) {}
+    virtual void wakeScreen(const QString&) {}
     virtual void setOrientation(const QString& serial, int orientation) = 0;
     virtual void pressKey(const QString& serial, int keycode) = 0;
     virtual void setDiagnostics(const QString& serial, bool shown) = 0;

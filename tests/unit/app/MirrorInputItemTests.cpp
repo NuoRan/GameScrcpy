@@ -488,7 +488,7 @@ TEST_CASE("R9: when the camera locks in relative mode the item lets go of the bu
     CHECK(s.buttons == std::vector<int>{1, 0});
 }
 
-TEST_CASE("R10: a double-click on the black picture wakes a sleeping phone and sends no taps, and is a plain click "
+TEST_CASE("R10: a double-click on the black picture wakes a sleeping phone and sends no taps, and is two taps "
           "while it is awake")
 {
     Surface s;
@@ -508,9 +508,11 @@ TEST_CASE("R10: a double-click on the black picture wakes a sleeping phone and s
     s.item->setScreenAsleep(false);
     QTest::mouseDClick(&s.window, Qt::LeftButton, {}, QPoint(150, 75));
     CHECK(wakes == 1);
-    REQUIRE(s.touches.size() == 2);
+    REQUIRE(s.touches.size() == 4);
     CHECK(s.touches[0].phase == CursorPhase::Down);
     CHECK(s.touches[1].phase == CursorPhase::Up);
+    CHECK(s.touches[2].phase == CursorPhase::Down);
+    CHECK(s.touches[3].phase == CursorPhase::Up);
 }
 
 int main(int argc, char** argv)

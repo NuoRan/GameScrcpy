@@ -185,6 +185,7 @@ TEST_CASE("R10: an old settings file is read by the program itself, so closing t
         CHECK(settings.values().value(QStringLiteral("tray.closeMainWindow")).toString() == u"keepRunning"_s);
         CHECK(settings.effective({}).tray.closeMainWindow == CloseMainWindow::KeepRunning);
         CHECK(settings.values().value(QStringLiteral("appearance.theme")).toString() == u"light"_s);
+        CHECK(settings.setValue(QStringLiteral("appearance.theme"), QStringLiteral("dark")));
     }
     const std::string saved = readSettings(directory);
     CHECK(saved.find("closeMainWindow") != std::string::npos);

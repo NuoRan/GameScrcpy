@@ -53,7 +53,16 @@ ModuleTouchPort::~ModuleTouchPort()
 
 bool ModuleTouchPort::frame(const exthost::TouchFrame& frame)
 {
-    return working() && m_module->touch(m_session, frame);
+    if (!working()) {
+        return false;
+    }
+    if (m_module->touch(m_session, frame)) {
+        return true;
+    }
+    if (!m_module->queued()) {
+        lose();
+    }
+    return false;
 }
 
 bool ModuleTouchPort::key(const protocol::Key& key)
@@ -217,15 +226,15 @@ bool ExtensionTouchSink::send(const protocol::TouchFrame& frame)
             exthost::TouchFrame out;
             out.rotation = static_cast<std::uint32_t>(m_rotation & 3);
             const bool stale = frame.videoSession != m_videoSession;
-            std::array<Slot, exthost::kMostContacts> slots = m_slots;
+            std::array<Slot, exthost::kMostContacts> trial = m_slots;
             std::uint32_t freed = 0;
             for (const protocol::TouchPoint& point : frame.points) {
                 const auto held = std::ranges::find_if(
-                    slots, [&point](const Slot& slot) { return slot.held && slot.pointerId == point.pointerId; });
-                const auto slot = static_cast<std::size_t>(held - slots.begin());
+                    trial, [&point](const Slot& slot) { return slot.held && slot.pointerId == point.pointerId; });
+                const auto slot = static_cast<std::size_t>(held - trial.begin());
                 const double pressure = point.pressure / kPictureScale;
                 if (lifts(point)) {
-                    if (held == slots.end()) {
+                    if (held == trial.end()) {
                         continue;
                     }
                     const bool cancel = point.action == protocol::TouchAction::Cancel;
@@ -244,7 +253,7 @@ bool ExtensionTouchSink::send(const protocol::TouchFrame& frame)
                 if (stale) {
                     continue;
                 }
-                if (held != slots.end()) {
+                if (held != trial.end()) {
                     held->x = point.x;
                     held->y = point.y;
                     out.contacts.push_back(contactOf(slot, exthost::TouchAction::Move, point.x, point.y, pressure));
@@ -256,7 +265,7 @@ bool ExtensionTouchSink::send(const protocol::TouchFrame& frame)
                 const auto limit = static_cast<std::size_t>(m_capabilities.maxContacts);
                 std::size_t chosen = limit;
                 for (std::size_t index = 0; index < limit; ++index) {
-                    if (!slots[index].held && (chosen == limit || ((freed >> chosen) & 1U) != 0)) {
+                    if (!trial[index].held && (chosen == limit || ((freed >> chosen) & 1U) != 0)) {
                         chosen = index;
                         if (((freed >> index) & 1U) == 0) {
                             break;
@@ -267,11 +276,11 @@ bool ExtensionTouchSink::send(const protocol::TouchFrame& frame)
                     ++m_ignored;
                     continue;
                 }
-                slots[chosen] = Slot{.held = true, .pointerId = point.pointerId, .x = point.x, .y = point.y};
+                trial[chosen] = Slot{.held = true, .pointerId = point.pointerId, .x = point.x, .y = point.y};
                 out.contacts.push_back(contactOf(chosen, exthost::TouchAction::Down, point.x, point.y, pressure));
             }
             if (out.contacts.empty() || m_port->frame(out)) {
-                m_slots = slots;
+                m_slots = trial;
             } else if (!m_port->working()) {
                 fallBack();
                 fell = true;

@@ -23,9 +23,13 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -87,20 +91,23 @@ Settings wantedSettings()
     return settings;
 }
 
-std::vector<protocol::Bytes> videoStream()
+std::vector<protocol::Bytes> recordedVideo()
 {
-    protocol::VideoSessionInfo info;
-    info.frameWidth = 1080;
-    info.frameHeight = 2400;
-    info.displayWidth = 1080;
-    info.displayHeight = 2400;
-    const std::array<std::uint8_t, 8> config{0, 0, 0, 1, 0x67, 0x42, 0x00, 0x1F};
-    const std::array<std::uint8_t, 6> frame{0, 0, 0, 1, 0x65, 0x88};
+    std::ifstream file(std::filesystem::path(GS_VIDEO_TEST_DATA_DIR) / "emulator_h264.media", std::ios::binary);
+    const std::vector<std::uint8_t> recording{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
     std::vector<protocol::Bytes> packets;
-    packets.push_back(*protocol::encodeVideoSession(1, info));
-    packets.push_back(*protocol::encodeMediaConfig(protocol::MediaChannel::Video, 1, config));
-    packets.push_back(*protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {true, false}, 1000, 8000, frame));
-    packets.push_back(*protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 17000, 9000, frame));
+    constexpr std::size_t kMostPackets = 60;
+    for (std::size_t offset = 0; offset < recording.size() && packets.size() < kMostPackets;) {
+        const auto packet =
+            protocol::decodeMediaPacket(protocol::MediaChannel::Video, std::span(recording).subspan(offset));
+        if (!packet) {
+            break;
+        }
+        const std::size_t size = protocol::kMediaHeaderSize + packet->header.size;
+        packets.emplace_back(recording.begin() + static_cast<std::ptrdiff_t>(offset),
+                             recording.begin() + static_cast<std::ptrdiff_t>(offset + size));
+        offset += size;
+    }
     return packets;
 }
 
@@ -311,20 +318,21 @@ TEST_CASE("R10: the screen is turned off once the first picture arrives when the
     const Application application;
     session::test::FakeServerOptions options;
     options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
-    options.videoPackets = videoStream();
+    options.videoPackets = recordedVideo();
     Rig rig(std::move(options));
     Settings settings = wantedSettings();
     settings.display.screenOffWhileMirroring = true;
     rig.controller().start(session::TransportChoice::AdbTunnel, settings);
 
-    REQUIRE(rig.device().waitForReceived<protocol::SetDisplayPower>(1, 20s));
+    const auto powers = [&rig] { return rig.device().received<protocol::SetDisplayPower>().size(); };
+    REQUIRE(settle([&powers] { return powers() >= 1; }, 20s));
     const std::vector<protocol::SetDisplayPower> first = rig.device().received<protocol::SetDisplayPower>();
     REQUIRE(first.size() == 1);
     CHECK_FALSE(first.front().on);
 
     rig.device().dropControl();
     REQUIRE(rig.device().waitForHandshakes(2, 20s));
-    REQUIRE(rig.device().waitForReceived<protocol::SetDisplayPower>(2, 20s));
+    REQUIRE(settle([&powers] { return powers() >= 2; }, 20s));
     const std::vector<protocol::SetDisplayPower> after = rig.device().received<protocol::SetDisplayPower>();
     CHECK(std::ranges::all_of(after, [](const protocol::SetDisplayPower& power) { return !power.on; }));
 
@@ -336,13 +344,13 @@ TEST_CASE("R10: the screen stays on while mirroring unless the setting is on")
     const Application application;
     session::test::FakeServerOptions options;
     options.welcome.capabilities |= protocol::Welcome::kDisplayPower | protocol::Welcome::kScreenState;
-    options.videoPackets = videoStream();
+    options.videoPackets = recordedVideo();
     Rig rig(std::move(options));
     rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
 
     REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
     REQUIRE(rig.device().waitForVideoOpens(1, 20s));
-    CHECK_FALSE(rig.device().waitForReceived<protocol::SetDisplayPower>(1, 500ms));
+    CHECK_FALSE(settle([&rig] { return !rig.device().received<protocol::SetDisplayPower>().empty(); }, 1s));
 
     CHECK(rig.stop());
 }
