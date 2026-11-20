@@ -28,10 +28,11 @@ Item {
     property real glowLevel: 0
     readonly property string kind: info.kind ?? "action"
     readonly property string tone: info.tone ?? "flow"
-    readonly property bool pure: kind === "pure"
+    readonly property bool pure: info.pure === true || kind === "pure"
     readonly property bool reroute: kind === "reroute"
-    readonly property bool codeBlock: kind === "code"
-    readonly property bool floating: info.floating === true
+    readonly property bool latent: info.latent === true
+    readonly property bool dead: info.dead === true
+    readonly property bool fixed: info.fixed === true
     readonly property string problem: info.problem ?? ""
     readonly property bool fixable: (info.fix ?? "") === "missing"
     readonly property string breakpoint: info.breakpoint ?? ""
@@ -53,8 +54,6 @@ Item {
     signal valueEdited(string pin, var value)
     signal pickRequested(string pin, string kind)
     signal editFinished()
-    signal codeEdited(string text)
-    signal codeDocumentReady(var document)
     signal hintShown(string text, point scene)
     signal hintHidden()
     signal choicesRequested(string pin, point scene)
@@ -114,14 +113,10 @@ Item {
     width: {
         if (reroute)
             return Theme.size.bpReroute
-        const editor = codeLoader.item as Item
         const content = Math.max(header.implicitWidth, internal.widest,
-                                 fixable ? fixRow.implicitWidth + 2 * internal.edge : 0,
-                                 editor ? editor.implicitWidth + 2 * internal.edge : 0)
+                                 fixable ? fixRow.implicitWidth + 2 * internal.edge : 0)
         if (pure)
             return content
-        if (codeBlock)
-            return Math.max(Theme.size.bpCodeWidth, Math.min(2 * Theme.size.bpCodeWidth, content))
         return Math.max(Theme.size.bpNodeWidth, content)
     }
     height: {
@@ -130,15 +125,13 @@ Item {
         if (compact)
             return Theme.size.bpPure
         let total = rowsBottom
-        if (codeBlock)
-            total += codeLoader.height + Theme.space.xs
         if (layout.optional > 0)
             total += Theme.size.bpChip
         if (fixable)
             total += fixRow.height + Theme.space.xs
         return total + internal.pad
     }
-    opacity: faded || floating ? Theme.fadedOpacity : 1
+    opacity: faded || dead ? Theme.fadedOpacity : 1
     objectName: "bpNode_" + key
 
     Accessible.role: Accessible.Button
@@ -236,7 +229,7 @@ Item {
 
     RectangularShadow {
         anchors.fill: face
-        visible: !node.reroute && !node.floating
+        visible: !node.reroute
         radius: face.radius
         offset.y: Theme.shadow.keyOffset
         blur: Theme.shadow.keyBlur
@@ -260,14 +253,14 @@ Item {
         border.color: {
             if (node.reroute)
                 return node.selected ? Theme.colors.accent : face.rerouteTone
-            if (node.floating)
-                return "transparent"
             if (node.selected)
                 return Theme.colors.accent
             if (node.paused)
                 return Theme.colors.accentLine
             if (node.problem !== "")
                 return Theme.colors.danger
+            if (node.dead)
+                return Theme.colors.bpDeadStroke
             return Theme.colors.bpNodeStroke
         }
     }
@@ -289,13 +282,13 @@ Item {
 
     Loader {
         anchors.fill: face
-        active: node.floating
+        active: node.dead
 
         sourceComponent: Shape {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
-                strokeColor: node.selected ? Theme.colors.accent : Theme.colors.textTertiary
+                strokeColor: node.selected ? Theme.colors.accent : Theme.colors.bpDeadStroke
                 strokeWidth: Theme.size.stroke
                 strokeStyle: ShapePath.DashLine
                 dashPattern: [Theme.space.xs, Theme.space.xs]
@@ -319,7 +312,7 @@ Item {
         anchors.margins: node.reroute ? -Theme.space.xs : 0
         acceptedButtons: Qt.AllButtons
         preventStealing: true
-        cursorShape: node.readOnly ? Qt.ArrowCursor : Qt.SizeAllCursor
+        cursorShape: node.readOnly || node.fixed ? Qt.ArrowCursor : Qt.SizeAllCursor
         onPressed: mouse => node.bodyPressed(mouse.button, mouse.modifiers, body.mapToItem(null, mouse.x, mouse.y))
         onPositionChanged: mouse => node.bodyMoved(body.mapToItem(null, mouse.x, mouse.y))
         onReleased: mouse => node.bodyReleased(body.mapToItem(null, mouse.x, mouse.y))
@@ -426,6 +419,27 @@ Item {
             x: header.width - internal.edge - width
             anchors.verticalCenter: parent.verticalCenter
             spacing: header.gap
+
+            Icon {
+                id: latentMark
+
+                objectName: "bpLatent_" + node.key
+                anchors.verticalCenter: parent.verticalCenter
+                visible: node.latent
+                name: "timer"
+                size: Theme.size.iconSmall - Theme.space.xxs
+                color: Theme.colors.bpLatent
+
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (hovered)
+                            node.hintShown(qsTr("It waits here: this path pauses while the rest goes on"),
+                                           latentMark.mapToItem(null, latentMark.width / 2, 0))
+                        else
+                            node.hintHidden()
+                    }
+                }
+            }
 
             Loader {
                 anchors.verticalCenter: parent.verticalCenter
@@ -570,95 +584,6 @@ Item {
         }
     }
 
-    Loader {
-        id: codeLoader
-
-        x: internal.edge
-        y: node.rowsBottom + Theme.space.xxs
-        width: node.width - 2 * internal.edge
-        active: node.codeBlock
-
-        sourceComponent: Rectangle {
-            implicitWidth: codeEdit.implicitWidth + 2 * Theme.space.sm
-            height: codeEdit.contentHeight + 2 * Theme.space.xs
-            radius: Theme.radius.sm
-            color: Theme.colors.bgCode
-            border.width: Theme.size.stroke
-            border.color: codeEdit.activeFocus ? Theme.colors.accent : Theme.colors.strokeDefault
-            clip: true
-
-            TextEdit {
-                id: codeEdit
-
-                property string sent: ""
-
-                function commit() {
-                    const text = codeEdit.text
-                    if (text === (node.info.code ?? "") || text === codeEdit.sent)
-                        return
-                    codeEdit.sent = text
-                    node.codeEdited(text)
-                }
-
-                function revert() {
-                    codeEdit.text = node.info.code ?? ""
-                    codeEdit.sent = ""
-                    node.editFinished()
-                }
-
-                objectName: "bpCode_" + node.key
-                x: Theme.space.sm
-                y: Theme.space.xs
-                width: parent.width - 2 * x
-                textFormat: TextEdit.PlainText
-                wrapMode: TextEdit.NoWrap
-                readOnly: node.readOnly
-                selectByMouse: true
-                color: Theme.colors.textPrimary
-                selectionColor: Theme.colors.accentLine
-                selectedTextColor: Theme.colors.textPrimary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.caption.size
-                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                Accessible.name: qsTr("Code of “%1”").arg(node.info.title ?? "")
-
-                Component.onCompleted: {
-                    codeEdit.text = node.info.code ?? ""
-                    node.codeDocumentReady(codeEdit.textDocument)
-                }
-                Keys.onPressed: event => {
-                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                            && (event.modifiers & Qt.ControlModifier)) {
-                        event.accepted = true
-                        codeEdit.commit()
-                        node.editFinished()
-                    } else if (event.key === Qt.Key_Escape) {
-                        event.accepted = true
-                        codeEdit.revert()
-                    }
-                }
-                onActiveFocusChanged: {
-                    if (!codeEdit.activeFocus)
-                        codeEdit.commit()
-                }
-
-                Connections {
-                    target: node
-
-                    function onInfoChanged() {
-                        const code = node.info.code ?? ""
-                        if (code === codeEdit.text)
-                            codeEdit.sent = ""
-                        if (!codeEdit.activeFocus && codeEdit.text !== code) {
-                            codeEdit.text = code
-                            codeEdit.sent = ""
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     Row {
         id: fixRow
 
@@ -769,18 +694,18 @@ Item {
 
         Row {
             spacing: Theme.space.xs
-            visible: node.floating || node.paused
+            visible: node.dead || node.paused
 
             Rectangle {
-                objectName: "bpFloating_" + node.key
-                visible: node.floating
-                width: floatingRow.implicitWidth + 2 * Theme.space.sm
+                objectName: "bpDead_" + node.key
+                visible: node.dead
+                width: deadRow.implicitWidth + 2 * Theme.space.sm
                 height: Theme.size.badge
                 radius: Theme.radius.xs
                 color: Theme.colors.statePress
 
                 Row {
-                    id: floatingRow
+                    id: deadRow
 
                     anchors.centerIn: parent
                     spacing: Theme.space.xs

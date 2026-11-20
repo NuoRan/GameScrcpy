@@ -24,6 +24,7 @@ FocusScope {
     property bool snap: false
     property bool minimap: false
     property var keyName: null
+    property string pendingFocus: ""
 
     readonly property real minimumZoom: 0.25
     readonly property real maximumZoom: 2
@@ -50,15 +51,13 @@ FocusScope {
     signal duplicateRequested(var keys)
     signal copyRequested(var keys)
     signal pasteRequested(real x, real y)
-    signal codeEdited(string node, string text)
-    signal codeDocumentReady(string node, var textDocument)
+    signal findRequested()
     signal collapseRequested(var keys)
     signal commentRequested(var keys)
     signal commentEdited(string key, var changes)
     signal rerouteRequested(string wire, real x, real y)
     signal arrangeRequested()
     signal opened(string node)
-    signal jumpRequested(string node)
     signal breakpointToggled(string node)
     signal breakpointEnabled(string node, bool on)
     signal measured(var sizes)
@@ -94,6 +93,18 @@ FocusScope {
             return
         }
         internal.animateTo(Geometry.union(rects))
+    }
+
+    function revealNode(key: string) {
+        if (key === "")
+            return
+        pendingFocus = key
+        internal.focusPending()
+    }
+
+    function showToast(message: string) {
+        if (message !== "")
+            canvasToast.show(message, "warn")
     }
 
     function fit() {
@@ -225,6 +236,17 @@ FocusScope {
             return generation >= 0 ? (nodeItems[key] ?? null) : null
         }
 
+        function focusPending() {
+            const key = canvas.pendingFocus
+            if (key === "")
+                return
+            const item = nodeItems[key]
+            if (item === undefined || !item.visible || item.width <= 0)
+                return
+            canvas.pendingFocus = ""
+            canvas.frame([key])
+        }
+
         function toCanvas(point: point): point {
             return Qt.point(view.x + point.x / view.zoom, view.y + point.y / view.zoom)
         }
@@ -317,6 +339,8 @@ FocusScope {
             if (selectedWire !== "" && wireData[selectedWire] === undefined)
                 selectedWire = ""
             generation++
+            if (canvas.pendingFocus !== "")
+                Qt.callLater(internal.focusPending)
         }
 
         function register(items: var, item: var, info: var) {
@@ -325,6 +349,8 @@ FocusScope {
             if (entry)
                 item.apply(entry)
             Qt.callLater(internal.bump)
+            if (canvas.pendingFocus !== "")
+                Qt.callLater(internal.focusPending)
         }
 
         function unregister(items: var, item: var) {
@@ -340,6 +366,8 @@ FocusScope {
         function noteSize(key: string, width: real, height: real) {
             pendingSizes[key] = [Math.round(width), Math.round(height)]
             Qt.callLater(internal.flushSizes)
+            if (canvas.pendingFocus === key && width > 0)
+                Qt.callLater(internal.focusPending)
         }
 
         function flushSizes() {
@@ -599,7 +627,12 @@ FocusScope {
                     }
                 }
             }
-            gesture = "move"
+            const nodes = keys.filter(key => nodeData[key] !== undefined)
+            if (nodes.length > 0 && nodes.length === keys.length
+                    && nodes.every(key => nodeData[key].fixed === true))
+                gesture = "idle"
+            else
+                gesture = "move"
             start = point
             travelled = false
             moveKeys = keys
@@ -610,7 +643,7 @@ FocusScope {
             moveOrigin = toCanvas(point)
             if (keys.length === 1 && !machinePage) {
                 const info = nodeData[keys[0]]
-                if (info && info.floating === true && (info.kind ?? "") !== "pure"
+                if (info && info.dead === true && info.pure !== true
                         && (info.inputs ?? []).every(entry => entry.connected !== true))
                     insertNode = keys[0]
             }
@@ -1173,7 +1206,7 @@ FocusScope {
             case Qt.Key_F9:
                 return plain ? "breakpoint" : ""
             case Qt.Key_F:
-                return plain ? "frame" : ""
+                return control ? "find" : plain ? "frame" : ""
             case Qt.Key_Home:
                 return plain ? "fit" : ""
             case Qt.Key_Escape:
@@ -1247,6 +1280,9 @@ FocusScope {
                 break
             case "frame":
                 canvas.frame(keys)
+                break
+            case "find":
+                canvas.findRequested()
                 break
             case "fit":
                 canvas.fit()
@@ -1514,8 +1550,6 @@ FocusScope {
                     onValueEdited: (pin, value) => canvas.valueEdited(block.key, pin, value)
                     onPickRequested: (pin, kind) => canvas.pickRequested(block.key, pin, kind)
                     onEditFinished: internal.takeFocus(Qt.OtherFocusReason)
-                    onCodeEdited: text => canvas.codeEdited(block.key, text)
-                    onCodeDocumentReady: document => canvas.codeDocumentReady(block.key, document)
                     onHintShown: (text, scene) => internal.hint = { text: text, at: internal.fromScene(scene) }
                     onHintHidden: internal.hint = null
                     onChoicesRequested: (pin, scene) => internal.openChoices(block.key, pin, scene)
@@ -1751,7 +1785,8 @@ FocusScope {
                 }
                 drop.accept()
                 const itemKey = payload ? (payload.item ?? "") : ""
-                const isVariable = itemKey.startsWith("variable:") || itemKey.startsWith("local:")
+                const isVariable = (payload !== null && payload !== undefined && (payload.placeSet ?? "") !== "")
+                                   || itemKey.startsWith("variable:") || itemKey.startsWith("local:")
                 if (isVariable && (payload.mode ?? "") === "") {
                     variableMenu.payload = payload
                     variableMenu.dropX = at.x
@@ -1773,9 +1808,6 @@ FocusScope {
             visible: canvas.problem !== ""
             tone: "bad"
             title: canvas.problem
-            detail: (canvas.graph.problemLine ?? 0) > 0 ? qsTr("Line %1").arg(canvas.graph.problemLine) : ""
-            actionText: qsTr("Jump to the code")
-            onActionTriggered: canvas.jumpRequested("")
         }
 
         Loader {
@@ -2042,14 +2074,6 @@ FocusScope {
         }
         MenuSeparator {}
         MenuItem {
-            objectName: "bpMenuJump"
-            visible: nodeMenu.kind !== "reroute"
-            height: visible ? implicitHeight : 0
-            iconName: "code-xml"
-            text: qsTr("Jump to the code")
-            onTriggered: canvas.jumpRequested(nodeMenu.target)
-        }
-        MenuItem {
             objectName: "bpMenuOpen"
             visible: nodeMenu.kind === "machine" || nodeMenu.kind === "state" || (nodeMenu.info.tone ?? "") === "custom"
             height: visible ? implicitHeight : 0
@@ -2156,13 +2180,6 @@ FocusScope {
             text: qsTr("Copy as text")
             shortcut: "Ctrl+C"
             onTriggered: canvas.copyRequested((canvas.selection ?? []).slice())
-        }
-        MenuSeparator {}
-        MenuItem {
-            objectName: "bpStateJump"
-            iconName: "code-xml"
-            text: qsTr("Jump to the code")
-            onTriggered: canvas.jumpRequested(stateMenu.target)
         }
         MenuItem {
             objectName: "bpStateDelete"
@@ -2314,5 +2331,11 @@ FocusScope {
             text: qsTr("Promote to variable")
             onTriggered: canvas.promoteRequested(pinMenu.node, pinMenu.pin)
         }
+    }
+
+    Toast {
+        id: canvasToast
+
+        objectName: "bpToast"
     }
 }

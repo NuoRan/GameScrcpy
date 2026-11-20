@@ -12,8 +12,6 @@ Item {
     readonly property bool empty: (details?.title ?? "") === "" && (details?.groups ?? []).length === 0
 
     signal fieldEdited(string name, var value)
-    signal jumpRequested()
-    signal codeDocumentReady(var textDocument)
 
     objectName: "bpDetails"
     implicitWidth: Theme.size.workbenchSidebar
@@ -167,102 +165,6 @@ Item {
                         width: parent.width
                         height: Theme.space.lg
                     }
-                }
-            }
-
-            Column {
-                width: column.width
-                visible: (panel.details?.code ?? "") !== ""
-
-                Rectangle {
-                    width: parent.width
-                    height: Theme.size.stroke
-                    color: Theme.colors.strokeSubtle
-                }
-
-                Item {
-                    width: parent.width
-                    height: Theme.space.lg
-                }
-
-                Item {
-                    x: Theme.space.lg
-                    width: parent.width - 2 * x
-                    height: jump.height
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: qsTr("The code")
-                        color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Theme.type.label.weight
-                    }
-
-                    Text {
-                        anchors.right: jump.left
-                        anchors.rightMargin: Theme.space.xs
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: (panel.details?.codeLine ?? 0) > 0
-                        textFormat: Text.PlainText
-                        text: qsTr("Line %1").arg(panel.details?.codeLine ?? 0)
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.caption.size
-                    }
-
-                    Button {
-                        id: jump
-
-                        objectName: "bpJumpToCode"
-                        anchors.right: parent.right
-                        small: true
-                        tone: "ghost"
-                        iconName: "code-xml"
-                        text: qsTr("Jump to the code")
-                        onClicked: panel.jumpRequested()
-                    }
-                }
-
-                Item {
-                    width: parent.width
-                    height: Theme.space.xs + Theme.space.xxs
-                }
-
-                Rectangle {
-                    x: Theme.space.lg
-                    width: parent.width - 2 * x
-                    height: code.contentHeight + 2 * Theme.space.sm
-                    radius: Theme.radius.md
-                    color: Theme.colors.bgCode
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeDefault
-                    clip: true
-
-                    TextEdit {
-                        id: code
-
-                        objectName: "bpDetailsCode"
-                        x: Theme.space.sm + Theme.space.xxs
-                        y: Theme.space.sm
-                        width: parent.width - 2 * x
-                        textFormat: TextEdit.PlainText
-                        wrapMode: TextEdit.Wrap
-                        readOnly: true
-                        selectByMouse: true
-                        text: panel.details?.code ?? ""
-                        color: Theme.colors.textPrimary
-                        selectionColor: Theme.colors.accentLine
-                        selectedTextColor: Theme.colors.textPrimary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.caption.size
-                        Accessible.name: qsTr("The code")
-                        Component.onCompleted: panel.codeDocumentReady(code.textDocument)
-                    }
-                }
-
-                Item {
-                    width: parent.width
-                    height: Theme.space.lg
                 }
             }
         }

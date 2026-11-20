@@ -100,6 +100,35 @@ Item {
                 anchors.centerIn: parent
                 sourceComponent: side.exec ? execGlyph : dataGlyph
             }
+
+            Rectangle {
+                id: warningDot
+
+                readonly property string reason: side.pin.warning ?? ""
+
+                objectName: "bpPinWarning_" + side.nodeKey + "_" + (side.pin.name ?? "")
+                visible: !side.output && reason !== ""
+                anchors.right: parent.right
+                anchors.rightMargin: -Theme.space.xxs / 2
+                anchors.top: parent.top
+                anchors.topMargin: -Theme.space.xxs / 2
+                width: Theme.size.pillDot
+                height: width
+                radius: width / 2
+                color: Theme.colors.warning
+                border.width: Theme.size.stroke
+                border.color: Theme.colors.bpNode
+
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (hovered && warningDot.reason !== "")
+                            side.hintShown(warningDot.reason, warningDot.mapToItem(null, warningDot.width / 2,
+                                                                                   warningDot.height / 2))
+                        else
+                            side.hintHidden()
+                    }
+                }
+            }
         }
 
         Loader {

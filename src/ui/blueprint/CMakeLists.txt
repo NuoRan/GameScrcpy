@@ -11,14 +11,18 @@ qt_add_qml_module(gs_ui_blueprint
     QML_FILES
         BlueprintCanvas.qml
         BlueprintDetails.qml
+        BlueprintFindBar.qml
         BlueprintLook.qml
         BlueprintMinimap.qml
         BlueprintMock.qml
         BlueprintNode.qml
         BlueprintPages.qml
         BlueprintPicker.qml
+        BlueprintResults.qml
         BlueprintSidebar.qml
+        BlueprintStatusChip.qml
         BlueprintWire.qml
+        CodeFileBanner.qml
         CommentBox.qml
         DebugBar.qml
         DebugMoment.qml

@@ -12,10 +12,9 @@ Item {
     id: view
 
     required property ScriptWorkbench bench
-    property bool blueprint: false
-    property bool blueprintUsed: false
     property int tourBaseNodes: 0
     property int tourBaseWires: 0
+    property var oldLayoutClosed: ({})
     readonly property var graphData: JSON.parse(blueprintModel.graphText)
     readonly property var sidebarData: JSON.parse(blueprintModel.sidebarText)
     readonly property int tourNodes: (view.graphData.nodes ?? []).length
@@ -24,6 +23,7 @@ Item {
     property var debugPause: null
     property var replayStates: []
     property int closing: -1
+    property bool finding: false
     readonly property string selectionText: {
         if (view.blueprint) {
             const details = blueprintModel.details ?? {}
@@ -34,10 +34,17 @@ Item {
     readonly property ScriptWorkbenchEditor currentEditor: editors.count > 0 && view.bench.current >= 0
                                                            ? editors.itemAt(view.bench.current) as ScriptWorkbenchEditor
                                                            : null
-    readonly property ScriptDocument blueprintDocument: view.currentEditor !== null && view.currentEditor.document.script
-                                                        ? view.currentEditor.document : null
-    readonly property var codeDiff: view.preview !== null && view.blueprintDocument !== null
-                                    ? view.preview.codeDiff(view.blueprintDocument.path) : []
+    readonly property ScriptDocument blueprintDocument: {
+        if (view.currentEditor === null)
+            return null
+        const document = view.currentEditor.document
+        return document.script || document.path.endsWith(".gsbp") ? document : null
+    }
+    readonly property bool blueprint: view.blueprintDocument !== null && view.blueprintDocument.path.endsWith(".gsbp")
+    readonly property bool codeFile: view.blueprintDocument !== null && !view.blueprint
+    readonly property bool oldLayoutShown: view.codeFile
+                                           && view.oldLayoutClosed[view.blueprintDocument.path] !== true
+                                           && view.bench.hasOldLayout(view.blueprintDocument.path)
     readonly property bool canUndo: view.blueprint ? blueprintModel.canUndo
                                                    : view.currentEditor !== null && view.currentEditor.canUndo
     readonly property bool canRedo: view.blueprint ? blueprintModel.canRedo
@@ -73,7 +80,6 @@ Item {
     }
 
     function jump(path: string, line: int, column: int) {
-        view.blueprint = false
         const index = view.bench.open(path)
         if (index < 0)
             return
@@ -85,7 +91,6 @@ Item {
     }
 
     function jumpRecorded(path: string, line: int, column: int) {
-        view.blueprint = false
         const index = view.bench.openRecorded(path)
         if (index < 0)
             return
@@ -97,11 +102,9 @@ Item {
     }
 
     function reference(id: string) {
-        const index = view.bench.openControl(id)
+        const index = view.bench.openControlBlueprint(id)
         if (index >= 0)
             view.bench.current = index
-        view.blueprintUsed = true
-        view.blueprint = true
     }
 
     function closeTab(index: int) {
@@ -119,20 +122,6 @@ Item {
         return editor !== null ? editor.document.name : ""
     }
 
-    function showBlueprint(on: bool) {
-        view.blueprint = on
-        if (!on) {
-            Qt.callLater(view.focusCurrent)
-            return
-        }
-        view.blueprintUsed = true
-        if (view.blueprintDocument === null && view.bench.hasLogic) {
-            const index = view.bench.openLogicEntry()
-            if (index >= 0)
-                view.bench.current = index
-        }
-    }
-
     function undo() {
         if (view.blueprint)
             blueprintModel.undo()
@@ -148,37 +137,56 @@ Item {
     }
 
     function report(problem: string) {
-        if (problem !== "")
+        if (problem === "")
+            return
+        if (view.blueprint)
+            blueprintCanvas.showToast(problem)
+        else
             toast.show(problem, "warn")
     }
 
     function placed(result: var) {
         if (result.problem !== "")
-            toast.show(result.problem, "warn")
+            view.report(result.problem)
         else if (result.key !== "")
             blueprintModel.selection = [result.key]
     }
 
-    function jumpToNode(node: string) {
-        const target = blueprintModel.jumpTarget(node)
-        if (target.path === undefined || target.path === "")
-            return
-        if (view.blueprintDocument !== null && view.blueprintDocument.recorded)
-            view.jumpRecorded(target.path, target.line, target.column)
-        else
-            view.jump(target.path, target.line, target.column)
-    }
-
     function openNode(node: string) {
         const page = blueprintModel.open(node)
-        if (page === "") {
-            view.jumpToNode(node)
-        } else if (page.startsWith("file:")) {
-            const title = (view.graphData.nodes ?? []).find(item => item.key === node)?.title ?? ""
-            view.openLibrary(title !== "" ? "fn:" + title : "")
-        } else if (blueprintModel.page !== page) {
-            blueprintModel.page = page
+        if (page === "")
+            return
+        if (page.startsWith("file:")) {
+            view.bench.open(page.substring(5))
+            return
         }
+        if (blueprintModel.page !== page)
+            blueprintModel.page = page
+    }
+
+    function openFind() {
+        view.finding = true
+        Qt.callLater(findBar.focusField)
+    }
+
+    function closeFind() {
+        view.finding = false
+        blueprintCanvas.forceActiveFocus(Qt.OtherFocusReason)
+    }
+
+    function showResults() {
+        compileResults.results = blueprintModel.results
+        const at = compileChip.mapToItem(view, 0, compileChip.height)
+        compileResults.x = Math.max(Theme.space.sm, Math.min(view.width - compileResults.width - Theme.space.sm,
+                                                             at.x + compileChip.width - compileResults.width))
+        compileResults.y = at.y + Theme.space.xs
+        compileResults.open()
+    }
+
+    function makeNew(kind: string) {
+        const index = kind === "code" ? view.bench.newCode("profile") : view.bench.newBlueprint(kind)
+        if (index >= 0)
+            view.bench.current = index
     }
 
     function sendBreakpoints() {
@@ -292,8 +300,6 @@ Item {
         if (index < 0)
             return
         view.bench.current = index
-        view.blueprintUsed = true
-        view.blueprint = true
         if (page !== "")
             Qt.callLater(() => {
                 if (blueprintModel.page !== page)
@@ -302,21 +308,15 @@ Item {
     }
 
     function addTo(section: string) {
-        if (section === "vars") {
-            blueprintModel.newVariable()
-        } else if (section === "library") {
-            view.openLibrary("")
-        } else if (section === "functions") {
-            const made = blueprintModel.addType("function", "")
-            if (made.problem !== "")
-                toast.show(made.problem, "warn")
-            else if (made.page !== "")
-                Qt.callLater(() => blueprintModel.page = made.page)
-        }
+        if (section === "library")
+            view.makeNew("library")
     }
 
     onCodeColorsChanged: view.bench.setColors(view.codeColors)
-    onBlueprintDocumentChanged: Qt.callLater(view.applyReplayStates)
+    onBlueprintDocumentChanged: {
+        view.finding = false
+        Qt.callLater(view.applyReplayStates)
+    }
     onVisibleChanged: {
         if (view.visible)
             Qt.callLater(view.focusCurrent)
@@ -381,7 +381,6 @@ Item {
                 if (index >= 0)
                     view.bench.current = index
             }
-            view.showBlueprint(true)
             Qt.callLater(() => blueprintModel.pausedAt(pause.position, pause.values))
         }
 
@@ -419,6 +418,10 @@ Item {
         function onGraphChanged() {
             view.sendBreakpoints()
         }
+
+        function onFocusRequested(key: string) {
+            blueprintCanvas.revealNode(key)
+        }
     }
 
     Rectangle {
@@ -447,10 +450,7 @@ Item {
                 anchors.fill: parent
                 visible: !view.blueprint
                 bench: view.bench
-                onOpened: path => {
-                    view.blueprint = false
-                    view.bench.open(path)
-                }
+                onOpened: path => view.bench.open(path)
             },
             BlueprintSidebar {
                 id: blueprintSidebar
@@ -458,17 +458,11 @@ Item {
                 objectName: "blueprintSidebar"
                 anchors.fill: parent
                 visible: view.blueprint
-                sections: {
-                    const owned = view.sidebarData.some(section => section.key === "props" || section.key === "params")
-                    return view.sidebarData.map(section => Object.assign({}, section, {
-                        addable: section.key === "vars" || section.key === "structs" || section.key === "enums"
-                                 || section.key === "classes" || section.key === "library"
-                                 || (section.key === "functions" && !owned)
-                    }))
-                }
+                sections: view.sidebarData
                 model: blueprintModel
                 onItemActivated: item => view.activateItem(item)
                 onAddClicked: section => view.addTo(section)
+                onNewRequested: kind => view.makeNew(kind)
             }
         ]
 
@@ -480,7 +474,6 @@ Item {
                 visible: !blueprintDetails.shown && !view.lookingBack
                 bench: view.bench
                 onRecordOpened: {
-                    view.showBlueprint(true)
                     view.record.seek(view.timelineData.playhead ?? 0)
                 }
             },
@@ -494,11 +487,6 @@ Item {
                 visible: blueprintDetails.shown
                 details: blueprintModel.details
                 onFieldEdited: (name, value) => view.report(blueprintModel.editDetail(name, value))
-                onJumpRequested: {
-                    if (blueprintModel.selection.length > 0)
-                        view.jumpToNode(blueprintModel.selection[0])
-                }
-                onCodeDocumentReady: textDocument => view.bench.highlight(textDocument)
             },
             Item {
                 objectName: "logicMoment"
@@ -606,8 +594,8 @@ Item {
             Flickable {
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.right: viewSwitch.left
-                anchors.rightMargin: Theme.space.sm
+                anchors.right: parent.right
+                anchors.rightMargin: view.blueprint ? compileChip.width + 2 * Theme.space.sm : Theme.space.sm
                 height: Theme.size.tab
                 visible: !view.blueprint
                 clip: true
@@ -658,7 +646,8 @@ Item {
 
                                 Icon {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    name: tab.document.image ? "camera" : tab.document.recorded ? "history" : "code-xml"
+                                    name: tab.document.image ? "camera" : tab.document.recorded ? "history"
+                                          : tab.document.path.endsWith(".gsbp") ? "workflow" : "code-xml"
                                     size: Theme.size.iconSmall
                                     color: tab.current ? Theme.colors.accentText : Theme.colors.textTertiary
                                 }
@@ -711,42 +700,27 @@ Item {
                 objectName: "blueprintPages"
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.right: viewSwitch.left
+                anchors.right: compileChip.left
                 anchors.rightMargin: Theme.space.sm
                 visible: view.blueprint && view.blueprintDocument !== null
-                pages: view.blueprintDocument !== null && (view.blueprintDocument.path.startsWith("controls/")
-                                                           || view.blueprintDocument.path === "library.ts")
-                       ? [{ key: "file:logic", title: qsTr("Main page"), icon: "workflow", kind: "file" }]
-                         .concat(blueprintModel.pages)
-                       : blueprintModel.pages
+                pages: blueprintModel.pages
                 crumbs: blueprintModel.crumbs
                 current: blueprintModel.page
-                onPageChosen: key => {
-                    if (key === "file:logic") {
-                        const index = view.bench.openLogicEntry()
-                        if (index >= 0)
-                            view.bench.current = index
-                    } else {
-                        blueprintModel.page = key
-                    }
-                }
+                onPageChosen: key => blueprintModel.page = key
                 onCrumbChosen: key => blueprintModel.page = key
             }
 
-            SegmentedControl {
-                id: viewSwitch
+            BlueprintStatusChip {
+                id: compileChip
 
-                objectName: "blueprintSwitch"
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.space.sm
                 y: (Theme.size.tab - height) / 2
-                model: [{ text: qsTr("Blueprint"), icon: "workflow" }, { text: qsTr("Code"), icon: "code-xml" }]
-                currentIndex: view.blueprint ? 0 : 1
-                Accessible.name: qsTr("Show the logic as a blueprint or as code")
-                onActivated: index => {
-                    view.showBlueprint(index === 0)
-                    viewSwitch.currentIndex = Qt.binding(() => view.blueprint ? 0 : 1)
-                }
+                visible: view.blueprint
+                status: blueprintModel.compileState
+                errorCount: blueprintModel.errorCount
+                warningCount: blueprintModel.warningCount
+                onClicked: view.showResults()
             }
 
             Rectangle {
@@ -757,12 +731,30 @@ Item {
             }
         }
 
+        CodeFileBanner {
+            id: oldBanner
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: tabStrip.bottom
+            anchors.leftMargin: Theme.space.md
+            anchors.rightMargin: Theme.space.md
+            anchors.topMargin: Theme.space.xs
+            visible: view.oldLayoutShown
+            onNewBlueprint: view.makeNew("profile")
+            onDismissed: {
+                const closed = Object.assign({}, view.oldLayoutClosed)
+                closed[view.blueprintDocument.path] = true
+                view.oldLayoutClosed = closed
+            }
+        }
+
         Item {
             id: editorArea
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: tabStrip.bottom
+            anchors.top: oldBanner.visible ? oldBanner.bottom + Theme.space.xs : tabStrip.bottom
             anchors.bottom: parent.bottom
             visible: !view.blueprint || view.blueprintDocument === null
 
@@ -788,7 +780,7 @@ Item {
 
                 Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: "code-xml"
+                    name: "workflow"
                     size: Theme.size.iconHero
                     color: Theme.colors.textTertiary
                 }
@@ -809,8 +801,8 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     tone: "primary"
                     iconName: "plus"
-                    text: qsTr("Add logic")
-                    onClicked: view.bench.addLogic()
+                    text: qsTr("New blueprint")
+                    onClicked: view.makeNew("profile")
                 }
             }
 
@@ -822,68 +814,6 @@ Item {
                 text: qsTr("Choose a file on the left")
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.body.size
-            }
-        }
-
-        Flickable {
-            id: codeDraftOverlay
-
-            objectName: "codeDraftDiff"
-            visible: view.preview !== null && !view.blueprint && view.codeDiff.length > 0
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: tabStrip.bottom
-            anchors.bottom: parent.bottom
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            contentWidth: width
-            contentHeight: codeDiffColumn.implicitHeight + 2 * Theme.space.md
-
-            Rectangle {
-                anchors.fill: parent
-                color: Theme.colors.bgBase
-            }
-
-            Column {
-                id: codeDiffColumn
-
-                x: Theme.space.lg
-                y: Theme.space.md
-                width: parent.width - 2 * Theme.space.lg
-                spacing: 1
-                z: 1
-
-                Repeater {
-                    model: view.codeDiff
-
-                    delegate: Rectangle {
-                        required property var modelData
-
-                        readonly property string kind: modelData.kind ?? "context"
-
-                        width: parent ? parent.width : implicitWidth
-                        height: diffLine.implicitHeight + 1
-                        color: kind === "added" ? Theme.colors.successSubtle
-                             : kind === "removed" ? Theme.colors.dangerSubtle
-                             : kind === "header" ? Theme.colors.infoSubtle : "transparent"
-
-                        Text {
-                            id: diffLine
-
-                            width: parent.width
-                            textFormat: Text.PlainText
-                            text: (kind === "added" ? "+ " : kind === "removed" ? "\u2212 " : "  ")
-                                  + (modelData.text ?? "")
-                            color: kind === "added" ? Theme.colors.successText
-                                 : kind === "removed" ? Theme.colors.dangerText
-                                 : kind === "header" ? Theme.colors.infoText
-                                 : kind === "note" ? Theme.colors.textTertiary : Theme.colors.textSecondary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.caption.size
-                            wrapMode: Text.WrapAnywhere
-                        }
-                    }
-                }
             }
         }
 
@@ -920,20 +850,13 @@ Item {
             onDuplicateRequested: keys => view.report(blueprintModel.duplicate(keys))
             onCopyRequested: keys => view.bench.copyText(blueprintModel.copyText(keys))
             onPasteRequested: (x, y) => view.report(blueprintModel.paste(view.bench.clipboardText(), x, y))
-            onCodeEdited: (node, text) => view.report(blueprintModel.setCode(node, text))
-            onCodeDocumentReady: (node, textDocument) => view.bench.highlight(textDocument)
+            onFindRequested: view.openFind()
             onCollapseRequested: keys => view.report(blueprintModel.collapse(keys))
             onCommentRequested: keys => view.report(blueprintModel.addComment(keys))
             onCommentEdited: (key, changes) => view.report(blueprintModel.editComment(key, changes))
             onRerouteRequested: (wire, x, y) => view.report(blueprintModel.addReroute(wire, x, y))
             onArrangeRequested: view.report(blueprintModel.arrange())
             onOpened: node => view.openNode(node)
-            onJumpRequested: node => {
-                if (node === "")
-                    view.jump(view.blueprintDocument.path, blueprintModel.problemLine, 1)
-                else
-                    view.jumpToNode(node)
-            }
             onBreakpointToggled: node => view.report(blueprintModel.toggleBreakpoint(node))
             onBreakpointEnabled: (node, on) => view.report(blueprintModel.enableBreakpoint(node, on))
             onMeasured: sizes => blueprintModel.measured(sizes)
@@ -970,54 +893,6 @@ Item {
             detail: view.missingBlocks.length === 1
                     ? (view.missingBlocks[0].problem ?? "")
                     : qsTr("Pick “Replace with another component…” or “Delete block” on each block with a warning mark.")
-        }
-
-        Rectangle {
-            objectName: "logicDraftRemoved"
-            visible: view.preview !== null && view.blueprint && view.blueprintDocument !== null
-                     && blueprintModel.diffRemoved.length > 0
-            anchors.left: parent.left
-            anchors.bottom: timelineBar.top
-            anchors.margins: Theme.space.md
-            width: Math.min(Theme.size.dialogWidth, parent.width - 2 * Theme.space.md)
-            height: removedColumn.implicitHeight + 2 * Theme.space.sm
-            radius: Theme.radius.md
-            color: Theme.colors.dangerSubtle
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.dangerLine
-
-            Column {
-                id: removedColumn
-
-                x: Theme.space.sm
-                y: Theme.space.sm
-                width: parent.width - 2 * Theme.space.sm
-                spacing: Theme.space.xxs
-
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("Removed in this draft: %n block(s)", "", blueprintModel.diffRemoved.length)
-                    color: Theme.colors.dangerText
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                }
-
-                Repeater {
-                    model: blueprintModel.diffRemoved
-
-                    delegate: Text {
-                        required property var modelData
-
-                        width: parent.width
-                        textFormat: Text.PlainText
-                        text: (modelData.title ?? "") !== "" ? modelData.title : modelData.key
-                        elide: Text.ElideRight
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                    }
-                }
-            }
         }
 
         DebugBar {
@@ -1057,16 +932,34 @@ Item {
         }
     }
 
+    BlueprintResults {
+        id: compileResults
+
+        onNodeChosen: node => blueprintModel.focusNode(node)
+    }
+
+    BlueprintFindBar {
+        id: findBar
+
+        anchors.top: canvas.top
+        anchors.right: canvas.right
+        anchors.topMargin: tabStrip.height + Theme.space.md
+        anchors.rightMargin: Theme.space.md
+        visible: view.finding
+        z: 2
+        search: query => blueprintModel.find(query)
+        onNodeChosen: node => blueprintModel.focusNode(node)
+        onClosed: view.closeFind()
+    }
+
     BlueprintModel {
         id: blueprintModel
 
         bench: view.bench
-        document: view.blueprintUsed ? view.blueprintDocument : null
-        diffBase: view.preview !== null && view.blueprintDocument !== null
-                  ? view.preview.liveTextOf(view.blueprintDocument.path) : ""
+        document: view.blueprint ? view.blueprintDocument : null
         onPulse: (node, wire) => blueprintCanvas.pulse(node, wire)
         onJumpRequested: (path, line, column) => view.jump(path, line, column)
-        onToast: text => toast.show(text, "warn")
+        onToast: text => blueprintCanvas.showToast(text)
     }
 
     Dialog {
@@ -1194,7 +1087,14 @@ Item {
 
     Component.onCompleted: {
         view.bench.setColors(view.codeColors)
-        view.showBlueprint(true)
+        if (view.bench.count === 0 && view.bench.hasLogic)
+            Qt.callLater(view.openInitial)
+    }
+
+    function openInitial() {
+        if (view.bench.count > 0)
+            return
+        view.bench.openLogicEntry()
     }
 
     TourOverlay {
@@ -1211,8 +1111,8 @@ Item {
                 centered: true,
                 title: qsTr("The logic view"),
                 text: qsTr("Logic lets keys do more: a combo on one press, a tap when a picture shows up, a "
-                           + "different move depending on what is happening. The blueprint draws the logic as "
-                           + "blocks; it is the code, and you can edit either one.")
+                           + "different move depending on what is happening. A blueprint draws the logic as "
+                           + "blocks and is a file of its own; code files stay code.")
             },
             {
                 target: blueprintSidebar,
@@ -1236,14 +1136,8 @@ Item {
             {
                 target: pagesStrip,
                 title: qsTr("Pages"),
-                text: qsTr("The main page, the component files and every function have a page of their own; switch "
-                           + "between them here.")
-            },
-            {
-                target: viewSwitch,
-                title: qsTr("Blueprint and code"),
-                text: qsTr("Switch to the code to see the TypeScript behind the blueprint. Change the code and the "
-                           + "blueprint follows.")
+                text: qsTr("Each event graph, function and state machine has a page of its own; switch between "
+                           + "them here.")
             },
             {
                 target: scriptSidebar,

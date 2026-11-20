@@ -20,6 +20,15 @@ Item {
 
     signal itemActivated(var item)
     signal addClicked(string section)
+    signal newRequested(string kind)
+
+    function sectionOf(key: string): var {
+        for (const candidate of sidebar.sections ?? []) {
+            if ((candidate.key ?? "") === key)
+                return candidate
+        }
+        return ({})
+    }
 
     function toggleSection(key: string) {
         const next = Object.assign({}, collapsed)
@@ -54,8 +63,18 @@ Item {
     }
 
     function addTo(key: string) {
-        const kind = key === "structs" ? "struct" : key === "enums" ? "enum" : key === "classes" ? "class" : ""
-        if (kind === "" || model === null) {
+        if (model === null) {
+            sidebar.addClicked(key)
+            return
+        }
+        const found = sidebar.sectionOf(key)
+        const action = found.action ?? ""
+        const kind = found.kind ?? sidebar.kindOf(key)
+        if (action === "newVariable" || (action === "" && key === "vars")) {
+            model.newVariable()
+            return
+        }
+        if (kind === "" || (action !== "" && action !== "addType")) {
             sidebar.addClicked(key)
             return
         }
@@ -70,9 +89,34 @@ Item {
             typeEditor.showType(madeKey.substring(4))
     }
 
+    function kindOf(key: string): string {
+        switch (key) {
+        case "structs":
+            return "struct"
+        case "enums":
+            return "enum"
+        case "classes":
+            return "class"
+        case "functions":
+            return "function"
+        case "events":
+            return "event"
+        case "dispatchers":
+            return "dispatcher"
+        case "graphs":
+        case "pages":
+            return "graph"
+        case "machines":
+            return "machine"
+        default:
+            return ""
+        }
+    }
+
     function startDrag(payload: var, scene: point) {
         ghost.payload = { section: payload.section, item: payload.item, member: payload.member,
-                          mode: payload.mode ?? "" }
+                          mode: payload.mode ?? "", place: payload.place ?? "",
+                          placeSet: payload.placeSet ?? "" }
         ghost.label = payload.title ?? ""
         ghost.iconName = payload.icon ?? ""
         moveDrag(scene)
@@ -186,13 +230,60 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, sidebar.width - 2 * Theme.space.md - Theme.size.iconSmall - parent.spacing)
+            width: Math.min(implicitWidth, sidebar.width - 2 * Theme.space.md - Theme.size.iconSmall - parent.spacing
+                                           - newButton.width - Theme.space.xs)
             textFormat: Text.PlainText
             text: sidebar.title
             elide: Text.ElideRight
             color: Theme.colors.textPrimary
             font.pixelSize: Theme.type.label.size
             font.weight: Font.DemiBold
+        }
+    }
+
+    Button {
+        id: newButton
+
+        objectName: "bpNew"
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.space.sm
+        anchors.verticalCenter: header.verticalCenter
+        small: true
+        tone: "ghost"
+        iconName: "plus"
+        text: qsTr("New")
+        Accessible.name: qsTr("Create a file")
+        onClicked: {
+            const at = newButton.mapToItem(sidebar, 0, newButton.height)
+            newMenu.popup(at.x, at.y)
+        }
+    }
+
+    Menu {
+        id: newMenu
+
+        objectName: "bpNewMenu"
+
+        MenuItem {
+            objectName: "bpNewBlueprint"
+            iconName: "workflow"
+            text: qsTr("Blueprint")
+            description: qsTr("Recommended")
+            onTriggered: sidebar.newRequested("profile")
+        }
+
+        MenuItem {
+            objectName: "bpNewCode"
+            iconName: "code-xml"
+            text: qsTr("Code")
+            onTriggered: sidebar.newRequested("code")
+        }
+
+        MenuItem {
+            objectName: "bpNewLibrary"
+            iconName: "layers"
+            text: qsTr("Blueprint function library")
+            onTriggered: sidebar.newRequested("library")
         }
     }
 
@@ -221,6 +312,7 @@ Item {
                     required property var modelData
                     readonly property string key: modelData.key ?? ""
                     readonly property bool closed: sidebar.collapsed[key] === true
+                    readonly property bool canAdd: modelData.addable === true || (modelData.action ?? "") !== ""
 
                     width: column.width
 
@@ -270,7 +362,7 @@ Item {
                             anchors.rightMargin: Theme.space.sm
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: Theme.space.xs
-                            visible: section.modelData.addable !== true && text !== ""
+                            visible: !section.canAdd && text !== ""
                             textFormat: Text.PlainText
                             text: section.modelData.count ?? ""
                             color: Theme.colors.textTertiary
@@ -284,7 +376,7 @@ Item {
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.space.xs
                             anchors.bottom: parent.bottom
-                            visible: section.modelData.addable === true
+                            visible: section.canAdd
                             width: Theme.size.bpChip
                             height: Theme.size.bpChip
                             hoverEnabled: true
@@ -367,6 +459,8 @@ Item {
 
                                     anchors.fill: parent
                                     payload: ({ section: section.key, item: entry.key, member: "",
+                                                place: entry.modelData.place ?? "",
+                                                placeSet: entry.modelData.placeSet ?? "",
                                                 title: entry.modelData.title ?? "", icon: entry.modelData.icon ?? "" })
                                     onDragStarted: (payload, scene) => sidebar.startDrag(payload, scene)
                                     onDragMoved: scene => sidebar.moveDrag(scene)
@@ -493,6 +587,8 @@ Item {
 
                                         anchors.fill: parent
                                         payload: ({ section: section.key, item: entry.key, member: member.modelData.key ?? "",
+                                                    place: member.modelData.place ?? entry.modelData.place ?? "",
+                                                    placeSet: member.modelData.placeSet ?? "",
                                                     title: member.modelData.title ?? "", icon: "" })
                                         onDragStarted: (payload, scene) => sidebar.startDrag(payload, scene)
                                         onDragMoved: scene => sidebar.moveDrag(scene)

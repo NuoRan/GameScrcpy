@@ -958,7 +958,6 @@ Window {
                         onAddChosen: (id, x, y, node, pin) => blueprint.add(id, x, y, node, pin)
                         onRemoveRequested: keys => blueprint.remove(keys)
                         onDuplicateRequested: keys => blueprint.duplicate(keys)
-                        onCodeEdited: (node, text) => blueprint.setCode(node, text)
                         onCommentRequested: keys => blueprint.addComment(keys)
                         onCommentEdited: (key, changes) => blueprint.editComment(key, changes)
                         onRerouteRequested: (wire, x, y) => blueprint.addReroute(wire, x, y)

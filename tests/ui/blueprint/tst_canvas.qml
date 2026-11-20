@@ -79,13 +79,6 @@ Item {
     }
 
     SignalSpy {
-        id: codes
-
-        target: canvas
-        signalName: "codeEdited"
-    }
-
-    SignalSpy {
         id: selections
 
         target: canvas
@@ -116,9 +109,10 @@ Item {
             canvas.graph = mock.eventGraph()
             canvas.selection = []
             canvas.snap = false
+            canvas.pendingFocus = ""
             canvas.viewState = { x: 0, y: 0, zoom: 1 }
             mock.calls = []
-            for (const spy of [connects, rewires, disconnects, additions, removals, moves, values, codes, selections,
+            for (const spy of [connects, rewires, disconnects, additions, removals, moves, values, selections,
                                views, sizes, inserts])
                 spy.clear()
             canvas.forceActiveFocus()
@@ -191,7 +185,7 @@ Item {
             compare(fTap.Accessible.name, "Event: 按键 F · 单击")
             const pin = pinItem("find", "pos", true)
             compare(pin.Accessible.name, "Output: 位置")
-            verify(findChild(canvas, "bpFloating_flash").visible)
+            verify(findChild(canvas, "bpDead_flash").visible)
             tryVerify(() => sizes.count > 0)
             const reported = sizes.signalArguments[sizes.count - 1][0]
             verify(Object.keys(reported).length > 0)
@@ -428,28 +422,6 @@ Item {
             verify(find.height > before)
         }
 
-        function test_codeBlockCommitsOnControlEnterAndRevertsOnEscape() {
-            const code = findChild(canvas, "bpCode_log")
-            const original = code.text
-            mouseClick(code, Theme.space.xs, Theme.space.xs)
-            tryVerify(() => code.activeFocus)
-            code.cursorPosition = 0
-            keyClick("x")
-            keyClick(Qt.Key_Return, Qt.ControlModifier)
-            compare(codes.count, 1)
-            compare(codes.signalArguments[0][0], "log")
-            compare(codes.signalArguments[0][1], "x" + original)
-            tryVerify(() => !code.activeFocus)
-            compare(codes.count, 1)
-            mouseClick(code, Theme.space.xs, Theme.space.xs)
-            tryVerify(() => code.activeFocus)
-            keyClick("y")
-            keyClick(Qt.Key_Escape)
-            compare(code.text, original)
-            tryVerify(() => !code.activeFocus)
-            compare(codes.count, 1)
-        }
-
         function test_zoomStaysWithinItsRange() {
             for (let step = 0; step < 30; ++step)
                 mouseWheel(canvas, 1120, 600, 0, 120)
@@ -522,14 +494,83 @@ Item {
         }
 
         function test_problemShowsTheBanner() {
-            const jumps = createTemporaryObject(spyComponent, root, { signalName: "jumpRequested" })
             canvas.graph = mock.problemGraph()
             const banner = findChild(canvas, "bpProblem")
             verify(banner.visible)
             compare(banner.title, mock.problemGraph().problem)
-            mouseClick(findChild(banner, "action"))
-            compare(jumps.count, 1)
-            compare(jumps.signalArguments[0][0], "")
+        }
+
+        function test_aWaitingNodeShowsItsClock() {
+            const wait = findChild(canvas, "bpLatent_wait")
+            verify(wait !== null)
+            verify(wait.visible)
+            verify(!findChild(canvas, "bpLatent_fTap").visible)
+            verify(findChild(canvas, "bpLatent_find").visible)
+        }
+
+        function test_aNodeThatIsNotConnectedIsDimmedAndSaysSo() {
+            const flash = findChild(canvas, "bpNode_flash")
+            compare(flash.opacity, Theme.fadedOpacity)
+            verify(findChild(canvas, "bpDead_flash").visible)
+            compare(findChild(canvas, "bpNode_pick").opacity, 1)
+            verify(!findChild(canvas, "bpDead_pick").visible)
+        }
+
+        function test_anInputThatMayNotBeComputedShowsAWarningDot() {
+            const dot = findChild(canvas, "bpPinWarning_branch_cond")
+            verify(dot !== null)
+            verify(dot.visible)
+            verify(findChild(canvas, "bpPinWarning_branch_exec") === null
+                   || !findChild(canvas, "bpPinWarning_branch_exec").visible)
+            mouseMove(dot, dot.width / 2, dot.height / 2)
+            tryVerify(() => findChild(canvas, "bpHint").visible)
+            compare(findChild(canvas, "bpHintText").text, mock.pinOf("branch", "cond", false).warning)
+            mouseMove(canvas, 1100, 700)
+            tryVerify(() => !findChild(canvas, "bpHint").visible)
+        }
+
+        function test_aFixedBlockDoesNotMoveOnItsOwn() {
+            canvas.graph = mock.controlGraph()
+            wait(0)
+            const fixed = findChild(canvas, "bpNode_cfDefault")
+            const from = fixed.mapToItem(canvas, fixed.width / 2, Theme.size.bpHeader / 2)
+            dragBetween(from, Qt.point(from.x + 60, from.y + 40))
+            compare(moves.count, 0)
+            compare(canvas.selection, ["cfDefault"])
+            const event = findChild(canvas, "bpNode_cfDown")
+            mouseClick(event, event.width / 2, Theme.size.bpHeader / 2, Qt.LeftButton, Qt.ControlModifier)
+            compare(canvas.selection.length, 2)
+            const start = event.mapToItem(canvas, event.width / 2, Theme.size.bpHeader / 2)
+            dragBetween(start, Qt.point(start.x + 40, start.y + 24))
+            compare(moves.count, 1)
+            verify(moves.signalArguments[0][0].indexOf("cfDefault") >= 0)
+        }
+
+        function test_controlFAsksForTheFindBar() {
+            const finds = createTemporaryObject(spyComponent, root, { signalName: "findRequested" })
+            keyClick(Qt.Key_F, Qt.ControlModifier)
+            compare(finds.count, 1)
+        }
+
+        function test_revealNodeWaitsForThePageAndCentresIt() {
+            canvas.graph = { key: "other", kind: "events", nodes: [], wires: [], comments: [] }
+            canvas.revealNode("find")
+            compare(canvas.pendingFocus, "find")
+            canvas.graph = mock.eventGraph()
+            tryVerify(() => canvas.pendingFocus === "" && !canvas.animating)
+            const find = findChild(canvas, "bpNode_find")
+            fuzzyCompare(canvas.viewState.x + canvas.width / 2, find.x + find.width / 2, 1)
+            fuzzyCompare(canvas.viewState.y + canvas.height / 2, find.y + find.height / 2, 1)
+        }
+
+        function test_aNoticeShowsOverTheCanvas() {
+            canvas.showToast("这个执行出口已经连着一根线，自动插入了“序列”")
+            const toast = findChild(canvas, "bpToast")
+            verify(toast !== null)
+            tryVerify(() => toast.opened)
+            compare(findChild(toast.contentItem, "message").text, "这个执行出口已经连着一根线，自动插入了“序列”")
+            toast.close()
+            tryVerify(() => !toast.opened)
         }
 
         function test_debuggingFadesWhatWasNotReachedAndShowsValues() {
@@ -614,7 +655,7 @@ Item {
             compare(argsOf(inserts, 0), ["w1", "flash"])
             compare(moves.count, 0)
             verify(!highlight.visible)
-            tryVerify(() => mock.nodeOf("flash").floating === false)
+            tryVerify(() => mock.nodeOf("flash").dead === false)
             verify(mock.graph.wires.some(entry => entry.from === "flash" && entry.to === "pick"))
         }
 

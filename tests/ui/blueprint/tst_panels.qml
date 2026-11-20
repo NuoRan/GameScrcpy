@@ -79,6 +79,48 @@ Item {
         spec: ({})
     }
 
+    BlueprintSidebar {
+        id: modelSidebar
+
+        objectName: "modelSidebar"
+        y: 900
+        width: Theme.size.workbenchLeft
+        height: 600
+        sections: mock.sidebar
+        model: mock
+    }
+
+    BlueprintStatusChip {
+        id: chip
+
+        x: 260
+        y: 900
+        status: mock.compileState
+        errorCount: mock.errorCount
+        warningCount: mock.warningCount
+    }
+
+    BlueprintFindBar {
+        id: findBar
+
+        x: 520
+        y: 900
+        visible: true
+        search: query => mock.find(query)
+    }
+
+    CodeFileBanner {
+        id: banner
+
+        x: 520
+        y: 1020
+        width: 660
+    }
+
+    BlueprintResults {
+        id: results
+    }
+
     SignalSpy {
         id: activations
 
@@ -122,17 +164,52 @@ Item {
     }
 
     SignalSpy {
-        id: jumps
-
-        target: details
-        signalName: "jumpRequested"
-    }
-
-    SignalSpy {
         id: savedVariables
 
         target: variableEditor
         signalName: "saved"
+    }
+
+    SignalSpy {
+        id: chosenResults
+
+        target: results
+        signalName: "nodeChosen"
+    }
+
+    SignalSpy {
+        id: chosenFinds
+
+        target: findBar
+        signalName: "nodeChosen"
+    }
+
+    SignalSpy {
+        id: closedFinds
+
+        target: findBar
+        signalName: "closed"
+    }
+
+    SignalSpy {
+        id: newBlueprints
+
+        target: banner
+        signalName: "newBlueprint"
+    }
+
+    SignalSpy {
+        id: closedBanners
+
+        target: banner
+        signalName: "dismissed"
+    }
+
+    SignalSpy {
+        id: newFiles
+
+        target: modelSidebar
+        signalName: "newRequested"
     }
 
     TestCase {
@@ -141,12 +218,24 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
-            for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, jumps, savedVariables])
+            for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
+                               chosenFinds, closedFinds, newBlueprints, closedBanners, newFiles])
                 spy.clear()
             sidebar.collapsed = {}
             sidebar.expanded = {}
+            modelSidebar.collapsed = {}
+            modelSidebar.expanded = {}
             mock.selection = ["fHold"]
+            mock.results = []
+            mock.compileState = "ok"
+            mock.variablesMade = 0
+            mock.typesMade = []
             details.details = mock.details
+            const field = findChild(findBar, "bpFindField")
+            if (field !== null)
+                field.text = ""
+            banner.visible = true
+            results.close()
             waitForPolish(sidebar)
         }
 
@@ -221,10 +310,8 @@ Item {
             mouseClick(toggle)
             compare(edits.count, 2)
             compare(argsOf(edits, 1), ["enabled", false])
-            const code = findChild(details, "bpDetailsCode")
-            verify(code.text.indexOf("onLongPress") >= 0)
-            mouseClick(findChild(details, "bpJumpToCode"))
-            compare(jumps.count, 1)
+            compare(findChild(details, "bpDetailsCode"), null)
+            compare(findChild(details, "bpJumpToCode"), null)
         }
 
         function test_fieldExplanationsWaitForTheQuestionMark() {
@@ -390,6 +477,125 @@ Item {
             compare(spec.container, "list")
             compare(spec.category, "战斗")
             compare(spec.description, "要去的地方")
+        }
+
+        function test_aVariableDragCarriesWhereToPlaceIt() {
+            const item = findChild(sidebar, "bpItem_vars_variable:health")
+            verify(item !== null)
+            const from = item.mapToItem(root, item.width / 2, item.height / 2)
+            const to = canvas.mapToItem(root, 500, 560)
+            mousePress(root, from.x, from.y, Qt.LeftButton, Qt.AltModifier)
+            for (let step = 1; step <= 8; ++step)
+                mouseMove(root, from.x + (to.x - from.x) * step / 8, from.y + (to.y - from.y) * step / 8, -1,
+                          Qt.LeftButton)
+            mouseRelease(root, to.x, to.y)
+            compare(drops.count, 1)
+            compare(drops.signalArguments[0][0].place, "var.get:v1")
+            compare(drops.signalArguments[0][0].placeSet, "var.set:v1")
+            compare(drops.signalArguments[0][0].mode, "set")
+        }
+
+        function test_theCompileChipSaysWhatHappened() {
+            compare(findChild(chip, "bpChipText").text, "Compiled")
+            mock.results = [{ severity: "warning", code: "bp.notReachable", node: "flash",
+                              title: "在画面上闪一下", text: "没接上，不会运行" }]
+            mock.compileState = "warnings"
+            verify(findChild(chip, "bpChipText").text.indexOf("warning") >= 0)
+            verify(findChild(chip, "bpChipText").text.indexOf("1") >= 0)
+            mock.results = mock.results.concat([{ severity: "error", code: "bp.requiredPin", node: "find",
+                                                   title: "找图", text: "“图片”没有接" }])
+            mock.compileState = "errors"
+            verify(findChild(chip, "bpChipText").text.indexOf("error") >= 0)
+            verify(findChild(chip, "bpChipText").text.indexOf("1") >= 0)
+        }
+
+        function test_theResultsPanelListsAndGoesToTheNode() {
+            mock.results = [
+                { severity: "error", code: "bp.requiredPin", node: "find", title: "找图", text: "“图片”没有接" },
+                { severity: "warning", code: "bp.notReachable", node: "flash", title: "在画面上闪一下",
+                  text: "没接上，不会运行" }
+            ]
+            results.results = mock.results
+            results.open()
+            tryVerify(() => results.opened)
+            const first = findChild(results.contentItem, "bpResult_0")
+            verify(first !== null)
+            waitForItemPolished(first.parent)
+            mouseClick(first, first.width / 2, first.height / 2)
+            compare(chosenResults.count, 1)
+            compare(chosenResults.signalArguments[0][0], "find")
+            tryVerify(() => !results.opened)
+        }
+
+        function test_theResultsPanelSaysWhenThereIsNothing() {
+            results.results = []
+            results.open()
+            tryVerify(() => results.opened)
+            const empty = findChild(results.contentItem, "bpResultsEmpty")
+            verify(empty !== null)
+            verify(empty.visible)
+            results.close()
+            tryVerify(() => !results.opened)
+        }
+
+        function test_theFindBarSearchesAndChooses() {
+            findBar.focusField()
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            compare(findChild(findBar, "bpFindEmpty").visible, false)
+            const row = findChild(findBar, "bpFindResult_0")
+            verify(row !== null)
+            keyClick(Qt.Key_Return)
+            compare(chosenFinds.count, 1)
+            compare(chosenFinds.signalArguments[0][0], "find")
+        }
+
+        function test_theFindBarSaysWhenNothingMatchesAndClosesOnEscape() {
+            findBar.focusField()
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "zzzz"
+            tryVerify(() => findBar.results.length === 0)
+            verify(findChild(findBar, "bpFindEmpty").visible)
+            keyClick(Qt.Key_Escape)
+            compare(closedFinds.count, 1)
+        }
+
+        function test_theOldLayoutBannerOffersABlueprint() {
+            verify(banner.visible)
+            waitForPolish(banner)
+            mouseClick(findChild(banner, "oldLayoutNewBlueprint"))
+            compare(newBlueprints.count, 1)
+            mouseClick(findChild(banner, "oldLayoutDismiss"))
+            compare(closedBanners.count, 1)
+        }
+
+        function test_theSidebarAsksTheModelToAdd() {
+            mouseClick(findChild(modelSidebar, "bpAdd_vars"))
+            compare(mock.variablesMade, 1)
+            compare(adds.count, 0)
+            mouseClick(findChild(modelSidebar, "bpAdd_structs"))
+            compare(mock.typesMade.length, 1)
+            compare(mock.typesMade[0].kind, "struct")
+            mouseClick(findChild(modelSidebar, "bpAdd_functions"))
+            compare(mock.typesMade.length, 2)
+            compare(mock.typesMade[1].kind, "function")
+            mouseClick(findChild(modelSidebar, "bpAdd_events"))
+            compare(mock.typesMade.length, 3)
+            compare(mock.typesMade[2].kind, "event")
+        }
+
+        function test_theSidebarCanStartANewFile() {
+            mouseClick(findChild(modelSidebar, "bpNew"))
+            const menu = findChild(modelSidebar, "bpNewMenu")
+            verify(menu !== null)
+            tryVerify(() => menu.opened)
+            waitForPolish(menu.contentItem)
+            mouseClick(findChild(menu.contentItem, "bpNewBlueprint"))
+            compare(newFiles.count, 1)
+            compare(newFiles.signalArguments[0][0], "profile")
         }
     }
 }

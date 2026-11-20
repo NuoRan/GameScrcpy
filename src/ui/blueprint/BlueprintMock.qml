@@ -28,6 +28,57 @@ QtObject {
     property var moment: ({ title: "", subtitle: "", frame: "", boxes: [], result: "", variables: [], stack: [] })
     property var calls: []
     property int created: 0
+    property var results: []
+    property string compileState: "ok"
+    readonly property int errorCount: results.filter(entry => (entry.severity ?? "") === "error").length
+    readonly property int warningCount: results.filter(entry => (entry.severity ?? "") === "warning").length
+    property int variablesMade: 0
+    property var typesMade: []
+
+    signal focusRequested(string key)
+
+    function find(query: string): var {
+        const needle = query.trim().toLowerCase()
+        if (needle === "")
+            return []
+        const found = []
+        for (const key of Object.keys(graphs)) {
+            const content = graphs[key]
+            for (const node of content.nodes ?? []) {
+                const title = String(node.title ?? "")
+                const note = String(node.note ?? "")
+                const name = String(node.key ?? "")
+                if (title.toLowerCase().indexOf(needle) < 0 && note.toLowerCase().indexOf(needle) < 0
+                        && name.toLowerCase().indexOf(needle) < 0)
+                    continue
+                found.push({ page: key, node: node.key, title: title,
+                             text: note !== "" ? note : (node.badge ?? "") })
+            }
+            if (found.length >= 20)
+                break
+        }
+        return found
+    }
+
+    function focusNode(key: string) {
+        for (const name of Object.keys(graphs)) {
+            if ((graphs[name].nodes ?? []).some(node => node.key === key)) {
+                page = name
+                selection = [key]
+                focusRequested(key)
+                return
+            }
+        }
+    }
+
+    function newVariable() {
+        variablesMade += 1
+    }
+
+    function addType(kind: string, name: string): var {
+        typesMade = typesMade.concat([{ kind: kind, name: name }])
+        return { problem: "", key: "", page: "" }
+    }
     readonly property var pages: [
         { key: "", title: "主页", icon: "workflow", kind: "events" },
         { key: "control:fire", title: "开火 · F", icon: "pointer", kind: "control" },
@@ -57,9 +108,7 @@ QtObject {
           icon: "pointer", keywords: "fire release kaihuo", takes: ["exec"], gives: ["exec"], control: "fire",
           controlTitle: "开火 · F" },
         { id: "log", title: "写日志", subtitle: "log.info", group: "系统节点", tone: "action", icon: "terminal",
-          keywords: "log rizhi", takes: ["exec", "text"], gives: ["exec"] },
-        { id: "code", title: "代码块", subtitle: "", group: "代码", tone: "code", icon: "code-xml",
-          keywords: "code daimakuai", takes: ["exec"], gives: ["exec"] }
+          keywords: "log rizhi", takes: ["exec", "text"], gives: ["exec"] }
     ]
 
     function emptyGraph(): var {
@@ -79,18 +128,19 @@ QtObject {
 
     function exec(name: string, label: string): var {
         return { name: name, label: label, type: "exec", connected: false, optional: false, value: "", editor: "",
-                 raw: null, choices: [], preview: "" }
+                 raw: null, choices: [], preview: "", warning: "" }
     }
 
     function pin(name: string, label: string, type: string, extra: var): var {
         return Object.assign({ name: name, label: label, type: type, connected: false, optional: false, value: "",
-                               editor: "", raw: null, choices: [], preview: "" }, extra ?? {})
+                               editor: "", raw: null, choices: [], preview: "", warning: "" }, extra ?? {})
     }
 
     function block(key: string, kind: string, tone: string, icon: string, title: string, x: real, y: real,
                    inputs: var, outputs: var, extra: var): var {
         return Object.assign({ key: key, kind: kind, tone: tone, icon: icon, title: title, badge: "", subtitle: "",
-                               note: "", x: x, y: y, inputs: inputs, outputs: outputs, code: "", floating: false,
+                               note: "", x: x, y: y, inputs: inputs, outputs: outputs, latent: false,
+                               pure: kind === "pure", fixed: false, dead: false,
                                breakpoint: "", breakpointReason: "", problem: "", start: false, active: false,
                                activeSince: 0, visited: false }, extra ?? {})
     }
@@ -107,11 +157,29 @@ QtObject {
             used[wire.from + "/out/" + wire.fromPin] = true
             used[wire.to + "/in/" + wire.toPin] = true
         }
+        const reachable = {}
+        const queue = []
+        for (const node of graph.nodes) {
+            if (node.kind === "event" || node.kind === "entry" || node.kind === "state")
+                queue.push(node.key)
+        }
+        while (queue.length > 0) {
+            const key = queue.shift()
+            if (reachable[key] === true)
+                continue
+            reachable[key] = true
+            for (const wire of graph.wires) {
+                if (wire.from === key && wire.type === "exec" && reachable[wire.to] !== true)
+                    queue.push(wire.to)
+            }
+        }
         graph.nodes = graph.nodes.map(node => Object.assign({}, node, {
             inputs: node.inputs.map(entry => Object.assign({}, entry, {
                 connected: used[node.key + "/in/" + entry.name] === true })),
             outputs: node.outputs.map(entry => Object.assign({}, entry, {
-                connected: used[node.key + "/out/" + entry.name] === true }))
+                connected: used[node.key + "/out/" + entry.name] === true })),
+            dead: node.pure !== true && node.kind !== "event" && node.kind !== "entry" && node.kind !== "state"
+                  && node.kind !== "reroute" && reachable[node.key] !== true
         }))
         return graph
     }
@@ -124,7 +192,7 @@ QtObject {
             block("wait", "action", "wait", "timer", "等待", 540, 60,
                   [exec("exec", ""), pin("time", "多久", "duration", { editor: "duration", value: "0.3 秒", raw: 300,
                                                                      min: 0, max: 60000, step: 100 })],
-                  [exec("exec", "")]),
+                  [exec("exec", "")], { latent: true }),
             block("fHold", "event", "event", "keyboard", "按键 F", 40, 190, [], [exec("exec", "")],
                   { badge: "长按 0.5 秒", note: "长按半秒打开背包" }),
             block("bag", "action", "action", "mouse-pointer-click", "背包 · 点一下", 290, 190,
@@ -137,7 +205,7 @@ QtObject {
             block("aiming", "pure", "custom", "pointer", "开镜 · 按着中", 48, 432, [],
                   [pin("value", "", "bool")]),
             block("branch", "flow", "flow", "navigation", "判断", 290, 340,
-                  [exec("exec", ""), pin("cond", "条件", "bool")],
+                  [exec("exec", ""), pin("cond", "条件", "bool", { warning: "这个值可能还没算出来：有的路走到这里时没经过“开镜 · 按着中”" })],
                   [exec("yes", "是"), exec("no", "否")]),
             block("burstStart", "action", "action", "tap-echo", "连发 · 开始", 540, 320,
                   [exec("exec", "")], [exec("exec", "")], { problem: "找不到组件“连发”" }),
@@ -163,20 +231,20 @@ QtObject {
                    pin("threshold", "相似度", "number", { optional: true, editor: "number", raw: 0.9, min: 0, max: 1,
                                                         step: 0.01 })],
                   [exec("found", "找到"), pin("pos", "位置", "point"), exec("missing", "没找到")],
-                  { breakpoint: "on" }),
+                  { breakpoint: "on", latent: true }),
             block("reroute", "reroute", "flow", "", "", 560, 760, [pin("in", "", "point")], [pin("out", "", "point")]),
             block("click", "action", "action", "mouse-pointer-click", "点某处", 640, 700,
                   [exec("exec", ""), pin("pos", "位置", "point"),
                    pin("hold", "按多久", "duration", { optional: true, editor: "duration", raw: 0, min: 0, max: 10000,
                                                      step: 100 })],
                   [exec("exec", "")]),
-            block("log", "code", "code", "code-xml", "代码块", 900, 700, [exec("exec", "")], [exec("exec", "")],
-                  { code: "log.info(`点到了“拾取”`)\nhint.flash(\"拾取\")" }),
+            block("log", "action", "action", "terminal", "写日志", 900, 700, [exec("exec", "")], [exec("exec", "")],
+                  { note: "把一段文字写进控制台" }),
             block("flash", "action", "action", "sparkles", "在画面上闪一下", 1060, 60,
                   [exec("exec", ""), pin("at", "位置", "point", { editor: "point", value: "50%, 30%",
                                                                raw: { x: 0.5, y: 0.3 } }),
                    pin("label", "文字", "text", { editor: "text", value: "看这里", raw: "看这里" })],
-                  [exec("exec", "")], { floating: true })
+                  [exec("exec", "")])
         ]
         const wires = [
             line("w1", "fTap", "exec", "pick", "exec", "exec"),
@@ -208,11 +276,11 @@ QtObject {
     function functionGraph(): var {
         const nodes = [
             block("entry", "entry", "flow", "play", "一套连招", 40, 80, [],
-                  [exec("exec", ""), pin("times", "次数", "number")]),
+                  [exec("exec", ""), pin("times", "次数", "number")], { fixed: true }),
             block("skill1", "action", "action", "target", "技能 1 · 施放", 300, 60, [exec("exec", "")], [exec("exec", "")]),
             block("pause", "action", "wait", "timer", "等待", 540, 60,
                   [exec("exec", ""), pin("time", "多久", "duration", { editor: "duration", value: "0.2 秒", raw: 200 })],
-                  [exec("exec", "")]),
+                  [exec("exec", "")], { latent: true }),
             block("skill2", "action", "action", "target", "技能 2 · 施放", 780, 60, [exec("exec", "")],
                   [exec("exec", "")]),
             block("repeat", "flow", "flow", "refresh-cw", "重复", 300, 200,
@@ -233,10 +301,13 @@ QtObject {
     function controlGraph(): var {
         const nodes = [
             block("cfDown", "event", "event", "keyboard", "按下时", 40, 60, [], [exec("exec", "")], { badge: "按下" }),
-            block("cfPress", "action", "action", "pointer", "开火 · 按下", 290, 60, [exec("exec", "")], [exec("exec", "")]),
+            block("cfDefault", "action", "action", "pointer", "默认动作", 250, 60, [exec("exec", "")], [exec("exec", "")],
+                  { fixed: true }),
+            block("cfPress", "action", "action", "pointer", "开火 · 按下", 470, 60, [exec("exec", "")], [exec("exec", "")]),
             block("cfUp", "event", "event", "keyboard", "松开时", 40, 200, [], [exec("exec", "")], { badge: "松开" })
         ]
-        const wires = [line("cf1", "cfDown", "exec", "cfPress", "exec", "exec")]
+        const wires = [line("cf1", "cfDown", "exec", "cfDefault", "exec", "exec"),
+                       line("cf2", "cfDefault", "exec", "cfPress", "exec", "exec")]
         return linked({ key: "control:fire", kind: "control", title: "开火 · F", readOnly: false, nodes: nodes,
                         wires: wires, comments: [], problem: "", problemLine: 0 })
     }
@@ -441,15 +512,6 @@ QtObject {
         })
     }
 
-    function setCode(node: string, text: string) {
-        edit(current => {
-            const found = current.nodes.find(entry => entry.key === node)
-            if (found)
-                found.code = text
-            return current
-        })
-    }
-
     function editComment(key: string, changes: var) {
         edit(current => {
             const found = current.comments.find(entry => entry.key === key)
@@ -502,7 +564,7 @@ QtObject {
                                                                          : mock.pin("in" + index, "", type))
         const outputs = item.gives.map((type, index) => type === "exec" ? mock.exec("exec", "")
                                                                           : mock.pin("out" + index, "", type))
-        const kind = item.tone === "code" ? "code" : item.takes.indexOf("exec") < 0 ? "pure" : "action"
+        const kind = item.takes.indexOf("exec") < 0 ? "pure" : "action"
         edit(current => {
             current.nodes.push(mock.block(key, kind, item.tone, item.icon, item.title, x, y, inputs, outputs))
             return current
@@ -526,7 +588,7 @@ QtObject {
     function insertOnWire(wireKey: string, node: string) {
         const wire = (graph.wires ?? []).find(entry => entry.key === wireKey)
         const block = nodeOf(node)
-        if (!wire || !block || block.floating !== true || wire.type !== "exec")
+        if (!wire || !block || block.dead !== true || wire.type !== "exec")
             return
         edit(current => {
             const target = current.wires.find(entry => entry.key === wireKey)
@@ -538,7 +600,7 @@ QtObject {
             current.wires = current.wires.filter(entry => entry.key !== wireKey)
             current.wires.push(mock.line("ins" + mock.created + "a", target.from, target.fromPin, node, "exec", "exec"))
             current.wires.push(mock.line("ins" + mock.created + "b", node, "exec", target.to, target.toPin, "exec"))
-            moved.floating = false
+            moved.dead = false
             moved.x = head.x + 240
             moved.y = head.y
             return current
@@ -583,40 +645,51 @@ QtObject {
 
     function sidebarSections(): var {
         return [
+            { key: "graphs", title: "图", count: "1", action: "addType", kind: "graph", items: [
+                { key: "page:g1", icon: "workflow", title: "事件图", badge: "", dot: "",
+                  place: "page:g1", members: [] }] },
+            { key: "functions", title: "函数", count: "", action: "addType", kind: "function", items: [
+                { key: "fn:combo", icon: "code-xml", title: "一套连招", badge: "", dot: "",
+                  place: "call.function:f1", members: [] }] },
+            { key: "vars", title: "变量", count: "", action: "newVariable", items: [
+                { key: "variable:health", icon: "gauge", title: "血量", badge: "整数", dot: "variable",
+                  category: "战斗", description: "英雄的血量", place: "var.get:v1", placeSet: "var.set:v1",
+                  members: [] },
+                { key: "variable:speed", icon: "gauge", title: "速度", badge: "小数", dot: "variable",
+                  category: "战斗", description: "", place: "var.get:v2", placeSet: "var.set:v2", members: [] },
+                { key: "local:count", icon: "gauge", title: "次数", badge: "整数", dot: "local",
+                  category: "", description: "", place: "var.get:v3", placeSet: "var.set:v3", members: [] },
+                { key: "inCar", icon: "sliders-horizontal", title: "在车上", badge: "开关", dot: "var",
+                  place: "var.get:vars.inCar", placeSet: "var.set:vars.inCar", members: [] },
+                { key: "afk", icon: "layers", title: "挂机中", badge: "全局", dot: "global",
+                  place: "var.get:globals.afk", placeSet: "var.set:globals.afk", members: [] }] },
+            { key: "events", title: "自定义事件", count: "", action: "addType", kind: "event", items: [
+                { key: "swapped", icon: "", title: "换枪了", badge: "", dot: "event",
+                  place: "call.event:n9", members: [] }] },
+            { key: "dispatchers", title: "事件分派器", count: "", action: "addType", kind: "dispatcher", items: [
+                { key: "dispatcher:d1", icon: "", title: "切换了", badge: "", dot: "event",
+                  place: "dispatcher.call:d1", members: [] }] },
+            { key: "structs", title: "结构与枚举", count: "", action: "addType", kind: "struct", items: [
+                { key: "def:目标", icon: "layers", title: "目标", badge: "结构", dot: "", members: [] },
+                { key: "def:模式", icon: "layers", title: "模式", badge: "枚举", dot: "", members: [] }] },
             { key: "controls", title: "组件", count: "13", addable: false, items: [
-                { key: "control:fire", icon: "pointer", title: "开火", badge: "按住", dot: "", members: [
+                { key: "control:fire", icon: "pointer", title: "开火", badge: "按住", dot: "", place: "call.control:fire:press", members: [
                     { key: "key", title: "按键", kind: "property", badge: "" },
-                    { key: "press", title: "按下", kind: "function", badge: "" }] },
-                { key: "control:aim", icon: "pointer", title: "开镜", badge: "按住", dot: "", members: [
+                    { key: "press", title: "按下", kind: "function", badge: "", place: "call.control:fire:press" }] },
+                { key: "control:aim", icon: "pointer", title: "开镜", badge: "按住", dot: "", place: "get.control:aim:held", members: [
                     { key: "key", title: "按键", kind: "property", badge: "" },
                     { key: "pos", title: "位置", kind: "property", badge: "" },
                     { key: "on", title: "开着", kind: "property", badge: "" },
-                    { key: "held", title: "按着中", kind: "state", badge: "" },
+                    { key: "held", title: "按着中", kind: "state", badge: "", place: "get.control:aim:held" },
                     { key: "heldFor", title: "按了多久", kind: "state", badge: "" },
                     { key: "onPress", title: "按下时", kind: "event", badge: "" },
                     { key: "onRelease", title: "松开时", kind: "event", badge: "" },
-                    { key: "press", title: "按下", kind: "function", badge: "" },
+                    { key: "press", title: "按下", kind: "function", badge: "", place: "call.control:aim:press" },
                     { key: "release", title: "松开", kind: "function", badge: "" }] },
                 { key: "control:burst", icon: "tap-echo", title: "连发", badge: "连发", dot: "", members: [] },
                 { key: "control:walk", icon: "joystick-ring", title: "移动", badge: "WASD 轮盘", dot: "", members: [] }] },
-            { key: "vars", title: "变量", count: "", addable: true, items: [
-                { key: "variable:health", icon: "gauge", title: "血量", badge: "整数", dot: "variable",
-                  category: "战斗", description: "英雄的血量", members: [] },
-                { key: "variable:speed", icon: "gauge", title: "速度", badge: "小数", dot: "variable",
-                  category: "战斗", description: "", members: [] },
-                { key: "local:count", icon: "gauge", title: "次数", badge: "整数", dot: "local",
-                  category: "", description: "", members: [] },
-                { key: "inCar", icon: "sliders-horizontal", title: "在车上", badge: "开关", dot: "var", members: [] },
-                { key: "afk", icon: "layers", title: "挂机中", badge: "全局", dot: "global", members: [] }] },
-            { key: "events", title: "自定义事件", count: "", addable: true, items: [
-                { key: "swapped", icon: "", title: "换枪了", badge: "", dot: "event", members: [] }] },
-            { key: "interfaces", title: "接口", count: "", addable: true, items: [
-                { key: "canFire", icon: "link", title: "能开火", badge: "开火、连发", dot: "", members: [] }] },
-            { key: "functions", title: "函数", count: "", addable: true, items: [
-                { key: "combo", icon: "code-xml", title: "一套连招", badge: "", dot: "", members: [] }] },
-            { key: "pages", title: "页", count: "", addable: true, items: [
-                { key: "home", icon: "workflow", title: "主页", badge: "", dot: "", members: [] },
-                { key: "car", icon: "workflow", title: "载具", badge: "", dot: "", members: [] }] }
+            { key: "code", title: "代码", count: "", addable: false, items: [
+                { key: "file:logic.ts", icon: "code-xml", title: "logic.ts", badge: "代码", dot: "", members: [] }] }
         ]
     }
 
@@ -644,8 +717,7 @@ QtObject {
                             { value: "ignore", text: "不理，等它做完" }, { value: "restart", text: "停掉上一次、从头再来" },
                             { value: "queue", text: "排在后面" }, { value: "parallel", text: "同时跑" }] },
                         { name: "enabled", label: "开着", kind: "toggle", value: true, info: "关掉时这个事件先不响应。" }] }
-                ],
-                code: "keys.F.onLongPress(500, async () => {\n  await controls.背包.tap()\n})", codeLine: 5
+                ]
             }
         }
         if (found.kind === "state")
@@ -653,8 +725,7 @@ QtObject {
         return {
             icon: found.icon, tone: found.tone, title: found.title, subtitle: "主页 · " + found.title,
             groups: [{ title: "", fields: [{ name: "kind", label: "种类", kind: "readonly", value: found.kind },
-                                           { name: "note", label: "注释", kind: "text", value: found.note }] }],
-            code: found.code, codeLine: 0
+                                           { name: "note", label: "注释", kind: "text", value: found.note }] }]
         }
     }
 
@@ -677,8 +748,7 @@ QtObject {
                     { time: "15:59:12", text: "匹配中 → 对局中 · 场景 0.97", tone: "" },
                     { time: "15:58:40", text: "大厅 → 匹配中 · 点了开始", tone: "" },
                     { time: "15:31:05", text: "匹配中 → 大厅 · 超时重试", tone: "warn" }] }] }
-            ],
-            code: "machine({\n  大厅: { … },\n  " + found.title + ": { … }\n})", codeLine: 12
+            ]
         }
     }
 
