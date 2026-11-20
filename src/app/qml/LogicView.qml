@@ -210,7 +210,7 @@ Item {
     function showItemMenu(item: var, at: point) {
         sidebarMenu.section = String(item.section ?? "")
         sidebarMenu.itemKey = String(item.item ?? "")
-        sidebarMenu.title = String(item.title ?? "")
+        sidebarMenu.itemTitle = String(item.title ?? "")
         sidebarMenu.what = view.referenceWhat(sidebarMenu.section, sidebarMenu.itemKey)
         sidebarMenu.popup(at.x, at.y)
     }
@@ -1204,7 +1204,7 @@ Item {
         parent: T.Overlay.overlay
         property string section: ""
         property string itemKey: ""
-        property string title: ""
+        property string itemTitle: ""
         property string what: ""
 
         MenuItem {
@@ -1241,7 +1241,7 @@ Item {
             height: visible ? implicitHeight : 0
             iconName: "pencil"
             text: qsTr("Rename…")
-            onTriggered: view.editBookmark(view.bookmarkId(sidebarMenu.itemKey), sidebarMenu.title)
+            onTriggered: view.editBookmark(view.bookmarkId(sidebarMenu.itemKey), sidebarMenu.itemTitle)
         }
         MenuItem {
             objectName: "bpMenuDeleteBookmark"
