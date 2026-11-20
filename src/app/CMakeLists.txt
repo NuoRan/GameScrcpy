@@ -578,7 +578,7 @@ target_link_libraries(GameScrcpy PRIVATE
     Qt6::Network
     Qt6::Qml
     Qt6::Quick
-    gs::blueprint
+    gs::codedebug
     gs::bp
     ws2_32
 )

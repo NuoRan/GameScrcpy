@@ -10,7 +10,6 @@
 #include "ScriptWorkbenchFiles.h"
 
 #include <gs/base/JsonNesting.h>
-#include <gs/blueprint/Layout.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
 #include <gs/input/DeviceEvents.h>
@@ -1687,7 +1686,7 @@ std::vector<ProfileEditor::LogicEdit> ProfileEditor::changeLogic(const std::vect
     };
     const auto componentFiles = [](const std::string& id) {
         const QString code = QStringLiteral("controls/%1.ts").arg(QString::fromStdString(id));
-        return std::array<QString, 3>{code, QString::fromStdString(blueprint::layoutFileName(code.toStdString())),
+        return std::array<QString, 3>{code, staleLayoutOf(code),
                                       QStringLiteral("controls/%1.gsbp").arg(QString::fromStdString(id))};
     };
     for (const CodeRename& rename : renames) {

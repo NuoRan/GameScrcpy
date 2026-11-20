@@ -1,14 +1,13 @@
 #pragma once
 
 #include <gs/bp/Context.h>
-#include <gs/blueprint/Environment.h>
 
 #include <string>
 #include <string_view>
 
 namespace gs::app {
 
-class BlueprintLabels final : public blueprint::Labels, public bp::Labels
+class BlueprintLabels final : public bp::Labels
 {
 public:
     [[nodiscard]] std::string text(std::string_view key) const override;

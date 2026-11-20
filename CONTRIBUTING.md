@@ -86,7 +86,7 @@ cd android
 
 ## 测试
 
-- 每个模块有一个 doctest 测试程序（`gs_base_tests`、`gs_protocol_tests`、`gs_input_tests`、`gs_session_tests`、`gs_media_tests`、`gs_script_tests`、`gs_blueprint_tests`、`gs_app_tests` 等），界面部分用 Qt Quick Test（`gs_controls_tests`、`gs_blueprint_ui_tests`、`gs_tour_tests`），都经 CTest 运行：`ctest --preset msvc-debug`，只跑某几项用 `-R <正则>`。
+- 每个模块有一个 doctest 测试程序（`gs_base_tests`、`gs_protocol_tests`、`gs_input_tests`、`gs_session_tests`、`gs_media_tests`、`gs_script_tests`、`gs_bp_tests`、`gs_app_tests` 等），界面部分用 Qt Quick Test（`gs_controls_tests`、`gs_blueprint_ui_tests`、`gs_tour_tests`），都经 CTest 运行：`ctest --preset msvc-debug`，只跑某几项用 `-R <正则>`。
 - QML 静态检查必须是 0 个警告：`cmake --build --preset msvc-debug --target all_qmllint`。
 - 协议测试读取 `protocol/vectors/` 里的全部金标准向量，C++ 与 Java 两边都必须逐字节通过。
 - `gs_app_smoke`、`gs_video_render_*` 等少数测试会打开窗口、需要显卡；需要手机的测试（`gs_adb_device_tests`、`gs_session_device_tests`）只在设置了 `GS_ADB_TEST_SERIAL`（设备序列号）时运行，否则显示为跳过。

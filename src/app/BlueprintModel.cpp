@@ -9,7 +9,7 @@
 #include "ScriptWorkbenchApi.h"
 
 #include <gs/bp/Api.h>
-#include <gs/blueprint/Instrument.h>
+#include <gs/codedebug/Instrument.h>
 #include <gs/input/Profile.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
@@ -40,9 +40,7 @@ namespace gs::app {
 
 namespace {
 
-constexpr std::size_t kMostProfileBytes = std::size_t{1} << 20;
 constexpr std::size_t kMostPersonalBytes = std::size_t{4} << 20;
-constexpr std::size_t kMostLibraryBytes = std::size_t{4} << 20;
 constexpr std::string_view kPersonalFile = "blueprints/state.json";
 constexpr std::string_view kPersonalFormat = "gamescrcpy.blueprint-state";
 
@@ -169,79 +167,10 @@ std::vector<std::string> keysOf(const QStringList& keys)
     return list;
 }
 
-struct ApiTexts {
-    std::string report;
-    std::string declarations;
-};
-
-const ApiTexts& apiTexts()
-{
-    static const ApiTexts texts = [] {
-        ApiTexts found;
-        for (const script::ApiFile& file : script::apiFiles()) {
-            if (file.path.ends_with("api-report.json")) {
-                found.report = file.contents;
-            } else if (file.path.ends_with("gamescrcpy.d.ts")) {
-                found.declarations = file.contents;
-            }
-        }
-        return found;
-    }();
-    return texts;
-}
-
 std::vector<script::NodeInfo> installedNodes()
 {
     const NativeExtensions* native = NativeExtensions::instance();
     return native != nullptr ? native->nodes() : std::vector<script::NodeInfo>{};
-}
-
-nlohmann::json nodeSpaces(const std::vector<script::NodeInfo>& nodes)
-{
-    nlohmann::json spaces = nlohmann::json::array();
-    for (const script::NodeInfo& node : nodes) {
-        const std::string path = script::nodePath(node.extension, node.name);
-        const std::string owner = path.substr(0, path.rfind('.'));
-        auto space = std::find_if(spaces.begin(), spaces.end(),
-                                  [&owner](const nlohmann::json& each) { return each.at("name") == owner; });
-        if (space == spaces.end()) {
-            spaces.push_back({{"name", owner}, {"functions", nlohmann::json::array()}});
-            space = std::prev(spaces.end());
-        }
-        (*space)["functions"].push_back({{"name", node.name}, {"signature", script::nodeSignature(node)}});
-    }
-    return spaces;
-}
-
-std::string reportWithExtensions()
-{
-    const nlohmann::json spaces = nodeSpaces(installedNodes());
-    std::string report = apiTexts().report;
-    if (!spaces.empty()) {
-        nlohmann::json root = nlohmann::json::parse(report, nullptr, false);
-        if (root.is_object() && root["namespaces"].is_array()) {
-            for (const nlohmann::json& space : spaces) {
-                root["namespaces"].push_back(space);
-            }
-            report = root.dump();
-        }
-    }
-    return report;
-}
-
-std::shared_ptr<const blueprint::Api> oldApi()
-{
-    static std::mutex mutex;
-    static std::string cachedNodes;
-    static std::shared_ptr<const blueprint::Api> cached;
-    const nlohmann::json spaces = nodeSpaces(installedNodes());
-    const std::string key = spaces.dump();
-    const std::scoped_lock lock(mutex);
-    if (cached == nullptr || key != cachedNodes) {
-        cached = blueprint::loadApi(reportWithExtensions(), apiTexts().declarations);
-        cachedNodes = key;
-    }
-    return cached;
 }
 
 std::vector<bp::ExtensionInfo> extensionEntries()
@@ -257,211 +186,15 @@ std::vector<bp::ExtensionInfo> extensionEntries()
     return entries;
 }
 
-class KeyFinder
-{
-public:
-    QString found;
-
-    template <typename... Args> void identifier(Args&&...) {}
-    template <typename... Args> void optionalIdentifier(Args&&...) {}
-    template <typename... Args> void text(Args&&...) {}
-    template <typename... Args> void optionalText(Args&&...) {}
-    template <typename... Args> void requiredText(Args&&...) {}
-    template <typename... Args> void valueTable(Args&&...) {}
-    template <typename... Args> void optionalVec2(Args&&...) {}
-    template <typename... Args> void choice(Args&&...) {}
-    template <typename... Args> void integer(Args&&...) {}
-    template <typename... Args> void number(Args&&...) {}
-    template <typename... Args> void boolean(Args&&...) {}
-    template <typename... Args> void vec2(Args&&...) {}
-    template <typename... Args> void points(Args&&...) {}
-    template <typename... Args> void value(Args&&...) {}
-    template <typename... Args> void list(Args&&...) {}
-    template <typename... Args> void json(Args&&...) {}
-    template <typename... Args> void flag(Args&&...) {}
-    template <typename... Args> void condition(Args&&...) {}
-    template <typename... Args> void constantText(Args&&...) {}
-    template <typename... Args> void constantInteger(Args&&...) {}
-    template <typename... Args> void object(Args&&...) {}
-
-    template <typename Fn>
-    void group(std::string_view, Fn&& visitFields)
-    {
-        if (found.isEmpty()) {
-            visitFields(*this);
-        }
-    }
-
-    void binding(std::string_view, const std::optional<input::Binding>& field, input::SlotKind,
-                 input::Claim = input::Claim::Lock)
-    {
-        take(field);
-    }
-
-    void optionalChord(std::string_view, const std::optional<input::Chord>& field)
-    {
-        if (found.isEmpty() && field) {
-            found = keyLabel(*field).text;
-        }
-    }
-
-    void bindingTable(std::string_view, const std::vector<input::NamedBinding>& field)
-    {
-        for (const input::NamedBinding& entry : field) {
-            take(entry.binding);
-        }
-    }
-
-    void slotTable(std::string_view name, const std::vector<input::NamedBinding>& field) { bindingTable(name, field); }
-
-    void extension(std::string_view, const std::string& component, const std::vector<input::NamedBinding>& keys,
-                   const std::vector<input::NamedValue>&)
-    {
-        if (!component.empty()) {
-            bindingTable("inputs", keys);
-        }
-    }
-
-    template <typename... Alternatives, std::size_t N>
-    void variant(std::string_view, const std::variant<Alternatives...>& field, const std::array<std::string_view, N>&)
-    {
-        std::visit([this](const auto& alternative) { std::decay_t<decltype(alternative)>::visit(*this, alternative); },
-                   field);
-    }
-
-private:
-    void take(const std::optional<input::Binding>& field)
-    {
-        if (found.isEmpty() && field && field->input) {
-            found = keyLabel(*field->input).text;
-        }
-    }
-};
-
-std::string controlKey(const input::Control& control)
-{
-    KeyFinder finder;
-    input::Control::visit(finder, control);
-    return finder.found.toStdString();
 }
 
-void readProfileEntries(blueprint::Environment& environment, const QString& root)
+std::optional<std::string> instrumentModule(const std::string& module, const std::string& typescript)
 {
-    environment.controls.clear();
-    environment.vars.clear();
-    environment.images.clear();
-    environment.regions.clear();
-    environment.points.clear();
-    if (root.isEmpty()) {
-        return;
-    }
-    std::string contents;
-    if (!platform::readFile(toPath(QDir(root).filePath(QStringLiteral("profile.json"))), kMostProfileBytes, contents,
-                            platform::WhenBusy::GiveUp)) {
-        const input::LoadResult loaded = input::loadProfile(contents);
-        if (loaded.ok()) {
-            for (const input::Control& control : loaded.profile.controls) {
-                std::string type(input::kControlTypeNames[control.kind.index()]);
-                if (!type.empty()) {
-                    type[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(type[0])));
-                }
-                environment.controls.push_back({control.id, control.name, type, controlKey(control)});
-            }
-            for (const input::Variable& variable : loaded.profile.vars) {
-                const char* kind = std::holds_alternative<bool>(variable.initial)     ? "toggle"
-                                 : std::holds_alternative<double>(variable.initial) ? "number"
-                                                                                     : "text";
-                environment.vars.push_back({variable.id, variable.name, kind});
-            }
-        }
-    }
-    const script::LoadedResources resources =
-        script::loadResources(toPath(QDir(root).filePath(qs(script::kResourcesFile))));
-    if (resources) {
-        for (const script::TemplateResource& image : resources->templates) {
-            const QString file = QDir(QDir(root).filePath(QStringLiteral("res"))).filePath(qs(image.file));
-            environment.images.push_back({image.name, utf8(QUrl::fromLocalFile(file).toString())});
-        }
-        for (const script::RegionResource& region : resources->regions) {
-            environment.regions.push_back(region.name);
-        }
-        for (const script::PointResource& point : resources->points) {
-            environment.points.push_back(point.name);
-        }
-    }
-}
-
-std::string ownControlOf(std::string_view fileName)
-{
-    constexpr std::string_view kFolder = "controls/";
-    if (!fileName.starts_with(kFolder)) {
-        return {};
-    }
-    const std::string_view rest = fileName.substr(kFolder.size());
-    const std::size_t dot = rest.rfind('.');
-    if (rest.find('/') != std::string_view::npos || dot == std::string_view::npos || dot == 0) {
-        return {};
-    }
-    return std::string(rest.substr(0, dot));
-}
-
-void readLibrary(blueprint::Environment& environment, const QString& root, const QVariantMap& open)
-{
-    environment.libraryImport = blueprint::libraryImportFor(environment.fileName);
-    environment.library.clear();
-    if (environment.libraryImport.empty()) {
-        return;
-    }
-    const QString name = qs(blueprint::kLibraryFile);
-    if (const auto found = open.constFind(name); found != open.constEnd()) {
-        environment.library = blueprint::libraryFunctions(utf8(found.value().toString()));
-        return;
-    }
-    std::string contents;
-    if (root.isEmpty()
-        || platform::readFile(toPath(QDir(root).filePath(name)), kMostLibraryBytes, contents, platform::WhenBusy::GiveUp)) {
-        return;
-    }
-    environment.library = blueprint::libraryFunctions(contents);
-}
-
-}
-
-std::optional<std::string> instrumentModule(const std::filesystem::path& folder, const std::string& module,
-                                            const std::string& typescript)
-{
-    static const BlueprintLabels labels;
-    blueprint::Environment environment;
-    environment.api = oldApi();
-    environment.labels = &labels;
-    for (const bp::ExtensionInfo& entry : extensionEntries()) {
-        environment.extensions.push_back({entry.owner, entry.name});
-    }
-    environment.fileName = module;
-    environment.ownControl = ownControlOf(module);
-    readProfileEntries(environment, QString::fromStdWString(folder.wstring()));
-    readLibrary(environment, QString::fromStdWString(folder.wstring()), {});
-    const blueprint::Instrumented made = blueprint::instrument(typescript, environment);
+    const codedebug::Instrumented made = codedebug::instrument(typescript);
     if (!made.problems.empty()) {
         return std::nullopt;
     }
     return "const __gs=__gsFor(" + nlohmann::json(module).dump() + ");" + made.javascript;
-}
-
-blueprint::Environment blueprintEnvironment(const std::filesystem::path& folder, const std::string& fileName,
-                                            const blueprint::Labels* labels)
-{
-    blueprint::Environment environment;
-    environment.api = oldApi();
-    environment.labels = labels;
-    environment.fileName = fileName;
-    environment.ownControl = ownControlOf(fileName);
-    for (const bp::ExtensionInfo& entry : extensionEntries()) {
-        environment.extensions.push_back({entry.owner, entry.name});
-    }
-    readProfileEntries(environment, QString::fromStdWString(folder.wstring()));
-    readLibrary(environment, QString::fromStdWString(folder.wstring()), {});
-    return environment;
 }
 
 BlueprintModel::BlueprintModel(QObject* parent)

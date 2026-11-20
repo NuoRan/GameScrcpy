@@ -3100,8 +3100,8 @@ void ScriptRuntime::load()
         source.phone = m_lane->channel() != nullptr;
     }
     if (m_debugging) {
-        source.transform = [folder = m_source.folder](const std::string& module, const std::string& code) {
-            return instrumentModule(folder, module, code);
+        source.transform = [](const std::string& module, const std::string& code) {
+            return instrumentModule(module, code);
         };
     }
     if (m_source.profile != nullptr) {

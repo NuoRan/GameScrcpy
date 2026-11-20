@@ -812,9 +812,9 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/WebSocketClient.h"
         LIBRARIES
             gs::adb
-            gs::blueprint
             gs::bp
             gs::capture
+            gs::codedebug
             gs::ext
             gs::exthost
             gs::hardware
@@ -1180,29 +1180,6 @@ target_link_libraries(gs_adb_device_tests PRIVATE gs::adb gs::platform gs::docte
 gs_apply_compiler_policy(gs_adb_device_tests)
 add_test(NAME gs_adb_device_tests COMMAND gs_adb_device_tests)
 set_tests_properties(gs_adb_device_tests PROPERTIES SKIP_RETURN_CODE 77 LABELS device)
-
-gs_add_unit_test(gs_blueprint_tests
-    SOURCES
-        unit/blueprint/EditTests.cpp
-        unit/blueprint/ExtensionCatalogTests.cpp
-        unit/blueprint/Fixture.h
-        unit/blueprint/GraphTests.cpp
-        unit/blueprint/InstrumentTests.cpp
-        unit/blueprint/MachineTests.cpp
-        unit/blueprint/TypeTests.cpp
-    LIBRARIES
-        gs::blueprint
-        gs::nlohmann_json
-        gs::quickjs
-        gs::tsstrip
-)
-target_include_directories(gs_blueprint_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/blueprint/src")
-target_compile_definitions(gs_blueprint_tests PRIVATE
-    GS_BLUEPRINT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/blueprint"
-    GS_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples"
-    GS_SCRIPTS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/scripts"
-    GS_SDK_DIR="${PROJECT_SOURCE_DIR}/sdk"
-)
 
 gs_add_unit_test(gs_bp_tests
     SOURCES

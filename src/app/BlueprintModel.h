@@ -24,17 +24,10 @@
 
 class QTextDocument;
 
-namespace gs::blueprint {
-class Api;
-struct Environment;
-}
-
 namespace gs::app {
 
-[[nodiscard]] std::optional<std::string> instrumentModule(const std::filesystem::path& folder, const std::string& module,
+[[nodiscard]] std::optional<std::string> instrumentModule(const std::string& module,
                                                           const std::string& typescript);
-[[nodiscard]] blueprint::Environment blueprintEnvironment(const std::filesystem::path& folder, const std::string& fileName,
-                                                          const blueprint::Labels* labels);
 
 struct TextChange {
     int start = 0;

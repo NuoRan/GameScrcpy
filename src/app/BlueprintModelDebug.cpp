@@ -4,7 +4,7 @@
 #include "QtConversions.h"
 
 #include <gs/bp/Nodes.h>
-#include <gs/blueprint/Instrument.h>
+#include <gs/codedebug/Instrument.h>
 
 #include <nlohmann/json.hpp>
 
@@ -426,11 +426,9 @@ QVariantMap BlueprintModel::instrument(const QString& source) const
         problems.push_back(
             translated(QStringLiteral("A blueprint is compiled, not instrumented: debug it with breakpoints on blocks")));
     } else {
-        const blueprint::Instrumented made = blueprint::instrument(
-            source.toStdString(), blueprintEnvironment(std::filesystem::path(folder().toStdWString()),
-                                                       documentPath().toStdString(), &m_labels));
+        const codedebug::Instrumented made = codedebug::instrument(source.toStdString());
         javascript = textOf(made.javascript);
-        for (const blueprint::Probe& probe : made.probes) {
+        for (const codedebug::Probe& probe : made.probes) {
             probes.push_back(QVariantMap{{QStringLiteral("position"), textOf(probe.position)},
                                          {QStringLiteral("kind"), textOf(probe.kind)},
                                          {QStringLiteral("async"), probe.async}});

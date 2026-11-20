@@ -86,7 +86,7 @@ Mirroring a real phone also needs the server APK: run `.\gradlew.bat :server:ass
 
 ## Testing
 
-- Each module has a doctest program (`gs_base_tests`, `gs_protocol_tests`, `gs_input_tests`, `gs_session_tests`, `gs_media_tests`, `gs_script_tests`, `gs_blueprint_tests`, `gs_app_tests` and more), and the interface has Qt Quick Tests (`gs_controls_tests`, `gs_blueprint_ui_tests`, `gs_tour_tests`); all run through CTest: `ctest --preset msvc-debug`, or `-R <regex>` for a few.
+- Each module has a doctest program (`gs_base_tests`, `gs_protocol_tests`, `gs_input_tests`, `gs_session_tests`, `gs_media_tests`, `gs_script_tests`, `gs_bp_tests`, `gs_app_tests` and more), and the interface has Qt Quick Tests (`gs_controls_tests`, `gs_blueprint_ui_tests`, `gs_tour_tests`); all run through CTest: `ctest --preset msvc-debug`, or `-R <regex>` for a few.
 - QML lint must report zero warnings: `cmake --build --preset msvc-debug --target all_qmllint`.
 - The protocol tests read every golden vector in `protocol/vectors/`; C++ and Java must both match byte for byte.
 - A few tests such as `gs_app_smoke` and `gs_video_render_*` open windows and need a graphics card; the tests that need a phone (`gs_adb_device_tests`, `gs_session_device_tests`) run only when `GS_ADB_TEST_SERIAL` names a device and are skipped otherwise.

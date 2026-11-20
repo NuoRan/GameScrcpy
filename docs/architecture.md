@@ -9,7 +9,7 @@ flowchart LR
     subgraph PC["Windows 电脑"]
         UI["界面<br/>Qt Quick（ui、app）"]
         IN["输入<br/>键鼠、手柄 → 方案引擎（input）"]
-        LG["逻辑<br/>蓝图 / TypeScript（blueprint、script）"]
+        LG["逻辑<br/>蓝图 / TypeScript（bp、codedebug、script）"]
         SS["会话<br/>握手、通道、续连（session）"]
         MD["解码与显示<br/>FFmpeg D3D11VA（media）→ 共享 D3D11 设备（render）"]
         HW["其他触控方式<br/>AOA（libusb）、扩展提供的触控盒"]
@@ -60,7 +60,8 @@ ESP32 触控盒（固件、刷写与板子的协议）在 2.1 改为社区扩展
 | `record` | 录像：录下画面、声音与操作，导出 MP4，回放时提供录下的画面给识图 |
 | `vision` | 识图：模板匹配、找色、积分图与 SIMD 加速 |
 | `tsstrip` | 去掉 TypeScript 的类型标注，让逻辑直接在 QuickJS 里运行 |
-| `blueprint` | 蓝图：把 TypeScript 解析成节点与连线、把对蓝图的编辑写回代码，两边始终是同一份内容 |
+| `bp` | 蓝图：TypeScript 与节点图互相转换，对蓝图的编辑写回代码，两边始终是同一份内容 |
+| `codedebug` | 代码调试：给 TypeScript 的语句插入调试探测点，供逐行调试用 |
 | `script` | 脚本运行时：QuickJS-ng 引擎（每个会话一个）、接口表、确定性回放、生成类型声明与接口文档 |
 | `scripthost`、`exthost` | 与两个子进程通信的管道协议、沙箱与宿主 |
 | `ext` | 扩展的清单、版本、依赖与权限 |
