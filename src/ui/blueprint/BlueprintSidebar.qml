@@ -301,6 +301,13 @@ Item {
             text: qsTr("Blueprint function library")
             onTriggered: sidebar.newRequested("library")
         }
+
+        MenuItem {
+            objectName: "bpNewInterface"
+            iconName: "plug"
+            text: qsTr("Blueprint interface")
+            onTriggered: sidebar.newRequested("interface")
+        }
     }
 
     Flickable {

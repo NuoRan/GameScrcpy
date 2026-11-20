@@ -170,6 +170,9 @@ public:
     Q_INVOKABLE QVariantMap addType(const QString& kind, const QString& name);
     Q_INVOKABLE QString editType(const QString& name, const QString& field, const QVariant& value);
     Q_INVOKABLE QVariantMap typeInfo(const QString& name) const;
+    Q_INVOKABLE QVariantList interfaces() const;
+    Q_INVOKABLE QString addInterface(const QString& name);
+    Q_INVOKABLE QString removeInterface(const QString& name);
     Q_INVOKABLE QString addState(double x, double y);
     Q_INVOKABLE QString connectStates(const QString& from, const QString& to);
     Q_INVOKABLE QString setTransitionLabel(const QString& wire, const QString& text);

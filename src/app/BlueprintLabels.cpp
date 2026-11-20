@@ -1050,6 +1050,37 @@ constexpr Entry kEntries[] = {
     {"variable:type:any", QT_TRANSLATE_NOOP("Blueprint", "Any")},
     {"variable:type:struct", QT_TRANSLATE_NOOP("Blueprint", "Structure")},
     {"variable:type:enum", QT_TRANSLATE_NOOP("Blueprint", "Enum")},
+
+    {"node:implements", QT_TRANSLATE_NOOP("Blueprint", "Implements %1")},
+    {"pin:target", QT_TRANSLATE_NOOP("Blueprint", "Target")},
+    {"group:interfaces", QT_TRANSLATE_NOOP("Blueprint", "Blueprint interfaces")},
+    {"badge:interface", QT_TRANSLATE_NOOP("Blueprint", "Interface")},
+    {"badge:interfaceMissing", QT_TRANSLATE_NOOP("Blueprint", "Missing")},
+    {"type:interfaceFunction", QT_TRANSLATE_NOOP("Blueprint", "Interface function")},
+    {"type:implementation", QT_TRANSLATE_NOOP("Blueprint", "Interface implementation")},
+    {"detail:interface", QT_TRANSLATE_NOOP("Blueprint", "Interface")},
+    {"detail:signature", QT_TRANSLATE_NOOP("Blueprint", "Name and types")},
+    {"reason:missingInterface", QT_TRANSLATE_NOOP("Blueprint", "Cannot find the blueprint interface “%1”")},
+    {"reason:interfaceKind",
+     QT_TRANSLATE_NOOP("Blueprint", "Only a component blueprint or a control blueprint can implement a blueprint "
+                                    "interface")},
+    {"reason:interfaceTwice", QT_TRANSLATE_NOOP("Blueprint", "This blueprint already implements “%1”")},
+    {"reason:interfaceSignature",
+     QT_TRANSLATE_NOOP("Blueprint", "This function implements the interface “%1”; its name and signature follow the "
+                                    "interface. Change them in the interface file.")},
+    {"reason:interfaceBody",
+     QT_TRANSLATE_NOOP("Blueprint", "An interface function has only its entry and its return; it cannot hold other "
+                                    "blocks")},
+    {"diag:interfaceBody",
+     QT_TRANSLATE_NOOP("Blueprint", "A blueprint interface can hold only functions with an entry and a return")},
+    {"diag:interfaceKind",
+     QT_TRANSLATE_NOOP("Blueprint", "Only a component blueprint or a control blueprint can implement blueprint "
+                                    "interfaces")},
+    {"diag:missingInterface", QT_TRANSLATE_NOOP("Blueprint", "The blueprint interface “%1” does not exist")},
+    {"diag:duplicateImplementation",
+     QT_TRANSLATE_NOOP("Blueprint", "“%2” of the blueprint interface “%1” is implemented twice")},
+    {"diag:interfaceFunctionGone",
+     QT_TRANSLATE_NOOP("Blueprint", "The blueprint interface “%1” no longer has “%2”; this function is now private")},
 };
 
 const std::map<std::string_view, const char*, std::less<>>& table()

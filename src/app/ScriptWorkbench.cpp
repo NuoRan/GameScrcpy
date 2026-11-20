@@ -1024,6 +1024,45 @@ int ScriptWorkbench::newBlueprint(const QString& kind)
     return open(path);
 }
 
+int ScriptWorkbench::newInterface(const QString& name)
+{
+    static const QRegularExpression unsafe(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]"));
+    const std::string bare = name.toStdString();
+    if (name.isEmpty() || name == u"." || name == u".." || name.endsWith(u'.') || name.endsWith(u' ') ||
+        unsafe.match(name).hasMatch() || !gs::bp::validName(bare)) {
+        emit notify(tr("“%1” is not a usable name").arg(name), QStringLiteral("warn"));
+        return -1;
+    }
+    const QString path = QStringLiteral("interfaces/%1.gsbp").arg(name);
+    if (documentIndex(path) >= 0 || QFileInfo(QDir(m_folder).filePath(path)).isFile()) {
+        return open(path);
+    }
+    if (m_locked || m_readOnly) {
+        emit notify(tr("This blueprint cannot be written here"), QStringLiteral("warn"));
+        return -1;
+    }
+    const std::filesystem::path folder = toPath(QDir(m_folder).filePath(QStringLiteral("interfaces")));
+    std::error_code made;
+    std::filesystem::create_directories(folder, made);
+    if (made) {
+        emit notify(tr("%1 could not be created").arg(path), QStringLiteral("bad"));
+        return -1;
+    }
+    const QString text = blueprintStarter(gs::bp::AssetKind::Interface, m_folder, path);
+    if (const std::error_code error =
+            platform::writeFileAtomically(toPath(QDir(m_folder).filePath(path)), text.toStdString());
+        error) {
+        emit notify(platform::fileBusy(error) ? busyText() : tr("%1 could not be created").arg(path),
+                    QStringLiteral("bad"));
+        return -1;
+    }
+    if (InputReadGrants* grants = InputReadGrants::instance()) {
+        grants->allowFolder(m_folder);
+    }
+    rescan();
+    return open(path);
+}
+
 int ScriptWorkbench::newCode(const QString& kind)
 {
     QString path;

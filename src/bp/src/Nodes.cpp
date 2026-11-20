@@ -395,7 +395,7 @@ public:
                 unknown();
             }
         } else if (n.type == "convert" || n.type == "math.expression" || n.type == "select" || n.type.starts_with("struct.")
-                   || n.type.starts_with("enum.") || n.type == "reroute") {
+                   || n.type.starts_with("enum.") || n.type == "reroute" || n.type == "interface.implements") {
             if (!data()) {
                 unknown();
             }
@@ -1305,6 +1305,20 @@ bool Maker::variables()
 bool Maker::data()
 {
     const std::string& type = n.type;
+    if (type == "interface.implements") {
+        const std::string iface = dataText(n, "interface");
+        s.tone = Tone::Pure;
+        s.icon = "plug";
+        s.pure = true;
+        s.title = fill(say("node:implements", "Implements %1"), iface);
+        s.subtitle = iface;
+        if (findInterface(c, iface) == nullptr) {
+            s.problem = fill(say("reason:missingInterface", "Cannot find the blueprint interface “%1”"), iface);
+        }
+        dataIn("target", pinLabel("pin:target", "Target"), "component", false);
+        dataOut("result", pinLabel("pin:result", "Result"), "bool");
+        return true;
+    }
     if (type == "convert") {
         const std::string from = dataText(n, "from", "any");
         const std::string to = dataText(n, "to", "any");
@@ -1720,6 +1734,47 @@ bool Maker::calls()
             tone = Tone::Wait;
         }
         return apiCall(*member, path, tone);
+    }
+    if (type == "call.interface") {
+        const std::string iface = dataText(n, "interface");
+        const std::string function = dataText(n, "function");
+        const InterfaceInfo* info = findInterface(c, iface);
+        s.tone = Tone::Function;
+        s.icon = "plug";
+        s.latent = true;
+        s.subtitle = iface;
+        const InterfaceFunction* target = info != nullptr ? findInterfaceFunction(*info, function) : nullptr;
+        if (info == nullptr) {
+            s.title = function.empty() ? iface : function;
+            s.problem = fill(say("reason:missingInterface", "Cannot find the blueprint interface “%1”"), iface);
+            execIn();
+            dataIn("target", pinLabel("pin:target", "Target"), "component", true);
+            execOut("then", thenLabel());
+            return true;
+        }
+        if (target == nullptr) {
+            s.title = function.empty() ? info->name : function;
+            s.problem = unknownTarget(function);
+            execIn();
+            dataIn("target", pinLabel("pin:target", "Target"), "component", true);
+            execOut("then", thenLabel());
+            return true;
+        }
+        s.title = target->name;
+        execIn();
+        PinSpec pin = dataPin("target", pinLabel("pin:target", "Target"), "component", !c.ownControl.empty(), a, c);
+        if (pin.defaultValue.is_null() && !c.ownControl.empty()) {
+            pin.defaultValue = c.ownControl;
+        }
+        in(std::move(pin));
+        for (const Param& param : target->inputs) {
+            in(paramPin(a, c, param, false));
+        }
+        execOut("then", thenLabel());
+        for (const Param& param : target->outputs) {
+            out(paramPin(a, c, param, false));
+        }
+        return true;
     }
     if (type == "call.control") {
         const std::string id = dataText(n, "control", c.ownControl);

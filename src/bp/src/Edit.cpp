@@ -659,6 +659,9 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
     if (!entry || entry->node.type.empty()) {
         return refused(context(), "reason:noEntry");
     }
+    if (base.kind == AssetKind::Interface && entry->node.type != "function.return") {
+        return refused(context(), "reason:interfaceBody");
+    }
     if (!fromNode.empty() && entry->pin.empty()) {
         for (const CatalogEntry& fitting : gs::bp::catalog(base, *source, context(), fromNode, fromPin, {})) {
             if (fitting.id == entry->id) {
@@ -1069,6 +1072,9 @@ Outcome Blueprint::paste(std::string_view page, std::string_view text, double x,
     if (root.is_discarded() || !root.is_object() || root.value("format", std::string()) != "gamescrcpy.blueprint.nodes"
         || root.value("version", 0) != 1) {
         return refused(context(), "reason:clipboard");
+    }
+    if (asset().kind == AssetKind::Interface) {
+        return refused(context(), "reason:interfaceBody");
     }
     const auto nodesAt = root.find("nodes");
     if (nodesAt == root.end() || !nodesAt->is_array() || nodesAt->empty()) {

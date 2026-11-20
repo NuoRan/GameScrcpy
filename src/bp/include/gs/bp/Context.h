@@ -58,6 +58,20 @@ struct Signature {
     std::string category;
 };
 
+struct InterfaceFunction {
+    std::string name;
+    std::vector<Param> inputs;
+    std::vector<Param> outputs;
+    std::string description;
+    std::string category;
+};
+
+struct InterfaceInfo {
+    std::string name;
+    std::string file;
+    std::vector<InterfaceFunction> functions;
+};
+
 enum class ExternalKind : std::uint8_t { Function, Event };
 
 struct External {
@@ -87,6 +101,7 @@ struct Context {
     std::vector<ExtensionInfo> extensions;
     std::vector<External> external;
     std::vector<Macro> macros;
+    std::vector<InterfaceInfo> interfaces;
     std::vector<std::string> files;
     std::string fileName;
     std::string ownControl;
@@ -94,6 +109,8 @@ struct Context {
 };
 
 [[nodiscard]] std::string ownControlOf(std::string_view module);
+[[nodiscard]] const InterfaceInfo* findInterface(const Context& context, std::string_view name) noexcept;
+[[nodiscard]] const InterfaceFunction* findInterfaceFunction(const InterfaceInfo& info, std::string_view name) noexcept;
 [[nodiscard]] std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::string_view module,
                                                    std::shared_ptr<const Api> api, const Labels* labels);
 [[nodiscard]] std::vector<External> externalsOf(const Asset& asset, std::string_view file);

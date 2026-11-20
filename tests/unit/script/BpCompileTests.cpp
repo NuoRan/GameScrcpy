@@ -38,7 +38,7 @@ public:
     void tap(std::uint64_t, Point, double) override {}
     void swipe(std::uint64_t, Point, Point, double) override {}
     void key(std::string_view, bool) override {}
-    std::vector<ControlInfo> controls() override { return {}; }
+    std::vector<ControlInfo> controls() override { return listed; }
     bool pressControl(std::string_view, bool) override { return false; }
     bool enableControl(std::string_view, bool) override { return true; }
     std::vector<StateInfo> states() override { return {}; }
@@ -49,6 +49,8 @@ public:
     void toast(std::string_view text) override { m_toasts.emplace_back(text); }
 
     [[nodiscard]] const std::vector<std::string>& toasts() const noexcept { return m_toasts; }
+
+    std::vector<ControlInfo> listed;
 
 private:
     std::vector<std::string> m_toasts;
@@ -85,6 +87,34 @@ public:
         m_folder.write("logic.js", javascript);
         gs::script::ScriptSource source = m_folder.source("logic.js");
         m_engine.load(1, source);
+    }
+
+    void setControls(std::vector<ControlInfo> controls)
+    {
+        m_services->listed = std::move(controls);
+    }
+
+    void loadModules(const gs::script::ScriptFiles& modules, std::string_view entry,
+                     std::vector<std::string> parts = {},
+                     std::vector<gs::script::ComponentModule> components = {})
+    {
+        gs::script::ScriptSource source;
+        source.folder = m_folder.path();
+        source.entry = std::string(entry);
+        source.modules = std::move(parts);
+        source.components = std::move(components);
+        source.compiled = std::make_shared<const gs::script::ScriptFiles>(modules);
+        m_engine.load(1, source);
+    }
+
+    void runOneTimer()
+    {
+        const std::optional<Microseconds> next = m_engine.nextTimer();
+        if (!next) {
+            return;
+        }
+        m_clock.set(*next);
+        m_engine.fireTimers();
     }
 
     void runTimers()
@@ -861,4 +891,236 @@ TEST_CASE("R10: a macro of library.gsbp is expanded in another blueprint")
     harness.runTimers();
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.toasts()) == "from the library");
+}
+
+namespace {
+
+gs::bp::Param ifaceParam(std::string id, std::string name, std::string type)
+{
+    gs::bp::Param made;
+    made.id = std::move(id);
+    made.name = std::move(name);
+    made.type = std::move(type);
+    return made;
+}
+
+std::shared_ptr<gs::bp::Context> interfaceContext(std::string fileName)
+{
+    auto made = std::make_shared<gs::bp::Context>(*bp_test::context(fileName));
+    gs::bp::InterfaceInfo info;
+    info.name = "Damageable";
+    info.file = "interfaces/Damageable.gsbp";
+    gs::bp::InterfaceFunction function;
+    function.name = "takeDamage";
+    function.inputs.push_back(ifaceParam("p1", "amount", "float"));
+    function.outputs.push_back(ifaceParam("p2", "left", "float"));
+    info.functions.push_back(std::move(function));
+    made->interfaces.push_back(std::move(info));
+    return made;
+}
+
+std::string compiledModule(const nlohmann::json& file, const gs::bp::Context& context, std::string module)
+{
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(file.dump()), context,
+                        gs::bp::CompileOptions{.module = std::move(module), .debug = false});
+    if (!result.ok) {
+        std::string text;
+        for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+            text += diagnostic.code + " at " + diagnostic.graph + "/" + diagnostic.node + ": " + diagnostic.text
+                  + "; ";
+        }
+        FAIL("the blueprint does not compile: " << text);
+    }
+    return result.javascript;
+}
+
+nlohmann::json damageFile()
+{
+    nlohmann::json graph = bpg("f1", "function",
+                               nlohmann::json::array({bpn("n1", "function.entry"),
+                                                      bpn("n2", "math.expression", {{"expression", "amount * 2"}}),
+                                                      bpn("n3", "function.return")}),
+                               nlohmann::json::array({bpw("n1", "p1", "n2", "amount"),
+                                                      bpw("n2", "result", "n3", "p2")}),
+                               {{"interface", "Damageable"},
+                                {"name", "takeDamage"},
+                                {"inputs", {{{"id", "p1"}, {"name", "amount"}, {"type", "float"}}}},
+                                {"outputs", {{{"id", "p2"}, {"name", "left"}, {"type", "float"}}}}});
+    return {{"format", "gamescrcpy.blueprint"},
+            {"version", 1},
+            {"kind", "control"},
+            {"control", "holdF"},
+            {"implements", nlohmann::json::array({"Damageable"})},
+            {"variables", nlohmann::json::array()},
+            {"structs", nlohmann::json::array()},
+            {"enums", nlohmann::json::array()},
+            {"dispatchers", nlohmann::json::array()},
+            {"graphs", nlohmann::json::array({graph})}};
+}
+
+nlohmann::json callGraph(nlohmann::json nodes, nlohmann::json wires)
+{
+    return eventGraph(std::move(nodes), std::move(wires));
+}
+
+}
+
+TEST_CASE("R10: a blueprint interface call runs the implementation of the target and reads its outputs")
+{
+    gs::script::ScriptFiles modules;
+    modules["controls/holdF.gsbp"] = compiledModule(damageFile(), *interfaceContext("controls/holdF.gsbp"),
+                                                    "controls/holdF.gsbp");
+    const nlohmann::json logic = bpfile(nlohmann::json::array({callGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.interface", {{"interface", "Damageable"}, {"function", "takeDamage"}},
+                                   {{"target", "holdF"}, {"p1", 5}}),
+                               bpn("n3", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n2", "p2", "n3", "message")})}));
+    modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    Harness harness;
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
+                         {.id = "tapG", .name = "Pick", .type = "Tap", .enabled = true, .props = "{}"}});
+    harness.loadModules(modules, "logic.gsbp", {"controls/holdF.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "10");
+}
+
+TEST_CASE("R10: a target without an implementation gives the default outputs and the path goes on")
+{
+    gs::script::ScriptFiles modules;
+    modules["controls/holdF.gsbp"] = compiledModule(damageFile(), *interfaceContext("controls/holdF.gsbp"),
+                                                    "controls/holdF.gsbp");
+    const nlohmann::json logic = bpfile(nlohmann::json::array({callGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.interface", {{"interface", "Damageable"}, {"function", "takeDamage"}},
+                                   {{"target", "tapG"}, {"p1", 5}}),
+                               bpn("n3", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n2", "p2", "n3", "message")})}));
+    modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    Harness harness;
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
+                         {.id = "tapG", .name = "Pick", .type = "Tap", .enabled = true, .props = "{}"}});
+    harness.loadModules(modules, "logic.gsbp", {"controls/holdF.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "0");
+}
+
+TEST_CASE("R10: a waiting implementation is awaited before the path goes on")
+{
+    nlohmann::json graph = bpg("f1", "function",
+                               nlohmann::json::array({bpn("n4", "function.entry"),
+                                                      bpn("n5", "flow.delay", nlohmann::json::object(),
+                                                          {{"duration", 50}}),
+                                                      logNode("n6", "inside"),
+                                                      bpn("n3", "function.return")}),
+                               nlohmann::json::array({bpw("n4", "then", "n5", "exec"),
+                                                      bpw("n5", "then", "n6", "exec"),
+                                                      bpw("n6", "then", "n3", "exec"),
+                                                      bpw("n4", "p1", "n3", "p2")}),
+                               {{"interface", "Damageable"},
+                                {"name", "takeDamage"},
+                                {"inputs", {{{"id", "p1"}, {"name", "amount"}, {"type", "float"}}}},
+                                {"outputs", {{{"id", "p2"}, {"name", "left"}, {"type", "float"}}}}});
+    nlohmann::json control = damageFile();
+    control["graphs"] = nlohmann::json::array({graph});
+    gs::script::ScriptFiles modules;
+    modules["controls/holdF.gsbp"] = compiledModule(control, *interfaceContext("controls/holdF.gsbp"),
+                                                    "controls/holdF.gsbp");
+    const nlohmann::json logic = bpfile(nlohmann::json::array({callGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.interface", {{"interface", "Damageable"}, {"function", "takeDamage"}},
+                                   {{"target", "holdF"}, {"p1", 5}}),
+                               logNode("n7", "after")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n7", "exec")})}));
+    modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    Harness harness;
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"}});
+    harness.loadModules(modules, "logic.gsbp", {"controls/holdF.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "inside|after");
+}
+
+TEST_CASE("R10: the implements check is true only for a target that implements the interface")
+{
+    gs::script::ScriptFiles modules;
+    modules["controls/holdF.gsbp"] = compiledModule(damageFile(), *interfaceContext("controls/holdF.gsbp"),
+                                                    "controls/holdF.gsbp");
+    const nlohmann::json logic = bpfile(nlohmann::json::array({callGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "interface.implements", {{"interface", "Damageable"}},
+                                   {{"target", "holdF"}}),
+                               bpn("n3", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n4", "interface.implements", {{"interface", "Damageable"}},
+                                   {{"target", "tapG"}}),
+                               bpn("n5", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n3", "then", "n5", "exec"),
+                               bpw("n2", "result", "n3", "message"), bpw("n4", "result", "n5", "message")})}));
+    modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    Harness harness;
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
+                         {.id = "tapG", .name = "Pick", .type = "Tap", .enabled = true, .props = "{}"}});
+    harness.loadModules(modules, "logic.gsbp", {"controls/holdF.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "true|false");
+}
+
+TEST_CASE("R10: two controls of one blueprint component keep their own implementations")
+{
+    nlohmann::json component = {
+        {"format", "gamescrcpy.blueprint"},
+        {"version", 1},
+        {"kind", "component"},
+        {"component", {{"name", "MyComp"}, {"description", ""}, {"icon", "hold"}, {"category", ""}, {"base", ""}}},
+        {"implements", nlohmann::json::array({"Damageable"})},
+        {"variables", nlohmann::json::array({{{"id", "v1"}, {"name", "factor"}, {"type", "float"},
+                                              {"default", 2.0}, {"editable", true}}})},
+        {"structs", nlohmann::json::array()},
+        {"enums", nlohmann::json::array()},
+        {"dispatchers", nlohmann::json::array()},
+        {"graphs", nlohmann::json::array({bpg(
+             "f1", "function",
+             nlohmann::json::array({bpn("n1", "function.entry"),
+                                    bpn("n2", "var.get", {{"variable", "v1"}}),
+                                    bpn("n3", "math.expression", {{"expression", "amount * factor"}}),
+                                    bpn("n4", "function.return")}),
+             nlohmann::json::array({bpw("n1", "p1", "n3", "amount"), bpw("n2", "value", "n3", "factor"),
+                                    bpw("n3", "result", "n4", "p2")}),
+             {{"interface", "Damageable"},
+              {"name", "takeDamage"},
+              {"inputs", {{{"id", "p1"}, {"name", "amount"}, {"type", "float"}}}},
+              {"outputs", {{{"id", "p2"}, {"name", "left"}, {"type", "float"}}}}})})};
+    gs::script::ScriptFiles modules;
+    modules["@component/mine/myComp/component.gsbp"] =
+        compiledModule(component, *interfaceContext("@component/mine/myComp/component.gsbp"),
+                       "@component/mine/myComp/component.gsbp");
+    const nlohmann::json logic = bpfile(nlohmann::json::array({callGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.interface", {{"interface", "Damageable"}, {"function", "takeDamage"}},
+                                   {{"target", "a"}, {"p1", 5}}),
+                               bpn("n3", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n4", "call.interface", {{"interface", "Damageable"}, {"function", "takeDamage"}},
+                                   {{"target", "b"}, {"p1", 5}}),
+                               bpn("n5", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
+                               bpw("n2", "p2", "n3", "message"), bpw("n4", "p2", "n5", "message")})}));
+    modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    Harness harness;
+    harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/myComp\",\"props\":{\"factor\":3}}"},
+                         {.id = "b", .name = "B", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/myComp\",\"props\":{\"factor\":2}}"}});
+    harness.loadModules(modules, "logic.gsbp", {},
+                        {gs::script::ComponentModule{.ref = "mine/myComp", .folder = {}, .entry = "component.gsbp",
+                                                     .placed = true, .children = {}}});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "15|10");
 }

@@ -1,6 +1,7 @@
 #include "CompileShared.h"
 
 #include "MacroShared.h"
+#include "gs/bp/Blueprint.h"
 
 #include <algorithm>
 #include <cctype>
@@ -457,6 +458,45 @@ bool startNode(const Node& node)
         || node.type == "event.override";
 }
 
+void emitInterfaceRegistrations(Build& b, std::string_view control)
+{
+    for (const std::string& name : b.asset.interfaces) {
+        std::vector<const Graph*> functions;
+        for (const Graph& graph : b.asset.graphs) {
+            if (graph.kind == GraphKind::Function && graph.interfaceName == name && validName(graph.name)) {
+                functions.push_back(&graph);
+            }
+        }
+        if (functions.empty()) {
+            continue;
+        }
+        put(b, "__bp.registerInterface(" + std::string(control) + ", " + jsString(name) + ", {");
+        ++b.depth;
+        for (const Graph* graph : functions) {
+            put(b, graph->name + ": (...__a) => {");
+            ++b.depth;
+            put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ");");
+            if (b.instance) {
+                put(b, "__f.self = this;");
+            }
+            put(b, "return Promise.resolve(" + detail::functionName(graph->id) + "(__f, ...__a)).then((__o) => {");
+            ++b.depth;
+            put(b, "__bp.done(__f);");
+            std::string list = "return [";
+            for (const Param& param : graph->outputs) {
+                list += "__o[" + jsString(param.id) + "], ";
+            }
+            put(b, list + "];");
+            --b.depth;
+            put(b, "}, (__e) => { throw __bp.blame(__e, " + jsString(graph->id) + "); });");
+            --b.depth;
+            put(b, "},");
+        }
+        --b.depth;
+        put(b, "});");
+    }
+}
+
 void emitRegistrations(Build& b)
 {
     for (const Graph& graph : b.asset.graphs) {
@@ -650,7 +690,7 @@ void emitInstanceFields(Build& b)
 
 bool needsConstructor(Build& b)
 {
-    if (!b.asset.dispatchers.empty()) {
+    if (!b.asset.dispatchers.empty() || !b.asset.interfaces.empty()) {
         return true;
     }
     for (const Graph& graph : b.asset.graphs) {
@@ -688,6 +728,7 @@ void emitConstructor(Build& b)
     for (const Dispatcher& dispatcher : b.asset.dispatchers) {
         put(b, "this." + detail::dispatcherName(dispatcher.id) + " = __bp.dispatcher();");
     }
+    emitInterfaceRegistrations(b, "this");
     --b.depth;
     put(b, "}");
 }
@@ -863,6 +904,9 @@ void emitModule(Build& b)
     emitEventObjects(b);
     emitDispatchers(b);
     emitTimelines(b);
+    if (b.asset.kind == AssetKind::Control && !b.context.ownControl.empty()) {
+        emitInterfaceRegistrations(b, "globalThis.controls[" + jsString(b.context.ownControl) + "]");
+    }
     emitRegistrations(b);
     emitLoads(b);
     emitExports(b);
@@ -971,12 +1015,13 @@ void declarations(Build& b, std::string& out)
 CompileResult compile(const Asset& asset, const Context& context, const CompileOptions& options)
 {
     std::vector<Diagnostic> expansion;
-    const Asset expanded = detail::expandNested(asset, context, expansion);
+    const Asset healed = syncInterfaces(asset, context, nullptr);
+    const Asset expanded = detail::expandNested(healed, context, expansion);
     detail::Build build(expanded, context, options.module.empty() ? context.fileName : options.module);
     build.debug = options.debug;
-    build.instance = asset.kind == AssetKind::Component;
+    build.instance = healed.kind == AssetKind::Component;
     build.runaway = detail::say(build, "bp.runaway", "Probably an endless loop: stopped at “{0}”");
-    build.diagnostics = validate(asset, context);
+    build.diagnostics = validate(healed, context);
     const std::size_t validated = build.diagnostics.size();
     CompileResult result;
     emitModule(build);

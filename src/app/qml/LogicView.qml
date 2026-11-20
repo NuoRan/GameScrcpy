@@ -263,9 +263,24 @@ Item {
     }
 
     function makeNew(kind: string) {
+        if (kind === "interface") {
+            interfaceDialog.open()
+            return
+        }
         const index = kind === "code" ? view.bench.newCode("profile") : view.bench.newBlueprint(kind)
         if (index >= 0)
             view.bench.current = index
+    }
+
+    function chooseInterface() {
+        const all = blueprintModel.interfaces()
+        const free = all.filter(entry => entry.implemented !== true)
+        if (free.length === 0) {
+            toast.show(qsTr("Every blueprint interface is already implemented"), "info")
+            return
+        }
+        interfacePicker.choices = free
+        interfacePicker.open()
     }
 
     function sendBreakpoints() {
@@ -360,6 +375,11 @@ Item {
 
     function activateItem(item: var) {
         const key = item.item ?? ""
+        if ((item.section ?? "") === "interfaces") {
+            if ((item.member ?? "") !== "")
+                blueprintModel.page = String(item.member)
+            return
+        }
         if (key.startsWith("control:"))
             view.reference(key.substring(8))
         else if (key.startsWith("bookmark:"))
@@ -395,6 +415,8 @@ Item {
             view.makeNew("library")
         else if (section === "bookmarks")
             view.editBookmark("", "")
+        else if (section === "interfaces")
+            view.chooseInterface()
     }
 
     onCodeColorsChanged: view.bench.setColors(view.codeColors)
@@ -1253,6 +1275,19 @@ Item {
             danger: true
             onTriggered: blueprintModel.deleteBookmark(view.bookmarkId(sidebarMenu.itemKey))
         }
+        MenuSeparator {
+            visible: sidebarMenu.itemKey.startsWith("interface:")
+            height: visible ? implicitHeight : 0
+        }
+        MenuItem {
+            objectName: "bpMenuRemoveInterface"
+            visible: sidebarMenu.itemKey.startsWith("interface:")
+            height: visible ? implicitHeight : 0
+            iconName: "trash-2"
+            text: qsTr("Stop implementing the interface")
+            danger: true
+            onTriggered: view.report(blueprintModel.removeInterface(sidebarMenu.itemKey.substring(10)))
+        }
     }
 
     Dialog {
@@ -1298,6 +1333,83 @@ Item {
                 placeholderText: qsTr("Name")
                 Accessible.name: qsTr("Bookmark name")
                 onAccepted: bookmarkDialog.accept()
+            }
+        }
+    }
+
+    Dialog {
+        id: interfaceDialog
+
+        objectName: "newInterfaceDialog"
+        title: qsTr("New blueprint interface")
+        acceptText: qsTr("Create")
+        rejectText: qsTr("Cancel")
+        onClosed: interfaceField.text = ""
+
+        onAccepted: {
+            const index = view.bench.newInterface(interfaceField.text)
+            if (index >= 0)
+                view.bench.current = index
+        }
+
+        Column {
+            width: parent.width
+            spacing: Theme.space.md
+
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("A blueprint interface lists functions that components can implement. It is saved as a file in the interfaces folder.")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.body.size
+            }
+
+            TextField {
+                id: interfaceField
+
+                objectName: "newInterfaceName"
+                width: parent.width
+                placeholderText: qsTr("Name")
+            }
+        }
+    }
+
+    Dialog {
+        id: interfacePicker
+
+        objectName: "addInterfaceDialog"
+        property var choices: []
+        title: qsTr("Implement a blueprint interface")
+        acceptText: qsTr("Implement")
+        rejectText: qsTr("Cancel")
+        onClosed: interfacePicker.choices = []
+
+        onAccepted: {
+            if (interfaceChoice.currentIndex >= 0 && interfaceChoice.currentIndex < interfacePicker.choices.length)
+                view.report(blueprintModel.addInterface(interfacePicker.choices[interfaceChoice.currentIndex].name))
+        }
+
+        Column {
+            width: parent.width
+            spacing: Theme.space.md
+
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("A function is added for every function of the interface; its signature follows the interface.")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.body.size
+            }
+
+            Select {
+                id: interfaceChoice
+
+                width: parent.width
+                Accessible.name: qsTr("Interface")
+                model: interfacePicker.choices.map(entry => entry.name)
+                currentIndex: interfacePicker.choices.length > 0 ? 0 : -1
             }
         }
     }

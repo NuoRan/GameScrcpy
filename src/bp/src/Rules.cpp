@@ -758,6 +758,24 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         missing("bp.missingVariable", say.text("diag:noChoice"));
         return;
     }
+    if (type == "call.interface" || type == "interface.implements") {
+        const std::string name = textField(data, "interface");
+        const InterfaceInfo* info = name.empty() ? nullptr : findInterface(context, name);
+        if (info == nullptr) {
+            missing("bp.missingInterface", name.empty() ? say.text("diag:noChoice")
+                                                        : say.fill("diag:missingInterface", name));
+            return;
+        }
+        if (type == "interface.implements") {
+            return;
+        }
+        const std::string function = textField(data, "function");
+        if (function.empty() || findInterfaceFunction(*info, function) == nullptr) {
+            missing("bp.missingFunction",
+                    function.empty() ? say.text("diag:noChoice") : say.fill("diag:missingFunction", function));
+        }
+        return;
+    }
     if (type == "call.function") {
         const std::string id = textField(data, "function");
         const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
@@ -1204,6 +1222,60 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
     checkWires(asset, graph, facts, context, say, out);
 }
 
+void checkInterfaces(const Asset& asset, const Context& context, const Say& say, std::vector<Diagnostic>& out)
+{
+    if (asset.kind == AssetKind::Interface) {
+        for (const Graph& graph : asset.graphs) {
+            if (graph.kind != GraphKind::Function) {
+                add(out, Severity::Error, "bp.interfaceBody", graph.id, {}, {}, say.text("diag:interfaceBody"));
+                continue;
+            }
+            for (const Node& node : graph.nodes) {
+                if (node.type != "function.entry" && node.type != "function.return") {
+                    add(out, Severity::Error, "bp.interfaceBody", graph.id, node.id, {},
+                        say.text("diag:interfaceBody"));
+                }
+            }
+        }
+        return;
+    }
+    if (asset.interfaces.empty()) {
+        return;
+    }
+    if (asset.kind != AssetKind::Control && asset.kind != AssetKind::Component) {
+        add(out, Severity::Error, "bp.interfaceKind", {}, {}, {}, say.text("diag:interfaceKind"));
+    }
+    std::set<std::string, std::less<>> names;
+    for (const std::string& name : asset.interfaces) {
+        if (!validName(name)) {
+            add(out, Severity::Error, "bp.badName", {}, {}, {}, say.fill("diag:badName", name));
+            continue;
+        }
+        if (!names.insert(name).second) {
+            add(out, Severity::Error, "bp.duplicateName", {}, {}, {}, say.fill("diag:duplicateName", name));
+            continue;
+        }
+        if (findInterface(context, name) == nullptr) {
+            add(out, Severity::Error, "bp.missingInterface", {}, {}, {}, say.fill("diag:missingInterface", name));
+        }
+    }
+    std::set<std::pair<std::string, std::string>> implementations;
+    for (const Graph& graph : asset.graphs) {
+        if (graph.interfaceName.empty() || graph.kind != GraphKind::Function) {
+            continue;
+        }
+        if (!names.contains(graph.interfaceName)) {
+            add(out, Severity::Error, "bp.missingInterface", graph.id, {}, {},
+                say.fill("diag:missingInterface", graph.interfaceName));
+            continue;
+        }
+        if (!implementations.emplace(graph.interfaceName, graph.name).second) {
+            add(out, Severity::Error, "bp.duplicateImplementation", graph.id, {}, {},
+                say.fill("diag:duplicateImplementation", graph.interfaceName, graph.name));
+        }
+    }
+}
+
 }
 
 std::vector<Diagnostic> validate(const Asset& asset, const Context& context)
@@ -1212,6 +1284,7 @@ std::vector<Diagnostic> validate(const Asset& asset, const Context& context)
     const Say say(context.labels);
     std::set<std::string, std::less<>> moduleNames;
     checkAssetNames(asset, say, moduleNames, out);
+    checkInterfaces(asset, context, say, out);
     for (const Graph& graph : asset.graphs) {
         checkGraph(asset, graph, context, say, moduleNames, out);
     }

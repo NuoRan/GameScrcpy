@@ -14,7 +14,7 @@ inline constexpr std::string_view kFormat = "gamescrcpy.blueprint";
 inline constexpr int kVersion = 1;
 inline constexpr std::string_view kExtension = ".gsbp";
 
-enum class AssetKind : std::uint8_t { Profile, Control, Library, Task, Component };
+enum class AssetKind : std::uint8_t { Profile, Control, Library, Task, Component, Interface };
 
 enum class GraphKind : std::uint8_t { Event, Function, Machine, State, Macro, Collapsed };
 
@@ -118,6 +118,7 @@ struct Graph {
     std::vector<Node> nodes;
     std::vector<Wire> wires;
     std::vector<Comment> comments;
+    std::string interfaceName;
     nlohmann::json extra;
 };
 
@@ -140,6 +141,7 @@ struct Asset {
     std::vector<EnumDef> enums;
     std::vector<Dispatcher> dispatchers;
     std::vector<Graph> graphs;
+    std::vector<std::string> interfaces;
     nlohmann::json extra;
 };
 

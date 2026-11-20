@@ -741,3 +741,51 @@ TEST_CASE("R10 BP-APP-130 the model collapses blocks into a graph, expands it ag
 }
 
 #include "BlueprintModelTests.moc"
+
+namespace {
+
+const QString kControlBlueprint = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"control","control":"holdF","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+const QByteArray kInterfaceFile =
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"interface","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"f1","kind":"function","name":"takeDamage","category":"","description":"","inputs":[{"id":"p1","name":"amount","type":"float"}],"outputs":[{"id":"p2","name":"left","type":"float"}],"locals":[],"nodes":[{"id":"n1","type":"function.entry","x":40,"y":60},{"id":"n2","type":"function.return","x":360,"y":60}],"wires":[],"comments":[]}]})json";
+
+}
+
+TEST_CASE("R10 BP-APP-160 a component blueprint implements a profile interface and drops it again")
+{
+    const Application application;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QDir root(dir.path());
+    REQUIRE(root.mkpath(QStringLiteral("interfaces")));
+    QFile file(root.filePath(QStringLiteral("interfaces/Damageable.gsbp")));
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.write(kInterfaceFile);
+    file.close();
+
+    FakeText text(kControlBlueprint, QStringLiteral("controls/holdF.gsbp"));
+    FakeBench bench(dir.path());
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    CHECK(pageKeys(model).size() == 1);
+
+    const QVariantList available = model.interfaces();
+    REQUIRE(available.size() == 1);
+    CHECK(available.first().toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Damageable"));
+    CHECK(available.first().toMap().value(QStringLiteral("implemented")).toBool() == false);
+    CHECK(available.first().toMap().value(QStringLiteral("functions")).toInt() == 1);
+
+    CHECK(model.addInterface(QStringLiteral("Damageable")).isEmpty());
+    CHECK(text.edits() == 1);
+    CHECK(pageKeys(model).size() == 2);
+    CHECK(model.sidebarText().contains(QStringLiteral("Damageable")));
+    CHECK(model.interfaces().first().toMap().value(QStringLiteral("implemented")).toBool());
+    CHECK(model.addInterface(QStringLiteral("Damageable")) != QString());
+
+    CHECK(model.removeInterface(QStringLiteral("Damageable")).isEmpty());
+    CHECK(pageKeys(model).size() == 1);
+    CHECK_FALSE(model.sidebarText().contains(QStringLiteral("Damageable")));
+}

@@ -1340,6 +1340,39 @@ QString BlueprintModel::editType(const QString& name, const QString& field, cons
     return edited != nullptr ? apply(edited->editType(utf8(name), utf8(field), jsonOf(value))) : QString();
 }
 
+QVariantList BlueprintModel::interfaces() const
+{
+    QVariantList list;
+    if (m_context == nullptr) {
+        return list;
+    }
+    QStringList done;
+    if (m_bp != nullptr) {
+        for (const std::string& name : m_bp->asset().interfaces) {
+            done.push_back(qs(name));
+        }
+    }
+    for (const bp::InterfaceInfo& info : m_context->interfaces) {
+        list.push_back(QVariantMap{{QStringLiteral("name"), qs(info.name)},
+                                   {QStringLiteral("functions"), static_cast<int>(info.functions.size())},
+                                   {QStringLiteral("implemented"), done.contains(qs(info.name))},
+                                   {QStringLiteral("file"), qs(info.file)}});
+    }
+    return list;
+}
+
+QString BlueprintModel::addInterface(const QString& name)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    return edited != nullptr ? apply(edited->addInterface(utf8(name))) : QString();
+}
+
+QString BlueprintModel::removeInterface(const QString& name)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    return edited != nullptr ? apply(edited->removeInterface(utf8(name))) : QString();
+}
+
 QVariantMap BlueprintModel::typeInfo(const QString& name) const
 {
     if (m_bp == nullptr) {

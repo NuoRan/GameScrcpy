@@ -5362,6 +5362,55 @@ inline constexpr std::array<std::string_view, 22> kPreludeParts{
     const bpTask = (handler) => {
         launch(makeListener(handler, {}, "blueprint"), {});
     };
+    const bpInterfaceTargets = new WeakMap();
+    const bpRegisterInterface = (control, iface, functions) => {
+        if (control === null || control === undefined || typeof control !== "object") {
+            return;
+        }
+        if (typeof iface !== "string" || iface === "" || functions === null || typeof functions !== "object") {
+            return;
+        }
+        let table = bpInterfaceTargets.get(control);
+        if (table === undefined) {
+            table = new Map();
+            bpInterfaceTargets.set(control, table);
+        }
+        let entries = table.get(iface);
+        if (entries === undefined) {
+            entries = Object.create(null);
+            table.set(iface, entries);
+        }
+        for (const [name, handler] of Object.entries(functions)) {
+            if (typeof handler === "function") {
+                entries[name] = handler;
+            }
+        }
+    };
+    const bpInterfaceCall = async (control, iface, name, args) => {
+        if (control === null || control === undefined || typeof control !== "object") {
+            return null;
+        }
+        const table = bpInterfaceTargets.get(control);
+        if (table === undefined) {
+            return null;
+        }
+        const entries = table.get(String(iface));
+        if (entries === undefined) {
+            return null;
+        }
+        const handler = entries[String(name)];
+        if (typeof handler !== "function") {
+            return null;
+        }
+        return await handler(...(Array.isArray(args) ? args : []));
+    };
+    const bpImplementsInterface = (control, iface) => {
+        if (control === null || control === undefined || typeof control !== "object") {
+            return false;
+        }
+        const table = bpInterfaceTargets.get(control);
+        return table !== undefined && table.has(String(iface));
+    };
     defineProperty(globalThis, "__bp", {
         ...replaceable,
         value: freeze({
@@ -5397,6 +5446,9 @@ inline constexpr std::array<std::string_view, 22> kPreludeParts{
             dispatcher: bpDispatcher,
             task: bpTask,
             timeline: bpTimeline,
+            registerInterface: bpRegisterInterface,
+            interfaceCall: bpInterfaceCall,
+            implementsInterface: bpImplementsInterface,
         }),
     });
 

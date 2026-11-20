@@ -500,6 +500,9 @@ std::vector<LoadedBlueprint> readBlueprints(const std::filesystem::path& folder,
 void fillLatent(Context& context, const std::vector<LoadedBlueprint>& blueprints)
 {
     for (const LoadedBlueprint& blueprint : blueprints) {
+        if (blueprint.asset.kind == AssetKind::Interface) {
+            continue;
+        }
         for (External& item : context.external) {
             if (item.file != blueprint.file || item.kind != ExternalKind::Function) {
                 continue;
@@ -525,6 +528,53 @@ void readMacros(Context& context, const std::vector<LoadedBlueprint>& blueprints
                 context.macros.push_back(Macro{.file = blueprint.file, .graph = graph});
             }
         }
+    }
+}
+
+void listInterfaces(Context& context, const std::filesystem::path& folder)
+{
+    std::error_code failure;
+    std::filesystem::directory_iterator entry(folder / "interfaces", failure);
+    const std::filesystem::directory_iterator last;
+    std::vector<std::filesystem::path> paths;
+    while (!failure && entry != last) {
+        if (entry->is_regular_file(failure) && entry->path().extension().string() == kExtension) {
+            paths.push_back(entry->path());
+        }
+        entry.increment(failure);
+    }
+    std::sort(paths.begin(), paths.end(), [](const std::filesystem::path& left, const std::filesystem::path& right) {
+        return left.stem().generic_string() < right.stem().generic_string();
+    });
+    for (const std::filesystem::path& path : paths) {
+        std::string text;
+        if (!readFile(path, kMostLibraryBytes, text)) {
+            continue;
+        }
+        ReadResult read = readAsset(text);
+        if (!read.asset || read.asset->kind != AssetKind::Interface) {
+            continue;
+        }
+        InterfaceInfo info;
+        const std::u8string stem = path.stem().u8string();
+        info.name.assign(reinterpret_cast<const char*>(stem.data()), stem.size());
+        if (!validName(info.name)) {
+            continue;
+        }
+        info.file = "interfaces/" + info.name + std::string(kExtension);
+        for (const Graph& graph : read.asset->graphs) {
+            if (graph.kind != GraphKind::Function || graph.name.empty()) {
+                continue;
+            }
+            InterfaceFunction function;
+            function.name = graph.name;
+            function.inputs = graph.inputs;
+            function.outputs = graph.outputs;
+            function.description = graph.description;
+            function.category = graph.category;
+            info.functions.push_back(std::move(function));
+        }
+        context.interfaces.push_back(std::move(info));
     }
 }
 
@@ -556,6 +606,20 @@ void listFiles(Context& context, const std::filesystem::path& folder)
     std::sort(context.files.begin(), context.files.end());
 }
 
+}
+
+const InterfaceInfo* findInterface(const Context& context, std::string_view name) noexcept
+{
+    const auto found = std::find_if(context.interfaces.begin(), context.interfaces.end(),
+                                    [name](const InterfaceInfo& info) { return info.name == name; });
+    return found == context.interfaces.end() ? nullptr : &*found;
+}
+
+const InterfaceFunction* findInterfaceFunction(const InterfaceInfo& info, std::string_view name) noexcept
+{
+    const auto found = std::find_if(info.functions.begin(), info.functions.end(),
+                                    [name](const InterfaceFunction& function) { return function.name == name; });
+    return found == info.functions.end() ? nullptr : &*found;
 }
 
 std::string ownControlOf(std::string_view module)
@@ -634,12 +698,16 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     }
     const std::vector<LoadedBlueprint> blueprints = readBlueprints(folder, module);
     for (const LoadedBlueprint& blueprint : blueprints) {
+        if (blueprint.asset.kind == AssetKind::Interface) {
+            continue;
+        }
         std::vector<External> items = externalsOf(blueprint.asset, blueprint.file);
         context->external.insert(context->external.end(), std::make_move_iterator(items.begin()),
                                  std::make_move_iterator(items.end()));
     }
     fillLatent(*context, blueprints);
     readMacros(*context, blueprints);
+    listInterfaces(*context, folder);
     listFiles(*context, folder);
     return context;
 }

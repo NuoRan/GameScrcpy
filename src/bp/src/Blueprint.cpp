@@ -58,13 +58,19 @@ Blueprint::Blueprint(std::shared_ptr<const Asset> asset, std::shared_ptr<const C
       m_context(context != nullptr ? std::move(context) : std::make_shared<const Context>()),
       m_sizes(std::move(sizes))
 {
+    const bool heals = !m_asset->interfaces.empty() || std::ranges::any_of(m_asset->graphs, [](const Graph& graph) {
+        return !graph.interfaceName.empty();
+    });
+    if (heals) {
+        m_asset = std::make_shared<const Asset>(syncInterfaces(*m_asset, *m_context, &m_interfaceProblems));
+    }
 }
 
 Asset Blueprint::starter(AssetKind kind, const Context& environment)
 {
     Asset asset;
     asset.kind = kind;
-    if (kind == AssetKind::Library) {
+    if (kind == AssetKind::Library || kind == AssetKind::Interface) {
         return asset;
     }
     if (kind == AssetKind::Control) {
@@ -107,6 +113,8 @@ Asset Blueprint::starter(AssetKind kind, const Context& environment)
     }
     case AssetKind::Library:
         break;
+    case AssetKind::Interface:
+        break;
     }
     asset.graphs.push_back(std::move(canvas));
     return asset;
@@ -116,6 +124,7 @@ const std::vector<Diagnostic>& Blueprint::diagnostics() const
 {
     if (!m_diagnostics) {
         m_diagnostics = validate(asset(), context());
+        m_diagnostics->insert(m_diagnostics->end(), m_interfaceProblems.begin(), m_interfaceProblems.end());
     }
     return *m_diagnostics;
 }

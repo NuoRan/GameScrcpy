@@ -358,6 +358,7 @@ bool readGraph(const Json& item, Graph& graph, std::string& error)
     graph.name = fields.text("name");
     graph.owner = fields.text("owner");
     graph.machine = fields.text("machine");
+    graph.interfaceName = fields.text("interface");
     graph.isPublic = fields.boolean("public", false);
     graph.pure = fields.boolean("pure", false);
     graph.category = fields.text("category");
@@ -399,8 +400,8 @@ bool readGraph(const Json& item, Graph& graph, std::string& error)
         }
     }
     graph.extra =
-        fields.extras({"id", "kind", "name", "owner", "machine", "public", "pure", "category", "description", "inputs",
-                       "outputs", "locals", "nodes", "wires", "comments"});
+        fields.extras({"id", "kind", "name", "owner", "machine", "interface", "public", "pure", "category",
+                       "description", "inputs", "outputs", "locals", "nodes", "wires", "comments"});
     return !fields.failed();
 }
 
@@ -617,6 +618,9 @@ Ordered graphOut(const Graph& graph)
     if (!graph.machine.empty()) {
         item["machine"] = graph.machine;
     }
+    if (!graph.interfaceName.empty()) {
+        item["interface"] = graph.interfaceName;
+    }
     if (graph.kind == GraphKind::Function || graph.isPublic) {
         item["public"] = graph.isPublic;
     }
@@ -801,6 +805,24 @@ ReadResult readAsset(std::string_view json)
                 asset.dispatchers.push_back(std::move(made));
             }
         }
+        const auto implemented = root.find("implements");
+        if (implemented != root.end()) {
+            if (!implemented->is_array()) {
+                if (error.empty()) {
+                    error = "member \"implements\" must be a list of interface names";
+                }
+            } else {
+                for (const Json& name : *implemented) {
+                    if (!name.is_string()) {
+                        if (error.empty()) {
+                            error = "member \"implements\" must be a list of interface names";
+                        }
+                        break;
+                    }
+                    asset.interfaces.push_back(name.get<std::string>());
+                }
+            }
+        }
         for (const Json& graph : fields.list("graphs")) {
             Graph made;
             if (readGraph(graph, made, error)) {
@@ -808,7 +830,8 @@ ReadResult readAsset(std::string_view json)
             }
         }
         asset.extra = fields.extras(
-            {"format", "version", "kind", "control", "component", "variables", "structs", "enums", "dispatchers", "graphs"});
+            {"format", "version", "kind", "control", "component", "variables", "structs", "enums", "dispatchers",
+             "implements", "graphs"});
     }
     if (error.empty()) {
         Ids ids;
@@ -888,6 +911,13 @@ std::string writeAsset(const Asset& asset)
         dispatchers.push_back(std::move(item));
     }
     root["dispatchers"] = std::move(dispatchers);
+    if (!asset.interfaces.empty()) {
+        Ordered interfaces = Ordered::array();
+        for (const std::string& name : asset.interfaces) {
+            interfaces.push_back(name);
+        }
+        root["implements"] = std::move(interfaces);
+    }
     Ordered graphs = Ordered::array();
     for (const Graph& graph : asset.graphs) {
         graphs.push_back(graphOut(graph));
@@ -913,6 +943,8 @@ std::string_view kindName(AssetKind kind) noexcept
         return "task";
     case AssetKind::Component:
         return "component";
+    case AssetKind::Interface:
+        return "interface";
     }
     return "profile";
 }
@@ -933,6 +965,9 @@ std::optional<AssetKind> kindNamed(std::string_view name) noexcept
     }
     if (name == "component") {
         return AssetKind::Component;
+    }
+    if (name == "interface") {
+        return AssetKind::Interface;
     }
     return std::nullopt;
 }

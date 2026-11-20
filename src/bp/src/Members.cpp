@@ -774,6 +774,79 @@ Json functionDetails(const Asset& asset, const Graph& graph, const Context& cont
     return detailsOf("workflow", "custom", graph.name, say(context, "type:function"), std::move(groups));
 }
 
+Json signatureText(const Graph& graph, const Asset& asset, const Context& context)
+{
+    std::string text;
+    for (const Param& param : graph.inputs) {
+        if (!text.empty()) {
+            text += ", ";
+        }
+        text += param.name + ": " + typeTitle(asset, context, param.type);
+    }
+    text += " → ";
+    if (graph.outputs.empty()) {
+        text += "-";
+    }
+    bool first = true;
+    for (const Param& param : graph.outputs) {
+        if (!first) {
+            text += ", ";
+        }
+        first = false;
+        text += param.name + ": " + typeTitle(asset, context, param.type);
+    }
+    return text;
+}
+
+Json interfaceFunctionDetails(const Asset& asset, const Graph& graph, const Context& context)
+{
+    Json fields = Json::array();
+    fields.push_back(field("name", say(context, "detail:name"), "text", graph.name));
+    fields.push_back(field("category", say(context, "detail:category"), "text", graph.category));
+    fields.push_back(field("description", say(context, "detail:description"), "text", graph.description));
+    Json inputs = Json::array();
+    for (const Param& param : graph.inputs) {
+        Json entry = Json::object();
+        entry["id"] = param.id;
+        entry["name"] = param.name;
+        entry["type"] = param.type;
+        entry["default"] = param.defaultValue;
+        inputs.push_back(std::move(entry));
+    }
+    Json outputs = Json::array();
+    for (const Param& param : graph.outputs) {
+        Json entry = Json::object();
+        entry["id"] = param.id;
+        entry["name"] = param.name;
+        entry["type"] = param.type;
+        entry["default"] = param.defaultValue;
+        outputs.push_back(std::move(entry));
+    }
+    fields.push_back(paramListField("inputs", say(context, "detail:inputs"), inputs, asset, context));
+    fields.push_back(paramListField("outputs", say(context, "detail:outputs"), outputs, asset, context));
+    Json groups = Json::array();
+    Json group = Json::object();
+    group["title"] = "";
+    group["fields"] = std::move(fields);
+    groups.push_back(std::move(group));
+    return detailsOf("plug", "custom", graph.name, say(context, "type:interfaceFunction"), std::move(groups));
+}
+
+Json implementationDetails(const Asset& asset, const Graph& graph, const Context& context)
+{
+    Json fields = Json::array();
+    fields.push_back(field("interface", say(context, "detail:interface"), "value",
+                           graph.interfaceName.empty() ? std::string() : graph.interfaceName));
+    fields.push_back(field("signature", say(context, "detail:signature"), "value",
+                           signatureText(graph, asset, context)));
+    Json groups = Json::array();
+    Json group = Json::object();
+    group["title"] = "";
+    group["fields"] = std::move(fields);
+    groups.push_back(std::move(group));
+    return detailsOf("plug", "custom", graph.name, say(context, "type:implementation"), std::move(groups));
+}
+
 Json graphNameDetails(const Graph& graph, const Context& context)
 {
     Json fields = Json::array();
@@ -1679,6 +1752,12 @@ Json Blueprint::details(std::string_view page, std::string_view key) const
         return emptyDetails();
     }
     if (graph->kind == GraphKind::Function) {
+        if (!graph->interfaceName.empty()) {
+            return implementationDetails(*m_asset, *graph, context);
+        }
+        if (m_asset->kind == AssetKind::Interface) {
+            return interfaceFunctionDetails(*m_asset, *graph, context);
+        }
         return functionDetails(*m_asset, *graph, context);
     }
     if (graph->kind == GraphKind::Macro) {
@@ -1741,6 +1820,9 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
             return refuse(reasonNotFound(context));
         }
     }
+    if (graph->kind == GraphKind::Function && !graph->interfaceName.empty()) {
+        return refuse(fill(say(context, "reason:interfaceSignature"), {graph->interfaceName}));
+    }
     if (field == "name") {
         const std::string given = value.is_string() ? value.get<std::string>() : std::string();
         if (!validName(given)) {
@@ -1772,6 +1854,9 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
         return changed(std::move(next));
     }
     if (graph->kind != GraphKind::Function) {
+        return refuse(reasonNoField(context, field));
+    }
+    if (m_asset->kind == AssetKind::Interface && (field == "public" || field == "pure" || field == "locals")) {
         return refuse(reasonNoField(context, field));
     }
     if (field == "public") {
@@ -2486,6 +2571,9 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
         return refuse(say(context, "reason:readOnly"));
     }
     Asset next = *m_asset;
+    if (next.kind == AssetKind::Interface && kind != "function") {
+        return refuse(say(context, "reason:interfaceBody"));
+    }
     std::string base(given);
     if (base.empty()) {
         if (kind == "struct") {

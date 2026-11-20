@@ -1284,6 +1284,11 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         put(b, "return { out: " + inExpr(b, graph, node, "in") + " };");
         return;
     }
+    if (node.type == "interface.implements") {
+        put(b, "return { result: __bp.implementsInterface(" + inExpr(b, graph, node, "target") + ", "
+                + jsString(textData(node, "interface")) + ") };");
+        return;
+    }
     if (node.type == "select") {
         put(b, "return { result: (" + inExpr(b, graph, node, "condition") + " ? " + inExpr(b, graph, node, "whenTrue")
                 + " : " + inExpr(b, graph, node, "whenFalse") + ") };");
@@ -1650,6 +1655,52 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
             put(b, target + " = __v;");
         }
         emitNext(b, graph, node, "then");
+    } else if (type == "call.interface") {
+        const std::string iface = textData(node, "interface");
+        const std::string function = textData(node, "function");
+        const InterfaceInfo* info = findInterface(b.context, iface);
+        const InterfaceFunction* target = info != nullptr ? findInterfaceFunction(*info, function) : nullptr;
+        if (target == nullptr) {
+            errorAt(b, "bp.missingInterface", graph.id, node.id, "",
+                    "Cannot find the blueprint interface “%1”", iface);
+            emitEnd(b);
+        } else {
+            std::string call = "__bp.interfaceCall(";
+            const Wire* incoming = wireTo(graph, node.id, "target");
+            if (incoming != nullptr) {
+                call += inExpr(b, graph, node, "target");
+            } else {
+                std::string chosen;
+                if (node.values.is_object()) {
+                    const auto given = node.values.find("target");
+                    if (given != node.values.end() && given->is_string()) {
+                        chosen = given->get<std::string>();
+                    }
+                }
+                if (chosen.empty()) {
+                    chosen = b.context.ownControl;
+                }
+                call += chosen.empty() ? std::string("null") : "globalThis.controls[" + jsString(chosen) + "]";
+            }
+            call += ", " + jsString(iface) + ", " + jsString(function) + ", [";
+            for (const Param& param : target->inputs) {
+                call += inExpr(b, graph, node, param.id) + ", ";
+            }
+            call += "])";
+            put(b, "const __r = " + std::string(b.awaiting ? "await " : "") + call + ";");
+            if (!target->outputs.empty()) {
+                put(b, "if (__r !== null) {");
+                ++b.depth;
+                std::string text = "__f.out[" + id + "] = { ";
+                for (std::size_t index = 0; index < target->outputs.size(); ++index) {
+                    text += jsString(target->outputs[index].id) + ": __r[" + std::to_string(index) + "], ";
+                }
+                put(b, text + "};");
+                --b.depth;
+                put(b, "}");
+            }
+            emitNext(b, graph, node, "then");
+        }
     } else if (type == "call.event") {
         const std::string event = textData(node, "event");
         const Node* target = findNode(b.asset, event);

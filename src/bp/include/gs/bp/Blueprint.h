@@ -131,12 +131,18 @@ public:
     [[nodiscard]] Outcome collapseNodes(std::string_view page, const std::vector<std::string>& keys) const;
     [[nodiscard]] Outcome expandNode(std::string_view node) const;
     [[nodiscard]] Outcome collapseToMacro(std::string_view page, const std::vector<std::string>& keys) const;
+    [[nodiscard]] Outcome addInterface(std::string_view name) const;
+    [[nodiscard]] Outcome removeInterface(std::string_view name) const;
 
 private:
     std::shared_ptr<const Asset> m_asset;
     std::shared_ptr<const Context> m_context;
     Sizes m_sizes;
     mutable std::optional<std::vector<Diagnostic>> m_diagnostics;
+    std::vector<Diagnostic> m_interfaceProblems;
 };
+
+[[nodiscard]] Asset syncInterfaces(const Asset& asset, const Context& context,
+                                   std::vector<Diagnostic>* problems = nullptr);
 
 }

@@ -420,7 +420,7 @@ std::string graphIcon(const Context& context, const Graph& graph)
         return "workflow";
     }
     case GraphKind::Function:
-        return "puzzle";
+        return graph.interfaceName.empty() ? "puzzle" : "plug";
     case GraphKind::Machine:
     case GraphKind::State:
         return "workflow";
@@ -912,6 +912,34 @@ Ordered Blueprint::sidebar(std::string_view page) const
         item["kind"] = "function";
         functions.push_back(std::move(item));
     }
+    if (asset.kind == AssetKind::Control || asset.kind == AssetKind::Component) {
+        Ordered interfaces = Ordered::array();
+        for (const std::string& name : asset.interfaces) {
+            const InterfaceInfo* info = findInterface(context, name);
+            const std::string badge =
+                info == nullptr ? label(context, "badge:interfaceMissing") : label(context, "badge:interface");
+            Ordered item = entry("interface:" + name, "plug", name, badge, "");
+            item["kind"] = "interface";
+            item["file"] = info == nullptr ? std::string() : info->file;
+            if (info != nullptr && !info->functions.empty()) {
+                item["place"] = "call.interface:" + name + ":" + info->functions.front().name;
+            }
+            for (const Graph& graph : asset.graphs) {
+                if (graph.kind != GraphKind::Function || graph.interfaceName != name || graph.name.empty()) {
+                    continue;
+                }
+                item["members"].push_back({{"key", graph.id},
+                                           {"title", graph.name},
+                                           {"kind", "function"},
+                                           {"badge", ""},
+                                           {"place", ""},
+                                           {"placeSet", ""}});
+            }
+            interfaces.push_back(std::move(item));
+        }
+        sections.push_back(
+            section("interfaces", label(context, "section:interfaces"), "addInterface", "", std::move(interfaces)));
+    }
     sections.push_back(
         section("functions", label(context, "section:functions"), "addType", "function", std::move(functions)));
 
@@ -1115,6 +1143,9 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
     const Asset& asset = *m_asset;
     const Context& context = *m_context;
     for (const CatalogEntry& item : gs::bp::catalog(asset, *found, context, node, pin, query)) {
+        if (asset.kind == AssetKind::Interface && item.node.type != "function.return") {
+            continue;
+        }
         std::string group = item.groupTitle;
         if (group.empty()) {
             const std::string known = knownLabel(context, "group:" + item.group);

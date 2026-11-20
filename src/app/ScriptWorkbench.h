@@ -288,6 +288,7 @@ public:
     Q_INVOKABLE int openControl(const QString& id);
     Q_INVOKABLE int openLibrary();
     Q_INVOKABLE int newBlueprint(const QString& kind);
+    Q_INVOKABLE int newInterface(const QString& name);
     Q_INVOKABLE int newCode(const QString& kind);
     Q_INVOKABLE int openControlBlueprint(const QString& id);
     Q_INVOKABLE bool hasOldLayout(const QString& path) const;

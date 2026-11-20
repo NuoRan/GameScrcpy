@@ -21,8 +21,8 @@ namespace {
 constexpr std::string_view kGroups[] = {"events", "components", "touch",    "vision",     "flow",
                                         "wait",   "vars",       "types",    "device",     "ui",
                                         "mapping", "math",      "text",     "list",       "dict",
-                                        "set",    "log",        "functions", "macros",    "extensions",
-                                        "other"};
+                                        "set",    "log",        "functions", "macros",    "interfaces",
+                                        "extensions", "other"};
 
 std::size_t groupIndex(std::string_view group)
 {
@@ -229,6 +229,7 @@ public:
         variables();
         functions();
         macros();
+        interfaces();
         types();
         dispatchers();
         externals();
@@ -291,6 +292,7 @@ private:
     void variables();
     void functions();
     void macros();
+    void interfaces();
     void types();
     void dispatchers();
     void externals();
@@ -533,6 +535,24 @@ void Builder::macros()
         add("call.macro:" + macro.file + ":" + macro.graph.id, "macros",
             made("call.macro", {{"macro", macro.graph.id}, {"file", macro.file}}), name,
             "call macro " + name + " " + macro.file);
+    }
+}
+
+void Builder::interfaces()
+{
+    for (const InterfaceInfo& info : c.interfaces) {
+        for (const InterfaceFunction& function : info.functions) {
+            Node node = made("call.interface", {{"interface", info.name}, {"function", function.name}});
+            if (!c.ownControl.empty()) {
+                node.values = nlohmann::json::object();
+                node.values["target"] = c.ownControl;
+            }
+            add("call.interface:" + info.name + ":" + function.name, "interfaces", std::move(node), function.name,
+                "interface " + info.name + " " + function.name);
+        }
+        add("interface.implements:" + info.name, "interfaces",
+            made("interface.implements", {{"interface", info.name}}),
+            fill(text(c, "node:implements", "Implements %1"), info.name), "implements interface " + info.name);
     }
 }
 
