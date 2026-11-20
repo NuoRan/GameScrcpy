@@ -359,3 +359,55 @@ TEST_CASE("R10: block outputs live on one store per blueprint and one per compon
     CHECK(made.javascript.find("const __bpInst") == std::string::npos);
     CHECK(made.javascript.find(", this.__bpInst);") != std::string::npos);
 }
+
+TEST_CASE("R10: a component's timeline and key paths and a task start keep the instance store")
+{
+    nlohmann::json tracks = nlohmann::json::array();
+    tracks.push_back(nlohmann::json{{"id", "k1"}, {"name", "value"}, {"kind", "float"},
+                                    {"keys", nlohmann::json::array(
+                                        {nlohmann::json{{"t", 0.0}, {"v", 0.0}, {"interp", "linear"}},
+                                         nlohmann::json{{"t", 1.0}, {"v", 1.0}, {"interp", "linear"}}})}});
+    nlohmann::json timeline = node("n2", "flow.timeline",
+                                   {{"name", "T"}, {"length", 1.0}, {"loop", false}, {"autoPlay", false},
+                                    {"tracks", tracks}});
+    nlohmann::json component = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.ready"),
+                               timeline,
+                               node("n3", "call.api", {{"member", "log.info"}}, {{"values", {"tick"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "play"), wire("n2", "update", "n3", "exec")}))}),
+        "component");
+    component["component"] = {{"name", "Inst"}, {"description", ""}, {"icon", "hold"}, {"category", ""},
+                              {"base", "builtin:none"}};
+    const gs::bp::CompileResult withTimeline = compileOf(component, "component.gsbp");
+    INFO((withTimeline.diagnostics.empty() ? std::string() : withTimeline.diagnostics.front().text));
+    REQUIRE(withTimeline.ok);
+    CHECK(withTimeline.javascript.find("__tl0 = __bp.timeline(") != std::string::npos);
+    CHECK(withTimeline.javascript.find("const __tf = __bp.frame(") != std::string::npos);
+    CHECK(withTimeline.javascript.find(", this.__bpInst);") != std::string::npos);
+
+    nlohmann::json keys = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.key", {{"key", "F"}, {"trigger", "onPress"}}),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"pressed"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}),
+        "component");
+    keys["component"] = {{"name", "Keys"}, {"description", ""}, {"icon", "keyboard"}, {"category", ""},
+                         {"base", "builtin:none"}};
+    const gs::bp::CompileResult withKeys = compileOf(keys, "component.gsbp");
+    INFO((withKeys.diagnostics.empty() ? std::string() : withKeys.diagnostics.front().text));
+    REQUIRE(withKeys.ok);
+    CHECK(withKeys.javascript.find("globalThis.keys[\"F\"].onPress(") != std::string::npos);
+    CHECK(withKeys.javascript.find(", this.__bpInst);") != std::string::npos);
+
+    const gs::bp::CompileResult task = compileOf(fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.task"),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"go"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}),
+        "task");
+    INFO((task.diagnostics.empty() ? std::string() : task.diagnostics.front().text));
+    REQUIRE(task.ok);
+    CHECK(task.javascript.find("const __f0 = __bp.frame(") != std::string::npos);
+    CHECK(task.javascript.find(", __bpInst);") != std::string::npos);
+}

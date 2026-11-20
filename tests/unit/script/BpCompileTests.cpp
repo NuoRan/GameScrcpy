@@ -119,6 +119,8 @@ public:
 
     void write(std::string_view name, std::string_view text) const { m_folder.write(name, text); }
 
+    void frame() { m_engine.frame(); }
+
     void runTimers()
     {
         for (int guard = 0; guard < 10000; ++guard) {
@@ -147,7 +149,8 @@ public:
     [[nodiscard]] bool failed() const
     {
         for (const Report& report : m_reports) {
-            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
+                || report.kind == ReportKind::UnhandledRejection) {
                 MESSAGE(report.message);
                 return true;
             }
@@ -1164,9 +1167,18 @@ TEST_CASE("R10: two controls of one component blueprint keep separate block outp
     component["component"] = {{"name", "Inst"}, {"description", ""}, {"icon", "hold"}, {"category", ""},
                               {"base", "builtin:none"}};
     component["variables"] = variables;
+    gs::script::ScriptFiles modules;
+    modules["@component/mine/inst/component.gsbp"] = compiled(component, "component.gsbp");
+    modules["logic.gsbp"] = "export {};\n";
     Harness harness;
-    harness.write("comp.js", compiled(component, "component.gsbp"));
-    harness.load("import Comp from \"./comp.js\";\nnew Comp({ tag: \"A\" });\nnew Comp({ tag: \"B\" });\n");
+    harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/inst\",\"props\":{\"tag\":\"A\"}}"},
+                         {.id = "b", .name = "B", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/inst\",\"props\":{\"tag\":\"B\"}}"}});
+    harness.loadModules(modules, "logic.gsbp", {},
+                        {gs::script::ComponentModule{.ref = "mine/inst", .folder = {}, .entry = "component.gsbp",
+                                                     .placed = true, .children = {}}});
+    harness.frame();
     harness.runTimers();
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.toasts()) == "A|B");
@@ -1236,4 +1248,39 @@ TEST_CASE("R10: a Retriggerable Delay starts its countdown again on a second arr
     harness.runTimers();
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.logs()) == "before|before|60|after");
+}
+
+TEST_CASE("R10: an interface implementation keeps its frame and its delay on the blueprint instance")
+{
+    nlohmann::json file = damageFile();
+    nlohmann::json& graph = file["graphs"][0];
+    graph["nodes"].push_back(bpn("n4", "flow.delay", nlohmann::json::object(), {{"duration", 20}}));
+    graph["wires"] = nlohmann::json::array({bpw("n1", "p1", "n4", "exec"), bpw("n4", "then", "n2", "exec"),
+                                           bpw("n1", "p1", "n2", "amount"), bpw("n2", "result", "n3", "p2")});
+    const std::string module = compiledModule(file, *interfaceContext("controls/holdF.gsbp"),
+                                              "controls/holdF.gsbp");
+    CHECK(module.find("__bp.registerInterface(globalThis.controls[\"holdF\"], \"Damageable\", {")
+          != std::string::npos);
+    CHECK(module.find("const __f = __bp.frame(") != std::string::npos);
+    CHECK(module.find(", __bpInst);") != std::string::npos);
+    CHECK(module.find("__bp.delay(__f, \"n4\", 20, false)") != std::string::npos);
+}
+
+TEST_CASE("R10: the runtime store keeps two blueprint instances apart and gives the default when nothing ran")
+{
+    Harness harness;
+    harness.load(R"js(
+const first = __bp.inst();
+const second = __bp.inst();
+const frameA = __bp.frame("", first);
+const frameB = __bp.frame("", second);
+frameA.out.n1 = { result: "A" };
+frameB.out.n1 = { result: "B" };
+const fresh = __bp.frame("", __bp.inst());
+log.info(__bp.out(frameA, "n1", "result", "?") + "," + __bp.out(frameB, "n1", "result", "?")
+    + "," + __bp.out(fresh, "n1", "result", "?"));
+)js");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "A,B,?");
 }

@@ -384,17 +384,18 @@ void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
     const std::string trigger = lower(textData(node, "trigger", "press"));
     std::string method = "onPress";
     std::string lead;
-    if (trigger == "press" || trigger == "down") {
+    if (trigger == "press" || trigger == "down" || trigger == "onpress") {
         method = "onPress";
-    } else if (trigger == "release" || trigger == "up") {
+    } else if (trigger == "release" || trigger == "up" || trigger == "onrelease") {
         method = "onRelease";
     } else if (trigger == "held" || trigger == "whileheld" || trigger == "hold") {
         method = "whileHeld";
-    } else if (trigger == "tap") {
+    } else if (trigger == "tap" || trigger == "ontap") {
         method = "onTap";
-    } else if (trigger == "double" || trigger == "doubletap" || trigger == "doubleclick") {
+    } else if (trigger == "double" || trigger == "doubletap" || trigger == "doubleclick"
+               || trigger == "ondoubletap") {
         method = "onDoubleTap";
-    } else if (trigger == "long" || trigger == "longpress") {
+    } else if (trigger == "long" || trigger == "longpress" || trigger == "onlongpress") {
         method = "onLongPress";
         double held = numberData(node, "holdMs", 0);
         if (held <= 0) {
