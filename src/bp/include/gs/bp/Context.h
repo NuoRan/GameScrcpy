@@ -81,6 +81,7 @@ struct Context {
     std::vector<std::string> points;
     std::vector<ExtensionInfo> extensions;
     std::vector<External> external;
+    std::vector<std::string> files;
     std::string fileName;
     std::string ownControl;
     bool readOnly = false;
