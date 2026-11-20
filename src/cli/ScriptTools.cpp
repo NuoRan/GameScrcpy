@@ -690,7 +690,7 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
     const bool profileFolder = isProfileFolder(folder);
     if (!entryOf(folder)) {
         problems.push_back({profileFolder ? "logic.ts" : "src/main.ts", 0, 0, "error", "GS-CHECK-006",
-                            profileFolder ? "the profile folder has no logic.ts or logic.js"
+                            profileFolder ? "the profile folder has no logic.ts, logic.js or logic.gsbp"
                                           : "the project has no src/main.ts or src/main.js",
                             "check"});
     }

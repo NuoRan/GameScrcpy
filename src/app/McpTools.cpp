@@ -653,8 +653,11 @@ QString profileFormat()
         "# Profile format\n\n"
         "A profile is one JSON file or a folder. A folder holds:\n\n"
         "- `profile.json`: the controls and the shared states, below.\n"
-        "- `logic.ts` (or `logic.js`): the profile's logic. It runs on every phone that uses the profile and may "
-        "import other `.ts` files of the folder.\n"
+        "- `logic.ts` (or `logic.js`): the profile's logic in code. It runs on every phone that uses the profile and "
+        "may import other `.ts` files of the folder.\n"
+        "- `logic.gsbp`, `library.gsbp` and `controls/<id>.gsbp`: the profile's blueprints, its blueprint library and "
+        "the blueprints of single controls; read and change them with read_blueprint and edit_blueprint. A profile "
+        "may have code and blueprints; both run.\n"
         "- `res/resources.json` and its pictures: the templates, regions, points, paths and colors made in the vision "
         "workbench; logic uses them by name in `vision.find`, `vision.findAll`, `vision.findColor` and `res`.\n"
         "- `sessions/*.json` and `tests/*.test.json`: recorded sessions and the output they should give, for "
@@ -2504,9 +2507,9 @@ void McpTools::runReplay(const McpCall& call, Reply reply)
         if (!entry && plan.components.empty()) {
             reply(failure(QStringLiteral("GS-CHECK-006"),
                           logic.empty() ? QStringLiteral("%1 is a profile without logic; give code to try some").arg(profile)
-                          : !task.isEmpty() ? QStringLiteral("the task folder has no task.ts")
+                          : !task.isEmpty() ? QStringLiteral("the task folder has no task.ts or task.gsbp")
                           : fs::is_regular_file(logic / "profile.json", error)
-                              ? QStringLiteral("the profile folder has no logic.ts or logic.js")
+                              ? QStringLiteral("the profile folder has no logic.ts, logic.js or logic.gsbp")
                               : QStringLiteral("the project has no src/main.ts or src/main.js")));
             return;
         }

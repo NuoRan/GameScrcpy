@@ -319,7 +319,7 @@ QString localizedCheckMessage(const QString& code, const QString& message)
         {"GS-CHECK-002", QT_TRANSLATE_NOOP("ScriptCheck", "the project has no tsconfig.json; run gs new in an empty folder to get one")},
         {"GS-CHECK-003", QT_TRANSLATE_NOOP("ScriptCheck", "cannot write the temporary type-check files")},
         {"GS-CHECK-004", QT_TRANSLATE_NOOP("ScriptCheck", "the file cannot be read")},
-        {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the profile folder has no logic.ts or logic.js")},
+        {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the profile folder has no logic.ts, logic.js or logic.gsbp")},
         {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the project has no src/main.ts or src/main.js")},
         {"GS-CHECK-101", QT_TRANSLATE_NOOP("ScriptCheck", "this loop never awaits, so it blocks the script until the watchdog stops it; await sleep() or nextFrame() inside it")},
         {"GS-CHECK-102", QT_TRANSLATE_NOOP("ScriptCheck", "a fixed sleep before looking for a picture waits too long or not long enough; wait for the picture with the action's .until(), such as await touch.tap(x, y).until(() => vision.find(\"res/next.png\"))")},

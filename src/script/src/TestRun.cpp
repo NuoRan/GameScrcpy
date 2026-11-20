@@ -63,7 +63,7 @@ bool failing(ReportKind kind) noexcept
 std::string missingEntry(const fs::path& folder)
 {
     std::error_code error;
-    return fs::is_regular_file(folder / pathOf(kProfileFile), error) ? "the profile folder has no logic.ts or logic.js"
+    return fs::is_regular_file(folder / pathOf(kProfileFile), error) ? "the profile folder has no logic.ts, logic.js or logic.gsbp"
                                                                      : "the project has no src/main.ts or src/main.js";
 }
 

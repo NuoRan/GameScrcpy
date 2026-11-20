@@ -97,7 +97,7 @@ TEST_CASE("SCR-017: replaySession plays a session through a folder's logic with 
     const ReplayRun noEntry = gs::script::replaySession(
         ReplayRequest{.folder = folder.path(), .session = folder.path() / "sessions" / "basic.json"}, demoKit());
     CHECK_FALSE(noEntry.ok);
-    CHECK(noEntry.problem == "the profile folder has no logic.ts or logic.js");
+    CHECK(noEntry.problem == "the profile folder has no logic.ts, logic.js or logic.gsbp");
 
     const ReplayKit broken{.profile = [](const std::filesystem::path&) -> gs::Expected<ReplayProfile, std::string> {
         return gs::makeUnexpected(std::string("$.controls: must be a list"));
