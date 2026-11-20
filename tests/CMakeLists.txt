@@ -1183,6 +1183,26 @@ target_compile_definitions(gs_blueprint_tests PRIVATE
     GS_SDK_DIR="${PROJECT_SOURCE_DIR}/sdk"
 )
 
+gs_add_unit_test(gs_bp_tests
+    SOURCES
+        unit/bp/AssetTests.cpp
+        unit/bp/CompileTests.cpp
+        unit/bp/EditTests.cpp
+        unit/bp/Fixture.h
+        unit/bp/NodeTests.cpp
+        unit/bp/RuleTests.cpp
+        unit/bp/TypeTests.cpp
+        unit/bp/ViewTests.cpp
+    LIBRARIES
+        gs::bp
+        gs::nlohmann_json
+        gs::quickjs
+)
+target_compile_definitions(gs_bp_tests PRIVATE
+    GS_BP_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/bp"
+    GS_SDK_DIR="${PROJECT_SOURCE_DIR}/sdk"
+)
+
 if(GS_BUILD_APP)
     add_executable(gs_blueprint_ui_tests
         ui/blueprint/BlueprintTests.cpp

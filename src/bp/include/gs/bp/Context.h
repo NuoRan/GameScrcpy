@@ -1,0 +1,96 @@
+#pragma once
+
+#include "gs/bp/Asset.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gs::bp {
+
+class Api;
+
+class Labels
+{
+public:
+    Labels() = default;
+    Labels(const Labels&) = default;
+    Labels& operator=(const Labels&) = default;
+    virtual ~Labels() = default;
+
+    [[nodiscard]] virtual std::string text(std::string_view key) const = 0;
+    [[nodiscard]] virtual std::string english(std::string_view key) const = 0;
+    [[nodiscard]] virtual std::string keyName(std::string_view key) const = 0;
+};
+
+struct ControlInfo {
+    std::string id;
+    std::string name;
+    std::string type;
+    std::string key;
+};
+
+struct ProfileVariable {
+    std::string id;
+    std::string name;
+    std::string kind;
+};
+
+struct ImageInfo {
+    std::string name;
+    std::string preview;
+};
+
+struct ExtensionInfo {
+    std::string owner;
+    std::string name;
+};
+
+struct Signature {
+    std::vector<Param> inputs;
+    std::vector<Param> outputs;
+    bool latent = false;
+    bool pure = false;
+    std::string description;
+    std::string category;
+};
+
+enum class ExternalKind : std::uint8_t { Function, Event };
+
+struct External {
+    std::string file;
+    std::string name;
+    ExternalKind kind = ExternalKind::Function;
+    Signature signature;
+};
+
+inline constexpr std::string_view kCodeLibrary = "library.ts";
+inline constexpr std::string_view kBlueprintLibrary = "library.gsbp";
+
+struct Context {
+    std::shared_ptr<const Api> api;
+    const Labels* labels = nullptr;
+    std::vector<ControlInfo> controls;
+    std::vector<ControlInfo> gone;
+    std::vector<ProfileVariable> vars;
+    std::vector<ImageInfo> images;
+    std::vector<std::string> regions;
+    std::vector<std::string> points;
+    std::vector<ExtensionInfo> extensions;
+    std::vector<External> external;
+    std::vector<std::string> files;
+    std::string fileName;
+    std::string ownControl;
+    bool readOnly = false;
+};
+
+[[nodiscard]] std::string ownControlOf(std::string_view module);
+[[nodiscard]] std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::string_view module,
+                                                   std::shared_ptr<const Api> api, const Labels* labels);
+[[nodiscard]] std::vector<External> externalsOf(const Asset& asset, std::string_view file);
+[[nodiscard]] std::vector<External> codeLibraryFunctions(std::string_view typescript);
+
+}

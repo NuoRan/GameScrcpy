@@ -1,0 +1,88 @@
+#pragma once
+
+#include "gs/bp/Asset.h"
+#include "gs/bp/Context.h"
+
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gs::bp {
+
+enum class Tone : std::uint8_t { Event, Action, Wait, Vision, Flow, Custom, Pure, Code, Function };
+
+struct Choice {
+    std::string value;
+    std::string text;
+};
+
+struct PinSpec {
+    std::string id;
+    std::string label;
+    bool exec = false;
+    std::string type;
+    bool optional = false;
+    bool advanced = false;
+    nlohmann::json defaultValue;
+    std::string editor;
+    std::vector<Choice> choices;
+    std::optional<double> min;
+    std::optional<double> max;
+    std::optional<double> step;
+    std::string unit;
+    std::string group;
+};
+
+struct NodeSpec {
+    bool known = true;
+    std::string title;
+    std::string subtitle;
+    std::string badge;
+    Tone tone = Tone::Action;
+    std::string icon;
+    bool pure = false;
+    bool latent = false;
+    bool event = false;
+    bool fixed = false;
+    bool removable = true;
+    std::string apiMember;
+    std::vector<PinSpec> inputs;
+    std::vector<PinSpec> outputs;
+    std::string problem;
+};
+
+[[nodiscard]] NodeSpec specOf(const Asset& asset, const Graph& graph, const Node& node, const Context& context);
+[[nodiscard]] const PinSpec* inputPin(const NodeSpec& spec, std::string_view pin) noexcept;
+[[nodiscard]] const PinSpec* outputPin(const NodeSpec& spec, std::string_view pin) noexcept;
+[[nodiscard]] bool isLatentFunction(const Asset& asset, const Graph& function, const Context& context);
+[[nodiscard]] std::string resolvedType(const Asset& asset, const Graph& graph, const Node& node, std::string_view pin,
+                                       const Context& context);
+
+struct CatalogEntry {
+    std::string id;
+    std::string title;
+    std::string group;
+    std::string groupTitle;
+    std::string icon;
+    Tone tone = Tone::Action;
+    std::string api;
+    std::string controlTitle;
+    bool latent = false;
+    Node node;
+    std::string pin;
+};
+
+[[nodiscard]] std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const Context& context,
+                                                std::string_view fromNode, std::string_view fromPin,
+                                                std::string_view query);
+[[nodiscard]] std::optional<CatalogEntry> catalogEntry(const Asset& asset, const Graph& graph, const Context& context,
+                                                       std::string_view id);
+
+[[nodiscard]] std::string toneName(Tone tone);
+[[nodiscard]] std::string typeTitle(const Asset& asset, const Context& context, std::string_view type);
+
+}
