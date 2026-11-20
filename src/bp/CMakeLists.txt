@@ -14,6 +14,7 @@ add_library(gs_bp STATIC
     src/Compile.cpp
     src/Context.cpp
     src/Edit.cpp
+    src/Members.cpp
     src/Nodes.cpp
     src/Rules.cpp
     src/Types.cpp

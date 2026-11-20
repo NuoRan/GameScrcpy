@@ -1,0 +1,3163 @@
+#include "gs/bp/Blueprint.h"
+
+#include "gs/bp/Nodes.h"
+#include "gs/bp/Types.h"
+
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdlib>
+#include <set>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace gs::bp {
+
+namespace {
+
+using Json = nlohmann::ordered_json;
+
+std::string say(const Context& context, std::string_view key)
+{
+    return context.labels != nullptr ? context.labels->text(key) : std::string();
+}
+
+std::string fill(std::string text, const std::vector<std::string>& values)
+{
+    for (std::size_t index = 0; index < values.size(); ++index) {
+        const std::string token = "%" + std::to_string(index + 1);
+        std::string result;
+        std::size_t at = 0;
+        while (true) {
+            const std::size_t found = text.find(token, at);
+            if (found == std::string::npos) {
+                break;
+            }
+            result.append(text, at, found - at);
+            result += values[index];
+            at = found + token.size();
+        }
+        result.append(text, at, std::string::npos);
+        text = std::move(result);
+    }
+    return text;
+}
+
+Json field(std::string name, std::string label, std::string kind, Json value)
+{
+    Json made = Json::object();
+    made["name"] = std::move(name);
+    made["label"] = std::move(label);
+    made["kind"] = std::move(kind);
+    made["value"] = std::move(value);
+    made["caption"] = "";
+    made["info"] = "";
+    made["unit"] = "";
+    made["choices"] = Json::array();
+    made["items"] = Json::array();
+    made["entries"] = Json::array();
+    return made;
+}
+
+Json choiceOf(std::string value, std::string text)
+{
+    Json made = Json::object();
+    made["value"] = std::move(value);
+    made["text"] = std::move(text);
+    return made;
+}
+
+Json itemOf(std::string icon, std::string text, std::string badge, std::string tone)
+{
+    Json made = Json::object();
+    made["icon"] = std::move(icon);
+    made["text"] = std::move(text);
+    made["badge"] = std::move(badge);
+    made["tone"] = std::move(tone);
+    return made;
+}
+
+Json emptyDetails()
+{
+    Json made = Json::object();
+    made["icon"] = "";
+    made["tone"] = "";
+    made["title"] = "";
+    made["subtitle"] = "";
+    made["groups"] = Json::array();
+    made["code"] = "";
+    made["codeLine"] = 0;
+    return made;
+}
+
+Json detailsOf(std::string icon, std::string tone, std::string title, std::string subtitle, Json groups)
+{
+    Json made = emptyDetails();
+    made["icon"] = std::move(icon);
+    made["tone"] = std::move(tone);
+    made["title"] = std::move(title);
+    made["subtitle"] = std::move(subtitle);
+    made["groups"] = std::move(groups);
+    return made;
+}
+
+std::string textMember(const nlohmann::json& object, std::string_view key, std::string fallback = {})
+{
+    if (!object.is_object()) {
+        return fallback;
+    }
+    const auto found = object.find(std::string(key));
+    if (found == object.end() || !found->is_string()) {
+        return fallback;
+    }
+    return found->get<std::string>();
+}
+
+double numberMember(const nlohmann::json& object, std::string_view key, double fallback)
+{
+    if (!object.is_object()) {
+        return fallback;
+    }
+    const auto found = object.find(std::string(key));
+    if (found == object.end() || !found->is_number()) {
+        return fallback;
+    }
+    return found->get<double>();
+}
+
+bool boolMember(const nlohmann::json& object, std::string_view key, bool fallback)
+{
+    if (!object.is_object()) {
+        return fallback;
+    }
+    const auto found = object.find(std::string(key));
+    if (found == object.end() || !found->is_boolean()) {
+        return fallback;
+    }
+    return found->get<bool>();
+}
+
+std::string legacyKindName(const Type& type)
+{
+    switch (type.base) {
+    case Base::Bool:
+        return "toggle";
+    case Base::Int:
+        return "integer";
+    case Base::Float:
+        return "decimal";
+    case Base::Text:
+        return "text";
+    case Base::Point:
+        return "point";
+    case Base::Region:
+        return "region";
+    case Base::Image:
+        return "image";
+    case Base::Color:
+        return "color";
+    case Base::Key:
+        return "key";
+    case Base::Duration:
+        return "duration";
+    case Base::Component:
+        return "component";
+    case Base::Any:
+        return "any";
+    case Base::Struct:
+        return "struct";
+    case Base::Enum:
+        return "enum";
+    case Base::Object:
+        return "class";
+    }
+    return "any";
+}
+
+std::string containerName(const Type& type)
+{
+    switch (type.container) {
+    case Container::None:
+        return {};
+    case Container::List:
+        return "list";
+    case Container::Set:
+        return "set";
+    case Container::Dict:
+        return "dict";
+    }
+    return {};
+}
+
+std::string editorKindOf(const PinSpec& pin)
+{
+    if (pin.exec) {
+        return "readonly";
+    }
+    if (pin.editor == "number" || pin.editor == "duration" || pin.editor == "text" || pin.editor == "toggle"
+        || pin.editor == "choice" || pin.editor == "key") {
+        return pin.editor;
+    }
+    if (pin.editor == "component") {
+        return "choice";
+    }
+    if (!pin.editor.empty()) {
+        return pin.editor;
+    }
+    const std::optional<Type> type = parseType(pin.type);
+    if (!type.has_value() || type->container != Container::None) {
+        return "readonly";
+    }
+    switch (type->base) {
+    case Base::Bool:
+        return "toggle";
+    case Base::Int:
+    case Base::Float:
+        return "number";
+    case Base::Duration:
+        return "number";
+    case Base::Text:
+        return "text";
+    case Base::Key:
+        return "key";
+    case Base::Component:
+    case Base::Enum:
+        return "choice";
+    default:
+        return "readonly";
+    }
+}
+
+double holdMsOf(const Node& node)
+{
+    if (node.data.is_object()) {
+        const auto direct = node.data.find("holdMs");
+        if (direct != node.data.end() && direct->is_number()) {
+            return direct->get<double>();
+        }
+        const auto options = node.data.find("triggerOptions");
+        if (options != node.data.end() && options->is_object()) {
+            const auto value = options->find("holdMs");
+            if (value != options->end() && value->is_number()) {
+                return value->get<double>();
+            }
+        }
+    }
+    if (node.values.is_object()) {
+        const auto value = node.values.find("holdMs");
+        if (value != node.values.end() && value->is_number()) {
+            return value->get<double>();
+        }
+    }
+    return 500;
+}
+
+bool pressesFirst(const Graph& graph, const Node& node)
+{
+    for (const Wire& wire : graph.wires) {
+        if (wire.from.node != node.id || wire.from.pin != "then") {
+            continue;
+        }
+        const Node* next = findNode(graph, wire.to.node);
+        if (next != nullptr && next->type == "default.action") {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string casesText(const nlohmann::json& data)
+{
+    std::string text;
+    if (!data.is_object()) {
+        return text;
+    }
+    const auto found = data.find("cases");
+    if (found == data.end() || !found->is_array()) {
+        return text;
+    }
+    for (const nlohmann::json& entry : *found) {
+        if (!text.empty()) {
+            text += ", ";
+        }
+        if (entry.is_string()) {
+            text += entry.get<std::string>();
+        } else if (entry.is_number_integer()) {
+            text += std::to_string(entry.get<long long>());
+        } else if (entry.is_number()) {
+            text += std::to_string(entry.get<double>());
+        }
+    }
+    return text;
+}
+
+std::string variableRef(const nlohmann::json& data)
+{
+    const std::string local = textMember(data, "variable");
+    if (!local.empty()) {
+        return local;
+    }
+    const std::string profile = textMember(data, "profileVar");
+    if (!profile.empty()) {
+        return "vars." + profile;
+    }
+    const std::string global = textMember(data, "globalVar");
+    if (!global.empty()) {
+        return "globals." + global;
+    }
+    return {};
+}
+
+std::string overloadText(const nlohmann::json& data)
+{
+    if (!data.is_object()) {
+        return "0";
+    }
+    const auto found = data.find("overload");
+    if (found == data.end()) {
+        return "0";
+    }
+    if (found->is_number_integer()) {
+        return std::to_string(found->get<long long>());
+    }
+    if (found->is_number_unsigned()) {
+        return std::to_string(found->get<unsigned long long>());
+    }
+    if (found->is_string()) {
+        return found->get<std::string>();
+    }
+    return "0";
+}
+
+const ApiMember* apiMemberOf(const Context& context, std::string_view path)
+{
+    if (context.api == nullptr || path.empty()) {
+        return nullptr;
+    }
+    const std::size_t dot = path.find('.');
+    if (dot == std::string_view::npos) {
+        return context.api->find(path);
+    }
+    return context.api->function(path.substr(0, dot), path.substr(dot + 1));
+}
+
+Json eventChoicesOf(const Context& context, const ControlInfo* control, const std::string& current)
+{
+    Json choices = Json::array();
+    if (context.api != nullptr && control != nullptr) {
+        for (const ApiMember* member : context.api->members(control->type)) {
+            if (member == nullptr || !isEventMember(*context.api, *member)) {
+                continue;
+            }
+            const std::string text = member->label.empty() ? member->name : member->label;
+            choices.push_back(choiceOf(member->name, text));
+        }
+    }
+    bool found = false;
+    for (const Json& choice : choices) {
+        if (choice.value("value", std::string()) == current) {
+            found = true;
+        }
+    }
+    if (!found && !current.empty()) {
+        choices.push_back(choiceOf(current, current));
+    }
+    return choices;
+}
+
+Json paramListField(std::string name, std::string label, const nlohmann::json& params, const Asset& asset,
+                    const Context& context)
+{
+    Json value = params.is_array() ? params : Json::array();
+    Json made = field(std::move(name), std::move(label), "list", value);
+    for (const nlohmann::json& entry : value) {
+        const std::string paramName = textMember(entry, "name");
+        const std::string type = textMember(entry, "type", "any");
+        made["items"].push_back(itemOf("", paramName, typeTitle(asset, context, type), ""));
+    }
+    return made;
+}
+
+Json localsField(const Graph& graph, const Asset& asset, const Context& context)
+{
+    Json value = Json::array();
+    for (const Variable& variable : graph.locals) {
+        Json entry = Json::object();
+        entry["id"] = variable.id;
+        entry["name"] = variable.name;
+        entry["type"] = variable.type;
+        entry["default"] = variable.defaultValue;
+        value.push_back(std::move(entry));
+    }
+    Json made = field("locals", say(context, "detail:locals"), "list", value);
+    for (const Variable& variable : graph.locals) {
+        made["items"].push_back(itemOf("sliders-horizontal", variable.name,
+                                       typeTitle(asset, context, variable.type), ""));
+    }
+    return made;
+}
+
+Json againField(const Context& context, const Node& node)
+{
+    Json again = field("again", say(context, "detail:again"), "choice", textMember(node.data, "again", "ignore"));
+    for (const std::string_view mode : {"ignore", "restart", "stop", "queue", "parallel"}) {
+        again["choices"].push_back(choiceOf(std::string(mode), say(context, "again:" + std::string(mode))));
+    }
+    again["caption"] = say(context, "detail:againCaption");
+    return again;
+}
+
+Json countField(const Context& context, const Node& node)
+{
+    Json count = field("count", say(context, "param:count"), "number", numberMember(node.data, "count", 2));
+    count["min"] = 2;
+    count["max"] = 16;
+    count["step"] = 1;
+    return count;
+}
+
+Json valueFieldOf(const Node& node, const PinSpec& pin)
+{
+    Json value = pin.defaultValue;
+    bool given = false;
+    if (node.values.is_object()) {
+        const auto found = node.values.find(pin.id);
+        if (found != node.values.end()) {
+            value = *found;
+            given = true;
+        }
+    }
+    const std::string kind = editorKindOf(pin);
+    Json made = field(pin.id, pin.label.empty() ? pin.id : pin.label, kind, value);
+    if (kind == "toggle" && !value.is_boolean()) {
+        made["value"] = boolMember(node.values, pin.id, false);
+    }
+    if (!given) {
+        made["isDefault"] = true;
+    }
+    if (pin.min.has_value()) {
+        made["min"] = *pin.min;
+    }
+    if (pin.max.has_value()) {
+        made["max"] = *pin.max;
+    }
+    if (pin.step.has_value()) {
+        made["step"] = *pin.step;
+    }
+    if (!pin.unit.empty()) {
+        made["unit"] = pin.unit;
+    }
+    for (const Choice& choice : pin.choices) {
+        made["choices"].push_back(choiceOf(choice.value, choice.text));
+    }
+    return made;
+}
+
+Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const Context& context)
+{
+    Json fields = Json::array();
+    std::set<std::string, std::less<>> named;
+    const std::string& type = node.type;
+    if (type == "event.key") {
+        named.insert("key");
+        fields.push_back(field("key", say(context, "detail:key"), "key", textMember(node.data, "key")));
+        named.insert("trigger");
+        Json when = field("trigger", say(context, "detail:when"), "choice", textMember(node.data, "trigger", "onTap"));
+        for (const std::string_view method : {"onPress", "onRelease", "whileHeld", "onTap", "onLongPress",
+                                              "onDoubleTap"}) {
+            when["choices"].push_back(choiceOf(std::string(method), say(context, "when:" + std::string(method))));
+        }
+        fields.push_back(std::move(when));
+        if (textMember(node.data, "trigger", "onTap") == "onLongPress") {
+            named.insert("holdMs");
+            Json hold = field("holdMs", say(context, "detail:holdFor"), "duration", holdMsOf(node));
+            hold["unit"] = say(context, "unit:s");
+            hold["min"] = 100;
+            hold["max"] = 10000;
+            hold["step"] = 100;
+            fields.push_back(std::move(hold));
+        }
+        named.insert("again");
+        fields.push_back(againField(context, node));
+    } else if (type == "event.control") {
+        named.insert("control");
+        const std::string current = textMember(node.data, "control");
+        Json control = field("control", say(context, "detail:control"), "choice", current);
+        if (!context.ownControl.empty()) {
+            control["choices"].push_back(choiceOf("", say(context, "detail:ownControl")));
+        }
+        for (const ControlInfo& info : context.controls) {
+            control["choices"].push_back(choiceOf(info.id, info.name));
+        }
+        fields.push_back(std::move(control));
+        const ControlInfo* info = nullptr;
+        for (const ControlInfo& candidate : context.controls) {
+            if (candidate.id == (current.empty() ? context.ownControl : current)) {
+                info = &candidate;
+            }
+        }
+        named.insert("event");
+        Json event = field("event", say(context, "detail:event"), "choice", textMember(node.data, "event"));
+        event["choices"] = eventChoicesOf(context, info, textMember(node.data, "event"));
+        fields.push_back(std::move(event));
+        named.insert("consume");
+        Json consume = field("consume", say(context, "detail:consume"), "choice",
+                             pressesFirst(graph, node) ? "both" : "logic");
+        consume["choices"].push_back(choiceOf("logic", say(context, "consume:logic")));
+        consume["choices"].push_back(choiceOf("both", say(context, "consume:both")));
+        consume["caption"] = say(context, "detail:consumeCaption");
+        fields.push_back(std::move(consume));
+        named.insert("again");
+        fields.push_back(againField(context, node));
+    } else if (type == "event.api") {
+        named.insert("again");
+        fields.push_back(againField(context, node));
+    } else if (type == "event.custom") {
+        named.insert("name");
+        fields.push_back(field("name", say(context, "detail:name"), "text", textMember(node.data, "name")));
+        named.insert("params");
+        Json paramsValue = Json::array();
+        if (node.data.is_object()) {
+            const auto found = node.data.find("params");
+            if (found != node.data.end()) {
+                paramsValue = *found;
+            }
+        }
+        fields.push_back(paramListField("params", say(context, "field:params"), paramsValue, asset, context));
+        named.insert("public");
+        fields.push_back(field("public", say(context, "detail:public"), "toggle",
+                               boolMember(node.data, "public", false)));
+        named.insert("again");
+        fields.push_back(againField(context, node));
+    } else if (type == "flow.sequence" || type == "flow.parallel" || type == "flow.race") {
+        named.insert("count");
+        fields.push_back(countField(context, node));
+    } else if (type == "flow.multiGate") {
+        named.insert("count");
+        fields.push_back(countField(context, node));
+        named.insert("random");
+        fields.push_back(field("random", say(context, "detail:random"), "toggle",
+                               boolMember(node.data, "random", false)));
+        named.insert("loop");
+        fields.push_back(field("loop", say(context, "detail:loop"), "toggle", boolMember(node.data, "loop", false)));
+        named.insert("startIndex");
+        Json start = field("startIndex", say(context, "detail:startIndex"), "number",
+                           numberMember(node.data, "startIndex", 0));
+        start["min"] = 0;
+        start["max"] = 15;
+        start["step"] = 1;
+        fields.push_back(std::move(start));
+    } else if (type == "flow.gate" || type == "flow.doOnce") {
+        named.insert("startClosed");
+        fields.push_back(field("startClosed", say(context, "detail:startClosed"), "toggle",
+                               boolMember(node.data, "startClosed", false)));
+    } else if (type == "flow.switch") {
+        named.insert("on");
+        Json on = field("on", say(context, "detail:switchOn"), "choice", textMember(node.data, "on", "int"));
+        on["choices"].push_back(choiceOf("int", typeTitle(asset, context, "int")));
+        on["choices"].push_back(choiceOf("text", typeTitle(asset, context, "text")));
+        for (const EnumDef& def : asset.enums) {
+            on["choices"].push_back(choiceOf("enum:" + def.id, def.name));
+        }
+        fields.push_back(std::move(on));
+        named.insert("cases");
+        const std::string key = textMember(node.data, "on", "int");
+        if (key.starts_with("enum:")) {
+            Json cases = field("cases", say(context, "detail:cases"), "list", Json::array());
+            if (const EnumDef* def = findEnum(asset, key.substr(5))) {
+                for (const std::string& option : def->options) {
+                    cases["items"].push_back(itemOf("", option, "", ""));
+                }
+            }
+            fields.push_back(std::move(cases));
+        } else {
+            Json cases = field("cases", say(context, "detail:cases"), "text", casesText(node.data));
+            cases["caption"] = say(context, "detail:casesCaption");
+            fields.push_back(std::move(cases));
+        }
+    } else if (type == "math.expression") {
+        named.insert("expression");
+        fields.push_back(field("expression", say(context, "detail:expression"), "text",
+                               textMember(node.data, "expression")));
+    } else if (type == "var.get" || type == "var.set") {
+        named.insert("variable");
+        Json variable = field("variable", say(context, "detail:variable"), "choice", variableRef(node.data));
+        for (const Variable& each : asset.variables) {
+            variable["choices"].push_back(choiceOf(each.id, each.name));
+        }
+        if (graph.kind == GraphKind::Function) {
+            for (const Variable& each : graph.locals) {
+                variable["choices"].push_back(choiceOf(each.id, each.name));
+            }
+        }
+        for (const ProfileVariable& each : context.vars) {
+            variable["choices"].push_back(
+                choiceOf("vars." + each.id, each.name + " · " + say(context, "badge:global")));
+        }
+        fields.push_back(std::move(variable));
+    } else if (type == "machine.state") {
+        named.insert("name");
+        const Graph* state = findGraph(asset, textMember(node.data, "state"));
+        fields.push_back(field("name", say(context, "detail:name"), "text",
+                               state != nullptr ? state->name : std::string()));
+        named.insert("start");
+        fields.push_back(field("start", say(context, "detail:start"), "toggle",
+                               boolMember(node.data, "start", false)));
+    } else if (type == "convert") {
+        named.insert("from");
+        fields.push_back(field("from", say(context, "detail:from"), "readonly", textMember(node.data, "from")));
+        named.insert("to");
+        fields.push_back(field("to", say(context, "detail:to"), "readonly", textMember(node.data, "to")));
+    } else if (type == "call.api") {
+        const ApiMember* member = apiMemberOf(context, textMember(node.data, "member"));
+        if (member != nullptr && member->overloads.size() > 1) {
+            named.insert("overload");
+            Json overload = field("overload", say(context, "detail:overload"), "choice", overloadText(node.data));
+            for (std::size_t index = 0; index < member->overloads.size(); ++index) {
+                std::string text;
+                for (const TypeParam& param : member->overloads[index]) {
+                    if (!text.empty()) {
+                        text += ", ";
+                    }
+                    text += param.name + ": " + typeText(param.type);
+                }
+                overload["choices"].push_back(
+                    choiceOf(std::to_string(index), text.empty() ? say(context, "detail:noArguments") : text));
+            }
+            fields.push_back(std::move(overload));
+        }
+    }
+    const NodeSpec spec = specOf(asset, graph, node, context);
+    for (const PinSpec& pin : spec.inputs) {
+        if (pin.exec || named.contains(pin.id)) {
+            continue;
+        }
+        named.insert(pin.id);
+        fields.push_back(valueFieldOf(node, pin));
+    }
+    return fields;
+}
+
+Json nodeDetails(const Asset& asset, const Graph& graph, const Node& node, const Context& context)
+{
+    const NodeSpec spec = specOf(asset, graph, node, context);
+    Json groups = Json::array();
+    Json fields = nodeFields(asset, graph, node, context);
+    if (!spec.problem.empty()) {
+        fields.push_back(field("problem", std::string(), "readonly", spec.problem));
+    }
+    if (!fields.empty()) {
+        Json group = Json::object();
+        group["title"] = "";
+        group["fields"] = std::move(fields);
+        groups.push_back(std::move(group));
+    }
+    if (!spec.pure && node.type != "function.entry" && node.type != "state.entry") {
+        Json noteFields = Json::array();
+        noteFields.push_back(field("note", say(context, "detail:note"), "text", node.comment));
+        Json group = Json::object();
+        group["title"] = "";
+        group["fields"] = std::move(noteFields);
+        groups.push_back(std::move(group));
+    }
+    std::string subtitle = graph.name;
+    if (!spec.badge.empty()) {
+        subtitle += " · " + spec.badge;
+    }
+    const std::string title = spec.title.empty() ? node.type : spec.title;
+    return detailsOf(spec.icon, toneName(spec.tone), title, subtitle, std::move(groups));
+}
+
+Json commentDetails(const Comment& comment, const Context& context)
+{
+    Json color = field("color", say(context, "detail:color"), "choice", comment.color);
+    for (const std::string_view name : {"neutral", "blue", "green", "amber", "red", "purple"}) {
+        color["choices"].push_back(choiceOf(std::string(name), say(context, "color:" + std::string(name))));
+    }
+    Json fields = Json::array();
+    fields.push_back(field("title", say(context, "detail:title"), "text", comment.title));
+    fields.push_back(std::move(color));
+    Json groups = Json::array();
+    Json group = Json::object();
+    group["title"] = "";
+    group["fields"] = std::move(fields);
+    groups.push_back(std::move(group));
+    return detailsOf("square", "neutral", comment.title.empty() ? say(context, "node:comment") : comment.title,
+                     say(context, "node:comment"), std::move(groups));
+}
+
+Json functionDetails(const Asset& asset, const Graph& graph, const Context& context)
+{
+    Json fields = Json::array();
+    fields.push_back(field("name", say(context, "detail:name"), "text", graph.name));
+    fields.push_back(field("public", say(context, "detail:public"), "toggle", graph.isPublic));
+    fields.push_back(field("pure", say(context, "detail:pure"), "toggle", graph.pure));
+    fields.push_back(field("category", say(context, "detail:category"), "text", graph.category));
+    fields.push_back(field("description", say(context, "detail:description"), "text", graph.description));
+    Json inputs = Json::array();
+    for (const Param& param : graph.inputs) {
+        Json entry = Json::object();
+        entry["id"] = param.id;
+        entry["name"] = param.name;
+        entry["type"] = param.type;
+        entry["default"] = param.defaultValue;
+        inputs.push_back(std::move(entry));
+    }
+    Json outputs = Json::array();
+    for (const Param& param : graph.outputs) {
+        Json entry = Json::object();
+        entry["id"] = param.id;
+        entry["name"] = param.name;
+        entry["type"] = param.type;
+        entry["default"] = param.defaultValue;
+        outputs.push_back(std::move(entry));
+    }
+    fields.push_back(paramListField("inputs", say(context, "detail:inputs"), inputs, asset, context));
+    fields.push_back(paramListField("outputs", say(context, "detail:outputs"), outputs, asset, context));
+    fields.push_back(localsField(graph, asset, context));
+    Json groups = Json::array();
+    Json group = Json::object();
+    group["title"] = "";
+    group["fields"] = std::move(fields);
+    groups.push_back(std::move(group));
+    return detailsOf("workflow", "custom", graph.name, say(context, "type:function"), std::move(groups));
+}
+
+Json graphNameDetails(const Graph& graph, const Context& context)
+{
+    Json fields = Json::array();
+    fields.push_back(field("name", say(context, "detail:name"), "text", graph.name));
+    Json groups = Json::array();
+    Json group = Json::object();
+    group["title"] = "";
+    group["fields"] = std::move(fields);
+    groups.push_back(std::move(group));
+    const std::string subtitle = graph.kind == GraphKind::Machine ? say(context, "type:machine")
+                                                                  : say(context, "type:state");
+    return detailsOf("workflow", "custom", graph.name, subtitle, std::move(groups));
+}
+
+Outcome refuse(std::string reason)
+{
+    Outcome out;
+    out.reason = std::move(reason);
+    return out;
+}
+
+Outcome changed(Asset asset, std::string key = {}, std::string page = {})
+{
+    Outcome out;
+    out.asset = std::make_shared<const Asset>(std::move(asset));
+    out.key = std::move(key);
+    out.page = std::move(page);
+    return out;
+}
+
+std::string reasonNotFound(const Context& context)
+{
+    return say(context, "reason:notFound");
+}
+
+std::string reasonNoField(const Context& context, std::string_view name)
+{
+    return fill(say(context, "reason:noField"), {std::string(name)});
+}
+
+void prunePins(Asset& asset, Graph& graph, std::string_view nodeId, const Context& context)
+{
+    Node* node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return;
+    }
+    const NodeSpec spec = specOf(asset, graph, *node, context);
+    std::set<std::string, std::less<>> inputs;
+    std::set<std::string, std::less<>> outputs;
+    for (const PinSpec& pin : spec.inputs) {
+        inputs.insert(pin.id);
+    }
+    for (const PinSpec& pin : spec.outputs) {
+        outputs.insert(pin.id);
+    }
+    const std::string id(nodeId);
+    std::erase_if(graph.wires, [&id, &inputs, &outputs](const Wire& wire) {
+        if (wire.from.node == id) {
+            return !outputs.contains(wire.from.pin);
+        }
+        if (wire.to.node == id) {
+            return !inputs.contains(wire.to.pin);
+        }
+        return false;
+    });
+    if (node->values.is_object()) {
+        for (auto entry = node->values.begin(); entry != node->values.end();) {
+            if (inputs.contains(entry.key())) {
+                ++entry;
+            } else {
+                entry = node->values.erase(entry);
+            }
+        }
+    }
+}
+
+void pruneFunctionCalls(Asset& asset, const std::string& functionId, const Context& context)
+{
+    const Graph* function = findGraph(asset, functionId);
+    if (function == nullptr) {
+        return;
+    }
+    std::vector<std::pair<std::string, std::string>> targets;
+    for (const Node& node : function->nodes) {
+        if (node.type == "function.entry" || node.type == "function.return") {
+            targets.emplace_back(functionId, node.id);
+        }
+    }
+    for (const Graph& graph : asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type == "call.function" && textMember(node.data, "function") == functionId) {
+                targets.emplace_back(graph.id, node.id);
+            }
+        }
+    }
+    for (const auto& [graphId, nodeId] : targets) {
+        if (Graph* graph = findGraph(asset, graphId)) {
+            prunePins(asset, *graph, nodeId, context);
+        }
+    }
+}
+
+bool nameUsedByType(const Asset& asset, std::string_view name)
+{
+    for (const StructDef& def : asset.structs) {
+        if (def.name == name) {
+            return true;
+        }
+    }
+    for (const EnumDef& def : asset.enums) {
+        if (def.name == name) {
+            return true;
+        }
+    }
+    for (const Dispatcher& def : asset.dispatchers) {
+        if (def.name == name) {
+            return true;
+        }
+    }
+    for (const Graph& graph : asset.graphs) {
+        if (graph.kind == GraphKind::Function && graph.name == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool eventNameUsed(const Asset& asset, std::string_view name, std::string_view exceptNode)
+{
+    for (const Graph& graph : asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type == "event.custom" && node.id != exceptNode && textMember(node.data, "name") == name) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::string nextId(const Asset& asset, char prefix, std::set<std::string, std::less<>>& used)
+{
+    std::string id = freshId(asset, prefix);
+    while (used.contains(id)) {
+        const std::size_t digits = id.find_first_of("0123456789");
+        if (digits == std::string::npos) {
+            break;
+        }
+        const long long number = std::stoll(id.substr(digits)) + 1;
+        id = id.substr(0, digits) + std::to_string(number);
+    }
+    used.insert(id);
+    return id;
+}
+
+bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std::vector<Param>& existing,
+                     const Context& context, std::vector<Param>& result, std::string& reason)
+{
+    if (!value.is_array()) {
+        reason = reasonNotFound(context);
+        return false;
+    }
+    std::set<std::string, std::less<>> names;
+    std::set<std::string, std::less<>> ids;
+    for (const nlohmann::json& entry : value) {
+        Param param;
+        bool hasDefault = false;
+        if (entry.is_string()) {
+            param.name = entry.get<std::string>();
+            param.type = "any";
+        } else if (entry.is_object()) {
+            param.name = textMember(entry, "name");
+            param.type = textMember(entry, "type", "any");
+            param.id = textMember(entry, "id");
+            if (entry.contains("default")) {
+                param.defaultValue = entry["default"];
+                hasDefault = true;
+            }
+        } else {
+            reason = reasonNotFound(context);
+            return false;
+        }
+        if (!validName(param.name)) {
+            reason = fill(say(context, "reason:typeName"), {param.name});
+            return false;
+        }
+        if (!names.insert(param.name).second) {
+            reason = fill(say(context, "reason:typeTaken"), {param.name});
+            return false;
+        }
+        if (!parseType(param.type).has_value()) {
+            param.type = "any";
+        }
+        if (param.id.empty() || ids.contains(param.id)) {
+            for (const Param& old : existing) {
+                if (old.name == param.name) {
+                    param.id = old.id;
+                    break;
+                }
+            }
+        }
+        if (param.id.empty() || ids.contains(param.id)) {
+            param.id = nextId(asset, 'p', ids);
+        }
+        ids.insert(param.id);
+        if (!hasDefault) {
+            param.defaultValue = defaultValue(asset, param.type);
+        }
+        result.push_back(std::move(param));
+    }
+    return true;
+}
+
+bool addDefaultAction(Asset& asset, Graph& graph, std::string_view eventId)
+{
+    const Node* event = findNode(graph, eventId);
+    if (event == nullptr) {
+        return false;
+    }
+    std::size_t index = graph.wires.size();
+    for (std::size_t at = 0; at < graph.wires.size(); ++at) {
+        const Wire& wire = graph.wires[at];
+        if (wire.from.node != eventId || wire.from.pin != "then") {
+            continue;
+        }
+        const Node* next = findNode(graph, wire.to.node);
+        if (next != nullptr && next->type == "default.action") {
+            return false;
+        }
+        index = at;
+        break;
+    }
+    const double eventX = event->x;
+    const double eventY = event->y;
+    Node action;
+    action.id = freshId(asset, 'n');
+    action.type = "default.action";
+    action.data = nlohmann::json::object();
+    action.values = nlohmann::json::object();
+    action.x = eventX + 240;
+    action.y = eventY;
+    Wire old;
+    const bool hasOld = index < graph.wires.size();
+    if (hasOld) {
+        old = graph.wires[index];
+        if (const Node* next = findNode(graph, old.to.node)) {
+            action.x = (eventX + next->x) / 2;
+            action.y = (eventY + next->y) / 2;
+        }
+    }
+    const std::string id = action.id;
+    graph.nodes.push_back(std::move(action));
+    if (!hasOld) {
+        Wire first;
+        first.from = PinRef{std::string(eventId), "then"};
+        first.to = PinRef{id, "exec"};
+        graph.wires.push_back(std::move(first));
+        return true;
+    }
+    Wire first;
+    first.from = PinRef{std::string(eventId), "then"};
+    first.to = PinRef{id, "exec"};
+    graph.wires[index] = std::move(first);
+    Wire second;
+    second.from = PinRef{id, "then"};
+    second.to = old.to;
+    graph.wires.push_back(std::move(second));
+    return true;
+}
+
+bool removeDefaultAction(Graph& graph, std::string_view eventId)
+{
+    std::string actionId;
+    for (const Wire& wire : graph.wires) {
+        if (wire.from.node != eventId || wire.from.pin != "then") {
+            continue;
+        }
+        const Node* next = findNode(graph, wire.to.node);
+        if (next != nullptr && next->type == "default.action") {
+            actionId = next->id;
+            break;
+        }
+    }
+    if (actionId.empty()) {
+        return false;
+    }
+    std::optional<PinRef> next;
+    for (const Wire& wire : graph.wires) {
+        if (wire.from.node == actionId && wire.from.pin == "then") {
+            next = wire.to;
+            break;
+        }
+    }
+    std::erase_if(graph.wires, [&actionId](const Wire& wire) {
+        return wire.from.node == actionId || wire.to.node == actionId;
+    });
+    std::erase_if(graph.nodes, [&actionId](const Node& node) { return node.id == actionId; });
+    if (next.has_value()) {
+        Wire joined;
+        joined.from = PinRef{std::string(eventId), "then"};
+        joined.to = *next;
+        graph.wires.push_back(std::move(joined));
+    }
+    return true;
+}
+
+struct FieldResult {
+    bool handled = false;
+    std::string reason;
+    bool changed = false;
+};
+
+FieldResult handled()
+{
+    FieldResult result;
+    result.handled = true;
+    result.changed = true;
+    return result;
+}
+
+FieldResult failed(std::string reason)
+{
+    FieldResult result;
+    result.handled = true;
+    result.reason = std::move(reason);
+    return result;
+}
+
+FieldResult editEventField(Asset& asset, Graph& graph, std::string_view nodeId, const std::string& name,
+                           const nlohmann::json& value, const Context& context)
+{
+    Node* node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
+    const std::string& type = node->type;
+    const auto text = [&value] { return value.is_string() ? value.get<std::string>() : std::string(); };
+    if (type == "event.key") {
+        if (name == "key") {
+            node->data["key"] = text();
+            return handled();
+        }
+        if (name == "trigger") {
+            if (!value.is_string()) {
+                return failed(reasonNotFound(context));
+            }
+            node->data["trigger"] = text();
+            if (text() == "onLongPress" && !node->data.contains("holdMs")) {
+                node->data["holdMs"] = 500;
+            }
+            return handled();
+        }
+        if (name == "holdMs") {
+            if (!value.is_number()) {
+                return failed(reasonNotFound(context));
+            }
+            const double ms = std::clamp(value.get<double>(), 100.0, 10000.0);
+            const auto options = node->data.find("triggerOptions");
+            if (options != node->data.end() && options->is_object()) {
+                (*options)["holdMs"] = ms;
+            } else {
+                node->data["holdMs"] = ms;
+            }
+            if (node->values.is_object() && node->values.contains("holdMs")) {
+                node->values["holdMs"] = ms;
+            }
+            return handled();
+        }
+    } else if (type == "event.control") {
+        if (name == "control") {
+            if (text().empty()) {
+                node->data.erase("control");
+            } else {
+                node->data["control"] = text();
+            }
+            return handled();
+        }
+        if (name == "event") {
+            node->data["event"] = text();
+            return handled();
+        }
+        if (name == "consume") {
+            if (text() == "both") {
+                addDefaultAction(asset, graph, nodeId);
+            } else {
+                removeDefaultAction(graph, nodeId);
+            }
+            return handled();
+        }
+    } else if (type == "event.custom") {
+        if (name == "name") {
+            if (!validName(text())) {
+                return failed(fill(say(context, "reason:typeName"), {text()}));
+            }
+            if (eventNameUsed(asset, text(), nodeId)) {
+                return failed(fill(say(context, "reason:typeTaken"), {text()}));
+            }
+            node->data["name"] = text();
+            return handled();
+        }
+        if (name == "params") {
+            std::vector<Param> existing;
+            if (node->data.is_object()) {
+                const auto found = node->data.find("params");
+                if (found != node->data.end() && found->is_array()) {
+                    for (const nlohmann::json& entry : *found) {
+                        Param param;
+                        param.id = textMember(entry, "id");
+                        param.name = textMember(entry, "name");
+                        param.type = textMember(entry, "type", "any");
+                        if (entry.contains("default")) {
+                            param.defaultValue = entry["default"];
+                        }
+                        existing.push_back(std::move(param));
+                    }
+                }
+            }
+            std::vector<Param> params;
+            std::string reason;
+            if (!normalizeParams(asset, value, existing, context, params, reason)) {
+                return failed(std::move(reason));
+            }
+            Json list = Json::array();
+            for (const Param& param : params) {
+                Json entry = Json::object();
+                entry["id"] = param.id;
+                entry["name"] = param.name;
+                entry["type"] = param.type;
+                entry["default"] = param.defaultValue;
+                list.push_back(std::move(entry));
+            }
+            node->data["params"] = list;
+            for (Graph& other : asset.graphs) {
+                std::vector<std::string> targets;
+                for (const Node& candidate : other.nodes) {
+                    if (candidate.type == "call.event" && textMember(candidate.data, "event") == nodeId) {
+                        targets.push_back(candidate.id);
+                    }
+                }
+                for (const std::string& target : targets) {
+                    prunePins(asset, other, target, context);
+                }
+            }
+            return handled();
+        }
+        if (name == "public") {
+            node->data["public"] = value.is_boolean() && value.get<bool>();
+            return handled();
+        }
+    }
+    if ((type == "event.key" || type == "event.control" || type == "event.api" || type == "event.custom")
+        && name == "again") {
+        node->data["again"] = text();
+        return handled();
+    }
+    return FieldResult{};
+}
+
+std::string trim(std::string_view text)
+{
+    std::size_t first = 0;
+    std::size_t last = text.size();
+    const auto space = [](char character) {
+        return character == ' ' || character == '\t' || character == '\r' || character == '\n';
+    };
+    while (first < last && space(text[first])) {
+        ++first;
+    }
+    while (last > first && space(text[last - 1])) {
+        --last;
+    }
+    return std::string(text.substr(first, last - first));
+}
+
+void splitCases(std::string_view text, std::vector<std::string>& result)
+{
+    std::size_t at = 0;
+    while (at <= text.size()) {
+        const std::size_t comma = text.find(',', at);
+        const std::size_t end = comma == std::string_view::npos ? text.size() : comma;
+        std::string piece = trim(text.substr(at, end - at));
+        if (!piece.empty()) {
+            result.push_back(std::move(piece));
+        }
+        if (comma == std::string_view::npos) {
+            break;
+        }
+        at = comma + 1;
+    }
+}
+
+std::string caseKey(const nlohmann::json& value)
+{
+    if (value.is_number_integer()) {
+        return "i:" + std::to_string(value.get<long long>());
+    }
+    if (value.is_number()) {
+        return "i:" + std::to_string(static_cast<long long>(std::llround(value.get<double>())));
+    }
+    if (value.is_string()) {
+        return "s:" + value.get<std::string>();
+    }
+    return {};
+}
+
+std::vector<std::string> caseKeys(const nlohmann::json& cases)
+{
+    std::vector<std::string> keys;
+    if (!cases.is_array()) {
+        return keys;
+    }
+    for (const nlohmann::json& value : cases) {
+        const std::string key = caseKey(value);
+        if (!key.empty()) {
+            keys.push_back(key);
+        }
+    }
+    return keys;
+}
+
+void remapCaseWires(Graph& graph, std::string_view nodeId, const std::vector<std::string>& before,
+                    const std::vector<std::string>& after)
+{
+    std::vector<Wire> kept;
+    kept.reserve(graph.wires.size());
+    for (Wire& wire : graph.wires) {
+        int index = -1;
+        bool valid = false;
+        if (wire.from.node == nodeId && wire.from.pin.size() > 1 && wire.from.pin.front() == 'c') {
+            const char* first = wire.from.pin.data() + 1;
+            const char* last = wire.from.pin.data() + wire.from.pin.size();
+            const auto parsed = std::from_chars(first, last, index);
+            valid = parsed.ec == std::errc() && parsed.ptr == last && index >= 0;
+        }
+        if (!valid || static_cast<std::size_t>(index) >= before.size()) {
+            kept.push_back(std::move(wire));
+            continue;
+        }
+        const std::string& key = before[static_cast<std::size_t>(index)];
+        const auto found = std::find(after.begin(), after.end(), key);
+        if (found == after.end()) {
+            continue;
+        }
+        wire.from.pin = "c" + std::to_string(static_cast<long long>(found - after.begin()));
+        kept.push_back(std::move(wire));
+    }
+    graph.wires = std::move(kept);
+}
+
+FieldResult editFlowField(Asset& asset, Graph& graph, std::string_view nodeId, const std::string& name,
+                          const nlohmann::json& value, const Context& context)
+{
+    Node* node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
+    const std::string& type = node->type;
+    const bool counted = type == "flow.sequence" || type == "flow.parallel" || type == "flow.race"
+                      || type == "flow.multiGate";
+    if (counted && name == "count") {
+        if (!value.is_number()) {
+            return failed(reasonNotFound(context));
+        }
+        const double count = value.get<double>();
+        if (count < 2 || count > 16) {
+            return failed(fill(say(context, "reason:count"), {"2", "16"}));
+        }
+        node->data["count"] = static_cast<int>(count);
+        prunePins(asset, graph, nodeId, context);
+        return handled();
+    }
+    if (type == "flow.multiGate") {
+        if (name == "random" || name == "loop") {
+            node->data[name] = value.is_boolean() && value.get<bool>();
+            return handled();
+        }
+        if (name == "startIndex") {
+            if (!value.is_number()) {
+                return failed(reasonNotFound(context));
+            }
+            node->data["startIndex"] = static_cast<int>(std::clamp(value.get<double>(), 0.0, 15.0));
+            return handled();
+        }
+    }
+    if ((type == "flow.gate" || type == "flow.doOnce") && name == "startClosed") {
+        node->data["startClosed"] = value.is_boolean() && value.get<bool>();
+        return handled();
+    }
+    if (type == "flow.switch" && name == "on") {
+        if (!value.is_string()) {
+            return failed(reasonNotFound(context));
+        }
+        const std::string on = value.get<std::string>();
+        const bool enums = on.starts_with("enum:") && findEnum(asset, on.substr(5)) != nullptr;
+        if (on != "int" && on != "text" && !enums) {
+            return failed(fill(say(context, "reason:typeTaken"), {on}));
+        }
+        const std::string previous = textMember(node->data, "on", "int");
+        std::vector<std::string> before;
+        if (previous.starts_with("enum:")) {
+            if (const EnumDef* old = findEnum(asset, previous.substr(5))) {
+                for (const std::string& option : old->options) {
+                    before.push_back("s:" + option);
+                }
+            }
+        } else if (node->data.is_object()) {
+            const auto found = node->data.find("cases");
+            if (found != node->data.end()) {
+                before = caseKeys(*found);
+            }
+        }
+        node->data["on"] = on;
+        if (enums || previous != on) {
+            node->data.erase("cases");
+        } else if (!node->data.contains("cases")) {
+            node->data["cases"] = Json::array();
+        }
+        std::vector<std::string> after;
+        if (enums) {
+            if (const EnumDef* table = findEnum(asset, on.substr(5))) {
+                for (const std::string& option : table->options) {
+                    after.push_back("s:" + option);
+                }
+            }
+        }
+        remapCaseWires(graph, nodeId, before, after);
+        prunePins(asset, graph, nodeId, context);
+        return handled();
+    }
+    if (type == "flow.switch" && name == "cases") {
+        const std::string on = textMember(node->data, "on", "int");
+        nlohmann::json previous = nlohmann::json::array();
+        if (on.starts_with("enum:")) {
+            return failed(reasonNoField(context, name));
+        }
+        if (node->data.is_object()) {
+            const auto found = node->data.find("cases");
+            if (found != node->data.end()) {
+                previous = *found;
+            }
+        }
+        std::vector<std::string> pieces;
+        if (value.is_string()) {
+            splitCases(value.get<std::string>(), pieces);
+        } else if (value.is_array()) {
+            for (const nlohmann::json& entry : value) {
+                if (entry.is_string()) {
+                    pieces.push_back(trim(entry.get<std::string>()));
+                } else if (entry.is_number_integer()) {
+                    pieces.push_back(std::to_string(entry.get<long long>()));
+                } else {
+                    return failed(reasonNotFound(context));
+                }
+            }
+        } else {
+            return failed(reasonNotFound(context));
+        }
+        Json cases = Json::array();
+        std::set<std::string, std::less<>> seen;
+        for (const std::string& piece : pieces) {
+            if (piece.empty()) {
+                continue;
+            }
+            if (!seen.insert(piece).second) {
+                return failed(fill(say(context, "reason:caseTwice"), {piece}));
+            }
+            if (on == "int") {
+                int number = 0;
+                const auto parsed = std::from_chars(piece.data(), piece.data() + piece.size(), number);
+                if (parsed.ec != std::errc() || parsed.ptr != piece.data() + piece.size()) {
+                    return failed(fill(say(context, "reason:caseNumber"), {piece}));
+                }
+                cases.push_back(number);
+            } else {
+                cases.push_back(piece);
+            }
+        }
+        node->data["cases"] = cases;
+        const std::vector<std::string> before = caseKeys(previous);
+        const std::vector<std::string> after = caseKeys(cases);
+        remapCaseWires(graph, nodeId, before, after);
+        prunePins(asset, graph, nodeId, context);
+        return handled();
+    }
+    if (type == "math.expression" && name == "expression") {
+        node->data["expression"] = value.is_string() ? value.get<std::string>() : std::string();
+        return handled();
+    }
+    return FieldResult{};
+}
+
+FieldResult editDataField(Asset& asset, Graph& graph, std::string_view nodeId, const std::string& name,
+                          const nlohmann::json& value, const Context& context)
+{
+    Node* node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
+    const std::string& type = node->type;
+    if ((type == "var.get" || type == "var.set") && name == "variable") {
+        const std::string text = value.is_string() ? value.get<std::string>() : std::string();
+        node->data.erase("variable");
+        node->data.erase("profileVar");
+        node->data.erase("globalVar");
+        if (text.starts_with("vars.")) {
+            node->data["profileVar"] = text.substr(5);
+        } else if (text.starts_with("globals.")) {
+            node->data["globalVar"] = text.substr(8);
+        } else if (!text.empty()) {
+            if (findVariable(asset, text) == nullptr) {
+                return failed(reasonNotFound(context));
+            }
+            node->data["variable"] = text;
+        }
+        return handled();
+    }
+    if (type == "machine.state" && name == "name") {
+        Graph* state = findGraph(asset, textMember(node->data, "state"));
+        if (state == nullptr) {
+            return failed(reasonNotFound(context));
+        }
+        const std::string given = value.is_string() ? value.get<std::string>() : std::string();
+        if (!validName(given)) {
+            return failed(fill(say(context, "reason:typeName"), {given}));
+        }
+        for (const Graph& other : asset.graphs) {
+            if (other.kind == GraphKind::State && other.id != state->id && other.name == given) {
+                return failed(fill(say(context, "reason:typeTaken"), {given}));
+            }
+        }
+        state->name = given;
+        return handled();
+    }
+    if (type == "machine.state" && name == "start") {
+        const bool on = value.is_boolean() && value.get<bool>();
+        if (on) {
+            for (Node& other : graph.nodes) {
+                if (other.type == "machine.state" && other.id != nodeId) {
+                    other.data["start"] = false;
+                }
+            }
+        }
+        node->data["start"] = on;
+        return handled();
+    }
+    if (type == "convert" && (name == "from" || name == "to")) {
+        return failed(say(context, "reason:readOnly"));
+    }
+    if (type == "call.api" && name == "overload") {
+        int index = -1;
+        if (value.is_number()) {
+            index = static_cast<int>(value.get<double>());
+        } else if (value.is_string()) {
+            const std::string text = value.get<std::string>();
+            const auto parsed = std::from_chars(text.data(), text.data() + text.size(), index);
+            if (parsed.ec != std::errc() || parsed.ptr != text.data() + text.size()) {
+                index = -1;
+            }
+        }
+        if (index < 0) {
+            return failed(reasonNotFound(context));
+        }
+        node->data["overload"] = index;
+        return handled();
+    }
+    return FieldResult{};
+}
+
+FieldResult editNodeField(Asset& asset, Graph& graph, std::string_view nodeId, const std::string& name,
+                          const nlohmann::json& value, const Context& context)
+{
+    Node* node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
+    if (name == "note") {
+        node->comment = value.is_string() ? value.get<std::string>() : std::string();
+        return handled();
+    }
+    if (node->type.starts_with("event.")) {
+        const FieldResult result = editEventField(asset, graph, nodeId, name, value, context);
+        if (result.handled) {
+            return result;
+        }
+    }
+    node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
+    if (node->type.starts_with("flow.") || node->type == "math.expression") {
+        const FieldResult result = editFlowField(asset, graph, nodeId, name, value, context);
+        if (result.handled) {
+            return result;
+        }
+    }
+    node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
+    const FieldResult result = editDataField(asset, graph, nodeId, name, value, context);
+    if (result.handled) {
+        return result;
+    }
+    node = findNode(graph, nodeId);
+    if (node == nullptr) {
+        return FieldResult{};
+    }
+    const NodeSpec spec = specOf(asset, graph, *node, context);
+    for (const PinSpec& pin : spec.inputs) {
+        if (pin.exec || pin.id != name) {
+            continue;
+        }
+        if (value.is_null()) {
+            node->values.erase(name);
+        } else {
+            node->values[name] = value;
+        }
+        return handled();
+    }
+    return FieldResult{};
+}
+
+}
+
+Json Blueprint::details(std::string_view page, std::string_view key) const
+{
+    const Context& context = *m_context;
+    const Graph* graph = findGraph(*m_asset, page);
+    if (graph == nullptr) {
+        return emptyDetails();
+    }
+    if (!key.empty()) {
+        if (const Node* node = findNode(*graph, key)) {
+            return nodeDetails(*m_asset, *graph, *node, context);
+        }
+        for (const Comment& comment : graph->comments) {
+            if (comment.id == key) {
+                return commentDetails(comment, context);
+            }
+        }
+        return emptyDetails();
+    }
+    if (graph->kind == GraphKind::Function) {
+        return functionDetails(*m_asset, *graph, context);
+    }
+    if (graph->kind == GraphKind::Machine || graph->kind == GraphKind::State) {
+        return graphNameDetails(*graph, context);
+    }
+    return emptyDetails();
+}
+
+Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::string_view name,
+                              const nlohmann::json& value) const
+{
+    const Context& context = *m_context;
+    if (context.readOnly) {
+        return refuse(say(context, "reason:readOnly"));
+    }
+    Asset next = *m_asset;
+    Graph* graph = findGraph(next, page);
+    if (graph == nullptr) {
+        return refuse(reasonNotFound(context));
+    }
+    const std::string field(name);
+    if (!key.empty()) {
+        for (Comment& comment : graph->comments) {
+            if (comment.id != key) {
+                continue;
+            }
+            if (field == "title" && value.is_string()) {
+                comment.title = value.get<std::string>();
+                return changed(std::move(next));
+            }
+            if (field == "color" && value.is_string()) {
+                comment.color = value.get<std::string>();
+                return changed(std::move(next));
+            }
+            return refuse(reasonNoField(context, field));
+        }
+        if (findNode(*graph, key) != nullptr) {
+            const FieldResult result = editNodeField(next, *graph, key, field, value, context);
+            if (!result.handled) {
+                return refuse(reasonNoField(context, field));
+            }
+            if (!result.reason.empty()) {
+                return refuse(result.reason);
+            }
+            return changed(std::move(next));
+        }
+        if (graph->kind != GraphKind::Function || key != graph->id) {
+            return refuse(reasonNotFound(context));
+        }
+    }
+    if (field == "name") {
+        const std::string given = value.is_string() ? value.get<std::string>() : std::string();
+        if (!validName(given)) {
+            return refuse(fill(say(context, "reason:typeName"), {given}));
+        }
+        if (given != graph->name
+            && (nameUsedByType(next, given) || graphNameUsed(next, given, graph->id))) {
+            return refuse(fill(say(context, "reason:typeTaken"), {given}));
+        }
+        graph->name = given;
+        return changed(std::move(next));
+    }
+    if (graph->kind != GraphKind::Function) {
+        return refuse(reasonNoField(context, field));
+    }
+    if (field == "public") {
+        graph->isPublic = value.is_boolean() && value.get<bool>();
+        return changed(std::move(next));
+    }
+    if (field == "pure") {
+        graph->pure = value.is_boolean() && value.get<bool>();
+        return changed(std::move(next));
+    }
+    if (field == "category") {
+        graph->category = value.is_string() ? value.get<std::string>() : std::string();
+        return changed(std::move(next));
+    }
+    if (field == "description") {
+        graph->description = value.is_string() ? value.get<std::string>() : std::string();
+        return changed(std::move(next));
+    }
+    if (field == "inputs" || field == "outputs") {
+        const std::vector<Param>& existing = field == "inputs" ? graph->inputs : graph->outputs;
+        std::vector<Param> params;
+        std::string reason;
+        if (!normalizeParams(next, value, existing, context, params, reason)) {
+            return refuse(std::move(reason));
+        }
+        if (field == "inputs") {
+            graph->inputs = std::move(params);
+        } else {
+            graph->outputs = std::move(params);
+        }
+        pruneFunctionCalls(next, graph->id, context);
+        return changed(std::move(next));
+    }
+    if (field == "locals") {
+        if (!value.is_array()) {
+            return refuse(reasonNotFound(context));
+        }
+        std::vector<Variable> locals;
+        std::set<std::string, std::less<>> names;
+        std::set<std::string, std::less<>> ids;
+        for (const nlohmann::json& entry : value) {
+            if (!entry.is_object()) {
+                return refuse(reasonNotFound(context));
+            }
+            Variable variable;
+            variable.id = textMember(entry, "id");
+            variable.name = textMember(entry, "name");
+            variable.type = textMember(entry, "type", "any");
+            const bool hasDefault = entry.contains("default");
+            if (hasDefault) {
+                variable.defaultValue = entry["default"];
+            }
+            if (!validName(variable.name)) {
+                return refuse(fill(say(context, "reason:variableName"), {variable.name}));
+            }
+            if (!names.insert(variable.name).second) {
+                return refuse(fill(say(context, "reason:variableExists"), {variable.name}));
+            }
+            if (!parseType(variable.type).has_value()) {
+                variable.type = "any";
+            }
+            if (variable.id.empty() || ids.contains(variable.id)) {
+                for (const Variable& old : graph->locals) {
+                    if (old.name == variable.name) {
+                        variable.id = old.id;
+                        break;
+                    }
+                }
+            }
+            if (variable.id.empty() || ids.contains(variable.id)) {
+                variable.id = nextId(next, 'v', ids);
+            }
+            ids.insert(variable.id);
+            if (!hasDefault) {
+                variable.defaultValue = defaultValue(next, variable.type);
+            }
+            locals.push_back(std::move(variable));
+        }
+        graph->locals = std::move(locals);
+        return changed(std::move(next));
+    }
+    return refuse(reasonNoField(context, field));
+}
+
+namespace {
+
+std::string baseTypeOfLegacy(std::string_view kind)
+{
+    if (kind == "toggle" || kind == "bool") {
+        return "bool";
+    }
+    if (kind == "integer" || kind == "int") {
+        return "int";
+    }
+    if (kind == "decimal" || kind == "float" || kind == "number") {
+        return "float";
+    }
+    if (kind == "text" || kind == "point" || kind == "region" || kind == "color" || kind == "image"
+        || kind == "key" || kind == "duration" || kind == "component") {
+        return std::string(kind);
+    }
+    return "any";
+}
+
+std::string typeOfSpec(const nlohmann::json& spec)
+{
+    std::string base = textMember(spec, "type");
+    if (base.empty()) {
+        const std::string kind = textMember(spec, "kind");
+        base = kind.find(':') != std::string::npos || kind.find('<') != std::string::npos ? kind
+                                                                                           : baseTypeOfLegacy(kind);
+    }
+    if (base.empty()) {
+        base = "bool";
+    }
+    if (base.find('<') != std::string::npos) {
+        return base;
+    }
+    const std::string container = textMember(spec, "container");
+    if (container == "list") {
+        return "list<" + base + ">";
+    }
+    if (container == "set") {
+        return "set<" + base + ">";
+    }
+    if (container == "dict") {
+        return "dict<text," + base + ">";
+    }
+    return base;
+}
+
+bool numberFromText(const std::string& text, double& value)
+{
+    if (text.empty()) {
+        return false;
+    }
+    char* end = nullptr;
+    value = std::strtod(text.c_str(), &end);
+    return end != nullptr && *end == '\0' && end != text.c_str();
+}
+
+bool defaultOfSpec(const Asset& asset, const std::string& type, const nlohmann::json& spec, const Context& context,
+                   nlohmann::json& result, std::string& reason)
+{
+    const std::optional<Type> parsed = parseType(type);
+    const Base base = parsed.has_value() ? parsed->base : Base::Any;
+    const bool bare = !parsed.has_value() || parsed->container == Container::None;
+    const bool textual = bare && (base == Base::Text || base == Base::Image || base == Base::Color
+                                  || base == Base::Key || base == Base::Component || base == Base::Enum
+                                  || base == Base::Any);
+    bool given = false;
+    nlohmann::json value;
+    if (spec.is_object()) {
+        const auto direct = spec.find("default");
+        const auto legacy = spec.find("value");
+        if (direct != spec.end()) {
+            value = *direct;
+            given = true;
+        } else if (legacy != spec.end()) {
+            if (legacy->is_string() && !textual) {
+                const std::string text = legacy->get<std::string>();
+                if (!text.empty()) {
+                    const nlohmann::json parsedText = nlohmann::json::parse(text, nullptr, false);
+                    if (parsedText.is_discarded()) {
+                        reason = say(context, "reason:variableValue");
+                        return false;
+                    }
+                    value = parsedText;
+                }
+            } else {
+                value = *legacy;
+            }
+            given = true;
+        }
+    }
+    if (!given) {
+        result = defaultValue(asset, type);
+        return true;
+    }
+    if (!bare) {
+        if (value.is_string()) {
+            const std::string text = value.get<std::string>();
+            if (!text.empty()) {
+                const nlohmann::json parsedText = nlohmann::json::parse(text, nullptr, false);
+                if (parsedText.is_discarded()) {
+                    reason = say(context, "reason:variableValue");
+                    return false;
+                }
+                value = parsedText;
+            }
+        }
+        result = value;
+        return true;
+    }
+    switch (base) {
+    case Base::Bool:
+        if (value.is_string()) {
+            const std::string text = value.get<std::string>();
+            value = text == "true" || text == "1";
+        }
+        value = value.is_boolean() ? value.get<bool>() : value.is_number() && value.get<double>() != 0;
+        break;
+    case Base::Int:
+        if (value.is_string()) {
+            double number = 0;
+            if (!numberFromText(value.get<std::string>(), number)) {
+                reason = say(context, "reason:variableValue");
+                return false;
+            }
+            value = std::llround(number);
+        }
+        if (!value.is_number()) {
+            reason = say(context, "reason:variableValue");
+            return false;
+        }
+        break;
+    case Base::Float:
+    case Base::Duration:
+        if (value.is_string()) {
+            double number = 0;
+            if (!numberFromText(value.get<std::string>(), number)) {
+                reason = say(context, "reason:variableValue");
+                return false;
+            }
+            value = number;
+        }
+        if (!value.is_number()) {
+            reason = say(context, "reason:variableValue");
+            return false;
+        }
+        break;
+    default:
+        break;
+    }
+    result = value;
+    return true;
+}
+
+bool kindEditable(const Type& type)
+{
+    switch (type.base) {
+    case Base::Bool:
+    case Base::Int:
+    case Base::Float:
+    case Base::Text:
+    case Base::Point:
+    case Base::Key:
+    case Base::Duration:
+    case Base::Component:
+        return true;
+    case Base::Region:
+    case Base::Image:
+    case Base::Color:
+    case Base::Any:
+    case Base::Struct:
+    case Base::Enum:
+    case Base::Object:
+        return false;
+    }
+    return false;
+}
+
+Json variableJson(const Asset& asset, const Variable& variable, bool local, std::string_view page)
+{
+    const std::optional<Type> parsed = parseType(variable.type);
+    Json made = Json::object();
+    made["key"] = variable.id;
+    made["name"] = variable.name;
+    made["kind"] = parsed.has_value() ? legacyKindName(*parsed) : "any";
+    made["type"] = variable.type;
+    made["container"] = parsed.has_value() ? containerName(*parsed) : "";
+    made["keyKind"] = "text";
+    made["value"] = variable.defaultValue;
+    made["default"] = variable.defaultValue;
+    made["category"] = variable.category;
+    made["description"] = variable.description;
+    made["keep"] = variable.keep;
+    made["editable"] = variable.editable;
+    made["public"] = variable.isPublic;
+    made["constant"] = false;
+    made["scope"] = local ? "local" : (asset.kind == AssetKind::Component ? "class" : "file");
+    made["local"] = local;
+    made["inClass"] = !local && asset.kind == AssetKind::Component;
+    made["page"] = std::string(page);
+    made["canBeEditable"] = asset.kind == AssetKind::Component;
+    made["kindEditable"] = parsed.has_value() && kindEditable(*parsed);
+    return made;
+}
+
+}
+
+Json Blueprint::variable(std::string_view page, std::string_view key) const
+{
+    const Graph* owner = nullptr;
+    const Variable* found = findVariable(*m_asset, key, &owner);
+    if (found == nullptr) {
+        return Json::object();
+    }
+    return variableJson(*m_asset, *found, owner != nullptr, page);
+}
+
+Json Blueprint::newVariable(std::string_view page) const
+{
+    const Graph* graph = findGraph(*m_asset, page);
+    const bool local = graph != nullptr && graph->kind == GraphKind::Function;
+    Json made = Json::object();
+    made["key"] = "";
+    made["name"] = "";
+    made["kind"] = "toggle";
+    made["type"] = "bool";
+    made["container"] = "";
+    made["keyKind"] = "text";
+    made["value"] = false;
+    made["default"] = false;
+    made["category"] = "";
+    made["description"] = "";
+    made["keep"] = false;
+    made["editable"] = false;
+    made["public"] = false;
+    made["constant"] = false;
+    made["scope"] = local ? "local" : (m_asset->kind == AssetKind::Component ? "class" : "file");
+    made["local"] = local;
+    made["inClass"] = !local && m_asset->kind == AssetKind::Component;
+    made["page"] = std::string(page);
+    made["canBeEditable"] = m_asset->kind == AssetKind::Component;
+    made["kindEditable"] = true;
+    return made;
+}
+
+Outcome Blueprint::createVariable(std::string_view page, const nlohmann::json& spec) const
+{
+    const Context& context = *m_context;
+    if (context.readOnly) {
+        return refuse(say(context, "reason:readOnly"));
+    }
+    Asset next = *m_asset;
+    Graph* target = findGraph(next, page);
+    if (target != nullptr && target->kind != GraphKind::Function) {
+        target = nullptr;
+    }
+    const std::string name = textMember(spec, "name");
+    if (!validName(name)) {
+        return refuse(fill(say(context, "reason:variableName"), {name}));
+    }
+    const std::string type = typeOfSpec(spec);
+    if (!parseType(type).has_value()) {
+        return refuse(fill(say(context, "reason:typeName"), {type}));
+    }
+    const std::string scope = textMember(spec, "scope");
+    bool local = scope == "local" || boolMember(spec, "local", false);
+    if (scope.empty() && !spec.contains("local") && target != nullptr) {
+        local = true;
+    }
+    if (local && target == nullptr) {
+        return refuse(reasonNotFound(context));
+    }
+    if (local) {
+        for (const Variable& each : target->locals) {
+            if (each.name == name) {
+                return refuse(fill(say(context, "reason:variableExists"), {name}));
+            }
+        }
+    } else {
+        for (const Variable& each : next.variables) {
+            if (each.name == name) {
+                return refuse(fill(say(context, "reason:variableExists"), {name}));
+            }
+        }
+    }
+    Variable variable;
+    variable.id = freshId(next, 'v');
+    variable.name = name;
+    variable.type = type;
+    std::string reason;
+    if (!defaultOfSpec(next, type, spec, context, variable.defaultValue, reason)) {
+        return refuse(std::move(reason));
+    }
+    variable.category = textMember(spec, "category");
+    variable.description = textMember(spec, "description");
+    variable.keep = boolMember(spec, "keep", false);
+    variable.editable = boolMember(spec, "editable", false) && next.kind == AssetKind::Component && !local;
+    variable.isPublic = boolMember(spec, "public", false);
+    const std::string id = variable.id;
+    if (local) {
+        target->locals.push_back(std::move(variable));
+    } else {
+        next.variables.push_back(std::move(variable));
+    }
+    return changed(std::move(next), id);
+}
+
+Outcome Blueprint::saveVariable(std::string_view, std::string_view key, const nlohmann::json& spec) const
+{
+    const Context& context = *m_context;
+    if (context.readOnly) {
+        return refuse(say(context, "reason:readOnly"));
+    }
+    Asset next = *m_asset;
+    const Graph* owner = nullptr;
+    const Variable* found = findVariable(next, key, &owner);
+    if (found == nullptr) {
+        return refuse(reasonNotFound(context));
+    }
+    Variable* target = nullptr;
+    if (owner != nullptr) {
+        Graph* function = findGraph(next, owner->id);
+        if (function == nullptr) {
+            return refuse(reasonNotFound(context));
+        }
+        for (Variable& each : function->locals) {
+            if (each.id == key) {
+                target = &each;
+            }
+        }
+    } else {
+        for (Variable& each : next.variables) {
+            if (each.id == key) {
+                target = &each;
+            }
+        }
+    }
+    if (target == nullptr) {
+        return refuse(reasonNotFound(context));
+    }
+    const std::string given = textMember(spec, "name");
+    const std::string name = given.empty() ? target->name : given;
+    if (!validName(name)) {
+        return refuse(fill(say(context, "reason:variableName"), {name}));
+    }
+    if (name != target->name) {
+        if (owner != nullptr) {
+            for (const Variable& each : owner->locals) {
+                if (each.id != target->id && each.name == name) {
+                    return refuse(fill(say(context, "reason:variableExists"), {name}));
+                }
+            }
+        } else {
+            for (const Variable& each : next.variables) {
+                if (each.id != target->id && each.name == name) {
+                    return refuse(fill(say(context, "reason:variableExists"), {name}));
+                }
+            }
+        }
+    }
+    const bool hasType = spec.is_object() && (spec.contains("type") || spec.contains("kind"));
+    const std::string type = hasType ? typeOfSpec(spec) : target->type;
+    if (!parseType(type).has_value()) {
+        return refuse(fill(say(context, "reason:typeName"), {type}));
+    }
+    nlohmann::json value = target->defaultValue;
+    const bool hasDefault = spec.is_object() && (spec.contains("default") || spec.contains("value"));
+    std::string reason;
+    if (hasDefault) {
+        if (!defaultOfSpec(next, type, spec, context, value, reason)) {
+            return refuse(std::move(reason));
+        }
+    } else if (type != target->type) {
+        value = defaultValue(next, type);
+    }
+    target->name = name;
+    target->type = type;
+    target->defaultValue = value;
+    target->category = textMember(spec, "category", target->category);
+    target->description = textMember(spec, "description", target->description);
+    target->keep = boolMember(spec, "keep", target->keep);
+    target->isPublic = boolMember(spec, "public", target->isPublic);
+    const std::optional<Type> parsed = parseType(type);
+    const bool editable = boolMember(spec, "editable", target->editable);
+    target->editable = owner == nullptr && next.kind == AssetKind::Component && editable && parsed.has_value()
+                    && kindEditable(*parsed);
+    return changed(std::move(next), std::string(key));
+}
+
+Outcome Blueprint::deleteVariable(std::string_view, std::string_view key) const
+{
+    const Context& context = *m_context;
+    if (context.readOnly) {
+        return refuse(say(context, "reason:readOnly"));
+    }
+    Asset next = *m_asset;
+    const Graph* owner = nullptr;
+    const Variable* found = findVariable(next, key, &owner);
+    if (found == nullptr) {
+        return refuse(reasonNotFound(context));
+    }
+    std::size_t uses = 0;
+    for (const Graph& graph : next.graphs) {
+        for (const Node& node : graph.nodes) {
+            if ((node.type == "var.get" || node.type == "var.set") && textMember(node.data, "variable") == key) {
+                ++uses;
+            }
+        }
+    }
+    if (uses > 0) {
+        return refuse(fill(say(context, "reason:variableUsed"), {found->name, std::to_string(uses)}));
+    }
+    const std::string id(key);
+    if (owner != nullptr) {
+        Graph* function = findGraph(next, owner->id);
+        if (function == nullptr) {
+            return refuse(reasonNotFound(context));
+        }
+        std::erase_if(function->locals, [&id](const Variable& each) { return each.id == id; });
+    } else {
+        std::erase_if(next.variables, [&id](const Variable& each) { return each.id == id; });
+    }
+    return changed(std::move(next));
+}
+
+namespace {
+
+const StructDef* structOf(const Asset& asset, std::string_view name)
+{
+    for (const StructDef& def : asset.structs) {
+        if (def.name == name) {
+            return &def;
+        }
+    }
+    for (const StructDef& def : asset.structs) {
+        if (def.id == name) {
+            return &def;
+        }
+    }
+    return nullptr;
+}
+
+const EnumDef* enumOf(const Asset& asset, std::string_view name)
+{
+    for (const EnumDef& def : asset.enums) {
+        if (def.name == name) {
+            return &def;
+        }
+    }
+    for (const EnumDef& def : asset.enums) {
+        if (def.id == name) {
+            return &def;
+        }
+    }
+    return nullptr;
+}
+
+const Dispatcher* dispatcherOf(const Asset& asset, std::string_view name)
+{
+    for (const Dispatcher& def : asset.dispatchers) {
+        if (def.name == name) {
+            return &def;
+        }
+    }
+    for (const Dispatcher& def : asset.dispatchers) {
+        if (def.id == name) {
+            return &def;
+        }
+    }
+    return nullptr;
+}
+
+Graph* graphOf(Asset& asset, std::string_view name)
+{
+    for (Graph& graph : asset.graphs) {
+        if (graph.name == name) {
+            return &graph;
+        }
+    }
+    for (Graph& graph : asset.graphs) {
+        if (graph.id == name) {
+            return &graph;
+        }
+    }
+    return nullptr;
+}
+
+const Graph* graphOf(const Asset& asset, std::string_view name)
+{
+    for (const Graph& graph : asset.graphs) {
+        if (graph.name == name) {
+            return &graph;
+        }
+    }
+    for (const Graph& graph : asset.graphs) {
+        if (graph.id == name) {
+            return &graph;
+        }
+    }
+    return nullptr;
+}
+
+Json paramsJson(const std::vector<Param>& params)
+{
+    Json list = Json::array();
+    for (const Param& param : params) {
+        Json entry = Json::object();
+        entry["id"] = param.id;
+        entry["name"] = param.name;
+        entry["type"] = param.type;
+        entry["default"] = param.defaultValue;
+        entry["optional"] = false;
+        list.push_back(std::move(entry));
+    }
+    return list;
+}
+
+std::string graphKindText(GraphKind kind)
+{
+    switch (kind) {
+    case GraphKind::Event:
+        return "graph";
+    case GraphKind::Function:
+        return "function";
+    case GraphKind::Machine:
+        return "machine";
+    case GraphKind::State:
+        return "state";
+    }
+    return "graph";
+}
+
+bool graphNameUsed(const Asset& asset, std::string_view name, std::string_view exceptGraph)
+{
+    for (const Graph& graph : asset.graphs) {
+        if (graph.id != exceptGraph && graph.name == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string defaultName(const Context& context, std::string_view kind, std::string_view fallback)
+{
+    const std::string text = say(context, "name:" + std::string(kind));
+    return validName(text) ? text : std::string(fallback);
+}
+
+}
+
+Json Blueprint::typeInfo(std::string_view name) const
+{
+    Json made = Json::object();
+    made["name"] = std::string(name);
+    made["id"] = "";
+    made["kind"] = "";
+    made["fields"] = Json::array();
+    made["options"] = Json::array();
+    made["members"] = Json::array();
+    made["params"] = Json::array();
+    made["bases"] = Json::array();
+    made["inputs"] = Json::array();
+    made["outputs"] = Json::array();
+    made["public"] = false;
+    made["pure"] = false;
+    made["category"] = "";
+    made["description"] = "";
+    if (const StructDef* def = structOf(*m_asset, name)) {
+        made["name"] = def->name;
+        made["id"] = def->id;
+        made["kind"] = "struct";
+        Json fields = Json::array();
+        for (const Param& field : def->fields) {
+            Json entry = Json::object();
+            entry["id"] = field.id;
+            entry["name"] = field.name;
+            entry["type"] = field.type;
+            entry["default"] = field.defaultValue;
+            entry["optional"] = false;
+            fields.push_back(std::move(entry));
+        }
+        made["fields"] = std::move(fields);
+        return made;
+    }
+    if (const EnumDef* def = enumOf(*m_asset, name)) {
+        made["name"] = def->name;
+        made["id"] = def->id;
+        made["kind"] = "enum";
+        Json options = Json::array();
+        for (const std::string& option : def->options) {
+            options.push_back(option);
+        }
+        made["options"] = std::move(options);
+        return made;
+    }
+    if (const Dispatcher* def = dispatcherOf(*m_asset, name)) {
+        made["name"] = def->name;
+        made["id"] = def->id;
+        made["kind"] = "dispatcher";
+        made["params"] = paramsJson(def->params);
+        made["public"] = def->isPublic;
+        return made;
+    }
+    if (const Graph* graph = graphOf(*m_asset, name)) {
+        made["name"] = graph->name;
+        made["id"] = graph->id;
+        made["kind"] = graphKindText(graph->kind);
+        made["params"] = paramsJson(graph->inputs);
+        made["inputs"] = paramsJson(graph->inputs);
+        made["outputs"] = paramsJson(graph->outputs);
+        made["public"] = graph->isPublic;
+        made["pure"] = graph->pure;
+        made["category"] = graph->category;
+        made["description"] = graph->description;
+        return made;
+    }
+    return made;
+}
+
+Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
+{
+    const Context& context = *m_context;
+    if (context.readOnly) {
+        return refuse(say(context, "reason:readOnly"));
+    }
+    Asset next = *m_asset;
+    std::string base(given);
+    if (base.empty()) {
+        if (kind == "struct") {
+            base = defaultName(context, kind, "NewStruct");
+        } else if (kind == "enum") {
+            base = defaultName(context, kind, "NewEnum");
+        } else if (kind == "dispatcher") {
+            base = defaultName(context, kind, "newEvent");
+        } else if (kind == "function") {
+            base = defaultName(context, kind, "newFunction");
+        } else if (kind == "event") {
+            base = defaultName(context, kind, "fired");
+        } else if (kind == "graph") {
+            base = defaultName(context, kind, "NewGraph");
+        } else if (kind == "machine") {
+            base = defaultName(context, kind, "NewMachine");
+        } else {
+            return refuse(reasonNotFound(context));
+        }
+    }
+    if (!validName(base)) {
+        return refuse(fill(say(context, "reason:typeName"), {base}));
+    }
+    const bool types = kind == "struct" || kind == "enum" || kind == "dispatcher" || kind == "function";
+    const bool events = kind == "event";
+    if (types && nameUsedByType(next, base)) {
+        return refuse(fill(say(context, "reason:typeTaken"), {base}));
+    }
+    if (events && eventNameUsed(next, base, {})) {
+        return refuse(fill(say(context, "reason:typeTaken"), {base}));
+    }
+    if ((kind == "graph" || kind == "machine" || kind == "state") && graphNameUsed(next, base, {})) {
+        return refuse(fill(say(context, "reason:typeTaken"), {base}));
+    }
+    if (kind == "struct") {
+        StructDef def;
+        def.id = freshId(next, 't');
+        def.name = base;
+        Param field;
+        field.id = freshId(next, 'p');
+        field.name = defaultName(context, "field", "field");
+        field.type = "float";
+        field.defaultValue = defaultValue(next, field.type);
+        def.fields.push_back(std::move(field));
+        const std::string id = def.id;
+        next.structs.push_back(std::move(def));
+        return changed(std::move(next), id);
+    }
+    if (kind == "enum") {
+        EnumDef def;
+        def.id = freshId(next, 't');
+        def.name = base;
+        def.options.push_back(defaultName(context, "option", "Option"));
+        const std::string id = def.id;
+        next.enums.push_back(std::move(def));
+        return changed(std::move(next), id);
+    }
+    if (kind == "dispatcher") {
+        Dispatcher def;
+        def.id = freshId(next, 'd');
+        def.name = base;
+        def.isPublic = true;
+        const std::string id = def.id;
+        next.dispatchers.push_back(std::move(def));
+        return changed(std::move(next), id);
+    }
+    if (kind == "function") {
+        Graph function;
+        function.id = freshId(next, 'f');
+        function.kind = GraphKind::Function;
+        function.name = base;
+        const std::string id = function.id;
+        next.graphs.push_back(std::move(function));
+        Graph& created = *findGraph(next, id);
+        Node entry;
+        entry.id = freshId(next, 'n');
+        entry.type = "function.entry";
+        entry.x = 40;
+        entry.y = 60;
+        entry.data = nlohmann::json::object();
+        entry.values = nlohmann::json::object();
+        created.nodes.push_back(std::move(entry));
+        Node result;
+        result.id = freshId(next, 'n');
+        result.type = "function.return";
+        result.x = 360;
+        result.y = 60;
+        result.data = nlohmann::json::object();
+        result.values = nlohmann::json::object();
+        created.nodes.push_back(std::move(result));
+        return changed(std::move(next), id, id);
+    }
+    if (kind == "event") {
+        Graph* main = nullptr;
+        for (Graph& graph : next.graphs) {
+            if (graph.kind == GraphKind::Event) {
+                main = &graph;
+                break;
+            }
+        }
+        if (main == nullptr) {
+            Graph graph;
+            graph.id = freshId(next, 'g');
+            graph.kind = GraphKind::Event;
+            graph.name = defaultName(context, "graph", "NewGraph");
+            const std::string graphId = graph.id;
+            next.graphs.push_back(std::move(graph));
+            main = findGraph(next, graphId);
+        }
+        Node node;
+        node.id = freshId(next, 'n');
+        node.type = "event.custom";
+        node.data = nlohmann::json{{"name", base}, {"params", nlohmann::json::array()}, {"public", false},
+                                   {"again", "ignore"}};
+        node.values = nlohmann::json::object();
+        double bottom = 60;
+        for (const Node& each : main->nodes) {
+            bottom = std::max(bottom, each.y + 160);
+        }
+        for (const Comment& box : main->comments) {
+            bottom = std::max(bottom, box.y + box.height + 40);
+        }
+        node.x = 40;
+        node.y = bottom;
+        const std::string page = main->id;
+        const std::string id = node.id;
+        main->nodes.push_back(std::move(node));
+        return changed(std::move(next), id, page);
+    }
+    if (kind == "graph") {
+        Graph graph;
+        graph.id = freshId(next, 'g');
+        graph.kind = GraphKind::Event;
+        graph.name = base;
+        const std::string id = graph.id;
+        next.graphs.push_back(std::move(graph));
+        return changed(std::move(next), id, id);
+    }
+    if (kind == "machine") {
+        Graph machine;
+        machine.id = freshId(next, 'm');
+        machine.kind = GraphKind::Machine;
+        machine.name = base;
+        const std::string machineId = machine.id;
+        next.graphs.push_back(std::move(machine));
+        Graph state;
+        state.id = freshId(next, 's');
+        state.kind = GraphKind::State;
+        std::string stateName = defaultName(context, "state", "newState");
+        int suffix = 2;
+        while (graphNameUsed(next, stateName, {})) {
+            stateName = defaultName(context, "state", "newState") + std::to_string(suffix);
+            ++suffix;
+        }
+        state.name = stateName;
+        state.machine = machineId;
+        const std::string stateId = state.id;
+        next.graphs.push_back(std::move(state));
+        Graph& machineGraph = *findGraph(next, machineId);
+        Graph& stateGraph = *findGraph(next, stateId);
+        Node start;
+        start.id = freshId(next, 'n');
+        start.type = "machine.state";
+        start.x = 40;
+        start.y = 60;
+        start.data = nlohmann::json{{"state", stateId}, {"start", true}};
+        start.values = nlohmann::json::object();
+        machineGraph.nodes.push_back(std::move(start));
+        Node entry;
+        entry.id = freshId(next, 'n');
+        entry.type = "state.entry";
+        entry.x = 40;
+        entry.y = 60;
+        entry.data = nlohmann::json::object();
+        entry.values = nlohmann::json::object();
+        stateGraph.nodes.push_back(std::move(entry));
+        return changed(std::move(next), machineId, machineId);
+    }
+    return refuse(reasonNotFound(context));
+}
+
+namespace {
+
+void renameEnumOption(Asset& asset, const std::string& enumId, const std::string& from, const std::string& to,
+                      const Context& context)
+{
+    const std::string type = "enum:" + enumId;
+    for (Graph& graph : asset.graphs) {
+        for (Node& node : graph.nodes) {
+            if (node.type == "enum.value" && textMember(node.data, "enum") == enumId
+                && textMember(node.data, "option") == from) {
+                node.data["option"] = to;
+            }
+            if (!node.values.is_object()) {
+                continue;
+            }
+            const NodeSpec spec = specOf(asset, graph, node, context);
+            for (const PinSpec& pin : spec.inputs) {
+                if (pin.type != type) {
+                    continue;
+                }
+                const auto found = node.values.find(pin.id);
+                if (found != node.values.end() && found->is_string() && found->get<std::string>() == from) {
+                    *found = to;
+                }
+            }
+        }
+    }
+    const auto rename = [&type, &from, &to](const std::string& held, nlohmann::json& value) {
+        if (held == type && value.is_string() && value.get<std::string>() == from) {
+            value = to;
+        }
+    };
+    for (Variable& variable : asset.variables) {
+        rename(variable.type, variable.defaultValue);
+    }
+    for (StructDef& def : asset.structs) {
+        for (Param& field : def.fields) {
+            rename(field.type, field.defaultValue);
+        }
+    }
+    for (Dispatcher& dispatcher : asset.dispatchers) {
+        for (Param& param : dispatcher.params) {
+            rename(param.type, param.defaultValue);
+        }
+    }
+    for (Graph& graph : asset.graphs) {
+        for (Param& param : graph.inputs) {
+            rename(param.type, param.defaultValue);
+        }
+        for (Param& param : graph.outputs) {
+            rename(param.type, param.defaultValue);
+        }
+        for (Variable& local : graph.locals) {
+            rename(local.type, local.defaultValue);
+        }
+    }
+}
+
+std::size_t countOptionUses(const Asset& asset, const std::string& enumId, const std::string& option,
+                            const Context& context)
+{
+    std::size_t uses = 0;
+    const std::string type = "enum:" + enumId;
+    for (const Graph& graph : asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type == "enum.value" && textMember(node.data, "enum") == enumId
+                && textMember(node.data, "option") == option) {
+                ++uses;
+            }
+            if (!node.values.is_object()) {
+                continue;
+            }
+            const NodeSpec spec = specOf(asset, graph, node, context);
+            for (const PinSpec& pin : spec.inputs) {
+                if (pin.type != type) {
+                    continue;
+                }
+                const auto found = node.values.find(pin.id);
+                if (found != node.values.end() && found->is_string() && found->get<std::string>() == option) {
+                    ++uses;
+                }
+            }
+        }
+    }
+    const auto count = [&type, &option, &uses](const std::string& held, const nlohmann::json& value) {
+        if (held == type && value.is_string() && value.get<std::string>() == option) {
+            ++uses;
+        }
+    };
+    for (const Variable& variable : asset.variables) {
+        count(variable.type, variable.defaultValue);
+    }
+    for (const StructDef& def : asset.structs) {
+        for (const Param& field : def.fields) {
+            count(field.type, field.defaultValue);
+        }
+    }
+    for (const Dispatcher& dispatcher : asset.dispatchers) {
+        for (const Param& param : dispatcher.params) {
+            count(param.type, param.defaultValue);
+        }
+    }
+    for (const Graph& graph : asset.graphs) {
+        for (const Param& param : graph.inputs) {
+            count(param.type, param.defaultValue);
+        }
+        for (const Param& param : graph.outputs) {
+            count(param.type, param.defaultValue);
+        }
+        for (const Variable& local : graph.locals) {
+            count(local.type, local.defaultValue);
+        }
+    }
+    return uses;
+}
+
+void remapEnumSwitches(Asset& asset, const std::string& enumId, const std::vector<std::string>& before,
+                       const std::vector<std::string>& after)
+{
+    const std::string type = "enum:" + enumId;
+    for (Graph& graph : asset.graphs) {
+        std::vector<std::string> targets;
+        for (const Node& node : graph.nodes) {
+            if (node.type == "flow.switch" && textMember(node.data, "on") == type) {
+                targets.push_back(node.id);
+            }
+        }
+        for (const std::string& node : targets) {
+            remapCaseWires(graph, node, before, after);
+        }
+    }
+}
+
+void renameStructField(Asset& asset, const std::string& structId, const std::string& from, const std::string& to)
+{
+    const std::string type = "struct:" + structId;
+    const auto rename = [&type, &from, &to](const std::string& held, nlohmann::json& value) {
+        if (held != type || !value.is_object()) {
+            return;
+        }
+        const auto found = value.find(from);
+        if (found == value.end()) {
+            return;
+        }
+        nlohmann::json copy = *found;
+        value.erase(found);
+        value[to] = std::move(copy);
+    };
+    for (Variable& variable : asset.variables) {
+        rename(variable.type, variable.defaultValue);
+    }
+    for (StructDef& def : asset.structs) {
+        for (Param& field : def.fields) {
+            rename(field.type, field.defaultValue);
+        }
+    }
+    for (Dispatcher& dispatcher : asset.dispatchers) {
+        for (Param& param : dispatcher.params) {
+            rename(param.type, param.defaultValue);
+        }
+    }
+    for (Graph& graph : asset.graphs) {
+        for (Param& param : graph.inputs) {
+            rename(param.type, param.defaultValue);
+        }
+        for (Param& param : graph.outputs) {
+            rename(param.type, param.defaultValue);
+        }
+        for (Variable& local : graph.locals) {
+            rename(local.type, local.defaultValue);
+        }
+    }
+}
+
+}
+
+Outcome Blueprint::editType(std::string_view name, std::string_view field, const nlohmann::json& value) const
+{
+    const Context& context = *m_context;
+    if (context.readOnly) {
+        return refuse(say(context, "reason:readOnly"));
+    }
+    Asset next = *m_asset;
+    const std::string given(field);
+    const std::string text = value.is_string() ? value.get<std::string>() : std::string();
+    if (const StructDef* found = structOf(next, name)) {
+        const std::string id = found->id;
+        if (given == "delete") {
+            std::erase_if(next.structs, [&id](const StructDef& def) { return def.id == id; });
+            return changed(std::move(next));
+        }
+        StructDef* def = nullptr;
+        for (StructDef& candidate : next.structs) {
+            if (candidate.id == id) {
+                def = &candidate;
+            }
+        }
+        if (def == nullptr) {
+            return refuse(reasonNotFound(context));
+        }
+        if (given == "name") {
+            if (!validName(text)) {
+                return refuse(fill(say(context, "reason:typeName"), {text}));
+            }
+            if (text != def->name && nameUsedByType(next, text)) {
+                return refuse(fill(say(context, "reason:typeTaken"), {text}));
+            }
+            def->name = text;
+            return changed(std::move(next), id);
+        }
+        if (given == "addField") {
+            Param fieldValue;
+            std::set<std::string, std::less<>> used;
+            fieldValue.id = nextId(next, 'p', used);
+            fieldValue.name = defaultName(context, "field", "field");
+            fieldValue.type = "float";
+            fieldValue.defaultValue = defaultValue(next, fieldValue.type);
+            def->fields.push_back(std::move(fieldValue));
+            return changed(std::move(next), id);
+        }
+        if (given.starts_with("removeField.")) {
+            const std::string key = given.substr(12);
+            if (def->fields.size() <= 1) {
+                return refuse(say(context, "reason:lastField"));
+            }
+            const auto foundField = std::find_if(def->fields.begin(), def->fields.end(), [&key](const Param& param) {
+                return param.id == key || param.name == key;
+            });
+            if (foundField == def->fields.end()) {
+                return refuse(reasonNoField(context, key));
+            }
+            def->fields.erase(foundField);
+            return changed(std::move(next), id);
+        }
+        if (given.starts_with("field.")) {
+            const std::string rest = given.substr(6);
+            const std::size_t dot = rest.rfind('.');
+            if (dot == std::string::npos) {
+                return refuse(reasonNoField(context, given));
+            }
+            const std::string key = rest.substr(0, dot);
+            const std::string property = rest.substr(dot + 1);
+            Param* param = nullptr;
+            for (Param& candidate : def->fields) {
+                if (candidate.id == key || candidate.name == key) {
+                    param = &candidate;
+                }
+            }
+            if (param == nullptr) {
+                return refuse(reasonNoField(context, key));
+            }
+            if (property == "name") {
+                if (!validName(text)) {
+                    return refuse(fill(say(context, "reason:typeName"), {text}));
+                }
+                for (const Param& other : def->fields) {
+                    if (other.id != param->id && other.name == text) {
+                        return refuse(fill(say(context, "reason:typeTaken"), {text}));
+                    }
+                }
+                const std::string previous = param->name;
+                param->name = text;
+                if (previous != text) {
+                    renameStructField(next, id, previous, text);
+                }
+                return changed(std::move(next), id);
+            }
+            if (property == "type") {
+                param->type = parseType(text).has_value() ? text : std::string("any");
+                return changed(std::move(next), id);
+            }
+            if (property == "default") {
+                param->defaultValue = value;
+                return changed(std::move(next), id);
+            }
+            return refuse(reasonNoField(context, given));
+        }
+        return refuse(reasonNoField(context, given));
+    }
+    if (const EnumDef* found = enumOf(next, name)) {
+        const std::string id = found->id;
+        if (given == "delete") {
+            std::erase_if(next.enums, [&id](const EnumDef& def) { return def.id == id; });
+            return changed(std::move(next));
+        }
+        EnumDef* def = nullptr;
+        for (EnumDef& candidate : next.enums) {
+            if (candidate.id == id) {
+                def = &candidate;
+            }
+        }
+        if (def == nullptr) {
+            return refuse(reasonNotFound(context));
+        }
+        if (given == "name") {
+            if (!validName(text)) {
+                return refuse(fill(say(context, "reason:typeName"), {text}));
+            }
+            if (text != def->name && nameUsedByType(next, text)) {
+                return refuse(fill(say(context, "reason:typeTaken"), {text}));
+            }
+            def->name = text;
+            return changed(std::move(next), id);
+        }
+        if (given == "addOption") {
+            std::string option = defaultName(context, "option", "Option");
+            int suffix = 2;
+            const std::string base = option;
+            while (std::find(def->options.begin(), def->options.end(), option) != def->options.end()) {
+                option = base + std::to_string(suffix);
+                ++suffix;
+            }
+            def->options.push_back(option);
+            return changed(std::move(next), id);
+        }
+        if (given.starts_with("removeOption.")) {
+            const std::string option = given.substr(13);
+            const auto foundOption = std::find(def->options.begin(), def->options.end(), option);
+            if (foundOption == def->options.end()) {
+                return refuse(fill(say(context, "reason:noOption"), {option}));
+            }
+            if (def->options.size() <= 1) {
+                return refuse(say(context, "reason:lastOption"));
+            }
+            const std::size_t uses = countOptionUses(next, id, option, context);
+            if (uses > 0) {
+                return refuse(fill(say(context, "reason:optionUsed"), {option, std::to_string(uses)}));
+            }
+            std::vector<std::string> before;
+            for (const std::string& each : def->options) {
+                before.push_back("s:" + each);
+            }
+            def->options.erase(foundOption);
+            std::vector<std::string> after;
+            for (const std::string& each : def->options) {
+                after.push_back("s:" + each);
+            }
+            remapEnumSwitches(next, id, before, after);
+            return changed(std::move(next), id);
+        }
+        if (given == "options") {
+            if (!value.is_array()) {
+                return refuse(reasonNotFound(context));
+            }
+            std::vector<std::string> list;
+            std::set<std::string, std::less<>> seen;
+            for (const nlohmann::json& entry : value) {
+                if (!entry.is_string()) {
+                    return refuse(reasonNotFound(context));
+                }
+                const std::string option = entry.get<std::string>();
+                if (!validName(option)) {
+                    return refuse(fill(say(context, "reason:typeName"), {option}));
+                }
+                if (!seen.insert(option).second) {
+                    return refuse(fill(say(context, "reason:typeTaken"), {option}));
+                }
+                list.push_back(option);
+            }
+            if (list.size() != def->options.size()) {
+                return refuse(say(context, "reason:optionOrder"));
+            }
+            for (const std::string& option : list) {
+                if (std::find(def->options.begin(), def->options.end(), option) == def->options.end()) {
+                    return refuse(say(context, "reason:optionOrder"));
+                }
+            }
+            std::vector<std::string> before;
+            for (const std::string& each : def->options) {
+                before.push_back("s:" + each);
+            }
+            std::vector<std::string> after;
+            for (const std::string& each : list) {
+                after.push_back("s:" + each);
+            }
+            def->options = std::move(list);
+            remapEnumSwitches(next, id, before, after);
+            return changed(std::move(next), id);
+        }
+        if (given.starts_with("option.")) {
+            const std::string option = given.substr(7);
+            const auto foundOption = std::find(def->options.begin(), def->options.end(), option);
+            if (foundOption == def->options.end()) {
+                return refuse(fill(say(context, "reason:noOption"), {option}));
+            }
+            if (!validName(text)) {
+                return refuse(fill(say(context, "reason:typeName"), {text}));
+            }
+            if (text != option && std::find(def->options.begin(), def->options.end(), text) != def->options.end()) {
+                return refuse(fill(say(context, "reason:typeTaken"), {text}));
+            }
+            *foundOption = text;
+            renameEnumOption(next, id, option, text, context);
+            return changed(std::move(next), id);
+        }
+        return refuse(reasonNoField(context, given));
+    }
+    if (const Dispatcher* found = dispatcherOf(next, name)) {
+        const std::string id = found->id;
+        if (given == "delete") {
+            std::erase_if(next.dispatchers, [&id](const Dispatcher& def) { return def.id == id; });
+            return changed(std::move(next));
+        }
+        Dispatcher* def = nullptr;
+        for (Dispatcher& candidate : next.dispatchers) {
+            if (candidate.id == id) {
+                def = &candidate;
+            }
+        }
+        if (def == nullptr) {
+            return refuse(reasonNotFound(context));
+        }
+        if (given == "name") {
+            if (!validName(text)) {
+                return refuse(fill(say(context, "reason:typeName"), {text}));
+            }
+            if (text != def->name && nameUsedByType(next, text)) {
+                return refuse(fill(say(context, "reason:typeTaken"), {text}));
+            }
+            def->name = text;
+            return changed(std::move(next), id);
+        }
+        if (given == "public") {
+            def->isPublic = value.is_boolean() && value.get<bool>();
+            return changed(std::move(next), id);
+        }
+        if (given == "addParam") {
+            Param param;
+            std::set<std::string, std::less<>> used;
+            param.id = nextId(next, 'p', used);
+            param.name = defaultName(context, "param", "argument");
+            int suffix = 2;
+            const std::string base = param.name;
+            while (std::find_if(def->params.begin(), def->params.end(),
+                                [&param](const Param& each) { return each.name == param.name; })
+                   != def->params.end()) {
+                param.name = base + std::to_string(suffix);
+                ++suffix;
+            }
+            param.type = "any";
+            param.defaultValue = defaultValue(next, param.type);
+            def->params.push_back(std::move(param));
+            return changed(std::move(next), id);
+        }
+        if (given.starts_with("removeParam.")) {
+            const std::string key = given.substr(12);
+            const auto target = std::find_if(def->params.begin(), def->params.end(), [&key](const Param& param) {
+                return param.id == key || param.name == key;
+            });
+            if (target == def->params.end()) {
+                return refuse(reasonNoField(context, key));
+            }
+            def->params.erase(target);
+            for (Graph& graph : next.graphs) {
+                std::vector<std::string> targets;
+                for (const Node& node : graph.nodes) {
+                    if (node.type.starts_with("dispatcher.") && textMember(node.data, "dispatcher") == id) {
+                        targets.push_back(node.id);
+                    }
+                }
+                for (const std::string& node : targets) {
+                    prunePins(next, graph, node, context);
+                }
+            }
+            return changed(std::move(next), id);
+        }
+        if (given.starts_with("param.")) {
+            const std::string rest = given.substr(6);
+            const std::size_t dot = rest.rfind('.');
+            if (dot == std::string::npos) {
+                return refuse(reasonNoField(context, given));
+            }
+            const std::string key = rest.substr(0, dot);
+            const std::string property = rest.substr(dot + 1);
+            Param* param = nullptr;
+            for (Param& candidate : def->params) {
+                if (candidate.id == key || candidate.name == key) {
+                    param = &candidate;
+                }
+            }
+            if (param == nullptr) {
+                return refuse(reasonNoField(context, key));
+            }
+            if (property == "name") {
+                if (!validName(text)) {
+                    return refuse(fill(say(context, "reason:typeName"), {text}));
+                }
+                for (const Param& other : def->params) {
+                    if (other.id != param->id && other.name == text) {
+                        return refuse(fill(say(context, "reason:typeTaken"), {text}));
+                    }
+                }
+                param->name = text;
+                return changed(std::move(next), id);
+            }
+            if (property == "type") {
+                param->type = parseType(text).has_value() ? text : std::string("any");
+                return changed(std::move(next), id);
+            }
+            if (property == "default") {
+                param->defaultValue = value;
+                return changed(std::move(next), id);
+            }
+            return refuse(reasonNoField(context, given));
+        }
+        return refuse(reasonNoField(context, given));
+    }
+    if (Graph* graph = graphOf(next, name)) {
+        const std::string id = graph->id;
+        if (given == "delete") {
+            std::erase_if(next.graphs, [&id](const Graph& each) { return each.id == id; });
+            return changed(std::move(next));
+        }
+        if (given == "name") {
+            if (!validName(text)) {
+                return refuse(fill(say(context, "reason:typeName"), {text}));
+            }
+            if (text != graph->name && (nameUsedByType(next, text) || graphNameUsed(next, text, id))) {
+                return refuse(fill(say(context, "reason:typeTaken"), {text}));
+            }
+            graph->name = text;
+            return changed(std::move(next), id);
+        }
+        if (graph->kind == GraphKind::Function) {
+            if (given == "public") {
+                graph->isPublic = value.is_boolean() && value.get<bool>();
+                return changed(std::move(next), id);
+            }
+            if (given == "pure") {
+                graph->pure = value.is_boolean() && value.get<bool>();
+                pruneFunctionCalls(next, id, context);
+                return changed(std::move(next), id);
+            }
+            if (given == "category") {
+                graph->category = text;
+                return changed(std::move(next), id);
+            }
+            if (given == "description") {
+                graph->description = text;
+                return changed(std::move(next), id);
+            }
+            if (given == "inputs" || given == "outputs") {
+                const std::vector<Param>& existing = given == "inputs" ? graph->inputs : graph->outputs;
+                std::vector<Param> params;
+                std::string reason;
+                if (!normalizeParams(next, value, existing, context, params, reason)) {
+                    return refuse(std::move(reason));
+                }
+                if (given == "inputs") {
+                    graph->inputs = std::move(params);
+                } else {
+                    graph->outputs = std::move(params);
+                }
+                pruneFunctionCalls(next, id, context);
+                return changed(std::move(next), id);
+            }
+            if (given == "addInput" || given == "addOutput") {
+                std::vector<Param>& params = given == "addInput" ? graph->inputs : graph->outputs;
+                Param param;
+                std::set<std::string, std::less<>> used;
+                param.id = nextId(next, 'p', used);
+                param.name = defaultName(context, "param", "argument");
+                int suffix = 2;
+                const std::string base = param.name;
+                while (std::find_if(params.begin(), params.end(), [&param](const Param& each) {
+                           return each.name == param.name;
+                       }) != params.end()) {
+                    param.name = base + std::to_string(suffix);
+                    ++suffix;
+                }
+                param.type = "any";
+                param.defaultValue = defaultValue(next, param.type);
+                params.push_back(std::move(param));
+                pruneFunctionCalls(next, id, context);
+                return changed(std::move(next), id);
+            }
+            if (given.starts_with("removeInput.") || given.starts_with("removeOutput.")) {
+                const bool input = given.starts_with("removeInput.");
+                const std::string key = given.substr(input ? 12 : 13);
+                std::vector<Param>& params = input ? graph->inputs : graph->outputs;
+                const auto target = std::find_if(params.begin(), params.end(), [&key](const Param& param) {
+                    return param.id == key || param.name == key;
+                });
+                if (target == params.end()) {
+                    return refuse(reasonNoField(context, key));
+                }
+                params.erase(target);
+                pruneFunctionCalls(next, id, context);
+                return changed(std::move(next), id);
+            }
+            if (given.starts_with("input.") || given.starts_with("output.")) {
+                const bool input = given.starts_with("input.");
+                const std::string rest = given.substr(input ? 6 : 7);
+                const std::size_t dot = rest.rfind('.');
+                if (dot == std::string::npos) {
+                    return refuse(reasonNoField(context, given));
+                }
+                const std::string key = rest.substr(0, dot);
+                const std::string property = rest.substr(dot + 1);
+                std::vector<Param>& params = input ? graph->inputs : graph->outputs;
+                Param* param = nullptr;
+                for (Param& candidate : params) {
+                    if (candidate.id == key || candidate.name == key) {
+                        param = &candidate;
+                    }
+                }
+                if (param == nullptr) {
+                    return refuse(reasonNoField(context, key));
+                }
+                if (property == "name") {
+                    if (!validName(text)) {
+                        return refuse(fill(say(context, "reason:typeName"), {text}));
+                    }
+                    for (const Param& other : params) {
+                        if (other.id != param->id && other.name == text) {
+                            return refuse(fill(say(context, "reason:typeTaken"), {text}));
+                        }
+                    }
+                    param->name = text;
+                    return changed(std::move(next), id);
+                }
+                if (property == "type") {
+                    param->type = parseType(text).has_value() ? text : std::string("any");
+                    pruneFunctionCalls(next, id, context);
+                    return changed(std::move(next), id);
+                }
+                if (property == "default") {
+                    param->defaultValue = value;
+                    return changed(std::move(next), id);
+                }
+                return refuse(reasonNoField(context, given));
+            }
+        }
+        return refuse(reasonNoField(context, given));
+    }
+    return refuse(reasonNotFound(context));
+}
+
+}
