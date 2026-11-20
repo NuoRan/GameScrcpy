@@ -19,6 +19,7 @@ Item {
     readonly property string dragKey: "application/x-gamescrcpy-blueprint"
 
     signal itemActivated(var item)
+    signal itemContextRequested(var item, point at)
     signal addClicked(string section)
     signal newRequested(string kind)
 
@@ -164,23 +165,31 @@ Item {
         required property var payload
         property point origin
         property bool dragging: false
+        property bool contextSeen: false
         property int modifiers: Qt.NoModifier
 
         signal dragStarted(var payload, point scene)
         signal dragMoved(point scene)
         signal dragEnded(bool drop)
         signal activated(var payload)
+        signal contextRequested(var payload, point scene)
 
         hoverEnabled: true
         preventStealing: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onPressed: mouse => {
+            grip.contextSeen = mouse.button === Qt.RightButton
+            if (grip.contextSeen) {
+                grip.contextRequested(grip.payload, grip.mapToItem(null, mouse.x, mouse.y))
+                return
+            }
             grip.origin = Qt.point(mouse.x, mouse.y)
             grip.modifiers = mouse.modifiers
             grip.dragging = false
         }
         onPositionChanged: mouse => {
-            if (!grip.pressed)
+            if (!grip.pressed || grip.contextSeen)
                 return
             const scene = grip.mapToItem(null, mouse.x, mouse.y)
             if (!grip.dragging) {
@@ -197,6 +206,10 @@ Item {
             grip.dragMoved(scene)
         }
         onReleased: {
+            if (grip.contextSeen) {
+                grip.contextSeen = false
+                return
+            }
             if (grip.dragging) {
                 grip.dragging = false
                 grip.dragEnded(true)
@@ -206,6 +219,7 @@ Item {
             }
         }
         onCanceled: {
+            grip.contextSeen = false
             if (grip.dragging) {
                 grip.dragging = false
                 grip.dragEnded(false)
@@ -466,6 +480,7 @@ Item {
                                     onDragMoved: scene => sidebar.moveDrag(scene)
                                     onDragEnded: drop => sidebar.endDrag(drop)
                                     onActivated: payload => sidebar.activate(payload)
+                                    onContextRequested: (payload, scene) => sidebar.itemContextRequested(payload, scene)
                                     onContainsMouseChanged: {
                                         if (itemGrip.containsMouse && entry.description !== "")
                                             sidebar.showTip(entry.description, itemGrip.mapToItem(sidebar, itemGrip.width / 2, 0))
@@ -541,7 +556,9 @@ Item {
                                         textFormat: Text.PlainText
                                         text: entry.modelData.title ?? ""
                                         elide: Text.ElideRight
-                                        color: itemGrip.containsMouse ? Theme.colors.textPrimary : Theme.colors.textSecondary
+                                        color: entry.modelData.disabled === true ? Theme.colors.textDisabled
+                                               : itemGrip.containsMouse ? Theme.colors.textPrimary
+                                                                        : Theme.colors.textSecondary
                                         font.pixelSize: Theme.type.caption.size
                                     }
                                 }

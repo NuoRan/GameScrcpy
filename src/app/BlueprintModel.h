@@ -85,6 +85,7 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QStringList reached READ reached NOTIFY reachedChanged FINAL)
     Q_PROPERTY(QString diffBase READ diffBase WRITE setDiffBase NOTIFY diffBaseChanged FINAL)
     Q_PROPERTY(QVariantList diffRemoved READ diffRemoved NOTIFY graphChanged FINAL)
+    Q_PROPERTY(QVariantMap blueprintReferences READ blueprintReferences NOTIFY blueprintReferencesChanged FINAL)
 
 public:
     explicit BlueprintModel(QObject* parent = nullptr);
@@ -126,6 +127,8 @@ public:
     [[nodiscard]] QString diffBase() const { return m_diffBase; }
     void setDiffBase(const QString& base);
     [[nodiscard]] QVariantList diffRemoved() const { return m_diffRemoved; }
+    [[nodiscard]] QVariantMap blueprintReferences() const { return m_references; }
+    [[nodiscard]] QVariantList bookmarks() const;
 
     Q_INVOKABLE QString check(const QString& from, const QString& fromPin, const QString& to, const QString& toPin) const;
     Q_INVOKABLE QString connectPins(const QString& from, const QString& fromPin, const QString& to, const QString& toPin);
@@ -171,6 +174,16 @@ public:
     Q_INVOKABLE bool redo();
     Q_INVOKABLE QVariantList find(const QString& query);
     Q_INVOKABLE void focusNode(const QString& key);
+    Q_INVOKABLE QStringList referenceTargets(const QString& node) const;
+    Q_INVOKABLE void findReferences(const QString& what, bool profile);
+    Q_INVOKABLE void setReferenceScope(bool profile);
+    Q_INVOKABLE void closeReferences();
+    Q_INVOKABLE void setBookmark(int number);
+    Q_INVOKABLE bool jumpBookmark(int number);
+    Q_INVOKABLE bool jumpBookmarkId(const QString& id);
+    Q_INVOKABLE QString addBookmark(const QString& name);
+    Q_INVOKABLE QString renameBookmark(const QString& id, const QString& name);
+    Q_INVOKABLE QString deleteBookmark(const QString& id);
 
     Q_INVOKABLE void hit(const QString& position);
     Q_INVOKABLE void pausedAt(const QString& position, const QVariantMap& values);
@@ -197,6 +210,8 @@ signals:
     void pausedChanged();
     void reachedChanged();
     void diffBaseChanged();
+    void blueprintReferencesChanged();
+    void bookmarksChanged();
     void pulse(const QString& node, const QString& wire);
     void toast(const QString& text);
     void focusRequested(const QString& key);
@@ -227,11 +242,22 @@ private:
         double zoom = 1;
     };
 
+    struct Bookmark {
+        std::string id;
+        int number = 0;
+        std::string name;
+        std::string page;
+        double x = 0;
+        double y = 0;
+        double zoom = 1;
+    };
+
     struct FileState {
         std::string page;
         std::map<std::string, PageView, std::less<>> views;
         std::set<std::string, std::less<>> breakpoints;
         std::set<std::string, std::less<>> disabled;
+        std::vector<Bookmark> bookmarks;
     };
 
     [[nodiscard]] BlueprintText* text() const;
@@ -256,6 +282,11 @@ private:
     [[nodiscard]] FileState& fileState();
     void loadPersonalState();
     void savePersonalState();
+    [[nodiscard]] nlohmann::ordered_json bookmarkSection() const;
+    [[nodiscard]] std::string freshBookmarkId() const;
+    [[nodiscard]] bool applyBookmark(const Bookmark& bookmark);
+    void publishReferences();
+    [[nodiscard]] QString referenceTitle(const std::string& page) const;
 
     QPointer<QObject> m_bench;
     QPointer<QObject> m_documentObject;
@@ -295,6 +326,10 @@ private:
     QStringList m_reached;
     QString m_diffBase;
     QVariantList m_diffRemoved;
+    QVariantMap m_references;
+    std::string m_referenceWhat;
+    std::string m_referenceName;
+    bool m_referenceProfile = false;
     std::map<QString, MachineRun> m_machines;
     QString m_lastHit;
 };

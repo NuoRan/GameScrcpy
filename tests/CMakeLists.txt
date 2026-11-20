@@ -1189,6 +1189,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/Fixture.h
         unit/bp/MemberTests.cpp
         unit/bp/NodeTests.cpp
+        unit/bp/ReferenceTests.cpp
         unit/bp/RuleTests.cpp
         unit/bp/TypeTests.cpp
         unit/bp/ViewTests.cpp

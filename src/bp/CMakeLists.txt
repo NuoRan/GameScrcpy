@@ -5,6 +5,7 @@ add_library(gs_bp STATIC
     include/gs/bp/Compile.h
     include/gs/bp/Context.h
     include/gs/bp/Nodes.h
+    include/gs/bp/References.h
     include/gs/bp/Rules.h
     include/gs/bp/Types.h
     src/Api.cpp
@@ -18,6 +19,7 @@ add_library(gs_bp STATIC
     src/Edit.cpp
     src/Members.cpp
     src/Nodes.cpp
+    src/References.cpp
     src/Rules.cpp
     src/Types.cpp
     src/View.cpp

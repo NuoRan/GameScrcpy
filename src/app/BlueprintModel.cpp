@@ -9,6 +9,7 @@
 #include "ScriptWorkbenchApi.h"
 
 #include <gs/bp/Api.h>
+#include <gs/bp/References.h>
 #include <gs/codedebug/Instrument.h>
 #include <gs/input/Profile.h>
 #include <gs/platform/AtomicFile.h>
@@ -68,6 +69,13 @@ QString label(const BlueprintLabels& labels, std::string_view key, const char* f
 {
     const std::string text = labels.text(key);
     return text.empty() ? say(fallback) : qs(text);
+}
+
+QString numberedName(const QString& pattern, int number)
+{
+    QString text = pattern;
+    text.replace(QStringLiteral("%1"), QString::number(number));
+    return text;
 }
 
 template <class Json>
@@ -301,6 +309,34 @@ void BlueprintModel::loadPersonalState()
                 }
             }
         }
+        if (const auto marks = it.value().find("bookmarks"); marks != it.value().end() && marks->is_array()) {
+            for (const nlohmann::json& mark : *marks) {
+                if (!mark.is_object() || !mark.contains("page") || !mark["page"].is_string()) {
+                    continue;
+                }
+                Bookmark bookmark;
+                bookmark.id = mark.value("id", std::string());
+                bookmark.number = std::clamp(mark.value("number", 0), 0, 9);
+                bookmark.name = mark.value("name", std::string());
+                bookmark.page = mark.value("page", std::string());
+                bookmark.x = mark.value("x", 0.0);
+                bookmark.y = mark.value("y", 0.0);
+                bookmark.zoom = mark.value("zoom", 1.0);
+                if (bookmark.id.empty()) {
+                    int index = 1;
+                    const auto taken = [&state](const std::string& candidate) {
+                        return std::ranges::any_of(state.bookmarks, [&candidate](const Bookmark& each) {
+                            return each.id == candidate;
+                        });
+                    };
+                    while (taken("b" + std::to_string(index))) {
+                        ++index;
+                    }
+                    bookmark.id = "b" + std::to_string(index);
+                }
+                state.bookmarks.push_back(std::move(bookmark));
+            }
+        }
         m_personal[it.key()] = std::move(state);
     }
 }
@@ -326,10 +362,21 @@ void BlueprintModel::savePersonalState()
         for (const auto& [page, view] : state.views) {
             views[page] = {{"x", view.x}, {"y", view.y}, {"zoom", view.zoom}};
         }
+        nlohmann::json marks = nlohmann::json::array();
+        for (const Bookmark& bookmark : state.bookmarks) {
+            marks.push_back({{"id", bookmark.id},
+                             {"number", bookmark.number},
+                             {"name", bookmark.name},
+                             {"page", bookmark.page},
+                             {"x", bookmark.x},
+                             {"y", bookmark.y},
+                             {"zoom", bookmark.zoom}});
+        }
         files[path] = {{"page", state.page},
                        {"views", std::move(views)},
                        {"breakpoints", state.breakpoints},
-                       {"disabled", state.disabled}};
+                       {"disabled", state.disabled},
+                       {"bookmarks", std::move(marks)}};
     }
     nlohmann::json root = nlohmann::json::object();
     root["format"] = kPersonalFormat;
@@ -384,6 +431,10 @@ void BlueprintModel::setDocument(QObject* document)
     m_problem.clear();
     m_problemLine = 0;
     m_selection.clear();
+    m_references.clear();
+    m_referenceWhat.clear();
+    m_referenceName.clear();
+    m_referenceProfile = false;
     m_page.clear();
     m_machines.clear();
     m_details.clear();
@@ -410,6 +461,7 @@ void BlueprintModel::setDocument(QObject* document)
     emit selectionChanged();
     emit pageChanged();
     emit detailsChanged();
+    emit blueprintReferencesChanged();
     parse();
 }
 
@@ -702,7 +754,10 @@ void BlueprintModel::publish()
     }
     const std::string page = utf8(m_page);
     m_crumbs = variantOf(m_bp->crumbs(page)).toList();
-    const nlohmann::ordered_json sidebar = m_bp->sidebar(page);
+    nlohmann::ordered_json sidebar = m_bp->sidebar(page);
+    if (documentPath().endsWith(QStringLiteral(".gsbp"))) {
+        sidebar.push_back(bookmarkSection());
+    }
     m_sidebar = variantOf(sidebar).toList();
     m_sidebarText = qs(sidebar.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     PageView view;
@@ -1307,6 +1362,347 @@ void BlueprintModel::focusNode(const QString& key)
     }
     setSelection({key});
     emit focusRequested(key);
+}
+
+QStringList BlueprintModel::referenceTargets(const QString& node) const
+{
+    QStringList list;
+    if (m_bp == nullptr || m_context == nullptr || node.isEmpty()) {
+        return list;
+    }
+    const bp::Node* found = bp::findNode(m_bp->asset(), utf8(node));
+    if (found == nullptr) {
+        return list;
+    }
+    for (const std::string& what : bp::referenceTargets(m_bp->asset(), *found, *m_context)) {
+        list.push_back(qs(what));
+    }
+    return list;
+}
+
+void BlueprintModel::findReferences(const QString& what, bool profile)
+{
+    m_referenceWhat = utf8(what);
+    m_referenceProfile = profile;
+    m_referenceName = m_referenceWhat;
+    if (m_bp != nullptr && m_context != nullptr) {
+        m_referenceName = bp::referenceName(m_bp->asset(), *m_context, m_referenceWhat);
+    }
+    publishReferences();
+    emit blueprintReferencesChanged();
+}
+
+void BlueprintModel::setReferenceScope(bool profile)
+{
+    if (profile == m_referenceProfile) {
+        return;
+    }
+    m_referenceProfile = profile;
+    publishReferences();
+    emit blueprintReferencesChanged();
+}
+
+void BlueprintModel::closeReferences()
+{
+    if (m_references.isEmpty()) {
+        return;
+    }
+    m_references.clear();
+    emit blueprintReferencesChanged();
+}
+
+void BlueprintModel::publishReferences()
+{
+    QVariantMap made;
+    made.insert(QStringLiteral("open"), true);
+    made.insert(QStringLiteral("scope"), m_referenceProfile ? QStringLiteral("profile") : QStringLiteral("blueprint"));
+    made.insert(QStringLiteral("name"), qs(m_referenceName));
+    made.insert(QStringLiteral("what"), qs(m_referenceWhat));
+    QVariantList rows;
+    if (m_bp != nullptr && !m_referenceWhat.empty()) {
+        const QString current = documentPath();
+        if (m_referenceProfile) {
+            const QString root = folder().isEmpty() ? documentFolder() : folder();
+            const nlohmann::ordered_json list = bp::referencesInFolder(
+                toPath(root), utf8(documentPath()), m_referenceWhat, m_api, &m_labels);
+            for (const nlohmann::ordered_json& row : list) {
+                const QString file = qs(row.value("file", std::string()));
+                QVariantMap entry;
+                entry.insert(QStringLiteral("page"), qs(row.value("page", std::string())));
+                entry.insert(QStringLiteral("pageTitle"), qs(row.value("pageTitle", std::string())));
+                entry.insert(QStringLiteral("node"), qs(row.value("node", std::string())));
+                entry.insert(QStringLiteral("title"), qs(row.value("title", std::string())));
+                entry.insert(QStringLiteral("detail"), qs(row.value("detail", std::string())));
+                entry.insert(QStringLiteral("file"), file);
+                entry.insert(QStringLiteral("fileName"), file.section(u'/', -1));
+                entry.insert(QStringLiteral("here"), file == current);
+                rows.push_back(entry);
+            }
+        } else {
+            const nlohmann::ordered_json list = m_bp->references(m_referenceWhat);
+            for (const nlohmann::ordered_json& row : list) {
+                QVariantMap entry;
+                entry.insert(QStringLiteral("page"), qs(row.value("page", std::string())));
+                entry.insert(QStringLiteral("pageTitle"), qs(row.value("pageTitle", std::string())));
+                entry.insert(QStringLiteral("node"), qs(row.value("node", std::string())));
+                entry.insert(QStringLiteral("title"), qs(row.value("title", std::string())));
+                entry.insert(QStringLiteral("detail"), qs(row.value("detail", std::string())));
+                entry.insert(QStringLiteral("file"), QString());
+                entry.insert(QStringLiteral("fileName"), QString());
+                entry.insert(QStringLiteral("here"), true);
+                rows.push_back(entry);
+            }
+        }
+    }
+    made.insert(QStringLiteral("count"), static_cast<int>(rows.size()));
+    made.insert(QStringLiteral("rows"), rows);
+    m_references = made;
+}
+
+QVariantList BlueprintModel::bookmarks() const
+{
+    QVariantList list;
+    const FileState* state = savedState();
+    if (state == nullptr) {
+        return list;
+    }
+    for (const Bookmark& bookmark : state->bookmarks) {
+        const bool valid = m_bp != nullptr && m_bp->hasPage(bookmark.page);
+        list.push_back(QVariantMap{{QStringLiteral("id"), qs(bookmark.id)},
+                                   {QStringLiteral("number"), bookmark.number},
+                                   {QStringLiteral("name"), qs(bookmark.name)},
+                                   {QStringLiteral("page"), qs(bookmark.page)},
+                                   {QStringLiteral("pageTitle"), valid ? referenceTitle(bookmark.page) : QString()},
+                                   {QStringLiteral("x"), bookmark.x},
+                                   {QStringLiteral("y"), bookmark.y},
+                                   {QStringLiteral("zoom"), bookmark.zoom},
+                                   {QStringLiteral("valid"), valid}});
+    }
+    return list;
+}
+
+QString BlueprintModel::referenceTitle(const std::string& page) const
+{
+    if (m_bp == nullptr) {
+        return {};
+    }
+    const QString key = qs(page);
+    for (const QVariant& value : m_pages) {
+        const QVariantMap entry = value.toMap();
+        if (entry.value(QStringLiteral("key")).toString() == key) {
+            return entry.value(QStringLiteral("title")).toString();
+        }
+    }
+    return key;
+}
+
+std::string BlueprintModel::freshBookmarkId() const
+{
+    const FileState* state = savedState();
+    int index = 1;
+    for (;;) {
+        const std::string candidate = "b" + std::to_string(index);
+        const bool taken =
+            state != nullptr && std::ranges::any_of(state->bookmarks, [&candidate](const Bookmark& bookmark) {
+                return bookmark.id == candidate;
+            });
+        if (!taken) {
+            return candidate;
+        }
+        ++index;
+    }
+}
+
+nlohmann::ordered_json BlueprintModel::bookmarkSection() const
+{
+    nlohmann::ordered_json items = nlohmann::ordered_json::array();
+    const FileState* state = savedState();
+    if (state != nullptr) {
+        for (const Bookmark& bookmark : state->bookmarks) {
+            const bool valid = m_bp != nullptr && m_bp->hasPage(bookmark.page);
+            const std::string pageText = valid ? utf8(referenceTitle(bookmark.page))
+                                               : utf8(label(m_labels, "bookmark:gone", "This page no longer exists"));
+            const std::string badge =
+                bookmark.number > 0 ? "Ctrl+" + std::to_string(bookmark.number) + " \xC2\xB7 " + pageText : pageText;
+            items.push_back({{"key", "bookmark:" + bookmark.id},
+                             {"icon", "pin"},
+                             {"title", bookmark.name.empty() ? bookmark.id : bookmark.name},
+                             {"badge", badge},
+                             {"dot", ""},
+                             {"category", ""},
+                             {"description", pageText},
+                             {"place", ""},
+                             {"placeSet", ""},
+                             {"members", nlohmann::ordered_json::array()},
+                             {"disabled", !valid}});
+        }
+    }
+    return nlohmann::ordered_json{{"key", "bookmarks"},
+                                  {"title", utf8(label(m_labels, "section:bookmarks", "Bookmarks"))},
+                                  {"count", std::to_string(items.size())},
+                                  {"addable", true},
+                                  {"action", "addBookmark"},
+                                  {"actionKind", ""},
+                                  {"items", std::move(items)}};
+}
+
+void BlueprintModel::setBookmark(int number)
+{
+    if (number < 1 || number > 9 || m_bp == nullptr || m_page.isEmpty() || fileKey().isEmpty()) {
+        return;
+    }
+    const std::string page = utf8(m_page);
+    const double x = m_viewState.value(QStringLiteral("x")).toDouble();
+    const double y = m_viewState.value(QStringLiteral("y")).toDouble();
+    const double zoom = m_viewState.value(QStringLiteral("zoom"), 1.0).toDouble();
+    FileState& state = fileState();
+    for (Bookmark& bookmark : state.bookmarks) {
+        if (bookmark.number != number) {
+            continue;
+        }
+        bookmark.page = page;
+        bookmark.x = x;
+        bookmark.y = y;
+        bookmark.zoom = zoom;
+        if (bookmark.name.empty()) {
+            bookmark.name = utf8(numberedName(label(m_labels, "bookmark:default", "Bookmark %1"), number));
+        }
+        savePersonalState();
+        publish();
+        emit bookmarksChanged();
+        return;
+    }
+    Bookmark made;
+    made.id = freshBookmarkId();
+    made.number = number;
+    made.name = utf8(numberedName(label(m_labels, "bookmark:default", "Bookmark %1"), number));
+    made.page = page;
+    made.x = x;
+    made.y = y;
+    made.zoom = zoom;
+    state.bookmarks.push_back(std::move(made));
+    savePersonalState();
+    publish();
+    emit bookmarksChanged();
+}
+
+bool BlueprintModel::jumpBookmark(int number)
+{
+    if (number < 1 || number > 9 || m_bp == nullptr) {
+        return false;
+    }
+    const FileState* state = savedState();
+    if (state == nullptr) {
+        return false;
+    }
+    const Bookmark* target = nullptr;
+    for (const Bookmark& bookmark : state->bookmarks) {
+        if (bookmark.number == number) {
+            target = &bookmark;
+            break;
+        }
+    }
+    return target != nullptr && applyBookmark(*target);
+}
+
+bool BlueprintModel::jumpBookmarkId(const QString& id)
+{
+    if (id.isEmpty() || m_bp == nullptr) {
+        return false;
+    }
+    const FileState* state = savedState();
+    if (state == nullptr) {
+        return false;
+    }
+    const std::string wanted = utf8(id);
+    const Bookmark* target = nullptr;
+    for (const Bookmark& bookmark : state->bookmarks) {
+        if (bookmark.id == wanted) {
+            target = &bookmark;
+            break;
+        }
+    }
+    return target != nullptr && applyBookmark(*target);
+}
+
+bool BlueprintModel::applyBookmark(const Bookmark& bookmark)
+{
+    if (m_bp == nullptr || !m_bp->hasPage(bookmark.page)) {
+        return false;
+    }
+    const QString page = qs(bookmark.page);
+    const PageView view{bookmark.x, bookmark.y, bookmark.zoom};
+    fileState().views[bookmark.page] = view;
+    if (page != m_page) {
+        setPage(page);
+    } else {
+        publish();
+    }
+    return true;
+}
+
+QString BlueprintModel::addBookmark(const QString& name)
+{
+    if (m_bp == nullptr || m_page.isEmpty() || fileKey().isEmpty()) {
+        return {};
+    }
+    FileState& state = fileState();
+    Bookmark bookmark;
+    bookmark.id = freshBookmarkId();
+    bookmark.number = 0;
+    const QString typed = name.trimmed();
+    bookmark.name = typed.isEmpty()
+                        ? utf8(numberedName(label(m_labels, "bookmark:default", "Bookmark %1"),
+                                            static_cast<int>(state.bookmarks.size()) + 1))
+                        : utf8(typed);
+    bookmark.page = utf8(m_page);
+    bookmark.x = m_viewState.value(QStringLiteral("x")).toDouble();
+    bookmark.y = m_viewState.value(QStringLiteral("y")).toDouble();
+    bookmark.zoom = m_viewState.value(QStringLiteral("zoom"), 1.0).toDouble();
+    state.bookmarks.push_back(std::move(bookmark));
+    savePersonalState();
+    publish();
+    emit bookmarksChanged();
+    return {};
+}
+
+QString BlueprintModel::renameBookmark(const QString& id, const QString& name)
+{
+    const QString typed = name.trimmed();
+    if (id.isEmpty() || typed.isEmpty() || fileKey().isEmpty()) {
+        return {};
+    }
+    FileState& state = fileState();
+    for (Bookmark& bookmark : state.bookmarks) {
+        if (bookmark.id != utf8(id)) {
+            continue;
+        }
+        bookmark.name = utf8(typed);
+        savePersonalState();
+        publish();
+        emit bookmarksChanged();
+        break;
+    }
+    return {};
+}
+
+QString BlueprintModel::deleteBookmark(const QString& id)
+{
+    if (id.isEmpty() || fileKey().isEmpty()) {
+        return {};
+    }
+    FileState& state = fileState();
+    const auto at = std::ranges::find_if(state.bookmarks, [&id](const Bookmark& bookmark) {
+        return bookmark.id == utf8(id);
+    });
+    if (at == state.bookmarks.end()) {
+        return {};
+    }
+    state.bookmarks.erase(at);
+    savePersonalState();
+    publish();
+    emit bookmarksChanged();
+    return {};
 }
 
 }

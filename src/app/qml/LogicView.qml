@@ -164,6 +164,66 @@ Item {
             blueprintModel.page = page
     }
 
+    function focusReference(page: string, node: string) {
+        if (node !== "") {
+            blueprintModel.focusNode(node)
+            return
+        }
+        if (page !== "" && blueprintModel.page !== page)
+            blueprintModel.page = page
+    }
+
+    function openReference(file: string, page: string, node: string) {
+        const current = view.blueprintDocument
+        if (file !== "" && (current === null || file !== current.path)) {
+            const index = view.bench.open(file)
+            if (index < 0)
+                return
+            view.bench.current = index
+            Qt.callLater(() => view.focusReference(page, node))
+            return
+        }
+        view.focusReference(page, node)
+    }
+
+    function findReferences(what: string, profile: bool) {
+        if (what === "" || !view.blueprint)
+            return
+        blueprintModel.findReferences(what, profile)
+    }
+
+    function referenceWhat(section: string, key: string): string {
+        if (key.startsWith("variable:") || key.startsWith("local:"))
+            return "var:" + key.substring(key.indexOf(":") + 1)
+        if (key.startsWith("var:"))
+            return "var:" + key.substring(4)
+        if (section === "functions")
+            return "function:" + key
+        if (key.startsWith("event:") || key.startsWith("dispatcher:") || key.startsWith("control:"))
+            return key
+        if (key.startsWith("def:"))
+            return (section === "enums" ? "enum:" : "struct:") + key.substring(4)
+        return ""
+    }
+
+    function showItemMenu(item: var, at: point) {
+        sidebarMenu.section = String(item.section ?? "")
+        sidebarMenu.itemKey = String(item.item ?? "")
+        sidebarMenu.title = String(item.title ?? "")
+        sidebarMenu.what = view.referenceWhat(sidebarMenu.section, sidebarMenu.itemKey)
+        sidebarMenu.popup(at.x, at.y)
+    }
+
+    function bookmarkId(key: string): string {
+        return key.startsWith("bookmark:") ? key.substring(9) : ""
+    }
+
+    function editBookmark(id: string, name: string) {
+        bookmarkDialog.editing = id
+        bookmarkDialog.name = name
+        bookmarkDialog.open()
+    }
+
     function openFind() {
         view.finding = true
         Qt.callLater(findBar.focusField)
@@ -283,6 +343,8 @@ Item {
         const key = item.item ?? ""
         if (key.startsWith("control:"))
             view.reference(key.substring(8))
+        else if (key.startsWith("bookmark:"))
+            blueprintModel.jumpBookmarkId(key.substring(9))
         else if (key.startsWith("fn:"))
             blueprintModel.page = key
         else if (key.startsWith("lib:"))
@@ -310,6 +372,8 @@ Item {
     function addTo(section: string) {
         if (section === "library")
             view.makeNew("library")
+        else if (section === "bookmarks")
+            view.editBookmark("", "")
     }
 
     onCodeColorsChanged: view.bench.setColors(view.codeColors)
@@ -461,6 +525,7 @@ Item {
                 sections: view.sidebarData
                 model: blueprintModel
                 onItemActivated: item => view.activateItem(item)
+                onItemContextRequested: (item, at) => view.showItemMenu(item, at)
                 onAddClicked: section => view.addTo(section)
                 onNewRequested: kind => view.makeNew(kind)
             }
@@ -567,8 +632,20 @@ Item {
                 id: consolePanel
 
                 anchors.fill: parent
+                visible: !view.blueprint || blueprintModel.blueprintReferences.open !== true
                 bench: view.bench
                 onJumped: (path, line, column) => view.jump(path, line, column)
+            },
+            BlueprintReferences {
+                id: blueprintReferences
+
+                objectName: "blueprintReferencesPanel"
+                anchors.fill: parent
+                visible: view.blueprint && blueprintModel.blueprintReferences.open === true
+                references: blueprintModel.blueprintReferences
+                onScopeChosen: whole => blueprintModel.setReferenceScope(whole)
+                onRowChosen: (file, page, node) => view.openReference(file, page, node)
+                onClosed: blueprintModel.closeReferences()
             }
         ]
     }
@@ -835,6 +912,7 @@ Item {
             reached: blueprintModel.reached
             check: (from, fromPin, to, toPin) => blueprintModel.check(from, fromPin, to, toPin)
             catalog: (fromNode, fromPin, query) => blueprintModel.catalog(fromNode, fromPin, query)
+            referenceTargets: node => blueprintModel.referenceTargets(node)
             onMoved: (keys, dx, dy) => view.report(blueprintModel.move(keys, dx, dy))
             onConnectRequested: (from, fromPin, to, toPin) => view.report(blueprintModel.connectPins(from, fromPin, to, toPin))
             onRewireRequested: (node, pin, toNode, toPin) => view.report(blueprintModel.rewire(node, pin, toNode, toPin))
@@ -851,6 +929,13 @@ Item {
             onCopyRequested: keys => view.bench.copyText(blueprintModel.copyText(keys))
             onPasteRequested: (x, y) => view.report(blueprintModel.paste(view.bench.clipboardText(), x, y))
             onFindRequested: view.openFind()
+            onFindReferencesRequested: whats => view.findReferences((whats ?? []).length > 0 ? String(whats[0]) : "",
+                                                                  false)
+            onBookmarkSetRequested: number => blueprintModel.setBookmark(number)
+            onBookmarkJumpRequested: number => {
+                if (!blueprintModel.jumpBookmark(number))
+                    blueprintCanvas.showToast(qsTr("There is no bookmark on %1").arg(number))
+            }
             onCollapseRequested: keys => view.report(blueprintModel.collapse(keys))
             onCommentRequested: keys => view.report(blueprintModel.addComment(keys))
             onCommentEdited: (key, changes) => view.report(blueprintModel.editComment(key, changes))
@@ -1084,6 +1169,110 @@ Item {
                 Accessible.name: qsTr("Component")
                 model: replaceDialog.choices.map(entry => entry.name + " · " + entry.type)
                 currentIndex: replaceDialog.choices.length > 0 ? 0 : -1
+            }
+        }
+    }
+
+    Menu {
+        id: sidebarMenu
+
+        objectName: "bpSidebarMenu"
+        parent: T.Overlay.overlay
+        property string section: ""
+        property string itemKey: ""
+        property string title: ""
+        property string what: ""
+
+        MenuItem {
+            objectName: "bpMenuFindReferencesItem"
+            visible: sidebarMenu.what !== ""
+            height: visible ? implicitHeight : 0
+            iconName: "link"
+            text: qsTr("Find references")
+            onTriggered: view.findReferences(sidebarMenu.what, false)
+        }
+        MenuItem {
+            objectName: "bpMenuFindReferencesProfile"
+            visible: sidebarMenu.what !== ""
+            height: visible ? implicitHeight : 0
+            iconName: "search"
+            text: qsTr("Find references in all blueprints")
+            onTriggered: view.findReferences(sidebarMenu.what, true)
+        }
+        MenuSeparator {
+            visible: sidebarMenu.itemKey.startsWith("bookmark:")
+            height: visible ? implicitHeight : 0
+        }
+        MenuItem {
+            objectName: "bpMenuJumpBookmark"
+            visible: sidebarMenu.itemKey.startsWith("bookmark:")
+            height: visible ? implicitHeight : 0
+            iconName: "pin"
+            text: qsTr("Jump to it")
+            onTriggered: blueprintModel.jumpBookmarkId(view.bookmarkId(sidebarMenu.itemKey))
+        }
+        MenuItem {
+            objectName: "bpMenuRenameBookmark"
+            visible: sidebarMenu.itemKey.startsWith("bookmark:")
+            height: visible ? implicitHeight : 0
+            iconName: "pencil"
+            text: qsTr("Rename…")
+            onTriggered: view.editBookmark(view.bookmarkId(sidebarMenu.itemKey), sidebarMenu.title)
+        }
+        MenuItem {
+            objectName: "bpMenuDeleteBookmark"
+            visible: sidebarMenu.itemKey.startsWith("bookmark:")
+            height: visible ? implicitHeight : 0
+            iconName: "trash-2"
+            text: qsTr("Delete the bookmark")
+            danger: true
+            onTriggered: blueprintModel.deleteBookmark(view.bookmarkId(sidebarMenu.itemKey))
+        }
+    }
+
+    Dialog {
+        id: bookmarkDialog
+
+        objectName: "bookmarkDialog"
+        property string editing: ""
+        property string name: ""
+        title: bookmarkDialog.editing === "" ? qsTr("Add a bookmark") : qsTr("Rename the bookmark")
+        acceptText: qsTr("Save")
+        rejectText: qsTr("Cancel")
+        onAccepted: {
+            if (bookmarkDialog.editing === "")
+                blueprintModel.addBookmark(bookmarkField.text)
+            else
+                blueprintModel.renameBookmark(bookmarkDialog.editing, bookmarkField.text)
+        }
+        onOpened: {
+            bookmarkField.text = bookmarkDialog.name
+            bookmarkField.forceActiveFocus()
+        }
+        onClosed: bookmarkDialog.editing = ""
+
+        Column {
+            width: parent.width
+            spacing: Theme.space.md
+
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("Bookmarks are yours only. They point at a place in a graph and are not saved in the "
+                           + "blueprint file.")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.body.size
+            }
+
+            TextField {
+                id: bookmarkField
+
+                objectName: "bookmarkName"
+                width: parent.width
+                placeholderText: qsTr("Name")
+                Accessible.name: qsTr("Bookmark name")
+                onAccepted: bookmarkDialog.accept()
             }
         }
     }

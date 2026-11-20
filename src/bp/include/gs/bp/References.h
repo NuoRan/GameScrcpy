@@ -1,0 +1,22 @@
+#pragma once
+
+#include "gs/bp/Asset.h"
+#include "gs/bp/Context.h"
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gs::bp {
+
+[[nodiscard]] std::vector<std::string> referenceTargets(const Asset& asset, const Node& node, const Context& context);
+[[nodiscard]] std::string referenceName(const Asset& asset, const Context& context, std::string_view what);
+[[nodiscard]] nlohmann::ordered_json referencesInFolder(const std::filesystem::path& folder, std::string_view origin,
+                                                        std::string_view what, std::shared_ptr<const Api> api,
+                                                        const Labels* labels);
+
+}

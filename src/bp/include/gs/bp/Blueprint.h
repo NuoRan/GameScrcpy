@@ -127,6 +127,8 @@ public:
     [[nodiscard]] Outcome renameControl(std::string_view from, std::string_view to) const;
     [[nodiscard]] Outcome removeControlUses(std::string_view control) const;
 
+    [[nodiscard]] nlohmann::ordered_json references(std::string_view what) const;
+
 private:
     std::shared_ptr<const Asset> m_asset;
     std::shared_ptr<const Context> m_context;

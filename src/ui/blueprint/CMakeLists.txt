@@ -18,6 +18,7 @@ qt_add_qml_module(gs_ui_blueprint
         BlueprintNode.qml
         BlueprintPages.qml
         BlueprintPicker.qml
+        BlueprintReferences.qml
         BlueprintResults.qml
         BlueprintSidebar.qml
         BlueprintStatusChip.qml

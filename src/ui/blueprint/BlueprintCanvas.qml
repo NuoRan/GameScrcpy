@@ -25,6 +25,7 @@ FocusScope {
     property bool minimap: false
     property var keyName: null
     property string pendingFocus: ""
+    property var referenceTargets: null
 
     readonly property real minimumZoom: 0.25
     readonly property real maximumZoom: 2
@@ -70,6 +71,9 @@ FocusScope {
     signal startStateSet(string node)
     signal fixReplaceRequested(string node, string control)
     signal fixDeleteRequested(string node)
+    signal findReferencesRequested(var whats)
+    signal bookmarkSetRequested(int number)
+    signal bookmarkJumpRequested(int number)
 
     function pulse(node: string, wire: string) {
         const item = internal.itemOf(node, internal.generation)
@@ -1032,6 +1036,7 @@ FocusScope {
                     stateMenu.popup(spot.x, spot.y)
                 } else {
                     nodeMenu.target = target.key
+                    nodeMenu.referenceWhats = canvas.referenceTargets !== null ? canvas.referenceTargets(target.key) : []
                     nodeMenu.popup(spot.x, spot.y)
                 }
             } else if (target.kind === "wire") {
@@ -1213,6 +1218,18 @@ FocusScope {
                 return gesture !== "" || selectedWire !== "" || (canvas.selection ?? []).length > 0 ? "escape" : ""
             case Qt.Key_Space:
                 return plain ? "space" : ""
+            case Qt.Key_1:
+            case Qt.Key_2:
+            case Qt.Key_3:
+            case Qt.Key_4:
+            case Qt.Key_5:
+            case Qt.Key_6:
+            case Qt.Key_7:
+            case Qt.Key_8:
+            case Qt.Key_9:
+                if (!plain || (event.modifiers & Qt.ShiftModifier) !== 0)
+                    return ""
+                return control ? "bookmarkSet" : "bookmarkJump"
             default:
                 return ""
             }
@@ -1290,6 +1307,12 @@ FocusScope {
             case "comment":
                 if (!canvas.readOnly && !machinePage)
                     canvas.commentRequested(keys)
+                break
+            case "bookmarkSet":
+                canvas.bookmarkSetRequested(event.key - Qt.Key_1 + 1)
+                break
+            case "bookmarkJump":
+                canvas.bookmarkJumpRequested(event.key - Qt.Key_1 + 1)
                 break
             case "escape":
                 if (gesture !== "") {
@@ -2013,6 +2036,7 @@ FocusScope {
         id: nodeMenu
 
         property string target: ""
+        property var referenceWhats: []
         readonly property var info: internal.nodeData[target] ?? ({})
         readonly property string breakpoint: info.breakpoint ?? ""
         readonly property string kind: info.kind ?? ""
@@ -2045,6 +2069,14 @@ FocusScope {
             text: qsTr("Copy as text")
             shortcut: "Ctrl+C"
             onTriggered: canvas.copyRequested((canvas.selection ?? []).slice())
+        }
+        MenuItem {
+            objectName: "bpMenuFindReferences"
+            visible: !canvas.machine && (nodeMenu.referenceWhats ?? []).length > 0
+            height: visible ? implicitHeight : 0
+            iconName: "link"
+            text: qsTr("Find references")
+            onTriggered: canvas.findReferencesRequested(nodeMenu.referenceWhats)
         }
         MenuItem {
             objectName: "bpMenuCollapse"

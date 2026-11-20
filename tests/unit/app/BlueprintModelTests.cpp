@@ -471,6 +471,185 @@ TEST_CASE("R10 BP-APP-109 a diff base that cannot be read leaves the canvas unma
     CHECK(model.diffRemoved().isEmpty());
     for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
         CHECK(value.toMap().value(QStringLiteral("diff")).toString().isEmpty());
+TEST_CASE("R10 BP-APP-108 references are searched in the file and in the whole profile")
+{
+    const Application application;
+    QTemporaryDir profile;
+    REQUIRE(profile.isValid());
+    const QString logic = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[{"id":"g1","kind":"event","name":"","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n2","type":"call.api","x":300,"y":60,"data":{"member":"touch.tap"},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+    const QString fire = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"control","control":"fire","graphs":[{"id":"g2","kind":"event","name":"","nodes":[{"id":"n2","type":"call.api","x":300,"y":60,"data":{"member":"touch.tap"},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+    {
+        QDir folder(profile.path());
+        REQUIRE(folder.mkpath(QStringLiteral("controls")));
+        QFile first(folder.filePath(QStringLiteral("logic.gsbp")));
+        REQUIRE(first.open(QIODevice::WriteOnly));
+        first.write(logic.toUtf8());
+    }
+    {
+        QFile second(QDir(profile.path()).filePath(QStringLiteral("controls/fire.gsbp")));
+        REQUIRE(second.open(QIODevice::WriteOnly));
+        second.write(fire.toUtf8());
+    }
+    FakeBench bench(profile.path());
+    FakeText text(logic);
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    CHECK(model.referenceTargets(QStringLiteral("n2")) == QStringList{QStringLiteral("api:touch.tap")});
+    CHECK(model.referenceTargets(QStringLiteral("n1")).isEmpty());
+    CHECK(model.referenceTargets(QStringLiteral("nope")).isEmpty());
+
+    model.findReferences(QStringLiteral("api:touch.tap"), false);
+    QVariantMap references = model.blueprintReferences();
+    CHECK(references.value(QStringLiteral("open")).toBool());
+    CHECK(references.value(QStringLiteral("scope")).toString() == QStringLiteral("blueprint"));
+    CHECK(references.value(QStringLiteral("name")).toString() == QStringLiteral("Tap Screen"));
+    CHECK(references.value(QStringLiteral("count")).toInt() == 1);
+    REQUIRE(references.value(QStringLiteral("rows")).toList().size() == 1);
+    QVariantMap row = references.value(QStringLiteral("rows")).toList().at(0).toMap();
+    CHECK(row.value(QStringLiteral("node")).toString() == QStringLiteral("n2"));
+    CHECK(row.value(QStringLiteral("here")).toBool());
+    CHECK_FALSE(row.value(QStringLiteral("detail")).toString().isEmpty());
+
+    model.setReferenceScope(true);
+    references = model.blueprintReferences();
+    CHECK(references.value(QStringLiteral("scope")).toString() == QStringLiteral("profile"));
+    CHECK(references.value(QStringLiteral("count")).toInt() == 2);
+    const QVariantList rows = references.value(QStringLiteral("rows")).toList();
+    REQUIRE(rows.size() == 2);
+    CHECK(rows.at(0).toMap().value(QStringLiteral("file")).toString() == QStringLiteral("controls/fire.gsbp"));
+    CHECK(rows.at(0).toMap().value(QStringLiteral("fileName")).toString() == QStringLiteral("fire.gsbp"));
+    CHECK(rows.at(0).toMap().value(QStringLiteral("here")).toBool() == false);
+    CHECK(rows.at(1).toMap().value(QStringLiteral("file")).toString() == QStringLiteral("logic.gsbp"));
+    CHECK(rows.at(1).toMap().value(QStringLiteral("here")).toBool());
+
+    model.findReferences(QStringLiteral("api:nothing"), false);
+    CHECK(model.blueprintReferences().value(QStringLiteral("count")).toInt() == 0);
+    CHECK(model.blueprintReferences().value(QStringLiteral("name")).toString() == QStringLiteral("api:nothing"));
+
+    model.closeReferences();
+    CHECK_FALSE(model.blueprintReferences().value(QStringLiteral("open")).toBool());
+}
+
+TEST_CASE("R10 BP-APP-109 bookmarks are set, jumped to, renamed, dropped and kept across a reload")
+{
+    const Application application;
+    QTemporaryDir profile;
+    QTemporaryDir data;
+    REQUIRE(profile.isValid());
+    REQUIRE(data.isValid());
+    const DataFolder guard(data.path());
+    FakeBench bench(profile.path());
+    QString secondary;
+    QString bookmarkId;
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        const QString eventPage = pageWith(model, 2);
+        secondary = pageWith(model, 1);
+        REQUIRE_FALSE(eventPage.isEmpty());
+        REQUIRE_FALSE(secondary.isEmpty());
+        CHECK_FALSE(model.jumpBookmark(3));
+        model.setPage(secondary);
+        model.setView(140, 60, 1.5);
+        model.setBookmark(3);
+        CHECK(model.bookmarks().size() == 1);
+        QVariantMap bookmark = model.bookmarks().at(0).toMap();
+        CHECK(bookmark.value(QStringLiteral("number")).toInt() == 3);
+        CHECK(bookmark.value(QStringLiteral("page")).toString() == secondary);
+        CHECK(bookmark.value(QStringLiteral("name")).toString() == QStringLiteral("Bookmark 3"));
+        CHECK(bookmark.value(QStringLiteral("valid")).toBool());
+        CHECK(bookmark.value(QStringLiteral("x")).toDouble() == doctest::Approx(140));
+        bookmarkId = bookmark.value(QStringLiteral("id")).toString();
+        CHECK_FALSE(bookmarkId.isEmpty());
+
+        bool sectionFound = false;
+        for (const QVariant& value : model.sidebar()) {
+            const QVariantMap section = value.toMap();
+            if (section.value(QStringLiteral("key")).toString() != QStringLiteral("bookmarks")) {
+                continue;
+            }
+            sectionFound = true;
+            CHECK(section.value(QStringLiteral("title")).toString() == QStringLiteral("Bookmarks"));
+            const QVariantList items = section.value(QStringLiteral("items")).toList();
+            REQUIRE(items.size() == 1);
+            CHECK(items.at(0).toMap().value(QStringLiteral("key")).toString()
+                  == QStringLiteral("bookmark:") + bookmarkId);
+            CHECK(items.at(0).toMap().value(QStringLiteral("badge")).toString()
+                  == QStringLiteral("Ctrl+3 \u00B7 Combo"));
+            CHECK(items.at(0).toMap().value(QStringLiteral("disabled")).toBool() == false);
+        }
+        CHECK(sectionFound);
+
+        model.setPage(eventPage);
+        CHECK(model.jumpBookmark(3));
+        CHECK(model.page() == secondary);
+        CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(1.5));
+        CHECK(model.jumpBookmarkId(bookmarkId));
+
+        model.setView(20, 30, 1.0);
+        model.setBookmark(3);
+        CHECK(model.bookmarks().size() == 1);
+        CHECK(model.bookmarks().at(0).toMap().value(QStringLiteral("page")).toString() == secondary);
+        CHECK(model.bookmarks().at(0).toMap().value(QStringLiteral("name")).toString()
+              == QStringLiteral("Bookmark 3"));
+
+        CHECK(model.renameBookmark(bookmarkId, QStringLiteral("combo start")).isEmpty());
+        CHECK(model.bookmarks().at(0).toMap().value(QStringLiteral("name")).toString()
+              == QStringLiteral("combo start"));
+        CHECK(model.addBookmark(QStringLiteral("second")).isEmpty());
+        CHECK(model.bookmarks().size() == 2);
+        CHECK(model.bookmarks().at(1).toMap().value(QStringLiteral("number")).toInt() == 0);
+        CHECK(model.bookmarks().at(1).toMap().value(QStringLiteral("name")).toString()
+              == QStringLiteral("second"));
+        text.save();
+    }
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        REQUIRE(model.bookmarks().size() == 2);
+        CHECK(model.bookmarks().at(0).toMap().value(QStringLiteral("name")).toString()
+              == QStringLiteral("combo start"));
+        CHECK(model.jumpBookmark(3));
+
+        QString withoutFunction = kBlueprint;
+        const int at = withoutFunction.indexOf(QStringLiteral(",{\"id\":\"f1\""));
+        REQUIRE(at > 0);
+        withoutFunction = withoutFunction.left(at) + QStringLiteral("]}");
+        text.type(withoutFunction);
+        QCoreApplication::processEvents();
+        REQUIRE(model.ready());
+        REQUIRE(model.bookmarks().size() == 2);
+        CHECK(model.bookmarks().at(0).toMap().value(QStringLiteral("valid")).toBool() == false);
+        CHECK_FALSE(model.jumpBookmark(3));
+        bool disabled = false;
+        for (const QVariant& value : model.sidebar()) {
+            const QVariantMap section = value.toMap();
+            if (section.value(QStringLiteral("key")).toString() != QStringLiteral("bookmarks")) {
+                continue;
+            }
+            for (const QVariant& item : section.value(QStringLiteral("items")).toList()) {
+                disabled = disabled || item.toMap().value(QStringLiteral("disabled")).toBool();
+            }
+        }
+        CHECK(disabled);
+
+        text.type(kBlueprint);
+        QCoreApplication::processEvents();
+        REQUIRE(model.ready());
+        CHECK(model.bookmarks().at(0).toMap().value(QStringLiteral("valid")).toBool());
+        CHECK(model.deleteBookmark(bookmarkId).isEmpty());
+        CHECK(model.bookmarks().size() == 1);
+        CHECK(model.jumpBookmarkId(bookmarkId) == false);
     }
 }
 
