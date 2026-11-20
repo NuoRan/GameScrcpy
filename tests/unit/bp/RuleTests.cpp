@@ -1,0 +1,657 @@
+#include "Fixture.h"
+
+#include <gs/bp/Nodes.h>
+#include <gs/bp/Rules.h>
+#include <gs/bp/Types.h>
+
+#include <doctest/doctest.h>
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using Json = nlohmann::json;
+
+Json node(std::string id, std::string type, Json data = Json::object(), Json values = Json::object())
+{
+    return Json{{"id", std::move(id)}, {"type", std::move(type)}, {"x", 0}, {"y", 0}, {"data", std::move(data)},
+                {"values", std::move(values)}, {"comment", ""}};
+}
+
+Json apiNode(std::string id, std::string member, Json values = Json::object())
+{
+    return node(std::move(id), "call.api", Json{{"member", std::move(member)}, {"overload", 0}}, std::move(values));
+}
+
+Json wire(std::string from, std::string fromPin, std::string to, std::string toPin)
+{
+    return Json{{"from", Json::array({std::move(from), std::move(fromPin)})},
+                {"to", Json::array({std::move(to), std::move(toPin)})}};
+}
+
+Json graph(std::string id, std::string kind = "event", std::string name = "G")
+{
+    return Json{{"id", std::move(id)}, {"kind", std::move(kind)}, {"name", std::move(name)}, {"nodes", Json::array()},
+                {"wires", Json::array()}, {"comments", Json::array()}};
+}
+
+Json functionGraph(std::string id, std::string name = "Do", bool pure = false)
+{
+    Json made = graph(std::move(id), "function", std::move(name));
+    made["public"] = false;
+    made["pure"] = pure;
+    made["category"] = "";
+    made["description"] = "";
+    made["inputs"] = Json::array();
+    made["outputs"] = Json::array();
+    made["locals"] = Json::array();
+    return made;
+}
+
+Json variable(std::string id, std::string name, std::string type, Json def = nullptr)
+{
+    return Json{{"id", std::move(id)}, {"name", std::move(name)}, {"type", std::move(type)},
+                {"default", std::move(def)}, {"category", ""}, {"description", ""}, {"keep", false},
+                {"editable", false}, {"public", false}};
+}
+
+Json document(std::vector<Json> graphs)
+{
+    Json made{{"format", "gamescrcpy.blueprint"}, {"version", 1}, {"kind", "profile"}, {"variables", Json::array()},
+              {"structs", Json::array()}, {"enums", Json::array()}, {"dispatchers", Json::array()},
+              {"graphs", Json::array()}};
+    for (Json& item : graphs) {
+        made["graphs"].push_back(std::move(item));
+    }
+    return made;
+}
+
+void addNode(Json& target, Json made)
+{
+    target["nodes"].push_back(std::move(made));
+}
+
+void addWire(Json& target, Json made)
+{
+    target["wires"].push_back(std::move(made));
+}
+
+gs::bp::Asset make(const Json& source)
+{
+    return bp_test::parse(source.dump());
+}
+
+gs::bp::Connection connect(const gs::bp::Asset& made, const gs::bp::Context& context, std::string_view fromNode,
+                           std::string_view fromPin, std::string_view toNode, std::string_view toPin)
+{
+    return gs::bp::checkConnection(made, made.graphs.front(), context,
+                                   gs::bp::PinRef{std::string(fromNode), std::string(fromPin)},
+                                   gs::bp::PinRef{std::string(toNode), std::string(toPin)});
+}
+
+bool hasCode(const std::vector<gs::bp::Diagnostic>& list, std::string_view code, std::string_view nodeId = {})
+{
+    return std::any_of(list.begin(), list.end(), [code, nodeId](const gs::bp::Diagnostic& item) {
+        return std::string_view(item.code) == code && (nodeId.empty() || std::string_view(item.node) == nodeId);
+    });
+}
+
+const gs::bp::Diagnostic* findCode(const std::vector<gs::bp::Diagnostic>& list, std::string_view code)
+{
+    for (const gs::bp::Diagnostic& item : list) {
+        if (std::string_view(item.code) == code) {
+            return &item;
+        }
+    }
+    return nullptr;
+}
+
+std::vector<gs::bp::Diagnostic> diagnose(const Json& source)
+{
+    const gs::bp::Asset made = make(source);
+    auto context = bp_test::context();
+    return gs::bp::validate(made, *context);
+}
+
+class TestLabels final : public gs::bp::Labels
+{
+public:
+    std::map<std::string, std::string, std::less<>> texts;
+
+    [[nodiscard]] std::string text(std::string_view key) const override
+    {
+        const auto found = texts.find(key);
+        return found == texts.end() ? std::string(key) : found->second;
+    }
+    [[nodiscard]] std::string english(std::string_view key) const override { return std::string(key); }
+    [[nodiscard]] std::string keyName(std::string_view key) const override { return std::string(key); }
+};
+
+TEST_CASE("R10: a second execution wire inserts a sequence")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n3", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n1", "then", "n3", "exec");
+    CHECK(result.reason.empty());
+    CHECK(result.join == gs::bp::Join::Sequence);
+    REQUIRE(result.moved.has_value());
+    CHECK(result.moved->to.node == "n2");
+    CHECK(!result.notice.empty());
+}
+
+TEST_CASE("R10: a second data wire replaces the old one")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n3", "var.get", Json{{"variable", "v3"}}));
+    addNode(sheet, node("n4", "var.get", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n3", "value", "n2", "condition"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n4", "value", "n2", "condition");
+    CHECK(result.join == gs::bp::Join::Plain);
+    REQUIRE(result.replaced.has_value());
+    CHECK(result.replaced->from.node == "n3");
+    CHECK(!result.notice.empty());
+}
+
+TEST_CASE("R10: an int converts to text")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "ui.toast"));
+    addNode(sheet, node("n3", "var.get", Json{{"variable", "v1"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v1", "count", "int", 0));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n3", "value", "n2", "message");
+    CHECK(result.join == gs::bp::Join::Convert);
+    CHECK(result.fromType == "int");
+    CHECK(result.toType == "text");
+    CHECK(!result.notice.empty());
+}
+
+TEST_CASE("R10: a point cannot go into a bool")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n2", "var.get", Json{{"variable", "v2"}}));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v2", "at", "point", Json{{"x", 0.5}, {"y", 0.5}}));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n2", "value", "n1", "condition");
+    CHECK(result.join == gs::bp::Join::Refused);
+    CHECK(result.reason == "reason:typeMismatch");
+}
+
+TEST_CASE("R10: a value from another event is refused")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "event.load"));
+    addNode(sheet, apiNode("n3", "ui.confirm", Json{{"question", "ok"}}));
+    addNode(sheet, node("n4", "var.set", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n3", "exec"));
+    addWire(sheet, wire("n2", "then", "n4", "exec"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n3", "result", "n4", "value");
+    CHECK(result.join == gs::bp::Join::Refused);
+    CHECK(result.reason == "reason:differentEvents");
+}
+
+TEST_CASE("R10: a getter connects to any event")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "var.set", Json{{"variable", "v3"}}));
+    addNode(sheet, node("n3", "var.get", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n3", "value", "n2", "value");
+    CHECK(result.join == gs::bp::Join::Plain);
+    CHECK(result.reason.empty());
+}
+
+TEST_CASE("R10: the same wire twice is refused")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n1", "then", "n2", "exec");
+    CHECK(result.join == gs::bp::Join::Refused);
+    CHECK(result.reason == "reason:alreadyConnected");
+}
+
+TEST_CASE("R10: an event has no input to connect to")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n2", "true", "n1", "exec");
+    CHECK(result.join == gs::bp::Join::Refused);
+    CHECK(result.reason == "reason:noPin");
+}
+
+TEST_CASE("R10: a node cannot be connected to itself")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "flow.branch", Json::object(), Json{{"condition", true}}));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n1", "true", "n1", "exec");
+    CHECK(result.join == gs::bp::Join::Refused);
+    CHECK(result.reason == "reason:self");
+}
+
+TEST_CASE("R10: an execution wire cannot go into a data pin")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n1", "then", "n2", "condition");
+    CHECK(result.join == gs::bp::Join::Refused);
+    CHECK(result.reason == "reason:kind");
+}
+
+TEST_CASE("R10: the pins may come in either order")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "ui.toast"));
+    addNode(sheet, node("n3", "var.get", Json{{"variable", "v1"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v1", "count", "int", 0));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Connection result = connect(made, *context, "n2", "message", "n3", "value");
+    CHECK(result.join == gs::bp::Join::Convert);
+    CHECK(result.from.node == "n3");
+    CHECK(result.to.node == "n2");
+}
+
+TEST_CASE("R10: a branch that skips the producer is maybe-uncomputed")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, apiNode("n3", "ui.confirm", Json{{"question", "ok"}}));
+    addNode(sheet, node("n4", "var.set", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n2", "false", "n3", "exec"));
+    addWire(sheet, wire("n2", "true", "n4", "exec"));
+    addWire(sheet, wire("n3", "result", "n4", "value"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
+    CHECK(analysis.maybeUncomputed.count(std::make_pair(std::string("n4"), std::string("value"))) == std::size_t{1});
+    CHECK(analysis.reachable.count("n3") == std::size_t{1});
+}
+
+TEST_CASE("R10: no maybe-uncomputed when every path passes the producer")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "ui.confirm", Json{{"question", "ok"}}));
+    addNode(sheet, node("n3", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n4", "var.set", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n2", "then", "n3", "exec"));
+    addWire(sheet, wire("n3", "true", "n4", "exec"));
+    addWire(sheet, wire("n3", "false", "n4", "exec"));
+    addWire(sheet, wire("n2", "result", "n4", "value"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
+    CHECK(analysis.maybeUncomputed.empty());
+}
+
+TEST_CASE("R10: a join of two events leaves the producer maybe-uncomputed")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "ui.confirm", Json{{"question", "ok"}}));
+    addNode(sheet, node("n3", "event.load"));
+    addNode(sheet, node("n4", "var.set", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n2", "then", "n4", "exec"));
+    addWire(sheet, wire("n3", "then", "n4", "exec"));
+    addWire(sheet, wire("n2", "result", "n4", "value"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
+    CHECK(analysis.eventsOf.at("n2").size() == std::size_t{1});
+    CHECK(analysis.eventsOf.at("n4").size() == std::size_t{2});
+    CHECK(analysis.maybeUncomputed.count(std::make_pair(std::string("n4"), std::string("value"))) == std::size_t{1});
+}
+
+TEST_CASE("R10: a loop built from wires terminates")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n3", "flow.doOnce"));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n2", "true", "n3", "exec"));
+    addWire(sheet, wire("n3", "then", "n2", "exec"));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
+    CHECK(analysis.reachable.count("n1") == std::size_t{1});
+    CHECK(analysis.reachable.count("n2") == std::size_t{1});
+    CHECK(analysis.reachable.count("n3") == std::size_t{1});
+    CHECK(analysis.eventsOf.at("n3").count("n1") == std::size_t{1});
+    CHECK(analysis.maybeUncomputed.empty());
+}
+
+TEST_CASE("R10: a pure node takes the events of the impure nodes around it")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "var.set", Json{{"variable", "v3"}}));
+    addNode(sheet, node("n3", "var.get", Json{{"variable", "v3"}}));
+    addNode(sheet, node("n4", "var.get", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n3", "value", "n2", "value"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const gs::bp::Asset made = make(full);
+    auto context = bp_test::context();
+    const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
+    CHECK(analysis.eventsOf.at("n2").count("n1") == std::size_t{1});
+    CHECK(analysis.eventsOf.at("n3").count("n1") == std::size_t{1});
+    CHECK(analysis.eventsOf.at("n4").empty());
+}
+
+TEST_CASE("R10: a required pin without a value is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "ui.toast"));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
+    const gs::bp::Diagnostic* found = findCode(list, "bp.requiredPin");
+    REQUIRE(found != nullptr);
+    CHECK(found->severity == gs::bp::Severity::Error);
+    CHECK(found->graph == "g1");
+    CHECK(found->node == "n2");
+    CHECK(found->pin == "message");
+    CHECK(!found->text.empty());
+}
+
+TEST_CASE("R10: a missing component is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.control", Json{{"control", "ghost"}, {"event", "onPressed"}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingControl", "n1"));
+}
+
+TEST_CASE("R10: a missing variable is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "var.get", Json{{"variable", "nope"}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingVariable", "n1"));
+}
+
+TEST_CASE("R10: a missing function is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "call.function", Json{{"function", "f9"}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingFunction", "n1"));
+}
+
+TEST_CASE("R10: a missing custom event is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "call.event", Json{{"event", "n9"}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingEvent", "n1"));
+}
+
+TEST_CASE("R10: a missing dispatcher is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "dispatcher.call", Json{{"dispatcher", "d9"}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingDispatcher", "n1"));
+}
+
+TEST_CASE("R10: a missing struct is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "struct.make", Json{{"struct", "t9"}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingType", "n1"));
+}
+
+TEST_CASE("R10: a missing library member is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "call.library", Json{{"file", "library.gsbp"}, {"name", "nope"}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingExternal", "n1"));
+}
+
+TEST_CASE("R10: an unknown node type is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "zeta.nope"));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
+    const gs::bp::Diagnostic* found = findCode(list, "bp.unknownNode");
+    REQUIRE(found != nullptr);
+    CHECK(found->node == "n1");
+}
+
+TEST_CASE("R10: a bad wire type is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n2", "var.get", Json{{"variable", "v2"}}));
+    addWire(sheet, wire("n2", "value", "n1", "condition"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v2", "at", "point", Json{{"x", 0.5}, {"y", 0.5}}));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(full);
+    const gs::bp::Diagnostic* found = findCode(list, "bp.typeMismatch");
+    REQUIRE(found != nullptr);
+    CHECK(found->node == "n1");
+    CHECK(found->pin == "condition");
+}
+
+TEST_CASE("R10: an impure node in a pure function is an error")
+{
+    Json sheet = functionGraph("f1", "Do", true);
+    addNode(sheet, node("n1", "function.entry"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.impureInPure", "n2"));
+}
+
+TEST_CASE("R10: a break outside a loop is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.break"));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.breakOutsideLoop", "n2"));
+}
+
+TEST_CASE("R10: a break inside a loop body is fine")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.forEach", Json::object(), Json{{"list", Json::array()}}));
+    addNode(sheet, node("n3", "flow.break"));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n2", "body", "n3", "exec"));
+    CHECK(!hasCode(diagnose(document({sheet})), "bp.breakOutsideLoop"));
+}
+
+TEST_CASE("R10: a default action that is not first is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.control", Json{{"control", "holdF"}, {"event", "onPressed"}}));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n3", "default.action"));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n2", "true", "n3", "exec"));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.defaultActionNotFirst", "n3"));
+}
+
+TEST_CASE("R10: a name that is not an identifier is an error")
+{
+    Json full = document(std::vector<Json>{});
+    full["variables"].push_back(variable("v1", "1bad", "int", 0));
+    CHECK(hasCode(diagnose(full), "bp.badName"));
+}
+
+TEST_CASE("R10: a duplicated name is an error")
+{
+    Json full = document(std::vector<Json>{});
+    full["variables"].push_back(variable("v1", "dup", "int", 0));
+    full["variables"].push_back(variable("v2", "dup", "int", 0));
+    CHECK(hasCode(diagnose(full), "bp.duplicateName"));
+}
+
+TEST_CASE("R10: a function without exactly one entry is an error")
+{
+    Json sheet = functionGraph("f1", "Do", false);
+    addNode(sheet, node("n1", "flow.branch", Json::object(), Json{{"condition", true}}));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.entryCount"));
+}
+
+TEST_CASE("R10: maybe-uncomputed is a warning on the pin")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, apiNode("n3", "ui.confirm", Json{{"question", "ok"}}));
+    addNode(sheet, node("n4", "var.set", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    addWire(sheet, wire("n2", "false", "n3", "exec"));
+    addWire(sheet, wire("n2", "true", "n4", "exec"));
+    addWire(sheet, wire("n3", "result", "n4", "value"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(full);
+    const gs::bp::Diagnostic* found = findCode(list, "bp.maybeUncomputed");
+    REQUIRE(found != nullptr);
+    CHECK(found->severity == gs::bp::Severity::Warning);
+    CHECK(found->node == "n4");
+    CHECK(found->pin == "value");
+}
+
+TEST_CASE("R10: an unreachable node is a warning")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, apiNode("n1", "ui.toast", Json{{"message", "hi"}}));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
+    const gs::bp::Diagnostic* found = findCode(list, "bp.unreachable");
+    REQUIRE(found != nullptr);
+    CHECK(found->severity == gs::bp::Severity::Warning);
+    CHECK(found->node == "n1");
+}
+
+TEST_CASE("R10: an event with nothing after it is a warning")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
+    const gs::bp::Diagnostic* found = findCode(list, "bp.emptyEvent");
+    REQUIRE(found != nullptr);
+    CHECK(found->severity == gs::bp::Severity::Warning);
+    CHECK(found->node == "n1");
+}
+
+TEST_CASE("R10: a wire to a node that is gone is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addWire(sheet, wire("n1", "then", "n9", "exec"));
+    CHECK(hasCode(diagnose(document({sheet})), "bp.missingPin"));
+}
+
+TEST_CASE("R10: a wire between two inputs is an error")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "flow.branch", Json::object(), Json{{"condition", true}}));
+    addNode(sheet, node("n2", "var.set", Json{{"variable", "v3"}}));
+    addWire(sheet, wire("n1", "condition", "n2", "value"));
+    Json full = document({sheet});
+    full["variables"].push_back(variable("v3", "flag", "bool", false));
+    CHECK(hasCode(diagnose(full), "bp.badWire"));
+}
+
+TEST_CASE("R10: diagnostics keep graph and node order")
+{
+    Json first = graph("g1");
+    addNode(first, apiNode("n1", "ui.toast"));
+    addNode(first, node("n2", "zeta.nope"));
+    Json second = graph("g2");
+    addNode(second, node("n1", "event.load"));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({first, second}));
+    REQUIRE(list.size() >= std::size_t{4});
+    CHECK(list[0].graph == "g1");
+    CHECK(list[0].node == "n1");
+    CHECK(list[0].code == "bp.requiredPin");
+    CHECK(list[1].code == "bp.unreachable");
+    CHECK(list[1].node == "n1");
+    CHECK(list[2].code == "bp.unknownNode");
+    CHECK(list[2].node == "n2");
+    CHECK(list[3].graph == "g2");
+    CHECK(list[3].code == "bp.emptyEvent");
+}
+
+TEST_CASE("R10: diagnostic texts come from the labels")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "ui.toast"));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    TestLabels labels;
+    labels.texts["diag:requiredPin"] = "MISSING";
+    context->labels = &labels;
+    const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(made, *context);
+    const gs::bp::Diagnostic* found = findCode(list, "bp.requiredPin");
+    REQUIRE(found != nullptr);
+    CHECK(found->text == "MISSING");
+}
+
+}
