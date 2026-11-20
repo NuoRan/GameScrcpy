@@ -3,15 +3,19 @@
 
 #include "Commands.h"
 #include "DeviceCommands.h"
+#include "KeyCapture.h"
 #include "ShortcutDispatcher.h"
 
+#include <QFocusEvent>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QObject>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QStringList>
 #include <QTest>
 #include <QVariant>
@@ -388,6 +392,112 @@ TEST_CASE("F1 asks for the help article of the window it is pressed in and stays
     fixture.press(Qt::Key_F1);
     CHECK(topics.size() == 2);
     CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_F1))});
+}
+
+TEST_CASE("R10: Esc is a shortcut like any other and takes part in conflicts")
+{
+    Fixture fixture;
+    fixture.commands.applyUserShortcuts({{"device.back", "Esc"}, {"device.home", "Ctrl+Esc"}});
+    CHECK(fixture.commands.shortcutText(QStringLiteral("device.back")) == QStringLiteral("Esc"));
+    CHECK(fixture.commands.shortcutText(QStringLiteral("device.home")) == QStringLiteral("Ctrl Esc"));
+    CHECK(fixture.commands.plainKeys(QStringLiteral("Esc")));
+    CHECK(fixture.commands.conflicts(QStringLiteral("device.mute"), QStringLiteral("Esc"))
+          == QStringList{QStringLiteral("Back")});
+    CHECK(fixture.commands.conflicts(QStringLiteral("device.mute"), QStringLiteral("Ctrl+Esc"))
+          == QStringList{QStringLiteral("Home")});
+}
+
+TEST_CASE("R10: an Esc shortcut runs in a mirror window and gives way to typing, the editor and the other windows")
+{
+    Fixture fixture;
+    DeviceFacts phone;
+    phone.connected = true;
+    phone.serial = QStringLiteral("A");
+    fixture.host.list.push_back(phone);
+    fixture.mirror = QStringLiteral("A");
+    bool typing = false;
+    bool editing = false;
+    fixture.dispatcher.setEscapeHeld([&fixture, &typing, &editing](const QQuickWindow&) {
+        return !fixture.mirror.has_value() || typing || editing;
+    });
+    fixture.commands.applyUserShortcuts({{"device.back", "Esc"}});
+
+    fixture.press(Qt::Key_Escape);
+    fixture.key(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("key A 4")});
+    CHECK(fixture.log().isEmpty());
+
+    typing = true;
+    fixture.press(Qt::Key_Escape);
+    fixture.key(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
+    CHECK(fixture.host.calls.size() == 1);
+    CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_Escape))});
+
+    typing = false;
+    editing = true;
+    fixture.press(Qt::Key_Escape);
+    CHECK(fixture.host.calls.size() == 1);
+
+    editing = false;
+    fixture.mirror.reset();
+    fixture.press(Qt::Key_Escape);
+    CHECK(fixture.host.calls.size() == 1);
+    CHECK(fixture.log().size() == 3);
+}
+
+TEST_CASE("R10: KeyCapture records Esc when it is told to and cancels with it otherwise")
+{
+    QQuickWindow window;
+    window.resize(200, 120);
+    window.show();
+    auto* capture = new gs::app::KeyCapture;
+    capture->setParentItem(window.contentItem());
+    capture->setWidth(180);
+    capture->setHeight(40);
+    QSignalSpy captured(capture, &gs::app::KeyCapture::captured);
+    QSignalSpy cancelled(capture, &gs::app::KeyCapture::cancelled);
+    QSignalSpy cleared(capture, &gs::app::KeyCapture::cleared);
+
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QCoreApplication::sendEvent(capture, &escape);
+    CHECK(cancelled.count() == 1);
+    CHECK(captured.count() == 0);
+
+    capture->setRecordsEscape(true);
+    QKeyEvent again(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QCoreApplication::sendEvent(capture, &again);
+    CHECK(cancelled.count() == 1);
+    REQUIRE(captured.count() == 1);
+    CHECK(captured.takeFirst().at(0).toString() == QStringLiteral("Esc"));
+
+    QKeyEvent chord(QEvent::KeyPress, Qt::Key_Escape, Qt::ControlModifier);
+    QCoreApplication::sendEvent(capture, &chord);
+    REQUIRE(captured.count() == 1);
+    CHECK(captured.takeFirst().at(0).toString() == QStringLiteral("Ctrl+Esc"));
+
+    capture->setRecordsEscape(false);
+    QKeyEvent backspace(QEvent::KeyPress, Qt::Key_Backspace, Qt::NoModifier);
+    QCoreApplication::sendEvent(capture, &backspace);
+    CHECK(cleared.count() == 1);
+    CHECK(captured.count() == 0);
+
+    const qsizetype before = cancelled.count();
+    QFocusEvent focusIn(QEvent::FocusIn, Qt::OtherFocusReason);
+    QCoreApplication::sendEvent(capture, &focusIn);
+    auto click = [&window](QPointF at) {
+        QMouseEvent press(QEvent::MouseButtonPress, at, at, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &press);
+        QMouseEvent release(QEvent::MouseButtonRelease, at, at, at, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &release);
+    };
+    click(QPointF(10, 100));
+    CHECK(cancelled.count() == before + 1);
+    click(QPointF(60, 20));
+    CHECK(cancelled.count() == before + 1);
+    QFocusEvent focusOut(QEvent::FocusOut, Qt::OtherFocusReason);
+    QCoreApplication::sendEvent(capture, &focusOut);
+    click(QPointF(10, 100));
+    CHECK(cancelled.count() == before + 1);
 }
 
 int main(int argc, char** argv)

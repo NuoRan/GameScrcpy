@@ -101,6 +101,7 @@ public:
     [[nodiscard]] bool cameraLocked() const noexcept { return m_locked; }
     void setForeground(bool front);
     void setTextInput(bool on);
+    [[nodiscard]] bool textInput() const noexcept { return m_textInput; }
     void setProfile(std::shared_ptr<const input::Profile> profile, std::optional<input::Chord> lockKey,
                     const QString& id, const QString& name);
     void setLiveControls(const QList<bool>& live, quintptr profile);

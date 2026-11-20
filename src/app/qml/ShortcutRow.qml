@@ -67,6 +67,7 @@ Item {
 
         anchors.fill: parent
         enabled: row.capturing && row.pending === ""
+        recordsEscape: true
         onCaptured: keys => row.take(keys)
         onCancelled: row.finish()
         onCleared: {
@@ -122,9 +123,13 @@ Item {
         }
 
         Text {
+            readonly property bool plainEscape: row.pending === "Esc"
+                || (row.pending === "" && row.keys.length === 1 && row.keys[0] === "Esc")
             readonly property string warning: [
                 row.taken.length > 0 ? qsTr("Also used by “%1”. Using it here removes it there.").arg(row.taken.join("”, “")) : "",
-                row.loose ? qsTr("Keys without Ctrl, Alt or Win also work buttons and lists, which then stop responding to this one.") : ""
+                row.loose ? qsTr("Keys without Ctrl, Alt or Win also work buttons and lists, which then stop responding to this one.") : "",
+                plainEscape ? qsTr("Plain Esc only works in the mirror window; elsewhere it still stops typing, closes "
+                                   + "dialogs and clears search. Add Ctrl, Alt or Shift to use it in every window.") : ""
             ].filter(line => line !== "").join(" ")
             readonly property string message: warning !== "" ? warning
                 : !row.capturing && row.conflicted ? qsTr("Not in effect: another command uses these keys.") : ""
@@ -209,13 +214,30 @@ Item {
             Text {
                 id: escapeHint
 
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.md
+                anchors.right: cancelCapture.left
+                anchors.rightMargin: Theme.space.xs
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: qsTr("Esc cancels · Backspace clears")
+                text: qsTr("Backspace clears")
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
+            }
+
+            Button {
+                id: cancelCapture
+
+                objectName: "cancelCapture"
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space.xs
+                anchors.verticalCenter: parent.verticalCenter
+                visible: row.capturing && row.pending === ""
+                small: true
+                tone: "ghost"
+                iconName: "x"
+                focusPolicy: Qt.NoFocus
+                toolTip: qsTr("Cancel")
+                Accessible.name: toolTip
+                onClicked: row.finish()
             }
         }
 

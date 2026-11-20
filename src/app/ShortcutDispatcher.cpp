@@ -102,6 +102,9 @@ bool ShortcutDispatcher::eventFilter(QObject* watched, QEvent* event)
         return m_held.contains(code);
     }
     m_held.remove(code);
+    if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier && m_escapeHeld && m_escapeHeld(*window)) {
+        return false;
+    }
     const std::optional<QString> mirror = m_mirrorOf ? m_mirrorOf(*window) : std::nullopt;
     const QString id = m_commands.match(Commands::keysOf(*key), mirror ? CommandScope::Mirror : CommandScope::Hub);
     if (id.isEmpty()) {

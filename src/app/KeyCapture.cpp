@@ -3,6 +3,8 @@
 #include "Commands.h"
 
 #include <QKeyEvent>
+#include <QMouseEvent>
+#include <QQuickWindow>
 
 namespace gs::app {
 
@@ -36,7 +38,7 @@ void KeyCapture::keyPressEvent(QKeyEvent* event)
         return;
     }
     event->accept();
-    if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) {
+    if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier && !m_recordsEscape) {
         emit cancelled();
         return;
     }
@@ -48,6 +50,33 @@ void KeyCapture::keyPressEvent(QKeyEvent* event)
     if (!keys.isEmpty()) {
         emit captured(keys);
     }
+}
+
+void KeyCapture::focusInEvent(QFocusEvent* event)
+{
+    if (QQuickWindow* host = window()) {
+        host->installEventFilter(this);
+    }
+    QQuickItem::focusInEvent(event);
+}
+
+void KeyCapture::focusOutEvent(QFocusEvent* event)
+{
+    if (QQuickWindow* host = window()) {
+        host->removeEventFilter(this);
+    }
+    QQuickItem::focusOutEvent(event);
+}
+
+bool KeyCapture::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::MouseButtonPress && watched == window()) {
+        const auto* press = static_cast<QMouseEvent*>(event);
+        if (!contains(mapFromScene(press->scenePosition()))) {
+            emit cancelled();
+        }
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 }

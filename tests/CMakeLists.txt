@@ -934,6 +934,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/CommandTable.h"
         "${PROJECT_SOURCE_DIR}/src/app/DeviceCommands.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/DeviceCommands.h"
+        "${PROJECT_SOURCE_DIR}/src/app/KeyCapture.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/KeyCapture.h"
         "${PROJECT_SOURCE_DIR}/src/app/ShortcutDispatcher.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ShortcutDispatcher.h"
     )
