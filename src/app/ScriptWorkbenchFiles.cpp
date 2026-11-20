@@ -371,7 +371,7 @@ LogicWrite writeStarterLogic(const QString& folder, const QStringList& controlId
     return LogicWrite::Written;
 }
 
-QString checkedFileName(const QString& typed, QString& problem)
+QString checkedFileName(const QString& typed, QString& problem, FileNameMode mode)
 {
     QString name = QDir::fromNativeSeparators(typed.trimmed());
     if (name.isEmpty()) {
@@ -394,9 +394,12 @@ QString checkedFileName(const QString& typed, QString& problem)
             "ScriptWorkbenchFiles", "Names that start with a dot, node_modules and types are hidden here; choose another"));
         return {};
     }
-    if (!name.endsWith(QStringLiteral(".ts"), Qt::CaseInsensitive) &&
-        !name.endsWith(QStringLiteral(".mts"), Qt::CaseInsensitive)) {
-        name += QStringLiteral(".ts");
+    if (mode == FileNameMode::Code) {
+        const qsizetype dot = name.lastIndexOf(u'.');
+        const qsizetype slash = name.lastIndexOf(u'/');
+        if (dot <= slash + 1) {
+            name += QStringLiteral(".ts");
+        }
     }
     problem.clear();
     return name;
@@ -435,6 +438,132 @@ QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QS
         asset.component.base = base.toStdString();
     }
     return QString::fromStdString(bp::writeAsset(asset));
+}
+
+gs::bp::AssetKind blueprintKindOfPath(QStringView path, bool taskFolder, bool componentFolder)
+{
+    const qsizetype slash = path.lastIndexOf(u'/');
+    const QStringView name = path.sliced(slash + 1);
+    const auto same = [](QStringView left, QStringView right) {
+        return left.compare(right, Qt::CaseInsensitive) == 0;
+    };
+    if (slash < 0) {
+        if (same(name, QStringView(u"logic.gsbp"))) {
+            return gs::bp::AssetKind::Profile;
+        }
+        if (same(name, QStringView(u"library.gsbp"))) {
+            return gs::bp::AssetKind::Library;
+        }
+        if (taskFolder && same(name, QStringView(u"task.gsbp"))) {
+            return gs::bp::AssetKind::Task;
+        }
+        if (componentFolder && same(name, QStringView(u"component.gsbp"))) {
+            return gs::bp::AssetKind::Component;
+        }
+        return gs::bp::AssetKind::Library;
+    }
+    if (slash == qsizetype{8} && same(path.first(8), QStringView(u"controls")) && !name.isEmpty()) {
+        return gs::bp::AssetKind::Control;
+    }
+    return gs::bp::AssetKind::Library;
+}
+
+std::vector<NewFileEntry> newFileEntries(const QString& folder, const std::vector<ProfileName>& controls,
+                                         bool taskFolder, bool componentFolder)
+{
+    std::vector<NewFileEntry> entries;
+    const QDir root(folder);
+    const auto missing = [&root](const QString& path) { return !QFileInfo(root.filePath(path)).isFile(); };
+    if (taskFolder) {
+        if (missing(QStringLiteral("task.gsbp"))) {
+            entries.push_back(NewFileEntry{.id = QStringLiteral("task"),
+                                           .kind = QStringLiteral("blueprint"),
+                                           .blueprint = gs::bp::AssetKind::Task,
+                                           .path = QStringLiteral("task.gsbp"),
+                                           .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                                                                 "Task blueprint")),
+                                           .detail = QStringLiteral("task.gsbp"),
+                                           .icon = QStringLiteral("play")});
+        }
+    } else if (componentFolder) {
+        if (missing(QStringLiteral("component.gsbp"))) {
+            entries.push_back(NewFileEntry{.id = QStringLiteral("component"),
+                                           .kind = QStringLiteral("blueprint"),
+                                           .blueprint = gs::bp::AssetKind::Component,
+                                           .path = QStringLiteral("component.gsbp"),
+                                           .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                                                                 "Component blueprint")),
+                                           .detail = QStringLiteral("component.gsbp"),
+                                           .icon = QStringLiteral("puzzle")});
+        }
+    } else {
+        if (missing(QStringLiteral("logic.gsbp"))) {
+            entries.push_back(NewFileEntry{.id = QStringLiteral("profile"),
+                                           .kind = QStringLiteral("blueprint"),
+                                           .blueprint = gs::bp::AssetKind::Profile,
+                                           .path = QStringLiteral("logic.gsbp"),
+                                           .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                                                                 "Profile blueprint")),
+                                           .detail = QStringLiteral("logic.gsbp"),
+                                           .icon = QStringLiteral("workflow")});
+        }
+        if (missing(QStringLiteral("library.gsbp"))) {
+            entries.push_back(NewFileEntry{.id = QStringLiteral("library"),
+                                           .kind = QStringLiteral("blueprint"),
+                                           .blueprint = gs::bp::AssetKind::Library,
+                                           .path = QStringLiteral("library.gsbp"),
+                                           .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                                                                 "Blueprint library")),
+                                           .detail = QStringLiteral("library.gsbp"),
+                                           .icon = QStringLiteral("layers")});
+        }
+        for (const ProfileName& control : controls) {
+            if (control.id.isEmpty() || control.id.contains(u'/') || forbiddenSegment(control.id)) {
+                continue;
+            }
+            const QString path = QStringLiteral("controls/%1.gsbp").arg(control.id);
+            if (!missing(path)) {
+                continue;
+            }
+            entries.push_back(NewFileEntry{
+                .id = QStringLiteral("control:") + control.id,
+                .kind = QStringLiteral("blueprint"),
+                .blueprint = gs::bp::AssetKind::Control,
+                .path = path,
+                .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "Component blueprint: %1"))
+                             .arg(control.detail.isEmpty() ? control.id : control.detail),
+                .detail = path,
+                .icon = QStringLiteral("puzzle")});
+        }
+    }
+    entries.push_back(NewFileEntry{.id = QStringLiteral("code"),
+                                   .kind = QStringLiteral("code"),
+                                   .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "Code file…")),
+                                   .detail = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                                                          "A TypeScript file")),
+                                   .icon = QStringLiteral("code-xml")});
+    entries.push_back(NewFileEntry{.id = QStringLiteral("file"),
+                                   .kind = QStringLiteral("file"),
+                                   .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "File…")),
+                                   .detail = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                                                          "Any name and extension")),
+                                   .icon = QStringLiteral("type")});
+    return entries;
+}
+
+NewFileWrite writeNewFile(const QString& folder, const QString& path, const QString& contents)
+{
+    const QString file = QDir(folder).filePath(path);
+    if (QFileInfo::exists(file)) {
+        return NewFileWrite::Exists;
+    }
+    if (!QDir().mkpath(QFileInfo(file).absolutePath())) {
+        return NewFileWrite::Failed;
+    }
+    if (const std::error_code error = platform::writeFileAtomically(toPath(file), contents.toStdString()); error) {
+        return platform::fileBusy(error) ? NewFileWrite::Busy : NewFileWrite::Failed;
+    }
+    return NewFileWrite::Written;
 }
 
 }

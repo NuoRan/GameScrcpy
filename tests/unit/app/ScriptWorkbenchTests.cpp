@@ -780,3 +780,176 @@ TEST_CASE("R10: inside an import clause the completion lists a blueprint's expor
                       kScriptPlain, false, &imports);
     CHECK(component.empty());
 }
+
+namespace {
+
+QStringList idsOf(const std::vector<NewFileEntry>& entries)
+{
+    QStringList ids;
+    for (const NewFileEntry& entry : entries) {
+        ids.append(entry.id);
+    }
+    return ids;
+}
+
+const NewFileEntry* entryWith(const std::vector<NewFileEntry>& entries, const QString& id)
+{
+    const auto found = std::ranges::find(entries, id, &NewFileEntry::id);
+    return found != entries.end() ? &*found : nullptr;
+}
+
+}
+
+TEST_CASE("R10: the new-file menu offers the blueprints this folder can still get")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const std::vector<ProfileName> controls{{.id = QStringLiteral("jump"), .detail = QStringLiteral("Jump · Tap")},
+                                            {.id = QStringLiteral("fire-2"), .detail = QStringLiteral("Fire")}};
+
+    const std::vector<NewFileEntry> profile = newFileEntries(dir.path(), controls, false, false);
+    CHECK(idsOf(profile) ==
+          QStringList{QStringLiteral("profile"), QStringLiteral("library"), QStringLiteral("control:jump"),
+                      QStringLiteral("control:fire-2"), QStringLiteral("code"), QStringLiteral("file")});
+    const NewFileEntry* const jump = entryWith(profile, QStringLiteral("control:jump"));
+    REQUIRE(jump != nullptr);
+    CHECK(jump->kind == QStringLiteral("blueprint"));
+    CHECK(jump->blueprint == gs::bp::AssetKind::Control);
+    CHECK(jump->path == QStringLiteral("controls/jump.gsbp"));
+    CHECK(jump->title.contains(QStringLiteral("Jump · Tap")));
+    const NewFileEntry* const profileEntry = entryWith(profile, QStringLiteral("profile"));
+    REQUIRE(profileEntry != nullptr);
+    CHECK(profileEntry->path == QStringLiteral("logic.gsbp"));
+    CHECK(profileEntry->blueprint == gs::bp::AssetKind::Profile);
+
+    put(dir.filePath(QStringLiteral("logic.gsbp")), "{}\n");
+    put(dir.filePath(QStringLiteral("controls/jump.gsbp")), "{}\n");
+    const std::vector<NewFileEntry> rest = newFileEntries(dir.path(), controls, false, false);
+    CHECK(idsOf(rest) == QStringList{QStringLiteral("library"), QStringLiteral("control:fire-2"),
+                                     QStringLiteral("code"), QStringLiteral("file")});
+
+    const std::vector<NewFileEntry> task = newFileEntries(dir.path(), {}, true, false);
+    CHECK(idsOf(task) ==
+          QStringList{QStringLiteral("task"), QStringLiteral("code"), QStringLiteral("file")});
+    const NewFileEntry* const taskEntry = entryWith(task, QStringLiteral("task"));
+    REQUIRE(taskEntry != nullptr);
+    CHECK(taskEntry->blueprint == gs::bp::AssetKind::Task);
+
+    const std::vector<NewFileEntry> component = newFileEntries(dir.path(), {}, false, true);
+    CHECK(idsOf(component) ==
+          QStringList{QStringLiteral("component"), QStringLiteral("code"), QStringLiteral("file")});
+    const NewFileEntry* const componentEntry = entryWith(component, QStringLiteral("component"));
+    REQUIRE(componentEntry != nullptr);
+    CHECK(componentEntry->blueprint == gs::bp::AssetKind::Component);
+
+    put(dir.filePath(QStringLiteral("task.gsbp")), "{}\n");
+    CHECK(idsOf(newFileEntries(dir.path(), {}, true, false)) ==
+          QStringList{QStringLiteral("code"), QStringLiteral("file")});
+}
+
+TEST_CASE("R10: each new-file menu entry writes the starter of its kind under its own path")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const std::vector<ProfileName> controls{{.id = QStringLiteral("jump"), .detail = QStringLiteral("Jump")}};
+    for (const NewFileEntry& entry : newFileEntries(dir.path(), controls, false, false)) {
+        if (entry.kind != QStringLiteral("blueprint")) {
+            CHECK(entry.id == QStringLiteral("code") || entry.id == QStringLiteral("file"));
+            CHECK(entry.path.isEmpty());
+            continue;
+        }
+        const NewFileWrite wrote =
+            writeNewFile(dir.path(), entry.path, blueprintStarter(entry.blueprint, dir.path(), entry.path));
+        REQUIRE(wrote == NewFileWrite::Written);
+        const gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(entry.path)).toStdString());
+        REQUIRE(read.asset.has_value());
+        CHECK(read.asset->kind == entry.blueprint);
+        CHECK(writeNewFile(dir.path(), entry.path, QStringLiteral("second")) == NewFileWrite::Exists);
+    }
+
+    QTemporaryDir task;
+    REQUIRE(task.isValid());
+    const std::vector<NewFileEntry> taskEntries = newFileEntries(task.path(), {}, true, false);
+    REQUIRE(!taskEntries.empty());
+    CHECK(writeNewFile(task.path(), taskEntries.front().path,
+                       blueprintStarter(taskEntries.front().blueprint, task.path(), taskEntries.front().path)) ==
+          NewFileWrite::Written);
+    const gs::bp::ReadResult taskRead =
+        gs::bp::readAsset(contentsOf(task.filePath(taskEntries.front().path)).toStdString());
+    REQUIRE(taskRead.asset.has_value());
+    CHECK(taskRead.asset->kind == gs::bp::AssetKind::Task);
+
+    QTemporaryDir component;
+    REQUIRE(component.isValid());
+    const std::vector<NewFileEntry> componentEntries = newFileEntries(component.path(), {}, false, true);
+    REQUIRE(!componentEntries.empty());
+    CHECK(writeNewFile(component.path(), componentEntries.front().path,
+                       blueprintStarter(componentEntries.front().blueprint, component.path(),
+                                        componentEntries.front().path, QStringLiteral("builtin:Hold"))) ==
+          NewFileWrite::Written);
+    const gs::bp::ReadResult componentRead =
+        gs::bp::readAsset(contentsOf(component.filePath(componentEntries.front().path)).toStdString());
+    REQUIRE(componentRead.asset.has_value());
+    CHECK(componentRead.asset->kind == gs::bp::AssetKind::Component);
+    CHECK(componentRead.asset->component.base == "builtin:Hold");
+}
+
+TEST_CASE("R10: a typed name keeps the extension it has; only a bare name becomes a code file")
+{
+    QString problem;
+    CHECK(checkedFileName(QStringLiteral("notes"), problem) == QStringLiteral("notes.ts"));
+    CHECK(checkedFileName(QStringLiteral("lib\\Tools"), problem) == QStringLiteral("lib/Tools.ts"));
+    CHECK(checkedFileName(QStringLiteral("data.json"), problem) == QStringLiteral("data.json"));
+    CHECK(checkedFileName(QStringLiteral("shared.mts"), problem) == QStringLiteral("shared.mts"));
+    CHECK(checkedFileName(QStringLiteral("logic.gsbp"), problem) == QStringLiteral("logic.gsbp"));
+    CHECK(blueprintPath(checkedFileName(QStringLiteral("logic.gsbp"), problem)));
+
+    CHECK(checkedFileName(QStringLiteral("notes"), problem, FileNameMode::Any) == QStringLiteral("notes"));
+    CHECK(checkedFileName(QStringLiteral("data.json"), problem, FileNameMode::Any) == QStringLiteral("data.json"));
+    CHECK(checkedFileName(QStringLiteral("lib/Tools"), problem, FileNameMode::Any) == QStringLiteral("lib/Tools"));
+
+    for (const char* refused : {"", "   ", "/abs", "../outside", "lib//x", "a:b", "what?", "dot.", ".hidden",
+                                "types/x", "node_modules/x"}) {
+        problem.clear();
+        CHECK(checkedFileName(QString::fromLatin1(refused), problem, FileNameMode::Any).isEmpty());
+        CHECK_FALSE(problem.isEmpty());
+    }
+}
+
+TEST_CASE("R10: a typed .gsbp path gets the blueprint kind its place implies")
+{
+    CHECK(blueprintKindOfPath(u"logic.gsbp", false, false) == gs::bp::AssetKind::Profile);
+    CHECK(blueprintKindOfPath(u"LogIc.GSBP", false, false) == gs::bp::AssetKind::Profile);
+    CHECK(blueprintKindOfPath(u"library.gsbp", false, false) == gs::bp::AssetKind::Library);
+    CHECK(blueprintKindOfPath(u"controls/fire.gsbp", false, false) == gs::bp::AssetKind::Control);
+    CHECK(blueprintKindOfPath(u"task.gsbp", true, false) == gs::bp::AssetKind::Task);
+    CHECK(blueprintKindOfPath(u"component.gsbp", false, true) == gs::bp::AssetKind::Component);
+    CHECK(blueprintKindOfPath(u"task.gsbp", false, false) == gs::bp::AssetKind::Library);
+    CHECK(blueprintKindOfPath(u"component.gsbp", false, false) == gs::bp::AssetKind::Library);
+    CHECK(blueprintKindOfPath(u"sub/helpers.gsbp", false, false) == gs::bp::AssetKind::Library);
+}
+
+TEST_CASE("R10: a name typed into the file field makes the file its extension says")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QString problem;
+    const QString blueprint = checkedFileName(QStringLiteral("logic.gsbp"), problem);
+    CHECK(writeNewFile(dir.path(), blueprint,
+                       blueprintStarter(blueprintKindOfPath(blueprint, false, false), dir.path(), blueprint)) ==
+          NewFileWrite::Written);
+    const gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(blueprint)).toStdString());
+    REQUIRE(read.asset.has_value());
+    CHECK(read.asset->kind == gs::bp::AssetKind::Profile);
+    CHECK(writeNewFile(dir.path(), blueprint, QString()) == NewFileWrite::Exists);
+
+    const QString code = checkedFileName(QStringLiteral("notes"), problem);
+    CHECK(code == QStringLiteral("notes.ts"));
+    CHECK(writeNewFile(dir.path(), code, {}) == NewFileWrite::Written);
+    CHECK(contentsOf(dir.filePath(code)).isEmpty());
+
+    const QString data = checkedFileName(QStringLiteral("data.json"), problem);
+    CHECK(data == QStringLiteral("data.json"));
+    CHECK(writeNewFile(dir.path(), data, {}) == NewFileWrite::Written);
+    CHECK(QFileInfo::exists(dir.filePath(QStringLiteral("data.json"))));
+}

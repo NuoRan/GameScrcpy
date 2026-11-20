@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ScriptWorkbenchApi.h"
+
 #include <gs/bp/Asset.h>
 
 #include <QByteArray>
@@ -75,8 +77,27 @@ struct LogicSnippet {
 [[nodiscard]] QString localizedCheckMessage(const QString& code, const QString& message);
 
 enum class LogicWrite : std::uint8_t { Written, Exists, Busy, Failed };
+enum class NewFileWrite : std::uint8_t { Written, Exists, Busy, Failed };
+enum class FileNameMode : std::uint8_t { Code, Any };
 
 [[nodiscard]] LogicWrite writeStarterLogic(const QString& folder, const QStringList& controlIds);
-[[nodiscard]] QString checkedFileName(const QString& typed, QString& problem);
+[[nodiscard]] QString checkedFileName(const QString& typed, QString& problem,
+                                      FileNameMode mode = FileNameMode::Code);
+
+struct NewFileEntry {
+    QString id;
+    QString kind;
+    gs::bp::AssetKind blueprint = gs::bp::AssetKind::Library;
+    QString path;
+    QString title;
+    QString detail;
+    QString icon;
+};
+
+[[nodiscard]] std::vector<NewFileEntry> newFileEntries(const QString& folder,
+                                                       const std::vector<ProfileName>& controls, bool taskFolder,
+                                                       bool componentFolder);
+[[nodiscard]] gs::bp::AssetKind blueprintKindOfPath(QStringView path, bool taskFolder, bool componentFolder);
+[[nodiscard]] NewFileWrite writeNewFile(const QString& folder, const QString& path, const QString& contents);
 
 }

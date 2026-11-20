@@ -1,6 +1,7 @@
 #include "ScriptWorkbench.h"
 
 #include "AppSettings.h"
+#include "ComponentLibrary.h"
 #include "DeviceManager.h"
 #include "InputReadGrants.h"
 #include "LogicReferences.h"
@@ -145,6 +146,22 @@ QColor colorOf(const QVariantMap& colors, const QString& key)
 QString busyText()
 {
     return ScriptWorkbench::tr("Not saved: another program is using the file");
+}
+
+QString componentBaseOf(const QString& ref)
+{
+    const ComponentLibrary* library = ComponentLibrary::instance();
+    if (library == nullptr || ref.isEmpty()) {
+        return {};
+    }
+    const ComponentEntry* entry = library->find(ref);
+    if (entry == nullptr) {
+        return {};
+    }
+    if (!entry->parent.isEmpty()) {
+        return QStringLiteral("component:") + entry->parent;
+    }
+    return entry->base.isEmpty() ? QString() : QStringLiteral("builtin:") + entry->base;
 }
 
 }
@@ -1242,10 +1259,78 @@ void ScriptWorkbench::toggleFolder(const QString& path)
     rescan();
 }
 
-QString ScriptWorkbench::newFile(const QString& name)
+QVariantList ScriptWorkbench::newFileMenu() const
+{
+    QVariantList list;
+    for (const NewFileEntry& entry :
+         newFileEntries(m_folder, m_names.controls, !m_task.isEmpty(), !m_component.isEmpty())) {
+        list.append(QVariantMap{{QStringLiteral("id"), entry.id},
+                                {QStringLiteral("kind"), entry.kind},
+                                {QStringLiteral("path"), entry.path},
+                                {QStringLiteral("title"), entry.title},
+                                {QStringLiteral("detail"), entry.detail},
+                                {QStringLiteral("icon"), entry.icon}});
+    }
+    return list;
+}
+
+int ScriptWorkbench::newBlueprintFile(const QString& path)
 {
     QString problem;
-    const QString path = checkedFileName(name, problem);
+    const int index = createBlueprintFile(path, problem);
+    if (!problem.isEmpty()) {
+        emit notify(problem, QStringLiteral("bad"));
+    }
+    return index;
+}
+
+int ScriptWorkbench::createBlueprintFile(const QString& path, QString& problem)
+{
+    problem.clear();
+    if (!path.endsWith(QStringLiteral(".gsbp"), Qt::CaseInsensitive)) {
+        return -1;
+    }
+    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    if (clean.isEmpty() || clean == QStringLiteral("..") || clean.startsWith(QStringLiteral("../")) ||
+        QDir::isAbsolutePath(clean)) {
+        return -1;
+    }
+    if (QFileInfo(QDir(m_folder).filePath(clean)).isFile()) {
+        return open(clean);
+    }
+    if (m_locked || m_readOnly) {
+        problem = tr("This blueprint cannot be written here");
+        return -1;
+    }
+    const gs::bp::AssetKind kind = blueprintKindOfPath(clean, !m_task.isEmpty(), !m_component.isEmpty());
+    const QString base = kind == gs::bp::AssetKind::Component ? componentBaseOf(m_component) : QString();
+    switch (writeNewFile(m_folder, clean, blueprintStarter(kind, m_folder, clean, base))) {
+    case NewFileWrite::Written:
+        break;
+    case NewFileWrite::Exists:
+        return open(clean);
+    case NewFileWrite::Busy:
+        problem = busyText();
+        return -1;
+    case NewFileWrite::Failed:
+        problem = tr("%1 could not be created").arg(clean);
+        return -1;
+    }
+    if (InputReadGrants* grants = InputReadGrants::instance()) {
+        grants->allowFolder(m_folder);
+    }
+    for (qsizetype slash = clean.indexOf(u'/'); slash >= 0; slash = clean.indexOf(u'/', slash + 1)) {
+        m_collapsed.remove(clean.left(slash));
+    }
+    rescan();
+    return open(clean);
+}
+
+QString ScriptWorkbench::newFile(const QString& name, const QString& mode)
+{
+    QString problem;
+    const QString path =
+        checkedFileName(name, problem, mode == QStringLiteral("file") ? FileNameMode::Any : FileNameMode::Code);
     if (path.isEmpty()) {
         return problem;
     }
@@ -1253,11 +1338,21 @@ QString ScriptWorkbench::newFile(const QString& name)
     if (QFileInfo::exists(file)) {
         return tr("%1 already exists").arg(path);
     }
-    if (!QDir().mkpath(QFileInfo(file).absolutePath())) {
-        return tr("%1 could not be created").arg(path);
+    if (path.endsWith(QStringLiteral(".gsbp"), Qt::CaseInsensitive)) {
+        if (createBlueprintFile(path, problem) < 0) {
+            return problem.isEmpty() ? tr("%1 could not be created").arg(path) : problem;
+        }
+        return {};
     }
-    if (const std::error_code error = platform::writeFileAtomically(toPath(file), {}); error) {
-        return platform::fileBusy(error) ? busyText() : tr("%1 could not be created").arg(path);
+    switch (writeNewFile(m_folder, path, {})) {
+    case NewFileWrite::Written:
+        break;
+    case NewFileWrite::Exists:
+        return tr("%1 already exists").arg(path);
+    case NewFileWrite::Busy:
+        return busyText();
+    case NewFileWrite::Failed:
+        return tr("%1 could not be created").arg(path);
     }
     if (InputReadGrants* grants = InputReadGrants::instance()) {
         grants->allowFolder(m_folder);

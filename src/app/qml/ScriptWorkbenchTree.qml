@@ -11,6 +11,8 @@ Item {
 
     required property ScriptWorkbench bench
     property bool adding: false
+    property string addingKind: "code"
+    property var entries: []
 
     signal opened(string path)
 
@@ -31,20 +33,51 @@ Item {
         }
     }
 
-    function startAdding() {
+    function refreshNewMenu() {
+        tree.entries = tree.bench.newFileMenu()
+    }
+
+    function openNewMenu() {
+        tree.refreshNewMenu()
+        const at = addButton.mapToItem(tree, 0, 0)
+        newMenu.popup(Math.max(Theme.space.xs, at.x + addButton.width - newMenu.implicitWidth),
+                      at.y + addButton.height + Theme.space.xs)
+    }
+
+    function openNewMenuAt(x: real, y: real) {
+        tree.refreshNewMenu()
+        newMenu.popup(x, y)
+    }
+
+    function startNew(kind: string, path: string) {
+        if (kind === "blueprint") {
+            tree.bench.newBlueprintFile(path)
+            return
+        }
+        Qt.callLater(tree.startAdding, kind)
+    }
+
+    function startAdding(kind: string) {
         nameField.text = ""
         nameField.errorText = ""
+        tree.addingKind = kind
         tree.adding = true
         nameField.forceActiveFocus()
     }
 
     function finishAdding() {
-        const problem = tree.bench.newFile(nameField.text)
+        const problem = tree.bench.newFile(nameField.text, tree.addingKind)
         if (problem !== "") {
             nameField.errorText = problem
             return
         }
         tree.adding = false
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: mouse => tree.openNewMenuAt(mouse.x, mouse.y)
     }
 
     Item {
@@ -75,7 +108,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             iconName: "plus"
             text: qsTr("New file")
-            onClicked: tree.startAdding()
+            onClicked: tree.openNewMenu()
         }
     }
 
@@ -89,7 +122,8 @@ Item {
         width: parent.width - 2 * Theme.space.sm
         dense: true
         mono: true
-        placeholderText: qsTr("File name, such as helper.ts")
+        placeholderText: tree.addingKind === "file" ? qsTr("File name, such as notes.json")
+                                                    : qsTr("File name, such as helper.ts")
         Keys.onReturnPressed: tree.finishAdding()
         Keys.onEnterPressed: tree.finishAdding()
         Keys.onEscapePressed: tree.adding = false
@@ -112,6 +146,15 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: tree.bench.files
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: eventPoint => {
+                const at = files.mapToItem(tree, eventPoint.position.x, eventPoint.position.y)
+                tree.openNewMenuAt(at.x, at.y)
+            }
+        }
 
         delegate: Rectangle {
             id: row
@@ -198,6 +241,29 @@ Item {
             iconName: "share"
             text: qsTr("Open in external editor")
             onClicked: tree.bench.openExternal()
+        }
+    }
+
+    Menu {
+        id: newMenu
+
+        objectName: "newFileMenu"
+
+        Instantiator {
+            model: tree.entries
+
+            delegate: MenuItem {
+                required property var modelData
+
+                objectName: "newFileMenu_" + modelData.id
+                iconName: modelData.icon
+                text: modelData.title
+                description: modelData.detail
+                onTriggered: tree.startNew(String(modelData.kind), String(modelData.path))
+            }
+
+            onObjectAdded: (index, object) => newMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => newMenu.removeItem(object)
         }
     }
 }
