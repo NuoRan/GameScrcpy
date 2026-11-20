@@ -603,10 +603,6 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
         taken.insert(wire.from.node + "\n" + wire.from.pin);
     }
 
-    const auto titleOfNode = [&specs](std::string_view id) -> std::string {
-        const auto at = specs.find(id);
-        return at == specs.end() ? std::string(id) : at->second.title;
-    };
     const auto choicesJson = [](const std::vector<Choice>& choices) {
         Ordered list = Ordered::array();
         for (const Choice& choice : choices) {
@@ -621,23 +617,6 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
             }
         }
         return {};
-    };
-    const auto warningOf = [&](const Node& node, const PinSpec& pin) -> std::string {
-        if (!analysis.maybeUncomputed.contains(std::make_pair(node.id, pin.id))) {
-            return {};
-        }
-        std::string source;
-        for (const Wire& wire : graph.wires) {
-            if (wire.to.node == node.id && wire.to.pin == pin.id) {
-                source = titleOfNode(wire.from.node);
-                break;
-            }
-        }
-        std::string pattern = knownLabel(context, "rule:maybeNotComputed");
-        if (pattern.empty()) {
-            pattern = "This value may not be computed yet: some paths reach here without going through \xE2\x80\x9C%1\xE2\x80\x9D";
-        }
-        return fill(std::move(pattern), source.empty() ? titleOfNode(node.id) : source, {});
     };
     const auto pinned = [&](const Node& node, const PinSpec& pin, bool isInput) -> Ordered {
         nlohmann::json raw;
@@ -680,14 +659,8 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
         if (pin.step) {
             entry["step"] = *pin.step;
         }
-        if (!pin.unit.empty()) {
+        if (pin.unit.empty()) {
             entry["unit"] = pin.unit;
-        }
-        if (isInput) {
-            const std::string warning = warningOf(node, pin);
-            if (!warning.empty()) {
-                entry["warning"] = warning;
-            }
         }
         return entry;
     };

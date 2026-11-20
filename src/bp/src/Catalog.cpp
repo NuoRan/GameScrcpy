@@ -353,8 +353,6 @@ void Builder::flows()
     add("flow.branch", "flow", made("flow.branch"), "Branch", "if condition true false");
     add("select", "flow", made("select"), "Select", "select choose true false");
     add("flow.sequence", "flow", made("flow.sequence", {{"count", 2}}), "Sequence", "sequence order");
-    add("flow.parallel", "flow", made("flow.parallel", {{"count", 2}}), "Parallel", "parallel all");
-    add("flow.race", "flow", made("flow.race", {{"count", 2}}), "Race", "race first");
     add("flow.forEach", "flow", made("flow.forEach"), "For Each Loop", "loop list each");
     add("flow.forLoop", "flow", made("flow.forLoop"), "For Loop", "loop range index");
     add("flow.while", "flow", made("flow.while"), "While Loop", "loop while condition");
@@ -380,6 +378,8 @@ void Builder::flows()
                                    {"autoPlay", false}, {"tracks", tracks}}),
             "Timeline", "timeline animate curve track");
     }
+    add("flow.retriggerableDelay", "wait", made("flow.retriggerableDelay"), "Retriggerable Delay",
+        "retriggerable wait restart timer");
     add("flow.stop", "flow", made("flow.stop"), "Stop", "stop end");
     add("flow.machine", "flow", made("flow.machine", {{"machine", ""}}), "State Machine", "state machine");
     add("function.return", "flow", made("function.return"), "Return", "return result");

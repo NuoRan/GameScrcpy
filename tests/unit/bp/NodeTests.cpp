@@ -137,8 +137,6 @@ TEST_CASE("R10: every built-in node has the pins of the contract")
         {"state.finish", nullptr, {"exec"}, {}, "s1"},
         {"flow.branch", nullptr, {"exec", "condition"}, {"true", "false"}, "g1"},
         {"flow.sequence", nlohmann::json{{"count", 3}}, {"exec"}, {"o0", "o1", "o2"}, "g1"},
-        {"flow.parallel", nlohmann::json{{"count", 2}}, {"exec"}, {"o0", "o1", "done"}, "g1"},
-        {"flow.race", nlohmann::json{{"count", 2}}, {"exec"}, {"o0", "o1", "done"}, "g1"},
         {"flow.forEach", nullptr, {"exec", "list"}, {"body", "item", "index", "done"}, "g1"},
         {"flow.forLoop", nullptr, {"exec", "first", "last"}, {"body", "index", "done"}, "g1"},
         {"flow.while", nullptr, {"exec", "condition"}, {"body", "done"}, "g1"},
@@ -153,6 +151,7 @@ TEST_CASE("R10: every built-in node has the pins of the contract")
         {"flow.switch", nlohmann::json{{"on", "enum:t2"}, {"cases", nlohmann::json::array()}}, {"exec", "value"},
          {"c0", "c1", "default"}, "g1"},
         {"flow.delay", nullptr, {"exec", "duration"}, {"then"}, "g1"},
+        {"flow.retriggerableDelay", nullptr, {"exec", "duration"}, {"then"}, "g1"},
         {"flow.stop", nullptr, {"exec"}, {}, "g1"},
         {"flow.machine", nlohmann::json{{"machine", "m1"}}, {"exec"}, {"then"}, "g1"},
         {"var.get", nlohmann::json{{"variable", "v1"}}, {}, {"value"}, "g1"},
@@ -561,7 +560,7 @@ TEST_CASE("R10: the context reads the profile, the resources, the library and th
                   "templates":[{"name":"startButton","file":"startButton.png","threshold":0.9,"match":"color",
                                 "region":"bottomRight","source":{"width":1080,"height":2400}}],
                   "regions":[{"name":"bottomRight","x":0.5,"y":0.6,"width":0.5,"height":0.4}],
-                  "points":[{"name":"活动入口","x":0.12,"y":0.08}]})");
+                  "points":[{"name":"娲诲姩鍏ュ彛","x":0.12,"y":0.08}]})");
     writeFile(folder / "library.ts",
               "/**\n * Fires twice.\n * @category Combat\n */\n"
               "export function burst(times: number): void {}\n"
@@ -595,7 +594,7 @@ TEST_CASE("R10: the context reads the profile, the resources, the library and th
     CHECK(context->images[0].name == "startButton");
     CHECK(context->images[0].preview.ends_with("startButton.png"));
     CHECK(joinIds(context->regions) == "bottomRight");
-    CHECK(joinIds(context->points) == "活动入口");
+    CHECK(joinIds(context->points) == "娲诲姩鍏ュ彛");
     const auto listed = [&context](std::string_view file) {
         return std::find(context->files.begin(), context->files.end(), file) != context->files.end();
     };
@@ -830,4 +829,21 @@ TEST_CASE("R10: the default execution pins carry no text")
     const gs::bp::PinSpec* done = gs::bp::outputPin(loop, "done");
     REQUIRE(done != nullptr);
     CHECK_FALSE(done->label.empty());
+}
+
+TEST_CASE("R10: a parallel or race block of an older file is an unknown block")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec parallel = specOfNode(context, "flow.parallel");
+    CHECK_FALSE(parallel.known);
+    CHECK_FALSE(parallel.problem.empty());
+    const gs::bp::NodeSpec race = specOfNode(context, "flow.race");
+    CHECK_FALSE(race.known);
+    CHECK_FALSE(race.problem.empty());
+    gs::bp::Asset asset = baseAsset();
+    const gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::vector<gs::bp::CatalogEntry> listed = gs::bp::catalog(asset, *graph, context, "", "", "");
+    CHECK_FALSE(hasEntry(listed, "flow.parallel"));
+    CHECK_FALSE(hasEntry(listed, "flow.race"));
 }

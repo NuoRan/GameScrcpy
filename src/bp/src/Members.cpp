@@ -403,16 +403,6 @@ Json localsField(const Graph& graph, const Asset& asset, const Context& context)
     return made;
 }
 
-Json againField(const Context& context, const Node& node)
-{
-    Json again = field("again", say(context, "detail:again"), "choice", textMember(node.data, "again", "ignore"));
-    for (const std::string_view mode : {"ignore", "restart", "stop", "queue", "parallel"}) {
-        again["choices"].push_back(choiceOf(std::string(mode), say(context, "again:" + std::string(mode))));
-    }
-    again["caption"] = say(context, "detail:againCaption");
-    return again;
-}
-
 Json countField(const Context& context, const Node& node)
 {
     Json count = field("count", say(context, "param:count"), "number", numberMember(node.data, "count", 2));
@@ -483,8 +473,6 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
             hold["step"] = 100;
             fields.push_back(std::move(hold));
         }
-        named.insert("again");
-        fields.push_back(againField(context, node));
     } else if (type == "event.control") {
         named.insert("control");
         const std::string current = textMember(node.data, "control");
@@ -513,11 +501,6 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         consume["choices"].push_back(choiceOf("both", say(context, "consume:both")));
         consume["caption"] = say(context, "detail:consumeCaption");
         fields.push_back(std::move(consume));
-        named.insert("again");
-        fields.push_back(againField(context, node));
-    } else if (type == "event.api") {
-        named.insert("again");
-        fields.push_back(againField(context, node));
     } else if (type == "event.custom") {
         named.insert("name");
         fields.push_back(field("name", say(context, "detail:name"), "text", textMember(node.data, "name")));
@@ -533,9 +516,7 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         named.insert("public");
         fields.push_back(field("public", say(context, "detail:public"), "toggle",
                                boolMember(node.data, "public", false)));
-        named.insert("again");
-        fields.push_back(againField(context, node));
-    } else if (type == "flow.sequence" || type == "flow.parallel" || type == "flow.race") {
+    } else if (type == "flow.sequence") {
         named.insert("count");
         fields.push_back(countField(context, node));
     } else if (type == "flow.multiGate") {
@@ -1344,11 +1325,6 @@ FieldResult editEventField(Asset& asset, Graph& graph, std::string_view nodeId, 
             return handled();
         }
     }
-    if ((type == "event.key" || type == "event.control" || type == "event.api" || type == "event.custom")
-        && name == "again") {
-        node->data["again"] = text();
-        return handled();
-    }
     return FieldResult{};
 }
 
@@ -1460,8 +1436,7 @@ FieldResult editFlowField(Asset& asset, Graph& graph, std::string_view nodeId, c
             return failed(std::move(reason));
         }
     }
-    const bool counted = type == "flow.sequence" || type == "flow.parallel" || type == "flow.race"
-                      || type == "flow.multiGate";
+    const bool counted = type == "flow.sequence" || type == "flow.multiGate";
     if (counted && name == "count") {
         if (!value.is_number()) {
             return failed(reasonNotFound(context));
@@ -2724,8 +2699,7 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
         Node node;
         node.id = freshId(next, 'n');
         node.type = "event.custom";
-        node.data = nlohmann::json{{"name", base}, {"params", nlohmann::json::array()}, {"public", false},
-                                   {"again", "ignore"}};
+        node.data = nlohmann::json{{"name", base}, {"params", nlohmann::json::array()}, {"public", false}};
         node.values = nlohmann::json::object();
         double bottom = 60;
         for (const Node& each : main->nodes) {

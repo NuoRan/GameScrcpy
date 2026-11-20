@@ -45,7 +45,6 @@ public:
                  {"value:true", "Yes"},
                  {"value:false", "No"},
                  {"unit:seconds", "%1 s"},
-                 {"rule:maybeNotComputed", "Not computed through %1"},
                  {"variable:type:toggle", "Switch"},
                  {"type:Hold", "Hold"}};
     }
@@ -285,7 +284,7 @@ TEST_CASE("R10: blueprint pages list graphs and nest states")
     CHECK(bp.crumbs("nope").empty());
 }
 
-TEST_CASE("R10: blueprint graph draws nodes, pins and warnings")
+TEST_CASE("R10: blueprint graph draws nodes and pins")
 {
     const Blueprint bp = document(canvasAsset(), viewContext());
     ViewState state;
@@ -323,8 +322,7 @@ TEST_CASE("R10: blueprint graph draws nodes, pins and warnings")
     REQUIRE(branch != nullptr);
     const nlohmann::ordered_json* condition = pinOf(*branch, "inputs", "condition");
     REQUIRE(condition != nullptr);
-    const std::string warning = (*condition)["warning"].get<std::string>();
-    CHECK_FALSE(warning.empty());
+    CHECK_FALSE(condition->contains("warning"));
     CHECK((*condition)["value"] == "No");
     CHECK((*condition)["type"] == "bool");
 

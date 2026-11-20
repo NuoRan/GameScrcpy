@@ -439,7 +439,7 @@ bool nodeAsync(Build& b, const Graph& graph, const Node& node, std::set<std::str
     if (specOfNode(b, graph, node).latent) {
         return true;
     }
-    if (node.type == "flow.sequence" || node.type == "flow.parallel" || node.type == "flow.race"
+    if (node.type == "flow.sequence"
         || node.type == "flow.forEach" || node.type == "flow.forLoop" || node.type == "flow.while"
         || node.type == "flow.machine" || node.type == "flow.delay") {
         return true;
@@ -1350,10 +1350,9 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         emitNext(b, graph, node, "false");
         --b.depth;
         put(b, "}");
-    } else if (type == "flow.sequence" || type == "flow.parallel" || type == "flow.race") {
+    } else if (type == "flow.sequence") {
         const int count = std::clamp(intData(node, "count", 2), 2, 16);
-        put(b, waited + "__bp." + (type == "flow.sequence" ? "sequence" : type == "flow.parallel" ? "parallel" : "race")
-                + "(__r, [");
+        put(b, waited + "__bp.sequence(__r, [");
         ++b.depth;
         for (int index = 0; index < count; ++index) {
             const Wire* wire = wireFrom(graph, node.id, "o" + std::to_string(index));
@@ -1366,12 +1365,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         }
         --b.depth;
         put(b, "]);");
-        if (type == "flow.sequence") {
-            put(b, leave);
-        } else {
-            put(b, "if (__bp.stopped(__r)) " + leave);
-            emitNext(b, graph, node, "done");
-        }
+        put(b, leave);
     } else if (type == "flow.forEach" || type == "flow.forLoop" || type == "flow.while") {
         const Wire* body = wireFrom(graph, node.id, "body");
         if (type == "flow.forEach") {
@@ -1404,10 +1398,15 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
             } else {
                 put(b, "__f.out[" + id + "] = { index: __i };");
             }
-            put(b, "const __t = __bp.path(__f, __r);");
-            put(b, "__t.loop = __t;");
-            put(b, waited + std::string(runner) + "(__f, __t, " + jsString(body->to.node) + ", "
-                    + jsString(body->to.pin) + ", undefined);");
+            if (b.awaiting) {
+                put(b, "const __t = await __bp.turn(__r, (__q) => " + std::string(runner) + "(__f, __q, "
+                        + jsString(body->to.node) + ", " + jsString(body->to.pin) + ", undefined));");
+            } else {
+                put(b, "const __t = __bp.path(__f, __r);");
+                put(b, "__t.loop = __t;");
+                put(b, std::string(runner) + "(__f, __t, " + jsString(body->to.node) + ", "
+                        + jsString(body->to.pin) + ", undefined);");
+            }
             put(b, "if (__t.broken) {");
             ++b.depth;
             put(b, "break;");
@@ -1423,13 +1422,25 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
     } else if (type == "flow.stop") {
         put(b, "__bp.stop(__f);");
         put(b, leave);
-    } else if (type == "flow.delay") {
+    } else if (type == "flow.delay" || type == "flow.retriggerableDelay") {
         if (b.awaiting) {
+            put(b, "const __w = __bp.delay(__f, " + id + ", " + inExpr(b, graph, node, "duration") + ", "
+                    + (type == "flow.retriggerableDelay" ? "true" : "false") + ");");
+            put(b, "if (__w === null) {");
+            ++b.depth;
+            emitEnd(b);
+            --b.depth;
+            put(b, "} else {");
+            ++b.depth;
             put(b, "__bp.wait(__r);");
-            put(b, "await globalThis.sleep(" + inExpr(b, graph, node, "duration") + ");");
+            put(b, "await __w;");
             put(b, "if (__bp.stopped(__r)) " + leave);
+            emitNext(b, graph, node, "then");
+            --b.depth;
+            put(b, "}");
+        } else {
+            emitNext(b, graph, node, "then");
         }
-        emitNext(b, graph, node, "then");
     } else if (type == "flow.doOnce") {
         put(b, "if (__pin === \"reset\") {");
         ++b.depth;

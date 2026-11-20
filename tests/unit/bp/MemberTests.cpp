@@ -37,12 +37,12 @@ const char* kAsset = R"json({
     { "id": "g1", "kind": "event", "name": "Events",
       "nodes": [
         { "id": "n1", "type": "event.control", "x": 40, "y": 60,
-          "data": { "control": "holdF", "event": "onPress", "again": "ignore" }, "values": {}, "comment": "" },
+          "data": { "control": "holdF", "event": "onPress" }, "values": {}, "comment": "" },
         { "id": "n2", "type": "event.key", "x": 40, "y": 200,
           "data": { "key": "F", "trigger": "onTap" }, "values": {}, "comment": "key" },
         { "id": "n3", "type": "event.custom", "x": 40, "y": 320,
           "data": { "name": "fired", "params": [ { "id": "p21", "name": "amount", "type": "int", "default": 1 } ],
-                    "public": false, "again": "ignore" }, "values": {}, "comment": "" },
+                    "public": false }, "values": {}, "comment": "" },
         { "id": "n4", "type": "flow.sequence", "x": 300, "y": 60, "data": { "count": 3 }, "values": {}, "comment": "" },
         { "id": "n5", "type": "flow.switch", "x": 560, "y": 60,
           "data": { "on": "int", "cases": [ 1, 2 ] }, "values": {}, "comment": "" },
@@ -204,7 +204,7 @@ std::size_t countType(const gs::bp::Asset& asset, std::string_view type)
 
 }
 
-TEST_CASE("R10: details of a key event show key, trigger, hold and repeat")
+TEST_CASE("R10: details of a key event show key, trigger and hold, with no repeat rule")
 {
     Fixture fixture;
     const Json details = fixture.blueprint->details("g1", "n2");
@@ -218,10 +218,7 @@ TEST_CASE("R10: details of a key event show key, trigger, hold and repeat")
     CHECK((*trigger)["choices"].size() == 6);
     CHECK((*trigger)["value"] == "onTap");
     CHECK(detailField(details, "holdMs") == nullptr);
-    const Json* again = detailField(details, "again");
-    REQUIRE(again != nullptr);
-    CHECK((*again)["choices"].size() == 5);
-    CHECK((*again)["value"] == "ignore");
+    CHECK(detailField(details, "again") == nullptr);
 
     const gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n2", "trigger", "onLongPress");
     REQUIRE(outcome.ok());
@@ -235,16 +232,12 @@ TEST_CASE("R10: details of a key event show key, trigger, hold and repeat")
     CHECK((*hold)["max"] == 10000);
 }
 
-TEST_CASE("R10: key event edits change the key, the repeat rule and the hold time")
+TEST_CASE("R10: key event edits change the key and the hold time")
 {
     Fixture fixture;
     gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n2", "key", "G");
     REQUIRE(outcome.ok());
     CHECK(dataOf(*outcome.asset, "n2")["key"] == "G");
-
-    outcome = fixture.blueprint->editDetail("g1", "n2", "again", "queue");
-    REQUIRE(outcome.ok());
-    CHECK(dataOf(*outcome.asset, "n2")["again"] == "queue");
 
     outcome = fixture.blueprint->editDetail("g1", "n2", "holdMs", 2500);
     REQUIRE(outcome.ok());
@@ -315,7 +308,7 @@ TEST_CASE("R10: a custom event shows and changes its name, parameters and public
     const Json* isPublic = detailField(details, "public");
     REQUIRE(isPublic != nullptr);
     CHECK((*isPublic)["value"] == false);
-    CHECK(detailField(details, "again") != nullptr);
+    CHECK(detailField(details, "again") == nullptr);
 
     gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n3", "public", true);
     REQUIRE(outcome.ok());
@@ -324,10 +317,6 @@ TEST_CASE("R10: a custom event shows and changes its name, parameters and public
     outcome = fixture.blueprint->editDetail("g1", "n3", "name", "shot");
     REQUIRE(outcome.ok());
     CHECK(dataOf(*outcome.asset, "n3")["name"] == "shot");
-
-    outcome = fixture.blueprint->editDetail("g1", "n3", "again", "restart");
-    REQUIRE(outcome.ok());
-    CHECK(dataOf(*outcome.asset, "n3")["again"] == "restart");
 
     nlohmann::json list = nlohmann::json::array();
     list.push_back(nlohmann::json{{"id", "p21"}, {"name", "amount"}, {"type", "int"}});

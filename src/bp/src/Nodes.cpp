@@ -1047,20 +1047,14 @@ bool Maker::flow()
         execOut("false", pinLabel("pin:false", "No"));
         return true;
     }
-    if (type == "flow.sequence" || type == "flow.parallel" || type == "flow.race") {
-        const bool plain = type == "flow.sequence";
+    if (type == "flow.sequence") {
         s.tone = Tone::Flow;
-        s.icon = plain ? "layers" : "dial-cells";
-        s.title = plain ? say("node:sequence", "Sequence")
-                        : type == "flow.parallel" ? say("node:parallel", "Parallel") : say("node:race", "Race");
-        s.latent = !plain;
+        s.icon = "layers";
+        s.title = say("node:sequence", "Sequence");
         execIn();
         const int count = dataCount(n, 2);
         for (int index = 0; index < count; ++index) {
             execOut("o" + std::to_string(index), std::to_string(index));
-        }
-        if (!plain) {
-            execOut("done", pinLabel("pin:done", "Done"));
         }
         return true;
     }
@@ -1201,11 +1195,12 @@ bool Maker::flow()
         execOut("default", pinLabel("pin:default", "Default"));
         return true;
     }
-    if (type == "flow.delay") {
+    if (type == "flow.delay" || type == "flow.retriggerableDelay") {
         s.tone = Tone::Wait;
         s.icon = "timer";
         s.latent = true;
-        s.title = say("node:wait", "Delay");
+        s.title = type == "flow.delay" ? say("node:wait", "Delay")
+                                       : say("node:retriggerableDelay", "Retriggerable Delay");
         execIn();
         dataIn("duration", pinLabel("param:durationMs", "Duration"), "duration", false);
         execOut("then");

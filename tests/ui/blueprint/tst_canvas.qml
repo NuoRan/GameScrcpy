@@ -539,19 +539,6 @@ Item {
             compare(findChild(canvas, "bpNode_pick").opacity, 1)
         }
 
-        function test_anInputThatMayNotBeComputedShowsAWarningDot() {
-            const dot = findChild(canvas, "bpPinWarning_branch_cond")
-            verify(dot !== null)
-            verify(dot.visible)
-            verify(findChild(canvas, "bpPinWarning_branch_exec") === null
-                   || !findChild(canvas, "bpPinWarning_branch_exec").visible)
-            mouseMove(dot, dot.width / 2, dot.height / 2)
-            tryVerify(() => findChild(canvas, "bpHint").visible)
-            compare(findChild(canvas, "bpHintText").text, mock.pinOf("branch", "cond", false).warning)
-            mouseMove(canvas, 1100, 700)
-            tryVerify(() => !findChild(canvas, "bpHint").visible)
-        }
-
         function test_aFixedBlockDoesNotMoveOnItsOwn() {
             canvas.graph = mock.controlGraph()
             wait(0)

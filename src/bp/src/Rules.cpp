@@ -156,11 +156,9 @@ struct Facts
 {
     std::map<std::string, NodeSpec, std::less<>> specs;
     std::map<std::string, std::vector<std::string>, std::less<>> out;
-    std::map<std::string, std::vector<std::string>, std::less<>> in;
     std::set<std::string, std::less<>> roots;
     std::set<std::string, std::less<>> reachable;
     std::map<std::string, std::set<std::string>, std::less<>> events;
-    std::set<std::pair<std::string, std::string>> maybe;
 };
 
 [[nodiscard]] bool dataWire(const Facts& facts, const Graph& graph, const Wire& wire)
@@ -213,7 +211,6 @@ void add(std::vector<Diagnostic>& list, Severity severity, std::string_view code
             continue;
         }
         facts.out[wire.from.node].push_back(wire.to.node);
-        facts.in[wire.to.node].push_back(wire.from.node);
     }
     for (const Node& node : graph.nodes) {
         const auto spec = facts.specs.find(node.id);
@@ -325,150 +322,14 @@ void add(std::vector<Diagnostic>& list, Severity severity, std::string_view code
     return facts;
 }
 
-void computeMaybe(const Graph& graph, Facts& facts)
-{
-    std::map<std::string, std::set<std::string, std::less<>>, std::less<>> dom;
-    const std::set<std::string, std::less<>> all = facts.reachable;
-    for (const std::string& id : all) {
-        if (facts.roots.contains(id)) {
-            dom[id] = {id};
-        } else {
-            dom[id] = all;
-        }
-    }
-    bool changed = true;
-    while (changed) {
-        changed = false;
-        for (const std::string& id : all) {
-            if (facts.roots.contains(id)) {
-                continue;
-            }
-            const auto preds = facts.in.find(id);
-            if (preds == facts.in.end()) {
-                continue;
-            }
-            std::set<std::string, std::less<>> merged;
-            bool first = true;
-            for (const std::string& pred : preds->second) {
-                if (!facts.reachable.contains(pred)) {
-                    continue;
-                }
-                const auto found = dom.find(pred);
-                if (found == dom.end()) {
-                    continue;
-                }
-                if (first) {
-                    merged = found->second;
-                    first = false;
-                } else {
-                    std::set<std::string, std::less<>> both;
-                    std::set_intersection(merged.begin(), merged.end(), found->second.begin(), found->second.end(),
-                                          std::inserter(both, both.end()));
-                    merged = std::move(both);
-                }
-            }
-            if (first) {
-                continue;
-            }
-            merged.insert(id);
-            if (merged != dom[id]) {
-                dom[id] = std::move(merged);
-                changed = true;
-            }
-        }
-    }
-    const auto dominates = [&dom, &facts](std::string_view source, std::string_view consumer) {
-        if (!facts.reachable.contains(source) || !facts.reachable.contains(consumer)) {
-            return false;
-        }
-        const auto found = dom.find(consumer);
-        return found != dom.end() && found->second.contains(source);
-    };
-    const auto finalConsumers = [&facts, &graph](std::string_view start) {
-        std::set<std::string, std::less<>> impure;
-        std::vector<std::string> walk{std::string(start)};
-        std::set<std::string, std::less<>> seen{std::string(start)};
-        for (std::size_t at = 0; at < walk.size(); ++at) {
-            const std::string current = walk[at];
-            for (const Wire& wire : graph.wires) {
-                if (!dataWire(facts, graph, wire) || wire.from.node != current) {
-                    continue;
-                }
-                const Node* next = findNode(graph, wire.to.node);
-                if (next == nullptr) {
-                    continue;
-                }
-                const auto spec = facts.specs.find(next->id);
-                if (spec == facts.specs.end()) {
-                    continue;
-                }
-                if (spec->second.pure) {
-                    if (seen.insert(next->id).second) {
-                        walk.push_back(next->id);
-                    }
-                } else {
-                    impure.insert(next->id);
-                }
-            }
-        }
-        return impure;
-    };
-    for (const Wire& wire : graph.wires) {
-        if (!dataWire(facts, graph, wire)) {
-            continue;
-        }
-        const Node* source = findNode(graph, wire.from.node);
-        const Node* target = findNode(graph, wire.to.node);
-        if (source == nullptr || target == nullptr) {
-            continue;
-        }
-        const auto sourceSpec = facts.specs.find(source->id);
-        const auto targetSpec = facts.specs.find(target->id);
-        if (sourceSpec == facts.specs.end() || targetSpec == facts.specs.end()) {
-            continue;
-        }
-        if (!isImpure(sourceSpec->second, *source)) {
-            continue;
-        }
-        if (!targetSpec->second.pure) {
-            if (!facts.reachable.contains(target->id)) {
-                continue;
-            }
-            if (!dominates(source->id, target->id)) {
-                facts.maybe.emplace(target->id, wire.to.pin);
-            }
-            continue;
-        }
-        const std::set<std::string, std::less<>> consumers = finalConsumers(target->id);
-        bool reached = false;
-        bool guarded = true;
-        for (const std::string& consumer : consumers) {
-            if (!facts.reachable.contains(consumer)) {
-                continue;
-            }
-            reached = true;
-            if (!dominates(source->id, consumer)) {
-                guarded = false;
-            }
-        }
-        if (reached && !guarded) {
-            facts.maybe.emplace(target->id, wire.to.pin);
-        }
-    }
-}
-
 }
 
 Analysis analyse(const Asset& asset, const Graph& graph, const Context& context)
 {
     Facts facts = gather(asset, graph, context);
-    if (graph.kind != GraphKind::Machine) {
-        computeMaybe(graph, facts);
-    }
     Analysis analysis;
     analysis.eventsOf = std::move(facts.events);
     analysis.reachable = std::move(facts.reachable);
-    analysis.maybeUncomputed = std::move(facts.maybe);
     return analysis;
 }
 
@@ -537,12 +398,10 @@ Connection checkConnection(const Asset& asset, const Graph& graph, const Context
                 break;
             }
         }
+        result.join = Join::Plain;
         if (existing != nullptr) {
-            result.join = Join::Sequence;
-            result.moved = *existing;
-            result.notice = say.fill("notice:sequence", say.text("node:sequence"));
-        } else {
-            result.join = Join::Plain;
+            result.replaced = *existing;
+            result.notice = say.text("notice:replaced");
         }
         return result;
     }
@@ -561,23 +420,6 @@ Connection checkConnection(const Asset& asset, const Graph& graph, const Context
         result.reason = say.fill("reason:typeMismatch", typeTitle(asset, context, fromType),
                                  typeTitle(asset, context, toType));
         return result;
-    }
-    const Facts facts = gather(asset, graph, context);
-    const auto sourceEvents = facts.events.find(fromNode->id);
-    const auto targetEvents = facts.events.find(toNode->id);
-    if (sourceEvents != facts.events.end() && targetEvents != facts.events.end() && !sourceEvents->second.empty()
-        && !targetEvents->second.empty()) {
-        bool shared = false;
-        for (const std::string& event : sourceEvents->second) {
-            if (targetEvents->second.contains(event)) {
-                shared = true;
-                break;
-            }
-        }
-        if (!shared) {
-            result.reason = say.text("reason:differentEvents");
-            return result;
-        }
     }
     for (const Wire& wire : graph.wires) {
         if (wire.to == result.to) {
@@ -1019,9 +861,6 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                 std::set<std::string, std::less<>>& moduleNames, std::vector<Diagnostic>& out)
 {
     Facts facts = gather(asset, graph, context);
-    if (graph.kind != GraphKind::Machine) {
-        computeMaybe(graph, facts);
-    }
     if (graph.kind == GraphKind::Function || graph.kind == GraphKind::State || graph.kind == GraphKind::Macro
         || graph.kind == GraphKind::Collapsed) {
         const std::string_view entryType = graph.kind == GraphKind::Function   ? "function.entry"
@@ -1182,25 +1021,6 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                 add(out, Severity::Error, "bp.timelineNameTwice", graph.id, node.id, {},
                     say.fill("diag:timelineNameTwice", name));
             }
-        }
-        for (const PinSpec& pin : nodeSpec.inputs) {
-            if (facts.maybe.find(std::make_pair(node.id, pin.id)) == facts.maybe.end()) {
-                continue;
-            }
-            const Node* producer = nullptr;
-            for (const Wire& wire : graph.wires) {
-                if (wire.to.node == node.id && wire.to.pin == pin.id) {
-                    producer = findNode(graph, wire.from.node);
-                    break;
-                }
-            }
-            std::string title;
-            if (producer != nullptr) {
-                const auto found = facts.specs.find(producer->id);
-                title = found == facts.specs.end() ? producer->type : titleOf(found->second, *producer);
-            }
-            add(out, Severity::Warning, "bp.maybeUncomputed", graph.id, node.id, pin.id,
-                say.fill("diag:maybeUncomputed", title));
         }
     }
     checkWires(asset, graph, facts, context, say, out);

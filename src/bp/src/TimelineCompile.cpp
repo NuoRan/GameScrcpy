@@ -47,7 +47,8 @@ void emitTimelineStart(Build& b, const Graph& graph, const Node& node, bool fiel
     put(b, std::string(field ? "" : "const ") + name + " = __bp.timeline(" + specText
             + ", (__pinOut, __values) => {");
     ++b.depth;
-    put(b, "const __tf = __bp.frame(" + jsString(b.runaway) + ");");
+    put(b, "const __tf = __bp.frame(" + jsString(b.runaway) + ", "
+            + (b.instance ? "this.__bpInst" : "__bpInst") + ");");
     if (b.instance) {
         put(b, "__tf.self = this;");
     }

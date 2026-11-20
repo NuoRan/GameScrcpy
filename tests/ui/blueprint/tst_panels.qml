@@ -295,10 +295,6 @@ Item {
 
         function test_fieldExplanationsWaitForTheQuestionMark() {
             details.details = mock.details
-            const again = findChild(details, "bpFieldInfo_again")
-            verify(again !== null)
-            verify(again.visible)
-            compare(again.info, "还可以选：停掉上一次从头来 · 排在后面 · 同时做")
             const enabled = findChild(details, "bpFieldInfo_enabled")
             verify(enabled !== null)
             compare(enabled.info, "关掉时这个事件先不响应。")

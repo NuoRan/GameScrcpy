@@ -187,7 +187,7 @@ QtObject {
             block("aiming", "pure", "custom", "pointer", "开镜 · 按着中", 48, 432, [],
                   [pin("value", "", "bool")]),
             block("branch", "flow", "flow", "navigation", "判断", 290, 340,
-                  [exec("exec", ""), pin("cond", "条件", "bool", { warning: "这个值可能还没算出来：有的路走到这里时没经过“开镜 · 按着中”" })],
+                  [exec("exec", ""), pin("cond", "条件", "bool")],
                   [exec("yes", "是"), exec("no", "否")]),
             block("burstStart", "action", "action", "tap-echo", "连发 · 开始", 540, 320,
                   [exec("exec", "")], [exec("exec", "")], { problem: "找不到组件“连发”" }),
@@ -697,10 +697,6 @@ QtObject {
                         { name: "hold", label: "长按多久", kind: "slider", value: 0.5, min: 0.1, max: 2, step: 0.1,
                           unit: "秒" }] },
                     { title: "", fields: [
-                        { name: "again", label: "上一次还没做完又按了", kind: "choice", value: "ignore",
-                          caption: "还可以选：停掉上一次从头来 · 排在后面 · 同时做", choices: [
-                            { value: "ignore", text: "不理，等它做完" }, { value: "restart", text: "停掉上一次、从头再来" },
-                            { value: "queue", text: "排在后面" }, { value: "parallel", text: "同时跑" }] },
                         { name: "enabled", label: "开着", kind: "toggle", value: true, info: "关掉时这个事件先不响应。" }] }
                 ]
             }

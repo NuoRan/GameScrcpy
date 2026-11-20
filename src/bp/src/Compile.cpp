@@ -243,17 +243,6 @@ std::string lower(std::string text)
     return text;
 }
 
-std::string againOf(const Node& node)
-{
-    const std::string value = textData(node, "again", "ignore");
-    for (const std::string_view allowed : {"ignore", "restart", "stop", "queue", "parallel"}) {
-        if (value == allowed) {
-            return value;
-        }
-    }
-    return "ignore";
-}
-
 std::string variableInit(Build& b, const Variable& variable)
 {
     std::string init = variable.defaultValue.is_null() ? detail::defaultOf(b, variable.type)
@@ -310,7 +299,8 @@ void emitHandler(Build& b, const Graph& graph, const Node& node, std::string_vie
 {
     put(b, "async (" + std::string(params) + ") => {");
     ++b.depth;
-    put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ");");
+    put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ", "
+            + (b.instance ? "this.__bpInst" : "__bpInst") + ");");
     if (b.instance) {
         put(b, "__f.self = this;");
     }
@@ -384,7 +374,7 @@ void emitApiEvent(Build& b, const Graph& graph, const Node& node)
     }
     put(b, callee + "(" + lead);
     ++b.depth;
-    emitHandler(b, graph, node, "__x", ", { again: " + jsString(againOf(node)) + " });");
+    emitHandler(b, graph, node, "__x", ", { again: \"parallel\" });");
     --b.depth;
 }
 
@@ -417,7 +407,7 @@ void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
     }
     put(b, "globalThis.keys[" + jsString(key) + "]." + method + "(" + lead);
     ++b.depth;
-    emitHandler(b, graph, node, "__x", ", { again: " + jsString(againOf(node)) + " });");
+    emitHandler(b, graph, node, "__x", ", { again: \"parallel\" });");
     --b.depth;
 }
 
@@ -437,7 +427,7 @@ void emitControlEvent(Build& b, const Graph& graph, const Node& node)
     put(b, "globalThis.controls[" + jsString(control) + "]." + event + "(");
     ++b.depth;
     emitHandler(b, graph, node, "__x",
-                ", { again: " + jsString(againOf(node)) + ", consume: " + (consume ? "true" : "false") + " });");
+                ", { again: \"parallel\", consume: " + (consume ? "true" : "false") + " });");
     --b.depth;
 }
 
@@ -475,7 +465,8 @@ void emitInterfaceRegistrations(Build& b, std::string_view control)
         for (const Graph* graph : functions) {
             put(b, graph->name + ": (...__a) => {");
             ++b.depth;
-            put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ");");
+            put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ", "
+                    + (b.instance ? "this.__bpInst" : "__bpInst") + ");");
             if (b.instance) {
                 put(b, "__f.self = this;");
             }
@@ -537,7 +528,6 @@ void emitEventObjects(Build& b)
             put(b, "const " + name + " = __bp.event(");
             ++b.depth;
             emitHandler(b, graph, node, "__x", ",");
-            put(b, jsString(againOf(node)) + ",");
             put(b, jsString(textData(node, "name", node.id)) + ");");
             --b.depth;
             if (boolData(node, "public")) {
@@ -678,6 +668,7 @@ void emitStaticProps(Build& b)
 
 void emitInstanceFields(Build& b)
 {
+    put(b, "__bpInst = __bp.inst();");
     for (const Variable& variable : b.asset.variables) {
         if (!validName(variable.name)) {
             continue;
@@ -720,7 +711,6 @@ void emitConstructor(Build& b)
             put(b, "this." + name + " = __bp.event(");
             ++b.depth;
             emitHandler(b, graph, node, "__x", ",");
-            put(b, jsString(againOf(node)) + ",");
             put(b, jsString(textData(node, "name", node.id)) + ");");
             --b.depth;
         }
@@ -823,7 +813,7 @@ void emitOverrides(Build& b)
             put(b, "}");
             put(b, "return (async () => {");
             ++b.depth;
-            put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ");");
+            put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ", this.__bpInst);");
             put(b, "__f.self = this;");
             put(b, "await " + runnerName(graph.id) + "(__f, __bp.path(__f), " + jsString(node.id) + ", \"\", __first);");
             put(b, "__bp.done(__f);");
@@ -866,7 +856,7 @@ void emitTaskClass(Build& b)
                 continue;
             }
             const std::string frame = "__f" + std::to_string(index++);
-            put(b, "const " + frame + " = __bp.frame(" + jsString(b.runaway) + ");");
+            put(b, "const " + frame + " = __bp.frame(" + jsString(b.runaway) + ", __bpInst);");
             put(b, "await " + runnerName(graph.id) + "(" + frame + ", __bp.path(" + frame + "), " + jsString(node.id)
                     + ", \"\", __ctx);");
             put(b, "__bp.done(" + frame + ");");
@@ -886,6 +876,9 @@ void emitModule(Build& b)
     }
     put(b, "const __bp = globalThis.__bp;");
     put(b, "const __bpN = Object.create(null);");
+    if (b.asset.kind != AssetKind::Component) {
+        put(b, "const __bpInst = __bp.inst();");
+    }
     if (b.asset.kind == AssetKind::Component) {
         emitFunctions(b);
         emitComponentClass(b);

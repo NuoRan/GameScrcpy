@@ -4753,11 +4753,16 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
     defineProperty(globalThis, "machine", { ...replaceable, value: library.machine });
 )js",
     R"js(    const bpMostSteps = 1000000;
-    const bpFrame = (runaway) => ({
-        root: { steps: 0, stopped: false, failed: undefined, runaway: typeof runaway === "string" ? runaway : "" },
-        out: Object.create(null),
-    });
-    const bpChild = (f) => ({ root: f.root, out: Object.create(null), self: f.self, to: f.to });
+    const bpInst = () => ({ out: Object.create(null), waits: Object.create(null) });
+    const bpFrame = (runaway, inst) => {
+        const shared = inst !== null && typeof inst === "object" ? inst : bpInst();
+        return {
+            root: { steps: 0, stopped: false, failed: undefined, runaway: typeof runaway === "string" ? runaway : "" },
+            inst: shared,
+            out: shared.out,
+        };
+    };
+    const bpChild = (f) => ({ root: f.root, out: Object.create(null), inst: f.inst, self: f.self, to: f.to });
     const bpPath = (f, parent) => {
         let resume = () => {};
         const paused = new Promise((resolve) => {
@@ -4877,41 +4882,52 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
         }
         await Promise.all(running);
     };
-    const bpParallel = async (p, starts) => {
-        const running = [];
-        for (const start of starts) {
-            if (start === null || start === undefined) {
-                continue;
-            }
-            const t = bpPath(p.f, p);
-            running.push(Promise.resolve().then(() => start(t)).catch((error) => {
-                bpFail(t, error);
-            }));
-        }
-        await Promise.all(running);
+    const bpTurn = async (p, make) => {
+        const t = bpPath(p.f, p);
+        t.loop = t;
+        const done = Promise.resolve().then(() => make(t));
+        done.catch((error) => {
+            bpFail(t, error);
+        });
+        await Promise.race([done.catch(() => {}), t.paused]);
+        return t;
     };
-    const bpRace = async (p, starts) => {
-        const tokens = [];
-        const running = [];
-        for (const start of starts) {
-            if (start === null || start === undefined) {
-                continue;
+    const bpDelay = (f, id, ms, retrigger) => {
+        const waits = f.inst.waits;
+        const duration = Math.max(0, Number(ms) || 0);
+        const running = waits[id];
+        if (running !== undefined) {
+            if (retrigger === true) {
+                running.again(duration);
             }
-            const t = bpPath(p.f, p);
-            tokens.push(t);
-            running.push(Promise.resolve().then(() => start(t)).then(() => ({ ok: true }),
-                (error) => ({ ok: false, error })));
+            return null;
         }
-        if (running.length === 0) {
-            return;
-        }
-        const first = await Promise.race(running);
-        for (const t of tokens) {
-            t.stop = true;
-        }
-        if (!first.ok) {
-            throw first.error;
-        }
+        const entry = { timer: 0, again: null };
+        const countdown = new Promise((resolve) => {
+            const finish = () => {
+                entry.timer = 0;
+                if (waits[id] === entry) {
+                    delete waits[id];
+                }
+                resolve();
+            };
+            entry.again = (length) => {
+                const mark = {};
+                entry.timer = mark;
+                globalThis.sleep(length).then(() => {
+                    if (entry.timer === mark) {
+                        finish();
+                    }
+                }, () => {
+                    if (entry.timer === mark) {
+                        finish();
+                    }
+                });
+            };
+        });
+        waits[id] = entry;
+        entry.again(duration);
+        return countdown;
     };
     const bpTextOf = (value) => {
         if (typeof value === "string") {
@@ -5284,9 +5300,8 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
             ? { f: null, parent: null, stop: false, loop: null, broken: false, resume: settle }
             : undefined;
     };
-    const bpEvent = (handler, again, label) => {
+    const bpEvent = (handler, label) => {
         const live = new Map();
-        const waiting = [];
         let listener = null;
         const begin = (extra) => {
             const before = live.size;
@@ -5303,38 +5318,15 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
             } finally {
                 live.delete(mark);
                 x.settle();
-                if (listener.active && live.size === 0 && waiting.length > 0) {
-                    begin(waiting.shift());
-                }
             }
-        }, { again: rules.includes(again) ? again : "ignore" }, typeof label === "string" ? label : "blueprint");
-        const halt = () => {
-            waiting.length = 0;
-            const settles = [...live.values()];
-            live.clear();
-            stopAll(listener);
-            for (const settle of settles) {
-                settle();
-            }
-        };
+        }, { again: "parallel" }, typeof label === "string" ? label : "blueprint");
         return freeze({
             start: (args) => new Promise((resolve) => {
                 const extra = freeze({ args: Array.isArray(args) ? args : [], settle: resolve });
                 if (!listener.active) {
                     resolve();
-                } else if (listener.again === "parallel" || live.size === 0) {
-                    begin(extra);
-                } else if (listener.again === "restart") {
-                    halt();
-                    begin(extra);
-                } else if (listener.again === "queue") {
-                    waiting.push(extra);
-                    resolve();
                 } else {
-                    if (listener.again === "stop") {
-                        halt();
-                    }
-                    resolve();
+                    begin(extra);
                 }
             }),
         });
@@ -5430,8 +5422,6 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
             pure: bpPure,
             memo: () => new Map(),
             sequence: bpSequence,
-            parallel: bpParallel,
-            race: bpRace,
             convert: bpConvert,
             default: bpDefault,
             text: bpTextOf,
@@ -5450,6 +5440,9 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
             registerInterface: bpRegisterInterface,
             interfaceCall: bpInterfaceCall,
             implementsInterface: bpImplementsInterface,
+            inst: bpInst,
+            turn: bpTurn,
+            delay: bpDelay,
         }),
     });
 

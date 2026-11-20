@@ -105,7 +105,6 @@ Asset Blueprint::starter(AssetKind kind, const Context& environment)
             Node& event = canvas.nodes.back();
             event.data = nlohmann::json::object();
             event.data["event"] = events[index];
-            event.data["again"] = false;
             pushNode(canvas, actionId.c_str(), "default.action", 300, y);
             pushWire(canvas, eventId.c_str(), "then", actionId.c_str(), "exec");
         }

@@ -210,7 +210,7 @@ std::optional<Wire> findWireIn(const Graph& canvas, std::string_view key)
 }
 
 bool applyConnection(Asset& asset, Graph& canvas, const Connection& connection, const Context& context,
-                     const Sizes& sizes, std::string& notice, std::string& key, std::string& reason)
+                     std::string& notice, std::string& key, std::string& reason)
 {
     if (connection.join == Join::Refused) {
         reason = connection.reason;
@@ -228,7 +228,6 @@ bool applyConnection(Asset& asset, Graph& canvas, const Connection& connection, 
     }
     const double fromX = fromNode->x;
     const double fromY = fromNode->y;
-    const std::string fromId = fromNode->id;
     const double toX = toNode->x;
     const double toY = toNode->y;
     const bool execTarget = execPin(asset, canvas, *toNode, connection.to.pin, true, context);
@@ -280,30 +279,6 @@ bool applyConnection(Asset& asset, Graph& canvas, const Connection& connection, 
                             typeTitle(asset, context, connection.toType), title);
         }
         key = convertId;
-        return true;
-    }
-    case Join::Sequence: {
-        Node sequence;
-        sequence.id = freshId(asset, 'n');
-        sequence.type = "flow.sequence";
-        sequence.x = rounded(fromX + widthOf(sizes, fromId) + 16);
-        sequence.y = rounded(fromY + 64);
-        sequence.data = Json::object();
-        sequence.data["count"] = 2;
-        sequence.extra = Json::object();
-        canvas.nodes.push_back(std::move(sequence));
-        const std::string sequenceId = canvas.nodes.back().id;
-        addWire(canvas, connection.from, PinRef{.node = sequenceId, .pin = "exec"});
-        if (connection.moved) {
-            const Wire old = *connection.moved;
-            eraseWire(canvas, old);
-            addWire(canvas, PinRef{.node = sequenceId, .pin = "o0"}, old.to);
-            addWire(canvas, PinRef{.node = sequenceId, .pin = "o1"}, connection.to);
-        } else {
-            addWire(canvas, PinRef{.node = sequenceId, .pin = "o0"}, connection.to);
-        }
-        notice = connection.notice.empty() ? labelText(context, "notice:sequence") : connection.notice;
-        key = sequenceId;
         return true;
     }
     }
@@ -478,7 +453,7 @@ Outcome Blueprint::connect(std::string_view from, std::string_view fromPin, std:
     std::string notice;
     std::string key;
     std::string reason;
-    if (!applyConnection(next, *canvas, connection, context(), sizes(), notice, key, reason)) {
+    if (!applyConnection(next, *canvas, connection, context(), notice, key, reason)) {
         return refuse(reason);
     }
     return outcome(std::make_shared<const Asset>(std::move(next)), key, canvas->id, notice);
@@ -539,7 +514,7 @@ Outcome Blueprint::rewire(std::string_view node, std::string_view pin, std::stri
         std::string appliedNotice;
         std::string appliedKey;
         std::string reason;
-        if (!applyConnection(next, *canvas, connection, context(), sizes(), appliedNotice, appliedKey, reason)) {
+        if (!applyConnection(next, *canvas, connection, context(), appliedNotice, appliedKey, reason)) {
             return refuse(reason);
         }
         if (!appliedNotice.empty()) {
@@ -793,7 +768,7 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
                 }
                 std::string notice;
                 std::string key;
-                if (!applyConnection(next, *canvas, connection, context(), sizes(), notice, key, reason)) {
+                if (!applyConnection(next, *canvas, connection, context(), notice, key, reason)) {
                     return refuse(reason);
                 }
             }
@@ -806,7 +781,7 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
             }
             std::string notice;
             std::string key;
-            if (!applyConnection(next, *canvas, connection, context(), sizes(), notice, key, reason)) {
+            if (!applyConnection(next, *canvas, connection, context(), notice, key, reason)) {
                 return refuse(reason);
             }
         }

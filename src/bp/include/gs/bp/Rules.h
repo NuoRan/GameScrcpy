@@ -25,7 +25,7 @@ struct Diagnostic {
     std::string text;
 };
 
-enum class Join : std::uint8_t { Refused, Plain, Convert, Sequence };
+enum class Join : std::uint8_t { Refused, Plain, Convert };
 
 struct Connection {
     Join join = Join::Refused;
@@ -35,7 +35,6 @@ struct Connection {
     std::string fromType;
     std::string toType;
     std::optional<Wire> replaced;
-    std::optional<Wire> moved;
     std::string notice;
 };
 

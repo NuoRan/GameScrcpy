@@ -345,34 +345,6 @@ TEST_CASE("R10: a second data wire replaces the first with a notice")
     CHECK_FALSE(hasWire(*replaced.asset, "g1", "n3", "value", "n2", "n"));
 }
 
-TEST_CASE("R10: a second wire from one execution output inserts a sequence")
-{
-    Session current = session(bp_test::parse(profileJson()));
-    Blueprint blueprint = current.blueprint;
-    Outcome branch = blueprint.add("g1", "flow.branch", 300, 60, {}, {});
-    REQUIRE_MESSAGE(branch.ok(), branch.reason);
-    blueprint = applied(current, branch);
-    const std::string branchId = branch.key;
-
-    Outcome first = blueprint.connect("n1", "then", branchId, "exec");
-    REQUIRE_MESSAGE(first.ok(), first.reason);
-    blueprint = applied(current, first);
-
-    Outcome doOnce = blueprint.add("g1", "flow.doOnce", 600, 60, {}, {});
-    REQUIRE_MESSAGE(doOnce.ok(), doOnce.reason);
-    blueprint = applied(current, doOnce);
-    Outcome second = blueprint.connect("n1", "then", doOnce.key, "exec");
-    REQUIRE_MESSAGE(second.ok(), second.reason);
-    CHECK_FALSE(second.notice.empty());
-    const Asset after = *second.asset;
-    const std::string sequence = nodeOfType(after, "g1", "flow.sequence");
-    REQUIRE(!sequence.empty());
-    CHECK(findNode(after, sequence)->data["count"] == 2);
-    CHECK(hasWire(after, "g1", "n1", "then", sequence, "exec"));
-    CHECK(hasWire(after, "g1", sequence, "o0", branchId, "exec"));
-    CHECK(hasWire(after, "g1", sequence, "o1", doOnce.key, "exec"));
-}
-
 TEST_CASE("R10: adding from a connected execution output puts the node in between")
 {
     Session current = session(bp_test::parse(chainJson()));
@@ -614,7 +586,7 @@ TEST_CASE("R10: a middle default action is healed")
   "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
   "graphs": [
     { "id": "g1", "kind": "event", "name": "", "nodes": [
-        { "id": "n1", "type": "event.control", "x": 40, "y": 60, "data": { "event": "onPress", "again": false }, "values": {}, "comment": "" },
+        { "id": "n1", "type": "event.control", "x": 40, "y": 60, "data": { "event": "onPress" }, "values": {}, "comment": "" },
         { "id": "n2", "type": "default.action", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
         { "id": "n3", "type": "flow.doOnce", "x": 560, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" }
       ], "wires": [
@@ -1174,4 +1146,55 @@ TEST_CASE("R10: removing a collapsed node removes its graph and a collapsed node
     REQUIRE_MESSAGE(removed.ok(), removed.reason);
     CHECK(findGraph(*removed.asset, nestedId) == nullptr);
     CHECK(findNode(*removed.asset, "n2") == nullptr);
+}
+
+TEST_CASE("R10: a second wire from one execution output replaces the old one")
+{
+    Session current = session(bp_test::parse(profileJson()));
+    Blueprint blueprint = current.blueprint;
+    Outcome branch = blueprint.add("g1", "flow.branch", 300, 60, {}, {});
+    REQUIRE_MESSAGE(branch.ok(), branch.reason);
+    blueprint = applied(current, branch);
+    const std::string branchId = branch.key;
+
+    Outcome first = blueprint.connect("n1", "then", branchId, "exec");
+    REQUIRE_MESSAGE(first.ok(), first.reason);
+    blueprint = applied(current, first);
+
+    Outcome doOnce = blueprint.add("g1", "flow.doOnce", 600, 60, {}, {});
+    REQUIRE_MESSAGE(doOnce.ok(), doOnce.reason);
+    blueprint = applied(current, doOnce);
+    Outcome second = blueprint.connect("n1", "then", doOnce.key, "exec");
+    REQUIRE_MESSAGE(second.ok(), second.reason);
+    CHECK_FALSE(second.notice.empty());
+    const Asset after = *second.asset;
+    CHECK_FALSE(hasNode(after, "g1", "flow.sequence"));
+    CHECK(hasWire(after, "g1", "n1", "then", doOnce.key, "exec"));
+    CHECK_FALSE(hasWire(after, "g1", "n1", "then", branchId, "exec"));
+}
+
+TEST_CASE("R10: a value from another event connects and stays wired")
+{
+    const Asset start = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "variables": [ { "id": "v3", "name": "flag", "type": "bool", "default": false } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "event.load", "x": 40, "y": 260, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "call.api", "x": 300, "y": 60, "data": { "member": "ui.confirm" }, "values": { "question": "ok" }, "comment": "" },
+        { "id": "n4", "type": "var.set", "x": 640, "y": 260, "data": { "variable": "v3" }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n4", "exec" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(start);
+    const Outcome linked = current.blueprint.connect("n3", "result", "n4", "value");
+    REQUIRE_MESSAGE(linked.ok(), linked.reason);
+    CHECK(linked.notice.empty());
+    CHECK(hasWire(*linked.asset, "g1", "n3", "result", "n4", "value"));
 }

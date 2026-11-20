@@ -136,7 +136,7 @@ public:
     [[nodiscard]] std::string keyName(std::string_view key) const override { return std::string(key); }
 };
 
-TEST_CASE("R10: a second execution wire inserts a sequence")
+TEST_CASE("R10: a second execution wire replaces the old one")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
@@ -147,9 +147,9 @@ TEST_CASE("R10: a second execution wire inserts a sequence")
     auto context = bp_test::context();
     const gs::bp::Connection result = connect(made, *context, "n1", "then", "n3", "exec");
     CHECK(result.reason.empty());
-    CHECK(result.join == gs::bp::Join::Sequence);
-    REQUIRE(result.moved.has_value());
-    CHECK(result.moved->to.node == "n2");
+    CHECK(result.join == gs::bp::Join::Plain);
+    REQUIRE(result.replaced.has_value());
+    CHECK(result.replaced->to.node == "n2");
     CHECK(!result.notice.empty());
 }
 
@@ -205,7 +205,7 @@ TEST_CASE("R10: a point cannot go into a bool")
     CHECK(result.reason == "reason:typeMismatch");
 }
 
-TEST_CASE("R10: a value from another event is refused")
+TEST_CASE("R10: a value from another event connects")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
@@ -219,8 +219,8 @@ TEST_CASE("R10: a value from another event is refused")
     const gs::bp::Asset made = make(full);
     auto context = bp_test::context();
     const gs::bp::Connection result = connect(made, *context, "n3", "result", "n4", "value");
-    CHECK(result.join == gs::bp::Join::Refused);
-    CHECK(result.reason == "reason:differentEvents");
+    CHECK(result.reason.empty());
+    CHECK(result.join == gs::bp::Join::Plain);
 }
 
 TEST_CASE("R10: a getter connects to any event")
@@ -306,7 +306,7 @@ TEST_CASE("R10: the pins may come in either order")
     CHECK(result.to.node == "n2");
 }
 
-TEST_CASE("R10: a branch that skips the producer is maybe-uncomputed")
+TEST_CASE("R10: a value from a branch that skipped the producer gets no warning")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
@@ -322,31 +322,13 @@ TEST_CASE("R10: a branch that skips the producer is maybe-uncomputed")
     const gs::bp::Asset made = make(full);
     auto context = bp_test::context();
     const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
-    CHECK(analysis.maybeUncomputed.count(std::make_pair(std::string("n4"), std::string("value"))) == std::size_t{1});
-    CHECK(analysis.reachable.count("n3") == std::size_t{1});
-}
-
-TEST_CASE("R10: no maybe-uncomputed when every path passes the producer")
-{
-    Json sheet = graph("g1");
-    addNode(sheet, node("n1", "event.load"));
-    addNode(sheet, apiNode("n2", "ui.confirm", Json{{"question", "ok"}}));
-    addNode(sheet, node("n3", "flow.branch", Json::object(), Json{{"condition", true}}));
-    addNode(sheet, node("n4", "var.set", Json{{"variable", "v3"}}));
-    addWire(sheet, wire("n1", "then", "n2", "exec"));
-    addWire(sheet, wire("n2", "then", "n3", "exec"));
-    addWire(sheet, wire("n3", "true", "n4", "exec"));
-    addWire(sheet, wire("n3", "false", "n4", "exec"));
-    addWire(sheet, wire("n2", "result", "n4", "value"));
-    Json full = document({sheet});
-    full["variables"].push_back(variable("v3", "flag", "bool", false));
-    const gs::bp::Asset made = make(full);
-    auto context = bp_test::context();
-    const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
     CHECK(analysis.maybeUncomputed.empty());
+    CHECK(analysis.reachable.count("n3") == std::size_t{1});
+    const std::vector<gs::bp::Diagnostic> list = diagnose(full);
+    CHECK(findCode(list, "bp.maybeUncomputed") == nullptr);
 }
 
-TEST_CASE("R10: a join of two events leaves the producer maybe-uncomputed")
+TEST_CASE("R10: a join of two events still lists both events and gives no warning")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
@@ -364,7 +346,8 @@ TEST_CASE("R10: a join of two events leaves the producer maybe-uncomputed")
     const gs::bp::Analysis analysis = gs::bp::analyse(made, made.graphs.front(), *context);
     CHECK(analysis.eventsOf.at("n2").size() == std::size_t{1});
     CHECK(analysis.eventsOf.at("n4").size() == std::size_t{2});
-    CHECK(analysis.maybeUncomputed.count(std::make_pair(std::string("n4"), std::string("value"))) == std::size_t{1});
+    CHECK(analysis.maybeUncomputed.empty());
+    CHECK(findCode(diagnose(full), "bp.maybeUncomputed") == nullptr);
 }
 
 TEST_CASE("R10: a loop built from wires terminates")
@@ -556,7 +539,7 @@ TEST_CASE("R10: a function without exactly one entry is an error")
     CHECK(hasCode(diagnose(document({sheet})), "bp.entryCount"));
 }
 
-TEST_CASE("R10: maybe-uncomputed is a warning on the pin")
+TEST_CASE("R10: a value that some path did not compute is not a warning")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
@@ -570,11 +553,10 @@ TEST_CASE("R10: maybe-uncomputed is a warning on the pin")
     Json full = document({sheet});
     full["variables"].push_back(variable("v3", "flag", "bool", false));
     const std::vector<gs::bp::Diagnostic> list = diagnose(full);
-    const gs::bp::Diagnostic* found = findCode(list, "bp.maybeUncomputed");
-    REQUIRE(found != nullptr);
-    CHECK(found->severity == gs::bp::Severity::Warning);
-    CHECK(found->node == "n4");
-    CHECK(found->pin == "value");
+    CHECK(findCode(list, "bp.maybeUncomputed") == nullptr);
+    CHECK(std::ranges::none_of(list, [](const gs::bp::Diagnostic& item) {
+        return item.pin == "value" && item.severity == gs::bp::Severity::Warning;
+    }));
 }
 
 TEST_CASE("R10: a node that no path reaches is not a problem")

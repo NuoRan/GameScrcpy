@@ -202,25 +202,23 @@ TEST_CASE("R10: a function without a latent node is not async and one with it is
     REQUIRE(result.ok);
     CHECK(result.javascript.find("function __bpFf1(__f) {") != std::string::npos);
     CHECK(result.javascript.find("async function __bpFf2(__f) {") != std::string::npos);
-    CHECK(result.javascript.find("await globalThis.sleep(10);") != std::string::npos);
+    CHECK(result.javascript.find("__bp.delay(__f, \"n4\", 10, false)") != std::string::npos);
 }
 
-TEST_CASE("R10: sequence, parallel, race and loops use the runtime helpers")
+TEST_CASE("R10: sequence, loops and break use the runtime helpers")
 {
     nlohmann::json nodes = nlohmann::json::array(
         {node("n1", "event.load"),
          node("n2", "flow.sequence", {{"count", 2}}),
          node("n3", "call.api", {{"member", "log.info"}}, {{"values", {"a"}}}),
          node("n4", "call.api", {{"member", "log.info"}}, {{"values", {"b"}}}),
-         node("n5", "flow.parallel", {{"count", 2}}),
          node("n6", "flow.forEach", nlohmann::json::object(), {{"list", {"x", "y"}}}),
          node("n7", "flow.while", nlohmann::json::object(), {{"condition", true}}),
          node("n8", "flow.break")});
     nlohmann::json wires = nlohmann::json::array({wire("n1", "then", "n2", "exec"),
                                                  wire("n2", "o0", "n3", "exec"),
                                                  wire("n2", "o1", "n4", "exec"),
-                                                 wire("n4", "then", "n5", "exec"),
-                                                 wire("n5", "done", "n6", "exec"),
+                                                 wire("n4", "then", "n6", "exec"),
                                                  wire("n6", "body", "n7", "exec"),
                                                  wire("n7", "body", "n8", "exec")});
     const gs::bp::CompileResult result =
@@ -228,8 +226,8 @@ TEST_CASE("R10: sequence, parallel, race and loops use the runtime helpers")
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("await __bp.sequence(__r, [") != std::string::npos);
-    CHECK(result.javascript.find("await __bp.parallel(__r, [") != std::string::npos);
     CHECK(result.javascript.find("__l[Symbol.iterator]") != std::string::npos);
+    CHECK(result.javascript.find("await __bp.turn(__r, (__q) => ") != std::string::npos);
     CHECK(result.javascript.find("__bp.break(__r);") != std::string::npos);
     CHECK(result.javascript.find("if (__bp.stopped(__r)) return;") != std::string::npos);
 }
@@ -335,4 +333,27 @@ TEST_CASE("R10: compileFolder lists the folder's blueprints and reports the unre
     CHECK(result.unreadable.contains("broken.gsbp"));
     CHECK(result.results.contains("logic.gsbp"));
     CHECK(result.results.at("logic.gsbp").ok);
+}
+
+TEST_CASE("R10: block outputs live on one store per blueprint and one per component instance")
+{
+    const gs::bp::CompileResult profile =
+        compileOf(fileOf(nlohmann::json::array({eventGraph("g1", logNodes(), logWires())})));
+    INFO((profile.diagnostics.empty() ? std::string() : profile.diagnostics.front().text));
+    REQUIRE(profile.ok);
+    CHECK(profile.javascript.find("const __bpInst = __bp.inst();") != std::string::npos);
+    CHECK(profile.javascript.find(", __bpInst);") != std::string::npos);
+    CHECK(profile.javascript.find("this.__bpInst") == std::string::npos);
+
+    nlohmann::json component = fileOf(nlohmann::json::array(
+        {eventGraph("g1", nlohmann::json::array({node("n1", "event.ready")}), nlohmann::json::array())}),
+        "component");
+    component["component"] = {{"name", "Inst"}, {"description", ""}, {"icon", "hold"}, {"category", ""},
+                              {"base", "builtin:none"}};
+    const gs::bp::CompileResult made = compileOf(component, "component.gsbp");
+    INFO((made.diagnostics.empty() ? std::string() : made.diagnostics.front().text));
+    REQUIRE(made.ok);
+    CHECK(made.javascript.find("__bpInst = __bp.inst();") != std::string::npos);
+    CHECK(made.javascript.find("const __bpInst") == std::string::npos);
+    CHECK(made.javascript.find(", this.__bpInst);") != std::string::npos);
 }
