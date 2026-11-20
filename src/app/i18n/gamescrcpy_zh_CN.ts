@@ -5782,6 +5782,10 @@
         <translation>如何安装驱动</translation>
     </message>
     <message>
+        <source>Don&apos;t show this device</source>
+        <translation>不再显示这个设备</translation>
+    </message>
+    <message>
         <source>About capture cards</source>
         <translation>关于采集卡</translation>
     </message>
@@ -5939,6 +5943,10 @@
         <translation>其他视频设备</translation>
     </message>
     <message>
+        <source>Their names do not look like a capture card, so some webcams start out here. Choose Treat as capture card to bring one back.</source>
+        <translation>它们的名字看起来不像采集卡，所以部分摄像头会先放在这里。选“当作采集卡”可以把某一个找回来。</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>收起</translation>
     </message>
@@ -5963,10 +5971,6 @@
     <message>
         <source>You hid these because they are not capture cards. Choose Treat as capture card to bring one back.</source>
         <translation>这些是你因为不是采集卡而隐藏的。选“当作采集卡”可以把某一个找回来。</translation>
-    </message>
-    <message>
-        <source>Their names do not look like a capture card, so virtual cameras and webcams start out here. Choose Treat as capture card to bring one back.</source>
-        <translation>它们的名称看起来不像采集卡，所以虚拟摄像头和网络摄像头先放在这里。选“当作采集卡”可以把某一个找回来。</translation>
     </message>
     <message numerus="yes">
         <source>%n mirroring</source>
@@ -18177,6 +18181,18 @@
         <translation>tray notification area background minimize close schedule timer task quit 托盘 通知区域 后台 最小化 关闭 计划 定时 任务 退出</translation>
     </message>
     <message>
+        <source>Open the mirror window when a phone is plugged in</source>
+        <translation>插上手机时自动打开投屏窗口</translation>
+    </message>
+    <message>
+        <source>A phone connected by USB with USB debugging allowed opens its mirror window by itself. Once you close that window it stays closed until the phone is unplugged and plugged in again, or GameScrcpy restarts. A phone that is already mirrored over Wi-Fi is not opened a second time.</source>
+        <translation>用数据线连接、并且允许了 USB 调试的手机会自己打开投屏窗口。关掉这个窗口后，在拔下再插上手机或重新启动 GameScrcpy 之前不会再自动打开。已经通过 Wi-Fi 投屏的手机不会再开第二个窗口。</translation>
+    </message>
+    <message>
+        <source>auto automatic mirror usb cable plug unplug connect open window launch start</source>
+        <translation>自动 投屏 USB 数据线 插上 拔下 连接 打开 窗口 启动</translation>
+    </message>
+    <message>
         <source>Check extensions for updates</source>
         <translation>检查扩展更新</translation>
     </message>
@@ -19267,12 +19283,32 @@
         <translation>任何窗口</translation>
     </message>
     <message>
+        <source>Connection</source>
+        <translation>连接</translation>
+    </message>
+    <message>
         <source>Scheduled tasks</source>
         <translation>计划任务</translation>
     </message>
     <message>
         <source>Updates</source>
         <translation>更新</translation>
+    </message>
+    <message>
+        <source>Hidden devices</source>
+        <translation>隐藏的设备</translation>
+    </message>
+    <message>
+        <source>Capture devices you chose not to show on the Devices page. Show brings one back.</source>
+        <translation>你设为不在设备页显示的采集设备。点“显示”可以让它回到设备页。</translation>
+    </message>
+    <message>
+        <source>Not shown on the Devices page</source>
+        <translation>不在设备页显示</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>显示</translation>
     </message>
     <message>
         <source>Extension links</source>
@@ -19397,8 +19433,16 @@
         <translation>不带 Ctrl、Alt 或 Win 的键也用来操作按钮和列表，设为快捷键后它们将不再响应这个键。</translation>
     </message>
     <message>
+        <source>Plain Esc only works in the mirror window; elsewhere it still stops typing, closes dialogs and clears search. Add Ctrl, Alt or Shift to use it in every window.</source>
+        <translation>单独的 Esc 只在投屏窗口里当快捷键；在别处按 Esc 仍是停止打字、关闭对话框、清空搜索。想在所有窗口都能用，请加上 Ctrl、Alt 或 Shift。</translation>
+    </message>
+    <message>
         <source>Not in effect: another command uses these keys.</source>
         <translation>未生效：另一个命令占用了这组键。</translation>
+    </message>
+    <message>
+        <source>Backspace clears</source>
+        <translation>Backspace 清除</translation>
     </message>
     <message>
         <source>Use here</source>
@@ -19431,10 +19475,6 @@
     <message>
         <source>Press the new keys…</source>
         <translation>按下新的快捷键…</translation>
-    </message>
-    <message>
-        <source>Esc cancels · Backspace clears</source>
-        <translation>Esc 取消 · Backspace 清除</translation>
     </message>
     <message>
         <source>Set</source>
