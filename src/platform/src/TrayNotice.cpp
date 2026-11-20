@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <shellapi.h>
+#include <windowsx.h>
 
 #include <cstddef>
 #include <utility>
@@ -34,7 +35,8 @@ void call(const std::function<void()>& callback)
 struct TrayNotice::Impl {
     std::function<void()> clicked;
     std::function<void()> activated;
-    std::vector<TrayMenuItem> menu;
+    std::function<std::vector<TrayMenuItem>()> menu;
+    std::wstring tip = L"GameScrcpy";
     HWND window = nullptr;
     bool added = false;
 
@@ -61,23 +63,26 @@ struct TrayNotice::Impl {
     {
         if (event == NIN_BALLOONUSERCLICK) {
             call(clicked);
-        } else if (event == WM_LBUTTONUP) {
+        } else if (event == WM_LBUTTONUP || event == NIN_SELECT || event == NIN_KEYSELECT) {
             call(activated ? activated : clicked);
         } else if (event == WM_CONTEXTMENU) {
-            showMenu(static_cast<short>(LOWORD(anchor)), static_cast<short>(HIWORD(anchor)));
+            showMenu(GET_X_LPARAM(static_cast<LPARAM>(anchor)), GET_Y_LPARAM(static_cast<LPARAM>(anchor)));
         }
     }
 
     void showMenu(int x, int y)
     {
-        if (menu.empty() || window == nullptr) {
+        if (window == nullptr || !menu) {
+            return;
+        }
+        const std::vector<TrayMenuItem> shown = menu();
+        if (shown.empty()) {
             return;
         }
         HMENU popup = CreatePopupMenu();
         if (popup == nullptr) {
             return;
         }
-        const std::vector<TrayMenuItem> shown = menu;
         for (std::size_t index = 0; index < shown.size(); ++index) {
             const TrayMenuItem& item = shown[index];
             if (item.separator) {
@@ -110,7 +115,7 @@ struct TrayNotice::Impl {
     bool add()
     {
         NOTIFYICONDATAW data = icon();
-        data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = kCallback;
         data.hIcon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), L"IDI_ICON1", IMAGE_ICON,
                                                    GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
@@ -118,7 +123,7 @@ struct TrayNotice::Impl {
         if (data.hIcon == nullptr) {
             data.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
         }
-        wcsncpy_s(data.szTip, L"GameScrcpy", _TRUNCATE);
+        wcsncpy_s(data.szTip, tip.c_str(), _TRUNCATE);
         if (Shell_NotifyIconW(NIM_ADD, &data) == FALSE) {
             return false;
         }
@@ -179,9 +184,24 @@ void TrayNotice::setActivated(std::function<void()> activated)
     m_impl->activated = std::move(activated);
 }
 
-void TrayNotice::setMenu(std::vector<TrayMenuItem> items)
+void TrayNotice::setToolTip(std::wstring text)
 {
-    m_impl->menu = std::move(items);
+    if (text == m_impl->tip) {
+        return;
+    }
+    m_impl->tip = std::move(text);
+    if (!m_impl->added) {
+        return;
+    }
+    NOTIFYICONDATAW data = m_impl->icon();
+    data.uFlags = NIF_TIP | NIF_SHOWTIP;
+    wcsncpy_s(data.szTip, m_impl->tip.c_str(), _TRUNCATE);
+    Shell_NotifyIconW(NIM_MODIFY, &data);
+}
+
+void TrayNotice::setMenuSource(std::function<std::vector<TrayMenuItem>()> source)
+{
+    m_impl->menu = std::move(source);
 }
 
 }

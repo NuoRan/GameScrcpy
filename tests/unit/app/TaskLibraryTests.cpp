@@ -20,7 +20,6 @@
 #include <vector>
 
 using gs::app::checkSchedule;
-using gs::app::closesToTray;
 using gs::app::lastDueTime;
 using gs::app::ScheduleCheck;
 using gs::app::ScheduleVerdict;
@@ -256,18 +255,6 @@ TEST_CASE("ADR-0091: a scheduled task is due for five minutes after its time, an
     CHECK(checkSchedule(timedTask(QStringLiteral("manual"), QStringLiteral("08:00")), utc(2026, 11, 6, 7, 59, 50),
                         utc(2026, 11, 6, 8, 0, 10))
               .verdict == ScheduleVerdict::Idle);
-}
-
-TEST_CASE("ADR-0091: closing the main window keeps GameScrcpy in the tray only while a task has a schedule and the setting is on")
-{
-    const std::vector<TaskEntry> byHand{timedTask(QStringLiteral("manual"), QStringLiteral("08:00"))};
-    std::vector<TaskEntry> timed = byHand;
-    timed.push_back(timedTask(QStringLiteral("weekly"), QStringLiteral("08:00"), {2}));
-    CHECK_FALSE(closesToTray(true, {}));
-    CHECK_FALSE(closesToTray(true, byHand));
-    CHECK(closesToTray(true, timed));
-    CHECK_FALSE(closesToTray(false, timed));
-    CHECK(closesToTray(true, {timedTask(QStringLiteral("once"), QStringLiteral("23:59"))}));
 }
 
 TEST_CASE("ADR-0091: a scheduled start wakes the phone, and puts back to sleep only a phone it connected once nothing else runs on it")

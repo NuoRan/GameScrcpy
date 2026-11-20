@@ -861,6 +861,23 @@ void migrateDeepThinking(Json& root)
     assistant->erase("deepThinking");
 }
 
+void migrateTrayClose(Json& root)
+{
+    const auto tray = root.find("tray");
+    if (tray == root.end() || !tray->is_object()) {
+        return;
+    }
+    const auto legacy = tray->find("closeToTray");
+    if (legacy == tray->end()) {
+        return;
+    }
+    if (!tray->contains("closeMainWindow") && legacy->is_boolean() && legacy->get<bool>()) {
+        const std::string_view name = kCloseMainWindowNames[static_cast<std::size_t>(CloseMainWindow::KeepRunning)];
+        (*tray)["closeMainWindow"] = std::string(name);
+    }
+    tray->erase("closeToTray");
+}
+
 void migrateHiddenCaptures(Json& root)
 {
     const auto devices = root.find("devices");
@@ -999,6 +1016,7 @@ Loaded<Document> load(std::string_view json)
     }
     if constexpr (std::is_same_v<Document, Settings>) {
         migrateStatusCapsule(root);
+        migrateTrayClose(root);
         dropMouseButtons(root);
         migrateSystemToggles(root);
         migrateDeepThinking(root);

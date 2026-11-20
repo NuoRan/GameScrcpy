@@ -81,7 +81,6 @@ struct ScreenPlan {
 [[nodiscard]] QDateTime lastDueTime(const TaskEntry& entry, const QDateTime& now);
 [[nodiscard]] ScheduleCheck checkSchedule(const TaskEntry& entry, const QDateTime& previous, const QDateTime& now);
 [[nodiscard]] bool hasSchedule(const TaskEntry& entry) noexcept;
-[[nodiscard]] bool closesToTray(bool settingOn, const std::vector<TaskEntry>& entries);
 [[nodiscard]] ScreenPlan screenPlanFor(bool scheduledRun, bool connectedForRun) noexcept;
 [[nodiscard]] bool sleepsWhenDone(bool woke, int otherRunsOnPhone) noexcept;
 

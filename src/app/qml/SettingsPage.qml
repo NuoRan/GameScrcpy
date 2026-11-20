@@ -850,14 +850,16 @@ Item {
                 }
 
                 SettingCard {
-                    objectName: "trayCard"
-                    title: qsTr("Scheduled tasks")
-                    iconName: "timer"
+                    objectName: "closingCard"
+                    title: qsTr("Closing the window")
+                    iconName: "monitor"
                     tone: "teal"
 
-                    SwitchSetting {
-                        objectName: "closeToTraySwitch"
-                        path: "tray.closeToTray"
+                    SelectSetting {
+                        objectName: "closeMainWindow"
+                        path: "tray.closeMainWindow"
+                        labels: ({ ask: qsTr("Ask each time"), keepRunning: qsTr("Keep running in the tray"),
+                                   quit: qsTr("Quit GameScrcpy") })
                     }
                 }
 

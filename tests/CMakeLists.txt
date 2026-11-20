@@ -496,6 +496,7 @@ if(GS_BUILD_APP)
             unit/app/TouchBoxSessionTests.cpp
             unit/app/TouchSinkContractTests.cpp
             unit/app/TouchSinkFakes.h
+            unit/app/TrayMenuTests.cpp
             unit/app/TrayNoticesTests.cpp
             unit/app/UhidTouchSinkTests.cpp
             unit/app/UsbPhonesTests.cpp
@@ -766,6 +767,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/TouchBoxSession.h"
             "${PROJECT_SOURCE_DIR}/src/app/TransportPhones.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TransportPhones.h"
+            "${PROJECT_SOURCE_DIR}/src/app/TrayMenu.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/TrayMenu.h"
             "${PROJECT_SOURCE_DIR}/src/app/TrayNotices.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/TrayNotices.h"
             "${PROJECT_SOURCE_DIR}/src/app/UhidTouchSink.cpp"

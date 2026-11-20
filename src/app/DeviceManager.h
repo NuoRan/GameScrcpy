@@ -26,6 +26,7 @@
 #include <gs/adb/DeviceTracker.h>
 #include <gs/input/DeviceEvents.h>
 #include <gs/platform/StreamingPower.h>
+#include <gs/platform/TrayNotice.h>
 #include <gs/platform/Usb.h>
 #include <gs/script/Services.h>
 #include <gs/session/AdbServerHost.h>
@@ -79,7 +80,6 @@ struct Profile;
 
 namespace gs::platform {
 class ForegroundWatcher;
-class TrayNotice;
 }
 
 namespace gs::app {
@@ -334,7 +334,10 @@ public:
     Q_INVOKABLE void clearTaskHistory();
     Q_INVOKABLE QString openTaskLogic(const QString& id);
     Q_INVOKABLE QString openComponent(const QString& ref);
-    Q_INVOKABLE bool hideToTrayOnClose();
+    Q_INVOKABLE QString mainWindowCloseAction();
+    Q_INVOKABLE bool keepRunningInTray();
+    Q_INVOKABLE void quitFromMainWindow();
+    Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
 
     [[nodiscard]] DeviceBatch* batch() const noexcept { return m_batch; }
     Q_INVOKABLE QVariantList syncCandidates(const QString& master) const;
@@ -451,7 +454,9 @@ private:
     void openNotice();
     [[nodiscard]] int runsOn(const QString& serial) const;
     platform::TrayNotice& tray();
-    void setTrayMenu();
+    [[nodiscard]] std::vector<platform::TrayMenuItem> trayMenu();
+    void refreshTrayTip();
+    void prepareTray();
 
     struct PushedSync {
         std::shared_ptr<ControlChannel> channel;

@@ -28,13 +28,30 @@ Window {
     }
 
     onClosing: close => {
-        if (!DeviceManager.hideToTrayOnClose()) {
-            if (root.assistantWindow !== null)
-                root.assistantWindow.close()
+        const action = DeviceManager.mainWindowCloseAction()
+        close.accepted = false
+        if (action === "ask") {
+            closeRemember.checked = false
+            closeWindowDialog.open()
             return
         }
-        close.accepted = false
-        root.hide()
+        if (action === "keepRunning")
+            root.keepInTray()
+        else
+            root.quitGameScrcpy()
+    }
+
+    function keepInTray() {
+        if (!DeviceManager.keepRunningInTray())
+            root.quitGameScrcpy()
+        else
+            root.hide()
+    }
+
+    function quitGameScrcpy() {
+        if (root.assistantWindow !== null)
+            root.assistantWindow.close()
+        DeviceManager.quitFromMainWindow()
     }
 
     function bringForward() {
@@ -930,6 +947,49 @@ Window {
 
         backdrop: panel
         onClosed: root.maybeShowExtensionsNotice()
+    }
+
+    Dialog {
+        id: closeWindowDialog
+
+        objectName: "closeWindowDialog"
+        title: qsTr("Close the main window?")
+        acceptText: qsTr("Keep running in the tray")
+        rejectText: qsTr("Cancel")
+        alternativeText: qsTr("Quit GameScrcpy")
+
+        Column {
+            width: parent.width
+            spacing: Theme.space.md
+
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("Keeping GameScrcpy in the notification area leaves mirror windows and scheduled tasks "
+                           + "going. Quitting closes the mirror windows and ends GameScrcpy.")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.body.size
+            }
+
+            Checkbox {
+                id: closeRemember
+
+                objectName: "rememberCloseChoice"
+                text: qsTr("Remember my choice")
+            }
+        }
+
+        onAccepted: {
+            if (closeRemember.checked)
+                DeviceManager.rememberCloseChoice("keepRunning")
+            root.keepInTray()
+        }
+        onAlternativeChosen: {
+            if (closeRemember.checked)
+                DeviceManager.rememberCloseChoice("quit")
+            root.quitGameScrcpy()
+        }
     }
 
     Dialog {

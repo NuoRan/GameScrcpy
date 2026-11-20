@@ -139,6 +139,7 @@ public:
     void setGlobals(GlobalChoices globals);
     void setSettings(const std::string& id, const std::string& json);
     void setTouchOptions(TouchOptions options) { m_touchOptions = std::move(options); }
+    void setNoticeSink(std::function<void(const QString& title, const QString& text)> sink);
     [[nodiscard]] std::vector<script::NodeInfo> nodes() const;
     [[nodiscard]] script::NodeAnswer call(std::string_view extension, std::string_view node,
                                           const std::vector<script::NodeValue>& arguments) const;
@@ -220,6 +221,7 @@ private:
 
     NativeOptions m_options;
     TouchOptions m_touchOptions;
+    std::function<void(const QString& title, const QString& text)> m_noticeSink;
     std::shared_ptr<Shared> m_shared;
     mutable std::mutex m_mutex;
     std::vector<std::shared_ptr<Entry>> m_entries;

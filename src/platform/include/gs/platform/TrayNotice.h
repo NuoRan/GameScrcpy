@@ -26,7 +26,8 @@ public:
     bool show(const std::wstring& title, const std::wstring& text);
     bool showIcon();
     void setActivated(std::function<void()> activated);
-    void setMenu(std::vector<TrayMenuItem> items);
+    void setToolTip(std::wstring text);
+    void setMenuSource(std::function<std::vector<TrayMenuItem>()> source);
 
 private:
     struct Impl;

@@ -299,11 +299,6 @@ ScheduleCheck checkSchedule(const TaskEntry& entry, const QDateTime& previous, c
     return {};
 }
 
-bool closesToTray(bool settingOn, const std::vector<TaskEntry>& entries)
-{
-    return settingOn && std::ranges::any_of(entries, [](const TaskEntry& entry) { return hasSchedule(entry); });
-}
-
 ScreenPlan screenPlanFor(bool scheduledRun, bool connectedForRun) noexcept
 {
     return {.wake = scheduledRun, .sleepAfter = scheduledRun && connectedForRun};

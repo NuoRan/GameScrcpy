@@ -46,6 +46,7 @@
 #include "SystemPanelService.h"
 #include "TaskLibrary.h"
 #include "TouchBoxSession.h"
+#include "TrayMenu.h"
 #include "UsbPhones.h"
 #include "VisionWorkbench.h"
 
@@ -117,6 +118,13 @@ bool active(session::SessionPhase phase)
 {
     return phase != session::SessionPhase::Idle && phase != session::SessionPhase::Stopped &&
            phase != session::SessionPhase::Failed;
+}
+
+void separate(std::vector<platform::TrayMenuItem>& items)
+{
+    if (!items.empty() && !items.back().separator) {
+        items.push_back({.separator = true});
+    }
 }
 
 settings::Companion companionSettingsOf(const AppSettings& settings, const QString& deviceId)
@@ -553,6 +561,7 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::bumpLinks);
     connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::bumpLinks);
+    prepareTray();
 }
 
 DeviceManager::~DeviceManager()
@@ -2559,7 +2568,7 @@ void DeviceManager::retranslate()
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
     emit countsChanged();
-    setTrayMenu();
+    refreshTrayTip();
 }
 
 void DeviceManager::setAdbFailure(std::optional<session::SessionFailure> failure)
@@ -4769,71 +4778,157 @@ platform::TrayNotice& DeviceManager::tray()
     if (m_tray == nullptr) {
         m_tray = std::make_unique<platform::TrayNotice>([this] { openNotice(); });
         m_tray->setActivated([this] { emit mainWindowWanted(); });
-        setTrayMenu();
+        m_tray->setMenuSource([this] { return trayMenu(); });
     }
     return *m_tray;
 }
 
-void DeviceManager::setTrayMenu()
+std::vector<platform::TrayMenuItem> DeviceManager::trayMenu()
+{
+    std::vector<TrayPhone> phones;
+    for (const Row& row : m_rows) {
+        const bool online = row.listed && row.state == adb::DeviceState::Device && row.demo == nullptr &&
+                            row.capture == nullptr;
+        if (row.mirror == nullptr && !online) {
+            continue;
+        }
+        phones.push_back({.serial = row.serial, .name = row.name(), .mirrored = row.mirror != nullptr});
+    }
+    std::vector<platform::TrayMenuItem> items;
+    const auto addExtensions = [&items] {
+        bool first = true;
+        const QVariantList groups = ExtensionPanels::instance() != nullptr ? ExtensionPanels::instance()->menus()
+                                                                          : QVariantList();
+        for (const QVariant& each : groups) {
+            const QVariantMap group = each.toMap();
+            if (group.value(QStringLiteral("where")).toString() != u"tray") {
+                continue;
+            }
+            if (std::exchange(first, false)) {
+                separate(items);
+            }
+            const quint64 logic = group.value(QStringLiteral("logic")).toULongLong();
+            const QString name = group.value(QStringLiteral("name")).toString();
+            for (const QVariant& entry : group.value(QStringLiteral("items")).toList()) {
+                const QVariantMap item = entry.toMap();
+                const QString id = item.value(QStringLiteral("id")).toString();
+                const bool checkable = item.value(QStringLiteral("checkable")).toBool();
+                const bool checked = item.value(QStringLiteral("checked")).toBool();
+                items.push_back({.text = item.value(QStringLiteral("title")).toString().toStdWString(),
+                                 .chosen =
+                                     [logic, name, id, checkable, checked] {
+                                         if (const ExtensionPanels* panels = ExtensionPanels::instance()) {
+                                             panels->choose(logic, name, id, checkable ? QVariant(!checked) : QVariant(),
+                                                            {});
+                                         }
+                                     },
+                                 .checked = checked,
+                                 .enabled = item.value(QStringLiteral("enabled")).toBool()});
+            }
+        }
+    };
+    const std::vector<TrayCommand> commands = trayCommands(phones);
+    for (std::size_t index = 0; index < commands.size(); ++index) {
+        const TrayCommand& command = commands[index];
+        switch (command.kind) {
+        case TrayCommandKind::Open:
+            items.push_back({.text = tr("Open GameScrcpy").toStdWString(),
+                             .chosen = [this] { emit mainWindowWanted(); }});
+            break;
+        case TrayCommandKind::Phone:
+            if (index == 0 || commands[index - 1].kind != TrayCommandKind::Phone) {
+                separate(items);
+            }
+            items.push_back(
+                {.text = (command.mirrored ? tr("Show %1") : tr("Mirror %1")).arg(command.name).toStdWString(),
+                 .chosen =
+                     [this, serial = command.serial, mirrored = command.mirrored] {
+                         const int at = indexOf(serial);
+                         const bool started = at >= 0 && active(m_rows[static_cast<std::size_t>(at)].session.phase);
+                         if (mirrored || started) {
+                             showWindow(serial);
+                         } else {
+                             connectDevice(serial);
+                         }
+                     }});
+            break;
+        case TrayCommandKind::MorePhones:
+            items.push_back({.text = tr("More phones…").toStdWString(),
+                             .chosen = [this] { emit mainWindowWanted(); }});
+            break;
+        case TrayCommandKind::Tasks:
+            separate(items);
+            items.push_back({.text = tr("Scheduled tasks").toStdWString(),
+                             .chosen = [this] { emit tasksPageWanted(QString()); }});
+            break;
+        case TrayCommandKind::Quit:
+            addExtensions();
+            separate(items);
+            items.push_back({.text = tr("Quit GameScrcpy").toStdWString(), .chosen = [] { QCoreApplication::quit(); }});
+            break;
+        }
+    }
+    return items;
+}
+
+void DeviceManager::refreshTrayTip()
 {
     if (m_tray == nullptr) {
         return;
     }
-    std::vector<platform::TrayMenuItem> items{{tr("Open GameScrcpy").toStdWString(), [this] { emit mainWindowWanted(); }}};
-    bool extensions = false;
-    for (const QVariant& each : ExtensionPanels::instance() != nullptr ? ExtensionPanels::instance()->menus()
-                                                                       : QVariantList()) {
-        const QVariantMap group = each.toMap();
-        if (group.value(QStringLiteral("where")).toString() != u"tray") {
-            continue;
-        }
-        if (!std::exchange(extensions, true)) {
-            items.push_back({.separator = true});
-        }
-        const quint64 logic = group.value(QStringLiteral("logic")).toULongLong();
-        const QString name = group.value(QStringLiteral("name")).toString();
-        for (const QVariant& entry : group.value(QStringLiteral("items")).toList()) {
-            const QVariantMap item = entry.toMap();
-            const QString id = item.value(QStringLiteral("id")).toString();
-            const bool checkable = item.value(QStringLiteral("checkable")).toBool();
-            const bool checked = item.value(QStringLiteral("checked")).toBool();
-            items.push_back({.text = item.value(QStringLiteral("title")).toString().toStdWString(),
-                             .chosen =
-                                 [logic, name, id, checkable, checked] {
-                                     if (const ExtensionPanels* panels = ExtensionPanels::instance()) {
-                                         panels->choose(logic, name, id, checkable ? QVariant(!checked) : QVariant(),
-                                                        {});
-                                     }
-                                 },
-                             .checked = checked,
-                             .enabled = item.value(QStringLiteral("enabled")).toBool()});
-        }
-    }
-    if (extensions) {
-        items.push_back({.separator = true});
-    }
-    items.push_back({tr("Quit").toStdWString(), [] { QCoreApplication::quit(); }});
-    m_tray->setMenu(std::move(items));
+    const int mirroring = mirroringCount();
+    const QString tip = mirroring > 0 ? tr("GameScrcpy · %1 mirroring").arg(mirroring) : QStringLiteral("GameScrcpy");
+    m_tray->setToolTip(tip.toStdWString());
 }
 
-bool DeviceManager::hideToTrayOnClose()
+void DeviceManager::prepareTray()
 {
-    const bool keep = m_tasks != nullptr && closesToTray(m_settings.effective({}).tray.closeToTray, m_tasks->entries());
-    QGuiApplication::setQuitOnLastWindowClosed(!keep);
-    if (!keep) {
-        return false;
+    const bool shown = tray().showIcon();
+    if (!shown) {
+        qWarning("the notification area did not take the GameScrcpy icon");
     }
+    refreshTrayTip();
+    connect(this, &DeviceManager::countsChanged, this, &DeviceManager::refreshTrayTip);
+    connect(this, &DeviceManager::mirrorsChanged, this, &DeviceManager::refreshTrayTip);
+}
+
+QString DeviceManager::mainWindowCloseAction()
+{
+    const bool trayReady = tray().showIcon();
+    return closeChoiceName(closeAction(m_settings.effective({}).tray.closeMainWindow, trayReady));
+}
+
+bool DeviceManager::keepRunningInTray()
+{
     if (!tray().showIcon()) {
-        qWarning("the notification area did not take the GameScrcpy icon: closing instead of hiding");
+        qWarning("the notification area did not take the GameScrcpy icon: quitting instead of hiding");
         QGuiApplication::setQuitOnLastWindowClosed(true);
         return false;
     }
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+    refreshTrayTip();
     if (!std::exchange(m_trayNoticeShown, true)) {
         showNotice(QStringLiteral("GameScrcpy"),
-                   tr("GameScrcpy is still running in the tray; scheduled tasks run as usual"), NoticeTarget{});
+                   tr("GameScrcpy is still running in the notification area; mirror windows and scheduled tasks go on"),
+                   NoticeTarget{});
     }
-    qInfo("main window hidden to the tray: a task has a schedule");
+    qInfo("main window hidden to the tray");
     return true;
+}
+
+void DeviceManager::quitFromMainWindow()
+{
+    qInfo("main window closed: quitting");
+    QCoreApplication::quit();
+}
+
+bool DeviceManager::rememberCloseChoice(const QString& choice)
+{
+    const std::optional<settings::CloseMainWindow> wanted = closeChoiceFromName(choice.toStdString());
+    if (!wanted || *wanted == settings::CloseMainWindow::Ask) {
+        return false;
+    }
+    return m_settings.setValue(QStringLiteral("tray.closeMainWindow"), closeChoiceName(*wanted));
 }
 
 void DeviceManager::readClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request)
@@ -7639,9 +7734,6 @@ void DeviceManager::setExtensions(ExtensionHost* extensions)
     syncProvided();
     syncTransportPhones();
     syncSources();
-    if (ExtensionPanels* panels = ExtensionPanels::instance()) {
-        connect(panels, &ExtensionPanels::menusChanged, this, &DeviceManager::setTrayMenu, Qt::UniqueConnection);
-    }
 }
 
 void DeviceManager::setNativeJobs(NativeJobs* jobs)

@@ -54,21 +54,25 @@ struct General {
     friend bool operator==(const General&, const General&) = default;
 };
 
+enum class CloseMainWindow : std::uint8_t { Ask, KeepRunning, Quit };
+inline constexpr std::array<std::string_view, 3> kCloseMainWindowNames{"ask", "keepRunning", "quit"};
+
 struct Tray {
-    bool closeToTray = true;
+    CloseMainWindow closeMainWindow = CloseMainWindow::Ask;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
     {
-        v.boolean("closeToTray", m.closeToTray,
-                  {.title = GS_TRANSLATE_NOOP("Settings", "Close to the tray while tasks have a schedule"),
-                   .description = GS_TRANSLATE_NOOP("Settings", "Closing the main window keeps GameScrcpy running in "
-                                                                "the notification area while any task has a "
-                                                                "schedule, so the tasks still start on time. Quit from "
-                                                                "the menu of its icon there."),
-                   .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background minimize close "
-                                                             "schedule timer task quit"),
-                   .live = true});
+        v.choice("closeMainWindow", m.closeMainWindow, kCloseMainWindowNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "When the main window closes"),
+                  .description = GS_TRANSLATE_NOOP(
+                      "Settings", "Keeping GameScrcpy running in the notification area lets mirror windows and "
+                                  "scheduled tasks go on; quit from the menu of its icon there. Quit closes the "
+                                  "mirror windows and ends GameScrcpy. Ask asks each time, and can remember the "
+                                  "answer."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "tray notification area background keep running close "
+                                                            "exit quit mirror window minimize"),
+                  .live = true});
     }
 
     friend bool operator==(const Tray&, const Tray&) = default;

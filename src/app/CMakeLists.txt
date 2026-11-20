@@ -446,6 +446,8 @@ qt_add_qml_module(GameScrcpy
         TranslateNoop.h
         TransportPhones.cpp
         TransportPhones.h
+        TrayMenu.cpp
+        TrayMenu.h
         TrayNotices.cpp
         TrayNotices.h
         UhidTouchSink.cpp

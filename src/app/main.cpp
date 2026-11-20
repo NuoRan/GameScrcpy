@@ -547,6 +547,10 @@ int main(int argc, char* argv[])
     devices.setCompanionPackage((QCoreApplication::applicationDirPath() + u"/gs-companion.apk"_s).toStdWString(),
                                 (QCoreApplication::applicationDirPath() + u"/gs-companion.json"_s).toStdWString());
     devices.setExtensions(&extensions);
+    if (gs::app::NativeExtensions* native = extensions.native()) {
+        native->setNoticeSink(
+            [&devices](const QString& title, const QString& text) { devices.notifyMain(title, text); });
+    }
     devices.setNativeJobs(&nativeJobs);
     gs::app::MediaSinks mediaSinks(
         *extensions.native(),

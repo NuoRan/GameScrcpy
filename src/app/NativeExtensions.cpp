@@ -1546,8 +1546,17 @@ QString NativeExtensions::touchTitle(std::string_view key) const
     return QString::fromUtf8(key.data(), static_cast<qsizetype>(key.size()));
 }
 
+void NativeExtensions::setNoticeSink(std::function<void(const QString& title, const QString& text)> sink)
+{
+    m_noticeSink = std::move(sink);
+}
+
 void NativeExtensions::showNotice(const QString& title, const QString& text)
 {
+    if (m_noticeSink) {
+        m_noticeSink(title, text);
+        return;
+    }
     if (m_tray == nullptr) {
         m_tray = std::make_unique<platform::TrayNotice>([] {});
     }

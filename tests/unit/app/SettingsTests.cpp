@@ -394,13 +394,15 @@ TEST_CASE("the catalog lists the settings the settings page shows, with their fa
     CHECK(language->choices == std::vector<std::string_view>{"system", "zh_CN", "en"});
     CHECK(language->defaultValue == Value(std::string("system")));
 
-    const Entry* tray = findSetting("tray.closeToTray");
+    const Entry* tray = findSetting("tray.closeMainWindow");
     REQUIRE(tray != nullptr);
-    CHECK(tray->kind == Kind::Boolean);
+    CHECK(tray->kind == Kind::Choice);
     CHECK(tray->page == Page::General);
     CHECK(tray->facets.scope == Scope::Global);
     CHECK(tray->facets.live);
-    CHECK(tray->defaultValue == Value(true));
+    CHECK(tray->choices == std::vector<std::string_view>{"ask", "keepRunning", "quit"});
+    CHECK(tray->defaultValue == Value(std::string("ask")));
+    CHECK(findSetting("tray.closeToTray") == nullptr);
 
     const Entry* capsule = findSetting("display.statusCapsule");
     REQUIRE(capsule != nullptr);
