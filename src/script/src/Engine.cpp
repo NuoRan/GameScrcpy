@@ -1337,12 +1337,12 @@ void Engine::evaluate(Script& script)
     std::string entryName = script.entry;
     std::optional<std::string> missing;
     bool read = false;
-    bool prepared = false;
+    bool compiledSource = false;
     const std::string* const compiledEntry =
         script.compiled != nullptr ? memoryFile(*script.compiled, script.entry) : nullptr;
     if (compiledEntry != nullptr) {
         read = readMemoryModule(*script.compiled, script.entry, source);
-        prepared = read;
+        compiledSource = read;
     } else if (isBlueprintModule(script.entry)) {
         missing = "cannot be compiled";
     } else if (script.files != nullptr) {
@@ -1374,12 +1374,12 @@ void Engine::evaluate(Script& script)
                                       .location = {.module = script.entry}});
         return;
     }
-    if (!prepared && script.compiled != nullptr && entryName != script.entry) {
+    if (!compiledSource && script.compiled != nullptr && entryName != script.entry) {
         if (memoryFile(*script.compiled, entryName) != nullptr) {
-            prepared = readMemoryModule(*script.compiled, entryName, source);
+            compiledSource = readMemoryModule(*script.compiled, entryName, source);
         }
     }
-    if (!prepared && entryName == script.entry && isTypeScriptModule(script.entry)) {
+    if (!compiledSource && entryName == script.entry && isTypeScriptModule(script.entry)) {
         std::optional<std::string> debugged;
         if (script.transform) {
             const Microseconds started = m_clock.now();

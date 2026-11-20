@@ -971,8 +971,6 @@ Window {
                         onArrangeRequested: toast.show("Arrange the page", "info")
                         onOpened: node => toast.show("Open " + node, "info")
                         onPickRequested: (node, pin, kind) => toast.show("Pick a " + kind + " for " + node, "info")
-                        onJumpRequested: node => toast.show("Jump to the code of " + (node === "" ? "the file" : node),
-                                                            "info")
                         onCopyRequested: keys => toast.show("Copied " + keys.length + " as text", "info")
                         onDropped: (item, x, y, node, pin) => toast.show("Dropped " + (item ? item.item : "")
                                                                           + (pin !== "" ? " on " + node + "." + pin : ""),
@@ -1014,7 +1012,6 @@ Window {
                         visible: !blueprint.debugging
                         details: blueprint.details
                         onFieldEdited: (name, value) => toast.show("Edited " + name + " = " + value, "info")
-                        onJumpRequested: toast.show("Jump to the code", "info")
                     }
 
                     DebugMoment {

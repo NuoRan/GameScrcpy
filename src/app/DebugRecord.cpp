@@ -770,14 +770,14 @@ bool DebugRecord::open(const QString& folder)
     for (const QJsonValue& value : root.value(QStringLiteral("steps")).toArray()) {
         const QJsonObject step = value.toObject();
         const QString position = step.value(QStringLiteral("position")).toString();
-        const QString file = step.value(QStringLiteral("file")).toString();
+        const QString stepFile = step.value(QStringLiteral("file")).toString();
         const QString node = step.value(QStringLiteral("node")).toString();
-        const bool blueprint = blueprintFile(file);
+        const bool blueprint = blueprintFile(stepFile);
         m_steps.push_back(Step{.at = step.value(QStringLiteral("at")).toDouble(),
                                .task = step.value(QStringLiteral("task")).toInteger(),
                                .line = blueprint ? 0 : lineOf(position),
                                .label = step.value(QStringLiteral("label")).toString(),
-                               .file = file,
+                               .file = stepFile,
                                .node = blueprint ? (node.isEmpty() ? position : node) : QString(),
                                .position = position,
                                .values = step.value(QStringLiteral("values")).toObject().toVariantMap()});

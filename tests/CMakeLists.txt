@@ -1052,12 +1052,14 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/JsonFile.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.h"
+        "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.h"
         "${PROJECT_SOURCE_DIR}/src/app/Settings.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/Settings.h"
     )
     target_include_directories(gs_persist_writer PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
     target_link_libraries(gs_persist_writer PRIVATE
-        gs::ext gs::input gs::nlohmann_json gs::platform gs::script gs::session Qt6::Core Qt6::Gui Qt6::Qml)
+        gs::bp gs::ext gs::input gs::nlohmann_json gs::platform gs::script gs::session Qt6::Core Qt6::Gui Qt6::Qml)
     target_compile_definitions(gs_persist_writer PRIVATE
         GS_PROFILE_TEMPLATE="${PROJECT_SOURCE_DIR}/src/app/templates/shooter.json"
     )

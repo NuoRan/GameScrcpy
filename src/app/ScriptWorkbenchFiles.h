@@ -62,7 +62,6 @@ struct CheckOutcome {
 [[nodiscard]] QString controlAccess(const QString& id);
 [[nodiscard]] QByteArray profileTsconfig();
 
-[[nodiscard]] std::shared_ptr<const gs::bp::Api> blueprintApi();
 [[nodiscard]] std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, const QString& module);
 [[nodiscard]] QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QString& module,
                                        const QString& base = {});

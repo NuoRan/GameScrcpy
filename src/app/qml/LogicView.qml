@@ -958,7 +958,6 @@ Item {
         bench: view.bench
         document: view.blueprint ? view.blueprintDocument : null
         onPulse: (node, wire) => blueprintCanvas.pulse(node, wire)
-        onJumpRequested: (path, line, column) => view.jump(path, line, column)
         onToast: text => blueprintCanvas.showToast(text)
     }
 

@@ -604,7 +604,9 @@ void BlueprintModel::savePersonalState()
     const std::filesystem::path file = dataDirectory() / std::filesystem::path(std::string(kPersonalFile));
     std::error_code ignored;
     std::filesystem::create_directories(file.parent_path(), ignored);
-    platform::writeFileAtomically(file, root.dump(2) + "\n");
+    if (const std::error_code failed = platform::writeFileAtomically(file, root.dump(2) + "\n"); failed) {
+        qWarning("blueprint editor state %s could not be saved: %s", file.string().c_str(), failed.message().c_str());
+    }
 }
 
 void BlueprintModel::setBench(QObject* bench)

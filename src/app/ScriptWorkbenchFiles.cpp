@@ -1,5 +1,6 @@
 #include "ScriptWorkbenchFiles.h"
 
+#include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
 #include <gs/platform/AtomicFile.h>
@@ -401,7 +402,9 @@ QString checkedFileName(const QString& typed, QString& problem)
     return name;
 }
 
-std::shared_ptr<const gs::bp::Api> blueprintApi()
+namespace {
+
+std::shared_ptr<const gs::bp::Api> plainApi()
 {
     static const std::shared_ptr<const gs::bp::Api> api = [] {
         std::string report;
@@ -418,9 +421,11 @@ std::shared_ptr<const gs::bp::Api> blueprintApi()
     return api;
 }
 
+}
+
 std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, const QString& module)
 {
-    return bp::readContext(toPath(folder), module.toStdString(), blueprintApi(), &rawLabels());
+    return bp::readContext(toPath(folder), module.toStdString(), plainApi(), &rawLabels());
 }
 
 QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QString& module, const QString& base)

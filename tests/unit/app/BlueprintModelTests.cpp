@@ -131,7 +131,7 @@ struct Application {
 
 struct DataFolder {
     explicit DataFolder(const QString& folder)
-        : previous(qEnvironmentVariable("GS_DATA_DIR"))
+        : previous(qgetenv("GS_DATA_DIR"))
     {
         qputenv("GS_DATA_DIR", folder.toUtf8());
     }
