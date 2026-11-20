@@ -1172,6 +1172,10 @@ void emitProbe(Build& b, const Graph& graph, const Node& node)
     if (!b.debug) {
         return;
     }
+    std::string probe = node.id;
+    if (const std::size_t dot = probe.rfind('.'); dot != std::string::npos) {
+        probe.erase(0, dot + 1);
+    }
     const NodeSpec& spec = specOfNode(b, graph, node);
     std::string values = "{ ";
     for (const PinSpec& pin : spec.inputs) {
@@ -1206,14 +1210,14 @@ void emitProbe(Build& b, const Graph& graph, const Node& node)
     }
     values += "}";
     if (b.awaiting) {
-        put(b, "if (__gs.probe(" + jsString(node.id) + ", " + values + ")) {");
+        put(b, "if (__gs.probe(" + jsString(probe) + ", " + values + ")) {");
         ++b.depth;
-        put(b, "await __gs.pause(" + jsString(node.id) + ");");
+        put(b, "await __gs.pause(" + jsString(probe) + ");");
         --b.depth;
         put(b, "}");
         return;
     }
-    put(b, "__gs.probe(" + jsString(node.id) + ", " + values + ");");
+    put(b, "__gs.probe(" + jsString(probe) + ", " + values + ");");
 }
 
 void emitPureBody(Build& b, const Graph& graph, const Node& node)

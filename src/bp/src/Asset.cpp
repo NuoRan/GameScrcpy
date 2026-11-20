@@ -948,6 +948,10 @@ std::string_view graphKindName(GraphKind kind) noexcept
         return "machine";
     case GraphKind::State:
         return "state";
+    case GraphKind::Macro:
+        return "macro";
+    case GraphKind::Collapsed:
+        return "collapsed";
     }
     return "event";
 }
@@ -965,6 +969,12 @@ std::optional<GraphKind> graphKindNamed(std::string_view name) noexcept
     }
     if (name == "state") {
         return GraphKind::State;
+    }
+    if (name == "macro") {
+        return GraphKind::Macro;
+    }
+    if (name == "collapsed") {
+        return GraphKind::Collapsed;
     }
     return std::nullopt;
 }

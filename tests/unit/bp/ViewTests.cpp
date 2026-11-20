@@ -417,16 +417,17 @@ TEST_CASE("R10: blueprint sidebar carries places and actions")
 {
     const Blueprint bp = document(canvasAsset(), viewContext());
     const nlohmann::ordered_json bar = bp.sidebar("g1");
-    REQUIRE(bar.size() == 9);
+    REQUIRE(bar.size() == 10);
     CHECK(bar[0]["key"] == "graphs");
     CHECK(bar[1]["key"] == "functions");
-    CHECK(bar[2]["key"] == "vars");
-    CHECK(bar[3]["key"] == "events");
-    CHECK(bar[4]["key"] == "dispatchers");
-    CHECK(bar[5]["key"] == "structs");
-    CHECK(bar[6]["key"] == "enums");
-    CHECK(bar[7]["key"] == "controls");
-    CHECK(bar[8]["key"] == "code");
+    CHECK(bar[2]["key"] == "macros");
+    CHECK(bar[3]["key"] == "vars");
+    CHECK(bar[4]["key"] == "events");
+    CHECK(bar[5]["key"] == "dispatchers");
+    CHECK(bar[6]["key"] == "structs");
+    CHECK(bar[7]["key"] == "enums");
+    CHECK(bar[8]["key"] == "controls");
+    CHECK(bar[9]["key"] == "code");
 
     const nlohmann::ordered_json* graphs = sectionOf(bar, "graphs");
     REQUIRE(graphs != nullptr);
@@ -442,8 +443,13 @@ TEST_CASE("R10: blueprint sidebar carries places and actions")
     REQUIRE(combo != nullptr);
     CHECK((*combo)["place"] == "call.function:f1");
 
-    const nlohmann::ordered_json* vars = sectionOf(bar, "vars");
-    REQUIRE(vars != nullptr);
+    const nlohmann::ordered_json* macros = sectionOf(bar, "macros");
+    REQUIRE(macros != nullptr);
+    CHECK((*macros)["addable"] == true);
+    CHECK((*macros)["action"] == "addType");
+    CHECK((*macros)["actionKind"] == "macro");
+
+    const nlohmann::ordered_json* vars = sectionOf(bar, "vars");    REQUIRE(vars != nullptr);
     CHECK((*vars)["action"] == "newVariable");
     const nlohmann::ordered_json* aiming = itemOf(*vars, "variable:v1");
     REQUIRE(aiming != nullptr);
@@ -594,4 +600,83 @@ TEST_CASE("R10: blueprint find searches titles, notes and comments")
     CHECK(byValue[0]["text"] == "1.5 s");
     CHECK(bp.find("").empty());
     CHECK(bp.find("nothing-matches-this").empty());
+}
+
+TEST_CASE("R10: macros are pages, collapsed graphs open under their parent, the sidebar lists both")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n50", "type": "graph.collapsed", "x": 300, "y": 60, "data": { "graph": "y1" }, "values": {}, "comment": "" },
+        { "id": "n60", "type": "call.macro", "x": 300, "y": 260, "data": { "macro": "x1" }, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] },
+    { "id": "x1", "kind": "macro", "name": "Shoot",
+      "inputs": [ { "id": "p1", "name": "Exec", "type": "exec" } ],
+      "outputs": [ { "id": "p2", "name": "Completed", "type": "exec" } ],
+      "nodes": [
+        { "id": "n70", "type": "macro.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n71", "type": "macro.exit", "x": 420, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ],
+      "wires": [ { "from": [ "n70", "p1" ], "to": [ "n71", "p2" ] } ] },
+    { "id": "y1", "kind": "collapsed", "name": "Steps", "owner": "n50",
+      "nodes": [
+        { "id": "n51", "type": "tunnel.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n52", "type": "tunnel.exit", "x": 420, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ],
+      "wires": [] }
+  ]
+})");
+    const Blueprint bp(std::make_shared<const Asset>(asset), viewContext());
+    const nlohmann::ordered_json pages = bp.pages();
+    REQUIRE(pages.size() == 2);
+    CHECK(pages[0]["key"] == "g1");
+    CHECK(pages[1]["key"] == "x1");
+    CHECK(pages[1]["kind"] == "macro");
+    CHECK(pages[1]["title"] == "Shoot");
+    CHECK(pages[1]["icon"] == "layout-grid");
+    CHECK(bp.hasPage("y1"));
+    const nlohmann::ordered_json crumbs = bp.crumbs("y1");
+    REQUIRE(crumbs.size() == 2);
+    CHECK(crumbs[0]["key"] == "g1");
+    CHECK(crumbs[0]["title"] == "Event graph");
+    CHECK(crumbs[1]["key"] == "y1");
+    CHECK(crumbs[1]["title"] == "Steps");
+    CHECK(bp.open("n50") == "y1");
+    CHECK(bp.open("n60") == "x1");
+    CHECK(bp.open("n1").empty());
+
+    const nlohmann::ordered_json bar = bp.sidebar("g1");
+    const nlohmann::ordered_json* macros = sectionOf(bar, "macros");
+    REQUIRE(macros != nullptr);
+    const nlohmann::ordered_json* item = itemOf(*macros, "macro:x1");
+    REQUIRE(item != nullptr);
+    CHECK((*item)["place"] == "call.macro:x1");
+    CHECK((*item)["kind"] == "macro");
+    CHECK((*item)["title"] == "Shoot");
+
+    const nlohmann::ordered_json page = bp.graph("y1", ViewState{});
+    CHECK(page["kind"] == "collapsed");
+    CHECK(page["title"] == "Steps");
+    const nlohmann::ordered_json* entry = nodeOf(page, "n51");
+    REQUIRE(entry != nullptr);
+    CHECK((*entry)["kind"] == "entry");
+    CHECK((*entry)["fixed"] == true);
+    const nlohmann::ordered_json* exit = nodeOf(page, "n52");
+    REQUIRE(exit != nullptr);
+    CHECK((*exit)["kind"] == "return");
+
+    const nlohmann::ordered_json macroPage = bp.graph("x1", ViewState{});
+    CHECK(macroPage["kind"] == "macro");
+    const nlohmann::ordered_json* macroEntry = nodeOf(macroPage, "n70");
+    REQUIRE(macroEntry != nullptr);
+    const nlohmann::ordered_json* entryPin = nullptr;
+    for (const nlohmann::ordered_json& pin : (*macroEntry)["outputs"]) {
+        if (pin["name"].get<std::string>() == "p1") {
+            entryPin = &pin;
+        }
+    }
+    REQUIRE(entryPin != nullptr);
+    CHECK((*entryPin)["type"] == "exec");
 }

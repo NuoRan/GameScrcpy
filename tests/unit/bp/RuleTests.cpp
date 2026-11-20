@@ -655,3 +655,69 @@ TEST_CASE("R10: diagnostic texts come from the labels")
 }
 
 }
+
+TEST_CASE("R10: a macro needs an execution input and an execution output")
+{
+    Json macro = graph("x1", "macro");
+    macro["inputs"] = Json::array();
+    macro["outputs"] = Json::array();
+    addNode(macro, node("n1", "macro.entry"));
+    addNode(macro, node("n2", "macro.exit"));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({graph("g1"), macro}));
+    CHECK(hasCode(list, "bp.macroShape", ""));
+    CHECK_FALSE(hasCode(list, "bp.entryCount"));
+}
+
+TEST_CASE("R10: a macro that uses itself directly or through another is an error")
+{
+    Json first = graph("x1", "macro");
+    first["inputs"] = Json{{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}};
+    first["outputs"] = Json{{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}};
+    addNode(first, node("n1", "macro.entry"));
+    addNode(first, node("n2", "macro.exit"));
+    addNode(first, node("n3", "call.macro", Json{{"macro", "x2"}}));
+    addWire(first, wire("n1", "p1", "n3", "p1"));
+    addWire(first, wire("n3", "p2", "n2", "p2"));
+    Json second = graph("x2", "macro");
+    second["inputs"] = Json{{{"id", "p3"}, {"name", "Exec"}, {"type", "exec"}}};
+    second["outputs"] = Json{{{"id", "p4"}, {"name", "Completed"}, {"type", "exec"}}};
+    addNode(second, node("n4", "macro.entry"));
+    addNode(second, node("n5", "macro.exit"));
+    addNode(second, node("n6", "call.macro", Json{{"macro", "x1"}}));
+    addWire(second, wire("n4", "p3", "n6", "p1"));
+    addWire(second, wire("n6", "p2", "n5", "p4"));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({graph("g1"), first, second}));
+    const gs::bp::Diagnostic* found = findCode(list, "bp.macroRecursion");
+    REQUIRE(found != nullptr);
+    CHECK(found->text.find("uses itself") != std::string::npos);
+}
+
+TEST_CASE("R10: a macro may not hold events and a call to a missing macro is reported")
+{
+    Json macro = graph("x1", "macro");
+    macro["inputs"] = Json{{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}};
+    macro["outputs"] = Json{{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}};
+    addNode(macro, node("n1", "macro.entry"));
+    addNode(macro, node("n2", "macro.exit"));
+    addNode(macro, node("n3", "event.load"));
+    addWire(macro, wire("n1", "p1", "n2", "p2"));
+    Json sheet = graph("g1");
+    addNode(sheet, node("n10", "call.macro", Json{{"macro", "x9"}}));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet, macro}));
+    CHECK(hasCode(list, "bp.eventInNested", "n3"));
+    CHECK(hasCode(list, "bp.missingMacro", "n10"));
+}
+
+TEST_CASE("R10: a collapsed graph needs its tunnel and no events, and its node must point at it")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "graph.collapsed", Json{{"graph", "y2"}}));
+    Json nested = graph("y1", "collapsed");
+    nested["owner"] = "n1";
+    addNode(nested, node("n2", "tunnel.entry"));
+    addNode(nested, node("n3", "event.load"));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet, nested}));
+    CHECK(hasCode(list, "bp.eventInNested", "n3"));
+    CHECK(hasCode(list, "bp.missingCollapsed", "n1"));
+    CHECK_FALSE(hasCode(list, "bp.entryCount"));
+}

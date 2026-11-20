@@ -668,7 +668,9 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
         }
     }
     Node node = entry->node;
-    if (node.type == "function.entry" || node.type == "state.entry" || node.type == "default.action") {
+    if (node.type == "function.entry" || node.type == "state.entry" || node.type == "default.action"
+        || node.type == "macro.entry" || node.type == "macro.exit" || node.type == "tunnel.entry"
+        || node.type == "tunnel.exit") {
         return refused(context(), "reason:fixedBlock");
     }
     const NodeSpec spec = specOf(base, *source, node, context());
@@ -1032,6 +1034,16 @@ Outcome Blueprint::remove(std::string_view page, const std::vector<std::string>&
     if (nodeIds.empty() && commentIds.empty() && wires.empty()) {
         return entryChosen ? refused(context(), "reason:entryFixed") : outcome(nullptr, {}, std::string(page));
     }
+    std::vector<std::string> nestedIds;
+    for (const std::string& id : nodeIds) {
+        const Node* node = findNode(*source, id);
+        if (node != nullptr && node->type == "graph.collapsed") {
+            const std::string nested = dataText(*node, "graph");
+            if (!nested.empty()) {
+                nestedIds.push_back(nested);
+            }
+        }
+    }
     Asset next = asset();
     Graph* canvas = findGraph(next, page);
     std::erase_if(canvas->wires, [&wires](const Wire& wire) {
@@ -1041,6 +1053,9 @@ Outcome Blueprint::remove(std::string_view page, const std::vector<std::string>&
         return std::ranges::any_of(commentIds, [&comment](const std::string& id) { return comment.id == id; });
     });
     removeNodes(next, *canvas, nodeIds, context());
+    for (const std::string& nested : nestedIds) {
+        std::erase_if(next.graphs, [&nested](const Graph& graph) { return graph.id == nested; });
+    }
     const std::string notice = entryChosen ? labelText(context(), "notice:entryKept") : std::string();
     return outcome(std::make_shared<const Asset>(std::move(next)), {}, std::string(page), notice);
 }
@@ -1093,8 +1108,13 @@ Outcome Blueprint::paste(std::string_view page, std::string_view text, double x,
         incoming.push_back(std::move(node));
     }
     for (const Node& node : incoming) {
-        if (node.type == "function.entry" || node.type == "state.entry" || node.type == "default.action") {
+        if (node.type == "function.entry" || node.type == "state.entry" || node.type == "default.action"
+            || node.type == "macro.entry" || node.type == "macro.exit" || node.type == "tunnel.entry"
+            || node.type == "tunnel.exit") {
             return refused(context(), "reason:fixedBlock");
+        }
+        if (node.type == "graph.collapsed") {
+            return refused(context(), "reason:collapsedCopy");
         }
         const NodeSpec spec = specOf(asset(), *source, node, context());
         if (spec.event && source->kind != GraphKind::Event) {
@@ -1404,13 +1424,13 @@ Outcome Blueprint::collapse(std::string_view page, const std::vector<std::string
         const Node* node = findNode(*source, id);
         const NodeSpec& spec = specFor(id);
         if (spec.event || node->type == "function.entry" || node->type == "state.entry"
-            || node->type == "default.action") {
+            || node->type == "default.action" || node->type == "macro.entry" || node->type == "tunnel.entry") {
             return refused(context(), "reason:collapseEvent");
         }
         if (node->type == "flow.timeline") {
             return refused(context(), "reason:collapseTimeline");
         }
-        if (node->type == "function.return") {
+        if (node->type == "function.return" || node->type == "macro.exit" || node->type == "tunnel.exit") {
             return refused(context(), "reason:collapseShape");
         }
     }
@@ -1609,6 +1629,394 @@ Outcome Blueprint::collapse(std::string_view page, const std::vector<std::string
         }
     }
     return outcome(std::make_shared<const Asset>(std::move(next)), callId, std::string(page));
+}
+
+namespace {
+
+struct NestPin {
+    PinRef source;
+    std::string id;
+    std::string type = "any";
+    bool exec = false;
+    std::vector<PinRef> consumers;
+};
+
+Outcome nestSelection(const Blueprint& blueprint, std::string_view page, const std::vector<std::string>& selection,
+                      GraphKind kind)
+{
+    const Context& context = blueprint.context();
+    if (context.readOnly) {
+        return refused(context, "reason:readOnly");
+    }
+    const Asset& base = blueprint.asset();
+    const Graph* source = findGraph(base, page);
+    if (source == nullptr) {
+        return refused(context, "reason:notFound");
+    }
+    if (source->kind == GraphKind::Machine || source->kind == GraphKind::State) {
+        return refused(context, "reason:collapseHere");
+    }
+    std::vector<std::string> ids;
+    const std::set<std::string, std::less<>> chosen(selection.begin(), selection.end());
+    for (const Node& node : source->nodes) {
+        if (chosen.contains(node.id)) {
+            ids.push_back(node.id);
+        }
+    }
+    if (ids.empty()) {
+        return refused(context, "reason:notFound");
+    }
+    std::map<std::string, NodeSpec, std::less<>> specs;
+    const auto specFor = [&](const std::string& id) -> const NodeSpec& {
+        const auto found = specs.find(id);
+        if (found != specs.end()) {
+            return found->second;
+        }
+        const Node* node = findNode(*source, id);
+        NodeSpec made;
+        if (node != nullptr) {
+            made = specOf(base, *source, *node, context);
+        } else {
+            made.known = false;
+        }
+        return specs.emplace(id, std::move(made)).first->second;
+    };
+    const auto pinExec = [&](const std::string& id, const std::string& pin, bool input) {
+        const NodeSpec& spec = specFor(id);
+        const PinSpec* found = input ? inputPin(spec, pin) : outputPin(spec, pin);
+        return found != nullptr && found->exec;
+    };
+    for (const std::string& id : ids) {
+        const Node* node = findNode(*source, id);
+        const NodeSpec& spec = specFor(id);
+        if (spec.event || node->type == "function.entry" || node->type == "state.entry"
+            || node->type == "default.action" || node->type == "macro.entry" || node->type == "tunnel.entry") {
+            return refused(context, "reason:collapseEvent");
+        }
+        if (node->type == "function.return" || node->type == "macro.exit" || node->type == "tunnel.exit"
+            || node->type == "state.goto" || node->type == "state.finish" || node->type == "machine.state") {
+            return refused(context, "reason:collapseShape");
+        }
+    }
+    std::vector<Wire> internal;
+    std::vector<Wire> entries;
+    std::vector<Wire> exits;
+    std::vector<Wire> dataIn;
+    std::vector<Wire> dataOut;
+    for (const Wire& wire : source->wires) {
+        if (findNode(*source, wire.from.node) == nullptr || findNode(*source, wire.to.node) == nullptr) {
+            continue;
+        }
+        const bool fromIn = chosen.contains(wire.from.node);
+        const bool toIn = chosen.contains(wire.to.node);
+        if (fromIn && toIn) {
+            internal.push_back(wire);
+            continue;
+        }
+        if (fromIn) {
+            if (pinExec(wire.from.node, wire.from.pin, false)) {
+                exits.push_back(wire);
+            } else {
+                dataOut.push_back(wire);
+            }
+        } else if (toIn) {
+            if (pinExec(wire.to.node, wire.to.pin, true)) {
+                entries.push_back(wire);
+            } else {
+                dataIn.push_back(wire);
+            }
+        }
+    }
+    std::vector<NestPin> inputs;
+    std::vector<NestPin> outputs;
+    const auto groupOf = [](std::vector<NestPin>& groups, const PinRef& from, bool exec) -> NestPin& {
+        for (NestPin& group : groups) {
+            if (group.source == from) {
+                return group;
+            }
+        }
+        NestPin made;
+        made.source = from;
+        made.exec = exec;
+        made.type = exec ? "exec" : "any";
+        groups.push_back(std::move(made));
+        return groups.back();
+    };
+    for (const Wire& wire : entries) {
+        groupOf(inputs, wire.from, true).consumers.push_back(wire.to);
+    }
+    for (const Wire& wire : dataIn) {
+        groupOf(inputs, wire.from, false).consumers.push_back(wire.to);
+    }
+    for (const Wire& wire : exits) {
+        groupOf(outputs, wire.from, true).consumers.push_back(wire.to);
+    }
+    for (const Wire& wire : dataOut) {
+        groupOf(outputs, wire.from, false).consumers.push_back(wire.to);
+    }
+    const auto execCount = [](const std::vector<NestPin>& groups) {
+        return static_cast<std::size_t>(
+            std::count_if(groups.begin(), groups.end(), [](const NestPin& group) { return group.exec; }));
+    };
+    if (kind == GraphKind::Macro) {
+        if (execCount(inputs) == 0 || execCount(outputs) == 0) {
+            return refused(context, "reason:macroShape");
+        }
+    } else if (execCount(inputs) == 0) {
+        return refused(context, "reason:collapseShape");
+    }
+    double left = 0;
+    double top = 0;
+    double right = 0;
+    double bottom = 0;
+    bool bounds = false;
+    for (const std::string& id : ids) {
+        const Node* node = findNode(*source, id);
+        left = bounds ? std::min(left, node->x) : node->x;
+        top = bounds ? std::min(top, node->y) : node->y;
+        right = bounds ? std::max(right, node->x + widthOf(blueprint.sizes(), id)) : node->x + widthOf(blueprint.sizes(), id);
+        bottom = bounds ? std::max(bottom, node->y + heightOf(blueprint.sizes(), id))
+                        : node->y + heightOf(blueprint.sizes(), id);
+        bounds = true;
+    }
+    Asset next = base;
+    Node placed;
+    placed.id = freshId(next, 'n');
+    placed.type = kind == GraphKind::Macro ? "call.macro" : "graph.collapsed";
+    placed.x = rounded(left);
+    placed.y = rounded(top);
+    placed.data = Json::object();
+    placed.values = Json::object();
+    placed.extra = Json::object();
+    const std::string placedId = placed.id;
+    Graph nested;
+    nested.id = freshId(next, kind == GraphKind::Macro ? 'x' : 'y');
+    nested.kind = kind;
+    nested.owner = kind == GraphKind::Macro ? std::string() : placedId;
+    nested.name = uniqueName(nameBase(context, kind == GraphKind::Macro ? "name:macro" : "name:collapsed",
+                                      kind == GraphKind::Macro ? "NewMacro" : "Collapsed"),
+                             [&next](const std::string& candidate) { return graphNamed(next, candidate); });
+    nested.extra = Json::object();
+    if (kind == GraphKind::Macro) {
+        placed.data["macro"] = nested.id;
+    } else {
+        placed.data["graph"] = nested.id;
+    }
+    const std::string nestedId = nested.id;
+    next.graphs.push_back(std::move(nested));
+    Graph* target = findGraph(next, nestedId);
+    const auto paramName = [target](std::string baseName) {
+        return uniqueName(std::move(baseName), [target](const std::string& candidate) {
+            return std::ranges::any_of(target->inputs, [&candidate](const Param& other) { return other.name == candidate; })
+                || std::ranges::any_of(target->outputs, [&candidate](const Param& other) { return other.name == candidate; });
+        });
+    };
+    const auto fillParams = [&](std::vector<NestPin>& groups, bool input) {
+        for (NestPin& group : groups) {
+            const Node* node = findNode(*source, group.source.node);
+            const NodeSpec& spec = specFor(group.source.node);
+            const PinSpec* pin = outputPin(spec, group.source.pin);
+            std::string type = group.type;
+            if (!group.exec) {
+                const std::string made =
+                    node != nullptr ? resolvedType(base, *source, *node, group.source.pin, context) : std::string();
+                type = made.empty() ? "any" : made;
+                group.type = type;
+            }
+            Param param;
+            param.id = freshId(next, 'p');
+            const std::string baseName =
+                group.exec
+                    ? nameBase(context, input ? "name:exec" : "name:completed", input ? "Exec" : "Completed")
+                    : (pin != nullptr && validName(pin->label) ? pin->label : nameBase(context, "name:param", "argument"));
+            param.name = paramName(baseName);
+            param.type = type;
+            if (!group.exec) {
+                param.defaultValue = defaultValue(next, type);
+            }
+            param.extra = Json::object();
+            group.id = param.id;
+            if (input) {
+                target->inputs.push_back(std::move(param));
+            } else {
+                target->outputs.push_back(std::move(param));
+            }
+        }
+    };
+    fillParams(inputs, true);
+    fillParams(outputs, false);
+    Graph* canvas = findGraph(next, page);
+    for (const std::string& id : ids) {
+        const auto found = std::ranges::find_if(canvas->nodes, [&id](const Node& node) { return node.id == id; });
+        if (found == canvas->nodes.end()) {
+            continue;
+        }
+        Node moved = std::move(*found);
+        canvas->nodes.erase(found);
+        target->nodes.push_back(std::move(moved));
+    }
+    std::erase_if(canvas->wires, [&chosen](const Wire& wire) {
+        return chosen.contains(wire.from.node) || chosen.contains(wire.to.node);
+    });
+    for (const Wire& wire : internal) {
+        addWire(*target, wire.from, wire.to);
+    }
+    Node entryNode;
+    entryNode.id = freshId(next, 'n');
+    entryNode.type = kind == GraphKind::Macro ? "macro.entry" : "tunnel.entry";
+    entryNode.x = rounded(left - 300);
+    entryNode.y = rounded(top);
+    entryNode.data = Json::object();
+    entryNode.values = Json::object();
+    entryNode.extra = Json::object();
+    const std::string entryId = entryNode.id;
+    target->nodes.push_back(std::move(entryNode));
+    Node exitNode;
+    exitNode.id = freshId(next, 'n');
+    exitNode.type = kind == GraphKind::Macro ? "macro.exit" : "tunnel.exit";
+    exitNode.x = rounded(right + 200);
+    exitNode.y = rounded(bottom - 40);
+    exitNode.data = Json::object();
+    exitNode.values = Json::object();
+    exitNode.extra = Json::object();
+    const std::string exitId = exitNode.id;
+    target->nodes.push_back(std::move(exitNode));
+    for (const NestPin& group : inputs) {
+        for (const PinRef& consumer : group.consumers) {
+            addWire(*target, PinRef{.node = entryId, .pin = group.id}, consumer);
+        }
+    }
+    for (const NestPin& group : outputs) {
+        addWire(*target, group.source, PinRef{.node = exitId, .pin = group.id});
+    }
+    canvas = findGraph(next, page);
+    canvas->nodes.push_back(std::move(placed));
+    for (const NestPin& group : inputs) {
+        addWire(*canvas, group.source, PinRef{.node = placedId, .pin = group.id});
+    }
+    for (const NestPin& group : outputs) {
+        for (const PinRef& consumer : group.consumers) {
+            addWire(*canvas, PinRef{.node = placedId, .pin = group.id}, consumer);
+        }
+    }
+    return outcome(std::make_shared<const Asset>(std::move(next)), placedId, std::string(page));
+}
+
+}
+
+Outcome Blueprint::collapseNodes(std::string_view page, const std::vector<std::string>& selection) const
+{
+    return nestSelection(*this, page, selection, GraphKind::Collapsed);
+}
+
+Outcome Blueprint::collapseToMacro(std::string_view page, const std::vector<std::string>& selection) const
+{
+    return nestSelection(*this, page, selection, GraphKind::Macro);
+}
+
+Outcome Blueprint::expandNode(std::string_view node) const
+{
+    const Context& context = *m_context;
+    if (context.readOnly) {
+        return refused(context, "reason:readOnly");
+    }
+    const Graph* owner = nullptr;
+    const Node* item = findNode(asset(), node, &owner);
+    if (item == nullptr || owner == nullptr) {
+        return refused(context, "reason:notFound");
+    }
+    if (item->type != "graph.collapsed") {
+        return refused(context, "reason:notCollapsed");
+    }
+    const std::string ownerId = owner->id;
+    const std::string nestedId = dataText(*item, "graph");
+    const Graph* nested = findGraph(asset(), nestedId);
+    if (nested == nullptr || nested->kind != GraphKind::Collapsed) {
+        return refused(context, "reason:notCollapsed");
+    }
+    const Node* entry = nullptr;
+    const Node* exit = nullptr;
+    for (const Node& each : nested->nodes) {
+        if (entry == nullptr && each.type == "tunnel.entry") {
+            entry = &each;
+        } else if (exit == nullptr && each.type == "tunnel.exit") {
+            exit = &each;
+        }
+    }
+    std::map<std::string, std::vector<PinRef>, std::less<>> entryTargets;
+    std::map<std::string, std::vector<PinRef>, std::less<>> exitSources;
+    std::vector<Wire> internal;
+    for (const Wire& wire : nested->wires) {
+        if (entry != nullptr && wire.from.node == entry->id) {
+            entryTargets[wire.from.pin].push_back(wire.to);
+            continue;
+        }
+        if (exit != nullptr && wire.to.node == exit->id) {
+            exitSources[wire.to.pin].push_back(wire.from);
+            continue;
+        }
+        if (entry != nullptr && wire.to.node == entry->id) {
+            continue;
+        }
+        if (exit != nullptr && wire.from.node == exit->id) {
+            continue;
+        }
+        internal.push_back(wire);
+    }
+    std::vector<Node> moved;
+    std::set<std::string, std::less<>> movedIds;
+    for (const Node& each : nested->nodes) {
+        if (each.type == "tunnel.entry" || each.type == "tunnel.exit") {
+            continue;
+        }
+        movedIds.insert(each.id);
+        moved.push_back(each);
+    }
+    Asset next = asset();
+    Graph* canvas = findGraph(next, ownerId);
+    std::vector<Wire> incoming;
+    std::vector<Wire> outgoing;
+    for (const Wire& wire : canvas->wires) {
+        if (wire.to.node == node) {
+            incoming.push_back(wire);
+        } else if (wire.from.node == node) {
+            outgoing.push_back(wire);
+        }
+    }
+    std::erase_if(canvas->nodes, [node](const Node& each) { return each.id == node; });
+    std::erase_if(canvas->wires, [node](const Wire& wire) {
+        return wire.from.node == node || wire.to.node == node;
+    });
+    for (const Node& each : moved) {
+        canvas->nodes.push_back(each);
+    }
+    for (const Wire& wire : internal) {
+        addWire(*canvas, wire.from, wire.to);
+    }
+    for (const Wire& wire : incoming) {
+        const auto found = entryTargets.find(wire.to.pin);
+        if (found == entryTargets.end()) {
+            continue;
+        }
+        for (const PinRef& target : found->second) {
+            if (movedIds.contains(target.node)) {
+                addWire(*canvas, wire.from, target);
+            }
+        }
+    }
+    for (const Wire& wire : outgoing) {
+        const auto found = exitSources.find(wire.from.pin);
+        if (found == exitSources.end()) {
+            continue;
+        }
+        for (const PinRef& source : found->second) {
+            if (movedIds.contains(source.node)) {
+                addWire(*canvas, source, wire.to);
+            }
+        }
+    }
+    std::erase_if(next.graphs, [&nestedId](const Graph& graph) { return graph.id == nestedId; });
+    return outcome(std::make_shared<const Asset>(std::move(next)), {}, ownerId);
 }
 
 Outcome Blueprint::move(std::string_view page, const std::vector<std::string>& selection, double dx, double dy) const

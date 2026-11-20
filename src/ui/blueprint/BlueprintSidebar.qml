@@ -100,6 +100,8 @@ Item {
             return "class"
         case "functions":
             return "function"
+        case "macros":
+            return "macro"
         case "events":
             return "event"
         case "dispatchers":

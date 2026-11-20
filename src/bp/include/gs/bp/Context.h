@@ -70,6 +70,11 @@ struct External {
 inline constexpr std::string_view kCodeLibrary = "library.ts";
 inline constexpr std::string_view kBlueprintLibrary = "library.gsbp";
 
+struct Macro {
+    std::string file;
+    Graph graph;
+};
+
 struct Context {
     std::shared_ptr<const Api> api;
     const Labels* labels = nullptr;
@@ -81,6 +86,7 @@ struct Context {
     std::vector<std::string> points;
     std::vector<ExtensionInfo> extensions;
     std::vector<External> external;
+    std::vector<Macro> macros;
     std::vector<std::string> files;
     std::string fileName;
     std::string ownControl;

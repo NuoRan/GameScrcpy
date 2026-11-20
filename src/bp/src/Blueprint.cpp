@@ -191,6 +191,15 @@ std::string Blueprint::open(std::string_view node) const
     if (found->type == "machine.state") {
         return dataText(*found, "state");
     }
+    if (found->type == "graph.collapsed") {
+        return dataText(*found, "graph");
+    }
+    if (found->type == "call.macro") {
+        if (!dataText(*found, "file").empty()) {
+            return {};
+        }
+        return dataText(*found, "macro");
+    }
     return {};
 }
 

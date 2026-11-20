@@ -1,5 +1,6 @@
 #include "gs/bp/Nodes.h"
 
+#include "MacroShared.h"
 #include "TimelineShared.h"
 
 #include "gs/bp/Api.h"
@@ -377,6 +378,14 @@ public:
             if (!machines()) {
                 unknown();
             }
+        } else if (n.type.starts_with("macro.") || n.type.starts_with("tunnel.")) {
+            if (!nested()) {
+                unknown();
+            }
+        } else if (n.type == "graph.collapsed") {
+            if (!collapsed()) {
+                unknown();
+            }
         } else if (n.type.starts_with("flow.")) {
             if (!flow()) {
                 unknown();
@@ -599,6 +608,8 @@ private:
     bool events();
     bool functions();
     bool machines();
+    bool nested();
+    bool collapsed();
     bool flow();
     bool variables();
     bool data();
@@ -946,6 +957,80 @@ bool Maker::machines()
         return true;
     }
     return false;
+}
+
+bool Maker::nested()
+{
+    const auto execPinOf = [this](const Param& param) {
+        return execPin(param.id.empty() ? param.name : param.id, param.name);
+    };
+    if (n.type == "macro.entry" || n.type == "tunnel.entry") {
+        s.tone = Tone::Function;
+        s.icon = "play";
+        s.title = n.type == "macro.entry" ? say("node:macroEntry", "Macro Entry")
+                                          : say("node:tunnelEntry", "Tunnel Entry");
+        s.subtitle = g.name;
+        s.fixed = true;
+        s.removable = false;
+        for (const Param& param : g.inputs) {
+            if (detail::execType(param.type)) {
+                out(execPinOf(param));
+            } else {
+                out(paramPin(a, c, param, false));
+            }
+        }
+        return true;
+    }
+    if (n.type == "macro.exit" || n.type == "tunnel.exit") {
+        s.tone = Tone::Flow;
+        s.icon = "arrow-left";
+        s.title = n.type == "macro.exit" ? say("node:macroExit", "Macro Exit") : say("node:tunnelExit", "Tunnel Exit");
+        s.subtitle = g.name;
+        s.fixed = true;
+        s.removable = false;
+        for (const Param& param : g.outputs) {
+            if (detail::execType(param.type)) {
+                in(execPinOf(param));
+            } else {
+                in(paramPin(a, c, param, false));
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+bool Maker::collapsed()
+{
+    const std::string id = dataText(n, "graph");
+    const Graph* target = findGraph(a, id);
+    s.tone = Tone::Function;
+    s.icon = "shade-tiles";
+    s.subtitle = say("node:collapsed", "Collapsed Graph");
+    if (target == nullptr || target->kind != GraphKind::Collapsed) {
+        s.title = id.empty() ? say("node:collapsed", "Collapsed Graph") : id;
+        s.problem = id.empty() ? say("reason:noChoice", "Choose a value") : unknownTarget(id);
+        execIn();
+        execOut("then", thenLabel());
+        return true;
+    }
+    s.title = target->name.empty() ? say("node:collapsed", "Collapsed Graph") : target->name;
+    s.latent = latentGraph(a, *target, c, d + 1);
+    for (const Param& param : target->inputs) {
+        if (detail::execType(param.type)) {
+            in(execPin(param.id.empty() ? param.name : param.id, param.name));
+        } else {
+            in(paramPin(a, c, param, !param.defaultValue.is_null()));
+        }
+    }
+    for (const Param& param : target->outputs) {
+        if (detail::execType(param.type)) {
+            out(execPin(param.id.empty() ? param.name : param.id, param.name));
+        } else {
+            out(paramPin(a, c, param, false));
+        }
+    }
+    return true;
 }
 
 }
@@ -1734,6 +1819,41 @@ bool Maker::calls()
         }
         return true;
     }
+    if (type == "call.macro") {
+        const std::string file = dataText(n, "file");
+        const std::string id = dataText(n, "macro");
+        const Graph* target = detail::nestedGraphOf(a, c, n);
+        s.tone = Tone::Function;
+        s.icon = "layout-grid";
+        s.subtitle = file;
+        if (target == nullptr || target->kind != GraphKind::Macro) {
+            s.title = id.empty() ? say("node:macro", "Macro") : id;
+            s.problem = id.empty() ? say("reason:noChoice", "Choose a value") : unknownTarget(id);
+            execIn();
+            execOut("then", thenLabel());
+            return true;
+        }
+        s.title = target->name.empty() ? say("node:macro", "Macro") : target->name;
+        if (!file.empty()) {
+            s.badge = say("badge:library", "Library");
+        }
+        s.latent = latentGraph(a, *target, c, d + 1);
+        for (const Param& param : target->inputs) {
+            if (detail::execType(param.type)) {
+                in(execPin(param.id.empty() ? param.name : param.id, param.name));
+            } else {
+                in(paramPin(a, c, param, !param.defaultValue.is_null()));
+            }
+        }
+        for (const Param& param : target->outputs) {
+            if (detail::execType(param.type)) {
+                out(execPin(param.id.empty() ? param.name : param.id, param.name));
+            } else {
+                out(paramPin(a, c, param, false));
+            }
+        }
+        return true;
+    }
     if (type == "call.event") {
         const std::string id = dataText(n, "event");
         const Node* event = findNode(a, id);
@@ -2090,6 +2210,9 @@ std::string toneName(Tone tone)
 
 std::string typeTitle(const Asset& asset, const Context& context, std::string_view type)
 {
+    if (type == "exec") {
+        return text(context, "type:exec", "Exec");
+    }
     const std::optional<Type> parsed = parseType(type);
     if (!parsed) {
         return std::string(type);

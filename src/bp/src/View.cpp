@@ -323,11 +323,18 @@ std::string nodeKindOf(const NodeSpec& spec, std::string_view type)
     if (type == "reroute") {
         return "reroute";
     }
-    if (type == "function.entry" || type == "state.entry") {
+    if (type == "function.entry" || type == "state.entry" || type == "macro.entry" || type == "tunnel.entry") {
         return "entry";
     }
-    if (type == "function.return" || type == "state.goto" || type == "state.finish") {
+    if (type == "function.return" || type == "state.goto" || type == "state.finish" || type == "macro.exit"
+        || type == "tunnel.exit") {
         return "return";
+    }
+    if (type == "graph.collapsed") {
+        return "collapsed";
+    }
+    if (type == "call.macro") {
+        return "macro";
     }
     if (type == "machine.state") {
         return "state";
@@ -361,6 +368,10 @@ std::string pageKindOf(GraphKind kind)
         return "machine";
     case GraphKind::State:
         return "state";
+    case GraphKind::Macro:
+        return "macro";
+    case GraphKind::Collapsed:
+        return "collapsed";
     }
     return "events";
 }
@@ -383,6 +394,12 @@ std::string graphTitle(const Context& context, const Graph& graph, int unnamed)
         break;
     case GraphKind::State:
         text = label(context, "page:state");
+        break;
+    case GraphKind::Macro:
+        text = label(context, "page:macro");
+        break;
+    case GraphKind::Collapsed:
+        text = label(context, "page:collapsed");
         break;
     }
     if (unnamed > 0) {
@@ -407,6 +424,10 @@ std::string graphIcon(const Context& context, const Graph& graph)
     case GraphKind::Machine:
     case GraphKind::State:
         return "workflow";
+    case GraphKind::Macro:
+        return "layout-grid";
+    case GraphKind::Collapsed:
+        return "shade-tiles";
     }
     return "workflow";
 }
@@ -527,7 +548,7 @@ Ordered Blueprint::pages() const
     const Context& context = *m_context;
     int unnamed = 0;
     for (const Graph& graph : asset.graphs) {
-        if (graph.kind == GraphKind::State) {
+        if (graph.kind == GraphKind::State || graph.kind == GraphKind::Collapsed) {
             continue;
         }
         const bool numbered = graph.kind == GraphKind::Event && graph.name.empty();
@@ -792,6 +813,21 @@ Ordered Blueprint::crumbs(std::string_view page) const
             list.push_back({{"key", machine->id}, {"title", titleOfGraph(*m_asset, *m_context, *machine)}});
         }
     }
+    if (found->kind == GraphKind::Collapsed) {
+        std::vector<const Graph*> chain;
+        const Graph* current = found;
+        for (int guard = 0; guard < 32 && current->kind == GraphKind::Collapsed && !current->owner.empty(); ++guard) {
+            const Graph* parent = nullptr;
+            if (findNode(*m_asset, current->owner, &parent) == nullptr || parent == nullptr) {
+                break;
+            }
+            chain.push_back(parent);
+            current = parent;
+        }
+        for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
+            list.push_back({{"key", (*it)->id}, {"title", titleOfGraph(*m_asset, *m_context, **it)}});
+        }
+    }
     list.push_back({{"key", found->id}, {"title", titleOfGraph(*m_asset, *m_context, *found)}});
     return list;
 }
@@ -878,6 +914,27 @@ Ordered Blueprint::sidebar(std::string_view page) const
     }
     sections.push_back(
         section("functions", label(context, "section:functions"), "addType", "function", std::move(functions)));
+
+    Ordered macros = Ordered::array();
+    for (const Graph& graph : asset.graphs) {
+        if (graph.kind != GraphKind::Macro) {
+            continue;
+        }
+        Ordered item = entry("macro:" + graph.id, "layout-grid", titleOfGraph(asset, context, graph), "", "");
+        item["place"] = "call.macro:" + graph.id;
+        item["kind"] = "macro";
+        macros.push_back(std::move(item));
+    }
+    for (const Macro& macro : context.macros) {
+        Ordered item = entry("libmacro:" + macro.file + ":" + macro.graph.id, "layout-grid",
+                             macro.graph.name.empty() ? macro.graph.id : macro.graph.name,
+                             label(context, "badge:library"), "");
+        item["place"] = "call.macro:" + macro.file + ":" + macro.graph.id;
+        item["kind"] = "macro";
+        item["file"] = macro.file;
+        macros.push_back(std::move(item));
+    }
+    sections.push_back(section("macros", label(context, "section:macros"), "addType", "macro", std::move(macros)));
 
     Ordered vars = Ordered::array();
     for (const Variable& variable : asset.variables) {
@@ -1176,6 +1233,18 @@ Ordered Blueprint::find(std::string_view query) const
             const std::string function = stringMember(node.data, "function");
             if (!function.empty()) {
                 if (const Graph* target = findGraph(asset, function)) {
+                    add(graph, node.id, spec.title, target->name);
+                }
+            }
+            if (node.type == "call.macro") {
+                const std::string macroId = stringMember(node.data, "macro");
+                if (const Graph* target = macroId.empty() ? nullptr : findGraph(asset, macroId)) {
+                    add(graph, node.id, spec.title, target->name);
+                }
+            }
+            if (node.type == "graph.collapsed") {
+                const std::string nested = stringMember(node.data, "graph");
+                if (const Graph* target = nested.empty() ? nullptr : findGraph(asset, nested)) {
                     add(graph, node.id, spec.title, target->name);
                 }
             }

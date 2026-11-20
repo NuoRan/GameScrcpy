@@ -660,3 +660,205 @@ TEST_CASE("R10: a sequence starts its next output when the one before it waits i
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.logs()) == "second|tapped");
 }
+
+TEST_CASE("R10: a macro used twice keeps its own do once state per use")
+{
+    nlohmann::json macro = bpg("x1", "macro",
+        nlohmann::json::array({bpn("m1", "macro.entry"), bpn("m2", "flow.doOnce"), logNode("m3", "pass"),
+                               bpn("m4", "macro.exit")}),
+        nlohmann::json::array({bpw("m1", "p1", "m2", "exec"), bpw("m2", "then", "m3", "exec"),
+                               bpw("m3", "then", "m4", "p2")}),
+        {{"name", "Once"},
+         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
+    const nlohmann::json file = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"),
+                                           bpn("n2", "call.macro", {{"macro", "x1"}}),
+                                           bpn("n3", "call.macro", {{"macro", "x1"}}),
+                                           bpn("n4", "call.macro", {{"macro", "x1"}})}),
+                    nlohmann::json::array({bpw("n1", "then", "n2", "p1"), bpw("n2", "p2", "n3", "p1"),
+                                           bpw("n3", "p2", "n4", "p1")})),
+         macro}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "pass");
+}
+
+TEST_CASE("R10: a macro with a delay waits on every use")
+{
+    nlohmann::json macro = bpg("x1", "macro",
+        nlohmann::json::array({bpn("m1", "macro.entry"),
+                               bpn("m2", "flow.delay", nlohmann::json::object(), {{"duration", 50}}),
+                               logNode("m3", "after"), bpn("m4", "macro.exit")}),
+        nlohmann::json::array({bpw("m1", "p1", "m2", "exec"), bpw("m2", "then", "m3", "exec"),
+                               bpw("m3", "then", "m4", "p2")}),
+        {{"name", "Wait"},
+         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
+    const nlohmann::json file = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"),
+                                           bpn("n2", "flow.parallel", {{"count", 2}}),
+                                           bpn("n3", "call.macro", {{"macro", "x1"}}),
+                                           bpn("n4", "call.macro", {{"macro", "x1"}}),
+                                           logNode("n5", "both")}),
+                    nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "p1"),
+                                           bpw("n2", "o1", "n4", "p1"), bpw("n2", "done", "n5", "exec")})),
+         macro}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "after|after|both");
+}
+
+TEST_CASE("R10: the two execution outputs of a macro reach their own nodes")
+{
+    nlohmann::json macro = bpg("x1", "macro",
+        nlohmann::json::array({bpn("m1", "macro.entry"),
+                               bpn("m2", "flow.branch", nlohmann::json::object(), {{"condition", true}}),
+                               logNode("m3", "yes"), logNode("m4", "no"), bpn("m5", "macro.exit")}),
+        nlohmann::json::array({bpw("m1", "p1", "m2", "exec"), bpw("m2", "true", "m3", "exec"),
+                               bpw("m2", "false", "m4", "exec"), bpw("m3", "then", "m5", "p2"),
+                               bpw("m4", "then", "m5", "p3")}),
+        {{"name", "Branch"},
+         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p2"}, {"name", "Yes"}, {"type", "exec"}},
+                      {{"id", "p3"}, {"name", "No"}, {"type", "exec"}}}}});
+    const nlohmann::json file = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "call.macro", {{"macro", "x1"}}),
+                                           logNode("n3", "after yes"), logNode("n4", "after no")}),
+                    nlohmann::json::array({bpw("n1", "then", "n2", "p1"), bpw("n2", "p2", "n3", "exec"),
+                                           bpw("n2", "p3", "n4", "exec")})),
+         macro}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "yes|after yes");
+}
+
+TEST_CASE("R10: a collapsed graph runs exactly like its expanded nodes and probes the inner ids")
+{
+    nlohmann::json nested = bpg("y1", "collapsed",
+        nlohmann::json::array({bpn("t1", "tunnel.entry"),
+                               bpn("t2", "flow.delay", nlohmann::json::object(), {{"duration", 30}}),
+                               logNode("t3", "inner"), bpn("t4", "tunnel.exit")}),
+        nlohmann::json::array({bpw("t1", "p1", "t2", "exec"), bpw("t2", "then", "t3", "exec"),
+                               bpw("t3", "then", "t4", "p2")}),
+        {{"name", "Steps"}, {"owner", "n2"},
+         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
+    const nlohmann::json file = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "graph.collapsed", {{"graph", "y1"}}),
+                                           logNode("n3", "after")}),
+                    nlohmann::json::array({bpw("n1", "then", "n2", "p1"), bpw("n2", "p2", "n3", "exec")})),
+         nested}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "inner|after");
+
+    const gs::bp::CompileResult debugged =
+        gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(),
+                        gs::bp::CompileOptions{.module = "logic.gsbp", .debug = true});
+    REQUIRE(debugged.ok);
+    CHECK(debugged.javascript.find("case \"n2.t3\"") != std::string::npos);
+    CHECK(debugged.javascript.find("__gs.probe(\"t3\"") != std::string::npos);
+}
+
+TEST_CASE("R10: a macro that expands another macro works and a recursive one does not compile")
+{
+    nlohmann::json inner = bpg("x2", "macro",
+        nlohmann::json::array({bpn("q1", "macro.entry"), logNode("q2", "inner macro"), bpn("q3", "macro.exit")}),
+        nlohmann::json::array({bpw("q1", "p1", "q2", "exec"), bpw("q2", "then", "q3", "p2")}),
+        {{"name", "Inner"},
+         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
+    nlohmann::json outer = bpg("x1", "macro",
+        nlohmann::json::array({bpn("m1", "macro.entry"), bpn("m2", "call.macro", {{"macro", "x2"}}),
+                               bpn("m3", "macro.exit")}),
+        nlohmann::json::array({bpw("m1", "p1", "m2", "p1"), bpw("m2", "p2", "m3", "p2")}),
+        {{"name", "Outer"},
+         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
+    nlohmann::json callGraph = eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "call.macro", {{"macro", "x1"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "p1")}));
+    const nlohmann::json file = bpfile(nlohmann::json::array({callGraph, outer, inner}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "inner macro");
+    CHECK(compiled(file).find("case \"n2.m2.q2\"") != std::string::npos);
+
+    nlohmann::json loop = bpg("x3", "macro",
+        nlohmann::json::array({bpn("r1", "macro.entry"), bpn("r2", "call.macro", {{"macro", "x3"}}),
+                               bpn("r3", "macro.exit")}),
+        nlohmann::json::array({bpw("r1", "p1", "r2", "p1"), bpw("r2", "p2", "r3", "p2")}),
+        {{"name", "Loop"},
+         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
+    const nlohmann::json bad = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("p1", "event.load"), bpn("p2", "call.macro", {{"macro", "x3"}})}),
+                    nlohmann::json::array({bpw("p1", "then", "p2", "p1")})),
+         loop}));
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(bad.dump()), *bp_test::context(),
+                        gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    CHECK_FALSE(result.ok);
+    CHECK(result.javascript.empty());
+    bool recursion = false;
+    for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+        if (diagnostic.code == "bp.macroRecursion") {
+            recursion = true;
+        }
+    }
+    CHECK(recursion);
+}
+
+TEST_CASE("R10: a macro of library.gsbp is expanded in another blueprint")
+{
+    const gs::bp::Asset library = bp_test::parse(R"({
+        "format": "gamescrcpy.blueprint", "version": 1, "kind": "library",
+        "graphs": [
+            { "id": "x1", "kind": "macro", "name": "Shout",
+              "inputs": [ { "id": "p1", "name": "Exec", "type": "exec" } ],
+              "outputs": [ { "id": "p2", "name": "Completed", "type": "exec" } ],
+              "nodes": [
+                { "id": "m1", "type": "macro.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+                { "id": "m2", "type": "call.api", "x": 300, "y": 60, "data": { "member": "ui.toast" },
+                  "values": { "message": "from the library" }, "comment": "" },
+                { "id": "m3", "type": "macro.exit", "x": 560, "y": 60, "data": {}, "values": {}, "comment": "" }
+              ],
+              "wires": [ { "from": [ "m1", "p1" ], "to": [ "m2", "exec" ] },
+                         { "from": [ "m2", "then" ], "to": [ "m3", "p2" ] } ] }
+        ]
+    })");
+    const gs::bp::Graph* macro = gs::bp::findGraph(library, "x1");
+    REQUIRE(macro != nullptr);
+    auto context = std::make_shared<gs::bp::Context>(*bp_test::context());
+    context->macros.push_back(gs::bp::Macro{.file = "library.gsbp", .graph = *macro});
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.macro", {{"macro", "x1"}, {"file", "library.gsbp"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "p1")}))}));
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(file.dump()), *context,
+                        gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    if (!result.ok) {
+        std::string text;
+        for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+            text += diagnostic.code + " " + diagnostic.text + "; ";
+        }
+        FAIL("the blueprint does not compile: " << text);
+    }
+    Harness harness;
+    harness.load(result.javascript);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "from the library");
+}

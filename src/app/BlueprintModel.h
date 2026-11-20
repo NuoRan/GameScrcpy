@@ -147,6 +147,9 @@ public:
     Q_INVOKABLE QString replaceControl(const QString& node, const QString& from, const QString& to);
     Q_INVOKABLE QVariantList controls() const;
     Q_INVOKABLE QString collapse(const QStringList& keys);
+    Q_INVOKABLE QString collapseNodes(const QStringList& keys);
+    Q_INVOKABLE QString expandNode(const QString& node);
+    Q_INVOKABLE QString collapseToMacro(const QStringList& keys);
     Q_INVOKABLE QString move(const QStringList& keys, double dx, double dy);
     Q_INVOKABLE QString addComment(const QStringList& keys);
     Q_INVOKABLE QString editComment(const QString& key, const QVariantMap& changes);

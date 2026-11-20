@@ -514,6 +514,20 @@ void fillLatent(Context& context, const std::vector<LoadedBlueprint>& blueprints
     }
 }
 
+void readMacros(Context& context, const std::vector<LoadedBlueprint>& blueprints)
+{
+    for (const LoadedBlueprint& blueprint : blueprints) {
+        if (blueprint.file != kBlueprintLibrary) {
+            continue;
+        }
+        for (const Graph& graph : blueprint.asset.graphs) {
+            if (graph.kind == GraphKind::Macro) {
+                context.macros.push_back(Macro{.file = blueprint.file, .graph = graph});
+            }
+        }
+    }
+}
+
 void listFiles(Context& context, const std::filesystem::path& folder)
 {
     constexpr std::string_view kNames[] = {"logic", "library", "task", "component"};
@@ -625,6 +639,7 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
                                  std::make_move_iterator(items.end()));
     }
     fillLatent(*context, blueprints);
+    readMacros(*context, blueprints);
     listFiles(*context, folder);
     return context;
 }

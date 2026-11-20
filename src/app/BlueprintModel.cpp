@@ -657,6 +657,9 @@ QString BlueprintModel::apply(const bp::Outcome& outcome)
     if (current == next) {
         m_parsedText = next;
         rebuild(outcome.asset);
+        if (!outcome.page.empty() && qs(outcome.page) != m_page) {
+            setPage(qs(outcome.page));
+        }
         return {};
     }
     m_applying = true;
@@ -672,6 +675,9 @@ QString BlueprintModel::apply(const bp::Outcome& outcome)
         m_problem.clear();
         m_problemLine = 0;
         rebuild(outcome.asset);
+        if (!outcome.page.empty() && qs(outcome.page) != m_page) {
+            setPage(qs(outcome.page));
+        }
     } else {
         m_parsedText.clear();
         parse();
@@ -1044,6 +1050,24 @@ QString BlueprintModel::collapse(const QStringList& keys)
 {
     gs::bp::Blueprint* edited = blueprint();
     return edited != nullptr ? apply(edited->collapse(utf8(m_page), keysOf(keys))) : QString();
+}
+
+QString BlueprintModel::collapseNodes(const QStringList& keys)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    return edited != nullptr ? apply(edited->collapseNodes(utf8(m_page), keysOf(keys))) : QString();
+}
+
+QString BlueprintModel::expandNode(const QString& node)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    return edited != nullptr ? apply(edited->expandNode(utf8(node))) : QString();
+}
+
+QString BlueprintModel::collapseToMacro(const QStringList& keys)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    return edited != nullptr ? apply(edited->collapseToMacro(utf8(m_page), keysOf(keys))) : QString();
 }
 
 QString BlueprintModel::move(const QStringList& keys, double dx, double dy)

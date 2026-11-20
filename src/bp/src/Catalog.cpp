@@ -21,7 +21,8 @@ namespace {
 constexpr std::string_view kGroups[] = {"events", "components", "touch",    "vision",     "flow",
                                         "wait",   "vars",       "types",    "device",     "ui",
                                         "mapping", "math",      "text",     "list",       "dict",
-                                        "set",    "log",        "functions", "extensions", "other"};
+                                        "set",    "log",        "functions", "macros",    "extensions",
+                                        "other"};
 
 std::size_t groupIndex(std::string_view group)
 {
@@ -227,6 +228,7 @@ public:
         controlMembers();
         variables();
         functions();
+        macros();
         types();
         dispatchers();
         externals();
@@ -288,6 +290,7 @@ private:
     void controlMembers();
     void variables();
     void functions();
+    void macros();
     void types();
     void dispatchers();
     void externals();
@@ -513,6 +516,23 @@ void Builder::functions()
             add("call.event:" + node.id, "events", made("call.event", {{"event", node.id}}),
                 fill(text(c, "node:callEvent", "Call Event %1"), name), "call event " + name);
         }
+    }
+}
+
+void Builder::macros()
+{
+    for (const Graph& graph : a.graphs) {
+        if (graph.kind != GraphKind::Macro || graph.name.empty()) {
+            continue;
+        }
+        add("call.macro:" + graph.id, "macros", made("call.macro", {{"macro", graph.id}}), graph.name,
+            "call macro " + graph.name);
+    }
+    for (const Macro& macro : c.macros) {
+        const std::string name = macro.graph.name.empty() ? macro.graph.id : macro.graph.name;
+        add("call.macro:" + macro.file + ":" + macro.graph.id, "macros",
+            made("call.macro", {{"macro", macro.graph.id}, {"file", macro.file}}), name,
+            "call macro " + name + " " + macro.file);
     }
 }
 

@@ -1040,3 +1040,138 @@ TEST_CASE("R10: collapsing two blocks into a function keeps both kinds of values
     CHECK_FALSE(event.ok());
     CHECK(current.blueprint.collapse("g1", {}).asset == nullptr);
 }
+
+TEST_CASE("R10: collapsing blocks into a collapsed graph keeps the tunnels and expanding brings the blocks back")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.delay", "x": 300, "y": 60, "data": {}, "values": { "duration": 500 }, "comment": "" },
+        { "id": "n3", "type": "math.expression", "x": 100, "y": 260, "data": { "expression": "1+1" }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 620, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n4", "exec" ] },
+        { "from": [ "n3", "result" ], "to": [ "n2", "duration" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome collapsed = current.blueprint.collapseNodes("g1", {"n2", "n3"});
+    REQUIRE_MESSAGE(collapsed.ok(), collapsed.reason);
+    const Asset& after = *collapsed.asset;
+    const Node* node = findNode(after, collapsed.key);
+    REQUIRE(node != nullptr);
+    CHECK(node->type == "graph.collapsed");
+    CHECK(node->x == 100);
+    CHECK(node->y == 60);
+    const std::string nestedId = node->data["graph"].get<std::string>();
+    const Graph* nested = findGraph(after, nestedId);
+    REQUIRE(nested != nullptr);
+    CHECK(nested->kind == GraphKind::Collapsed);
+    CHECK(nested->owner == collapsed.key);
+    const std::string entry = nodeOfType(after, nestedId, "tunnel.entry");
+    const std::string exitNode = nodeOfType(after, nestedId, "tunnel.exit");
+    REQUIRE(!entry.empty());
+    REQUIRE(!exitNode.empty());
+    REQUIRE(nested->inputs.size() == 1);
+    REQUIRE(nested->outputs.size() == 1);
+    CHECK(nested->inputs.front().type == "exec");
+    CHECK(nested->outputs.front().type == "exec");
+    CHECK(findNode(*nested, "n2") != nullptr);
+    CHECK(findNode(*nested, "n3") != nullptr);
+    CHECK(findNode(*findGraph(after, "g1"), "n2") == nullptr);
+    CHECK(hasWire(after, "g1", "n1", "then", collapsed.key, nested->inputs.front().id));
+    CHECK(hasWire(after, "g1", collapsed.key, nested->outputs.front().id, "n4", "exec"));
+    CHECK(hasWire(after, nestedId, entry, nested->inputs.front().id, "n2", "exec"));
+    CHECK(hasWire(after, nestedId, "n2", "then", exitNode, nested->outputs.front().id));
+    CHECK(hasWire(after, nestedId, "n3", "result", "n2", "duration"));
+
+    const Blueprint second(collapsed.asset, current.context);
+    const Outcome expanded = second.expandNode(collapsed.key);
+    REQUIRE_MESSAGE(expanded.ok(), expanded.reason);
+    CHECK(findGraph(*expanded.asset, nestedId) == nullptr);
+    CHECK_FALSE(hasNode(*expanded.asset, "g1", "graph.collapsed"));
+    CHECK(findNode(*expanded.asset, "n2") != nullptr);
+    CHECK(hasWire(*expanded.asset, "g1", "n1", "then", "n2", "exec"));
+    CHECK(hasWire(*expanded.asset, "g1", "n2", "then", "n4", "exec"));
+    CHECK(hasWire(*expanded.asset, "g1", "n3", "result", "n2", "duration"));
+    const Outcome again = second.expandNode(collapsed.key);
+    CHECK_FALSE(again.ok());
+}
+
+TEST_CASE("R10: collapsing blocks into a macro needs an execution input and an execution output")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.delay", "x": 300, "y": 60, "data": {}, "values": { "duration": 500 }, "comment": "" },
+        { "id": "n3", "type": "math.expression", "x": 100, "y": 260, "data": { "expression": "1+1" }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 620, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n4", "exec" ] },
+        { "from": [ "n3", "result" ], "to": [ "n2", "duration" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome made = current.blueprint.collapseToMacro("g1", {"n2", "n3"});
+    REQUIRE_MESSAGE(made.ok(), made.reason);
+    const Node* call = findNode(*made.asset, made.key);
+    REQUIRE(call != nullptr);
+    CHECK(call->type == "call.macro");
+    CHECK(call->x == 100);
+    CHECK(call->y == 60);
+    const std::string macroId = call->data["macro"].get<std::string>();
+    const Graph* macro = findGraph(*made.asset, macroId);
+    REQUIRE(macro != nullptr);
+    CHECK(macro->kind == GraphKind::Macro);
+    REQUIRE(macro->inputs.size() == 1);
+    REQUIRE(macro->outputs.size() == 1);
+    CHECK(macro->inputs.front().type == "exec");
+    CHECK(macro->outputs.front().type == "exec");
+    const std::string entry = nodeOfType(*made.asset, macroId, "macro.entry");
+    const std::string exitNode = nodeOfType(*made.asset, macroId, "macro.exit");
+    REQUIRE(!entry.empty());
+    REQUIRE(!exitNode.empty());
+    CHECK(hasWire(*made.asset, macroId, entry, macro->inputs.front().id, "n2", "exec"));
+    CHECK(hasWire(*made.asset, macroId, "n2", "then", exitNode, macro->outputs.front().id));
+    CHECK(hasWire(*made.asset, "g1", "n1", "then", made.key, macro->inputs.front().id));
+    CHECK(hasWire(*made.asset, "g1", made.key, macro->outputs.front().id, "n4", "exec"));
+
+    const Outcome noOutput = current.blueprint.collapseToMacro("g1", {"n3"});
+    CHECK_FALSE(noOutput.ok());
+    CHECK_FALSE(noOutput.reason.empty());
+    CHECK_FALSE(current.blueprint.collapseNodes("g1", {"n1"}).ok());
+}
+
+TEST_CASE("R10: removing a collapsed node removes its graph and a collapsed node cannot be pasted")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doOnce", "x": 300, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [ { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] } ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome collapsed = current.blueprint.collapseNodes("g1", {"n2"});
+    REQUIRE_MESSAGE(collapsed.ok(), collapsed.reason);
+    const Blueprint second(collapsed.asset, current.context);
+    const Node* node = findNode(*collapsed.asset, collapsed.key);
+    REQUIRE(node != nullptr);
+    const std::string nestedId = node->data["graph"].get<std::string>();
+    const Outcome pasted = second.paste("g1", second.copy({collapsed.key}), 10, 10);
+    CHECK_FALSE(pasted.ok());
+    const Outcome removed = second.remove("g1", {collapsed.key});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK(findGraph(*removed.asset, nestedId) == nullptr);
+    CHECK(findNode(*removed.asset, "n2") == nullptr);
+}

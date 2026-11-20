@@ -1,5 +1,7 @@
 #include "CompileShared.h"
 
+#include "MacroShared.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -968,14 +970,24 @@ void declarations(Build& b, std::string& out)
 
 CompileResult compile(const Asset& asset, const Context& context, const CompileOptions& options)
 {
-    detail::Build build(asset, context, options.module.empty() ? context.fileName : options.module);
+    std::vector<Diagnostic> expansion;
+    const Asset expanded = detail::expandNested(asset, context, expansion);
+    detail::Build build(expanded, context, options.module.empty() ? context.fileName : options.module);
     build.debug = options.debug;
     build.instance = asset.kind == AssetKind::Component;
     build.runaway = detail::say(build, "bp.runaway", "Probably an endless loop: stopped at “{0}”");
     build.diagnostics = validate(asset, context);
+    const std::size_t validated = build.diagnostics.size();
     CompileResult result;
     emitModule(build);
     declarations(build, result.declarations);
+    for (std::size_t at = validated; at < build.diagnostics.size(); ++at) {
+        std::string& node = build.diagnostics[at].node;
+        const std::size_t dot = node.find('.');
+        if (dot != std::string::npos) {
+            node.resize(dot);
+        }
+    }
     result.ok = !hasErrors(build.diagnostics);
     if (result.ok) {
         result.javascript = std::move(build.text);

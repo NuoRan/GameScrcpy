@@ -254,6 +254,10 @@ void BlueprintModel::pausedAt(const QString& position, const QVariantMap& values
     }
     if (const gs::bp::Blueprint* current = blueprint(); current != nullptr) {
         noteTitles(*current, documentPath());
+        const QString page = textOf(current->pageOf(node.toStdString()));
+        if (!page.isEmpty() && page != m_page) {
+            setPage(page);
+        }
     }
     emit pausedChanged();
 }
@@ -370,6 +374,12 @@ QString BlueprintModel::breakpointRefusal(const QString& node) const
     const gs::bp::Node* at = graph != nullptr ? gs::bp::findNode(*graph, id) : nullptr;
     if (at == nullptr) {
         return {};
+    }
+    if (at->type == "call.macro" || at->type == "graph.collapsed") {
+        const QString nested = textOf(m_labels.text("reason:nestedBreakpoint"));
+        return nested.isEmpty()
+                   ? translated(QStringLiteral("Put the breakpoint inside the macro or the collapsed graph"))
+                   : nested;
     }
     if (!gs::bp::specOf(current->asset(), *graph, *at, current->context()).pure) {
         return {};

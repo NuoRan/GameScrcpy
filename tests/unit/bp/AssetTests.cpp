@@ -250,3 +250,47 @@ TEST_CASE("R10: a name is a JavaScript identifier that is not reserved")
     CHECK_FALSE(gs::bp::validName("arguments"));
     CHECK_FALSE(gs::bp::validName("a.b"));
 }
+
+TEST_CASE("R10: the macro and collapsed graph kinds round trip with their pins and owner")
+{
+    CHECK(gs::bp::graphKindName(gs::bp::GraphKind::Macro) == "macro");
+    CHECK(gs::bp::graphKindName(gs::bp::GraphKind::Collapsed) == "collapsed");
+    CHECK(gs::bp::graphKindNamed("macro") == gs::bp::GraphKind::Macro);
+    CHECK(gs::bp::graphKindNamed("collapsed") == gs::bp::GraphKind::Collapsed);
+
+    const gs::bp::ReadResult made = read(R"({
+        "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+        "graphs": [
+            { "id": "g1", "kind": "event", "nodes": [
+                { "id": "n1", "type": "graph.collapsed", "data": { "graph": "y1" } } ] },
+            { "id": "x1", "kind": "macro", "name": "Shoot",
+              "inputs": [ { "id": "p1", "name": "Exec", "type": "exec" },
+                          { "id": "p2", "name": "times", "type": "int", "default": 2 } ],
+              "outputs": [ { "id": "p3", "name": "Completed", "type": "exec" } ],
+              "nodes": [ { "id": "n2", "type": "macro.entry" }, { "id": "n3", "type": "macro.exit" } ] },
+            { "id": "y1", "kind": "collapsed", "name": "Steps", "owner": "n1",
+              "outputs": [ { "id": "p4", "name": "done", "type": "bool" } ],
+              "nodes": [ { "id": "n4", "type": "tunnel.entry" }, { "id": "n5", "type": "tunnel.exit" } ] }
+        ]
+    })");
+    REQUIRE(made.asset.has_value());
+    const gs::bp::Graph* macro = gs::bp::findGraph(*made.asset, "x1");
+    REQUIRE(macro != nullptr);
+    CHECK(macro->kind == gs::bp::GraphKind::Macro);
+    REQUIRE(macro->inputs.size() == 2);
+    CHECK(macro->inputs.front().type == "exec");
+    const gs::bp::Graph* nested = gs::bp::findGraph(*made.asset, "y1");
+    REQUIRE(nested != nullptr);
+    CHECK(nested->kind == gs::bp::GraphKind::Collapsed);
+    CHECK(nested->owner == "n1");
+    REQUIRE(nested->outputs.size() == 1);
+
+    const std::string text = gs::bp::writeAsset(*made.asset);
+    CHECK(text.find("\"kind\": \"macro\"") != std::string::npos);
+    CHECK(text.find("\"kind\": \"collapsed\"") != std::string::npos);
+    CHECK(text.find("\"owner\": \"n1\"") != std::string::npos);
+    const gs::bp::ReadResult again = read(text);
+    REQUIRE(again.asset.has_value());
+    CHECK(gs::bp::writeAsset(*again.asset) == text);
+    CHECK(gs::bp::findGraph(*again.asset, "x1")->inputs.front().type == "exec");
+}

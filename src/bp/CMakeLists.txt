@@ -17,6 +17,8 @@ add_library(gs_bp STATIC
     src/CompileShared.h
     src/Context.cpp
     src/Edit.cpp
+    src/Macro.cpp
+    src/MacroShared.h
     src/Members.cpp
     src/Nodes.cpp
     src/References.cpp

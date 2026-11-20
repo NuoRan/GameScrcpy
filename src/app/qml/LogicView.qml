@@ -366,6 +366,8 @@ Item {
             blueprintModel.jumpBookmarkId(key.substring(9))
         else if (key.startsWith("fn:"))
             blueprintModel.page = key
+        else if (key.startsWith("macro:"))
+            blueprintModel.page = key.substring(6)
         else if (key.startsWith("lib:"))
             view.openLibrary("fn:" + key.substring(4))
         else if (key.startsWith("file:")) {
@@ -957,6 +959,9 @@ Item {
                     blueprintCanvas.showToast(qsTr("There is no bookmark on %1").arg(number))
             }
             onCollapseRequested: keys => view.report(blueprintModel.collapse(keys))
+            onCollapseNodesRequested: keys => view.report(blueprintModel.collapseNodes(keys))
+            onCollapseToMacroRequested: keys => view.report(blueprintModel.collapseToMacro(keys))
+            onExpandRequested: node => view.report(blueprintModel.expandNode(node))
             onCommentRequested: keys => view.report(blueprintModel.addComment(keys))
             onCommentEdited: (key, changes) => view.report(blueprintModel.editComment(key, changes))
             onRerouteRequested: (wire, x, y) => view.report(blueprintModel.addReroute(wire, x, y))

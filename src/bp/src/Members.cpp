@@ -711,6 +711,32 @@ Json commentDetails(const Comment& comment, const Context& context)
                      say(context, "node:comment"), std::move(groups));
 }
 
+Json macroDetails(const Asset& asset, const Graph& graph, const Context& context)
+{
+    Json fields = Json::array();
+    fields.push_back(field("name", say(context, "detail:name"), "text", graph.name));
+    const auto paramsOf = [](const std::vector<Param>& params) {
+        Json list = Json::array();
+        for (const Param& param : params) {
+            Json entry = Json::object();
+            entry["id"] = param.id;
+            entry["name"] = param.name;
+            entry["type"] = param.type;
+            entry["default"] = param.defaultValue;
+            list.push_back(std::move(entry));
+        }
+        return list;
+    };
+    fields.push_back(paramListField("inputs", say(context, "detail:inputs"), paramsOf(graph.inputs), asset, context));
+    fields.push_back(paramListField("outputs", say(context, "detail:outputs"), paramsOf(graph.outputs), asset, context));
+    Json groups = Json::array();
+    Json group = Json::object();
+    group["title"] = "";
+    group["fields"] = std::move(fields);
+    groups.push_back(std::move(group));
+    return detailsOf("layout-grid", "custom", graph.name, say(context, "type:macro"), std::move(groups));
+}
+
 Json functionDetails(const Asset& asset, const Graph& graph, const Context& context)
 {
     Json fields = Json::array();
@@ -757,8 +783,25 @@ Json graphNameDetails(const Graph& graph, const Context& context)
     group["title"] = "";
     group["fields"] = std::move(fields);
     groups.push_back(std::move(group));
-    const std::string subtitle = graph.kind == GraphKind::Machine ? say(context, "type:machine")
-                                                                  : say(context, "type:state");
+    std::string subtitle;
+    switch (graph.kind) {
+    case GraphKind::Machine:
+        subtitle = say(context, "type:machine");
+        break;
+    case GraphKind::State:
+        subtitle = say(context, "type:state");
+        break;
+    case GraphKind::Macro:
+        subtitle = say(context, "type:macro");
+        break;
+    case GraphKind::Collapsed:
+        subtitle = say(context, "type:collapsed");
+        break;
+    case GraphKind::Event:
+    case GraphKind::Function:
+        subtitle = "";
+        break;
+    }
     return detailsOf("workflow", "custom", graph.name, subtitle, std::move(groups));
 }
 
@@ -850,6 +893,35 @@ void pruneFunctionCalls(Asset& asset, const std::string& functionId, const Conte
     }
 }
 
+void pruneMacroCalls(Asset& asset, const std::string& macroId, std::string_view file, const Context& context)
+{
+    std::vector<std::pair<std::string, std::string>> targets;
+    if (Graph* macro = findGraph(asset, macroId); macro != nullptr) {
+        for (const Node& node : macro->nodes) {
+            if (node.type == "macro.entry" || node.type == "macro.exit") {
+                targets.emplace_back(macroId, node.id);
+            }
+        }
+    }
+    for (const Graph& graph : asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type != "call.macro" || textMember(node.data, "macro") != macroId) {
+                continue;
+            }
+            const std::string used = textMember(node.data, "file");
+            if (!used.empty() && used != file) {
+                continue;
+            }
+            targets.emplace_back(graph.id, node.id);
+        }
+    }
+    for (const auto& [graphId, nodeId] : targets) {
+        if (Graph* graph = findGraph(asset, graphId)) {
+            prunePins(asset, *graph, nodeId, context);
+        }
+    }
+}
+
 bool nameUsedByType(const Asset& asset, std::string_view name)
 {
     for (const StructDef& def : asset.structs) {
@@ -903,7 +975,7 @@ std::string nextId(const Asset& asset, char prefix, std::set<std::string, std::l
 }
 
 bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std::vector<Param>& existing,
-                     const Context& context, std::vector<Param>& result, std::string& reason)
+                     const Context& context, std::vector<Param>& result, std::string& reason, bool allowExec = false)
 {
     if (!value.is_array()) {
         reason = reasonNotFound(context);
@@ -937,8 +1009,10 @@ bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std:
             reason = fill(say(context, "reason:typeTaken"), {param.name});
             return false;
         }
-        if (!parseType(param.type).has_value()) {
-            param.type = "any";
+        if (!allowExec || param.type != "exec") {
+            if (!parseType(param.type).has_value()) {
+                param.type = "any";
+            }
         }
         if (param.id.empty() || ids.contains(param.id)) {
             for (const Param& old : existing) {
@@ -1607,7 +1681,11 @@ Json Blueprint::details(std::string_view page, std::string_view key) const
     if (graph->kind == GraphKind::Function) {
         return functionDetails(*m_asset, *graph, context);
     }
-    if (graph->kind == GraphKind::Machine || graph->kind == GraphKind::State) {
+    if (graph->kind == GraphKind::Macro) {
+        return macroDetails(*m_asset, *graph, context);
+    }
+    if (graph->kind == GraphKind::Machine || graph->kind == GraphKind::State
+        || graph->kind == GraphKind::Collapsed) {
         return graphNameDetails(*graph, context);
     }
     return emptyDetails();
@@ -1657,7 +1735,9 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
             }
             return changed(std::move(next));
         }
-        if (graph->kind != GraphKind::Function || key != graph->id) {
+        if (key != graph->id
+            || (graph->kind != GraphKind::Function && graph->kind != GraphKind::Macro
+                && graph->kind != GraphKind::Collapsed)) {
             return refuse(reasonNotFound(context));
         }
     }
@@ -1671,6 +1751,24 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
             return refuse(fill(say(context, "reason:typeTaken"), {given}));
         }
         graph->name = given;
+        return changed(std::move(next));
+    }
+    if (graph->kind == GraphKind::Macro || graph->kind == GraphKind::Collapsed) {
+        if (graph->kind != GraphKind::Macro || (field != "inputs" && field != "outputs")) {
+            return refuse(reasonNoField(context, field));
+        }
+        const std::vector<Param>& existing = field == "inputs" ? graph->inputs : graph->outputs;
+        std::vector<Param> params;
+        std::string reason;
+        if (!normalizeParams(next, value, existing, context, params, reason, true)) {
+            return refuse(std::move(reason));
+        }
+        if (field == "inputs") {
+            graph->inputs = std::move(params);
+        } else {
+            graph->outputs = std::move(params);
+        }
+        pruneMacroCalls(next, graph->id, context.fileName, context);
         return changed(std::move(next));
     }
     if (graph->kind != GraphKind::Function) {
@@ -2286,6 +2384,10 @@ std::string graphKindText(GraphKind kind)
         return "machine";
     case GraphKind::State:
         return "state";
+    case GraphKind::Macro:
+        return "macro";
+    case GraphKind::Collapsed:
+        return "collapsed";
     }
     return "graph";
 }
@@ -2400,6 +2502,8 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
             base = defaultName(context, kind, "NewGraph");
         } else if (kind == "machine") {
             base = defaultName(context, kind, "NewMachine");
+        } else if (kind == "macro") {
+            base = defaultName(context, kind, "NewMacro");
         } else {
             return refuse(reasonNotFound(context));
         }
@@ -2415,7 +2519,7 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
     if (events && eventNameUsed(next, base, {})) {
         return refuse(fill(say(context, "reason:typeTaken"), {base}));
     }
-    if ((kind == "graph" || kind == "machine" || kind == "state") && graphNameUsed(next, base, {})) {
+    if ((kind == "graph" || kind == "machine" || kind == "state" || kind == "macro") && graphNameUsed(next, base, {})) {
         return refuse(fill(say(context, "reason:typeTaken"), {base}));
     }
     if (kind == "struct") {
@@ -2449,6 +2553,42 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
         const std::string id = def.id;
         next.dispatchers.push_back(std::move(def));
         return changed(std::move(next), id);
+    }
+    if (kind == "macro") {
+        Graph macro;
+        macro.id = freshId(next, 'x');
+        macro.kind = GraphKind::Macro;
+        macro.name = base;
+        const std::string id = macro.id;
+        next.graphs.push_back(std::move(macro));
+        Graph& created = *findGraph(next, id);
+        Param input;
+        input.id = freshId(next, 'p');
+        input.name = defaultName(context, "exec", "Exec");
+        input.type = "exec";
+        created.inputs.push_back(std::move(input));
+        Param output;
+        output.id = freshId(next, 'p');
+        output.name = defaultName(context, "completed", "Completed");
+        output.type = "exec";
+        created.outputs.push_back(std::move(output));
+        Node entry;
+        entry.id = freshId(next, 'n');
+        entry.type = "macro.entry";
+        entry.x = 40;
+        entry.y = 60;
+        entry.data = nlohmann::json::object();
+        entry.values = nlohmann::json::object();
+        created.nodes.push_back(std::move(entry));
+        Node finished;
+        finished.id = freshId(next, 'n');
+        finished.type = "macro.exit";
+        finished.x = 420;
+        finished.y = 60;
+        finished.data = nlohmann::json::object();
+        finished.values = nlohmann::json::object();
+        created.nodes.push_back(std::move(finished));
+        return changed(std::move(next), id, id);
     }
     if (kind == "function") {
         Graph function;
@@ -3075,7 +3215,25 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
     if (Graph* graph = graphOf(next, name)) {
         const std::string id = graph->id;
         if (given == "delete") {
-            std::erase_if(next.graphs, [&id](const Graph& each) { return each.id == id; });
+            std::set<std::string, std::less<>> doomed{id};
+            bool grew = true;
+            while (grew) {
+                grew = false;
+                for (const Graph& each : next.graphs) {
+                    if (!doomed.contains(each.id)) {
+                        continue;
+                    }
+                    for (const Node& node : each.nodes) {
+                        if (node.type == "graph.collapsed") {
+                            const std::string nested = textMember(node.data, "graph");
+                            if (!nested.empty() && doomed.insert(nested).second) {
+                                grew = true;
+                            }
+                        }
+                    }
+                }
+            }
+            std::erase_if(next.graphs, [&doomed](const Graph& each) { return doomed.contains(each.id); });
             return changed(std::move(next));
         }
         if (given == "name") {
@@ -3088,21 +3246,23 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
             graph->name = text;
             return changed(std::move(next), id);
         }
-        if (graph->kind == GraphKind::Function) {
-            if (given == "public") {
+        const bool function = graph->kind == GraphKind::Function;
+        const bool macro = graph->kind == GraphKind::Macro;
+        if (function || macro) {
+            if (function && given == "public") {
                 graph->isPublic = value.is_boolean() && value.get<bool>();
                 return changed(std::move(next), id);
             }
-            if (given == "pure") {
+            if (function && given == "pure") {
                 graph->pure = value.is_boolean() && value.get<bool>();
                 pruneFunctionCalls(next, id, context);
                 return changed(std::move(next), id);
             }
-            if (given == "category") {
+            if (function && given == "category") {
                 graph->category = text;
                 return changed(std::move(next), id);
             }
-            if (given == "description") {
+            if (function && given == "description") {
                 graph->description = text;
                 return changed(std::move(next), id);
             }
@@ -3110,7 +3270,7 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 const std::vector<Param>& existing = given == "inputs" ? graph->inputs : graph->outputs;
                 std::vector<Param> params;
                 std::string reason;
-                if (!normalizeParams(next, value, existing, context, params, reason)) {
+                if (!normalizeParams(next, value, existing, context, params, reason, macro)) {
                     return refuse(std::move(reason));
                 }
                 if (given == "inputs") {
@@ -3118,7 +3278,11 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 } else {
                     graph->outputs = std::move(params);
                 }
-                pruneFunctionCalls(next, id, context);
+                if (macro) {
+                    pruneMacroCalls(next, id, context.fileName, context);
+                } else {
+                    pruneFunctionCalls(next, id, context);
+                }
                 return changed(std::move(next), id);
             }
             if (given == "addInput" || given == "addOutput") {
@@ -3138,7 +3302,11 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 param.type = "any";
                 param.defaultValue = defaultValue(next, param.type);
                 params.push_back(std::move(param));
-                pruneFunctionCalls(next, id, context);
+                if (macro) {
+                    pruneMacroCalls(next, id, context.fileName, context);
+                } else {
+                    pruneFunctionCalls(next, id, context);
+                }
                 return changed(std::move(next), id);
             }
             if (given.starts_with("removeInput.") || given.starts_with("removeOutput.")) {
@@ -3152,7 +3320,11 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                     return refuse(reasonNoField(context, key));
                 }
                 params.erase(target);
-                pruneFunctionCalls(next, id, context);
+                if (macro) {
+                    pruneMacroCalls(next, id, context.fileName, context);
+                } else {
+                    pruneFunctionCalls(next, id, context);
+                }
                 return changed(std::move(next), id);
             }
             if (given.starts_with("input.") || given.starts_with("output.")) {
@@ -3187,8 +3359,17 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                     return changed(std::move(next), id);
                 }
                 if (property == "type") {
-                    param->type = parseType(text).has_value() ? text : std::string("any");
-                    pruneFunctionCalls(next, id, context);
+                    if (macro && text == "exec") {
+                        param->type = "exec";
+                        param->defaultValue = nlohmann::json();
+                    } else {
+                        param->type = parseType(text).has_value() ? text : std::string("any");
+                    }
+                    if (macro) {
+                        pruneMacroCalls(next, id, context.fileName, context);
+                    } else {
+                        pruneFunctionCalls(next, id, context);
+                    }
                     return changed(std::move(next), id);
                 }
                 if (property == "default") {

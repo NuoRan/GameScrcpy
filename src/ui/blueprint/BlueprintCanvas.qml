@@ -54,6 +54,9 @@ FocusScope {
     signal pasteRequested(real x, real y)
     signal findRequested()
     signal collapseRequested(var keys)
+    signal collapseNodesRequested(var keys)
+    signal collapseToMacroRequested(var keys)
+    signal expandRequested(string node)
     signal commentRequested(var keys)
     signal commentEdited(string key, var changes)
     signal rerouteRequested(string wire, real x, real y)
@@ -2085,6 +2088,27 @@ FocusScope {
             text: qsTr("Collapse into a function")
             onTriggered: canvas.collapseRequested(internal.selectedNodes())
         }
+        MenuItem {
+            objectName: "bpMenuCollapseGraph"
+            visible: !canvas.readOnly && nodeMenu.several
+            height: visible ? implicitHeight : 0
+            text: qsTr("Collapse into a collapsed graph")
+            onTriggered: canvas.collapseNodesRequested(internal.selectedNodes())
+        }
+        MenuItem {
+            objectName: "bpMenuCollapseMacro"
+            visible: !canvas.readOnly && nodeMenu.several
+            height: visible ? implicitHeight : 0
+            text: qsTr("Collapse into a macro")
+            onTriggered: canvas.collapseToMacroRequested(internal.selectedNodes())
+        }
+        MenuItem {
+            objectName: "bpMenuExpand"
+            visible: !canvas.readOnly && nodeMenu.kind === "collapsed"
+            height: visible ? implicitHeight : 0
+            text: qsTr("Expand the collapsed graph")
+            onTriggered: canvas.expandRequested(nodeMenu.target)
+        }
         MenuSeparator {
             visible: !canvas.readOnly && nodeMenu.kind !== "reroute" && nodeMenu.kind !== "pure"
             height: visible ? implicitHeight : 0
@@ -2107,7 +2131,8 @@ FocusScope {
         MenuSeparator {}
         MenuItem {
             objectName: "bpMenuOpen"
-            visible: nodeMenu.kind === "machine" || nodeMenu.kind === "state" || (nodeMenu.info.tone ?? "") === "custom"
+            visible: nodeMenu.kind === "machine" || nodeMenu.kind === "state" || nodeMenu.kind === "collapsed"
+                     || nodeMenu.kind === "macro" || (nodeMenu.info.tone ?? "") === "custom"
             height: visible ? implicitHeight : 0
             text: qsTr("Open")
             onTriggered: canvas.opened(nodeMenu.target)

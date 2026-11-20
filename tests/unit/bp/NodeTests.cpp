@@ -703,3 +703,95 @@ TEST_CASE("R10: a library function's JSDoc sentence is its hover text and its ca
     CHECK(without->description.empty());
     CHECK(without->group == "functions");
 }
+
+TEST_CASE("R10: a macro call shows the macro's pins with execution among them")
+{
+    gs::bp::Asset asset = bp_test::parse(R"({
+        "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+        "graphs": [
+            { "id": "g1", "kind": "event", "nodes": [
+                { "id": "n2", "type": "call.macro", "data": { "macro": "x1" } } ] },
+            { "id": "x1", "kind": "macro", "name": "Shoot",
+              "inputs": [ { "id": "p1", "name": "Exec", "type": "exec" },
+                          { "id": "p2", "name": "times", "type": "int", "default": 2 } ],
+              "outputs": [ { "id": "p3", "name": "Completed", "type": "exec" },
+                           { "id": "p4", "name": "left", "type": "int" } ],
+              "nodes": [ { "id": "n5", "type": "macro.entry" }, { "id": "n6", "type": "macro.exit" } ] }
+        ]
+    })");
+    const gs::bp::Graph* sheet = gs::bp::findGraph(asset, "g1");
+    REQUIRE(sheet != nullptr);
+    const gs::bp::Node* call = gs::bp::findNode(*sheet, "n2");
+    REQUIRE(call != nullptr);
+    const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *sheet, *call, *bp_test::context());
+    CHECK(spec.title == "Shoot");
+    REQUIRE(spec.inputs.size() == 2);
+    CHECK(spec.inputs[0].id == "p1");
+    CHECK(spec.inputs[0].exec);
+    CHECK(spec.inputs[1].id == "p2");
+    CHECK(spec.inputs[1].type == "int");
+    CHECK(spec.inputs[1].optional);
+    REQUIRE(spec.outputs.size() == 2);
+    CHECK(spec.outputs[0].id == "p3");
+    CHECK(spec.outputs[0].exec);
+    CHECK(spec.outputs[1].id == "p4");
+    CHECK_FALSE(spec.outputs[1].exec);
+}
+
+TEST_CASE("R10: a macro entry and exit carry the macro's own pins as fixed nodes")
+{
+    gs::bp::Asset asset = bp_test::parse(R"({
+        "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+        "graphs": [
+            { "id": "x1", "kind": "macro", "name": "Shoot",
+              "inputs": [ { "id": "p1", "name": "Exec", "type": "exec" },
+                          { "id": "p2", "name": "times", "type": "int" } ],
+              "outputs": [ { "id": "p3", "name": "Completed", "type": "exec" } ],
+              "nodes": [ { "id": "n1", "type": "macro.entry" }, { "id": "n2", "type": "macro.exit" } ] }
+        ]
+    })");
+    const gs::bp::Graph* macro = gs::bp::findGraph(asset, "x1");
+    REQUIRE(macro != nullptr);
+    const gs::bp::Node* entryNode = gs::bp::findNode(*macro, "n1");
+    const gs::bp::Node* exitNode = gs::bp::findNode(*macro, "n2");
+    REQUIRE(entryNode != nullptr);
+    REQUIRE(exitNode != nullptr);
+    const gs::bp::NodeSpec entry = gs::bp::specOf(asset, *macro, *entryNode, *bp_test::context());
+    CHECK(entry.fixed);
+    CHECK_FALSE(entry.removable);
+    REQUIRE(entry.outputs.size() == 2);
+    CHECK(entry.outputs[0].exec);
+    CHECK(entry.outputs[1].type == "int");
+    const gs::bp::NodeSpec exit = gs::bp::specOf(asset, *macro, *exitNode, *bp_test::context());
+    CHECK(exit.fixed);
+    REQUIRE(exit.inputs.size() == 1);
+    CHECK(exit.inputs[0].exec);
+}
+
+TEST_CASE("R10: a collapsed graph node takes the tunnel's pins and its title")
+{
+    gs::bp::Asset asset = bp_test::parse(R"({
+        "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+        "graphs": [
+            { "id": "g1", "kind": "event", "nodes": [
+                { "id": "n1", "type": "graph.collapsed", "data": { "graph": "y1" } } ] },
+            { "id": "y1", "kind": "collapsed", "name": "Steps", "owner": "n1",
+              "inputs": [ { "id": "p1", "name": "Exec", "type": "exec" },
+                          { "id": "p2", "name": "speed", "type": "float" } ],
+              "outputs": [ { "id": "p3", "name": "done", "type": "bool" } ],
+              "nodes": [ { "id": "n2", "type": "tunnel.entry" }, { "id": "n3", "type": "tunnel.exit" } ] }
+        ]
+    })");
+    const gs::bp::Graph* sheet = gs::bp::findGraph(asset, "g1");
+    REQUIRE(sheet != nullptr);
+    const gs::bp::Node* node = gs::bp::findNode(*sheet, "n1");
+    REQUIRE(node != nullptr);
+    const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *sheet, *node, *bp_test::context());
+    CHECK(spec.title == "Steps");
+    REQUIRE(spec.inputs.size() == 2);
+    CHECK(spec.inputs[0].exec);
+    CHECK(spec.inputs[1].type == "float");
+    REQUIRE(spec.outputs.size() == 1);
+    CHECK(spec.outputs[0].type == "bool");
+    CHECK_FALSE(spec.outputs[0].exec);
+}

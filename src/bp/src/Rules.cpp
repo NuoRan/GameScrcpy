@@ -1,5 +1,6 @@
 #include "gs/bp/Rules.h"
 
+#include "MacroShared.h"
 #include "TimelineShared.h"
 
 #include "gs/bp/Api.h"
@@ -116,7 +117,8 @@ private:
 
 [[nodiscard]] bool isEntryType(std::string_view type)
 {
-    return type == "function.entry" || type == "state.entry";
+    return type == "function.entry" || type == "state.entry" || type == "macro.entry" || type == "tunnel.entry"
+        || type == "macro.exit" || type == "tunnel.exit";
 }
 
 [[nodiscard]] bool isImpure(const NodeSpec& spec, const Node& node)
@@ -231,6 +233,12 @@ void add(std::vector<Diagnostic>& list, Severity severity, std::string_view code
             break;
         case GraphKind::Machine:
             root = node.type == "machine.state" && flagField(node.data, "start");
+            break;
+        case GraphKind::Macro:
+            root = node.type == "macro.entry";
+            break;
+        case GraphKind::Collapsed:
+            root = node.type == "tunnel.entry";
             break;
         }
         if (root) {
@@ -759,6 +767,26 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         }
         return;
     }
+    if (type == "call.macro") {
+        const std::string id = textField(data, "macro");
+        const std::string file = textField(data, "file");
+        const Graph* target = id.empty() ? nullptr : detail::nestedGraphOf(asset, context, node);
+        if (target == nullptr || target->kind != GraphKind::Macro) {
+            missing("bp.missingMacro",
+                    id.empty() ? say.text("diag:noChoice")
+                               : say.fill("diag:missingMacro", file.empty() ? id : file + " · " + id));
+        }
+        return;
+    }
+    if (type == "graph.collapsed") {
+        const std::string id = textField(data, "graph");
+        const Graph* target = id.empty() ? nullptr : findGraph(asset, id);
+        if (target == nullptr || target->kind != GraphKind::Collapsed) {
+            missing("bp.missingCollapsed",
+                    id.empty() ? say.text("diag:noChoice") : say.fill("diag:missingCollapsed", id));
+        }
+        return;
+    }
     if (type == "call.event") {
         const std::string id = textField(data, "event");
         const Node* target = id.empty() ? nullptr : findNode(asset, id);
@@ -976,8 +1004,12 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
     if (graph.kind != GraphKind::Machine) {
         computeMaybe(graph, facts);
     }
-    if (graph.kind == GraphKind::Function || graph.kind == GraphKind::State) {
-        const std::string_view entryType = graph.kind == GraphKind::Function ? "function.entry" : "state.entry";
+    if (graph.kind == GraphKind::Function || graph.kind == GraphKind::State || graph.kind == GraphKind::Macro
+        || graph.kind == GraphKind::Collapsed) {
+        const std::string_view entryType = graph.kind == GraphKind::Function   ? "function.entry"
+                                         : graph.kind == GraphKind::State      ? "state.entry"
+                                         : graph.kind == GraphKind::Macro      ? "macro.entry"
+                                                                               : "tunnel.entry";
         std::size_t count = 0;
         for (const Node& node : graph.nodes) {
             if (std::string_view(node.type) == entryType) {
@@ -989,8 +1021,28 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                 say.fill("diag:entryCount", std::to_string(count)));
         }
     }
+    if (graph.kind == GraphKind::Macro) {
+        const auto execPins = [](const std::vector<Param>& params) {
+            return static_cast<std::size_t>(std::count_if(params.begin(), params.end(),
+                                                          [](const Param& param) { return param.type == "exec"; }));
+        };
+        if (execPins(graph.inputs) == 0 || execPins(graph.outputs) == 0) {
+            add(out, Severity::Error, "bp.macroShape", graph.id, {}, {}, say.text("diag:macroShape"));
+        }
+    }
+    if (graph.kind == GraphKind::Macro || graph.kind == GraphKind::Collapsed) {
+        for (const Node& node : graph.nodes) {
+            const auto spec = facts.specs.find(node.id);
+            if (spec != facts.specs.end() && spec->second.event) {
+                add(out, Severity::Error, "bp.eventInNested", graph.id, node.id, {},
+                    say.text("diag:eventInNested"));
+            }
+        }
+    }
     if (graph.kind == GraphKind::Function) {
         declareName(out, say, moduleNames, graph.name, graph.id, {});
+    }
+    if (graph.kind == GraphKind::Function || graph.kind == GraphKind::Macro) {
         std::set<std::string, std::less<>> names;
         for (const Param& input : graph.inputs) {
             declareName(out, say, names, input.name, graph.id, {});
@@ -1114,7 +1166,7 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             }
         }
         if (graph.kind != GraphKind::Machine && !pureFunction && isImpure(nodeSpec, node)
-            && node.type != "default.action" && !facts.reachable.contains(node.id)) {
+            && node.type != "default.action" && !nodeSpec.fixed && !facts.reachable.contains(node.id)) {
             add(out, Severity::Warning, "bp.unreachable", graph.id, node.id, {}, say.text("diag:unreachable"));
         }
         if (nodeSpec.event && outputPin(nodeSpec, "then") != nullptr) {
@@ -1163,6 +1215,7 @@ std::vector<Diagnostic> validate(const Asset& asset, const Context& context)
     for (const Graph& graph : asset.graphs) {
         checkGraph(asset, graph, context, say, moduleNames, out);
     }
+    detail::expandNested(asset, context, out);
     return out;
 }
 

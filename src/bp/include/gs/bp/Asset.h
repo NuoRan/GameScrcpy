@@ -16,7 +16,7 @@ inline constexpr std::string_view kExtension = ".gsbp";
 
 enum class AssetKind : std::uint8_t { Profile, Control, Library, Task, Component };
 
-enum class GraphKind : std::uint8_t { Event, Function, Machine, State };
+enum class GraphKind : std::uint8_t { Event, Function, Machine, State, Macro, Collapsed };
 
 struct Param {
     std::string id;

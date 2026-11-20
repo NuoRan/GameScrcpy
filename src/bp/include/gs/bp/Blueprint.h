@@ -128,6 +128,9 @@ public:
     [[nodiscard]] Outcome removeControlUses(std::string_view control) const;
 
     [[nodiscard]] nlohmann::ordered_json references(std::string_view what) const;
+    [[nodiscard]] Outcome collapseNodes(std::string_view page, const std::vector<std::string>& keys) const;
+    [[nodiscard]] Outcome expandNode(std::string_view node) const;
+    [[nodiscard]] Outcome collapseToMacro(std::string_view page, const std::vector<std::string>& keys) const;
 
 private:
     std::shared_ptr<const Asset> m_asset;

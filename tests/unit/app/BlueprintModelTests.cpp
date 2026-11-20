@@ -688,4 +688,56 @@ TEST_CASE("R10 BP-APP-110 a timeline node gives its settings to the editor and t
     CHECK(model.timeline(QStringLiteral("missing")).isEmpty());
 }
 
+TEST_CASE("R10 BP-APP-130 the model collapses blocks into a graph, expands it again and makes a macro")
+{
+    const Application application;
+    const QString chain = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":500},"comment":""},{"id":"n3","type":"flow.doOnce","x":560,"y":60,"data":{"startClosed":false},"values":{},"comment":""}],"wires":[{"from":["n1","then"],"to":["n2","exec"]},{"from":["n2","then"],"to":["n3","exec"]}],"comments":[]}]})json");
+    FakeText text(chain);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    const QString eventPage = pageWith(model, 3);
+    REQUIRE_FALSE(eventPage.isEmpty());
+    model.setPage(eventPage);
+    CHECK(model.collapseNodes(QStringList{QStringLiteral("n2")}).isEmpty());
+    REQUIRE(nodeCount(model) == 3);
+    QString collapsedKey;
+    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
+        const QVariantMap node = value.toMap();
+        if (node.value(QStringLiteral("kind")).toString() == QStringLiteral("collapsed")) {
+            collapsedKey = node.value(QStringLiteral("key")).toString();
+        }
+    }
+    REQUIRE_FALSE(collapsedKey.isEmpty());
+    CHECK(pageKeys(model).size() == 1);
+    CHECK(model.page() == eventPage);
+    CHECK(model.expandNode(collapsedKey).isEmpty());
+    REQUIRE(nodeCount(model) == 3);
+    CHECK(model.nodeAt(collapsedKey).isEmpty());
+
+    CHECK(model.collapseToMacro(QStringList{QStringLiteral("n2")}).isEmpty());
+    REQUIRE(nodeCount(model) == 3);
+    QString callKey;
+    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
+        const QVariantMap node = value.toMap();
+        if (node.value(QStringLiteral("kind")).toString() == QStringLiteral("macro")) {
+            callKey = node.value(QStringLiteral("key")).toString();
+        }
+    }
+    REQUIRE_FALSE(callKey.isEmpty());
+    bool macroSection = false;
+    for (const QVariant& value : model.sidebar()) {
+        const QVariantMap section = value.toMap();
+        if (section.value(QStringLiteral("key")).toString() == QStringLiteral("macros")
+            && section.value(QStringLiteral("count")).toString() == QStringLiteral("1")) {
+            macroSection = true;
+        }
+    }
+    CHECK(macroSection);
+    CHECK(model.open(callKey) == model.page());
+    CHECK(pageKeys(model).size() == 2);
+    CHECK(nodeCount(model) == 2);
+}
+
 #include "BlueprintModelTests.moc"
