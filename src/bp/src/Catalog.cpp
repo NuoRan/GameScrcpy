@@ -420,7 +420,7 @@ void Builder::api()
         return std::find(std::begin(kFlow), std::end(kFlow), name) != std::end(kFlow);
     };
     for (const ApiMember& member : c.api->globals) {
-        if (skipped(member.name) || isEventMember(*c.api, member)) {
+        if (skipped(member.name) || isEventMember(*c.api, member) || detail::familyHidesApi(member.label)) {
             continue;
         }
         Node node = made("call.api", {{"member", member.label}});
@@ -432,7 +432,7 @@ void Builder::api()
             continue;
         }
         for (const ApiMember& member : space.functions) {
-            if (isEventMember(*c.api, member)) {
+            if (isEventMember(*c.api, member) || detail::familyHidesApi(member.label)) {
                 continue;
             }
             Node node = made("call.api", {{"member", member.label}});

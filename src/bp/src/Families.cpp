@@ -80,4 +80,14 @@ bool familyExec(Build& b, const Graph& graph, const Node& node, std::string_view
     return false;
 }
 
+bool familyHidesApi(std::string_view member)
+{
+    for (const Family* family : families()) {
+        if (family->hidesApi != nullptr && family->hidesApi(member)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }
