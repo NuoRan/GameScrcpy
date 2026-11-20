@@ -98,8 +98,8 @@ Item {
                         info: footer.others.every(other => other.hidden === true)
                               ? qsTr("You hid these because they are not capture cards. Choose Treat as capture card "
                                      + "to bring one back.")
-                              : qsTr("Their names do not look like a capture card, so virtual cameras and webcams "
-                                     + "start out here. Choose Treat as capture card to bring one back.")
+                              : qsTr("Their names do not look like a capture card, so some webcams start out here. "
+                                     + "Choose Treat as capture card to bring one back.")
                     }
 
                     Text {

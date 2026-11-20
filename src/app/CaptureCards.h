@@ -13,6 +13,7 @@
 #include <QString>
 #include <QStringList>
 #include <QStringView>
+#include <QVariantList>
 
 #include <condition_variable>
 #include <functional>
@@ -51,6 +52,7 @@ struct CapturePlan {
 };
 
 using CaptureKindOf = std::function<settings::CaptureKind(const QString& serial)>;
+using CaptureHiddenOf = std::function<bool(const QString& serial)>;
 
 [[nodiscard]] QString captureSerialOf(std::wstring_view link);
 [[nodiscard]] bool isCaptureSerial(QStringView serial) noexcept;
@@ -59,8 +61,10 @@ using CaptureKindOf = std::function<settings::CaptureKind(const QString& serial)
 [[nodiscard]] bool looksLikeCaptureCard(QStringView name);
 [[nodiscard]] bool listedAsCaptureCard(settings::CaptureKind kind, QStringView name);
 [[nodiscard]] std::vector<CaptureCard> captureCardsOf(const std::vector<capture::CaptureDeviceInfo>& devices);
+[[nodiscard]] QVariantList hiddenCaptureCardsOf(const settings::Devices& devices);
 [[nodiscard]] CapturePlan planCaptureCards(const std::vector<capture::CaptureDeviceInfo>& devices,
-                                           const std::vector<QString>& shown, const CaptureKindOf& kindOf);
+                                           const std::vector<QString>& shown, const CaptureKindOf& kindOf,
+                                           const CaptureHiddenOf& hiddenOf = {});
 [[nodiscard]] QSize captureResolution(const QStringList& formats, std::string_view chosen);
 [[nodiscard]] QString captureSummary(QSize resolution, const QString& touch, const QString& profile);
 

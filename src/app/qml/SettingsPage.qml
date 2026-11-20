@@ -886,6 +886,40 @@ Item {
                 }
 
                 SettingCard {
+                    objectName: "hiddenDevicesCard"
+                    title: qsTr("Hidden devices")
+                    iconName: "eye"
+                    tone: "amber"
+                    info: qsTr("Capture devices you chose not to show on the Devices page. Show brings one back.")
+                    visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
+                             && DeviceManager.hiddenCaptureCards.length > 0
+
+                    Repeater {
+                        model: DeviceManager.hiddenCaptureCards
+
+                        delegate: SettingsRow {
+                            id: hiddenRow
+
+                            required property int index
+                            required property var modelData
+
+                            objectName: "hiddenDevice"
+                            width: hiddenRow.parent ? hiddenRow.parent.width : implicitWidth
+                            divider: hiddenRow.index > 0
+                            title: hiddenRow.modelData.name
+                            note: qsTr("Not shown on the Devices page")
+
+                            Button {
+                                small: true
+                                tone: "ghost"
+                                text: qsTr("Show")
+                                onClicked: DeviceManager.unhideCaptureDevice(hiddenRow.modelData.serial)
+                            }
+                        }
+                    }
+                }
+
+                SettingCard {
                     objectName: "linksCard"
                     title: qsTr("Extension links")
                     iconName: "link"

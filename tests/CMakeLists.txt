@@ -346,6 +346,7 @@ gs_add_unit_test(gs_capture_tests
     SOURCES
         unit/capture/AudioPairingTests.cpp
         unit/capture/BgraFramesTests.cpp
+        unit/capture/CaptureDevicesTests.cpp
         unit/capture/CaptureFormatTests.cpp
         unit/capture/CropDetectorTests.cpp
         unit/capture/EncoderTests.cpp

@@ -1098,6 +1098,7 @@ struct CaptureSettings {
     static constexpr std::size_t kMaxTouchLength = 4 + 64 + 1 + 64 + 1 + 64;
     static constexpr std::size_t kMaxPhoneLength = 128;
     static constexpr std::size_t kMaxFormatLength = 64;
+    static constexpr std::size_t kMaxNameLength = 512;
     static constexpr std::int64_t kCropScale = 10000;
 
     std::string touch = "none";
@@ -1111,6 +1112,8 @@ struct CaptureSettings {
     std::int32_t cropHeight = 0;
     CaptureKind kind = CaptureKind::Automatic;
     std::string phone;
+    bool hiddenFromDevices = false;
+    std::string hiddenName;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -1126,6 +1129,8 @@ struct CaptureSettings {
         v.integer("cropHeight", m.cropHeight, 0, kCropScale);
         v.choice("kind", m.kind, kCaptureKindNames);
         v.text("phone", m.phone, kMaxPhoneLength);
+        v.boolean("hiddenFromDevices", m.hiddenFromDevices);
+        v.text("hiddenName", m.hiddenName, kMaxNameLength);
     }
 
     friend bool operator==(const CaptureSettings&, const CaptureSettings&) = default;

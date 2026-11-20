@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -8,16 +9,22 @@
 
 namespace gs::capture {
 
+enum class CaptureBus : std::uint8_t { Usb, Pci, Software, Root, Other };
+
 struct CaptureDeviceInfo {
     std::wstring link;
     std::string name;
     std::wstring container;
+    std::wstring instance;
     bool panelLocated = false;
     bool removable = true;
+    bool virtualCamera = false;
 
     friend bool operator==(const CaptureDeviceInfo&, const CaptureDeviceInfo&) = default;
 };
 
+[[nodiscard]] CaptureBus captureBusOf(std::wstring_view instanceId) noexcept;
+[[nodiscard]] bool hardwareCaptureDevice(std::wstring_view instanceId, bool virtualCamera) noexcept;
 [[nodiscard]] bool builtInCamera(const CaptureDeviceInfo& device) noexcept;
 [[nodiscard]] std::string shortHash(std::wstring_view text);
 [[nodiscard]] std::vector<CaptureDeviceInfo> listCaptureDevices();

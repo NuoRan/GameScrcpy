@@ -635,6 +635,14 @@ Card {
                             onTriggered: DeviceManager.hideCaptureCard(card.serial)
                         }
                         MenuItem {
+                            objectName: "hideCaptureDevice"
+                            visible: card.isCapture && card.capture.demo !== true
+                            height: visible ? implicitHeight : 0
+                            iconName: "eye"
+                            text: qsTr("Don't show this device")
+                            onTriggered: DeviceManager.hideCaptureDevice(card.serial)
+                        }
+                        MenuItem {
                             objectName: "captureGuide"
                             visible: card.isCapture
                             height: visible ? implicitHeight : 0

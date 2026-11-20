@@ -13,6 +13,8 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
+#include <QVariantMap>
 
 #include <algorithm>
 #include <atomic>
@@ -467,4 +469,47 @@ TEST_CASE("ADR-0107: a capture card's summary line names the picture size it wou
     CHECK(captureSummary(QSize(1280, 720), {}, QStringLiteral("Shooter")) ==
           QStringLiteral("Capture card · 1280 × 720 · Profile: Shooter"));
     CHECK(captureSummary(QSize(0, 1080), {}, {}) == QStringLiteral("Capture card"));
+}
+
+TEST_CASE("R10: a device hidden from the devices page is not planned as a card, not sent to other video devices and "
+          "loses its row")
+{
+    const QString card = captureSerialOf(kCard.link);
+    const QString second = captureSerialOf(kSecond.link);
+    const QString obs = captureSerialOf(kObs.link);
+    const auto hidden = [&card, &obs](const QString& serial) { return serial == card || serial == obs; };
+
+    const CapturePlan fresh = planCaptureCards({kCard, kSecond, kObs}, {}, {}, hidden);
+    REQUIRE(fresh.added.size() == 1);
+    CHECK(fresh.added[0].serial == second);
+    CHECK(fresh.removed.empty());
+    CHECK(fresh.others.empty());
+
+    const CapturePlan whileShown = planCaptureCards({kCard, kSecond, kObs}, {card, second, obs}, {}, hidden);
+    CHECK(whileShown.added.empty());
+    CHECK(whileShown.removed == std::vector<QString>{card, obs});
+    CHECK(whileShown.others.empty());
+}
+
+TEST_CASE("R10: the settings list of hidden devices holds the hidden capture cards by name and leaves other devices out")
+{
+    settings::Devices devices;
+    devices.byId["capture-1a2b"].capture.hiddenFromDevices = true;
+    devices.byId["capture-1a2b"].capture.hiddenName = "Beta Grabber";
+    devices.byId["capture-3c4d"].capture.hiddenFromDevices = true;
+    devices.byId["capture-3c4d"].capture.hiddenName = "Alpha Card";
+    devices.byId["capture-5e6f"].capture.hiddenFromDevices = true;
+    devices.byId["capture-7a8b"].capture.kind = settings::CaptureKind::NotCaptureCard;
+    devices.byId["R58M123ABC"].profile = "shooter";
+    devices.byId["box:alice.box/boxes/desk"].capture.hiddenFromDevices = true;
+    devices.byId["box:alice.box/boxes/desk"].capture.hiddenName = "Desk box";
+
+    const QVariantList hidden = hiddenCaptureCardsOf(devices);
+    REQUIRE(hidden.size() == 3);
+    CHECK(hidden[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Alpha Card"));
+    CHECK(hidden[0].toMap().value(QStringLiteral("serial")).toString() == QStringLiteral("capture-3c4d"));
+    CHECK(hidden[1].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Beta Grabber"));
+    CHECK(hidden[2].toMap().value(QStringLiteral("serial")).toString() == QStringLiteral("capture-5e6f"));
+    CHECK(hidden[2].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("capture-5e6f"));
+    CHECK(hiddenCaptureCardsOf(settings::Devices{}).isEmpty());
 }

@@ -5,6 +5,7 @@
 
 #include <QCoreApplication>
 #include <QMetaObject>
+#include <QVariantMap>
 #include <QtLogging>
 
 #include <algorithm>
@@ -91,12 +92,43 @@ std::vector<CaptureCard> captureCardsOf(const std::vector<capture::CaptureDevice
     return cards;
 }
 
+QVariantList hiddenCaptureCardsOf(const settings::Devices& devices)
+{
+    std::vector<std::pair<QString, QString>> rows;
+    for (const auto& [id, device] : devices.byId) {
+        if (!device.capture.hiddenFromDevices) {
+            continue;
+        }
+        const QString serial = QString::fromStdString(id);
+        if (!isCaptureSerial(serial)) {
+            continue;
+        }
+        QString name = serial;
+        if (!device.capture.hiddenName.empty()) {
+            name = QString::fromStdString(device.capture.hiddenName);
+        }
+        rows.emplace_back(name, serial);
+    }
+    std::ranges::sort(rows, [](const std::pair<QString, QString>& left,
+                               const std::pair<QString, QString>& right) {
+        return left.first.compare(right.first, Qt::CaseInsensitive) < 0;
+    });
+    QVariantList cards;
+    for (const auto& [name, serial] : rows) {
+        cards.append(QVariantMap{{QStringLiteral("serial"), serial}, {QStringLiteral("name"), name}});
+    }
+    return cards;
+}
+
 CapturePlan planCaptureCards(const std::vector<capture::CaptureDeviceInfo>& devices, const std::vector<QString>& shown,
-                             const CaptureKindOf& kindOf)
+                             const CaptureKindOf& kindOf, const CaptureHiddenOf& hiddenOf)
 {
     CapturePlan plan;
     std::vector<QString> listed;
     for (const CaptureCard& card : captureCardsOf(devices)) {
+        if (hiddenOf && hiddenOf(card.serial)) {
+            continue;
+        }
         const settings::CaptureKind kind = kindOf ? kindOf(card.serial) : settings::CaptureKind::Automatic;
         if (!listedAsCaptureCard(kind, card.name)) {
             plan.others.push_back({.serial = card.serial,

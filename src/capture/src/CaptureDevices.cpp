@@ -25,6 +25,8 @@ constexpr DEVPROPKEY kInstanceId{{0x78c34fc8, 0x104a, 0x4aca, {0x9e, 0xa4, 0x52,
 constexpr DEVPROPKEY kContainerId{{0x8c7ed206, 0x3f8a, 0x4827, {0xb3, 0xab, 0xae, 0x9e, 0x1f, 0xae, 0xfc, 0x6c}}, 2};
 constexpr DEVPROPKEY kPhysicalLocation{{0x540b947e, 0x8b40, 0x45bc, {0xa8, 0xa2, 0x6a, 0x0b, 0x89, 0x4c, 0xbd, 0xa2}},
                                        9};
+constexpr DEVPROPKEY kIsVirtualCamera{{0x6edc630d, 0xc2e3, 0x43b7, {0xb2, 0xd1, 0x20, 0x52, 0x5a, 0x1a, 0xf1, 0x20}},
+                                      3};
 constexpr GUID kVideoCameraClass{0xe5323777, 0xf976, 0x4f5b, {0x9b, 0x55, 0xb9, 0x46, 0x99, 0xc4, 0x6e, 0x44}};
 constexpr GUID kCaptureClass{0x65e8773d, 0x8f56, 0x11d0, {0xa3, 0xb9, 0x00, 0xa0, 0xc9, 0x22, 0x31, 0x96}};
 constexpr int kMostAncestors = 4;
@@ -41,6 +43,20 @@ std::wstring allocatedString(IMFActivate& activate, REFGUID key)
     std::wstring copy(text, length);
     CoTaskMemFree(text);
     return copy;
+}
+
+bool beginsWith(std::wstring_view text, std::wstring_view prefix) noexcept
+{
+    if (text.size() < prefix.size()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < prefix.size(); ++index) {
+        if (std::towlower(static_cast<wint_t>(text[index])) !=
+            std::towlower(static_cast<wint_t>(prefix[index]))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool removableNode(DEVINST node)
@@ -65,14 +81,22 @@ bool removableNode(DEVINST node)
 
 void describe(CaptureDeviceInfo& device)
 {
+    DEVPROPTYPE type = 0;
+    BOOLEAN virtualCamera = 0;
+    ULONG flagSize = sizeof(virtualCamera);
+    if (CM_Get_Device_Interface_PropertyW(device.link.c_str(), &kIsVirtualCamera, &type,
+                                          reinterpret_cast<PBYTE>(&virtualCamera), &flagSize, 0) == CR_SUCCESS &&
+        type == DEVPROP_TYPE_BOOLEAN) {
+        device.virtualCamera = virtualCamera != 0;
+    }
     std::array<wchar_t, MAX_DEVICE_ID_LEN + 1> instance{};
     ULONG size = static_cast<ULONG>(instance.size() * sizeof(wchar_t));
-    DEVPROPTYPE type = 0;
     if (CM_Get_Device_Interface_PropertyW(device.link.c_str(), &kInstanceId, &type,
                                           reinterpret_cast<PBYTE>(instance.data()), &size, 0) != CR_SUCCESS ||
         type != DEVPROP_TYPE_STRING) {
         return;
     }
+    device.instance = instance.data();
     DEVINST node = 0;
     if (CM_Locate_DevNodeW(&node, instance.data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS) {
         return;
@@ -94,6 +118,32 @@ void describe(CaptureDeviceInfo& device)
     device.removable = removableNode(node);
 }
 
+}
+
+CaptureBus captureBusOf(std::wstring_view instanceId) noexcept
+{
+    if (beginsWith(instanceId, L"USB\\")) {
+        return CaptureBus::Usb;
+    }
+    if (beginsWith(instanceId, L"PCI\\") || beginsWith(instanceId, L"PCIE\\")) {
+        return CaptureBus::Pci;
+    }
+    if (beginsWith(instanceId, L"SWD\\")) {
+        return CaptureBus::Software;
+    }
+    if (beginsWith(instanceId, L"ROOT\\")) {
+        return CaptureBus::Root;
+    }
+    return CaptureBus::Other;
+}
+
+bool hardwareCaptureDevice(std::wstring_view instanceId, bool virtualCamera) noexcept
+{
+    if (virtualCamera) {
+        return false;
+    }
+    const CaptureBus bus = captureBusOf(instanceId);
+    return bus == CaptureBus::Usb || bus == CaptureBus::Pci;
 }
 
 bool builtInCamera(const CaptureDeviceInfo& device) noexcept
@@ -141,7 +191,9 @@ std::vector<CaptureDeviceInfo> listCaptureDevices()
         }
         if (!device.link.empty()) {
             describe(device);
-            devices.push_back(std::move(device));
+            if (hardwareCaptureDevice(device.instance, device.virtualCamera)) {
+                devices.push_back(std::move(device));
+            }
         }
     }
     CoTaskMemFree(found);

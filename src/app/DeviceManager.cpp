@@ -8551,10 +8551,13 @@ void DeviceManager::captureDevicesChanged()
             shown.push_back(row.serial);
         }
     }
-    const CapturePlan plan =
-        planCaptureCards(m_captureWatcher->devices(), shown, [this](const QString& serial) {
-            return m_settings.device(serial.toStdString()).capture.kind;
-        });
+    const CaptureKindOf kindOf = [this](const QString& serial) {
+        return m_settings.device(serial.toStdString()).capture.kind;
+    };
+    const CaptureHiddenOf hiddenOf = [this](const QString& serial) {
+        return m_settings.device(serial.toStdString()).capture.hiddenFromDevices;
+    };
+    const CapturePlan plan = planCaptureCards(m_captureWatcher->devices(), shown, kindOf, hiddenOf);
     QVariantList others;
     for (const OtherVideoDevice& other : plan.others) {
         others.append(QVariantMap{{QStringLiteral("serial"), other.serial},
@@ -9255,6 +9258,66 @@ void DeviceManager::showCaptureCard(const QString& serial)
     m_settings.setDevice(id, device);
     qInfo("capture device %s is treated as a capture card", qUtf8Printable(serial));
     captureDevicesChanged();
+}
+
+QVariantList DeviceManager::hiddenCaptureCards() const
+{
+    return hiddenCaptureCardsOf(m_settings.devices());
+}
+
+void DeviceManager::hideCaptureDevice(const QString& serial)
+{
+    if (!isCaptureSerial(serial) || serial == demoCaptureSerial()) {
+        return;
+    }
+    const int index = indexOf(serial);
+    if (index < 0 || m_rows[static_cast<std::size_t>(index)].capture == nullptr) {
+        return;
+    }
+    const QString name = m_rows[static_cast<std::size_t>(index)].name();
+    const QString phone = m_rows[static_cast<std::size_t>(index)].capture->drivenBy;
+    const std::string id = serial.toStdString();
+    settings::DeviceSettings device = m_settings.device(id);
+    if (device.capture.hiddenFromDevices) {
+        return;
+    }
+    device.capture.hiddenFromDevices = true;
+    device.capture.hiddenName = name.toStdString();
+    m_settings.setDevice(id, device);
+    if (!phone.isEmpty()) {
+        disconnectDevice(phone);
+    }
+    if (const int at = indexOf(serial); at >= 0) {
+        Row& row = m_rows[static_cast<std::size_t>(at)];
+        stopRecording(row, false);
+        if (active(row.session.phase) || row.mirror != nullptr) {
+            stopCapture(row);
+        }
+    }
+    if (const int gone = indexOf(serial); gone >= 0) {
+        removeRow(gone);
+    }
+    qInfo("capture device %s is hidden from the devices page", qUtf8Printable(serial));
+    captureDevicesChanged();
+    emit capturesChanged();
+}
+
+void DeviceManager::unhideCaptureDevice(const QString& serial)
+{
+    if (!isCaptureSerial(serial)) {
+        return;
+    }
+    const std::string id = serial.toStdString();
+    settings::DeviceSettings device = m_settings.device(id);
+    if (!device.capture.hiddenFromDevices) {
+        return;
+    }
+    device.capture.hiddenFromDevices = false;
+    device.capture.hiddenName.clear();
+    m_settings.setDevice(id, device);
+    qInfo("capture device %s is shown on the devices page again", qUtf8Printable(serial));
+    captureDevicesChanged();
+    emit capturesChanged();
 }
 
 void DeviceManager::beginCaptureCrop(const QString& serial)

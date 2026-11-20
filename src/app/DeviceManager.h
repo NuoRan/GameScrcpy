@@ -151,6 +151,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QVariantList taskHistory READ taskHistory NOTIFY taskRunsChanged FINAL)
     Q_PROPERTY(gs::app::DeviceBatch* batch READ batch CONSTANT FINAL)
     Q_PROPERTY(QVariantList otherVideoDevices READ otherVideoDevices NOTIFY capturesChanged FINAL)
+    Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
     Q_PROPERTY(int backgroundRevision READ backgroundRevision NOTIFY backgroundsChanged FINAL)
     Q_PROPERTY(int linkRevision READ linkRevision NOTIFY linkRevisionChanged FINAL)
 
@@ -342,9 +343,12 @@ public:
 
     bool addDemoCapture(const QString& recording);
     [[nodiscard]] QVariantList otherVideoDevices() const { return m_otherVideoDevices; }
+    [[nodiscard]] QVariantList hiddenCaptureCards() const;
     Q_INVOKABLE void setCaptureOption(const QString& serial, const QString& key, const QVariant& value);
     Q_INVOKABLE void hideCaptureCard(const QString& serial);
     Q_INVOKABLE void showCaptureCard(const QString& serial);
+    Q_INVOKABLE void hideCaptureDevice(const QString& serial);
+    Q_INVOKABLE void unhideCaptureDevice(const QString& serial);
     Q_INVOKABLE void beginCaptureCrop(const QString& serial);
     Q_INVOKABLE void finishCaptureCrop(const QString& serial, bool apply, double x, double y, double width,
                                        double height);

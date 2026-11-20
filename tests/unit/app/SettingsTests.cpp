@@ -697,6 +697,31 @@ TEST_CASE("ADR-0108: a capture card remembers whether it shows a phone, is used 
     CHECK(reports(tooLong, Problem::OutOfRange, R"($.devices["capture-1"].capture.phone)"));
 }
 
+TEST_CASE("R10: a capture device remembers that it is hidden from the devices page and the name it is listed under")
+{
+    CHECK_FALSE(CaptureSettings{}.hiddenFromDevices);
+    Devices devices;
+    devices.byId["capture-1a2b"].capture.hiddenFromDevices = true;
+    devices.byId["capture-1a2b"].capture.hiddenName = "USB3 Video";
+    const std::string json = save(devices);
+    CHECK(json.find("\"hiddenFromDevices\": true") != std::string::npos);
+    CHECK(json.find("\"hiddenName\": \"USB3 Video\"") != std::string::npos);
+    const Loaded<Devices> loaded = load<Devices>(json);
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document == devices);
+    CHECK(loaded.document.byId.at("capture-1a2b").capture.hiddenFromDevices);
+    CHECK(loaded.document.byId.at("capture-1a2b").capture.hiddenName == "USB3 Video");
+    CHECK(findSetting("capture.hiddenFromDevices") == nullptr);
+
+    const Loaded<Devices> old = load<Devices>(R"({"format": "gamescrcpy.devices", "version": 1, "devices": {)"
+                                              R"( "capture-1a2b": {"capture": {"hidden": true}}}})");
+    CHECK(old.usable);
+    CHECK(old.diagnostics.empty());
+    REQUIRE(old.document.byId.contains("capture-1a2b"));
+    CHECK_FALSE(old.document.byId.at("capture-1a2b").capture.hiddenFromDevices);
+    CHECK(old.document.byId.at("capture-1a2b").capture.kind == CaptureKind::NotCaptureCard);
+}
+
 TEST_CASE("ADR-0108: files written before picture sources read as they did")
 {
     const Loaded<Settings> settings = load<Settings>(R"({"format": "gamescrcpy.settings", "version": 1,)"
