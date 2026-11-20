@@ -237,7 +237,7 @@ const Node* entryOf(const Graph& graph)
 
 std::string stateNameOf(Build& b, const Graph& graph, std::string_view state)
 {
-    const Graph* machine = findGraph(b.asset, graph.machine);
+    const Graph* machine = graph.kind == GraphKind::Machine ? &graph : findGraph(b.asset, graph.machine);
     if (machine == nullptr) {
         return std::string();
     }
@@ -448,7 +448,8 @@ bool nodeAsync(Build& b, const Graph& graph, const Node& node, std::set<std::str
         const Graph* target = findGraph(b.asset, textData(node, "function"));
         return target != nullptr && target->kind == GraphKind::Function && graphAsync(b, *target, visiting);
     }
-    if (node.type == "call.library" || node.type == "call.blueprint") {
+    if (node.type == "call.library" || node.type == "call.blueprint" || node.type == "call.event"
+        || node.type == "dispatcher.call") {
         return true;
     }
     if (node.type == "call.api") {
@@ -871,6 +872,9 @@ void emitCallResult(Build& b, const Graph& graph, const Node& node, const Plan& 
 {
     const std::string id = jsString(node.id);
     const std::string waited = plan.latent && b.awaiting ? "await " : "";
+    if (!waited.empty()) {
+        put(b, "__bp.wait(__r);");
+    }
     if (!plan.result) {
         put(b, waited + plan.expression + ";");
         return;
@@ -1282,11 +1286,12 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         return;
     }
     if (node.type == "math.expression") {
-        MathParser parser(b, graph, node, textData(node, "expression"));
+        const std::string expression = textData(node, "expression");
+        MathParser parser(b, graph, node, expression);
         Part result;
         if (!parser.parse(result)) {
             errorAt(b, "bp.badExpression", graph.id, node.id, "",
-                    "This version does not understand the expression “{0}”", textData(node, "expression"));
+                    "This version does not understand the expression “{0}”", expression);
             put(b, "return { result: 0 };");
             return;
         }
@@ -1588,6 +1593,9 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                 errorAt(b, "bp.missingMachine", graph.id, node.id, "", "This state machine has no states");
                 emitEnd(b);
             } else {
+                if (b.awaiting) {
+                    put(b, "__bp.wait(__r);");
+                }
                 put(b, waited + "globalThis.machine({");
                 ++b.depth;
                 for (const Node* each : states) {
@@ -1661,7 +1669,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                     args += inExpr(b, graph, node, pin);
                 }
             }
-            put(b, eventRef(b, event) + ".start(" + args + "]);");
+            put(b, std::string(b.awaiting ? "await " : "") + eventRef(b, event) + ".start(" + args + "]);");
             emitNext(b, graph, node, "then");
         }
     } else if (type == "dispatcher.call") {
@@ -1680,7 +1688,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                 args += inExpr(b, graph, node, param.id);
             }
         }
-        put(b, dispatcherRef(b, dispatcher) + ".emit(" + args + "]);");
+        put(b, std::string(b.awaiting ? "await " : "") + dispatcherRef(b, dispatcher) + ".emit(" + args + "]);");
         emitNext(b, graph, node, "then");
     } else if (type == "dispatcher.bind" || type == "dispatcher.unbind") {
         const std::string dispatcher = textData(node, "dispatcher");
@@ -1777,12 +1785,13 @@ void emitGraph(Build& b, const Graph& graph)
     }
     const bool isFunction = graph.kind == GraphKind::Function;
     if (isFunction && graph.pure) {
-        std::string params = "__f, __e";
+        std::string params = "__f";
         for (const Param& param : graph.inputs) {
             params += ", " + param.name;
         }
         put(b, "function " + functionName(graph.id) + "(" + params + ") {");
         ++b.depth;
+        put(b, "const __e = __bp.memo();");
         for (const Variable& local : graph.locals) {
             if (validName(local.name)) {
                 put(b, "let " + local.name + " = " + localInit(b, local) + ";");

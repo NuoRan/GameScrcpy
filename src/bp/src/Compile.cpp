@@ -311,11 +311,10 @@ void emitHandler(Build& b, const Graph& graph, const Node& node, std::string_vie
     if (b.instance) {
         put(b, "__f.self = this;");
     }
-    const std::string extra = node.type == "event.custom"
-                                  ? "(__x === null || __x === undefined ? undefined : __x.args)"
-                                  : "__x";
-    put(b, "await " + runnerName(graph.id) + "(__f, __bp.path(__f), " + jsString(node.id) + ", \"\", " + extra
-            + ");");
+    const bool custom = node.type == "event.custom";
+    const std::string extra = custom ? "(__x === null || __x === undefined ? undefined : __x.args)" : "__x";
+    const std::string path = custom ? "__bp.path(__f, __bp.caller(__x))" : "__bp.path(__f)";
+    put(b, "await " + runnerName(graph.id) + "(__f, " + path + ", " + jsString(node.id) + ", \"\", " + extra + ");");
     put(b, "__bp.done(__f);");
     --b.depth;
     put(b, "}" + std::string(suffix));

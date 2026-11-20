@@ -1084,7 +1084,8 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                     say.text("diag:defaultActionNotFirst"));
             }
         }
-        if (graph.kind == GraphKind::Function && graph.pure && isImpure(nodeSpec, node)) {
+        const bool pureFunction = graph.kind == GraphKind::Function && graph.pure;
+        if (pureFunction && node.type != "function.return" && isImpure(nodeSpec, node)) {
             add(out, Severity::Error, "bp.impureInPure", graph.id, node.id, {},
                 say.fill("diag:impureInPure", titleOf(nodeSpec, node)));
         }
@@ -1092,8 +1093,8 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             add(out, Severity::Error, "bp.breakOutsideLoop", graph.id, node.id, {},
                 say.text("diag:breakOutsideLoop"));
         }
-        if (graph.kind != GraphKind::Machine && isImpure(nodeSpec, node) && node.type != "default.action"
-            && !facts.reachable.contains(node.id)) {
+        if (graph.kind != GraphKind::Machine && !pureFunction && isImpure(nodeSpec, node)
+            && node.type != "default.action" && !facts.reachable.contains(node.id)) {
             add(out, Severity::Warning, "bp.unreachable", graph.id, node.id, {}, say.text("diag:unreachable"));
         }
         if (nodeSpec.event && outputPin(nodeSpec, "then") != nullptr) {

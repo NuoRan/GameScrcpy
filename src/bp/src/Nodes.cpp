@@ -884,7 +884,9 @@ bool Maker::functions()
         s.tone = Tone::Flow;
         s.icon = "arrow-left";
         s.title = say("node:return", "Return");
-        execIn();
+        if (!g.pure) {
+            execIn();
+        }
         for (const Param& param : g.outputs) {
             in(paramPin(a, c, param, false));
         }

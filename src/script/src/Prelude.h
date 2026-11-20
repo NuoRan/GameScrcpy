@@ -5079,19 +5079,73 @@ inline constexpr std::array<std::string_view, 22> kPreludeParts{
         }
         return index;
     };
+    const bpCaller = (x) => {
+        const settle = x === null || x === undefined ? undefined : x.settle;
+        return typeof settle === "function"
+            ? { f: null, parent: null, stop: false, loop: null, broken: false, resume: settle }
+            : undefined;
+    };
     const bpEvent = (handler, again, label) => {
-        const listener = makeListener(handler, { again: rules.includes(again) ? again : "ignore" },
-            typeof label === "string" ? label : "blueprint");
+        const live = new Map();
+        const waiting = [];
+        let listener = null;
+        const begin = (extra) => {
+            const before = live.size;
+            launch(listener, extra);
+            if (live.size === before) {
+                extra.settle();
+            }
+        };
+        listener = makeListener(async (x) => {
+            const mark = {};
+            live.set(mark, x.settle);
+            try {
+                await handler(x);
+            } finally {
+                live.delete(mark);
+                x.settle();
+                if (listener.active && live.size === 0 && waiting.length > 0) {
+                    begin(waiting.shift());
+                }
+            }
+        }, { again: rules.includes(again) ? again : "ignore" }, typeof label === "string" ? label : "blueprint");
+        const halt = () => {
+            waiting.length = 0;
+            const settles = [...live.values()];
+            live.clear();
+            stopAll(listener);
+            for (const settle of settles) {
+                settle();
+            }
+        };
         return freeze({
-            start: (args) => react(listener, freeze({ args: Array.isArray(args) ? args : [] })),
+            start: (args) => new Promise((resolve) => {
+                const extra = freeze({ args: Array.isArray(args) ? args : [], settle: resolve });
+                if (!listener.active) {
+                    resolve();
+                } else if (listener.again === "parallel" || live.size === 0) {
+                    begin(extra);
+                } else if (listener.again === "restart") {
+                    halt();
+                    begin(extra);
+                } else if (listener.again === "queue") {
+                    waiting.push(extra);
+                    resolve();
+                } else {
+                    if (listener.again === "stop") {
+                        halt();
+                    }
+                    resolve();
+                }
+            }),
         });
     };
     const bpDispatcher = () => {
         const binds = new Set();
         return freeze({
-            emit: (args) => {
+            emit: async (args) => {
                 for (const each of [...binds]) {
-                    each.start(args);
+                    await each.start(args);
                 }
             },
             bind: (delegate) => {
@@ -5141,6 +5195,7 @@ inline constexpr std::array<std::string_view, 22> kPreludeParts{
             gate: bpGate,
             multiGate: bpMultiGate,
             event: bpEvent,
+            caller: bpCaller,
             dispatcher: bpDispatcher,
             task: bpTask,
         }),
