@@ -307,7 +307,8 @@ QJsonArray toolList()
         property("string", QStringLiteral("A component ref from list_components, such as mine/burst."));
     const QJsonObject taskId = property("string", QStringLiteral("A task id from list_tasks."));
     const QJsonObject file =
-        property("string", QStringLiteral("The code file inside the folder (default logic.ts, task.ts or component.ts)."));
+        property("string", QStringLiteral("The blueprint file inside the folder (.gsbp; default logic.gsbp, "
+                                          "task.gsbp, component.gsbp or library.gsbp)."));
     QJsonObject operations = property("array", QStringLiteral("The changes, in order; see the description."));
     operations.insert(QStringLiteral("items"), QJsonObject{{QStringLiteral("type"), QStringLiteral("object")}});
     QJsonObject controls = property("array", QStringLiteral("The controls to suggest, written as in profile.json."));
@@ -526,33 +527,41 @@ QJsonArray toolList()
                {{QStringLiteral("target"), target}},
                {QStringLiteral("target")}),
         toolOf(QStringLiteral("read_blueprint"),
-               QStringLiteral("Returns the blueprint drawn from a code file of a profile, component or task: its "
-                              "pages, and for each page the blocks (key, kind, title, input pins with their values, "
-                              "output pins, position, the code of code blocks), the wires between pins and the comment "
-                              "boxes. Give catalog (words, or empty text for everything) to also list the blocks "
-                              "edit_blueprint can add, with their ids."),
+               QStringLiteral("Returns a blueprint (.gsbp) of a profile, component or task as JSON: the file, its "
+                              "pages, and for each page its blocks (key, kind, title, type, data, position, input "
+                              "pins with their values, output pins, warnings) with each pin's precise type, the "
+                              "wires between pins and the comment boxes. It also returns the file's members "
+                              "(variables, functions, structs, enums and dispatchers) and its diagnostics: a "
+                              "blueprint with an error does not run. Give page to read one page only. Give catalog "
+                              "(words, or empty text for everything) to also list the blocks edit_blueprint can add, "
+                              "with their ids. A file that does not exist yet reads as its starter when it is "
+                              "logic.gsbp, task.gsbp, component.gsbp, library.gsbp or controls/<id>.gsbp."),
                {{QStringLiteral("target"), target},
                 {QStringLiteral("file"), file},
-                {QStringLiteral("page"), property("string", QStringLiteral("One page only, such as \"\" for the main "
-                                                                           "page or fn:<name> for a function."))},
+                {QStringLiteral("page"), property("string", QStringLiteral("One page only, by its key from pages, "
+                                                                           "such as g1 or f2."))},
                 {QStringLiteral("draft"), draft},
                 {QStringLiteral("catalog"), property("string", QStringLiteral("Words to look for in the catalog of "
                                                                               "blocks."))}},
                {QStringLiteral("target")}),
         toolOf(QStringLiteral("edit_blueprint"),
-               QStringLiteral("Changes a blueprint in this client's draft the way the blueprint editor does, and "
-                              "writes the code and its layout file there. The operations run in order and stop at the "
-                              "first one refused, writing nothing: {op: \"add\", id, x, y, page?, from?, fromPin?} "
-                              "adds a block from the catalog (after from when given), {op: \"remove\", nodes}, "
-                              "{op: \"connect\", from, fromPin, to, toPin}, {op: \"disconnect\", node, pin} or "
-                              "{op: \"disconnect\", wire}, {op: \"setValue\", node, pin, value}, {op: \"setCode\", "
-                              "node, code} for a code block, {op: \"setDetail\", node, name, value} for an event's "
-                              "details such as its key, {op: \"move\", nodes, dx, dy}, {op: \"comment\", nodes, "
-                              "title?, color?} draws a comment box around blocks, {op: \"editComment\", comment, "
-                              "title?, color?, x?, y?, width?, height?} and {op: \"arrange\", page?} lays a page out "
-                              "again. A key such as \"$0\" stands for the block that operation 0 made. A block that is "
-                              "not connected stays out of the code until it is. Returns the keys made and the page "
-                              "after the changes."),
+               QStringLiteral("Changes a blueprint (.gsbp) in this client's draft the way the blueprint editor does, "
+                              "and writes the file there. The operations run in order and stop at the first one "
+                              "refused, writing nothing: {op: \"add\", id, x, y, page?, from?, fromPin?} adds a block "
+                              "from the catalog (after from when given), {op: \"remove\", nodes}, {op: \"connect\", "
+                              "from, fromPin, to, toPin}, {op: \"disconnect\", node, pin} or {op: \"disconnect\", "
+                              "wire}, {op: \"setValue\", node, pin, value}, {op: \"setDetail\", node, name, value} "
+                              "for a block's details and a function's name, inputs, outputs and locals, {op: "
+                              "\"move\", nodes, dx, dy}, {op: \"comment\", nodes, title?, color?} draws a comment box "
+                              "around blocks, {op: \"editComment\", comment, title?, color?, x?, y?, width?, "
+                              "height?}, {op: \"arrange\", page?} lays a page out again, {op: \"variable\", name, "
+                              "type, default?, scope?, category?, description?, public?, editable?, keep?, page?} "
+                              "makes a variable, {op: \"type\", kind, name?} makes a "
+                              "struct, enum, dispatcher, function, event, graph or machine, {op: \"editType\", name, "
+                              "field, value?} changes one, {op: \"state\", page, x?, y?} adds a state and {op: "
+                              "\"transition\", from, to} joins two states. A key such as \"$0\" stands for the block "
+                              "that operation 0 made. Returns the keys made, the page after the changes and the "
+                              "diagnostics of the result."),
                {{QStringLiteral("target"), target}, {QStringLiteral("file"), file}, {QStringLiteral("operations"), operations}},
                {QStringLiteral("target"), QStringLiteral("operations")}),
         toolOf(QStringLiteral("check"),
@@ -2322,18 +2331,13 @@ McpOutcome McpTools::editBlueprint(const McpCall& call)
         return failure(edit.code, edit.problem);
     }
     QJsonArray written;
-    if (edit.codeChanged) {
+    if (edit.changed) {
         const McpDraftResult stored = m_setup.drafts->store(call.client, target, chosen, edit.source);
         if (!stored.ok()) {
             return failure(stored.code, stored.problem);
         }
         written.append(chosen);
     }
-    const McpDraftResult stored = m_setup.drafts->store(call.client, target, edit.layoutFile, edit.layout);
-    if (!stored.ok()) {
-        return failure(stored.code, stored.problem);
-    }
-    written.append(edit.layoutFile);
     QJsonObject result = edit.summary;
     result.insert(QStringLiteral("target"), target);
     result.insert(QStringLiteral("written"), written);

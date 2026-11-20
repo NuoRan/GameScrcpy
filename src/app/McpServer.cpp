@@ -39,14 +39,14 @@ constexpr auto kProtocolVersions =
     std::to_array<QLatin1StringView>({QLatin1StringView("2025-06-18"), QLatin1StringView("2025-03-26"),
                                       QLatin1StringView("2024-11-05")});
 constexpr auto kInstructions = QLatin1StringView(
-    "GameScrcpy mirrors Android phones to this computer, maps keys to touches and runs TypeScript logic on the "
-    "phones. Look things up with api_reference first: it holds the script API and the profile format. Positions are "
-    "ratios of the phone picture, from (0, 0) at the top left to (1, 1) at the bottom right. Change profiles, "
-    "components and tasks in a draft first (write_profile, write_component, write_task, edit_blueprint): drafts need "
-    "no confirmation and change nothing the user runs. Verify a draft with check and with run_replay (draft and trace) "
-    "on a recording, then call apply_draft, which the user confirms once. Try logic on a recording before running it "
-    "on a phone. apply_draft, run_script and start_recording wait until the user confirms in GameScrcpy and count as "
-    "refused when the user does not answer within two minutes."
+    "GameScrcpy mirrors Android phones to this computer, maps keys to touches and runs logic, a blueprint (.gsbp) or "
+    "TypeScript, on the phones. Look things up with api_reference first: it holds the script API and the profile "
+    "format. Positions are ratios of the phone picture, from (0, 0) at the top left to (1, 1) at the bottom right. "
+    "Change profiles, components and tasks in a draft first (write_profile, write_component, write_task, "
+    "edit_blueprint): drafts need no confirmation and change nothing the user runs. Verify a draft with check and "
+    "with run_replay (draft and trace) on a recording, then call apply_draft, which the user confirms once. Try logic "
+    "on a recording before running it on a phone. apply_draft, run_script and start_recording wait until the user "
+    "confirms in GameScrcpy and count as refused when the user does not answer within two minutes."
     " When the user's request is vague, ask before writing code: which app, which screen, what should happen and "
     "when, and whether they already have the pictures, colors, regions and points it needs. This server's prompts "
     "walk through common jobs, and its resources hold recipes with complete code. Never guess a color, a region or a "

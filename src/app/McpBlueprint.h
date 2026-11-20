@@ -14,9 +14,7 @@ struct McpBlueprintEdit {
     QString code;
     QString problem;
     QByteArray source;
-    QByteArray layout;
-    QString layoutFile;
-    bool codeChanged = false;
+    bool changed = false;
     QJsonObject summary;
 
     [[nodiscard]] bool ok() const noexcept { return code.isEmpty(); }

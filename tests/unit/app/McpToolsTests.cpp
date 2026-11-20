@@ -839,120 +839,369 @@ TEST_CASE("write_component drafts a new component, and apply_draft adds it to My
     CHECK(read.value(QStringLiteral("files")).toObject().value(QStringLiteral("component.ts")).toString() == code);
 }
 
-TEST_CASE("edit_blueprint adds a block and connects it in the draft, which changes the code and the layout file")
+TEST_CASE("read_blueprint reads a .gsbp blueprint and edit_blueprint adds a block after an event in the draft")
 {
     Setup setup;
     const fs::path made = setup.folder.path() / "profiles" / "blue";
-    const std::string original = "keys.F.onPress(async () => {\n    await touch.tap(0.5, 0.5);\n});\n";
+    const std::string code = "keys.F.onPress(async () => {\n    await touch.tap(0.5, 0.5);\n});\n";
     writeFile(made / "profile.json", kProfile);
-    writeFile(made / "logic.ts", original);
+    writeFile(made / "logic.ts", code);
     setup.library.reload();
 
-    const McpOutcome read = setup.run(QStringLiteral("read_blueprint"), {{QStringLiteral("target"), QStringLiteral("profile:blue")},
-                                                                         {QStringLiteral("catalog"), QStringLiteral("sleep")}});
+    const McpOutcome read = setup.run(QStringLiteral("read_blueprint"),
+                                      {{QStringLiteral("target"), QStringLiteral("profile:blue")},
+                                       {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+                                       {QStringLiteral("catalog"), QStringLiteral("sleep")}});
     CAPTURE(textOf(read).toStdString());
     REQUIRE_FALSE(read.failed);
-    const QJsonObject blueprint = objectOf(read);
-    QString tap;
-    for (const QJsonValue& node : blueprint.value(QStringLiteral("graphs")).toArray().at(0).toObject().value(QStringLiteral("nodes")).toArray()) {
-        if (node.toObject().value(QStringLiteral("key")).toString().contains(QStringLiteral("touch.tap"))) {
-            tap = node.toObject().value(QStringLiteral("key")).toString();
-        }
+    const QJsonObject starter = objectOf(read);
+    CHECK(starter.value(QStringLiteral("file")).toString() == u"logic.gsbp");
+    const QJsonArray pages = starter.value(QStringLiteral("pages")).toArray();
+    REQUIRE(pages.size() == 1);
+    const QString page = pages.first().toObject().value(QStringLiteral("page")).toString();
+    CHECK(page == u"g1");
+    const QJsonArray starterNodes =
+        starter.value(QStringLiteral("graphs")).toArray().first().toObject().value(QStringLiteral("nodes")).toArray();
+    REQUIRE(starterNodes.size() == 1);
+    CHECK(starterNodes.first().toObject().value(QStringLiteral("type")).toString() == u"event.load");
+    const QString event = starterNodes.first().toObject().value(QStringLiteral("key")).toString();
+    bool starterError = false;
+    for (const QJsonValue& value : starter.value(QStringLiteral("diagnostics")).toArray()) {
+        starterError = starterError || value.toObject().value(QStringLiteral("severity")).toString() == u"error";
     }
+    CHECK_FALSE(starterError);
+    CHECK(starter.value(QStringLiteral("members")).toObject().value(QStringLiteral("functions")).toArray().isEmpty());
     QString sleep;
-    for (const QJsonValue& entry : blueprint.value(QStringLiteral("catalog")).toArray()) {
+    for (const QJsonValue& entry : starter.value(QStringLiteral("catalog")).toArray()) {
         const QJsonObject item = entry.toObject();
-        if (sleep.isEmpty() && (item.value(QStringLiteral("id")).toString() == u"call:sleep" ||
-                                item.value(QStringLiteral("call")).toString() == u"sleep")) {
+        if (item.value(QStringLiteral("call")).toString() == u"sleep") {
             sleep = item.value(QStringLiteral("id")).toString();
         }
     }
-    REQUIRE_FALSE(tap.isEmpty());
     REQUIRE_FALSE(sleep.isEmpty());
+    CHECK(sleep == u"call.api:sleep");
 
     const QJsonArray operations{
         QJsonObject{{QStringLiteral("op"), QStringLiteral("add")}, {QStringLiteral("id"), sleep},
                     {QStringLiteral("x"), 400}, {QStringLiteral("y"), 200}},
-        QJsonObject{{QStringLiteral("op"), QStringLiteral("connect")}, {QStringLiteral("from"), tap},
-                    {QStringLiteral("fromPin"), QStringLiteral("exec")}, {QStringLiteral("to"), QStringLiteral("$0")},
+        QJsonObject{{QStringLiteral("op"), QStringLiteral("connect")}, {QStringLiteral("from"), event},
+                    {QStringLiteral("fromPin"), QStringLiteral("then")}, {QStringLiteral("to"), QStringLiteral("$0")},
                     {QStringLiteral("toPin"), QStringLiteral("exec")}},
-        QJsonObject{{QStringLiteral("op"), QStringLiteral("comment")}, {QStringLiteral("nodes"), QJsonArray{tap}},
-                    {QStringLiteral("title"), QStringLiteral("Tap then wait")}}};
-    const McpOutcome edited = setup.run(QStringLiteral("edit_blueprint"), {{QStringLiteral("target"), QStringLiteral("profile:blue")},
-                                                                           {QStringLiteral("operations"), operations}});
+        QJsonObject{{QStringLiteral("op"), QStringLiteral("comment")},
+                    {QStringLiteral("nodes"), QJsonArray{QStringLiteral("$0")}},
+                    {QStringLiteral("title"), QStringLiteral("Wait a moment")}}};
+    const McpOutcome edited = setup.run(QStringLiteral("edit_blueprint"),
+                                        {{QStringLiteral("target"), QStringLiteral("profile:blue")},
+                                         {QStringLiteral("operations"), operations}});
     CAPTURE(textOf(edited).toStdString());
     REQUIRE_FALSE(edited.failed);
-    CHECK(objectOf(edited).value(QStringLiteral("codeChanged")).toBool());
+    const QJsonObject reply = objectOf(edited);
+    CHECK(reply.value(QStringLiteral("changed")).toBool());
+    CHECK(reply.value(QStringLiteral("file")).toString() == u"logic.gsbp");
+    const QJsonArray madeKeys = reply.value(QStringLiteral("keys")).toArray();
+    REQUIRE(madeKeys.size() == 3);
+    const QString block = madeKeys.at(0).toString();
+    CHECK(block == u"n2");
+    CHECK(madeKeys.at(1).isNull());
+    CHECK(madeKeys.at(2).toString() == u"c1");
+    const QJsonObject graph = reply.value(QStringLiteral("graph")).toObject();
+    CHECK(graph.value(QStringLiteral("page")).toString() == page);
+    CHECK(graph.value(QStringLiteral("nodes")).toArray().size() == 2);
+    CHECK(graph.value(QStringLiteral("wires")).toArray().size() == 1);
+    CHECK(graph.value(QStringLiteral("comments")).toArray().size() == 1);
+    bool missingValue = false;
+    for (const QJsonValue& value : reply.value(QStringLiteral("diagnostics")).toArray()) {
+        const QJsonObject problem = value.toObject();
+        missingValue = missingValue || (problem.value(QStringLiteral("code")).toString() == u"bp.requiredPin" &&
+                                        problem.value(QStringLiteral("node")).toString() == block);
+    }
+    CHECK(missingValue);
+
     const fs::path draft = setup.drafts.folderOf(kClient, QStringLiteral("profile:blue"));
-    const std::string code = readFile(draft / "logic.ts");
-    CAPTURE(code);
-    const auto tapAt = code.find("touch.tap(0.5, 0.5)");
-    const auto sleepAt = code.find("sleep(");
-    REQUIRE(tapAt != std::string::npos);
-    REQUIRE(sleepAt != std::string::npos);
-    CHECK(tapAt < sleepAt);
-    CHECK(readFile(made / "logic.ts") == original);
-    const std::string layout = readFile(draft / "logic.blueprint.json");
-    CHECK(layout.find("gamescrcpy.blueprint") != std::string::npos);
-    CHECK(layout.find("Tap then wait") != std::string::npos);
+    const QByteArray stored = QByteArray::fromStdString(readFile(draft / "logic.gsbp"));
+    REQUIRE_FALSE(stored.isEmpty());
+    const QJsonObject asset = QJsonDocument::fromJson(stored).object();
+    CHECK(asset.value(QStringLiteral("format")).toString() == u"gamescrcpy.blueprint");
+    CHECK(asset.value(QStringLiteral("kind")).toString() == u"profile");
+    const QJsonArray graphs = asset.value(QStringLiteral("graphs")).toArray();
+    REQUIRE(graphs.size() == 1);
+    CHECK(graphs.first().toObject().value(QStringLiteral("nodes")).toArray().size() == 2);
+    const QJsonObject wire = graphs.first().toObject().value(QStringLiteral("wires")).toArray().first().toObject();
+    CHECK(wire.value(QStringLiteral("from")).toArray() == QJsonArray{event, QStringLiteral("then")});
+    CHECK(wire.value(QStringLiteral("to")).toArray() == QJsonArray{block, QStringLiteral("exec")});
+    CHECK(readFile(draft / "logic.ts") == code);
+    CHECK_FALSE(fs::exists(draft / "logic.blueprint.json"));
+    CHECK_FALSE(fs::exists(made / "logic.gsbp"));
     CHECK_FALSE(fs::exists(made / "logic.blueprint.json"));
     const std::vector<McpDraftFile> files = setup.drafts.diff(kClient, QStringLiteral("profile:blue"));
-    REQUIRE(fileIn(files, QStringLiteral("logic.ts")) != nullptr);
-    REQUIRE(fileIn(files, QStringLiteral("logic.blueprint.json")) != nullptr);
-    CHECK(fileIn(files, QStringLiteral("logic.blueprint.json"))->state == u"added");
+    REQUIRE(fileIn(files, QStringLiteral("logic.gsbp")) != nullptr);
+    CHECK(fileIn(files, QStringLiteral("logic.gsbp"))->state == u"added");
+    CHECK(fileIn(files, QStringLiteral("logic.blueprint.json")) == nullptr);
 
     const McpOutcome wrong = setup.run(QStringLiteral("edit_blueprint"),
                                        {{QStringLiteral("target"), QStringLiteral("profile:blue")},
-                                        {QStringLiteral("operations"), QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("fly")}}}}});
+                                        {QStringLiteral("operations"),
+                                         QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("fly")}}}}});
     CHECK(wrong.code == u"GS-MCP-016");
-    CHECK(readFile(draft / "logic.ts") == code);
-    const McpOutcome drafted = setup.run(QStringLiteral("read_blueprint"), {{QStringLiteral("target"), QStringLiteral("profile:blue")},
-                                                                            {QStringLiteral("draft"), true}});
+    CHECK(textOf(wrong).contains(QStringLiteral("operation 0 (fly): op must be add")));
+    CHECK(QByteArray::fromStdString(readFile(draft / "logic.gsbp")) == stored);
+    const McpOutcome drafted = setup.run(QStringLiteral("read_blueprint"),
+                                         {{QStringLiteral("target"), QStringLiteral("profile:blue")},
+                                          {QStringLiteral("draft"), true}});
+    CAPTURE(textOf(drafted).toStdString());
     REQUIRE_FALSE(drafted.failed);
     CHECK(objectOf(drafted).value(QStringLiteral("draft")).toBool());
+    CHECK(objectOf(drafted).value(QStringLiteral("file")).toString() == u"logic.gsbp");
 }
 
-TEST_CASE("read_blueprint reads a component's own file as its page and edit_blueprint adds an event there (ADR-0091)")
+TEST_CASE("read_blueprint reads a component's own controls/<id>.gsbp and edit_blueprint adds a block there (ADR-0091)")
 {
     Setup setup;
     const fs::path made = setup.folder.path() / "profiles" / "blue";
     writeFile(made / "profile.json", kProfile);
-    writeFile(made / "logic.ts", "keys.F.onPress(async () => {\n    await touch.tap(0.5, 0.5);\n});\n");
     setup.library.reload();
 
-    const McpOutcome read = setup.run(QStringLiteral("read_blueprint"), {{QStringLiteral("target"), QStringLiteral("profile:blue")},
-                                                                       {QStringLiteral("file"), QStringLiteral("controls/jump.ts")},
-                                                                       {QStringLiteral("catalog"), QStringLiteral("onPress")}});
+    const McpOutcome read = setup.run(QStringLiteral("read_blueprint"),
+                                      {{QStringLiteral("target"), QStringLiteral("profile:blue")},
+                                       {QStringLiteral("file"), QStringLiteral("controls/jump.gsbp")}});
     CAPTURE(textOf(read).toStdString());
     REQUIRE_FALSE(read.failed);
-    const QJsonObject blueprint = objectOf(read);
-    const QJsonArray pages = blueprint.value(QStringLiteral("pages")).toArray();
+    const QJsonObject starter = objectOf(read);
+    const QJsonArray pages = starter.value(QStringLiteral("pages")).toArray();
     REQUIRE(pages.size() == 1);
-    CHECK(pages.first().toObject().value(QStringLiteral("title")).toString() == QStringLiteral("Jump · Space"));
-    bool event = false;
-    for (const QJsonValue& entry : blueprint.value(QStringLiteral("catalog")).toArray()) {
-        if (entry.toObject().value(QStringLiteral("id")).toString() == u"event:controls.jump.onPress") {
-            event = true;
+    const QString page = pages.first().toObject().value(QStringLiteral("page")).toString();
+    const QJsonObject graph = starter.value(QStringLiteral("graphs")).toArray().first().toObject();
+    const QJsonArray nodes = graph.value(QStringLiteral("nodes")).toArray();
+    REQUIRE(nodes.size() == 4);
+    CHECK(nodes.first().toObject().value(QStringLiteral("type")).toString() == u"event.control");
+    CHECK(nodes.first().toObject().value(QStringLiteral("data")).toObject().value(QStringLiteral("event")).toString() ==
+          u"onPress");
+    QString action;
+    for (const QJsonValue& value : nodes) {
+        const QJsonObject node = value.toObject();
+        if (action.isEmpty() && node.value(QStringLiteral("type")).toString() == u"default.action") {
+            action = node.value(QStringLiteral("key")).toString();
         }
     }
-    CHECK(event);
+    REQUIRE_FALSE(action.isEmpty());
 
-    const QJsonArray operations{
-        QJsonObject{{QStringLiteral("op"), QStringLiteral("add")},
-                    {QStringLiteral("id"), QStringLiteral("event:controls.jump.onPress")},
-                    {QStringLiteral("page"), QString()},
-                    {QStringLiteral("x"), 300}, {QStringLiteral("y"), 80}}};
-    const McpOutcome edited = setup.run(QStringLiteral("edit_blueprint"),
-                                        {{QStringLiteral("target"), QStringLiteral("profile:blue")},
-                                         {QStringLiteral("file"), QStringLiteral("controls/jump.ts")},
-                                         {QStringLiteral("operations"), operations}});
+    const McpOutcome edited = setup.run(
+        QStringLiteral("edit_blueprint"),
+        {{QStringLiteral("target"), QStringLiteral("profile:blue")},
+         {QStringLiteral("file"), QStringLiteral("controls/jump.gsbp")},
+         {QStringLiteral("operations"),
+          QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("add")},
+                                 {QStringLiteral("id"), QStringLiteral("flow.delay")},
+                                 {QStringLiteral("page"), page},
+                                 {QStringLiteral("from"), action},
+                                 {QStringLiteral("fromPin"), QStringLiteral("then")}}}}});
     CAPTURE(textOf(edited).toStdString());
     REQUIRE_FALSE(edited.failed);
+    CHECK(objectOf(edited).value(QStringLiteral("changed")).toBool());
     const fs::path draft = setup.drafts.folderOf(kClient, QStringLiteral("profile:blue"));
-    const std::string code = readFile(draft / "controls" / "jump.ts");
-    CAPTURE(code);
-    CHECK(code.find("controls.jump.onPress(") != std::string::npos);
-    CHECK(readFile(draft / "logic.ts").find("controls.jump") == std::string::npos);
+    const std::string written = readFile(draft / "controls" / "jump.gsbp");
+    CAPTURE(written);
+    CHECK(written.find("flow.delay") != std::string::npos);
+    const QJsonObject asset = QJsonDocument::fromJson(QByteArray::fromStdString(written)).object();
+    CHECK(asset.value(QStringLiteral("kind")).toString() == u"control");
+    CHECK(asset.value(QStringLiteral("control")).toString() == u"jump");
+    CHECK_FALSE(fs::exists(draft / "logic.gsbp"));
+    CHECK_FALSE(fs::exists(made / "controls" / "jump.gsbp"));
+}
+
+TEST_CASE("R10: a refused blueprint operation writes nothing and $0 names the block an earlier operation made")
+{
+    Setup setup;
+    const fs::path made = setup.folder.path() / "profiles" / "mid";
+    writeFile(made / "profile.json", kProfile);
+    setup.library.reload();
+
+    const McpOutcome refused = setup.run(
+        QStringLiteral("edit_blueprint"),
+        {{QStringLiteral("target"), QStringLiteral("profile:mid")},
+         {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+         {QStringLiteral("operations"),
+          QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("add")},
+                                 {QStringLiteral("id"), QStringLiteral("call.api:ui.toast")}},
+                     QJsonObject{{QStringLiteral("op"), QStringLiteral("add")},
+                                 {QStringLiteral("id"), QStringLiteral("nothing.at.all")}}}}});
+    CAPTURE(textOf(refused).toStdString());
+    CHECK(refused.code == u"GS-MCP-016");
+    CHECK(textOf(refused).contains(QStringLiteral("operation 1 (add) was refused")));
+    const fs::path draft = setup.drafts.folderOf(kClient, QStringLiteral("profile:mid"));
+    CHECK_FALSE(fs::exists(draft / "logic.gsbp"));
+    CHECK_FALSE(fs::exists(made / "logic.gsbp"));
+
+    const McpOutcome badKey = setup.run(QStringLiteral("edit_blueprint"),
+                                        {{QStringLiteral("target"), QStringLiteral("profile:mid")},
+                                         {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+                                         {QStringLiteral("operations"),
+                                          QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("remove")},
+                                                                 {QStringLiteral("nodes"), QJsonArray{QStringLiteral("$3")}}}}}});
+    CAPTURE(textOf(badKey).toStdString());
+    CHECK(badKey.code == u"GS-MCP-016");
+    CHECK(textOf(badKey).contains(QStringLiteral("$3 refers to no block made by an earlier operation")));
+
+    const McpOutcome edited = setup.run(
+        QStringLiteral("edit_blueprint"),
+        {{QStringLiteral("target"), QStringLiteral("profile:mid")},
+         {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+         {QStringLiteral("operations"),
+          QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("add")},
+                                 {QStringLiteral("id"), QStringLiteral("call.api:sleep")}},
+                     QJsonObject{{QStringLiteral("op"), QStringLiteral("setValue")},
+                                 {QStringLiteral("node"), QStringLiteral("$0")},
+                                 {QStringLiteral("pin"), QStringLiteral("ms")},
+                                 {QStringLiteral("value"), 250}},
+                     QJsonObject{{QStringLiteral("op"), QStringLiteral("connect")},
+                                 {QStringLiteral("from"), QStringLiteral("n1")},
+                                 {QStringLiteral("fromPin"), QStringLiteral("then")},
+                                 {QStringLiteral("to"), QStringLiteral("$0")},
+                                 {QStringLiteral("toPin"), QStringLiteral("exec")}}}}});
+    CAPTURE(textOf(edited).toStdString());
+    REQUIRE_FALSE(edited.failed);
+    const QJsonObject reply = objectOf(edited);
+    const QJsonArray keys = reply.value(QStringLiteral("keys")).toArray();
+    REQUIRE(keys.size() == 3);
+    CHECK(keys.at(0).toString() == u"n2");
+    CHECK(keys.at(1).isNull());
+    CHECK(keys.at(2).isNull());
+    bool missingValue = false;
+    for (const QJsonValue& value : reply.value(QStringLiteral("diagnostics")).toArray()) {
+        missingValue = missingValue || value.toObject().value(QStringLiteral("code")).toString() == u"bp.requiredPin";
+    }
+    CHECK_FALSE(missingValue);
+    const QJsonObject graph = reply.value(QStringLiteral("graph")).toObject();
+    CHECK(graph.value(QStringLiteral("nodes")).toArray().size() == 2);
+    CHECK(graph.value(QStringLiteral("wires")).toArray().size() == 1);
+    const QJsonArray nodes = QJsonDocument::fromJson(QByteArray::fromStdString(readFile(draft / "logic.gsbp")))
+                                 .object()
+                                 .value(QStringLiteral("graphs"))
+                                 .toArray()
+                                 .first()
+                                 .toObject()
+                                 .value(QStringLiteral("nodes"))
+                                 .toArray();
+    REQUIRE(nodes.size() == 2);
+    CHECK(nodes.at(1).toObject().value(QStringLiteral("values")).toObject().value(QStringLiteral("ms")).toInt() == 250);
+}
+
+TEST_CASE("R10: blueprint variable and type operations write members, and read_blueprint's catalog takes words")
+{
+    Setup setup;
+    const fs::path made = setup.folder.path() / "profiles" / "members";
+    writeFile(made / "profile.json", kProfile);
+    setup.library.reload();
+
+    const McpOutcome edited = setup.run(
+        QStringLiteral("edit_blueprint"),
+        {{QStringLiteral("target"), QStringLiteral("profile:members")},
+         {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+         {QStringLiteral("operations"),
+          QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("variable")},
+                                 {QStringLiteral("name"), QStringLiteral("armed")},
+                                 {QStringLiteral("type"), QStringLiteral("bool")},
+                                 {QStringLiteral("default"), true}},
+                     QJsonObject{{QStringLiteral("op"), QStringLiteral("type")},
+                                 {QStringLiteral("kind"), QStringLiteral("struct")},
+                                 {QStringLiteral("name"), QStringLiteral("Target")}},
+                     QJsonObject{{QStringLiteral("op"), QStringLiteral("editType")},
+                                 {QStringLiteral("name"), QStringLiteral("Target")},
+                                 {QStringLiteral("field"), QStringLiteral("addField")}}}}});
+    CAPTURE(textOf(edited).toStdString());
+    REQUIRE_FALSE(edited.failed);
+    const QJsonArray keys = objectOf(edited).value(QStringLiteral("keys")).toArray();
+    REQUIRE(keys.size() == 3);
+    CHECK(keys.at(0).toString() == u"v1");
+    CHECK(keys.at(1).toString() == u"t1");
+    CHECK(keys.at(2).toString() == u"t1");
+
+    const McpOutcome read = setup.run(QStringLiteral("read_blueprint"),
+                                      {{QStringLiteral("target"), QStringLiteral("profile:members")},
+                                       {QStringLiteral("draft"), true},
+                                       {QStringLiteral("catalog"), QStringLiteral("toast")}});
+    CAPTURE(textOf(read).toStdString());
+    REQUIRE_FALSE(read.failed);
+    const QJsonObject result = objectOf(read);
+    const QJsonObject members = result.value(QStringLiteral("members")).toObject();
+    const QJsonArray variables = members.value(QStringLiteral("variables")).toArray();
+    REQUIRE(variables.size() == 1);
+    CHECK(variables.first().toObject().value(QStringLiteral("name")).toString() == u"armed");
+    CHECK(variables.first().toObject().value(QStringLiteral("type")).toString() == u"bool");
+    CHECK(variables.first().toObject().value(QStringLiteral("default")).toBool());
+    const QJsonArray structs = members.value(QStringLiteral("structs")).toArray();
+    REQUIRE(structs.size() == 1);
+    CHECK(structs.first().toObject().value(QStringLiteral("name")).toString() == u"Target");
+    CHECK(structs.first().toObject().value(QStringLiteral("fields")).toArray().size() == 2);
+    QStringList calls;
+    for (const QJsonValue& entry : result.value(QStringLiteral("catalog")).toArray()) {
+        const QString call = entry.toObject().value(QStringLiteral("call")).toString();
+        if (!call.isEmpty()) {
+            calls.append(call);
+        }
+    }
+    CHECK(calls.contains(QStringLiteral("ui.toast")));
+    CHECK(calls.size() < 60);
+}
+
+TEST_CASE("R10: the blueprint tools take only .gsbp files, refuse an unknown page and have no setCode")
+{
+    Setup setup;
+    const fs::path made = setup.folder.path() / "profiles" / "files";
+    writeFile(made / "profile.json", kProfile);
+    writeFile(made / "logic.ts", "log.info(\"ready\");\n");
+    writeFile(made / "logic.blueprint.json", "{\"format\":\"gamescrcpy.blueprint.layout\",\"version\":1}\n");
+    setup.library.reload();
+
+    const McpOutcome none = setup.run(QStringLiteral("read_blueprint"),
+                                      {{QStringLiteral("target"), QStringLiteral("profile:files")}});
+    CAPTURE(textOf(none).toStdString());
+    CHECK(none.code == u"GS-MCP-016");
+    CHECK(textOf(none) ==
+          QStringLiteral("GS-MCP-016 the folder has no blueprint (logic.gsbp, task.gsbp, component.gsbp or "
+                         "library.gsbp); give file, such as logic.gsbp, to start one"));
+
+    for (const QString& path : {QStringLiteral("logic.ts"), QStringLiteral("logic.blueprint.json"),
+                                QStringLiteral("../logic.gsbp"), QStringLiteral("C:/x.gsbp")}) {
+        const McpOutcome refused = setup.run(QStringLiteral("read_blueprint"),
+                                             {{QStringLiteral("target"), QStringLiteral("profile:files")},
+                                              {QStringLiteral("file"), path}});
+        CAPTURE(path.toStdString());
+        CHECK(refused.code == u"GS-MCP-016");
+        CHECK(textOf(refused).contains(QStringLiteral("is not a blueprint file inside the folder")));
+    }
+
+    const McpOutcome missing = setup.run(QStringLiteral("read_blueprint"),
+                                         {{QStringLiteral("target"), QStringLiteral("profile:files")},
+                                          {QStringLiteral("file"), QStringLiteral("other.gsbp")}});
+    CHECK(textOf(missing) == QStringLiteral("GS-MCP-016 there is no file other.gsbp in the folder"));
+
+    const McpOutcome page = setup.run(QStringLiteral("read_blueprint"),
+                                      {{QStringLiteral("target"), QStringLiteral("profile:files")},
+                                       {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+                                       {QStringLiteral("page"), QStringLiteral("zz")}});
+    CHECK(page.code == u"GS-MCP-016");
+    CHECK(textOf(page) == QStringLiteral("GS-MCP-016 there is no page zz in logic.gsbp; read the blueprint without "
+                                         "page to list them"));
+
+    writeFile(made / "library.gsbp", "{\"format\":\"something.else\",\"version\":1}\n");
+    const McpOutcome broken = setup.run(QStringLiteral("read_blueprint"),
+                                        {{QStringLiteral("target"), QStringLiteral("profile:files")},
+                                         {QStringLiteral("file"), QStringLiteral("library.gsbp")}});
+    CHECK(broken.code == u"GS-MCP-016");
+    CHECK(textOf(broken).contains(QStringLiteral("library.gsbp cannot be read as a blueprint")));
+
+    const McpOutcome setCode = setup.run(
+        QStringLiteral("edit_blueprint"),
+        {{QStringLiteral("target"), QStringLiteral("profile:files")},
+         {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+         {QStringLiteral("operations"),
+          QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("setCode")},
+                                 {QStringLiteral("node"), QStringLiteral("n1")},
+                                 {QStringLiteral("code"), QStringLiteral("await sleep(100);")}}}}});
+    CHECK(setCode.code == u"GS-MCP-016");
+    CHECK(textOf(setCode).contains(QStringLiteral("operation 0 (setCode): op must be add")));
+    CHECK_FALSE(fs::exists(setup.drafts.folderOf(kClient, QStringLiteral("profile:files")) / "logic.gsbp"));
 }
 
 TEST_CASE("check returns the problems gs check finds in a broken file")
