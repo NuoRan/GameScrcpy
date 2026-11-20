@@ -388,7 +388,9 @@ std::optional<ComponentEntry> readComponent(const std::filesystem::path& folder,
         entry.category = QString::fromStdString(read.asset->component.category);
         const QString base = QString::fromStdString(read.asset->component.base);
         if (base.startsWith(QStringLiteral("builtin:"))) {
-            entry.base = builtInClass(base.section(u':', 1));
+            const QString name = base.section(u':', 1);
+            const QString fromType = builtInClass(name);
+            entry.base = fromType.isEmpty() ? name : fromType;
         } else if (base.startsWith(QStringLiteral("component:"))) {
             entry.parent = base.section(u':', 1);
         }

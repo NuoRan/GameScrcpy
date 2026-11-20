@@ -724,10 +724,10 @@ TEST_CASE("ADR-0091: making the debugged copy of the modules is not counted agai
 TEST_CASE("R10: a debugged blueprint stops by block id, shows its pins and steps over, into and out of a function")
 {
     Fixture fixture;
-    fixture.folder.write("main.js", "export default async function () {}\n");
-    gs::script::ScriptSource source = fixture.folder.source("main.js");
+    fixture.folder.write("main.ts", "export default async function () {}\n");
+    gs::script::ScriptSource source = fixture.folder.source("main.ts");
     source.transform = [](const std::string& module, const std::string&) -> std::optional<std::string> {
-        if (module != "main.js") {
+        if (module != "main.ts") {
             return std::nullopt;
         }
         return std::string(R"js(const __gs = __gsFor("logic.gsbp");

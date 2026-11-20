@@ -2125,6 +2125,10 @@ Outcome Blueprint::renameControl(std::string_view from, std::string_view to) con
     Asset next = asset();
     const std::string prefix = "controls." + std::string(from) + ".";
     bool any = false;
+    if (next.control == from) {
+        next.control = std::string(to);
+        any = true;
+    }
     for (Graph& canvas : next.graphs) {
         for (Node& node : canvas.nodes) {
             if (!node.data.is_object()) {

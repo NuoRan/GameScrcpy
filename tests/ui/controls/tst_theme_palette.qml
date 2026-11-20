@@ -25,7 +25,7 @@ TestCase {
         "bpComment", "bpCommentStroke", "bpCommentBlue", "bpCommentBlueStroke", "bpCommentGreen",
         "bpCommentGreenStroke", "bpCommentAmber", "bpCommentAmberStroke", "bpCommentRed", "bpCommentRedStroke",
         "bpCommentPurple", "bpCommentPurpleStroke",
-        "bpBubble", "bpBubbleStroke", "bpLabel"
+        "bpBubble", "bpBubbleStroke", "bpLabel", "bpLatent", "bpDeadStroke"
     ]
     property var savedPalette: ({})
     property bool savedDark: true

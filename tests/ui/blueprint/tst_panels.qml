@@ -256,6 +256,8 @@ Item {
 
         function test_membersShowAndActivate() {
             verify(findChild(sidebar, "bpMember_controls_control:aim_held") === null)
+            sidebar.collapsed = { graphs: true, functions: true, vars: true, events: true, dispatchers: true,
+                                  structs: true }
             sidebar.expanded = { "controls/control:aim": true }
             const member = findChild(sidebar, "bpMember_controls_control:aim_held")
             verify(member !== null)

@@ -5,7 +5,7 @@
 
 namespace gs::app {
 
-inline constexpr std::array<std::string_view, 99> kThemeTokenNames{
+inline constexpr std::array<std::string_view, 101> kThemeTokenNames{
     "bgBase",       "bgRaised",      "bgOverlay",     "bgElevated",    "bgSunken",     "bgFrosted",
     "bgCode",       "bgEditor",
     "strokeSubtle", "strokeDefault", "strokeStrong",  "stateHover",    "statePress",   "stateSelected",
@@ -25,6 +25,6 @@ inline constexpr std::array<std::string_view, 99> kThemeTokenNames{
     "bpComment",    "bpCommentStroke", "bpCommentBlue", "bpCommentBlueStroke", "bpCommentGreen",
     "bpCommentGreenStroke", "bpCommentAmber", "bpCommentAmberStroke", "bpCommentRed", "bpCommentRedStroke",
     "bpCommentPurple", "bpCommentPurpleStroke",
-    "bpBubble",     "bpBubbleStroke", "bpLabel"};
+    "bpBubble",     "bpBubbleStroke", "bpLabel",       "bpLatent",      "bpDeadStroke"};
 
 }
