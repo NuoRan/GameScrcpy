@@ -94,7 +94,7 @@ void emitTimelines(Build& b)
                 continue;
             }
             emitTimelineStart(b, graph, node, false);
-            if (boolData(node.data, "autoPlay")) {
+            if (boolData(node, "autoPlay")) {
                 put(b, timelineVar(b.asset, node) + ".play(true);");
             }
         }
@@ -122,7 +122,7 @@ void emitTimelineAutoplay(Build& b)
             continue;
         }
         for (const Node& node : graph.nodes) {
-            if (node.type == "flow.timeline" && boolData(node.data, "autoPlay")) {
+            if (node.type == "flow.timeline" && boolData(node, "autoPlay")) {
                 put(b, "this." + timelineVar(b.asset, node) + ".play(true);");
             }
         }

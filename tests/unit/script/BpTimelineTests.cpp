@@ -416,7 +416,7 @@ TEST_CASE("R10: two placements of one component blueprint keep separate timeline
     tracks.push_back(track("k1", "value", "float", nlohmann::json::array({key(0, 0), key(1, 1)})));
     nlohmann::json component = fileJson(
         nlohmann::json::array({eventGraph(
-            nlohmann::json::array({node("n1", "event.ready"},
+            nlohmann::json::array({node("n1", "event.ready"),
                                    timeline("n2", 1, false, false, tracks),
                                    setNode("n3", "v1")}),
             nlohmann::json::array({wire("n1", "then", "n2", "playFromStart"),

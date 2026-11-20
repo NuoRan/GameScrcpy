@@ -763,7 +763,7 @@ void emitSetup(Build& b)
                 continue;
             }
             for (const Node& node : graph.nodes) {
-                if (node.type == "flow.timeline" && boolData(node.data, "autoPlay")) {
+                if (node.type == "flow.timeline" && boolData(node, "autoPlay")) {
                     return true;
                 }
             }

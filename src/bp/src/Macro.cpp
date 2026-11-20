@@ -160,9 +160,9 @@ struct Expander {
             return found;
         };
 
-        for (const Wire& wire : graph.wires) {
-            const bool fromEntry = entry != nullptr && wire.from.node == entry->id;
-            const bool toExit = exit != nullptr && wire.to.node == exit->id;
+        for (const Wire& link : graph.wires) {
+            const bool fromEntry = entry != nullptr && link.from.node == entry->id;
+            const bool toExit = exit != nullptr && link.to.node == exit->id;
             if (fromEntry && toExit) {
                 Node pass;
                 pass.id = prefix + "pass" + std::to_string(++passes);
@@ -174,27 +174,27 @@ struct Expander {
                 pass.y = entry->y;
                 const std::string passId = pass.id;
                 out.nodes.push_back(std::move(pass));
-                sub.entryTargets[wire.from.pin].push_back(PinRef{.node = passId, .pin = "in"});
-                sub.exitSources[wire.to.pin].push_back(PinRef{.node = passId, .pin = "out"});
+                sub.entryTargets[link.from.pin].push_back(PinRef{.node = passId, .pin = "in"});
+                sub.exitSources[link.to.pin].push_back(PinRef{.node = passId, .pin = "out"});
                 continue;
             }
             if (fromEntry) {
-                for (const PinRef& target : resolvedTargets(wire.to)) {
-                    sub.entryTargets[wire.from.pin].push_back(target);
+                for (const PinRef& target : resolvedTargets(link.to)) {
+                    sub.entryTargets[link.from.pin].push_back(target);
                 }
                 continue;
             }
             if (toExit) {
-                for (const PinRef& source : resolvedSources(wire.from)) {
-                    sub.exitSources[wire.to.pin].push_back(source);
+                for (const PinRef& source : resolvedSources(link.from)) {
+                    sub.exitSources[link.to.pin].push_back(source);
                 }
                 continue;
             }
-            const std::vector<PinRef> sources = resolvedSources(wire.from);
+            const std::vector<PinRef> sources = resolvedSources(link.from);
             if (sources.empty()) {
                 continue;
             }
-            const std::vector<PinRef> targets = resolvedTargets(wire.to);
+            const std::vector<PinRef> targets = resolvedTargets(link.to);
             for (const PinRef& source : sources) {
                 for (const PinRef& target : targets) {
                     wire(out, source, target);

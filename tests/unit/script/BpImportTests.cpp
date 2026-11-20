@@ -269,7 +269,7 @@ TEST_CASE("R10: code starts a public custom event and calls a public function of
     nlohmann::json blueprint = fileOf(
         "profile",
         nlohmann::json::array(
-            {{"id", "g1"},
+            {{{"id", "g1"},
              {"kind", "event"},
              {"name", "events"},
              {"nodes",
@@ -287,7 +287,7 @@ TEST_CASE("R10: code starts a public custom event and calls a public function of
                        nlohmann::json::array({node("n5", "function.entry"), logNode("n6", "hello from the blueprint"),
                                               node("n7", "function.return")}),
                        nlohmann::json::array({wire("n5", "then", "n6", "exec"),
-                                              wire("n6", "then", "n7", "exec")})))});
+                                              wire("n6", "then", "n7", "exec")}))}));
     gs::script::ScriptFiles compiled;
     compiled.emplace("logic.gsbp", compiledModule(blueprint, "logic.gsbp"));
     Harness harness;

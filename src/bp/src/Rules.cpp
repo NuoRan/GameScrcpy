@@ -1288,7 +1288,7 @@ std::vector<Diagnostic> validate(const Asset& asset, const Context& context)
     for (const Graph& graph : asset.graphs) {
         checkGraph(asset, graph, context, say, moduleNames, out);
     }
-    detail::expandNested(asset, context, out);
+    static_cast<void>(detail::expandNested(asset, context, out));
     return out;
 }
 

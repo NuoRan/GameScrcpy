@@ -8,7 +8,7 @@ namespace gs::script::detail {
 
 inline constexpr std::string_view kPreludeName = "<gs>";
 
-inline constexpr std::array<std::string_view, 22> kPreludeParts{
+inline constexpr std::array<std::string_view, 23> kPreludeParts{
     R"js(((host) => {
     "use strict";
     const defineProperty = Object.defineProperty;
@@ -5084,7 +5084,8 @@ inline constexpr std::array<std::string_view, 22> kPreludeParts{
         const y = value !== null && typeof value === "object" && typeof value.y === "number" ? value.y : 0.5;
         return freeze({ x, y });
     };
-    const bpTimelineValue = (track, at) => {
+)js",
+    R"js(    const bpTimelineValue = (track, at) => {
         const keys = Array.isArray(track.keys) ? track.keys : [];
         if (keys.length === 0) {
             return track.kind === "point" ? freeze({ x: 0.5, y: 0.5 }) : 0;

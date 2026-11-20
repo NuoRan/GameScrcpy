@@ -471,7 +471,10 @@ TEST_CASE("R10 BP-APP-109 a diff base that cannot be read leaves the canvas unma
     CHECK(model.diffRemoved().isEmpty());
     for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
         CHECK(value.toMap().value(QStringLiteral("diff")).toString().isEmpty());
-TEST_CASE("R10 BP-APP-108 references are searched in the file and in the whole profile")
+    }
+}
+
+TEST_CASE("R10 BP-APP-111 references are searched in the file and in the whole profile")
 {
     const Application application;
     QTemporaryDir profile;

@@ -263,7 +263,7 @@ TEST_CASE("R10: a timeline with broken settings shows the first problem and refu
     const Asset asset = parse(fileJson(Json::array({graphJson("g1", "event", std::move(nodes))})).dump());
     const Graph* graph = findGraph(asset, "g1");
     REQUIRE(graph != nullptr);
-    const NodeSpec spec = specOf(asset, *graph, *graph->nodes.back(), *makeContext());
+    const NodeSpec spec = specOf(asset, *graph, graph->nodes.back(), *makeContext());
     CHECK(spec.known);
     CHECK_FALSE(spec.problem.empty());
     CHECK(hasDiagnostic(validate(asset, *makeContext()), "bp.timelineData"));
@@ -435,7 +435,7 @@ TEST_CASE("R10: the details of a timeline show its settings and the editor butto
     const nlohmann::ordered_json& fields = details["groups"][0]["fields"];
     const auto byName = [&fields](std::string_view name) -> const nlohmann::ordered_json* {
         for (const nlohmann::ordered_json& item : fields) {
-            if (item["name"] == name) {
+            if (item.value("name", std::string()) == name) {
                 return &item;
             }
         }

@@ -977,7 +977,7 @@ TEST_CASE("R10: a blueprint interface call runs the implementation of the target
                                    {{"target", "holdF"}, {"p1", 5}}),
                                bpn("n3", "call.api", {{"member", "ui.toast"}})}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
-                               bpw("n2", "p2", "n3", "message")})}));
+                               bpw("n2", "p2", "n3", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
@@ -999,7 +999,7 @@ TEST_CASE("R10: a target without an implementation gives the default outputs and
                                    {{"target", "tapG"}, {"p1", 5}}),
                                bpn("n3", "call.api", {{"member", "ui.toast"}})}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
-                               bpw("n2", "p2", "n3", "message")})}));
+                               bpw("n2", "p2", "n3", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
@@ -1036,7 +1036,7 @@ TEST_CASE("R10: a waiting implementation is awaited before the path goes on")
                                bpn("n2", "call.interface", {{"interface", "Damageable"}, {"function", "takeDamage"}},
                                    {{"target", "holdF"}, {"p1", 5}}),
                                logNode("n7", "after")}),
-        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n7", "exec")})}));
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n7", "exec")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"}});
@@ -1060,7 +1060,7 @@ TEST_CASE("R10: the implements check is true only for a target that implements t
                                    {{"target", "tapG"}}),
                                bpn("n5", "call.api", {{"member", "ui.toast"}})}),
         nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n3", "then", "n5", "exec"),
-                               bpw("n2", "result", "n3", "message"), bpw("n4", "result", "n5", "message")})}));
+                               bpw("n2", "result", "n3", "message"), bpw("n4", "result", "n5", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
@@ -1095,7 +1095,7 @@ TEST_CASE("R10: two controls of one blueprint component keep their own implement
              {{"interface", "Damageable"},
               {"name", "takeDamage"},
               {"inputs", {{{"id", "p1"}, {"name", "amount"}, {"type", "float"}}}},
-              {"outputs", {{{"id", "p2"}, {"name", "left"}, {"type", "float"}}}}})})};
+              {"outputs", {{{"id", "p2"}, {"name", "left"}, {"type", "float"}}}}})})}};
     gs::script::ScriptFiles modules;
     modules["@component/mine/myComp/component.gsbp"] =
         compiledModule(component, *interfaceContext("@component/mine/myComp/component.gsbp"),
@@ -1110,7 +1110,7 @@ TEST_CASE("R10: two controls of one blueprint component keep their own implement
                                bpn("n5", "call.api", {{"member", "ui.toast"}})}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
                                bpw("n3", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
-                               bpw("n2", "p2", "n3", "message"), bpw("n4", "p2", "n5", "message")})}));
+                               bpw("n2", "p2", "n3", "message"), bpw("n4", "p2", "n5", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
     Harness harness;
     harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
