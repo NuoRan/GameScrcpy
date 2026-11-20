@@ -33,6 +33,8 @@
 
 namespace gs::app {
 
+std::vector<TaskParamSpec> blueprintParamsIn(std::string_view json);
+
 namespace {
 
 TaskLibrary* s_instance = nullptr;

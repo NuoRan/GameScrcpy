@@ -1,6 +1,7 @@
 #include "Fixture.h"
 
 #include <gs/bp/Compile.h>
+#include <gs/bp/Nodes.h>
 
 #include <doctest/doctest.h>
 

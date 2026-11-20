@@ -854,7 +854,7 @@ TEST_CASE("R10: each new-file menu entry writes the starter of its kind under it
     const std::vector<ProfileName> controls{{.id = QStringLiteral("jump"), .detail = QStringLiteral("Jump")}};
     for (const NewFileEntry& entry : newFileEntries(dir.path(), controls, false, false)) {
         if (entry.kind != QStringLiteral("blueprint")) {
-            CHECK(entry.id == QStringLiteral("code") || entry.id == QStringLiteral("file"));
+            CHECK((entry.id == QStringLiteral("code") || entry.id == QStringLiteral("file")));
             CHECK(entry.path.isEmpty());
             continue;
         }

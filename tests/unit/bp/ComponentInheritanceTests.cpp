@@ -33,12 +33,10 @@ std::string componentJson(std::string_view name, std::string_view base)
 TEST_CASE("R10: a component based on another component compiles to an import and extends it")
 {
     const gs::bp::Asset asset = bp_test::parse(componentJson("Child", "component:mine/parent"));
-    auto context = bp_test::context(kComponentFile);
+    auto context = bp_test::context(std::string(kComponentFile));
     context->baseRef = "mine/parent";
     const gs::bp::CompileResult result = gs::bp::compile(asset, *context, {.module = std::string(kComponentFile)});
-    if (!result.ok) {
-        INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
-    }
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     const std::string& code = result.javascript;
     CHECK(code.find("import __bpBase from \"@component/mine/parent\";") != std::string::npos);
@@ -51,7 +49,7 @@ TEST_CASE("R10: a component based on another component compiles to an import and
 TEST_CASE("R10: a component based on a built-in class still extends it directly")
 {
     const gs::bp::Asset asset = bp_test::parse(componentJson("Child", "builtin:Hold"));
-    auto context = bp_test::context(kComponentFile);
+    auto context = bp_test::context(std::string(kComponentFile));
     context->baseShape = "Hold";
     const gs::bp::CompileResult result = gs::bp::compile(asset, *context, {.module = std::string(kComponentFile)});
     REQUIRE(result.ok);

@@ -439,7 +439,7 @@ void emitControlEvent(Build& b, const Graph& graph, const Node& node)
     put(b, target + "(");
     ++b.depth;
     emitHandler(b, graph, node, "__x",
-                ", { again: \"parallel\", consume: " + (consume ? "true" : "false") + " });");
+                std::string(", { again: \"parallel\", consume: ") + (consume ? "true" : "false") + " });");
     --b.depth;
     if (keyed) {
         --b.depth;

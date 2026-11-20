@@ -560,7 +560,7 @@ TEST_CASE("R10: the context reads the profile, the resources, the library and th
                   "templates":[{"name":"startButton","file":"startButton.png","threshold":0.9,"match":"color",
                                 "region":"bottomRight","source":{"width":1080,"height":2400}}],
                   "regions":[{"name":"bottomRight","x":0.5,"y":0.6,"width":0.5,"height":0.4}],
-                  "points":[{"name":"娲诲姩鍏ュ彛","x":0.12,"y":0.08}]})");
+                  "points":[{"name":"活动入口","x":0.12,"y":0.08}]})");
     writeFile(folder / "library.ts",
               "/**\n * Fires twice.\n * @category Combat\n */\n"
               "export function burst(times: number): void {}\n"
@@ -594,7 +594,7 @@ TEST_CASE("R10: the context reads the profile, the resources, the library and th
     CHECK(context->images[0].name == "startButton");
     CHECK(context->images[0].preview.ends_with("startButton.png"));
     CHECK(joinIds(context->regions) == "bottomRight");
-    CHECK(joinIds(context->points) == "娲诲姩鍏ュ彛");
+    CHECK(joinIds(context->points) == "活动入口");
     const auto listed = [&context](std::string_view file) {
         return std::find(context->files.begin(), context->files.end(), file) != context->files.end();
     };

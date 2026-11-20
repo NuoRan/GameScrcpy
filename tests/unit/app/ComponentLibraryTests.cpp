@@ -543,7 +543,7 @@ TEST_CASE("R10: copying a blueprint component rewrites its base and a code child
 
     const QString codeChild = library.add(QStringLiteral("Child code"), copy);
     REQUIRE_FALSE(codeChild.isEmpty());
-    const QString text = readLines(pathOf(library.find(codeChild)->folder) / "component.ts");
+    const std::string text = readLines(pathOf(library.find(codeChild)->folder) / "component.ts");
     CHECK(text.starts_with("import Child from \"../child/component.gsbp\";"));
 
     const QString blueprintChild = library.add(QStringLiteral("Child blueprint"), copy, QStringLiteral("blueprint"));

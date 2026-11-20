@@ -211,7 +211,7 @@ nlohmann::json bpg(std::string id, std::string kind, nlohmann::json nodes, nlohm
 {
     nlohmann::json graph = {{"id", std::move(id)},
                             {"kind", std::move(kind)},
-                            {"name", "鍥?},
+                            {"name", "图"},
                             {"nodes", std::move(nodes)},
                             {"wires", std::move(wires)},
                             {"comments", nlohmann::json::array()}};
@@ -394,8 +394,8 @@ TEST_CASE("R10: a pure function called twice gives each call its own value")
 TEST_CASE("R10: a custom event starts from another event with its arguments")
 {
     nlohmann::json custom = bpn("n4", "event.custom",
-                                {{"name", "鍒囨崲浜?}, {"public", false},
-                                 {"params", {{{"id", "p1"}, {"name", "寮€鐫€"}, {"type", "bool"}}}}});
+                                {{"name", "切换了"}, {"public", false},
+                                 {"params", {{{"id", "p1"}, {"name", "开着"}, {"type", "bool"}}}}});
     const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
         nlohmann::json::array({bpn("n1", "event.load"),
                                bpn("n2", "call.event", {{"event", "n4"}}, {{"p1", true}}),
@@ -550,15 +550,15 @@ TEST_CASE("R10: a state machine runs its states in order and takes the transitio
 {
     nlohmann::json start = bpg("s1", "state",
                                nlohmann::json::array({bpn("n5", "state.entry"),
-                                                      logNode("n6", "澶у巺"),
+                                                      logNode("n6", "大厅"),
                                                       bpn("n7", "state.goto", {{"state", "s2"}},
-                                                          {{"reason", "鐐逛簡寮€濮?}})}),
+                                                          {{"reason", "点了开始"}})}),
                                nlohmann::json::array({bpw("n5", "then", "n6", "exec"),
                                                       bpw("n6", "then", "n7", "exec")}),
                                {{"name", "澶у巺"}, {"machine", "m1"}});
     nlohmann::json second = bpg("s2", "state",
                                 nlohmann::json::array({bpn("n8", "state.entry"),
-                                                       logNode("n9", "鎴樻枟"),
+                                                       logNode("n9", "战斗"),
                                                        bpn("n10", "state.finish")}),
                                 nlohmann::json::array({bpw("n8", "then", "n9", "exec"),
                                                        bpw("n9", "then", "n10", "exec")}),
@@ -566,7 +566,7 @@ TEST_CASE("R10: a state machine runs its states in order and takes the transitio
     nlohmann::json machine = bpg("m1", "machine",
                                  nlohmann::json::array({bpn("n3", "machine.state", {{"state", "s1"}, {"start", true}}),
                                                         bpn("n4", "machine.state", {{"state", "s2"}})}),
-                                 nlohmann::json::array(), {{"name", "鎸傛満"}});
+                                 nlohmann::json::array(), {{"name", "挂机"}});
     const nlohmann::json file = bpfile(nlohmann::json::array(
         {eventGraph(nlohmann::json::array({bpn("n1", "event.load"),
                                            bpn("n2", "flow.machine", {{"machine", "m1"}})}),
@@ -576,7 +576,7 @@ TEST_CASE("R10: a state machine runs its states in order and takes the transitio
     harness.load(compiled(file));
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "澶у巺|鎴樻枟");
+    CHECK(joined(harness.logs()) == "大厅|战斗");
 }
 
 TEST_CASE("R10: calling a custom event goes on when the event reaches its first latent node")

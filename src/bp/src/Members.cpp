@@ -804,20 +804,8 @@ Json macroDetails(const Asset& asset, const Graph& graph, const Context& context
 {
     Json fields = Json::array();
     fields.push_back(field("name", say(context, "detail:name"), "text", graph.name));
-    const auto paramsOf = [](const std::vector<Param>& params) {
-        Json list = Json::array();
-        for (const Param& param : params) {
-            Json entry = Json::object();
-            entry["id"] = param.id;
-            entry["name"] = param.name;
-            entry["type"] = param.type;
-            entry["default"] = param.defaultValue;
-            list.push_back(std::move(entry));
-        }
-        return list;
-    };
-    fields.push_back(paramListField("inputs", say(context, "detail:inputs"), paramsOf(graph.inputs), asset, context));
-    fields.push_back(paramListField("outputs", say(context, "detail:outputs"), paramsOf(graph.outputs), asset, context));
+    fields.push_back(paramsField(asset, context, "inputs", say(context, "detail:inputs"), graph.inputs, true, true));
+    fields.push_back(paramsField(asset, context, "outputs", say(context, "detail:outputs"), graph.outputs, false, true));
     Json groups = Json::array();
     Json group = Json::object();
     group["title"] = "";
@@ -877,26 +865,8 @@ Json interfaceFunctionDetails(const Asset& asset, const Graph& graph, const Cont
     fields.push_back(field("name", say(context, "detail:name"), "text", graph.name));
     fields.push_back(field("category", say(context, "detail:category"), "text", graph.category));
     fields.push_back(field("description", say(context, "detail:description"), "text", graph.description));
-    Json inputs = Json::array();
-    for (const Param& param : graph.inputs) {
-        Json entry = Json::object();
-        entry["id"] = param.id;
-        entry["name"] = param.name;
-        entry["type"] = param.type;
-        entry["default"] = param.defaultValue;
-        inputs.push_back(std::move(entry));
-    }
-    Json outputs = Json::array();
-    for (const Param& param : graph.outputs) {
-        Json entry = Json::object();
-        entry["id"] = param.id;
-        entry["name"] = param.name;
-        entry["type"] = param.type;
-        entry["default"] = param.defaultValue;
-        outputs.push_back(std::move(entry));
-    }
-    fields.push_back(paramListField("inputs", say(context, "detail:inputs"), inputs, asset, context));
-    fields.push_back(paramListField("outputs", say(context, "detail:outputs"), outputs, asset, context));
+    fields.push_back(paramsField(asset, context, "inputs", say(context, "detail:inputs"), graph.inputs, true, false));
+    fields.push_back(paramsField(asset, context, "outputs", say(context, "detail:outputs"), graph.outputs, false, false));
     Json groups = Json::array();
     Json group = Json::object();
     group["title"] = "";

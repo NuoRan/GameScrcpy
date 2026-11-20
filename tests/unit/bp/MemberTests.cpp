@@ -1280,7 +1280,7 @@ TEST_CASE("R10: a dispatcher's parameters are one params field in its type info"
     CHECK(valuesOf(*outcome.asset, "n14").contains("p3"));
     fixture.adopt(outcome);
 
-    rows.pop_back();
+    rows.erase(rows.size() - 1);
     outcome = fixture.blueprint->editType("changed", "params", rows);
     REQUIRE(outcome.ok());
     REQUIRE(gs::bp::findDispatcher(*outcome.asset, "d1")->params.size() == 1);

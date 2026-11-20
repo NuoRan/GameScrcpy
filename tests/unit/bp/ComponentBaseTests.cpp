@@ -139,7 +139,7 @@ TEST_CASE("R10: the picker lists the blocks of the base class and of the parent 
 {
     const gs::bp::Asset asset = bp_test::parse(componentJson("Child", "builtin:Hold"));
     const gs::bp::Graph graph{.id = "g1", .kind = gs::bp::GraphKind::Event, .name = "Key pressed"};
-    auto context = bp_test::context(kComponentFile);
+    auto context = bp_test::context(std::string(kComponentFile));
     context->baseShape = "Hold";
     CHECK(gs::bp::catalogEntry(asset, graph, *context, "get.control:@this:holding").has_value());
     CHECK(gs::bp::catalogEntry(asset, graph, *context, "call.control:@this:holdFor").has_value());
@@ -151,12 +151,12 @@ TEST_CASE("R10: the picker lists the blocks of the base class and of the parent 
     CHECK(holding->node.data == nlohmann::json{{"member", "holding"}});
     CHECK(holding->title.find("Child") != std::string::npos);
 
-    auto parented = bp_test::context(kComponentFile);
+    auto parented = bp_test::context(std::string(kComponentFile));
     parented->baseRef = "mine/parent";
     parented->baseShape = "Hold";
     CHECK(gs::bp::catalogEntry(asset, graph, *parented, "call.control:@this:toggleHold").has_value());
 
-    auto plain = bp_test::context(kComponentFile);
+    auto plain = bp_test::context(std::string(kComponentFile));
     CHECK(gs::bp::catalogEntry(asset, graph, *plain, "get.control:@this:enabled").has_value());
     CHECK(gs::bp::catalogEntry(asset, graph, *plain, "event.control:@this:onPress").has_value());
 }
