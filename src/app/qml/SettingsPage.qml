@@ -475,7 +475,7 @@ Item {
                             text: qsTr("Same as the phone"),
                             word: qsTr("Same"),
                             fallback: 420,
-                            note: qsTr("The phone's own density")
+                            note: qsTr("Keeps the layout the size it is on the phone")
                         })
                     }
                 }

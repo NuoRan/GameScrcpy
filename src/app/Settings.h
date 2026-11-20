@@ -229,9 +229,9 @@ struct IndependentDisplay {
                  {.title = GS_TRANSLATE_NOOP("Settings", "Independent display resolution"),
                   .description = GS_TRANSLATE_NOOP(
                       "Settings", "The size of the display opened for an app on its own, in the phone's proportions. "
-                                  "A smaller size keeps the phone's density, so the same layout takes fewer pixels "
-                                  "and looks denser; raise the density below to keep the layout the size it is on "
-                                  "the phone. Used by app displays opened afterwards."),
+                                  "With the density left at the phone's, apps keep the layout they have on the phone "
+                                  "at any size. It is never larger than the video's size limit. Used by app displays "
+                                  "opened afterwards."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "independent display virtual screen resolution size "
                                                             "720p 1080p 1440p"),
                   .scope = Scope::Device});
@@ -249,8 +249,9 @@ struct IndependentDisplay {
                    .scope = Scope::Device});
         v.integer("density", m.density, 0, 640,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Independent display density"),
-                   .description = GS_TRANSLATE_NOOP("Settings", "0 keeps the phone's density. More dots per inch "
-                                                                "make the same layout smaller on the screen."),
+                   .description = GS_TRANSLATE_NOOP("Settings", "0 keeps each app's layout the size it is on the "
+                                                                "phone. More dots per inch make the same layout "
+                                                                "smaller on the screen."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "independent display density dpi scaling"),
                    .scope = Scope::Device});
     }

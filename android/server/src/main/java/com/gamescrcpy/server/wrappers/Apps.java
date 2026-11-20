@@ -10,6 +10,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
@@ -167,7 +168,7 @@ public final class Apps implements AppService.Platform {
     public void startHome(int displayId) throws AppService.Failure {
         final Intent home = homeIntent();
         if (home == null) {
-            throw new AppService.Failure(ErrorCode.NOT_FOUND, "this phone has no home screen");
+            throw new AppService.Failure(ErrorCode.NOT_FOUND, "this phone has no home screen for a second display");
         }
         final ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchDisplayId(displayId);
@@ -186,52 +187,60 @@ public final class Apps implements AppService.Platform {
                     "the system refused the home screen (result " + result + ")");
         }
         Log.i("asked for the home screen " + home.getComponent() + " on display " + displayId);
-        if (!showsHome(displayId, home)) {
-            throw new AppService.Failure(ErrorCode.NOT_FOUND,
-                    "this phone shows no home screen on an independent display");
-        }
-    }
-
-    @SuppressLint("QueryPermissionsNeeded")
-    private Intent homeIntent() {
-        for (String category : new String[] {Intent.CATEGORY_SECONDARY_HOME, Intent.CATEGORY_HOME}) {
-            final Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(category);
-            final ResolveInfo resolved = packages.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
-            if (resolved != null && resolved.activityInfo != null) {
-                intent.setComponent(new ComponentName(resolved.activityInfo.packageName, resolved.activityInfo.name));
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                return intent;
-            }
-        }
-        return null;
+        logTopTask(displayId, "after starting the home screen");
     }
 
     @SuppressWarnings("deprecation")
-    private boolean showsHome(int displayId, Intent home) {
-        if (tasks == null || TASK_DISPLAY == null) {
-            return true;
+    @SuppressLint("QueryPermissionsNeeded")
+    private Intent homeIntent() {
+        final Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_SECONDARY_HOME);
+        final List<ResolveInfo> found = packages.queryIntentActivities(intent, 0);
+        if (found == null || found.isEmpty()) {
+            return null;
         }
-        final List<ActivityManager.RunningTaskInfo> running;
-        try {
-            running = tasks.getRunningTasks(TASKS_PER_DISPLAY_LOOKUP);
-        } catch (RuntimeException e) {
-            Log.w("cannot read the tasks to check the desktop", e);
-            return true;
-        }
-        if (running == null) {
-            return false;
-        }
-        final String wanted = home.getComponent().getPackageName();
-        for (ActivityManager.RunningTaskInfo task : running) {
-            if (displayOf(task) != displayId) {
-                continue;
+        ResolveInfo chosen = null;
+        for (String wanted : new String[] {defaultHomePackage(), secondaryHomePackage()}) {
+            for (ResolveInfo info : found) {
+                if (chosen == null && wanted != null && info.activityInfo != null
+                        && wanted.equals(info.activityInfo.packageName)) {
+                    chosen = info;
+                }
             }
-            final ComponentName top = task.topActivity;
-            Log.i("display " + displayId + " shows " + (top == null ? "no activity" : top.flattenToShortString())
-                    + " in " + boundsOf(task));
-            return top != null && wanted.equals(top.getPackageName());
         }
-        return false;
+        if (chosen == null) {
+            chosen = found.get(0);
+        }
+        if (chosen.activityInfo == null) {
+            return null;
+        }
+        intent.setComponent(new ComponentName(chosen.activityInfo.packageName, chosen.activityInfo.name));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        return intent;
+    }
+
+    @SuppressLint("QueryPermissionsNeeded")
+    private String defaultHomePackage() {
+        final Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        final ResolveInfo home = packages.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+        if (home == null || home.activityInfo == null || "android".equals(home.activityInfo.packageName)) {
+            return null;
+        }
+        return home.activityInfo.packageName;
+    }
+
+    @SuppressLint("DiscouragedApi")
+    private static String secondaryHomePackage() {
+        final Resources system = Resources.getSystem();
+        final int id = system.getIdentifier("config_secondaryHomePackage", "string", "android");
+        if (id == 0) {
+            return null;
+        }
+        try {
+            final String name = system.getString(id);
+            return name.isEmpty() ? null : name;
+        } catch (Resources.NotFoundException e) {
+            return null;
+        }
     }
 
     private static int displayOf(ActivityManager.RunningTaskInfo task) {

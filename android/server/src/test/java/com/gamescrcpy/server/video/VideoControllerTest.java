@@ -421,6 +421,45 @@ class VideoControllerTest {
     }
 
     @Test
+    void anIndependentDisplayIsMadeAtTheSizeItsVideoIsSentAtWithItsDensityScaled() {
+        final VideoController apps = withScreens(snapshot(0, 1220, 2712, 0, 480));
+        final ConfigureVideo limited = independent(0, 0, 0);
+        limited.maxSize = 1600;
+        apps.configure(limited);
+        assertEquals(List.of("create 7 720x1600 283"), List.copyOf(screens.calls));
+        apps.close();
+    }
+
+    @Test
+    void anAskedSizeWithoutADensityKeepsTheLayoutItHasOnThePhone() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(720, 1600, 0));
+        assertEquals(List.of("create 7 720x1600 280"), List.copyOf(screens.calls));
+        apps.close();
+    }
+
+    @Test
+    void aLowerMaxSizeResizesTheIndependentDisplayAndAHigherOneGivesItsSizeBack() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(0, 0, 0));
+        final ConfigureVideo limited = independent(0, 0, 0);
+        limited.maxSize = 1200;
+        apps.configure(limited);
+        apps.configure(independent(0, 0, 0));
+        assertEquals(List.of("create 7 1080x2400 420", "resize 7 540x1200 210", "resize 7 1080x2400 420"),
+                List.copyOf(screens.calls));
+        apps.close();
+    }
+
+    @Test
+    void theIndependentDisplaySizeIsAlignedForTheEncoder() {
+        assertEquals(new VideoController.IndependentSize(1224, 2712, 480),
+                VideoController.independentSize(1220, 2712, 480, 0));
+        assertEquals(new VideoController.IndependentSize(864, 1920, 340),
+                VideoController.independentSize(1220, 2712, 480, 1920));
+    }
+
+    @Test
     void exhaustedLadderClosesTheVideoChannel() throws Exception {
         final VideoController single = controller(List.of(FakeEncoding.AVC_HW));
         factory.fail("one").fail("two").fail("three");

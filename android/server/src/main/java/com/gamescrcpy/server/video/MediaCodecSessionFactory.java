@@ -230,6 +230,11 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     private Runnable project(DisplaySnapshot display, EncoderLadder.Attempt attempt, Surface surface)
             throws PlatformException {
         if (independent != null && independent.owns(display.displayId())) {
+            if (attempt.size().width() != display.width() || attempt.size().height() != display.height()) {
+                Log.w(attempt.encoder() + " makes " + attempt.size() + " of the " + display.width() + "x"
+                        + display.height() + " independent display " + display.displayId()
+                        + ": only part of it is sent");
+            }
             independent.attach(display.displayId(), surface);
             return () -> {
             };

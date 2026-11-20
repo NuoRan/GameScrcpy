@@ -31,6 +31,7 @@ public final class VideoController {
     private static final long WINDOW_DIVISOR = 32;
     private static final long MIN_WINDOW_BYTES = 16 * 1024;
     private static final int MAX_UPRIGHT_TURNS = 2;
+    private static final int INDEPENDENT_ALIGNMENT = 8;
 
     private final EncodingSession.Factory factory;
     private final Supplier<List<Encoder>> encoders;
@@ -48,11 +49,28 @@ public final class VideoController {
     }
 
     private record Independent(int displayId, int requestedWidth, int requestedHeight, int requestedDensity,
+                               int fullWidth, int fullHeight, int fullDensity, int width, int height,
                                int densityDpi) {
         boolean matches(ConfigureVideo message) {
             return requestedWidth == message.virtualWidth && requestedHeight == message.virtualHeight
                     && requestedDensity == message.virtualDensity;
         }
+
+        Independent sized(int newWidth, int newHeight, int newDensity) {
+            return new Independent(displayId, requestedWidth, requestedHeight, requestedDensity, fullWidth,
+                    fullHeight, fullDensity, newWidth, newHeight, newDensity);
+        }
+    }
+
+    record IndependentSize(int width, int height, int densityDpi) {
+    }
+
+    static IndependentSize independentSize(int fullWidth, int fullHeight, int fullDensity, int maxSize) {
+        final VideoSize fitted = VideoSize.fit(fullWidth, fullHeight, maxSize, INDEPENDENT_ALIGNMENT);
+        final int fullLong = Math.max(fullWidth, fullHeight);
+        final int density = fitted.longSide() == fullLong || fullLong <= 0 ? fullDensity
+                : Math.max(1, Math.round((float) fullDensity * fitted.longSide() / fullLong));
+        return new IndependentSize(fitted.width(), fitted.height(), density);
     }
 
     private Independent shown;
@@ -192,6 +210,7 @@ public final class VideoController {
                 } else {
                     rate.setCeiling(settings.bitrate());
                 }
+                fitShown(streamed().maxSize());
                 if (streamer != null) {
                     streamer.updateSettings(streamed());
                 } else {
@@ -242,24 +261,50 @@ public final class VideoController {
             if (main == null) {
                 throw new PlatformException("the size of the main display is unknown");
             }
+            final boolean turned = (main.rotation() & 1) != 0;
+            final int mainWidth = turned ? main.height() : main.width();
+            final int mainHeight = turned ? main.width() : main.height();
             if (width == 0 || height == 0) {
-                final boolean turned = (main.rotation() & 1) != 0;
-                width = turned ? main.height() : main.width();
-                height = turned ? main.width() : main.height();
+                width = mainWidth;
+                height = mainHeight;
             }
             if (densityDpi == 0) {
-                densityDpi = main.densityDpi();
+                final int mainLong = Math.max(mainWidth, mainHeight);
+                densityDpi = mainLong > 0
+                        ? Math.max(1, Math.round((float) main.densityDpi() * Math.max(width, height) / mainLong))
+                        : main.densityDpi();
             }
         }
-        final int displayId = independent.create(width, height, densityDpi);
+        final IndependentSize size = independentSize(width, height, densityDpi, message.maxSize);
+        final int displayId = independent.create(size.width(), size.height(), size.densityDpi());
         final DisplaySnapshot made = displays.snapshot(displayId);
         if (made != null) {
             Log.i("independent display " + displayId + " is " + made.width() + "x" + made.height() + " at "
                     + made.densityDpi() + " dpi, rotation " + made.rotation() + " (asked " + message.virtualWidth + "x"
-                    + message.virtualHeight + " at " + message.virtualDensity + " dpi)");
+                    + message.virtualHeight + " at " + message.virtualDensity + " dpi, " + width + "x" + height
+                    + " at " + densityDpi + " dpi before the video's long side of at most " + message.maxSize
+                    + " px)");
         }
         return new Independent(displayId, message.virtualWidth, message.virtualHeight, message.virtualDensity,
-                densityDpi);
+                width, height, densityDpi, size.width(), size.height(), size.densityDpi());
+    }
+
+    private void fitShown(int maxSize) {
+        if (shown == null || independent == null) {
+            return;
+        }
+        final IndependentSize target = independentSize(shown.fullWidth(), shown.fullHeight(), shown.fullDensity(),
+                maxSize);
+        final boolean across = (shown.width() > shown.height()) != (shown.fullWidth() > shown.fullHeight());
+        final int width = across ? target.height() : target.width();
+        final int height = across ? target.width() : target.height();
+        if (width == shown.width() && height == shown.height() && target.densityDpi() == shown.densityDpi()) {
+            return;
+        }
+        Log.i("independent display " + shown.displayId() + " resized to " + width + "x" + height + " at "
+                + target.densityDpi() + " dpi for a video long side of at most " + maxSize + " px");
+        independent.resize(shown.displayId(), width, height, target.densityDpi());
+        shown = shown.sized(width, height, target.densityDpi());
     }
 
     public synchronized void setBitrate(long bitrate) {
@@ -302,6 +347,7 @@ public final class VideoController {
             final LinkFallback.Change change = fallback.report(
                     LinkFallback.Observation.of(nowUs, rate, settings.bitrate()), LinkFallback.levels(base, settings.maxFps()));
             if (change != LinkFallback.Change.NONE) {
+                fitShown(streamed().maxSize());
                 streamer.updateSettings(streamed());
                 announcement = announcement(change, base);
             } else {
@@ -367,6 +413,7 @@ public final class VideoController {
                 + snapshot.width() + "x" + snapshot.height() + " at " + shown.densityDpi()
                 + " dpi; resizing it so the picture stays upright");
         independent.resize(shown.displayId(), snapshot.width(), snapshot.height(), shown.densityDpi());
+        shown = shown.sized(snapshot.width(), snapshot.height(), shown.densityDpi());
         return true;
     }
 
