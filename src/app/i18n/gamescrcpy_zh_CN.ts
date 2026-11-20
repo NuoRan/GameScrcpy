@@ -1465,6 +1465,18 @@
         <translation>在独立显示器上启动</translation>
     </message>
     <message>
+        <source>Opens in its own window; the phone&apos;s screen is not affected</source>
+        <translation>在单独的窗口里打开，手机屏幕不受影响</translation>
+    </message>
+    <message>
+        <source>Open the desktop on an independent display</source>
+        <translation>在独立显示器上打开桌面</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s home screen in its own window</source>
+        <translation>在单独的窗口里显示手机桌面</translation>
+    </message>
+    <message>
         <source>Force stop</source>
         <translation>强行停止</translation>
     </message>
@@ -5011,6 +5023,14 @@
         <translation>屏幕 电源 息屏 黑屏</translation>
     </message>
     <message>
+        <source>Wake the phone screen</source>
+        <translation>唤醒手机屏幕</translation>
+    </message>
+    <message>
+        <source>wake screen turn on power light dark asleep</source>
+        <translation>唤醒 亮屏 点亮 电源 屏幕 睡眠 黑屏</translation>
+    </message>
+    <message>
         <source>Follow the device&apos;s rotation</source>
         <translation>跟随设备旋转</translation>
     </message>
@@ -5197,6 +5217,18 @@
     <message>
         <source>applications games launch start open independent display</source>
         <translation>应用 游戏 启动 打开 独立显示器</translation>
+    </message>
+    <message>
+        <source>applications launch start open independent display</source>
+        <translation>应用 启动 打开 独立显示器</translation>
+    </message>
+    <message>
+        <source>Desktop on an independent display</source>
+        <translation>在独立显示器上打开桌面</translation>
+    </message>
+    <message>
+        <source>desktop home launcher independent display new screen</source>
+        <translation>桌面 主屏幕 启动器 独立显示器 新屏幕</translation>
     </message>
     <message>
         <source>Files</source>
@@ -10466,6 +10498,26 @@
         <translation>松开即可导入方案</translation>
     </message>
     <message>
+        <source>Close the main window?</source>
+        <translation>关闭主窗口？</translation>
+    </message>
+    <message>
+        <source>Keep running in the tray</source>
+        <translation>留在托盘中运行</translation>
+    </message>
+    <message>
+        <source>Quit GameScrcpy</source>
+        <translation>退出 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>Keeping GameScrcpy in the notification area leaves mirror windows and scheduled tasks going. Quitting closes the mirror windows and ends GameScrcpy.</source>
+        <translation>留在通知区域时，投屏窗口和计划任务照常运行。退出会关闭投屏窗口并结束 GameScrcpy。</translation>
+    </message>
+    <message>
+        <source>Remember my choice</source>
+        <translation>记住我的选择</translation>
+    </message>
+    <message>
         <source>About GameScrcpy</source>
         <translation>关于 GameScrcpy</translation>
     </message>
@@ -11048,6 +11100,14 @@
         <translation>
             <numerusform>正在转换 %n 个文件…</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>This phone shows no desktop on an independent display. Start apps from the Apps page.</source>
+        <translation>这台手机不会在独立显示器上显示桌面。请从应用页启动应用。</translation>
+    </message>
+    <message>
+        <source>Open the Apps page</source>
+        <translation>打开应用页</translation>
     </message>
     <message>
         <source>%1 — %2&apos;s draft</source>
@@ -18169,18 +18229,6 @@
         <translation>语言 中文 英文 界面语言 language</translation>
     </message>
     <message>
-        <source>Close to the tray while tasks have a schedule</source>
-        <translation>有计划任务时关闭到托盘</translation>
-    </message>
-    <message>
-        <source>Closing the main window keeps GameScrcpy running in the notification area while any task has a schedule, so the tasks still start on time. Quit from the menu of its icon there.</source>
-        <translation>只要有任务设了计划，关闭主窗口时 GameScrcpy 会留在通知区域继续运行，任务照样按时开始。要退出，用那里图标的菜单。</translation>
-    </message>
-    <message>
-        <source>tray notification area background minimize close schedule timer task quit</source>
-        <translation>tray notification area background minimize close schedule timer task quit 托盘 通知区域 后台 最小化 关闭 计划 定时 任务 退出</translation>
-    </message>
-    <message>
         <source>Open the mirror window when a phone is plugged in</source>
         <translation>插上手机时自动打开投屏窗口</translation>
     </message>
@@ -18301,6 +18349,50 @@
         <translation>码率 画质 带宽 mbps</translation>
     </message>
     <message>
+        <source>Independent display resolution</source>
+        <translation>独立显示器分辨率</translation>
+    </message>
+    <message>
+        <source>The size of the display opened for an app on its own, in the phone&apos;s proportions. With the density left at the phone&apos;s, apps keep the layout they have on the phone at any size. It is never larger than the video&apos;s size limit. Used by app displays opened afterwards.</source>
+        <translation>单独为应用打开的显示器的尺寸，保持手机的比例。密度保持“与手机相同”时，不论多大，应用的布局都和在手机上一样。它不会超过视频的分辨率上限。对之后打开的独立显示器生效。</translation>
+    </message>
+    <message>
+        <source>independent display virtual screen resolution size 720p 1080p 1440p</source>
+        <translation>独立显示器 虚拟屏 分辨率 尺寸 720p 1080p 1440p</translation>
+    </message>
+    <message>
+        <source>Independent display width</source>
+        <translation>独立显示器宽度</translation>
+    </message>
+    <message>
+        <source>Used with a custom resolution. Rounded to a multiple of 8 for the video encoder.</source>
+        <translation>自定义分辨率时使用。会取最近的 8 的倍数，便于视频编码器。</translation>
+    </message>
+    <message>
+        <source>independent display width pixels custom</source>
+        <translation>独立显示器 宽度 像素 自定义</translation>
+    </message>
+    <message>
+        <source>Independent display height</source>
+        <translation>独立显示器高度</translation>
+    </message>
+    <message>
+        <source>independent display height pixels custom</source>
+        <translation>独立显示器 高度 像素 自定义</translation>
+    </message>
+    <message>
+        <source>Independent display density</source>
+        <translation>独立显示器密度</translation>
+    </message>
+    <message>
+        <source>0 keeps each app&apos;s layout the size it is on the phone. More dots per inch make the same layout smaller on the screen.</source>
+        <translation>0 表示应用的布局和在手机上一样大。每英寸点数越大，同样的布局在屏幕上越小。</translation>
+    </message>
+    <message>
+        <source>independent display density dpi scaling</source>
+        <translation>独立显示器 密度 dpi 缩放</translation>
+    </message>
+    <message>
         <source>Low-latency mode</source>
         <translation>低延迟模式</translation>
     </message>
@@ -18371,6 +18463,18 @@
     <message>
         <source>camera lock glow edge border outline orange frame</source>
         <translation>视角 锁定 发光 边缘 描边 橙色 边框</translation>
+    </message>
+    <message>
+        <source>Turn the phone&apos;s screen off while mirroring</source>
+        <translation>投屏时关闭手机屏幕</translation>
+    </message>
+    <message>
+        <source>Turns the phone&apos;s screen off as soon as its picture appears, so the phone uses less power and stays cool; the picture, touches and keys keep working. Turn it back on with the screen button at any time.</source>
+        <translation>画面一出现就关闭手机屏幕，手机更省电、不易发热；画面、触摸和按键照常可用。随时可以用屏幕按钮重新点亮。</translation>
+    </message>
+    <message>
+        <source>screen off dark sleep power saving turn off while mirroring</source>
+        <translation>息屏 关屏 黑屏 睡眠 省电 投屏时关闭 屏幕</translation>
     </message>
     <message>
         <source>Closing while editing keys</source>
@@ -18813,6 +18917,18 @@
         <translation>深度思考</translation>
     </message>
     <message>
+        <source>When the main window closes</source>
+        <translation>关闭主窗口时</translation>
+    </message>
+    <message>
+        <source>Keeping GameScrcpy running in the notification area lets mirror windows and scheduled tasks go on; quit from the menu of its icon there. Quit closes the mirror windows and ends GameScrcpy. Ask asks each time, and can remember the answer.</source>
+        <translation>留在通知区域运行时，投屏窗口和计划任务照常进行；要退出就用那里图标的菜单。“退出”会关闭投屏窗口并结束 GameScrcpy。“每次询问”在每次关闭时询问，并可以记住回答。</translation>
+    </message>
+    <message>
+        <source>tray notification area background keep running close exit quit mirror window minimize</source>
+        <translation>托盘 通知区域 后台 保持运行 关闭 退出 投屏 窗口 最小化</translation>
+    </message>
+    <message>
         <source>touch extension dll native box board method</source>
         <translation>触控 扩展 原生 触控盒 开发板 方式</translation>
     </message>
@@ -18973,6 +19089,18 @@
     <message>
         <source>GameScrcpy Companion on the phone</source>
         <translation>手机上的 GameScrcpy 伴侣</translation>
+    </message>
+    <message>
+        <source>Closing the window</source>
+        <translation>关闭窗口</translation>
+    </message>
+    <message>
+        <source>Keep running in the tray</source>
+        <translation>留在托盘中运行</translation>
+    </message>
+    <message>
+        <source>Quit GameScrcpy</source>
+        <translation>退出 GameScrcpy</translation>
     </message>
     <message>
         <source>Devices your own logic may use</source>
@@ -19183,6 +19311,30 @@
         <translation>手机当前 %2 Hz，每秒 %1 次</translation>
     </message>
     <message>
+        <source>Independent displays</source>
+        <translation>独立显示器</translation>
+    </message>
+    <message>
+        <source>Used by app displays opened afterwards.</source>
+        <translation>对之后打开的独立显示器生效。</translation>
+    </message>
+    <message>
+        <source>Same as the phone</source>
+        <translation>与手机相同</translation>
+    </message>
+    <message>
+        <source>Custom…</source>
+        <translation>自定义…</translation>
+    </message>
+    <message>
+        <source>Same</source>
+        <translation>相同</translation>
+    </message>
+    <message>
+        <source>Keeps the layout the size it is on the phone</source>
+        <translation>布局和在手机上一样大</translation>
+    </message>
+    <message>
         <source>Ask each time</source>
         <translation>每次都问</translation>
     </message>
@@ -19285,10 +19437,6 @@
     <message>
         <source>Connection</source>
         <translation>连接</translation>
-    </message>
-    <message>
-        <source>Scheduled tasks</source>
-        <translation>计划任务</translation>
     </message>
     <message>
         <source>Updates</source>
@@ -21717,6 +21865,34 @@
         <translation>已还原 %1 的原版</translation>
     </message>
     <message>
+        <source>Show %1</source>
+        <translation>显示 %1</translation>
+    </message>
+    <message>
+        <source>Mirror %1</source>
+        <translation>投屏 %1</translation>
+    </message>
+    <message>
+        <source>More phones…</source>
+        <translation>更多手机…</translation>
+    </message>
+    <message>
+        <source>Scheduled tasks</source>
+        <translation>计划任务</translation>
+    </message>
+    <message>
+        <source>Quit GameScrcpy</source>
+        <translation>退出 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>GameScrcpy · %1 mirroring</source>
+        <translation>GameScrcpy · %1 台在投屏</translation>
+    </message>
+    <message>
+        <source>GameScrcpy is still running in the notification area; mirror windows and scheduled tasks go on</source>
+        <translation>GameScrcpy 仍在通知区域运行，投屏窗口和计划任务照常进行</translation>
+    </message>
+    <message>
         <source>This phone cannot use a UHID touch screen; touches go the normal way.</source>
         <translation>这台手机不能使用 UHID 触摸屏，触控改用普通方式。</translation>
     </message>
@@ -22043,14 +22219,6 @@
         <translation>打开 GameScrcpy</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>退出</translation>
-    </message>
-    <message>
-        <source>GameScrcpy is still running in the tray; scheduled tasks run as usual</source>
-        <translation>GameScrcpy 仍在托盘里运行，计划任务照常执行</translation>
-    </message>
-    <message>
         <source>The changes could not be saved to the profile</source>
         <translation>改动没能存进方案</translation>
     </message>
@@ -22321,6 +22489,10 @@
     <message>
         <source>GameScrcpy Companion was stopped from the phone</source>
         <translation>GameScrcpy 伴侣已在手机上停止</translation>
+    </message>
+    <message>
+        <source>Desktop</source>
+        <translation>桌面</translation>
     </message>
     <message>
         <source>Demo capture card</source>
