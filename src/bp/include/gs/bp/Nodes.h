@@ -74,6 +74,7 @@ struct CatalogEntry {
     bool latent = false;
     Node node;
     std::string pin;
+    std::string description;
 };
 
 [[nodiscard]] std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const Context& context,

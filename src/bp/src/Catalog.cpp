@@ -541,15 +541,22 @@ void Builder::externals()
     for (const External& external : c.external) {
         const bool library = external.file == kCodeLibrary || external.file == kBlueprintLibrary;
         const std::string type = library ? "call.library" : "call.blueprint";
+        const std::string category = external.signature.category;
+        const std::string group = category.empty() ? std::string("functions") : "category:" + category;
         if (!library && external.kind == ExternalKind::Event) {
             add("call.blueprint:" + external.file + ":" + external.name, "events",
                 made("call.blueprint", {{"file", external.file}, {"name", external.name}}), external.name,
                 external.file + " " + external.name);
+            items.back().entry.description = external.signature.description;
             continue;
         }
-        add(type + ":" + external.file + ":" + external.name, "functions",
+        add(type + ":" + external.file + ":" + external.name, group,
             made(type, {{"file", external.file}, {"name", external.name}}), external.name,
             external.file + " " + external.name);
+        items.back().entry.description = external.signature.description;
+        if (!category.empty()) {
+            items.back().entry.groupTitle = category;
+        }
     }
 }
 

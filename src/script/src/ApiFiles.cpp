@@ -67,6 +67,8 @@ constexpr std::string_view kCompilerOptions = R"json(  "compilerOptions": {
     "noEmit": true,
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
+    "allowArbitraryExtensions": true,
+    "rootDirs": [".", "types/blueprints"],
     "verbatimModuleSyntax": true
   },
 )json";

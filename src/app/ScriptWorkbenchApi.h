@@ -63,9 +63,15 @@ struct CompletionItem {
     int caret = 0;
 };
 
+struct ImportSource {
+    QString folder;
+    QString document;
+};
+
 inline constexpr std::size_t kMostCompletions = 50;
 
 [[nodiscard]] std::vector<CompletionItem> completionsAt(const ScriptApi& api, const ProfileNames& profile,
-                                                        QStringView line, int column, int state, bool asked);
+                                                        QStringView line, int column, int state, bool asked,
+                                                        const ImportSource* imports = nullptr);
 
 }

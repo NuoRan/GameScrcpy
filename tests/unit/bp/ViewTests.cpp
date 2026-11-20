@@ -519,6 +519,7 @@ TEST_CASE("R10: blueprint catalog lists entries for a dragged pin")
         CHECK(entry.contains("groupTitle"));
         CHECK(entry.contains("latent"));
         CHECK(entry.contains("pin"));
+        CHECK(entry.contains("description"));
         if (entry["id"] == "flow.branch") {
             found = true;
         }

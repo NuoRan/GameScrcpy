@@ -499,11 +499,7 @@ void emitEventObjects(Build& b)
             put(b, jsString(textData(node, "name", node.id)) + ");");
             --b.depth;
             if (boolData(node, "public")) {
-                put(b, "const __bpPe" + node.id + " = (...__a) => {");
-                ++b.depth;
-                put(b, name + ".start(__a);");
-                --b.depth;
-                put(b, "};");
+                put(b, "const __bpPe" + node.id + " = (...__a) => " + name + ".start(__a);");
             }
         }
     }
@@ -884,6 +880,7 @@ void declarations(Build& b, std::string& out)
         out += text;
         out += '\n';
     };
+    bool named = false;
     if (b.asset.kind == AssetKind::Component) {
         line("export default class " + componentClassName(b.asset) + " extends " + componentBase(b.asset) + " {");
         line("    static props: Record<string, unknown>;");
@@ -894,14 +891,17 @@ void declarations(Build& b, std::string& out)
         line("export default class BlueprintTask extends Task {");
         line("    async run(context: TaskContext): Promise<void>;");
         line("}");
-        return;
     }
     for (const Graph& graph : b.asset.graphs) {
         if (graph.kind != GraphKind::Function || !graph.isPublic || !validName(graph.name)) {
             continue;
         }
-        line("export declare function " + graph.name + "(" + paramList(b, graph.inputs) + "): "
-             + outputType(b, graph.outputs) + ";");
+        std::string result = outputType(b, graph.outputs);
+        if (isLatentFunction(b.asset, graph, b.context)) {
+            result = "Promise<" + result + ">";
+        }
+        line("export declare function " + graph.name + "(" + paramList(b, graph.inputs) + "): " + result + ";");
+        named = true;
     }
     for (const Graph& graph : b.asset.graphs) {
         for (const Node& node : graph.nodes) {
@@ -928,7 +928,8 @@ void declarations(Build& b, std::string& out)
                     }
                 }
             }
-            line("export declare function " + name + "(" + paramList(b, params) + "): void;");
+            line("export declare function " + name + "(" + paramList(b, params) + "): Promise<void>;");
+            named = true;
         }
     }
     for (const Dispatcher& dispatcher : b.asset.dispatchers) {
@@ -936,6 +937,10 @@ void declarations(Build& b, std::string& out)
             continue;
         }
         line("export declare function " + dispatcher.name + "(" + paramList(b, dispatcher.params) + "): void;");
+        named = true;
+    }
+    if (!named) {
+        line("export {};");
     }
 }
 

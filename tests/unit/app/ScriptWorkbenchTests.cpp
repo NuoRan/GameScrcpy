@@ -1,3 +1,4 @@
+#include "BlueprintImports.h"
 #include "ScriptHighlighter.h"
 #include "ScriptWorkbenchApi.h"
 #include "ScriptWorkbenchConsole.h"
@@ -522,6 +523,9 @@ TEST_CASE("Add logic writes a starter logic.ts and the tsconfig.json of gs new -
     CHECK(options.value(QStringLiteral("erasableSyntaxOnly")).toBool());
     CHECK(options.value(QStringLiteral("verbatimModuleSyntax")).toBool());
     CHECK(options.value(QStringLiteral("allowImportingTsExtensions")).toBool());
+    CHECK(options.value(QStringLiteral("allowArbitraryExtensions")).toBool());
+    CHECK(options.value(QStringLiteral("rootDirs")).toArray() ==
+          QJsonArray{QStringLiteral("."), QStringLiteral("types/blueprints")});
     CHECK(tsconfig.endsWith("}\n"));
 
     put(dir.filePath(QStringLiteral("logic.ts")), "log.info(\"mine\");\n");
@@ -716,4 +720,68 @@ TEST_CASE("R10: a blueprint starter is written in the file format the blueprint 
     REQUIRE(componentRead.asset.has_value());
     CHECK(componentRead.asset->kind == gs::bp::AssetKind::Component);
     CHECK(componentRead.asset->component.base == "builtin:hold");
+}
+
+TEST_CASE("R10: inside an import clause the completion lists a blueprint's exported names")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("library.gsbp")), QByteArrayLiteral(R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "library",
+  "variables": [],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "f1",
+      "kind": "function",
+      "name": "combo",
+      "public": true,
+      "pure": false,
+      "category": "",
+      "description": "Sets off the combo",
+      "inputs": [ { "id": "p1", "name": "times", "type": "int" } ],
+      "outputs": [],
+      "locals": [],
+      "nodes": [
+        { "id": "n1", "type": "function.entry", "x": 0, "y": 0, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "function.return", "x": 240, "y": 0, "data": {}, "values": {}, "comment": "" }
+      ],
+      "wires": [ { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] } ],
+      "comments": []
+    }
+  ]
+})"));
+    const ImportSource imports{.folder = dir.path(), .document = QStringLiteral("logic.ts")};
+    const QString line = QStringLiteral("import { co } from \"./library.gsbp\";");
+    CHECK(importClauseAt(line, 11).inside);
+    CHECK(importClauseAt(line, 11).specifier == QStringLiteral("./library.gsbp"));
+    CHECK_FALSE(importClauseAt(line, 20).inside);
+    CHECK_FALSE(importClauseAt(QStringLiteral("const x = 1;"), 5).inside);
+    const std::vector<CompletionItem> items =
+        completionsAt(fixtureApi(), fixtureNames(), line, 11, kScriptPlain, false, &imports);
+    REQUIRE(items.size() == 1);
+    CHECK(items.front().label == QStringLiteral("combo"));
+    CHECK(items.front().detail == QStringLiteral("(times: number): void"));
+    CHECK(items.front().documentation == QStringLiteral("Sets off the combo"));
+    CHECK(items.front().insert == QStringLiteral("combo"));
+    CHECK(items.front().from == 9);
+    CHECK(items.front().caret == 5);
+
+    const std::vector<CompletionItem> missing = completionsAt(
+        fixtureApi(), fixtureNames(), QStringLiteral("import { co } from \"./nothing.gsbp\";"), 11, kScriptPlain,
+        false, &imports);
+    CHECK(missing.empty());
+
+    const std::vector<CompletionItem> plain =
+        completionsAt(fixtureApi(), fixtureNames(), QStringLiteral("tou"), 3, kScriptPlain, false, &imports);
+    CHECK(labelsOf(plain).contains(QStringLiteral("touch")));
+
+    const std::vector<CompletionItem> component =
+        completionsAt(fixtureApi(), fixtureNames(), QStringLiteral("import { de } from \"./fire.gsbp\";"), 11,
+                      kScriptPlain, false, &imports);
+    CHECK(component.empty());
 }

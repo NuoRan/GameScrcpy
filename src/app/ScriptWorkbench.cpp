@@ -555,8 +555,9 @@ QVariantMap ScriptDocument::completion(int position, bool asked) const
             const int state = before.isValid() ? std::max(before.userState(), kScriptPlain) : kScriptPlain;
             const QString line = block.text();
             const int offset = block.position();
+            const ImportSource imports{.folder = m_folder, .document = m_path};
             for (const CompletionItem& item : completionsAt(ScriptApi::installed(), m_bench.profileNames(), line,
-                                                             position - offset, state, asked)) {
+                                                             position - offset, state, asked, &imports)) {
                 items.append(QVariantMap{{QStringLiteral("label"), item.label},
                                          {QStringLiteral("kind"), item.kind},
                                          {QStringLiteral("detail"), item.detail},
@@ -1161,6 +1162,9 @@ bool ScriptWorkbench::save(int index)
     }
     if (wrote) {
         scheduleCheck();
+        if (document->blueprint()) {
+            startTypes();
+        }
     }
     return true;
 }
@@ -1169,18 +1173,23 @@ bool ScriptWorkbench::saveAll()
 {
     bool saved = true;
     bool wrote = false;
+    bool blueprint = false;
     for (ScriptDocument* document : m_documents.all()) {
         if (!document->dirty() || document->readOnly()) {
             continue;
         }
         if (saveDocument(*document)) {
             wrote = true;
+            blueprint = blueprint || document->blueprint();
         } else {
             saved = false;
         }
     }
     if (wrote) {
         scheduleCheck();
+        if (blueprint) {
+            startTypes();
+        }
     }
     return saved;
 }

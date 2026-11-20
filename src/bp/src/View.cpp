@@ -1075,7 +1075,8 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
                         {"controlTitle", item.controlTitle},
                         {"api", item.api},
                         {"latent", item.latent},
-                        {"pin", item.pin}});
+                        {"pin", item.pin},
+                        {"description", item.description}});
     }
     return list;
 }

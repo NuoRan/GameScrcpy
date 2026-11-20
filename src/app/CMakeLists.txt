@@ -482,6 +482,8 @@ qt_add_qml_module(GameScrcpy
         BlueprintModel.h
         BlueprintApi.cpp
         BlueprintApi.h
+        BlueprintImports.cpp
+        BlueprintImports.h
         BlueprintModelDebug.cpp
         AmsiScan.cpp
         AmsiScan.h

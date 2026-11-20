@@ -70,8 +70,30 @@ public:
 std::shared_ptr<const script::ScriptFiles> compileBlueprints(const std::filesystem::path& folder, bool debug,
                                                              std::vector<BlueprintProblem>& problems)
 {
+    BlueprintBuild build = buildBlueprints(folder, debug);
+    problems.insert(problems.end(), std::make_move_iterator(build.problems.begin()),
+                    std::make_move_iterator(build.problems.end()));
+    return build.compiled;
+}
+
+std::string blueprintDeclarationsFile(std::string_view module)
+{
+    constexpr std::string_view suffix = ".gsbp";
+    std::string name(module);
+    if (name.ends_with(suffix)) {
+        name.resize(name.size() - suffix.size());
+        name += ".d.gsbp.ts";
+    } else {
+        name += ".d.ts";
+    }
+    return name;
+}
+
+BlueprintBuild buildBlueprints(const std::filesystem::path& folder, bool debug)
+{
+    BlueprintBuild out;
     if (folder.empty() || bp::blueprintModules(folder).empty()) {
-        return nullptr;
+        return out;
     }
     static std::mutex mutex;
     static std::string cachedNodes;
@@ -111,18 +133,24 @@ std::shared_ptr<const script::ScriptFiles> compileBlueprints(const std::filesyst
         compiled->insert_or_assign(module, text);
     }
     for (const auto& [module, why] : result.unreadable) {
-        problems.push_back({.module = module, .code = "GS-CHECK-004", .text = why, .error = true});
+        out.problems.push_back({.module = module, .code = "GS-CHECK-004", .text = why, .error = true});
     }
     for (const auto& [module, run] : result.results) {
+        if (!run.declarations.empty()) {
+            out.declarations.insert_or_assign(module, run.declarations);
+        }
         for (const bp::Diagnostic& diagnostic : run.diagnostics) {
-            problems.push_back({.module = module,
-                                .node = diagnostic.node,
-                                .code = diagnostic.code,
-                                .text = diagnostic.text,
-                                .error = diagnostic.severity == bp::Severity::Error});
+            out.problems.push_back({.module = module,
+                                    .node = diagnostic.node,
+                                    .code = diagnostic.code,
+                                    .text = diagnostic.text,
+                                    .error = diagnostic.severity == bp::Severity::Error});
         }
     }
-    return compiled->empty() ? nullptr : compiled;
+    if (!compiled->empty()) {
+        out.compiled = std::move(compiled);
+    }
+    return out;
 }
 
 }

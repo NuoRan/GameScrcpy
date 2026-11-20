@@ -16,8 +16,10 @@
 #include <cctype>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <random>
 #include <regex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -460,7 +462,8 @@ void sourceProblems(const fs::path& folder, const std::vector<fs::path>& files, 
 }
 
 void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, const std::optional<std::string>& profileTypes,
-                  const std::string& locale, std::vector<Problem>& problems)
+                  const std::map<std::string, std::string, std::less<>>& blueprintTypes, const std::string& locale,
+                  std::vector<Problem>& problems)
 {
     std::vector<fs::path> typed;
     std::ranges::copy_if(files, std::back_inserter(typed), typeScriptFile);
@@ -495,10 +498,17 @@ void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, co
         list.push_back(utf8(scratch / "profile.d.ts"));
         written = written && writeText(scratch / "profile.d.ts", *profileTypes);
     }
-    const nlohmann::ordered_json config{{"extends", utf8(fs::absolute(folder / "tsconfig.json", error))},
-                                        {"compilerOptions", {{"moduleDetection", "force"}}},
-                                        {"files", list},
-                                        {"include", nlohmann::ordered_json::array()}};
+    for (const auto& [module, text] : blueprintTypes) {
+        written = written && writeText(scratch / pathOf(blueprintDeclarationsFile(module)), text);
+    }
+    const nlohmann::ordered_json config{
+        {"extends", utf8(fs::absolute(folder / "tsconfig.json", error))},
+        {"compilerOptions", {{"moduleDetection", "force"},
+                             {"allowArbitraryExtensions", true},
+                             {"rootDirs", {utf8(fs::absolute(folder, error)),
+                                           utf8(fs::absolute(folder / "types" / "blueprints", error)), utf8(scratch)}}}},
+        {"files", list},
+        {"include", nlohmann::ordered_json::array()}};
     if (!written || !writeText(scratch / "tsconfig.json", config.dump(2))) {
         problems.push_back({"", 0, 0, "error", "GS-CHECK-003", "cannot write the temporary type-check files", "check"});
         fs::remove_all(scratch, error);
@@ -585,6 +595,59 @@ script::LoadedResources projectResources(const fs::path& folder)
     return script::loadResources(folder / pathOf(script::kResourcesFile));
 }
 
+bool writeBlueprintTypes(const fs::path& folder, const std::map<std::string, std::string, std::less<>>& declarations)
+{
+    const fs::path root = folder / "types" / "blueprints";
+    bool written = true;
+    std::set<std::string> keep;
+    for (const auto& [module, text] : declarations) {
+        const std::string relative = blueprintDeclarationsFile(module);
+        keep.insert(relative);
+        if (!writeText(root / pathOf(relative), text)) {
+            written = false;
+        }
+    }
+    std::error_code error;
+    std::vector<fs::path> stale;
+    std::vector<fs::path> folders;
+    for (fs::recursive_directory_iterator at(root, error), end; !error && at != end; at.increment(error)) {
+        std::error_code kind;
+        if (at->is_directory(kind)) {
+            folders.push_back(at->path());
+            continue;
+        }
+        kind.clear();
+        if (!at->is_regular_file(kind)) {
+            continue;
+        }
+        const std::string relative = utf8(at->path().lexically_relative(root));
+        if (relative.ends_with(".d.gsbp.ts") && !keep.contains(relative)) {
+            stale.push_back(at->path());
+        }
+    }
+    for (const fs::path& file : stale) {
+        std::error_code removed;
+        fs::remove(file, removed);
+    }
+    std::ranges::sort(folders, [](const fs::path& left, const fs::path& right) {
+        return left.native().size() > right.native().size();
+    });
+    for (const fs::path& directory : folders) {
+        std::error_code removed;
+        fs::remove(directory, removed);
+    }
+    return written;
+}
+
+void writeBlueprintCount(const BlueprintBuild& build)
+{
+    const std::size_t count = build.declarations.size();
+    if (count > 0) {
+        std::cout << "wrote " << count << (count == 1 ? " blueprint declaration" : " blueprint declarations")
+                  << " under types/blueprints\n";
+    }
+}
+
 }
 
 std::vector<script::NodeInfo> installedNodes()
@@ -654,8 +717,14 @@ int writeProjectTypes(const fs::path& folder)
         std::cerr << "gs types: cannot write " << kExtensionTypesFile << '\n';
         return kProblems;
     }
+    const BlueprintBuild build = buildBlueprints(folder, false);
+    if (!writeBlueprintTypes(folder, build.declarations)) {
+        std::cerr << "gs types: cannot write types/blueprints\n";
+        return kProblems;
+    }
     if (!isProfileFolder(folder)) {
         std::cout << "wrote " << kApiTypesFile << ", " << kExtensionTypesFile << '\n';
+        writeBlueprintCount(build);
         return kSuccess;
     }
     const auto loaded = loadProjectProfile(folder / pathOf(kProfileFile));
@@ -676,6 +745,7 @@ int writeProjectTypes(const fs::path& folder)
         return kProblems;
     }
     std::cout << "wrote " << kApiTypesFile << ", " << kProfileTypesFile << ", " << kExtensionTypesFile << '\n';
+    writeBlueprintCount(build);
     return kSuccess;
 }
 
@@ -715,9 +785,8 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
     }
     const std::vector<fs::path> files = sourceFiles(folder);
     sourceProblems(folder, files, problems);
-    std::vector<BlueprintProblem> blueprintProblems;
-    static_cast<void>(compileBlueprints(folder, false, blueprintProblems));
-    for (const BlueprintProblem& problem : blueprintProblems) {
+    const BlueprintBuild build = buildBlueprints(folder, false);
+    for (const BlueprintProblem& problem : build.problems) {
         std::string message = problem.node.empty() ? std::string() : "node " + problem.node;
         if (!problem.code.empty() && problem.text != problem.code) {
             message += (message.empty() ? "" : ": ") + problem.text;
@@ -726,7 +795,7 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
                             std::move(message), "blueprint"});
     }
     if (!profileFolder || profileTypes) {
-        typeProblems(folder, files, profileTypes, locale, problems);
+        typeProblems(folder, files, profileTypes, build.declarations, locale, problems);
     }
     return printProblems(problems, json);
 }

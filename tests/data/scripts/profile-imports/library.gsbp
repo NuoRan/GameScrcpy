@@ -1,0 +1,29 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "library",
+  "variables": [],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "f1",
+      "kind": "function",
+      "name": "combo",
+      "public": true,
+      "pure": false,
+      "category": "Fight",
+      "description": "Runs the recorded combo.",
+      "inputs": [ { "id": "p1", "name": "times", "type": "int", "default": 1 } ],
+      "outputs": [ { "id": "p2", "name": "done", "type": "bool" } ],
+      "locals": [],
+      "nodes": [
+        { "id": "n1", "type": "function.entry", "x": 40, "y": 40, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "function.return", "x": 340, "y": 40, "data": {}, "values": { "p2": true }, "comment": "" }
+      ],
+      "wires": [ { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] } ],
+      "comments": []
+    }
+  ]
+}

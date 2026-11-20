@@ -172,6 +172,7 @@ gs_add_unit_test(gs_script_tests
     SOURCES
         unit/script/AiAskTests.cpp
         unit/script/BpCompileTests.cpp
+        unit/script/BpImportTests.cpp
         unit/script/ExtensionNodeTests.cpp
         unit/script/ExtensionServiceTests.cpp
         unit/script/HardwareApiTests.cpp
@@ -257,6 +258,17 @@ set_tests_properties(gs_cli_check_broken_blueprint_json PROPERTIES PASS_REGULAR_
 add_test(NAME gs_cli_check_broken_blueprint_exit
     COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
 set_tests_properties(gs_cli_check_broken_blueprint_exit PROPERTIES WILL_FAIL TRUE)
+
+add_test(NAME gs_cli_check_blueprint_import
+    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports")
+set_tests_properties(gs_cli_check_blueprint_import PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
+add_test(NAME gs_cli_check_blueprint_import_wrong
+    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong")
+set_tests_properties(gs_cli_check_blueprint_import_wrong PROPERTIES PASS_REGULAR_EXPRESSION
+    "logic[.]ts:4:[0-9]+: error TS2345")
+add_test(NAME gs_cli_check_blueprint_import_wrong_exit
+    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong" --json)
+set_tests_properties(gs_cli_check_blueprint_import_wrong_exit PROPERTIES WILL_FAIL TRUE)
 
 gs_add_unit_test(gs_tsstrip_tests
     SOURCES
@@ -569,6 +581,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.h"
+            "${PROJECT_SOURCE_DIR}/src/app/BlueprintImports.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/BlueprintImports.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModelDebug.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureCards.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureCards.h"
@@ -1187,6 +1201,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/CompileTests.cpp
         unit/bp/EditTests.cpp
         unit/bp/Fixture.h
+        unit/bp/ImportTests.cpp
         unit/bp/MemberTests.cpp
         unit/bp/NodeTests.cpp
         unit/bp/ReferenceTests.cpp

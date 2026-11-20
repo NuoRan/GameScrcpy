@@ -1,5 +1,6 @@
 #include "ScriptWorkbenchApi.h"
 
+#include "BlueprintImports.h"
 #include "QtConversions.h"
 #include "ScriptHighlighter.h"
 
@@ -179,6 +180,22 @@ qsizetype ownerEnd(QStringView line, qsizetype dot)
     return dot > 0 && line[dot - 1] == u'?' ? dot - 1 : dot;
 }
 
+std::vector<CompletionItem> finishCompletions(std::vector<CompletionItem> items, QStringView prefix)
+{
+    std::ranges::stable_sort(items, [prefix](const CompletionItem& first, const CompletionItem& second) {
+        const bool firstExact = first.label.startsWith(prefix);
+        const bool secondExact = second.label.startsWith(prefix);
+        if (firstExact != secondExact) {
+            return firstExact;
+        }
+        return QString::compare(first.label, second.label, Qt::CaseInsensitive) < 0;
+    });
+    if (items.size() > kMostCompletions) {
+        items.resize(kMostCompletions);
+    }
+    return items;
+}
+
 }
 
 ScriptApi::ScriptApi(std::string_view completions, std::string_view declarations)
@@ -283,7 +300,7 @@ QStringList shapesOf(const QString& shape)
 }
 
 std::vector<CompletionItem> completionsAt(const ScriptApi& api, const ProfileNames& profile, QStringView line,
-                                          int column, int state, bool asked)
+                                          int column, int state, bool asked, const ImportSource* imports)
 {
     std::vector<CompletionItem> items;
     const qsizetype cursor = std::clamp<qsizetype>(column, 0, line.size());
@@ -300,6 +317,23 @@ std::vector<CompletionItem> completionsAt(const ScriptApi& api, const ProfileNam
             items.push_back(std::move(item));
         }
     };
+    if (imports != nullptr) {
+        const ImportClause clause = importClauseAt(line, cursor);
+        if (clause.inside) {
+            for (const BlueprintMember& member : blueprintMembersOf(imports->folder, imports->document,
+                                                                    clause.specifier)) {
+                CompletionItem item{.label = member.name,
+                                    .kind = member.kind,
+                                    .detail = member.detail,
+                                    .documentation = member.documentation,
+                                    .insert = member.name,
+                                    .from = static_cast<int>(start),
+                                    .caret = static_cast<int>(member.name.size())};
+                offer(std::move(item), member.name);
+            }
+            return finishCompletions(std::move(items), prefix);
+        }
+    }
     if (const qsizetype dot = dotBefore(line, start); dot >= 0) {
         const qsizetype end = ownerEnd(line, dot);
         const qsizetype ownerStart = identifierBefore(line, end);
@@ -364,18 +398,7 @@ std::vector<CompletionItem> completionsAt(const ScriptApi& api, const ProfileNam
     if (!asked && items.size() == 1 && items.front().label == prefix) {
         items.clear();
     }
-    std::ranges::stable_sort(items, [prefix](const CompletionItem& first, const CompletionItem& second) {
-        const bool firstExact = first.label.startsWith(prefix);
-        const bool secondExact = second.label.startsWith(prefix);
-        if (firstExact != secondExact) {
-            return firstExact;
-        }
-        return QString::compare(first.label, second.label, Qt::CaseInsensitive) < 0;
-    });
-    if (items.size() > kMostCompletions) {
-        items.resize(kMostCompletions);
-    }
-    return items;
+    return finishCompletions(std::move(items), prefix);
 }
 
 }

@@ -667,3 +667,39 @@ TEST_CASE("R10: tone and type titles read from the labels")
     CHECK(gs::bp::typeTitle(asset, context, "object:Finger") == "Finger");
     CHECK(gs::bp::typeTitle(asset, context, "nonsense") == "nonsense");
 }
+
+TEST_CASE("R10: a library function's JSDoc sentence is its hover text and its category the group")
+{
+    gs::bp::Context context = *bp_test::context();
+    gs::bp::External library;
+    library.file = "library.ts";
+    library.name = "burst";
+    library.kind = gs::bp::ExternalKind::Function;
+    library.signature.inputs = {gs::bp::Param{.id = "times", .name = "times", .type = "int"}};
+    library.signature.description = "Fires the burst.";
+    library.signature.category = "Fight";
+    context.external.push_back(std::move(library));
+    gs::bp::External plain;
+    plain.file = "library.ts";
+    plain.name = "plain";
+    plain.kind = gs::bp::ExternalKind::Function;
+    context.external.push_back(std::move(plain));
+
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::vector<gs::bp::CatalogEntry> whole = gs::bp::catalog(asset, *graph, context, "", "", "");
+    const auto found = std::find_if(whole.begin(), whole.end(), [](const gs::bp::CatalogEntry& entry) {
+        return entry.id == "call.library:library.ts:burst";
+    });
+    REQUIRE(found != whole.end());
+    CHECK(found->description == "Fires the burst.");
+    CHECK(found->group == "category:Fight");
+    CHECK(found->groupTitle == "Fight");
+    const auto without = std::find_if(whole.begin(), whole.end(), [](const gs::bp::CatalogEntry& entry) {
+        return entry.id == "call.library:library.ts:plain";
+    });
+    REQUIRE(without != whole.end());
+    CHECK(without->description.empty());
+    CHECK(without->group == "functions");
+}
