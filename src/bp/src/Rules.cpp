@@ -1,5 +1,7 @@
 #include "gs/bp/Rules.h"
 
+#include "TimelineShared.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
@@ -1092,6 +1094,24 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
         if (node.type == "flow.break" && !body.contains(node.id)) {
             add(out, Severity::Error, "bp.breakOutsideLoop", graph.id, node.id, {},
                 say.text("diag:breakOutsideLoop"));
+        }
+        if (node.type == "flow.timeline") {
+            if (!detail::timelineGraphAllowed(graph.kind)) {
+                add(out, Severity::Error, "bp.timelineHere", graph.id, node.id, {},
+                    say.text("diag:timelineHere"));
+            }
+            if (const std::optional<TimelineIssue> problem = detail::timelineIssue(node.data)) {
+                add(out, Severity::Error, "bp.timelineData", graph.id, node.id, {},
+                    detail::timelineIssueText(context.labels, *problem));
+            }
+            const std::string name = node.data.is_object() && node.data.contains("name")
+                                         && node.data["name"].is_string()
+                                         ? node.data["name"].get<std::string>()
+                                         : std::string();
+            if (!name.empty() && detail::timelineNameUsed(asset, name, node.id)) {
+                add(out, Severity::Error, "bp.timelineNameTwice", graph.id, node.id, {},
+                    say.fill("diag:timelineNameTwice", name));
+            }
         }
         if (graph.kind != GraphKind::Machine && !pureFunction && isImpure(nodeSpec, node)
             && node.type != "default.action" && !facts.reachable.contains(node.id)) {

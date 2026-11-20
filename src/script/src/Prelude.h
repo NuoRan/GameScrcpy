@@ -5079,6 +5079,204 @@ inline constexpr std::array<std::string_view, 22> kPreludeParts{
         }
         return index;
     };
+    const bpTimelinePoint = (value) => {
+        const x = value !== null && typeof value === "object" && typeof value.x === "number" ? value.x : 0.5;
+        const y = value !== null && typeof value === "object" && typeof value.y === "number" ? value.y : 0.5;
+        return freeze({ x, y });
+    };
+    const bpTimelineValue = (track, at) => {
+        const keys = Array.isArray(track.keys) ? track.keys : [];
+        if (keys.length === 0) {
+            return track.kind === "point" ? freeze({ x: 0.5, y: 0.5 }) : 0;
+        }
+        const first = keys[0];
+        const last = keys[keys.length - 1];
+        if (at <= Number(first.t)) {
+            return track.kind === "point" ? bpTimelinePoint(first.v) : Number(first.v) || 0;
+        }
+        if (at >= Number(last.t)) {
+            return track.kind === "point" ? bpTimelinePoint(last.v) : Number(last.v) || 0;
+        }
+        let index = 1;
+        while (index < keys.length && Number(keys[index].t) <= at) {
+            index += 1;
+        }
+        const right = keys[index];
+        const left = keys[index - 1];
+        const span = Number(right.t) - Number(left.t);
+        let unit = span > 0 ? (at - Number(left.t)) / span : 1;
+        if (left.interp === "constant") {
+            unit = 0;
+        } else if (left.interp === "cubic") {
+            unit = unit * unit * (3 - 2 * unit);
+        }
+        if (track.kind === "point") {
+            const from = bpTimelinePoint(left.v);
+            const to = bpTimelinePoint(right.v);
+            return freeze({ x: from.x + (to.x - from.x) * unit, y: from.y + (to.y - from.y) * unit });
+        }
+        const from = Number(left.v) || 0;
+        const to = Number(right.v) || 0;
+        return from + (to - from) * unit;
+    };
+    const bpTimeline = (spec, start) => {
+        const asked = spec !== null && typeof spec === "object" ? spec : {};
+        const tracks = Array.isArray(asked.tracks) ? asked.tracks : [];
+        const looping = asked.loop === true;
+        const state = { time: 0, forward: true, playing: false, generation: 0, last: 0 };
+        const lengthOf = () => {
+            const value = Number(asked.length);
+            return Number.isFinite(value) && value > 0 ? value : 1;
+        };
+        const report = (pin, at) => {
+            const values = { time: at, direction: state.forward ? "forward" : "backward" };
+            for (const track of tracks) {
+                if (track.kind !== "event") {
+                    values["track." + track.id] = bpTimelineValue(track, at);
+                }
+            }
+            start(pin, values);
+        };
+        const fireAt = (at) => {
+            for (const track of tracks) {
+                if (track.kind !== "event" || !Array.isArray(track.keys)) {
+                    continue;
+                }
+                for (const key of track.keys) {
+                    if (Math.abs(Number(key.t) - at) <= 1e-9) {
+                        report("track." + track.id, at);
+                    }
+                }
+            }
+        };
+        const fireBetween = (from, to) => {
+            for (const track of tracks) {
+                if (track.kind !== "event" || !Array.isArray(track.keys)) {
+                    continue;
+                }
+                for (const key of track.keys) {
+                    const at = Number(key.t);
+                    if (state.forward ? at > from && at <= to : at < from && at >= to) {
+                        report("track." + track.id, at);
+                    }
+                }
+            }
+        };
+        const finish = () => {
+            state.playing = false;
+            state.generation += 1;
+            report("finished", state.time);
+        };
+        const update = (at) => {
+            state.time = at;
+            report("update", at);
+        };
+        const advance = (seconds) => {
+            if (!(seconds > 0)) {
+                return;
+            }
+            const end = lengthOf();
+            let left = seconds;
+            let at = state.time;
+            let guard = 0;
+            while (guard < 10000) {
+                guard += 1;
+                const room = state.forward ? end - at : at;
+                if (left < room) {
+                    fireBetween(at, state.forward ? at + left : at - left);
+                    if (!state.playing) {
+                        return;
+                    }
+                    update(state.forward ? at + left : at - left);
+                    return;
+                }
+                fireBetween(at, state.forward ? end : 0);
+                if (!state.playing) {
+                    return;
+                }
+                left -= room;
+                at = state.forward ? 0 : end;
+                if (left <= 0) {
+                    if (!looping) {
+                        state.time = state.forward ? end : 0;
+                        finish();
+                    } else {
+                        fireAt(at);
+                        if (state.playing) {
+                            update(at);
+                        }
+                    }
+                    return;
+                }
+                if (!looping) {
+                    state.time = state.forward ? end : 0;
+                    finish();
+                    return;
+                }
+                fireAt(at);
+                if (!state.playing) {
+                    return;
+                }
+            }
+        };
+        const begin = () => {
+            state.last = now();
+            if (state.playing) {
+                return;
+            }
+            state.playing = true;
+            state.generation += 1;
+            const token = state.generation;
+            const run = async () => {
+                while (state.playing && state.generation === token) {
+                    await globalThis.sleep(16);
+                    if (state.generation !== token || !state.playing) {
+                        return;
+                    }
+                    const stamp = now();
+                    const delta = stamp > state.last ? stamp - state.last : 0;
+                    state.last = stamp;
+                    advance(delta / 1000);
+                }
+            };
+            run().catch(() => {});
+        };
+        return freeze({
+            play: (fromStart) => {
+                state.forward = true;
+                if (fromStart) {
+                    state.time = 0;
+                    const mark = state.generation;
+                    fireAt(0);
+                    if (state.generation !== mark) {
+                        return;
+                    }
+                }
+                begin();
+            },
+            reverse: (fromEnd) => {
+                state.forward = false;
+                if (fromEnd) {
+                    state.time = lengthOf();
+                    const mark = state.generation;
+                    fireAt(state.time);
+                    if (state.generation !== mark) {
+                        return;
+                    }
+                }
+                begin();
+            },
+            stop: () => {
+                state.playing = false;
+                state.generation += 1;
+            },
+            seek: (at) => {
+                const value = Number(at);
+                const end = lengthOf();
+                state.time = Number.isFinite(value) ? Math.min(Math.max(value, 0), end) : 0;
+            },
+        });
+    };
     const bpCaller = (x) => {
         const settle = x === null || x === undefined ? undefined : x.settle;
         return typeof settle === "function"
@@ -5198,6 +5396,7 @@ inline constexpr std::array<std::string_view, 22> kPreludeParts{
             caller: bpCaller,
             dispatcher: bpDispatcher,
             task: bpTask,
+            timeline: bpTimeline,
         }),
     });
 

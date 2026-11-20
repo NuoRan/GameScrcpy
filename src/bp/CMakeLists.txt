@@ -21,6 +21,9 @@ add_library(gs_bp STATIC
     src/Nodes.cpp
     src/References.cpp
     src/Rules.cpp
+    src/Timeline.cpp
+    src/TimelineCompile.cpp
+    src/TimelineShared.h
     src/Types.cpp
     src/View.cpp
 )

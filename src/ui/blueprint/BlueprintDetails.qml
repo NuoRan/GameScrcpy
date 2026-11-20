@@ -12,6 +12,7 @@ Item {
     readonly property bool empty: (details?.title ?? "") === "" && (details?.groups ?? []).length === 0
 
     signal fieldEdited(string name, var value)
+    signal actionTriggered(string name)
 
     objectName: "bpDetails"
     implicitWidth: Theme.size.workbenchSidebar
@@ -157,6 +158,7 @@ Item {
                                 spec: fieldItem.modelData
                                 keyName: panel.keyName
                                 onEdited: value => panel.fieldEdited(fieldItem.spec.name ?? "", value)
+                                onActivated: panel.actionTriggered(fieldItem.spec.name ?? "")
                             }
                         }
                     }

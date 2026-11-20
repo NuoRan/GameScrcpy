@@ -173,6 +173,7 @@ gs_add_unit_test(gs_script_tests
         unit/script/AiAskTests.cpp
         unit/script/BpCompileTests.cpp
         unit/script/BpImportTests.cpp
+        unit/script/BpTimelineTests.cpp
         unit/script/ExtensionNodeTests.cpp
         unit/script/ExtensionServiceTests.cpp
         unit/script/HardwareApiTests.cpp
@@ -1206,6 +1207,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/NodeTests.cpp
         unit/bp/ReferenceTests.cpp
         unit/bp/RuleTests.cpp
+        unit/bp/TimelineTests.cpp
         unit/bp/TypeTests.cpp
         unit/bp/ViewTests.cpp
     LIBRARIES

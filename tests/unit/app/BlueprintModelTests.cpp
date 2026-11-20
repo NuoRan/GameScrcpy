@@ -653,4 +653,39 @@ TEST_CASE("R10 BP-APP-109 bookmarks are set, jumped to, renamed, dropped and kep
     }
 }
 
+TEST_CASE("R10 BP-APP-110 a timeline node gives its settings to the editor and takes its tracks back")
+{
+    const Application application;
+    QString json = kBlueprint;
+    const QString delay = QStringLiteral(
+        "{\"id\":\"n2\",\"type\":\"flow.delay\",\"x\":300,\"y\":60,\"data\":{},\"values\":{\"duration\":500},\"comment\":\"\"}");
+    const QString timeline = QStringLiteral(
+        "{\"id\":\"n2\",\"type\":\"flow.timeline\",\"x\":300,\"y\":60,\"data\":{\"name\":\"Swipe\",\"length\":2,"
+        "\"loop\":false,\"autoPlay\":false,\"tracks\":[{\"id\":\"k1\",\"name\":\"Speed\",\"kind\":\"float\","
+        "\"keys\":[{\"t\":0,\"v\":0,\"interp\":\"linear\"},{\"t\":2,\"v\":1,\"interp\":\"linear\"}]}]},"
+        "\"values\":{},\"comment\":\"\"}");
+    REQUIRE(json.contains(delay));
+    json.replace(delay, timeline);
+    FakeText text(json);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setSelection({QStringLiteral("n2")});
+    const QVariantMap loaded = model.timeline(QStringLiteral("n2"));
+    CHECK(loaded.value(QStringLiteral("known")).toBool());
+    CHECK(loaded.value(QStringLiteral("name")).toString() == QStringLiteral("Swipe"));
+    CHECK(loaded.value(QStringLiteral("length")).toDouble() == doctest::Approx(2.0));
+    const QVariantList tracks = loaded.value(QStringLiteral("tracks")).toList();
+    REQUIRE(tracks.size() == 1);
+    QVariantMap edited = tracks[0].toMap();
+    edited.insert(QStringLiteral("name"), QStringLiteral("Fast"));
+    CHECK(model.editTimeline(QStringLiteral("n2"), QStringLiteral("tracks"), QVariantList{edited}).isEmpty());
+    const QVariantList after = model.timeline(QStringLiteral("n2")).value(QStringLiteral("tracks")).toList();
+    REQUIRE(after.size() == 1);
+    CHECK(after[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Fast"));
+    CHECK_FALSE(model.editTimeline(QStringLiteral("n2"), QStringLiteral("length"), 0).isEmpty());
+    CHECK(model.timeline(QStringLiteral("n2")).value(QStringLiteral("name")).toString() == QStringLiteral("Swipe"));
+    CHECK(model.timeline(QStringLiteral("missing")).isEmpty());
+}
+
 #include "BlueprintModelTests.moc"

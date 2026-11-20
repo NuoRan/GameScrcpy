@@ -35,6 +35,7 @@ qt_add_qml_module(gs_ui_blueprint
         NodePin.qml
         PinEditor.qml
         StateNode.qml
+        TimelineEditor.qml
         TransitionWire.qml
         VariableEditor.qml
         TypeEditor.qml

@@ -1700,6 +1700,8 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         emitNext(b, graph, node, "then");
     } else if (type == "reroute") {
         emitNext(b, graph, node, "out");
+    } else if (type == "flow.timeline") {
+        emitTimelineEntry(b, graph, node);
     } else if (type == "call.api" || type == "get.api" || type == "call.control" || type == "get.control"
                || type == "call.function" || type == "call.library" || type == "call.blueprint") {
         const Plan plan = planOf(b, graph, node);

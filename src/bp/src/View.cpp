@@ -700,6 +700,7 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
         const bool visited = machine != nullptr && !stateId.empty() && machine->visited.contains(stateId);
         nodes.push_back({{"key", node.id},
                          {"kind", nodeKindOf(spec, node.type)},
+                         {"type", node.type},
                          {"tone", toneName(spec.tone)},
                          {"icon", spec.icon},
                          {"title", spec.title},

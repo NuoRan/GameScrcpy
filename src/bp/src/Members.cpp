@@ -1,5 +1,7 @@
 #include "gs/bp/Blueprint.h"
 
+#include "TimelineShared.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
@@ -579,6 +581,22 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
             cases["caption"] = say(context, "detail:casesCaption");
             fields.push_back(std::move(cases));
         }
+    } else if (type == "flow.timeline") {
+        const TimelineSpec timeline = detail::timelineOf(node.data);
+        named.insert("name");
+        fields.push_back(field("name", say(context, "detail:name"), "text", timeline.name));
+        named.insert("length");
+        Json length = field("length", say(context, "detail:length"), "number", timeline.length);
+        length["min"] = 0.01;
+        length["step"] = 0.1;
+        length["unit"] = say(context, "unit:s");
+        fields.push_back(std::move(length));
+        named.insert("loop");
+        fields.push_back(field("loop", say(context, "detail:loop"), "toggle", timeline.loop));
+        named.insert("autoPlay");
+        fields.push_back(field("autoPlay", say(context, "detail:autoPlay"), "toggle", timeline.autoPlay));
+        named.insert("editTimeline");
+        fields.push_back(field("editTimeline", say(context, "detail:editTimeline"), "action", ""));
     } else if (type == "math.expression") {
         named.insert("expression");
         fields.push_back(field("expression", say(context, "detail:expression"), "text",
@@ -1286,6 +1304,15 @@ FieldResult editFlowField(Asset& asset, Graph& graph, std::string_view nodeId, c
         return FieldResult{};
     }
     const std::string& type = node->type;
+    if (type == "flow.timeline") {
+        std::string reason;
+        if (detail::editTimelineData(asset, graph, *node, name, value, context, reason)) {
+            return handled();
+        }
+        if (!reason.empty()) {
+            return failed(std::move(reason));
+        }
+    }
     const bool counted = type == "flow.sequence" || type == "flow.parallel" || type == "flow.race"
                       || type == "flow.multiGate";
     if (counted && name == "count") {

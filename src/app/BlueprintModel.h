@@ -156,6 +156,8 @@ public:
     Q_INVOKABLE void setView(double x, double y, double zoom);
     Q_INVOKABLE QString open(const QString& node);
     Q_INVOKABLE QString editDetail(const QString& name, const QVariant& value);
+    Q_INVOKABLE QVariantMap timeline(const QString& node) const;
+    Q_INVOKABLE QString editTimeline(const QString& node, const QString& field, const QVariant& value);
     Q_INVOKABLE void newVariable();
     Q_INVOKABLE void editVariable(const QString& key);
     Q_INVOKABLE void closeVariable();

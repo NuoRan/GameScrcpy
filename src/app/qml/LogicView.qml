@@ -24,6 +24,7 @@ Item {
     property var replayStates: []
     property int closing: -1
     property bool finding: false
+    property string timelineKey: ""
     readonly property string selectionText: {
         if (view.blueprint) {
             const details = blueprintModel.details ?? {}
@@ -153,6 +154,11 @@ Item {
     }
 
     function openNode(node: string) {
+        const found = (view.graphData.nodes ?? []).find(item => item.key === node)
+        if (found !== undefined && (found.type ?? "") === "flow.timeline") {
+            view.openTimeline(node)
+            return
+        }
         const page = blueprintModel.open(node)
         if (page === "")
             return
@@ -222,6 +228,19 @@ Item {
         bookmarkDialog.editing = id
         bookmarkDialog.name = name
         bookmarkDialog.open()
+    }
+
+    function openTimeline(node: string) {
+        view.timelineKey = node
+        timelinePopup.open()
+    }
+
+    function runDetailAction(name: string) {
+        if (name !== "editTimeline" || !view.blueprint)
+            return
+        if (blueprintModel.selection.length !== 1)
+            return
+        view.openTimeline(blueprintModel.selection[0])
     }
 
     function openFind() {
@@ -552,6 +571,7 @@ Item {
                 visible: blueprintDetails.shown
                 details: blueprintModel.details
                 onFieldEdited: (name, value) => view.report(blueprintModel.editDetail(name, value))
+                onActionTriggered: name => view.runDetailAction(name)
             },
             Item {
                 objectName: "logicMoment"
@@ -1309,6 +1329,31 @@ Item {
         }
 
         onClosed: blueprintModel.closeVariable()
+    }
+
+    T.Popup {
+        id: timelinePopup
+
+        objectName: "bpTimelinePopup"
+        parent: T.Overlay.overlay
+        anchors.centerIn: parent
+        implicitWidth: timelineEditor.implicitWidth + leftPadding + rightPadding
+        implicitHeight: timelineEditor.implicitHeight + topPadding + bottomPadding
+        modal: true
+        focus: true
+        closePolicy: T.Popup.CloseOnEscape
+        padding: Theme.space.lg
+        background: PopupSurface {}
+
+        contentItem: TimelineEditor {
+            id: timelineEditor
+
+            nodeKey: view.timelineKey
+            model: blueprintModel
+            onClosed: timelinePopup.close()
+        }
+
+        onClosed: view.timelineKey = ""
     }
 
     Connections {

@@ -1,5 +1,7 @@
 #include "gs/bp/Nodes.h"
 
+#include "TimelineShared.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
 #include "gs/bp/Types.h"
@@ -362,6 +364,17 @@ void Builder::flows()
     add("flow.switch", "flow", made("flow.switch", {{"on", "int"}, {"cases", nlohmann::json::array({1, 2})}}),
         "Switch on Value", "switch case");
     add("flow.delay", "wait", made("flow.delay"), "Delay", "wait sleep timer");
+    if (g.kind == GraphKind::Event) {
+        nlohmann::json keys = nlohmann::json::array();
+        keys.push_back(nlohmann::json{{"t", 0}, {"v", 0}, {"interp", "linear"}});
+        keys.push_back(nlohmann::json{{"t", 1}, {"v", 1}, {"interp", "linear"}});
+        nlohmann::json tracks = nlohmann::json::array();
+        tracks.push_back(nlohmann::json{{"id", "k1"}, {"name", "Track"}, {"kind", "float"}, {"keys", keys}});
+        add("flow.timeline", "flow",
+            made("flow.timeline", {{"name", detail::nextTimelineName(a)}, {"length", 1}, {"loop", false},
+                                   {"autoPlay", false}, {"tracks", tracks}}),
+            "Timeline", "timeline animate curve track");
+    }
     add("flow.stop", "flow", made("flow.stop"), "Stop", "stop end");
     add("flow.machine", "flow", made("flow.machine", {{"machine", ""}}), "State Machine", "state machine");
     add("function.return", "flow", made("function.return"), "Return", "return result");

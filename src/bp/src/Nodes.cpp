@@ -1,5 +1,7 @@
 #include "gs/bp/Nodes.h"
 
+#include "TimelineShared.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
 #include "gs/bp/Types.h"
@@ -1138,6 +1140,20 @@ bool Maker::flow()
         execOut("then", thenLabel());
         if (target == nullptr && !id.empty()) {
             s.problem = unknownTarget(id);
+        }
+        return true;
+    }
+    if (type == "flow.timeline") {
+        s.tone = Tone::Flow;
+        s.icon = "activity";
+        s.title = say("node:timeline", "Timeline");
+        const TimelineSpec timeline = detail::timelineOf(n.data);
+        s.subtitle = timeline.name;
+        detail::timelinePins(a, c, n, s.inputs, s.outputs);
+        if (const std::optional<TimelineIssue> problem = detail::timelineIssue(n.data)) {
+            s.problem = detail::timelineIssueText(c.labels, *problem);
+        } else if (!detail::timelineGraphAllowed(g.kind)) {
+            s.problem = say("reason:timelineHere", "A timeline works only in an event graph");
         }
         return true;
     }

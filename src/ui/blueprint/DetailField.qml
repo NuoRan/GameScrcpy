@@ -13,10 +13,12 @@ Column {
     readonly property string kind: spec.kind ?? "readonly"
     readonly property string name: spec.name ?? ""
     readonly property bool inline: kind === "toggle"
+    readonly property bool action: kind === "action"
     readonly property var choices: spec.choices ?? []
     readonly property bool unset: spec.isDefault === true
 
     signal edited(var value)
+    signal activated()
 
     function choiceIndex(): int {
         for (let index = 0; index < choices.length; ++index) {
@@ -49,7 +51,8 @@ Column {
     Item {
         width: field.width
         height: Math.max(labelRow.implicitHeight, field.inline ? toggle.implicitHeight : 0)
-        visible: (field.spec.label ?? "") !== "" || (field.spec.caption ?? "") !== "" || field.inline
+        visible: !field.action && ((field.spec.label ?? "") !== "" || (field.spec.caption ?? "") !== ""
+                                   || field.inline)
 
         Row {
             id: labelRow
@@ -110,9 +113,23 @@ Column {
                 return listView
             case "log":
                 return logView
+            case "action":
+                return actionView
             default:
                 return readonlyView
             }
+        }
+    }
+
+    Component {
+        id: actionView
+
+        Button {
+            objectName: "bpFieldAction_" + field.name
+            width: field.width
+            text: field.spec.label ?? ""
+            Accessible.name: field.spec.label ?? ""
+            onClicked: field.activated()
         }
     }
 

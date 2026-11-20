@@ -1,4 +1,7 @@
 #include "gs/bp/Blueprint.h"
+
+#include "TimelineShared.h"
+
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
 
@@ -672,6 +675,9 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
     if (spec.event && source->kind != GraphKind::Event) {
         return refused(context(), "reason:eventHere");
     }
+    if (node.type == "flow.timeline" && !detail::timelineGraphAllowed(source->kind)) {
+        return refused(context(), "reason:timelineHere");
+    }
     const bool stateBlock = node.type == "state.entry" || node.type == "state.goto"
                          || node.type == "state.finish" || node.type == "machine.state";
     if (stateBlock && node.type != "machine.state" && source->kind != GraphKind::State) {
@@ -841,6 +847,9 @@ Outcome Blueprint::insertOnWire(std::string_view wire, std::string_view node) co
     }
     if (item->type == "default.action") {
         return refused(context(), "reason:fixedBlock");
+    }
+    if (item->type == "flow.timeline") {
+        return refused(context(), "reason:insertShape");
     }
     if (!execPin(asset(), *owner, *source, from->pin, false, context())
         || !execPin(asset(), *owner, *target, to->pin, true, context())) {
@@ -1091,6 +1100,9 @@ Outcome Blueprint::paste(std::string_view page, std::string_view text, double x,
         if (spec.event && source->kind != GraphKind::Event) {
             return refused(context(), "reason:eventHere");
         }
+        if (node.type == "flow.timeline" && !detail::timelineGraphAllowed(source->kind)) {
+            return refused(context(), "reason:timelineHere");
+        }
         if (node.type == "machine.state" && source->kind != GraphKind::Machine) {
             return refused(context(), "reason:wrongPage");
         }
@@ -1119,6 +1131,9 @@ Outcome Blueprint::paste(std::string_view page, std::string_view text, double x,
         pasted.y = rounded(y + (node.y - top));
         if (!pasted.extra.is_object()) {
             pasted.extra = Json::object();
+        }
+        if (pasted.type == "flow.timeline") {
+            pasted.data["name"] = detail::nextTimelineName(next);
         }
         renamed.emplace(node.id, pasted.id);
         if (first.empty()) {
@@ -1391,6 +1406,9 @@ Outcome Blueprint::collapse(std::string_view page, const std::vector<std::string
         if (spec.event || node->type == "function.entry" || node->type == "state.entry"
             || node->type == "default.action") {
             return refused(context(), "reason:collapseEvent");
+        }
+        if (node->type == "flow.timeline") {
+            return refused(context(), "reason:collapseTimeline");
         }
         if (node->type == "function.return") {
             return refused(context(), "reason:collapseShape");

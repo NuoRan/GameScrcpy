@@ -1142,6 +1142,36 @@ QString BlueprintModel::editDetail(const QString& name, const QVariant& value)
     return apply(edited->editDetail(utf8(m_page), utf8(m_selection.front()), utf8(name), jsonOf(value)));
 }
 
+QVariantMap BlueprintModel::timeline(const QString& node) const
+{
+    QVariantMap made;
+    if (m_bp == nullptr) {
+        return made;
+    }
+    const gs::bp::Node* found = gs::bp::findNode(m_bp->asset(), utf8(node));
+    if (found == nullptr || found->type != "flow.timeline") {
+        return made;
+    }
+    const QVariantMap data = variantOf(found->data).toMap();
+    made.insert(QStringLiteral("known"), true);
+    made.insert(QStringLiteral("name"), data.value(QStringLiteral("name"), QStringLiteral("Timeline")));
+    made.insert(QStringLiteral("length"), data.value(QStringLiteral("length"), 1.0));
+    made.insert(QStringLiteral("loop"), data.value(QStringLiteral("loop"), false));
+    made.insert(QStringLiteral("autoPlay"), data.value(QStringLiteral("autoPlay"), false));
+    made.insert(QStringLiteral("tracks"), data.value(QStringLiteral("tracks")).toList());
+    return made;
+}
+
+QString BlueprintModel::editTimeline(const QString& node, const QString& field, const QVariant& value)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    if (edited == nullptr) {
+        return {};
+    }
+    const QString page = qs(edited->pageOf(utf8(node)));
+    return apply(edited->editDetail(utf8(page.isEmpty() ? m_page : page), utf8(node), utf8(field), jsonOf(value)));
+}
+
 QVariantMap BlueprintModel::variableForm(QVariantMap spec) const
 {
     QVariantList types;

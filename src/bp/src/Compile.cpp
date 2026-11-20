@@ -714,11 +714,28 @@ void emitSetup(Build& b)
             }
         }
     }
-    if (ready.empty() && !registrations) {
+    const auto autoTimeline = [](const Asset& asset) {
+        for (const Graph& graph : asset.graphs) {
+            if (graph.kind != GraphKind::Event) {
+                continue;
+            }
+            for (const Node& node : graph.nodes) {
+                if (node.type == "flow.timeline" && boolData(node.data, "autoPlay")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const bool autoplay = autoTimeline(b.asset);
+    if (ready.empty() && !registrations && !autoplay) {
         return;
     }
     put(b, "setup() {");
     ++b.depth;
+    if (autoplay) {
+        emitTimelineAutoplay(b);
+    }
     if (registrations) {
         emitRegistrations(b);
     }
@@ -781,6 +798,7 @@ void emitComponentClass(Build& b)
     ++b.depth;
     emitStaticProps(b);
     emitInstanceFields(b);
+    emitTimelineFields(b);
     emitConstructor(b);
     emitSetup(b);
     emitOverrides(b);
@@ -835,12 +853,14 @@ void emitModule(Build& b)
     if (b.asset.kind == AssetKind::Task) {
         emitEventObjects(b);
         emitDispatchers(b);
+        emitTimelines(b);
         emitTaskClass(b);
         emitExports(b);
         return;
     }
     emitEventObjects(b);
     emitDispatchers(b);
+    emitTimelines(b);
     emitRegistrations(b);
     emitLoads(b);
     emitExports(b);

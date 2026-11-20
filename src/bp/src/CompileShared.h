@@ -110,5 +110,9 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node);
 void emitNext(Build& b, const Graph& graph, const Node& node, std::string_view pin);
 void emitEnd(Build& b);
 void emitProbe(Build& b, const Graph& graph, const Node& node);
+void emitTimelines(Build& b);
+void emitTimelineFields(Build& b);
+void emitTimelineAutoplay(Build& b);
+void emitTimelineEntry(Build& b, const Graph& graph, const Node& node);
 
 }
