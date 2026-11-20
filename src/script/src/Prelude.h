@@ -8,7 +8,7 @@ namespace gs::script::detail {
 
 inline constexpr std::string_view kPreludeName = "<gs>";
 
-inline constexpr std::array<std::string_view, 21> kPreludeParts{
+inline constexpr std::array<std::string_view, 22> kPreludeParts{
     R"js(((host) => {
     "use strict";
     const defineProperty = Object.defineProperty;
@@ -4751,6 +4751,400 @@ inline constexpr std::array<std::string_view, 21> kPreludeParts{
     freeze(Task.prototype);
     defineProperty(globalThis, "Task", { ...replaceable, value: Task });
     defineProperty(globalThis, "machine", { ...replaceable, value: library.machine });
+)js",
+    R"js(    const bpMostSteps = 1000000;
+    const bpFrame = (runaway) => ({
+        root: { steps: 0, stopped: false, failed: undefined, runaway: typeof runaway === "string" ? runaway : "" },
+        out: Object.create(null),
+    });
+    const bpChild = (f) => ({ root: f.root, out: Object.create(null), self: f.self, to: f.to });
+    const bpPath = (f, parent) => {
+        let resume = () => {};
+        const paused = new Promise((resolve) => {
+            resume = resolve;
+        });
+        return {
+            f,
+            parent: parent === undefined ? null : parent,
+            stop: false,
+            loop: parent !== undefined && parent !== null ? parent.loop : null,
+            broken: false,
+            paused,
+            resume,
+        };
+    };
+    const bpStopped = (t) => {
+        const root = t.f.root;
+        if (root.stopped || root.failed !== undefined) {
+            return true;
+        }
+        for (let each = t; each !== null; each = each.parent) {
+            if (each.stop) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const bpBlame = (error, id) => {
+        if (error === null || (typeof error !== "object" && typeof error !== "function")) {
+            const made = new Error(String(error));
+            made.gsNode = typeof id === "string" ? id : "";
+            return made;
+        }
+        if (error.gsNode === undefined && typeof id === "string" && id !== "") {
+            try {
+                defineProperty(error, "gsNode", { value: id, writable: true, configurable: true, enumerable: false });
+            } catch {
+                error.gsNode = id;
+            }
+        }
+        return error;
+    };
+    const bpFail = (t, error) => {
+        const root = t.f.root;
+        if (root.failed === undefined) {
+            root.failed = bpBlame(error, "");
+        }
+    };
+    const bpStep = (t, id, title) => {
+        const root = t.f.root;
+        root.steps += 1;
+        if (root.steps > bpMostSteps) {
+            const error = new Error(String(root.runaway).replace("{0}", String(title === undefined ? id : title)));
+            error.gsNode = id;
+            throw error;
+        }
+    };
+    const bpWait = (t) => {
+        t.f.root.steps = 0;
+        for (let each = t; each !== null; each = each.parent) {
+            const resume = each.resume;
+            each.resume = () => {};
+            resume();
+        }
+    };
+    const bpStop = (f) => {
+        f.root.stopped = true;
+    };
+    const bpBreak = (t) => {
+        if (t.loop !== null && t.loop !== undefined) {
+            t.loop.broken = true;
+        }
+        t.stop = true;
+    };
+    const bpDone = (f) => {
+        if (f.root.failed !== undefined) {
+            throw f.root.failed;
+        }
+    };
+    const bpOut = (f, node, pin, fallback) => {
+        const made = f.out[node];
+        if (made === undefined) {
+            return fallback;
+        }
+        const value = made[pin];
+        return value === undefined ? fallback : value;
+    };
+    const bpRaw = (f, node, pin) => {
+        const made = f.out[node];
+        return made === undefined ? undefined : made[pin];
+    };
+    const bpPure = (f, e, id, make) => {
+        const found = e.get(id);
+        if (found !== undefined) {
+            return found;
+        }
+        const value = make();
+        e.set(id, value);
+        return value;
+    };
+    const bpSequence = async (p, starts) => {
+        const running = [];
+        for (const start of starts) {
+            if (start === null || start === undefined) {
+                continue;
+            }
+            if (bpStopped(p)) {
+                break;
+            }
+            const t = bpPath(p.f, p);
+            const done = Promise.resolve().then(() => start(t));
+            done.catch((error) => {
+                bpFail(t, error);
+            });
+            running.push(done.catch(() => {}));
+            await Promise.race([done.catch(() => {}), t.paused]);
+        }
+        await Promise.all(running);
+    };
+    const bpParallel = async (p, starts) => {
+        const running = [];
+        for (const start of starts) {
+            if (start === null || start === undefined) {
+                continue;
+            }
+            const t = bpPath(p.f, p);
+            running.push(Promise.resolve().then(() => start(t)).catch((error) => {
+                bpFail(t, error);
+            }));
+        }
+        await Promise.all(running);
+    };
+    const bpRace = async (p, starts) => {
+        const tokens = [];
+        const running = [];
+        for (const start of starts) {
+            if (start === null || start === undefined) {
+                continue;
+            }
+            const t = bpPath(p.f, p);
+            tokens.push(t);
+            running.push(Promise.resolve().then(() => start(t)).then(() => ({ ok: true }),
+                (error) => ({ ok: false, error })));
+        }
+        if (running.length === 0) {
+            return;
+        }
+        const first = await Promise.race(running);
+        for (const t of tokens) {
+            t.stop = true;
+        }
+        if (!first.ok) {
+            throw first.error;
+        }
+    };
+    const bpTextOf = (value) => {
+        if (typeof value === "string") {
+            return value;
+        }
+        if (typeof value === "boolean" || typeof value === "number") {
+            return String(value);
+        }
+        if (value === null || value === undefined) {
+            return "";
+        }
+        if (Array.isArray(value)) {
+            return value.map(bpTextOf).join(", ");
+        }
+        if (value instanceof Set) {
+            return Array.from(value, bpTextOf).join(", ");
+        }
+        if (value instanceof Map) {
+            return Array.from(value.values(), bpTextOf).join(", ");
+        }
+        if (typeof value === "object") {
+            if (typeof value.name === "string") {
+                return value.name;
+            }
+            if (typeof value.x === "number" && typeof value.y === "number") {
+                return typeof value.width === "number" && typeof value.height === "number"
+                    ? value.x + ", " + value.y + ", " + value.width + ", " + value.height
+                    : value.x + ", " + value.y;
+            }
+        }
+        return String(value);
+    };
+    const bpDefault = (type) => {
+        const text = String(type === undefined || type === null ? "any" : type);
+        const cut = text.indexOf("<");
+        switch (cut < 0 ? text : text.slice(0, cut)) {
+        case "bool":
+            return false;
+        case "int":
+        case "float":
+        case "duration":
+            return 0;
+        case "text":
+        case "image":
+        case "key":
+            return "";
+        case "color":
+            return "#000000";
+        case "point":
+            return freeze({ x: 0.5, y: 0.5 });
+        case "region":
+            return freeze({ x: 0, y: 0, width: 1, height: 1 });
+        case "list":
+            return [];
+        case "set":
+            return new Set();
+        case "dict":
+            return new Map();
+        default:
+            return null;
+        }
+    };
+    const bpConvert = (from, to, value) => {
+        const target = String(to === undefined || to === null ? "" : to);
+        const cut = target.indexOf("<");
+        switch (cut < 0 ? target : target.slice(0, cut)) {
+        case "text":
+            return bpTextOf(value);
+        case "float":
+        case "int":
+        case "duration":
+            return typeof value === "number" ? value : Number(value);
+        case "point": {
+            if (value === null || typeof value !== "object") {
+                return bpDefault("point");
+            }
+            if (typeof value.width === "number" && typeof value.height === "number") {
+                return freeze({ x: value.x + value.width / 2, y: value.y + value.height / 2 });
+            }
+            return freeze({ x: value.x, y: value.y });
+        }
+        default:
+            return value;
+        }
+    };
+    const bpStateOf = (state, id, make) => {
+        let entry = state[id];
+        if (entry === undefined) {
+            entry = make();
+            state[id] = entry;
+        }
+        return entry;
+    };
+    const bpDoOnce = (state, id, closed) => {
+        const entry = bpStateOf(state, id, () => ({ used: closed === true }));
+        if (entry.used) {
+            return false;
+        }
+        entry.used = true;
+        return true;
+    };
+    const bpResetOnce = (state, id) => {
+        const entry = state[id];
+        if (entry !== undefined) {
+            entry.used = false;
+        }
+    };
+    const bpDoN = (state, id, n) => {
+        const entry = bpStateOf(state, id, () => ({ count: 0 }));
+        const most = Math.max(0, Math.floor(Number(n) || 0));
+        if (entry.count >= most) {
+            return 0;
+        }
+        entry.count += 1;
+        return entry.count;
+    };
+    const bpResetDoN = (state, id) => {
+        const entry = state[id];
+        if (entry !== undefined) {
+            entry.count = 0;
+        }
+    };
+    const bpFlipFlop = (state, id) => {
+        const entry = bpStateOf(state, id, () => ({ a: false }));
+        entry.a = !entry.a;
+        return entry.a;
+    };
+    const bpGate = (state, id, closed) => bpStateOf(state, id, () => ({ open: closed !== true }));
+    const bpMultiGate = (state, id, count, random, loop, startIndex) => {
+        const total = Math.max(1, Math.floor(Number(count) || 1));
+        const entry = bpStateOf(state, id, () => ({
+            total,
+            wrap: loop === true,
+            mixed: random === true,
+            next: Math.max(0, Math.min(total - 1, Math.floor(Number(startIndex) || 0))),
+            order: null,
+        }));
+        if (entry.total !== total) {
+            entry.total = total;
+            entry.next = 0;
+            entry.order = null;
+        }
+        if (entry.next >= total) {
+            return -1;
+        }
+        let index = entry.next;
+        if (entry.mixed) {
+            if (entry.order === null) {
+                entry.order = [];
+                for (let n = 0; n < total; n += 1) {
+                    entry.order.push(n);
+                }
+                for (let n = total - 1; n > 0; n -= 1) {
+                    const pick = Math.floor(Math.random() * (n + 1));
+                    const swap = entry.order[n];
+                    entry.order[n] = entry.order[pick];
+                    entry.order[pick] = swap;
+                }
+            }
+            index = entry.order[entry.next];
+        }
+        entry.next = entry.wrap && entry.next + 1 >= total ? 0 : Math.min(entry.next + 1, total);
+        if (entry.next === 0) {
+            entry.order = null;
+        }
+        return index;
+    };
+    const bpEvent = (handler, again, label) => {
+        const listener = makeListener(handler, { again: rules.includes(again) ? again : "ignore" },
+            typeof label === "string" ? label : "blueprint");
+        return freeze({
+            start: (args) => react(listener, freeze({ args: Array.isArray(args) ? args : [] })),
+        });
+    };
+    const bpDispatcher = () => {
+        const binds = new Set();
+        return freeze({
+            emit: (args) => {
+                for (const each of [...binds]) {
+                    each.start(args);
+                }
+            },
+            bind: (delegate) => {
+                if (delegate !== null && typeof delegate === "object" && typeof delegate.start === "function") {
+                    binds.add(delegate);
+                }
+            },
+            unbind: (delegate) => {
+                binds.delete(delegate);
+            },
+            unbindAll: () => {
+                binds.clear();
+            },
+        });
+    };
+    const bpTask = (handler) => {
+        launch(makeListener(handler, {}, "blueprint"), {});
+    };
+    defineProperty(globalThis, "__bp", {
+        ...replaceable,
+        value: freeze({
+            frame: bpFrame,
+            child: bpChild,
+            path: bpPath,
+            stopped: bpStopped,
+            blame: bpBlame,
+            step: bpStep,
+            wait: bpWait,
+            stop: bpStop,
+            break: bpBreak,
+            done: bpDone,
+            out: bpOut,
+            raw: bpRaw,
+            pure: bpPure,
+            memo: () => new Map(),
+            sequence: bpSequence,
+            parallel: bpParallel,
+            race: bpRace,
+            convert: bpConvert,
+            default: bpDefault,
+            text: bpTextOf,
+            doOnce: bpDoOnce,
+            resetOnce: bpResetOnce,
+            doN: bpDoN,
+            resetDoN: bpResetDoN,
+            flipFlop: bpFlipFlop,
+            gate: bpGate,
+            multiGate: bpMultiGate,
+            event: bpEvent,
+            dispatcher: bpDispatcher,
+            task: bpTask,
+        }),
+    });
 
     const drawings = new Map();
     const drawn = (id, durationMs) => {

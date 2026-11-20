@@ -1,0 +1,338 @@
+#include "Fixture.h"
+
+#include <gs/bp/Compile.h>
+
+#include <doctest/doctest.h>
+
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace {
+
+nlohmann::json node(std::string id, std::string type, nlohmann::json data = nlohmann::json::object(),
+                    nlohmann::json values = nlohmann::json::object())
+{
+    return {{"id", std::move(id)},
+            {"type", std::move(type)},
+            {"x", 0},
+            {"y", 0},
+            {"data", std::move(data)},
+            {"values", std::move(values)},
+            {"comment", ""}};
+}
+
+nlohmann::json wire(std::string from, std::string fromPin, std::string to, std::string toPin)
+{
+    return {{"from", {std::move(from), std::move(fromPin)}}, {"to", {std::move(to), std::move(toPin)}}};
+}
+
+nlohmann::json eventGraph(std::string id, nlohmann::json nodes, nlohmann::json wires)
+{
+    return {{"id", std::move(id)},
+            {"kind", "event"},
+            {"name", "事件图"},
+            {"nodes", std::move(nodes)},
+            {"wires", std::move(wires)},
+            {"comments", nlohmann::json::array()}};
+}
+
+nlohmann::json fileOf(nlohmann::json graphs, std::string kind = "profile", nlohmann::json variables = nlohmann::json::array())
+{
+    return {{"format", "gamescrcpy.blueprint"},
+            {"version", 1},
+            {"kind", std::move(kind)},
+            {"variables", std::move(variables)},
+            {"structs", nlohmann::json::array()},
+            {"enums", nlohmann::json::array()},
+            {"dispatchers", nlohmann::json::array()},
+            {"graphs", std::move(graphs)}};
+}
+
+nlohmann::json logNodes()
+{
+    return nlohmann::json::array(
+        {node("n1", "event.load"),
+         node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"hello"}}})});
+}
+
+nlohmann::json logWires()
+{
+    return nlohmann::json::array({wire("n1", "then", "n2", "exec")});
+}
+
+gs::bp::CompileResult compileOf(const nlohmann::json& file, std::string module = "logic.gsbp")
+{
+    const gs::bp::CompileOptions options{.module = module, .debug = false};
+    return gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(module), options);
+}
+
+bool anyError(const std::vector<gs::bp::Diagnostic>& diagnostics)
+{
+    for (const gs::bp::Diagnostic& diagnostic : diagnostics) {
+        if (diagnostic.severity == gs::bp::Severity::Error) {
+            return true;
+        }
+    }
+    return false;
+}
+
+class TempFolder
+{
+public:
+    TempFolder()
+    {
+        static int count = 0;
+        m_root = std::filesystem::temp_directory_path() / ("gs_bp_compile_" + std::to_string(++count));
+        std::filesystem::create_directories(m_root);
+    }
+
+    ~TempFolder()
+    {
+        std::error_code error;
+        std::filesystem::remove_all(m_root, error);
+    }
+
+    TempFolder(const TempFolder&) = delete;
+    TempFolder& operator=(const TempFolder&) = delete;
+
+    void write(std::string_view name, std::string_view text) const
+    {
+        const std::filesystem::path path(m_root / std::filesystem::path(std::u8string(
+            reinterpret_cast<const char8_t*>(name.data()), name.size())));
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream out(path, std::ios::binary);
+        out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    }
+
+    [[nodiscard]] const std::filesystem::path& path() const noexcept { return m_root; }
+
+private:
+    std::filesystem::path m_root;
+};
+
+}
+
+TEST_CASE("R10: one blueprint always compiles to the same text, with the module's shape")
+{
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph("g1", logNodes(), logWires())}));
+    const gs::bp::CompileResult first = compileOf(file);
+    INFO(first.diagnostics.empty() ? std::string() : first.diagnostics.front().text);
+    REQUIRE(first.ok);
+    const gs::bp::CompileResult second = compileOf(file);
+    CHECK(first.javascript == second.javascript);
+    CHECK(first.javascript.starts_with("const __bp = globalThis.__bp;\n"));
+    CHECK(first.javascript.find("async function __bpGg1(__f, __r, __id, __pin, __x) {") != std::string::npos);
+    CHECK(first.javascript.find("case \"n2\": {") != std::string::npos);
+    CHECK(first.javascript.find("globalThis.log.info(...[\"hello\"])") != std::string::npos);
+    CHECK(first.javascript.find("__bp.task(") != std::string::npos);
+    CHECK(first.javascript.find("\n\n") == std::string::npos);
+}
+
+TEST_CASE("R10: a blueprint with errors gives no JavaScript and keeps the diagnostics")
+{
+    nlohmann::json nodes = logNodes();
+    nodes.push_back(node("n3", "no.such.node"));
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph("g1", nodes, logWires())}));
+    const gs::bp::CompileResult result = compileOf(file);
+    CHECK_FALSE(result.ok);
+    CHECK(result.javascript.empty());
+    CHECK(anyError(result.diagnostics));
+}
+
+TEST_CASE("R10: declarations list the public functions, events and dispatchers")
+{
+    nlohmann::json function = {{"id", "f1"},
+                               {"kind", "function"},
+                               {"name", "连招"},
+                               {"public", true},
+                               {"pure", false},
+                               {"inputs", {{{"id", "p1"}, {"name", "次数"}, {"type", "int"}}}},
+                               {"outputs", {{{"id", "p2"}, {"name", "放完了"}, {"type", "bool"}}}},
+                               {"locals", nlohmann::json::array()},
+                               {"nodes", nlohmann::json::array()},
+                               {"wires", nlohmann::json::array()},
+                               {"comments", nlohmann::json::array()}};
+    const nlohmann::json body = nlohmann::json::array({node("n1", "function.entry"),
+                                                       node("n2", "function.return", nlohmann::json::object(),
+                                                            {{"p2", true}})});
+    function["nodes"] = body;
+    function["wires"] = nlohmann::json::array({wire("n1", "then", "n2", "exec")});
+    const nlohmann::json file = fileOf(nlohmann::json::array({function}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    REQUIRE(result.ok);
+    CHECK(result.declarations.find("export declare function 连招(次数: number): { 放完了: boolean };")
+          != std::string::npos);
+    CHECK(result.javascript.find("export { __bpFf1 as 连招 };") != std::string::npos);
+    CHECK(result.javascript.find("function __bpFf1(__f, 次数) {") != std::string::npos);
+}
+
+TEST_CASE("R10: a function without a latent node is not async and one with it is")
+{
+    nlohmann::json plain = {{"id", "f1"},
+                            {"kind", "function"},
+                            {"name", "plain"},
+                            {"public", false},
+                            {"pure", false},
+                            {"inputs", nlohmann::json::array()},
+                            {"outputs", nlohmann::json::array()},
+                            {"locals", nlohmann::json::array()},
+                            {"nodes", nlohmann::json::array({node("n1", "function.entry"),
+                                                             node("n2", "call.api",
+                                                                  {{"member", "log.info"}},
+                                                                  {{"values", {"a"}}})})},
+                            {"wires", nlohmann::json::array({wire("n1", "then", "n2", "exec")})},
+                            {"comments", nlohmann::json::array()}};
+    nlohmann::json waiting = plain;
+    waiting["id"] = "f2";
+    waiting["name"] = "waiting";
+    waiting["nodes"] = nlohmann::json::array(
+        {node("n3", "function.entry"),
+         node("n4", "flow.delay", nlohmann::json::object(), {{"duration", 10}}),
+         node("n5", "call.api", {{"member", "log.info"}}, {{"values", {"b"}}})});
+    waiting["wires"] = nlohmann::json::array({wire("n3", "then", "n4", "exec"), wire("n4", "then", "n5", "exec")});
+    const gs::bp::CompileResult result =
+        compileOf(fileOf(nlohmann::json::array({plain, waiting})));
+    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("function __bpFf1(__f) {") != std::string::npos);
+    CHECK(result.javascript.find("async function __bpFf2(__f) {") != std::string::npos);
+    CHECK(result.javascript.find("await globalThis.sleep(10);") != std::string::npos);
+}
+
+TEST_CASE("R10: sequence, parallel, race and loops use the runtime helpers")
+{
+    nlohmann::json nodes = nlohmann::json::array(
+        {node("n1", "event.load"),
+         node("n2", "flow.sequence", {{"count", 2}}),
+         node("n3", "call.api", {{"member", "log.info"}}, {{"values", {"a"}}}),
+         node("n4", "call.api", {{"member", "log.info"}}, {{"values", {"b"}}}),
+         node("n5", "flow.parallel", {{"count", 2}}),
+         node("n6", "flow.forEach", nlohmann::json::object(), {{"list", {"x", "y"}}}),
+         node("n7", "flow.while", nlohmann::json::object(), {{"condition", true}}),
+         node("n8", "flow.break")});
+    nlohmann::json wires = nlohmann::json::array({wire("n1", "then", "n2", "exec"),
+                                                 wire("n2", "o0", "n3", "exec"),
+                                                 wire("n2", "o1", "n4", "exec"),
+                                                 wire("n4", "then", "n5", "exec"),
+                                                 wire("n5", "done", "n6", "exec"),
+                                                 wire("n6", "body", "n7", "exec"),
+                                                 wire("n7", "body", "n8", "exec")});
+    const gs::bp::CompileResult result =
+        compileOf(fileOf(nlohmann::json::array({eventGraph("g1", nodes, wires)})));
+    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("await __bp.sequence(__r, [") != std::string::npos);
+    CHECK(result.javascript.find("await __bp.parallel(__r, [") != std::string::npos);
+    CHECK(result.javascript.find("__l[Symbol.iterator]") != std::string::npos);
+    CHECK(result.javascript.find("__bp.break(__r);") != std::string::npos);
+    CHECK(result.javascript.find("if (__bp.stopped(__r)) return;") != std::string::npos);
+}
+
+TEST_CASE("R10: the debug variant starts with __gsFor and probes node ids")
+{
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph("g1", logNodes(), logWires())}));
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(),
+                        gs::bp::CompileOptions{.module = "logic.gsbp", .debug = true});
+    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("const __gs = __gsFor(\"logic.gsbp\");") != std::string::npos);
+    CHECK(result.javascript.find("__gs.enter(\"g1\")") != std::string::npos);
+    CHECK(result.javascript.find("__gs.probe(\"n2\", {") != std::string::npos);
+    CHECK(result.javascript.find("__gs.exit(__gsf);") != std::string::npos);
+}
+
+TEST_CASE("R10: in the debug variant an input from a node that has not run is probed as it is")
+{
+    nlohmann::json variables = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "count"}, {"type", "int"}, {"default", 1}}});
+    nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({node("n1", "event.load"),
+                               node("n2", "var.set", {{"variable", "v1"}}, {{"value", 5}}),
+                               node("n3", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n3", "exec"),
+                               wire("n2", "result", "n3", "message")}))}), "profile", variables);
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(),
+                        gs::bp::CompileOptions{.module = "logic.gsbp", .debug = true});
+    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__gs.probe(\"n3\", { \"message\": __bp.raw(__f, \"n2\", \"result\"), })")
+          != std::string::npos);
+}
+
+TEST_CASE("R10: a component compiles to a class with props, setup and overrides")
+{
+    nlohmann::json variables = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "开镜中"}, {"type", "bool"}, {"default", false}, {"editable", true}},
+         {{"id", "v2"}, {"name", "count"}, {"type", "int"}, {"default", 2}}});
+    nlohmann::json nodes = nlohmann::json::array({node("n1", "event.ready"),
+                                                  node("n2", "var.get", {{"variable", "v1"}}),
+                                                  node("n3", "call.api", {{"member", "log.info"}},
+                                                       {{"values", {true}}})});
+    nlohmann::json overrideNodes = nlohmann::json::array({node("n4", "event.override", {{"event", "onPress"}}),
+                                                          node("n5", "call.api", {{"member", "log.info"}},
+                                                               {{"values", {"pressed"}}})});
+    nlohmann::json graphs = nlohmann::json::array(
+        {eventGraph("g1", nodes, nlohmann::json::array({wire("n1", "then", "n3", "exec")})),
+         eventGraph("g2", overrideNodes, nlohmann::json::array({wire("n4", "then", "n5", "exec")}))});
+    nlohmann::json file = fileOf(graphs, "component", variables);
+    file["component"] = {{"name", "按住切换"}, {"description", ""}, {"icon", "hold"}, {"category", ""},
+                         {"base", "builtin:Hold"}};
+    const gs::bp::CompileResult result = compileOf(file, "component.gsbp");
+    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("export default class ") != std::string::npos);
+    CHECK(result.javascript.find("extends globalThis.Hold {") != std::string::npos);
+    CHECK(result.javascript.find("static props = {") != std::string::npos);
+    CHECK(result.javascript.find("开镜中: { kind: \"toggle\", value: false, label: \"开镜中\" },") != std::string::npos);
+    CHECK(result.javascript.find("__bpv1 = this.props[\"开镜中\"];") != std::string::npos);
+    CHECK(result.javascript.find("setup() {") != std::string::npos);
+    CHECK(result.javascript.find("onPress(__first, __options) {") != std::string::npos);
+    CHECK(result.javascript.find("return super.onPress(__first, __options);") != std::string::npos);
+}
+
+TEST_CASE("R10: a task compiles to a Task subclass whose run starts the task events")
+{
+    nlohmann::json nodes = nlohmann::json::array(
+        {node("n1", "event.task"), node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"tick"}}})});
+    const gs::bp::CompileResult result = compileOf(
+        fileOf(nlohmann::json::array({eventGraph("g1", nodes, nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}),
+                "task"),
+        "task.gsbp");
+    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("export default class __bpTask extends globalThis.Task {") != std::string::npos);
+    CHECK(result.javascript.find("async run(__ctx) {") != std::string::npos);
+    CHECK(result.javascript.find("__bpGg1(__f0, __bp.path(__f0), \"n1\", \"\", __ctx);") != std::string::npos);
+}
+
+TEST_CASE("R10: compileFolder lists the folder's blueprints and reports the unreadable ones")
+{
+    TempFolder folder;
+    const nlohmann::json good = fileOf(nlohmann::json::array({eventGraph("g1", logNodes(), logWires())}));
+    folder.write("logic.gsbp", good.dump());
+    folder.write("controls/holdF.gsbp", good.dump());
+    folder.write("notes.txt", "not a blueprint");
+    folder.write("broken.gsbp", "{ this is not json");
+    const std::vector<std::string> modules = gs::bp::blueprintModules(folder.path());
+    REQUIRE(modules.size() == 3);
+    CHECK(modules[0] == "broken.gsbp");
+    CHECK(modules[1] == "controls/holdF.gsbp");
+    CHECK(modules[2] == "logic.gsbp");
+    const gs::bp::FolderResult result = gs::bp::compileFolder(
+        folder.path(),
+        [](const std::string& module) { return bp_test::context(module); }, false);
+    CHECK(result.modules.contains("logic.gsbp"));
+    CHECK(result.modules.contains("controls/holdF.gsbp"));
+    CHECK_FALSE(result.modules.contains("broken.gsbp"));
+    CHECK(result.unreadable.contains("broken.gsbp"));
+    CHECK(result.results.contains("logic.gsbp"));
+    CHECK(result.results.at("logic.gsbp").ok);
+}

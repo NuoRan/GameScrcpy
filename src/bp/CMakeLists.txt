@@ -12,6 +12,8 @@ add_library(gs_bp STATIC
     src/Blueprint.cpp
     src/Catalog.cpp
     src/Compile.cpp
+    src/CompileNode.cpp
+    src/CompileShared.h
     src/Context.cpp
     src/Edit.cpp
     src/Members.cpp

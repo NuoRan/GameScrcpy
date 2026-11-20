@@ -171,6 +171,7 @@ gs_add_unit_test(gs_hardware_tests
 gs_add_unit_test(gs_script_tests
     SOURCES
         unit/script/AiAskTests.cpp
+        unit/script/BpCompileTests.cpp
         unit/script/ExtensionNodeTests.cpp
         unit/script/ExtensionServiceTests.cpp
         unit/script/HardwareApiTests.cpp
@@ -197,6 +198,7 @@ gs_add_unit_test(gs_script_tests
         unit/script/WorldModelTests.cpp
     LIBRARIES
         gs::script
+        gs::bp
         gs::platform
         gs::nlohmann_json
 )

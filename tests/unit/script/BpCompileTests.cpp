@@ -1,0 +1,619 @@
+#include "ScriptFixture.h"
+
+#include "../bp/Fixture.h"
+
+#include "Engine.h"
+
+#include <gs/bp/Compile.h>
+
+#include <doctest/doctest.h>
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using gs::Microseconds;
+using gs::script::ControlInfo;
+using gs::script::DeviceInfo;
+using gs::script::Point;
+using gs::script::Report;
+using gs::script::ReportKind;
+using gs::script::ScriptHost;
+using gs::script::ScriptServices;
+using gs::script::StateInfo;
+using gs::script::VarValue;
+
+class FakeServices final : public ScriptServices
+{
+public:
+    DeviceInfo device() override { return {"Pixel", 15, 1080, 2400, 0}; }
+    void tap(std::uint64_t, Point, double) override {}
+    void swipe(std::uint64_t, Point, Point, double) override {}
+    void key(std::string_view, bool) override {}
+    std::vector<ControlInfo> controls() override { return {}; }
+    bool pressControl(std::string_view, bool) override { return false; }
+    bool enableControl(std::string_view, bool) override { return true; }
+    std::vector<StateInfo> states() override { return {}; }
+    std::optional<VarValue> stateValue(std::string_view) override { return std::nullopt; }
+    bool setState(std::string_view, const VarValue&) override { return false; }
+    std::optional<std::string> loadStore(std::string_view) override { return std::nullopt; }
+    void saveStore(std::string_view, std::string_view) override {}
+    void toast(std::string_view text) override { m_toasts.emplace_back(text); }
+
+    [[nodiscard]] const std::vector<std::string>& toasts() const noexcept { return m_toasts; }
+
+private:
+    std::vector<std::string> m_toasts;
+};
+
+std::string joined(const std::vector<std::string>& lines)
+{
+    std::string text;
+    for (const std::string& line : lines) {
+        if (!text.empty()) {
+            text += '|';
+        }
+        text += line;
+    }
+    return text;
+}
+
+class Harness
+{
+public:
+    Harness()
+        : m_sink([this](const Report& report) { m_reports.push_back(report); })
+        , m_services(std::make_shared<FakeServices>())
+        , m_engine(m_sink, gs::script::Limits{}, m_stop, m_ids,
+                   gs::script::detail::EngineOptions{.services = m_services, .clock = &m_clock})
+    {
+    }
+
+    Harness(const Harness&) = delete;
+    Harness& operator=(const Harness&) = delete;
+
+    void load(std::string_view javascript)
+    {
+        m_folder.write("logic.js", javascript);
+        gs::script::ScriptSource source = m_folder.source("logic.js");
+        m_engine.load(1, source);
+    }
+
+    void runTimers()
+    {
+        for (int guard = 0; guard < 10000; ++guard) {
+            const std::optional<Microseconds> next = m_engine.nextTimer();
+            if (!next) {
+                return;
+            }
+            m_clock.set(*next);
+            m_engine.fireTimers();
+        }
+    }
+
+    [[nodiscard]] std::vector<std::string> logs() const
+    {
+        std::vector<std::string> lines;
+        for (const Report& report : m_reports) {
+            if (report.kind == ReportKind::Log) {
+                lines.push_back(report.message);
+            }
+        }
+        return lines;
+    }
+
+    [[nodiscard]] std::vector<std::string> toasts() const { return m_services->toasts(); }
+
+    [[nodiscard]] bool failed() const
+    {
+        for (const Report& report : m_reports) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] bool stopped() const
+    {
+        for (const Report& report : m_reports) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::TaskInterrupted
+                || report.kind == ReportKind::ScriptFailed) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] std::string failure() const
+    {
+        std::string text;
+        for (const Report& report : m_reports) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+                text += report.message;
+                text += ' ';
+            }
+        }
+        return text;
+    }
+
+private:
+    gs::ManualClock m_clock;
+    std::vector<Report> m_reports;
+    std::atomic<bool> m_stop{false};
+    std::atomic<gs::script::TaskId> m_ids{0};
+    ScriptHost::Sink m_sink;
+    std::shared_ptr<FakeServices> m_services;
+    gs::script::test::ScriptFolder m_folder;
+    gs::script::detail::Engine m_engine;
+};
+
+nlohmann::json bpn(std::string id, std::string type, nlohmann::json data = nlohmann::json::object(),
+                   nlohmann::json values = nlohmann::json::object())
+{
+    return {{"id", std::move(id)},
+            {"type", std::move(type)},
+            {"x", 0},
+            {"y", 0},
+            {"data", std::move(data)},
+            {"values", std::move(values)},
+            {"comment", ""}};
+}
+
+nlohmann::json bpw(std::string from, std::string fromPin, std::string to, std::string toPin)
+{
+    return {{"from", {std::move(from), std::move(fromPin)}}, {"to", {std::move(to), std::move(toPin)}}};
+}
+
+nlohmann::json bpg(std::string id, std::string kind, nlohmann::json nodes, nlohmann::json wires,
+                   nlohmann::json extra = nlohmann::json::object())
+{
+    nlohmann::json graph = {{"id", std::move(id)},
+                            {"kind", std::move(kind)},
+                            {"name", "图"},
+                            {"nodes", std::move(nodes)},
+                            {"wires", std::move(wires)},
+                            {"comments", nlohmann::json::array()}};
+    for (auto it = extra.begin(); it != extra.end(); ++it) {
+        graph[it.key()] = it.value();
+    }
+    return graph;
+}
+
+nlohmann::json bpfile(nlohmann::json graphs)
+{
+    return {{"format", "gamescrcpy.blueprint"},
+            {"version", 1},
+            {"kind", "profile"},
+            {"variables", nlohmann::json::array()},
+            {"structs", nlohmann::json::array()},
+            {"enums", nlohmann::json::array()},
+            {"dispatchers", nlohmann::json::array()},
+            {"graphs", std::move(graphs)}};
+}
+
+nlohmann::json eventGraph(nlohmann::json nodes, nlohmann::json wires)
+{
+    return bpg("g1", "event", std::move(nodes), std::move(wires));
+}
+
+nlohmann::json logNode(std::string id, std::string text)
+{
+    return bpn(id, "call.api", {{"member", "log.info"}}, {{"values", {std::move(text)}}});
+}
+
+std::string compiled(const nlohmann::json& file)
+{
+    const gs::bp::CompileResult result = gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(),
+                                                         gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    if (!result.ok) {
+        std::string text;
+        for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+            text += diagnostic.code + ": " + diagnostic.text + "; ";
+        }
+        FAIL("the blueprint does not compile: " << text);
+    }
+    return result.javascript;
+}
+
+}
+
+TEST_CASE("R10: a sequence starts its next output when the one before it waits, and the delay finishes after it")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.sequence", {{"count", 2}}),
+                               logNode("n3", "0 start"),
+                               bpn("n4", "flow.delay", nlohmann::json::object(), {{"duration", 100}}),
+                               logNode("n5", "0 done"),
+                               logNode("n6", "1 start")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
+                               bpw("n2", "o1", "n6", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "0 start|1 start|0 done");
+}
+
+TEST_CASE("R10: parallel waits until every path ended before done")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.parallel", {{"count", 2}}),
+                               logNode("n3", "a start"),
+                               bpn("n4", "flow.delay", nlohmann::json::object(), {{"duration", 50}}),
+                               logNode("n5", "a done"),
+                               logNode("n6", "b start"),
+                               bpn("n7", "flow.delay", nlohmann::json::object(), {{"duration", 100}}),
+                               logNode("n8", "b done"),
+                               logNode("n9", "all")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
+                               bpw("n2", "o1", "n6", "exec"), bpw("n6", "then", "n7", "exec"),
+                               bpw("n7", "then", "n8", "exec"), bpw("n2", "done", "n9", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "a start|b start|a done|b done|all");
+}
+
+TEST_CASE("R10: race stops the loser and never runs what follows it")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.race", {{"count", 2}}),
+                               bpn("n3", "flow.delay", nlohmann::json::object(), {{"duration", 50}}),
+                               logNode("n4", "slow"),
+                               bpn("n5", "flow.delay", nlohmann::json::object(), {{"duration", 10}}),
+                               logNode("n6", "fast"),
+                               logNode("n7", "race done")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n2", "o1", "n5", "exec"),
+                               bpw("n5", "then", "n6", "exec"), bpw("n2", "done", "n7", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "fast|race done");
+}
+
+TEST_CASE("R10: a for each loop waits for each turn before the next one")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.forEach", nlohmann::json::object(), {{"list", {"A", "B", "C"}}}),
+                               logNode("n3", ""),
+                               bpn("n4", "flow.delay", nlohmann::json::object(), {{"duration", 10}}),
+                               logNode("n5", "done")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "body", "n3", "exec"),
+                               bpw("n2", "item", "n3", "values"), bpw("n3", "then", "n4", "exec"),
+                               bpw("n2", "done", "n5", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "A|B|C|done");
+}
+
+TEST_CASE("R10: a loop built from wires runs its body until doN stops it")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.doN", nlohmann::json::object(), {{"n", 3}}),
+                               logNode("n3", "tick")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n3", "then", "n2", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "tick|tick|tick");
+}
+
+TEST_CASE("R10: two paths into one node both run it")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.sequence", {{"count", 2}}),
+                               logNode("n3", "a"),
+                               logNode("n4", "b"),
+                               logNode("n5", "join")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "exec"),
+                               bpw("n2", "o1", "n4", "exec"), bpw("n3", "then", "n5", "exec"),
+                               bpw("n4", "then", "n5", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "a|join|b|join");
+}
+
+TEST_CASE("R10: a value that a path did not compute reads as its type's default")
+{
+    nlohmann::json variables = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "count"}, {"type", "int"}, {"default", 1}}});
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.parallel", {{"count", 2}}),
+                               bpn("n3", "flow.delay", nlohmann::json::object(), {{"duration", 50}}),
+                               bpn("n4", "var.set", {{"variable", "v1"}}, {{"value", 5}}),
+                               bpn("n5", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n2", "o1", "n5", "exec"),
+                               bpw("n4", "result", "n5", "message")}))}));
+    file["variables"] = variables;
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "0");
+}
+
+TEST_CASE("R10: a function with a latent node is awaited before the path goes on")
+{
+    nlohmann::json function = bpg("f1", "function",
+                                  nlohmann::json::array({bpn("n4", "function.entry"),
+                                                         bpn("n5", "call.api", {{"member", "ui.toast"}}),
+                                                         bpn("n6", "flow.delay", nlohmann::json::object(),
+                                                             {{"duration", 20}}),
+                                                         bpn("n7", "function.return")}),
+                                  nlohmann::json::array({bpw("n4", "then", "n5", "exec"),
+                                                         bpw("n5", "then", "n6", "exec"),
+                                                         bpw("n6", "then", "n7", "exec"),
+                                                         bpw("n4", "p1", "n5", "message")}),
+                                  {{"inputs", {{{"id", "p1"}, {"name", "message"}, {"type", "text"}}}},
+                                   {"outputs", nlohmann::json::array()},
+                                   {"locals", nlohmann::json::array()}});
+    const nlohmann::json file = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"),
+                                           bpn("n2", "call.function", {{"function", "f1"}}, {{"p1", "hi"}}),
+                                           logNode("n3", "after")}),
+                    nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")})),
+         function}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "hi");
+    CHECK(joined(harness.logs()) == "after");
+}
+
+TEST_CASE("R10: a pure function called twice gives each call its own value")
+{
+    nlohmann::json function = bpg("f1", "function",
+                                  nlohmann::json::array({bpn("n6", "function.entry"),
+                                                         bpn("n7", "math.expression", {{"expression", "x * 2"}}),
+                                                         bpn("n8", "function.return")}),
+                                  nlohmann::json::array({bpw("n6", "p1", "n7", "x"),
+                                                         bpw("n7", "result", "n8", "p2")}),
+                                  {{"pure", true},
+                                   {"inputs", {{{"id", "p1"}, {"name", "x"}, {"type", "int"}}}},
+                                   {"outputs", {{{"id", "p2"}, {"name", "twice"}, {"type", "int"}}}},
+                                   {"locals", nlohmann::json::array()}});
+    const nlohmann::json file = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"),
+                                           bpn("n2", "call.function", {{"function", "f1"}}, {{"p1", 2}}),
+                                           bpn("n3", "call.function", {{"function", "f1"}}, {{"p1", 3}}),
+                                           bpn("n4", "call.api", {{"member", "ui.toast"}}),
+                                           bpn("n5", "call.api", {{"member", "ui.toast"}})}),
+                    nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                                           bpw("n3", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
+                                           bpw("n2", "p2", "n4", "message"), bpw("n3", "p2", "n5", "message")})),
+         function}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "4|6");
+}
+
+TEST_CASE("R10: a custom event starts from another event with its arguments")
+{
+    nlohmann::json custom = bpn("n4", "event.custom",
+                                {{"name", "切换了"}, {"public", false},
+                                 {"params", {{{"id", "p1"}, {"name", "开着"}, {"type", "bool"}}}}});
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.event", {{"event", "n4"}}, {{"p1", true}}),
+                               logNode("n3", "after call"),
+                               custom,
+                               bpn("n5", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n4", "then", "n5", "exec"), bpw("n4", "p1", "n5", "message")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "true");
+    CHECK(joined(harness.logs()) == "after call");
+}
+
+TEST_CASE("R10: flow stop ends the invocation before the nodes after it")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "flow.stop"), logNode("n3", "never")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.logs().empty());
+}
+
+TEST_CASE("R10: a wire loop without a wait stops with the endless loop error")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.branch", nlohmann::json::object(), {{"condition", true}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "true", "n2", "exec")}))}));
+    const std::string javascript = compiled(file);
+    CHECK(javascript.find("__bp.step(__r, \"n2\",") != std::string::npos);
+    CHECK(javascript.find("Probably an endless loop") != std::string::npos);
+    Harness harness;
+    harness.load(javascript);
+    harness.runTimers();
+    CHECK(harness.stopped());
+}
+
+TEST_CASE("R10: an error in a node fails the invocation")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.api", {{"member", "touch.tap"}}, {{"x", 2}, {"y", 0.5}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK(harness.failed());
+    CHECK(harness.failure().find("GS-API-002") != std::string::npos);
+}
+
+TEST_CASE("R10: do once and flip flop keep their state between invocations of a custom event")
+{
+    nlohmann::json custom = bpn("n5", "event.custom",
+                                {{"name", "tick"}, {"public", false}, {"params", nlohmann::json::array()}});
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.event", {{"event", "n5"}}),
+                               bpn("n3", "call.event", {{"event", "n5"}}),
+                               bpn("n4", "call.event", {{"event", "n5"}}),
+                               custom,
+                               bpn("n6", "flow.doOnce"),
+                               logNode("n7", "once"),
+                               bpn("n8", "flow.flipFlop"),
+                               logNode("n9", "A"),
+                               logNode("n10", "B")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n5", "then", "n6", "exec"),
+                               bpw("n6", "then", "n7", "exec"), bpw("n7", "then", "n8", "exec"),
+                               bpw("n8", "a", "n9", "exec"), bpw("n8", "b", "n10", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "once|A|B|A");
+}
+
+TEST_CASE("R10: a latent node reached by two paths waits on its own for each arrival")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.parallel", {{"count", 2}}),
+                               bpn("n3", "flow.delay", nlohmann::json::object(), {{"duration", 50}}),
+                               logNode("n4", "twice"),
+                               logNode("n5", "done")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "exec"),
+                               bpw("n2", "o1", "n3", "exec"), bpw("n3", "then", "n4", "exec"),
+                               bpw("n2", "done", "n5", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "twice|twice|done");
+}
+
+TEST_CASE("R10: select gives the chosen input and only that one is evaluated")
+{
+    nlohmann::json first = bpn("n2", "select", nlohmann::json::object(),
+                               {{"condition", true}, {"whenTrue", "yes"}, {"whenFalse", "no"}});
+    nlohmann::json second = bpn("n4", "select", nlohmann::json::object(),
+                                {{"condition", false}, {"whenTrue", "yes"}, {"whenFalse", "no"}});
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"), first,
+                               bpn("n3", "call.api", {{"member", "ui.toast"}}), second,
+                               bpn("n5", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n3", "then", "n5", "exec"),
+                               bpw("n2", "result", "n3", "message"), bpw("n4", "result", "n5", "message")}))}));
+    const std::string javascript = compiled(file);
+    CHECK(javascript.find(" ? ") != std::string::npos);
+    Harness harness;
+    harness.load(javascript);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "yes|no");
+}
+
+TEST_CASE("R10: a closed gate drops the pulse and an open one passes it")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "flow.sequence", {{"count", 3}}),
+                               bpn("n3", "flow.gate", {{"startClosed", true}}),
+                               logNode("n4", "passed")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "enter"),
+                               bpw("n3", "exit", "n4", "exec"), bpw("n2", "o1", "n3", "toggle"),
+                               bpw("n2", "o2", "n3", "enter")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "passed");
+}
+
+TEST_CASE("R10: a multi gate drops pulses once every output was used without loop")
+{
+    nlohmann::json custom = bpn("n5", "event.custom",
+                                {{"name", "tick"}, {"public", false}, {"params", nlohmann::json::array()}});
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.event", {{"event", "n5"}}),
+                               bpn("n3", "call.event", {{"event", "n5"}}),
+                               bpn("n4", "call.event", {{"event", "n5"}}),
+                               custom,
+                               bpn("n6", "flow.multiGate", {{"count", 2}, {"loop", false}, {"random", false},
+                                                            {"startIndex", 0}}),
+                               logNode("n7", "a"),
+                               logNode("n8", "b")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n5", "then", "n6", "exec"),
+                               bpw("n6", "o0", "n7", "exec"), bpw("n6", "o1", "n8", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "a|b");
+}
+
+TEST_CASE("R10: a state machine runs its states in order and takes the transition")
+{
+    nlohmann::json start = bpg("s1", "state",
+                               nlohmann::json::array({bpn("n5", "state.entry"),
+                                                      logNode("n6", "大厅"),
+                                                      bpn("n7", "state.goto", {{"state", "s2"}},
+                                                          {{"reason", "点了开始"}})}),
+                               nlohmann::json::array({bpw("n5", "then", "n6", "exec"),
+                                                      bpw("n6", "then", "n7", "exec")}),
+                               {{"name", "大厅"}, {"machine", "m1"}});
+    nlohmann::json second = bpg("s2", "state",
+                                nlohmann::json::array({bpn("n8", "state.entry"),
+                                                       logNode("n9", "战斗"),
+                                                       bpn("n10", "state.finish")}),
+                                nlohmann::json::array({bpw("n8", "then", "n9", "exec"),
+                                                       bpw("n9", "then", "n10", "exec")}),
+                                {{"name", "战斗"}, {"machine", "m1"}});
+    nlohmann::json machine = bpg("m1", "machine",
+                                 nlohmann::json::array({bpn("n3", "machine.state", {{"state", "s1"}, {"start", true}}),
+                                                        bpn("n4", "machine.state", {{"state", "s2"}})}),
+                                 nlohmann::json::array(), {{"name", "挂机"}});
+    const nlohmann::json file = bpfile(nlohmann::json::array(
+        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"),
+                                           bpn("n2", "flow.machine", {{"machine", "m1"}})}),
+                    nlohmann::json::array({bpw("n1", "then", "n2", "exec")})),
+         machine, start, second}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "大厅|战斗");
+}

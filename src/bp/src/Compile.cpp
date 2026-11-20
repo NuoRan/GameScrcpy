@@ -1,0 +1,1022 @@
+#include "CompileShared.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <utility>
+
+namespace gs::bp {
+
+namespace detail {
+
+std::string jsString(std::string_view text)
+{
+    return nlohmann::json(std::string(text)).dump();
+}
+
+std::string numberText(double value)
+{
+    if (!std::isfinite(value)) {
+        return "0";
+    }
+    if (std::abs(value) < 1e15 && value == std::floor(value)) {
+        return std::format("{}", static_cast<long long>(value));
+    }
+    return std::format("{}", value);
+}
+
+std::string fillTemplate(std::string_view text, std::string_view first, std::string_view second)
+{
+    std::string out(text);
+    const auto replace = [&out](std::string_view mark, std::string_view value) {
+        const std::size_t at = out.find(mark);
+        if (at != std::string::npos) {
+            out.replace(at, mark.size(), value);
+        }
+    };
+    replace("%1", first);
+    replace("%2", second);
+    replace("{0}", first);
+    replace("{1}", second);
+    return out;
+}
+
+std::filesystem::path pathOf(std::string_view utf8)
+{
+    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+Build::Build(const Asset& source, const Context& seeing, std::string at)
+    : asset(source)
+    , context(seeing)
+    , module(std::move(at))
+{
+}
+
+void put(Build& b, std::string_view text)
+{
+    b.text.append(static_cast<std::size_t>(b.depth) * 4, ' ');
+    b.text += text;
+    b.text += '\n';
+}
+
+void putRaw(Build& b, std::string_view text)
+{
+    b.text += text;
+}
+
+const NodeSpec& specOfNode(Build& b, const Graph& graph, const Node& node)
+{
+    const auto found = b.specs.find(node.id);
+    if (found != b.specs.end()) {
+        return found->second;
+    }
+    return b.specs.emplace(node.id, specOf(b.asset, graph, node, b.context)).first->second;
+}
+
+std::string titleOf(Build& b, const Graph& graph, const Node& node)
+{
+    const std::string title = specOfNode(b, graph, node).title;
+    return title.empty() ? node.type : title;
+}
+
+std::string say(Build& b, std::string_view key, std::string_view english)
+{
+    if (b.context.labels == nullptr) {
+        return std::string(english);
+    }
+    const std::string text = b.context.labels->text(key);
+    return text.empty() || std::string_view(text) == key ? std::string(english) : text;
+}
+
+std::string_view textKeyOf(std::string_view code)
+{
+    if (code == "bp.missingMember") {
+        return "diag:missingExternal";
+    }
+    if (code == "bp.needControl") {
+        return "diag:noControl";
+    }
+    return code;
+}
+
+void errorAt(Build& b, std::string_view code, std::string_view graph, std::string_view node, std::string_view pin,
+             std::string_view english, std::string_view first, std::string_view second)
+{
+    Diagnostic made;
+    made.severity = Severity::Error;
+    made.code = std::string(code);
+    made.graph = std::string(graph);
+    made.node = std::string(node);
+    made.pin = std::string(pin);
+    made.text = fillTemplate(say(b, textKeyOf(code), english), first, second);
+    b.diagnostics.push_back(std::move(made));
+}
+
+const Wire* wireFrom(const Graph& graph, std::string_view node, std::string_view pin)
+{
+    for (const Wire& wire : graph.wires) {
+        if (std::string_view(wire.from.node) == node && std::string_view(wire.from.pin) == pin) {
+            return &wire;
+        }
+    }
+    return nullptr;
+}
+
+const Wire* wireTo(const Graph& graph, std::string_view node, std::string_view pin)
+{
+    for (const Wire& wire : graph.wires) {
+        if (std::string_view(wire.to.node) == node && std::string_view(wire.to.pin) == pin) {
+            return &wire;
+        }
+    }
+    return nullptr;
+}
+
+bool execPin(Build& b, const Graph& graph, std::string_view node, std::string_view pin)
+{
+    const Node* found = findNode(graph, node);
+    if (found == nullptr) {
+        return false;
+    }
+    const PinSpec* spec = outputPin(specOfNode(b, graph, *found), pin);
+    return spec != nullptr && spec->exec;
+}
+
+std::string runnerName(std::string_view graphId)
+{
+    return "__bpG" + std::string(graphId);
+}
+
+std::string functionName(std::string_view graphId)
+{
+    return "__bpF" + std::string(graphId);
+}
+
+std::string pureName(std::string_view nodeId)
+{
+    return "__bpP" + std::string(nodeId);
+}
+
+std::string eventName(std::string_view nodeId)
+{
+    return "__bpE" + std::string(nodeId);
+}
+
+std::string dispatcherName(std::string_view dispatcherId)
+{
+    return "__bpD" + std::string(dispatcherId);
+}
+
+std::string relativeModule(std::string_view from, std::string_view to)
+{
+    std::vector<std::string_view> fromParts;
+    for (std::size_t at = 0; at <= from.size();) {
+        const std::size_t slash = from.find('/', at);
+        const std::size_t end = slash == std::string_view::npos ? from.size() : slash;
+        fromParts.push_back(from.substr(at, end - at));
+        if (slash == std::string_view::npos) {
+            break;
+        }
+        at = slash + 1;
+    }
+    if (!fromParts.empty()) {
+        fromParts.pop_back();
+    }
+    std::vector<std::string_view> toParts;
+    for (std::size_t at = 0; at <= to.size();) {
+        const std::size_t slash = to.find('/', at);
+        const std::size_t end = slash == std::string_view::npos ? to.size() : slash;
+        toParts.push_back(to.substr(at, end - at));
+        if (slash == std::string_view::npos) {
+            break;
+        }
+        at = slash + 1;
+    }
+    std::size_t same = 0;
+    while (same < fromParts.size() && same + 1 < toParts.size() && fromParts[same] == toParts[same]) {
+        ++same;
+    }
+    std::string path;
+    for (std::size_t i = same; i < fromParts.size(); ++i) {
+        path += "../";
+    }
+    path += "./";
+    for (std::size_t i = same; i < toParts.size(); ++i) {
+        if (i > same) {
+            path += '/';
+        }
+        path += std::string(toParts[i]);
+    }
+    return path;
+}
+
+}
+
+namespace {
+
+using detail::Build;
+using detail::boolData;
+using detail::errorAt;
+using detail::jsString;
+using detail::numberData;
+using detail::numberText;
+using detail::put;
+using detail::runnerName;
+using detail::say;
+using detail::textData;
+using detail::titleOf;
+using detail::wireFrom;
+
+std::string lower(std::string text)
+{
+    std::ranges::transform(text, text.begin(), [](char c) {
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    });
+    return text;
+}
+
+std::string againOf(const Node& node)
+{
+    const std::string value = textData(node, "again", "ignore");
+    for (const std::string_view allowed : {"ignore", "restart", "stop", "queue", "parallel"}) {
+        if (value == allowed) {
+            return value;
+        }
+    }
+    return "ignore";
+}
+
+std::string variableInit(Build& b, const Variable& variable)
+{
+    std::string init = variable.defaultValue.is_null() ? detail::defaultOf(b, variable.type)
+                                                       : detail::literalOf(b, variable.type, variable.defaultValue);
+    if (variable.keep) {
+        init = "(globalThis.store.get(" + jsString(variable.name) + ") ?? " + init + ")";
+    }
+    return init;
+}
+
+bool firstIsDefaultAction(const Graph& graph, const Node& node)
+{
+    const Wire* wire = wireFrom(graph, node.id, "then");
+    if (wire == nullptr) {
+        return false;
+    }
+    const Node* target = findNode(graph, wire->to.node);
+    return target != nullptr && target->type == "default.action";
+}
+
+void emitImports(Build& b)
+{
+    std::set<std::string, std::less<>> files;
+    for (const Graph& graph : b.asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type != "call.library" && node.type != "call.blueprint") {
+                continue;
+            }
+            const std::string file = textData(node, "file");
+            if (!file.empty() && file != b.module) {
+                files.insert(file);
+            }
+        }
+    }
+    std::size_t index = 0;
+    for (const std::string& file : files) {
+        const std::string name = "__bpM" + std::to_string(index++);
+        b.imports.emplace(file, name);
+        put(b, "import * as " + name + " from " + jsString(detail::relativeModule(b.module, file)) + ";");
+    }
+}
+
+void emitVariables(Build& b)
+{
+    for (const Variable& variable : b.asset.variables) {
+        if (!validName(variable.name)) {
+            continue;
+        }
+        put(b, "let " + variable.name + " = " + variableInit(b, variable) + ";");
+    }
+}
+
+void emitHandler(Build& b, const Graph& graph, const Node& node, std::string_view params, std::string_view suffix)
+{
+    put(b, "async (" + std::string(params) + ") => {");
+    ++b.depth;
+    put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ");");
+    if (b.instance) {
+        put(b, "__f.self = this;");
+    }
+    const std::string extra = node.type == "event.custom"
+                                  ? "(__x === null || __x === undefined ? undefined : __x.args)"
+                                  : "__x";
+    put(b, "await " + runnerName(graph.id) + "(__f, __bp.path(__f), " + jsString(node.id) + ", \"\", " + extra
+            + ");");
+    put(b, "__bp.done(__f);");
+    --b.depth;
+    put(b, "}" + std::string(suffix));
+}
+
+void emitLoad(Build& b, const Graph& graph, const Node& node)
+{
+    put(b, "__bp.task(");
+    ++b.depth;
+    emitHandler(b, graph, node, "__x", ");");
+    --b.depth;
+}
+
+void emitApiEvent(Build& b, const Graph& graph, const Node& node)
+{
+    const std::string label = textData(node, "member");
+    bool handled = false;
+    std::string callee;
+    std::string lead;
+    if (label.starts_with("vars.") && label.ends_with(".onChange")) {
+        const std::string id = label.substr(5, label.size() - 5 - 9);
+        callee = "globalThis.vars[" + jsString(id) + "].onChange";
+        handled = true;
+    } else if (label.starts_with("globals.") && label.ends_with(".onChange")) {
+        const std::string name = label.substr(8, label.size() - 8 - 9);
+        callee = "globalThis.globals.onChange";
+        lead = jsString(name) + ", ";
+        handled = true;
+    }
+    if (!handled) {
+        const Api* api = b.context.api.get();
+        const ApiMember* member = api == nullptr || label.empty() ? nullptr : api->find(label);
+        if (member == nullptr) {
+            errorAt(b, "bp.missingMember", graph.id, node.id, "",
+                    "Cannot find “%1”", label);
+            return;
+        }
+        if (!member->owner.empty()) {
+            if (api->space(member->owner) == nullptr) {
+                errorAt(b, "bp.needReceiver", graph.id, node.id, "",
+                        "“{0}” belongs to an object, and a blueprint cannot hold that object yet", member->label);
+                return;
+            }
+            callee = "globalThis." + member->owner + "." + member->name;
+        } else {
+            callee = "globalThis." + member->name;
+        }
+        bool handler = false;
+        for (const TypeParam& param : member->params) {
+            if (isFunctionType(*api, param.type)) {
+                handler = true;
+                continue;
+            }
+            if (param.name == "options") {
+                continue;
+            }
+            lead += detail::inExpr(b, graph, node, param.name) + ", ";
+        }
+        if (!handler) {
+            errorAt(b, "bp.unknownEvent", graph.id, node.id, "",
+                    "“{0}” is not an event this version can listen to", member->label);
+            return;
+        }
+    }
+    put(b, callee + "(" + lead);
+    ++b.depth;
+    emitHandler(b, graph, node, "__x", ", { again: " + jsString(againOf(node)) + " });");
+    --b.depth;
+}
+
+void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
+{
+    const std::string key = textData(node, "key", "F");
+    const std::string trigger = lower(textData(node, "trigger", "press"));
+    std::string method = "onPress";
+    std::string lead;
+    if (trigger == "press" || trigger == "down") {
+        method = "onPress";
+    } else if (trigger == "release" || trigger == "up") {
+        method = "onRelease";
+    } else if (trigger == "held" || trigger == "whileheld" || trigger == "hold") {
+        method = "whileHeld";
+    } else if (trigger == "tap") {
+        method = "onTap";
+    } else if (trigger == "double" || trigger == "doubletap" || trigger == "doubleclick") {
+        method = "onDoubleTap";
+    } else if (trigger == "long" || trigger == "longpress") {
+        method = "onLongPress";
+        double held = numberData(node, "holdMs", 0);
+        if (held <= 0) {
+            held = numberData(node, "duration", 500);
+        }
+        lead = numberText(held) + ", ";
+    } else {
+        errorAt(b, "bp.badTrigger", graph.id, node.id, "",
+                "This version does not know the key event “%1”", trigger);
+    }
+    put(b, "globalThis.keys[" + jsString(key) + "]." + method + "(" + lead);
+    ++b.depth;
+    emitHandler(b, graph, node, "__x", ", { again: " + jsString(againOf(node)) + " });");
+    --b.depth;
+}
+
+void emitControlEvent(Build& b, const Graph& graph, const Node& node)
+{
+    std::string control = textData(node, "control");
+    if (control.empty()) {
+        control = b.context.ownControl;
+    }
+    if (control.empty()) {
+        errorAt(b, "bp.needControl", graph.id, node.id, "",
+                "This block has no component yet");
+        return;
+    }
+    const std::string event = textData(node, "event", "onPress");
+    const bool consume = !firstIsDefaultAction(graph, node);
+    put(b, "globalThis.controls[" + jsString(control) + "]." + event + "(");
+    ++b.depth;
+    emitHandler(b, graph, node, "__x",
+                ", { again: " + jsString(againOf(node)) + ", consume: " + (consume ? "true" : "false") + " });");
+    --b.depth;
+}
+
+void emitRegistration(Build& b, const Graph& graph, const Node& node)
+{
+    if (node.type == "event.key") {
+        emitKeyEvent(b, graph, node);
+    } else if (node.type == "event.control") {
+        emitControlEvent(b, graph, node);
+    } else if (node.type == "event.api") {
+        emitApiEvent(b, graph, node);
+    }
+}
+
+bool startNode(const Node& node)
+{
+    return node.type == "event.load" || node.type == "event.task" || node.type == "event.ready"
+        || node.type == "event.override";
+}
+
+void emitRegistrations(Build& b)
+{
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (!node.type.starts_with("event.") || node.type == "event.custom" || startNode(node)) {
+                continue;
+            }
+            emitRegistration(b, graph, node);
+        }
+    }
+}
+
+void emitLoads(Build& b)
+{
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (node.type == "event.load") {
+                emitLoad(b, graph, node);
+            }
+        }
+    }
+}
+
+void emitEventObjects(Build& b)
+{
+    for (const Graph& graph : b.asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type != "event.custom") {
+                continue;
+            }
+            const std::string name = detail::eventName(node.id);
+            put(b, "const " + name + " = __bp.event(");
+            ++b.depth;
+            emitHandler(b, graph, node, "__x", ",");
+            put(b, jsString(againOf(node)) + ",");
+            put(b, jsString(textData(node, "name", node.id)) + ");");
+            --b.depth;
+            if (boolData(node, "public")) {
+                put(b, "const __bpPe" + node.id + " = (...__a) => {");
+                ++b.depth;
+                put(b, name + ".start(__a);");
+                --b.depth;
+                put(b, "};");
+            }
+        }
+    }
+}
+
+void emitDispatchers(Build& b)
+{
+    for (const Dispatcher& dispatcher : b.asset.dispatchers) {
+        put(b, "const " + detail::dispatcherName(dispatcher.id) + " = __bp.dispatcher();");
+        if (dispatcher.isPublic) {
+            put(b, "const __bpPd" + dispatcher.id + " = (...__a) => {");
+            ++b.depth;
+            put(b, detail::dispatcherName(dispatcher.id) + ".emit(__a);");
+            --b.depth;
+            put(b, "};");
+        }
+    }
+}
+
+void emitExports(Build& b)
+{
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind == GraphKind::Function && graph.isPublic && validName(graph.name)) {
+            put(b, "export { " + detail::functionName(graph.id) + " as " + graph.name + " };");
+        }
+    }
+    for (const Graph& graph : b.asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type == "event.custom" && boolData(node, "public") && validName(textData(node, "name"))) {
+                put(b, "export { __bpPe" + node.id + " as " + textData(node, "name") + " };");
+            }
+        }
+    }
+    for (const Dispatcher& dispatcher : b.asset.dispatchers) {
+        if (dispatcher.isPublic && validName(dispatcher.name)) {
+            put(b, "export { __bpPd" + dispatcher.id + " as " + dispatcher.name + " };");
+        }
+    }
+}
+
+void emitFunctions(Build& b)
+{
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind == GraphKind::Function || graph.kind == GraphKind::State || graph.kind == GraphKind::Event) {
+            detail::emitGraph(b, graph);
+        }
+    }
+}
+
+std::string componentBase(const Asset& asset)
+{
+    const std::string declared = asset.component.base;
+    constexpr std::string_view prefix = "builtin:";
+    if (!declared.starts_with(prefix)) {
+        return "Component";
+    }
+    const std::string name = declared.substr(prefix.size());
+    return name.empty() || name == "none" ? "Component" : name;
+}
+
+std::string componentClassName(const Asset& asset)
+{
+    const std::string declared = asset.component.name;
+    return validName(declared) ? declared : "BlueprintComponent";
+}
+
+void emitStaticProps(Build& b)
+{
+    bool any = false;
+    std::string text = "static props = {";
+    for (const Variable& variable : b.asset.variables) {
+        if (!variable.editable || !validName(variable.name)) {
+            continue;
+        }
+        std::string kind = "value";
+        std::string value;
+        const auto parsed = parseType(variable.type);
+        if (parsed) {
+            switch (parsed->base) {
+            case Base::Bool:
+                kind = "toggle";
+                break;
+            case Base::Int:
+            case Base::Float:
+            case Base::Duration:
+                kind = "number";
+                break;
+            case Base::Text:
+            case Base::Image:
+            case Base::Color:
+            case Base::Enum:
+            case Base::Any:
+                kind = "text";
+                break;
+            case Base::Key:
+                kind = "key";
+                break;
+            case Base::Point:
+                kind = "position";
+                break;
+            case Base::Component:
+                kind = "component";
+                break;
+            case Base::Region:
+            case Base::Struct:
+            case Base::Object:
+                kind = "value";
+                break;
+            }
+            if (parsed->container != Container::None) {
+                kind = "value";
+            }
+        }
+        if (kind == "position") {
+            nlohmann::json value2 = variable.defaultValue;
+            if (!value2.is_object() || !value2.contains("x") || !value2.contains("y")) {
+                value2 = nlohmann::json{{"x", 0.5}, {"y", 0.5}};
+            }
+            value = "[" + numberText(value2.value("x", 0.5)) + ", " + numberText(value2.value("y", 0.5)) + "]";
+        } else {
+            value = variable.defaultValue.is_null() ? detail::defaultOf(b, variable.type)
+                                                    : detail::literalOf(b, variable.type, variable.defaultValue);
+        }
+        text += "\n" + std::string(static_cast<std::size_t>(b.depth + 1) * 4, ' ') + variable.name + ": { kind: "
+              + jsString(kind) + ", value: " + value + ", label: " + jsString(variable.name) + " },";
+        any = true;
+    }
+    if (!any) {
+        return;
+    }
+    text += "\n" + std::string(static_cast<std::size_t>(b.depth) * 4, ' ') + "};";
+    put(b, text);
+}
+
+void emitInstanceFields(Build& b)
+{
+    for (const Variable& variable : b.asset.variables) {
+        if (!validName(variable.name)) {
+            continue;
+        }
+        const std::string init = variable.editable ? "this.props[" + jsString(variable.name) + "]"
+                                                   : variableInit(b, variable);
+        put(b, "__bpv" + variable.id + " = " + init + ";");
+    }
+}
+
+bool needsConstructor(Build& b)
+{
+    if (!b.asset.dispatchers.empty()) {
+        return true;
+    }
+    for (const Graph& graph : b.asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type == "event.custom") {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void emitConstructor(Build& b)
+{
+    if (!needsConstructor(b)) {
+        return;
+    }
+    put(b, "constructor(...__args) {");
+    ++b.depth;
+    put(b, "super(...__args);");
+    for (const Graph& graph : b.asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type != "event.custom") {
+                continue;
+            }
+            const std::string name = detail::eventName(node.id);
+            put(b, "this." + name + " = __bp.event(");
+            ++b.depth;
+            emitHandler(b, graph, node, "__x", ",");
+            put(b, jsString(againOf(node)) + ",");
+            put(b, jsString(textData(node, "name", node.id)) + ");");
+            --b.depth;
+        }
+    }
+    for (const Dispatcher& dispatcher : b.asset.dispatchers) {
+        put(b, "this." + detail::dispatcherName(dispatcher.id) + " = __bp.dispatcher();");
+    }
+    --b.depth;
+    put(b, "}");
+}
+
+void emitSetup(Build& b)
+{
+    std::vector<std::pair<const Graph*, const Node*>> ready;
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (node.type == "event.ready") {
+                ready.emplace_back(&graph, &node);
+            }
+        }
+    }
+    bool registrations = false;
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (node.type == "event.key" || node.type == "event.control" || node.type == "event.api") {
+                registrations = true;
+            }
+        }
+    }
+    if (ready.empty() && !registrations) {
+        return;
+    }
+    put(b, "setup() {");
+    ++b.depth;
+    if (registrations) {
+        emitRegistrations(b);
+    }
+    if (!ready.empty()) {
+        put(b, "return Promise.all([");
+        ++b.depth;
+        for (const auto& [graph, node] : ready) {
+            put(b, "(");
+            ++b.depth;
+            emitHandler(b, *graph, *node, "", ")()"),");
+            --b.depth;
+        }
+        --b.depth;
+        put(b, "]);");
+    }
+    --b.depth;
+    put(b, "}");
+}
+
+void emitOverrides(Build& b)
+{
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (node.type != "event.override") {
+                continue;
+            }
+            const std::string event = textData(node, "event");
+            if (event.empty() || !validName(event)) {
+                errorAt(b, "bp.missingEvent", graph.id, node.id, "",
+                        "Choose the event of the base component this overrides");
+                continue;
+            }
+            put(b, event + "(__first, __options) {");
+            ++b.depth;
+            put(b, "if (typeof __first === \"function\") {");
+            ++b.depth;
+            put(b, "return super." + event + "(__first, __options);");
+            --b.depth;
+            put(b, "}");
+            put(b, "return (async () => {");
+            ++b.depth;
+            put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ");");
+            put(b, "__f.self = this;");
+            put(b, "await " + runnerName(graph.id) + "(__f, __bp.path(__f), " + jsString(node.id) + ", \"\", __first);");
+            put(b, "__bp.done(__f);");
+            --b.depth;
+            put(b, "})();");
+            --b.depth;
+            put(b, "}");
+        }
+    }
+}
+
+void emitComponentClass(Build& b)
+{
+    put(b, "export default class " + componentClassName(b.asset) + " extends globalThis." + componentBase(b.asset) + " {");
+    ++b.depth;
+    emitStaticProps(b);
+    emitInstanceFields(b);
+    emitConstructor(b);
+    emitSetup(b);
+    emitOverrides(b);
+    --b.depth;
+    put(b, "}");
+}
+
+void emitTaskClass(Build& b)
+{
+    put(b, "export default class __bpTask extends globalThis.Task {");
+    ++b.depth;
+    put(b, "static params = {};");
+    put(b, "async run(__ctx) {");
+    ++b.depth;
+    std::size_t index = 0;
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (node.type != "event.task") {
+                continue;
+            }
+            const std::string frame = "__f" + std::to_string(index++);
+            put(b, "const " + frame + " = __bp.frame(" + jsString(b.runaway) + ");");
+            put(b, "await " + runnerName(graph.id) + "(" + frame + ", __bp.path(" + frame + "), " + jsString(node.id)
+                    + ", \"\", __ctx);");
+            put(b, "__bp.done(" + frame + ");");
+        }
+    }
+    --b.depth;
+    put(b, "}");
+    --b.depth;
+    put(b, "}");
+}
+
+void emitModule(Build& b)
+{
+    emitImports(b);
+    if (b.debug) {
+        put(b, "const __gs = __gsFor(" + jsString(b.module) + ");");
+    }
+    put(b, "const __bp = globalThis.__bp;");
+    put(b, "const __bpN = Object.create(null);");
+    if (b.asset.kind == AssetKind::Component) {
+        emitFunctions(b);
+        emitComponentClass(b);
+        return;
+    }
+    emitVariables(b);
+    emitFunctions(b);
+    if (b.asset.kind == AssetKind::Task) {
+        emitEventObjects(b);
+        emitDispatchers(b);
+        emitTaskClass(b);
+        emitExports(b);
+        return;
+    }
+    emitEventObjects(b);
+    emitDispatchers(b);
+    emitRegistrations(b);
+    emitLoads(b);
+    emitExports(b);
+}
+
+std::string paramList(Build& b, const std::vector<Param>& params)
+{
+    std::string text;
+    for (const Param& param : params) {
+        if (!text.empty()) {
+            text += ", ";
+        }
+        text += param.name + ": " + detail::tsType(b, param.type);
+    }
+    return text;
+}
+
+std::string outputType(Build& b, const std::vector<Param>& outputs)
+{
+    if (outputs.empty()) {
+        return "void";
+    }
+    std::string text = "{ ";
+    for (const Param& param : outputs) {
+        if (text.size() > 2) {
+            text += "; ";
+        }
+        text += param.name + ": " + detail::tsType(b, param.type);
+    }
+    text += " }";
+    return text;
+}
+
+void declarations(Build& b, std::string& out)
+{
+    const auto line = [&out](std::string text) {
+        out += text;
+        out += '\n';
+    };
+    if (b.asset.kind == AssetKind::Component) {
+        line("export default class " + componentClassName(b.asset) + " extends " + componentBase(b.asset) + " {");
+        line("    static props: Record<string, unknown>;");
+        line("}");
+        return;
+    }
+    if (b.asset.kind == AssetKind::Task) {
+        line("export default class BlueprintTask extends Task {");
+        line("    async run(context: TaskContext): Promise<void>;");
+        line("}");
+        return;
+    }
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Function || !graph.isPublic || !validName(graph.name)) {
+            continue;
+        }
+        line("export declare function " + graph.name + "(" + paramList(b, graph.inputs) + "): "
+             + outputType(b, graph.outputs) + ";");
+    }
+    for (const Graph& graph : b.asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type != "event.custom" || !boolData(node, "public")) {
+                continue;
+            }
+            const std::string name = textData(node, "name");
+            if (!validName(name)) {
+                continue;
+            }
+            std::vector<Param> params;
+            const auto found = node.data.find("params");
+            if (found != node.data.end() && found->is_array()) {
+                for (const nlohmann::json& item : *found) {
+                    if (!item.is_object()) {
+                        continue;
+                    }
+                    Param param;
+                    param.id = item.value("id", std::string());
+                    param.name = item.value("name", std::string());
+                    param.type = item.value("type", std::string("any"));
+                    if (!param.name.empty()) {
+                        params.push_back(std::move(param));
+                    }
+                }
+            }
+            line("export declare function " + name + "(" + paramList(b, params) + "): void;");
+        }
+    }
+    for (const Dispatcher& dispatcher : b.asset.dispatchers) {
+        if (!dispatcher.isPublic || !validName(dispatcher.name)) {
+            continue;
+        }
+        line("export declare function " + dispatcher.name + "(" + paramList(b, dispatcher.params) + "): void;");
+    }
+}
+
+}
+
+CompileResult compile(const Asset& asset, const Context& context, const CompileOptions& options)
+{
+    detail::Build build(asset, context, options.module.empty() ? context.fileName : options.module);
+    build.debug = options.debug;
+    build.instance = asset.kind == AssetKind::Component;
+    build.runaway = detail::say(build, "bp.runaway", "Probably an endless loop: stopped at “{0}”");
+    build.diagnostics = validate(asset, context);
+    CompileResult result;
+    emitModule(build);
+    declarations(build, result.declarations);
+    result.ok = !hasErrors(build.diagnostics);
+    if (result.ok) {
+        result.javascript = std::move(build.text);
+    }
+    result.diagnostics = std::move(build.diagnostics);
+    return result;
+}
+
+std::vector<std::string> blueprintModules(const std::filesystem::path& folder)
+{
+    std::vector<std::string> modules;
+    std::error_code error;
+    const auto add = [&folder, &modules, &error](std::string_view name) {
+        if (std::filesystem::is_regular_file(folder / detail::pathOf(name), error)) {
+            modules.emplace_back(name);
+        }
+    };
+    add("logic.gsbp");
+    add("library.gsbp");
+    add("task.gsbp");
+    add("component.gsbp");
+    for (std::filesystem::directory_iterator it(folder / "controls", error), end; !error && it != end;
+         it.increment(error)) {
+        std::error_code kind;
+        if (!it->is_regular_file(kind)) {
+            continue;
+        }
+        const std::u8string file = it->path().filename().u8string();
+        std::string name(reinterpret_cast<const char*>(file.data()), file.size());
+        if (name.ends_with(".gsbp")) {
+            modules.push_back("controls/" + name);
+        }
+    }
+    std::ranges::sort(modules);
+    modules.erase(std::unique(modules.begin(), modules.end()), modules.end());
+    return modules;
+}
+
+FolderResult compileFolder(const std::filesystem::path& folder, const ContextFor& contextFor, bool debug)
+{
+    FolderResult out;
+    for (const std::string& module : blueprintModules(folder)) {
+        const std::shared_ptr<const Context> context = contextFor ? contextFor(module) : nullptr;
+        if (context == nullptr) {
+            out.unreadable.emplace(module, "there is no context for this file");
+            continue;
+        }
+        std::ifstream in(folder / detail::pathOf(module), std::ios::binary);
+        if (!in) {
+            out.unreadable.emplace(module, "the file cannot be read");
+            continue;
+        }
+        const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        ReadResult read = readAsset(text);
+        if (!read.asset) {
+            out.unreadable.emplace(module, read.error.empty() ? "the file is not a blueprint" : read.error);
+            continue;
+        }
+        CompileResult result = compile(*read.asset, *context, CompileOptions{.module = module, .debug = debug});
+        if (result.ok) {
+            out.modules.emplace(module, result.javascript);
+        }
+        out.results.emplace(module, std::move(result));
+    }
+    return out;
+}
+
+}
