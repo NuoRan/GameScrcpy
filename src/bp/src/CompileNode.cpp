@@ -1704,13 +1704,13 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                 call += inExpr(b, graph, node, param.id) + ", ";
             }
             call += "])";
-            put(b, "const __r = " + std::string(b.awaiting ? "await " : "") + call + ";");
+            put(b, "const __ir = " + std::string(b.awaiting ? "await " : "") + call + ";");
             if (!target->outputs.empty()) {
-                put(b, "if (__r !== null) {");
+                put(b, "if (__ir !== null) {");
                 ++b.depth;
                 std::string text = "__f.out[" + id + "] = { ";
                 for (std::size_t index = 0; index < target->outputs.size(); ++index) {
-                    text += jsString(target->outputs[index].id) + ": __r[" + std::to_string(index) + "], ";
+                    text += jsString(target->outputs[index].id) + ": __ir[" + std::to_string(index) + "], ";
                 }
                 put(b, text + "};");
                 --b.depth;

@@ -158,15 +158,15 @@ TEST_CASE("R10: adding an interface creates a function graph per interface funct
     CHECK(added.key == damage.id);
     CHECK(added.page == damage.id);
 
-    CHECK_FALSE(editor.addInterface("Damageable").ok());
-    CHECK_FALSE(editor.addInterface("Missing").ok());
-
     Blueprint implementing(std::make_shared<const Asset>(*added.asset), context);
+    CHECK_FALSE(implementing.addInterface("Damageable").ok());
+    CHECK_FALSE(implementing.addInterface("Missing").ok());
     const Outcome removed = implementing.removeInterface("Damageable");
     REQUIRE(removed.ok());
     CHECK(removed.asset->interfaces.empty());
     CHECK(removed.asset->graphs.empty());
-    CHECK_FALSE(implementing.removeInterface("Damageable").ok());
+    Blueprint bare(std::make_shared<const Asset>(control), context);
+    CHECK_FALSE(bare.removeInterface("Damageable").ok());
 }
 
 TEST_CASE("R10: only a control or component blueprint can implement an interface")
