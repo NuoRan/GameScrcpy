@@ -28,17 +28,17 @@ TEST_CASE("R10: an independent display follows the phone unless another size is 
     CHECK(independentDisplaySize(preset(AppDisplayPreset::Same), 720, 1640) == AppDisplaySize{0, 0, 0});
 }
 
-TEST_CASE("R10: a preset keeps the phone's proportions in portrait and landscape")
+TEST_CASE("R10: a preset names the short side and keeps the phone's proportions in portrait and landscape")
 {
     CHECK(independentDisplaySize(preset(AppDisplayPreset::P720), kTallWidth, kTallHeight) ==
-          AppDisplaySize{328, 720, 0});
+          AppDisplaySize{720, 1600, 0});
     CHECK(independentDisplaySize(preset(AppDisplayPreset::P1080), kTallWidth, kTallHeight) ==
-          AppDisplaySize{488, 1080, 0});
+          AppDisplaySize{1080, 2400, 0});
     CHECK(independentDisplaySize(preset(AppDisplayPreset::P1440), kTallWidth, kTallHeight) ==
-          AppDisplaySize{648, 1440, 0});
+          AppDisplaySize{1440, 3200, 0});
     CHECK(independentDisplaySize(preset(AppDisplayPreset::P1080), kTallHeight, kTallWidth) ==
-          AppDisplaySize{1080, 488, 0});
-    CHECK(independentDisplaySize(preset(AppDisplayPreset::P1080), 720, 1640) == AppDisplaySize{472, 1080, 0});
+          AppDisplaySize{2400, 1080, 0});
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::P1080), 720, 1640) == AppDisplaySize{1080, 2464, 0});
 }
 
 TEST_CASE("R10: a preset without a known phone size falls back to the phone's own")
@@ -68,7 +68,7 @@ TEST_CASE("R10: the density stays the phone's unless it is set, and is kept in r
 {
     IndependentDisplay setting = preset(AppDisplayPreset::P1080);
     setting.density = 420;
-    CHECK(independentDisplaySize(setting, kTallWidth, kTallHeight) == AppDisplaySize{488, 1080, 420});
+    CHECK(independentDisplaySize(setting, kTallWidth, kTallHeight) == AppDisplaySize{1080, 2400, 420});
 
     setting.density = 10;
     CHECK(independentDisplaySize(setting, kTallWidth, kTallHeight).density == 72);

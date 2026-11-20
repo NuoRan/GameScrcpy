@@ -19,18 +19,18 @@ int aligned(int value)
     return std::clamp(rounded, kAlignment, kMaximumSide);
 }
 
-int shortSideOf(int longSide, int naturalWidth, int naturalHeight)
+int longSideOf(int shortSide, int naturalWidth, int naturalHeight)
 {
-    const int naturalLong = std::max(naturalWidth, naturalHeight);
-    if (naturalWidth <= 0 || naturalHeight <= 0 || naturalLong <= 0) {
+    const int naturalShort = std::min(naturalWidth, naturalHeight);
+    if (naturalWidth <= 0 || naturalHeight <= 0 || naturalShort <= 0) {
         return 0;
     }
-    const int naturalShort = std::min(naturalWidth, naturalHeight);
-    const double scale = static_cast<double>(longSide) / naturalLong;
-    return aligned(static_cast<int>(std::lround(naturalShort * scale)));
+    const int naturalLong = std::max(naturalWidth, naturalHeight);
+    const double scale = static_cast<double>(shortSide) / naturalShort;
+    return aligned(static_cast<int>(std::lround(naturalLong * scale)));
 }
 
-int longSideOf(settings::AppDisplayPreset preset)
+int shortSideOf(settings::AppDisplayPreset preset)
 {
     switch (preset) {
     case settings::AppDisplayPreset::P720:
@@ -51,8 +51,8 @@ int longSideOf(settings::AppDisplayPreset preset)
 AppDisplaySize independentDisplaySize(const settings::IndependentDisplay& setting, int naturalWidth, int naturalHeight)
 {
     AppDisplaySize size;
-    if (const int longSide = longSideOf(setting.size); longSide > 0) {
-        if (const int shortSide = shortSideOf(longSide, naturalWidth, naturalHeight); shortSide > 0) {
+    if (const int shortSide = shortSideOf(setting.size); shortSide > 0) {
+        if (const int longSide = longSideOf(shortSide, naturalWidth, naturalHeight); longSide > 0) {
             const bool widthIsLong = naturalWidth >= naturalHeight;
             size.width = widthIsLong ? longSide : shortSide;
             size.height = widthIsLong ? shortSide : longSide;
