@@ -383,9 +383,12 @@ TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
   "kind": "profile",
   "graphs": [
     { "id": "g1", "kind": "event", "name": "", "nodes": [
-        { "id": "n2", "type": "call.function", "x": 40, "y": 40, "data": { "function": "f1" } },
         { "id": "n3", "type": "call.library", "x": 240, "y": 40,
           "data": { "file": "library.gsbp", "name": "Tap" } }
+    ], "wires": [] },
+    { "id": "f1", "kind": "function", "name": "Other", "nodes": [
+        { "id": "n7", "type": "function.entry", "x": 40, "y": 40 },
+        { "id": "n6", "type": "call.function", "x": 240, "y": 40, "data": { "function": "f1" } }
     ], "wires": [] }
   ]
 })json");
@@ -407,7 +410,7 @@ TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
         referencesInFolder(folder, "logic.gsbp", "function:f1", bp_test::api(), &bp_test::labels());
     REQUIRE(local.size() == 1);
     CHECK(local[0]["file"] == "logic.gsbp");
-    CHECK(local[0]["node"] == "n2");
+    CHECK(local[0]["node"] == "n6");
 
     const nlohmann::ordered_json library =
         referencesInFolder(folder, "library.gsbp", "function:f1", bp_test::api(), &bp_test::labels());
@@ -417,6 +420,10 @@ TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
     CHECK(library[0]["detail"] == "call");
     CHECK(library[1]["file"] == "logic.gsbp");
     CHECK(library[1]["node"] == "n3");
+    for (const nlohmann::ordered_json& row : library) {
+        CHECK(row["node"] != "n5");
+        CHECK(row["node"] != "n6");
+    }
 
     std::filesystem::remove_all(folder, ignored);
 }

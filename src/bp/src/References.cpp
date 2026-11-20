@@ -125,7 +125,7 @@ std::string apiName(const Context& context, std::string_view member)
             }
         }
     }
-    return std::string(member);
+    return {};
 }
 
 enum class RefKind : std::uint8_t { None, Var, ProfileVar, Function, Event, Dispatcher, StructDef, EnumDef, Control, Api };

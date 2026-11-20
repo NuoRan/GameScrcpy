@@ -679,6 +679,11 @@ FocusScope {
             return answer === undefined || answer === null || answer === "" ? "ok" : String(answer)
         }
 
+        function referenceWhatsOf(key: string): var {
+            const ask = canvas.referenceTargets
+            return typeof ask === "function" ? ask(key) : []
+        }
+
         function judge(node: string, pin: string): string {
             if (link === null)
                 return ""
@@ -1042,7 +1047,7 @@ FocusScope {
                     stateMenu.popup(spot.x, spot.y)
                 } else {
                     nodeMenu.target = target.key
-                    nodeMenu.referenceWhats = canvas.referenceTargets !== null ? canvas.referenceTargets(target.key) : []
+                    nodeMenu.referenceWhats = internal.referenceWhatsOf(target.key)
                     nodeMenu.popup(spot.x, spot.y)
                 }
             } else if (target.kind === "wire") {
