@@ -35,7 +35,6 @@ bool nameStart(char c) noexcept
 
 bool namePart(char c) noexcept
 {
-    const auto value = static_cast<unsigned char>(c);
     return nameStart(c) || (c >= '0' && c <= '9') || c == '.' || c == '-';
 }
 

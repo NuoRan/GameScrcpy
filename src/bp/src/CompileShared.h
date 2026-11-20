@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
 #include "gs/bp/Compile.h"
 #include "gs/bp/Context.h"

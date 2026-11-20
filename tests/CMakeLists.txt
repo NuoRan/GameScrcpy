@@ -201,6 +201,7 @@ gs_add_unit_test(gs_script_tests
         gs::bp
         gs::platform
         gs::nlohmann_json
+        gs::quickjs
 )
 target_include_directories(gs_script_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/script/src")
 target_compile_definitions(gs_script_tests PRIVATE GS_SDK_DIR="${PROJECT_SOURCE_DIR}/sdk")

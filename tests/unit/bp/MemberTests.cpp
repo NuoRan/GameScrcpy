@@ -73,7 +73,7 @@ const char* kAsset = R"json({
           "data": { "startClosed": true }, "values": {}, "comment": "" },
         { "id": "n19", "type": "flow.switch", "x": 1040, "y": 60,
           "data": { "on": "enum:t2" }, "values": {}, "comment": "" },
-        { "id": "n20", "type": "flow.switch", "x": 1040, "y": 300,
+        { "id": "n25", "type": "flow.switch", "x": 1040, "y": 300,
           "data": { "on": "int", "cases": [ 5, 6, 7 ] }, "values": {}, "comment": "" }
       ],
       "wires": [
@@ -90,9 +90,9 @@ const char* kAsset = R"json({
         { "from": [ "n14", "then" ], "to": [ "n11", "exec" ] },
         { "from": [ "n19", "c0" ], "to": [ "n17", "exec" ] },
         { "from": [ "n19", "c1" ], "to": [ "n11", "exec" ] },
-        { "from": [ "n20", "c0" ], "to": [ "n17", "exec" ] },
-        { "from": [ "n20", "c1" ], "to": [ "n11", "exec" ] },
-        { "from": [ "n20", "c2" ], "to": [ "n18", "enter" ] }
+        { "from": [ "n25", "c0" ], "to": [ "n17", "exec" ] },
+        { "from": [ "n25", "c1" ], "to": [ "n11", "exec" ] },
+        { "from": [ "n25", "c2" ], "to": [ "n18", "enter" ] }
       ],
       "comments": [ { "id": "c1", "x": 20, "y": 20, "width": 600, "height": 260, "title": "Fire", "color": "blue" } ] },
     { "id": "f1", "kind": "function", "name": "Combo", "public": false, "pure": false, "category": "",
@@ -134,6 +134,13 @@ struct Fixture {
 
     Fixture(const Fixture&) = delete;
     Fixture& operator=(const Fixture&) = delete;
+
+    void adopt(const gs::bp::Outcome& outcome)
+    {
+        REQUIRE(outcome.asset != nullptr);
+        asset = outcome.asset;
+        blueprint = std::make_unique<gs::bp::Blueprint>(asset, context);
+    }
 };
 
 const Json* detailField(const Json& details, std::string_view name)
@@ -526,20 +533,20 @@ TEST_CASE("R10: a switch shows and changes its value, its cases and the enum it 
 TEST_CASE("R10: switch case wires follow their values when a middle case goes or the cases are reordered")
 {
     Fixture fixture;
-    gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n20", "cases", "5, 7");
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n25", "cases", "5, 7");
     REQUIRE(outcome.ok());
     const gs::bp::Graph& graph = outcome.asset->graphs.front();
-    CHECK(hasWire(graph, "n20", "c0", "n17", "exec"));
-    CHECK(!hasWire(graph, "n20", "c1", "n11", "exec"));
-    CHECK(hasWire(graph, "n20", "c1", "n18", "enter"));
-    CHECK(!hasWire(graph, "n20", "c2", "n18", "enter"));
+    CHECK(hasWire(graph, "n25", "c0", "n17", "exec"));
+    CHECK(!hasWire(graph, "n25", "c1", "n11", "exec"));
+    CHECK(hasWire(graph, "n25", "c1", "n18", "enter"));
+    CHECK(!hasWire(graph, "n25", "c2", "n18", "enter"));
 
-    outcome = fixture.blueprint->editDetail("g1", "n20", "cases", "7, 5");
+    outcome = fixture.blueprint->editDetail("g1", "n25", "cases", "7, 5");
     REQUIRE(outcome.ok());
     const gs::bp::Graph& reordered = outcome.asset->graphs.front();
-    CHECK(hasWire(reordered, "n20", "c0", "n18", "enter"));
-    CHECK(hasWire(reordered, "n20", "c1", "n17", "exec"));
-    CHECK(!hasWire(reordered, "n20", "c2", "n18", "enter"));
+    CHECK(hasWire(reordered, "n25", "c0", "n18", "enter"));
+    CHECK(hasWire(reordered, "n25", "c1", "n17", "exec"));
+    CHECK(!hasWire(reordered, "n25", "c2", "n18", "enter"));
 }
 
 TEST_CASE("R10: an expression and a variable reference are shown and changed")
@@ -686,6 +693,7 @@ TEST_CASE("R10: variables are created, changed and removed")
     CHECK(made->keep);
     CHECK(made->category == "Battle");
 
+    fixture.adopt(outcome);
     CHECK(!fixture.blueprint->createVariable("g1", spec).ok());
     CHECK(!fixture.blueprint->createVariable("g1", {{"name", "1bad"}}).ok());
 
@@ -758,6 +766,7 @@ TEST_CASE("R10: every kind of member can be added")
     CHECK(def->fields.size() == 1);
     CHECK(def->fields[0].id.starts_with("p"));
 
+    fixture.adopt(outcome);
     CHECK(!fixture.blueprint->addType("struct", "Gear").ok());
     CHECK(!fixture.blueprint->addType("enum", "Gear").ok());
     CHECK(!fixture.blueprint->addType("widget", "Gear").ok());
@@ -854,18 +863,22 @@ TEST_CASE("R10: a structure's fields are added, renamed and removed")
     REQUIRE(def != nullptr);
     REQUIRE(def->fields.size() == 3);
     const std::string id = def->fields.back().id;
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Target", "field." + id + ".name", "weight");
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findStruct(*outcome.asset, "t1")->fields.back().name == "weight");
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Target", "field." + id + ".type", "float");
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findStruct(*outcome.asset, "t1")->fields.back().type == "float");
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Target", "removeField." + id);
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findStruct(*outcome.asset, "t1")->fields.size() == 2);
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Target", "field.p1.name", "pos");
     REQUIRE(outcome.ok());
@@ -873,10 +886,12 @@ TEST_CASE("R10: a structure's fields are added, renamed and removed")
     REQUIRE(spot != nullptr);
     CHECK(spot->defaultValue.contains("pos"));
     CHECK(!spot->defaultValue.contains("where"));
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Target", "removeField.p1");
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findStruct(*outcome.asset, "t1")->fields.size() == 1);
+    fixture.adopt(outcome);
     CHECK(!fixture.blueprint->editType("Target", "removeField.p2").ok());
 
     CHECK(!fixture.blueprint->editType("Target", "name", "Mode").ok());
@@ -891,6 +906,7 @@ TEST_CASE("R10: an enum option can be added, renamed and removed and the uses fo
     gs::bp::Outcome outcome = fixture.blueprint->editType("Mode", "addOption");
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findEnum(*outcome.asset, "t2")->options.size() == 3);
+    fixture.adopt(outcome);
 
     CHECK(!fixture.blueprint->editType("Mode", "option.fight", "idle").ok());
     outcome = fixture.blueprint->editType("Mode", "option.fight", "act");
@@ -904,6 +920,7 @@ TEST_CASE("R10: an enum option can be added, renamed and removed and the uses fo
     const gs::bp::Graph* graph = gs::bp::findGraph(*outcome.asset, "g1");
     REQUIRE(graph != nullptr);
     CHECK(hasWire(*graph, "n19", "c1", "n11", "exec"));
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Mode", "options", nlohmann::json::array({"act", "idle", "Option"}));
     REQUIRE(outcome.ok());
@@ -911,6 +928,7 @@ TEST_CASE("R10: an enum option can be added, renamed and removed and the uses fo
     REQUIRE(graph != nullptr);
     CHECK(hasWire(*graph, "n19", "c0", "n11", "exec"));
     CHECK(hasWire(*graph, "n19", "c1", "n17", "exec"));
+    fixture.adopt(outcome);
     CHECK(!fixture.blueprint->editType("Mode", "options", nlohmann::json::array({"act"})).ok());
 
     outcome = fixture.blueprint->editType("Mode", "removeOption.idle");
@@ -920,9 +938,11 @@ TEST_CASE("R10: an enum option can be added, renamed and removed and the uses fo
     CHECK(!hasWire(*graph, "n19", "c1", "n17", "exec"));
     CHECK(hasWire(*graph, "n19", "c0", "n11", "exec"));
     CHECK(gs::bp::findEnum(*outcome.asset, "t2")->options.size() == 2);
+    fixture.adopt(outcome);
     outcome = fixture.blueprint->editType("Mode", "removeOption.Option");
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findEnum(*outcome.asset, "t2")->options.size() == 1);
+    fixture.adopt(outcome);
     CHECK(!fixture.blueprint->editType("Mode", "removeOption.act").ok());
 }
 
@@ -934,6 +954,7 @@ TEST_CASE("R10: dispatcher parameters follow the nodes that call it")
     const gs::bp::Dispatcher* def = gs::bp::findDispatcher(*outcome.asset, "d1");
     REQUIRE(def != nullptr);
     CHECK(def->params.size() == 2);
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("changed", "removeParam.p3");
     REQUIRE(outcome.ok());
@@ -951,16 +972,19 @@ TEST_CASE("R10: function inputs are added and removed through the type editor")
     REQUIRE(function->inputs.size() == 2);
     const std::string id = function->inputs.back().id;
     CHECK(hasWire(*function, "n20", "p4", "n22", "a"));
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Combo", "removeInput.p4");
     REQUIRE(outcome.ok());
     function = gs::bp::findGraph(*outcome.asset, "f1");
     REQUIRE(function != nullptr);
     CHECK(!hasWire(*function, "n20", "p4", "n22", "a"));
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Combo", "input." + id + ".name", "amount");
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findGraph(*outcome.asset, "f1")->inputs.back().name == "amount");
+    fixture.adopt(outcome);
 
     outcome = fixture.blueprint->editType("Combo", "name", "Chain");
     REQUIRE(outcome.ok());

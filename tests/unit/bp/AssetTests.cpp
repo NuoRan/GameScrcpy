@@ -209,7 +209,7 @@ TEST_CASE("R10: kind names and lookups find what is in the file")
 
     const gs::bp::ReadResult made = read(readData("full.gsbp"));
     REQUIRE(made.asset.has_value());
-    gs::bp::Asset& asset = *made.asset;
+    gs::bp::Asset asset = *made.asset;
     REQUIRE(gs::bp::findGraph(asset, "f1") != nullptr);
     CHECK(gs::bp::findGraph(asset, "f1")->kind == gs::bp::GraphKind::Function);
     CHECK(gs::bp::findGraph(asset, "nope") == nullptr);

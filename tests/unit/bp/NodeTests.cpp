@@ -164,9 +164,9 @@ TEST_CASE("R10: every built-in node has the pins of the contract")
         {"struct.break", nlohmann::json{{"struct", "t1"}}, {"value"}, {"p1", "p2"}, "g1"},
         {"enum.value", nlohmann::json{{"enum", "t2"}, {"option", "idle"}}, {}, {"value"}, "g1"},
         {"reroute", nullptr, {"in"}, {"out"}, "g1"},
-        {"call.api", nlohmann::json{{"member", "touch.tap"}}, {"x", "y", "durationMs"}, {"then"}, "g1"},
+        {"call.api", nlohmann::json{{"member", "touch.tap"}}, {"exec", "x", "y", "durationMs"}, {"then"}, "g1"},
         {"get.api", nlohmann::json{{"member", "Finger.down"}}, {"object"}, {"value"}, "g1"},
-        {"set.api", nlohmann::json{{"member", "Component.enabled"}}, {"object", "value"}, {"then"}, "g1"},
+        {"set.api", nlohmann::json{{"member", "Component.enabled"}}, {"exec", "object", "value"}, {"then"}, "g1"},
         {"call.control", nlohmann::json{{"control", "holdF"}, {"member", "press"}}, {"exec"}, {"then"}, "g1"},
         {"get.control", nlohmann::json{{"control", "holdF"}, {"member", "enabled"}}, {}, {"value"}, "g1"},
         {"set.control", nlohmann::json{{"control", "holdF"}, {"member", "enabled"}}, {"exec", "value"}, {"then"}, "g1"},
@@ -193,33 +193,47 @@ TEST_CASE("R10: the pins of API members carry the types and the defaults of the 
 {
     const gs::bp::Context context = baseContext();
     const gs::bp::NodeSpec tap = specOfNode(context, "call.api", nlohmann::json{{"member", "touch.tap"}});
-    REQUIRE(tap.inputs.size() == 3);
-    CHECK(tap.inputs[0].type == "point");
-    CHECK(tap.inputs[1].type == "float");
-    CHECK(tap.inputs[1].optional);
-    CHECK(tap.inputs[2].type == "duration");
+    REQUIRE(tap.inputs.size() == 4);
+    CHECK(tap.inputs[0].exec);
+    CHECK(tap.inputs[1].type == "point");
+    CHECK(tap.inputs[2].type == "float");
     CHECK(tap.inputs[2].optional);
-    CHECK(tap.inputs[2].editor == "duration");
+    CHECK(tap.inputs[3].type == "duration");
+    CHECK(tap.inputs[3].optional);
+    CHECK(tap.inputs[3].editor == "duration");
     CHECK(tap.latent);
     CHECK(tap.outputs.size() == 1);
 
     const gs::bp::NodeSpec find = specOfNode(context, "call.api", nlohmann::json{{"member", "vision.find"}});
-    REQUIRE(find.inputs.size() == 2);
-    CHECK(find.inputs[0].type == "image");
-    CHECK(find.inputs[1].type == "object:FindOptions");
-    CHECK(find.inputs[1].optional);
+    REQUIRE(find.inputs.size() == 3);
+    CHECK(find.inputs[0].exec);
+    CHECK(find.inputs[1].type == "image");
+    CHECK(find.inputs[2].type == "object:FindOptions");
+    CHECK(find.inputs[2].optional);
     REQUIRE(find.outputs.size() == 2);
     CHECK(find.outputs[1].id == "result");
     CHECK(find.outputs[1].type == "point");
     CHECK(find.title != "vision.find");
 
-    const gs::bp::NodeSpec swipe =
+    const gs::bp::NodeSpec swipe = specOfNode(context, "call.api", nlohmann::json{{"member", "touch.swipe"}});
+    CHECK(joinIds(swipe.inputs) == "exec,fromX,fromY,toX,toY,durationMs");
+    CHECK(swipe.inputs[1].type == "point");
+    CHECK(swipe.inputs[3].type == "float");
+    CHECK(swipe.inputs[4].optional);
+    CHECK(swipe.inputs[5].type == "duration");
+
+    const gs::bp::NodeSpec numbers =
         specOfNode(context, "call.api", nlohmann::json{{"member", "touch.swipe"}, {"overload", 0}});
-    CHECK(joinIds(swipe.inputs) == "fromX,fromY,toX,toY,durationMs");
-    CHECK(swipe.inputs[0].type == "point");
-    CHECK(swipe.inputs[2].type == "float");
-    CHECK(swipe.inputs[3].optional);
-    CHECK(swipe.inputs[4].type == "duration");
+    CHECK(joinIds(numbers.inputs) == "exec,fromX,fromY,toX,toY,durationMs");
+    CHECK(numbers.inputs[1].type == "float");
+    CHECK_FALSE(numbers.inputs[4].optional);
+    CHECK(numbers.inputs[5].optional);
+
+    const gs::bp::NodeSpec points =
+        specOfNode(context, "call.api", nlohmann::json{{"member", "touch.swipe"}, {"overload", 1}});
+    CHECK(joinIds(points.inputs) == "exec,from,to,durationMs");
+    CHECK(points.inputs[1].type == "point");
+    CHECK(points.inputs[2].type == "point");
 
     const gs::bp::NodeSpec capture = specOfNode(context, "call.api", nlohmann::json{{"member", "vision.capture"}});
     REQUIRE(capture.outputs.size() == 5);
@@ -232,7 +246,7 @@ TEST_CASE("R10: the pins of API members carry the types and the defaults of the 
     const gs::bp::NodeSpec sleep = specOfNode(context, "call.api", nlohmann::json{{"member", "sleep"}});
     CHECK(sleep.title != "sleep");
     CHECK(sleep.latent);
-    CHECK(sleep.inputs[0].type == "duration");
+    CHECK(sleep.inputs[1].type == "duration");
 
     const gs::bp::NodeSpec missing = specOfNode(context, "call.api", nlohmann::json{{"member", "touch.nothing"}});
     CHECK_FALSE(missing.problem.empty());
@@ -453,7 +467,7 @@ TEST_CASE("R10: the catalog lists what fits the pin that is dragged")
     const std::vector<gs::bp::CatalogEntry> whole = gs::bp::catalog(asset, *graph, context, "", "", "");
     CHECK(hasEntry(whole, "call.control:holdF:press"));
     CHECK(hasEntry(whole, "event.control:holdF:onPress"));
-    CHECK_FALSE(hasEntry(whole, "call.control:holdF:trigger"));
+    CHECK(hasEntry(whole, "call.control:holdF:trigger"));
     CHECK_FALSE(hasEntry(whole, "call.control:holdF:hold"));
     CHECK_FALSE(hasEntry(whole, "call.control:holdF:child"));
     CHECK_FALSE(hasEntry(whole, "call.control:holdF:setup"));
@@ -465,7 +479,7 @@ TEST_CASE("R10: the catalog lists what fits the pin that is dragged")
     CHECK(hasEntry(whole, "call.event:n2"));
     CHECK(hasEntry(whole, "dispatcher.call:d1"));
     CHECK(hasEntry(whole, "call.library:library.ts:burst"));
-    CHECK(hasEntry(whole, "call.blueprint:library.gsbp:reload"));
+    CHECK(hasEntry(whole, "call.library:library.gsbp:reload"));
 
     const std::vector<gs::bp::CatalogEntry> search = gs::bp::catalog(asset, *graph, context, "", "", "delay");
     CHECK(hasEntry(search, "flow.delay"));

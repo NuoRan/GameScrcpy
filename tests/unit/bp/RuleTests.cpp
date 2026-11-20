@@ -623,7 +623,7 @@ TEST_CASE("R10: diagnostics keep graph and node order")
     addNode(first, apiNode("n1", "ui.toast"));
     addNode(first, node("n2", "zeta.nope"));
     Json second = graph("g2");
-    addNode(second, node("n1", "event.load"));
+    addNode(second, node("n3", "event.load"));
     const std::vector<gs::bp::Diagnostic> list = diagnose(document({first, second}));
     REQUIRE(list.size() >= std::size_t{4});
     CHECK(list[0].graph == "g1");

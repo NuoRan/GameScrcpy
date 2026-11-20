@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 
+#include "gs/bp/Api.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Rules.h"
 #include "gs/bp/Types.h"
@@ -1002,11 +1003,11 @@ Ordered Blueprint::sidebar(std::string_view page) const
                     if (title.empty()) {
                         title = member->name;
                     }
-                    const std::string badge = knownLabel(context, "members:" + kind);
+                    const std::string memberBadge = knownLabel(context, "members:" + kind);
                     Ordered each{{"key", member->name},
                                  {"title", title},
                                  {"kind", kind},
-                                 {"badge", badge.empty() ? kind : badge},
+                                 {"badge", memberBadge.empty() ? kind : memberBadge},
                                  {"place", ""},
                                  {"placeSet", ""}};
                     if (kind == "event") {
@@ -1211,4 +1212,6 @@ Ordered Blueprint::find(std::string_view query) const
         }
     }
     return list;
+}
+
 }

@@ -5,6 +5,7 @@
 #include "gs/bp/Nodes.h"
 
 #include <gs/input/InputSource.h>
+#include <gs/input/KeyHints.h>
 #include <gs/input/Profile.h>
 #include <gs/tsstrip/Strip.h>
 #include <gs/tsstrip/Tokens.h>
@@ -77,7 +78,8 @@ std::string keyText(const input::Chord& chord)
     if ((chord.modifiers & input::modifier::kAlt) != 0) {
         text += "Alt+";
     }
-    std::string_view name = input::sourceName(chord.source);
+    const std::string full = input::sourceName(chord.source);
+    std::string_view name = full;
     constexpr std::string_view kMouse = "Mouse.";
     constexpr std::string_view kGamepad = "Gamepad.";
     if (name.starts_with(kMouse)) {
@@ -380,21 +382,22 @@ void readProfile(Context& context, const std::filesystem::path& folder)
     if (!loaded.ok()) {
         return;
     }
-    for (const input::Control& control : loaded.profile.controls) {
+    std::vector<std::string> keys(loaded.profile.controls.size());
+    for (const input::KeyHint& hint :
+         input::keyHints(loaded.profile, input::ScreenGeometry{.width = 1.0, .height = 1.0}, std::nullopt)) {
+        if (hint.control < keys.size() && keys[hint.control].empty() && !hint.keys.empty()) {
+            keys[hint.control] = keyText(hint.keys.front().input);
+        }
+    }
+    for (std::size_t at = 0; at < loaded.profile.controls.size(); ++at) {
+        const input::Control& control = loaded.profile.controls[at];
         const std::size_t index = control.kind.index();
         std::string type = index < input::kControlTypeNames.size() ? std::string(input::kControlTypeNames[index])
                                                                    : std::string();
         if (!type.empty()) {
             type[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(type[0])));
         }
-        std::string key;
-        for (const input::NamedBinding& binding : input::componentKeys(control)) {
-            if (binding.binding && binding.binding->input) {
-                key = keyText(*binding.binding->input);
-                break;
-            }
-        }
-        context.controls.push_back({.id = control.id, .name = control.name, .type = type, .key = key});
+        context.controls.push_back({.id = control.id, .name = control.name, .type = type, .key = keys[at]});
     }
     for (const input::Variable& variable : loaded.profile.vars) {
         const char* kind = std::holds_alternative<bool>(variable.initial)     ? "toggle"

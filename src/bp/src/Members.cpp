@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 
+#include "gs/bp/Api.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
 
@@ -314,11 +315,11 @@ std::string variableRef(const nlohmann::json& data)
 std::string overloadText(const nlohmann::json& data)
 {
     if (!data.is_object()) {
-        return "0";
+        return {};
     }
     const auto found = data.find("overload");
     if (found == data.end()) {
-        return "0";
+        return {};
     }
     if (found->is_number_integer()) {
         return std::to_string(found->get<long long>());
@@ -329,7 +330,7 @@ std::string overloadText(const nlohmann::json& data)
     if (found->is_string()) {
         return found->get<std::string>();
     }
-    return "0";
+    return {};
 }
 
 const ApiMember* apiMemberOf(const Context& context, std::string_view path)
@@ -371,7 +372,7 @@ Json eventChoicesOf(const Context& context, const ControlInfo* control, const st
 Json paramListField(std::string name, std::string label, const nlohmann::json& params, const Asset& asset,
                     const Context& context)
 {
-    Json value = params.is_array() ? params : Json::array();
+    Json value = params.is_array() ? Json(params) : Json::array();
     Json made = field(std::move(name), std::move(label), "list", value);
     for (const nlohmann::json& entry : value) {
         const std::string paramName = textMember(entry, "name");
@@ -616,16 +617,19 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         if (member != nullptr && member->overloads.size() > 1) {
             named.insert("overload");
             Json overload = field("overload", say(context, "detail:overload"), "choice", overloadText(node.data));
-            for (std::size_t index = 0; index < member->overloads.size(); ++index) {
+            const auto formText = [&context](const std::vector<TypeParam>& params) {
                 std::string text;
-                for (const TypeParam& param : member->overloads[index]) {
+                for (const TypeParam& param : params) {
                     if (!text.empty()) {
                         text += ", ";
                     }
                     text += param.name + ": " + typeText(param.type);
                 }
-                overload["choices"].push_back(
-                    choiceOf(std::to_string(index), text.empty() ? say(context, "detail:noArguments") : text));
+                return text.empty() ? say(context, "detail:noArguments") : text;
+            };
+            overload["choices"].push_back(choiceOf("", formText(member->params)));
+            for (std::size_t index = 0; index < member->overloads.size(); ++index) {
+                overload["choices"].push_back(choiceOf(std::to_string(index), formText(member->overloads[index])));
             }
             fields.push_back(std::move(overload));
         }
@@ -1474,6 +1478,12 @@ FieldResult editDataField(Asset& asset, Graph& graph, std::string_view nodeId, c
         return failed(say(context, "reason:readOnly"));
     }
     if (type == "call.api" && name == "overload") {
+        if (value.is_null() || (value.is_string() && value.get<std::string>().empty())) {
+            if (node->data.is_object()) {
+                node->data.erase("overload");
+            }
+            return handled();
+        }
         int index = -1;
         if (value.is_number()) {
             index = static_cast<int>(value.get<double>());
@@ -1574,6 +1584,12 @@ Json Blueprint::details(std::string_view page, std::string_view key) const
         return graphNameDetails(*graph, context);
     }
     return emptyDetails();
+}
+
+namespace {
+
+bool graphNameUsed(const Asset& asset, std::string_view name, std::string_view exceptGraph);
+
 }
 
 Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::string_view name,

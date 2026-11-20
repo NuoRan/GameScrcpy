@@ -970,7 +970,10 @@ void checkWires(const Asset& asset, const Graph& graph, const Facts& facts, cons
 void checkGraph(const Asset& asset, const Graph& graph, const Context& context, const Say& say,
                 std::set<std::string, std::less<>>& moduleNames, std::vector<Diagnostic>& out)
 {
-    const Facts facts = gather(asset, graph, context);
+    Facts facts = gather(asset, graph, context);
+    if (graph.kind != GraphKind::Machine) {
+        computeMaybe(graph, facts);
+    }
     if (graph.kind == GraphKind::Function || graph.kind == GraphKind::State) {
         const std::string_view entryType = graph.kind == GraphKind::Function ? "function.entry" : "state.entry";
         std::size_t count = 0;

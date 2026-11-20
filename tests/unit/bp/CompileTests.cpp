@@ -121,7 +121,7 @@ TEST_CASE("R10: one blueprint always compiles to the same text, with the module'
 {
     const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph("g1", logNodes(), logWires())}));
     const gs::bp::CompileResult first = compileOf(file);
-    INFO(first.diagnostics.empty() ? std::string() : first.diagnostics.front().text);
+    INFO((first.diagnostics.empty() ? std::string() : first.diagnostics.front().text));
     REQUIRE(first.ok);
     const gs::bp::CompileResult second = compileOf(file);
     CHECK(first.javascript == second.javascript);
@@ -164,7 +164,7 @@ TEST_CASE("R10: declarations list the public functions, events and dispatchers")
     function["wires"] = nlohmann::json::array({wire("n1", "then", "n2", "exec")});
     const nlohmann::json file = fileOf(nlohmann::json::array({function}));
     const gs::bp::CompileResult result = compileOf(file);
-    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.declarations.find("export declare function 连招(次数: number): { 放完了: boolean };")
           != std::string::npos);
@@ -198,7 +198,7 @@ TEST_CASE("R10: a function without a latent node is not async and one with it is
     waiting["wires"] = nlohmann::json::array({wire("n3", "then", "n4", "exec"), wire("n4", "then", "n5", "exec")});
     const gs::bp::CompileResult result =
         compileOf(fileOf(nlohmann::json::array({plain, waiting})));
-    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("function __bpFf1(__f) {") != std::string::npos);
     CHECK(result.javascript.find("async function __bpFf2(__f) {") != std::string::npos);
@@ -225,7 +225,7 @@ TEST_CASE("R10: sequence, parallel, race and loops use the runtime helpers")
                                                  wire("n7", "body", "n8", "exec")});
     const gs::bp::CompileResult result =
         compileOf(fileOf(nlohmann::json::array({eventGraph("g1", nodes, wires)})));
-    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("await __bp.sequence(__r, [") != std::string::npos);
     CHECK(result.javascript.find("await __bp.parallel(__r, [") != std::string::npos);
@@ -240,7 +240,7 @@ TEST_CASE("R10: the debug variant starts with __gsFor and probes node ids")
     const gs::bp::CompileResult result =
         gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(),
                         gs::bp::CompileOptions{.module = "logic.gsbp", .debug = true});
-    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("const __gs = __gsFor(\"logic.gsbp\");") != std::string::npos);
     CHECK(result.javascript.find("__gs.enter(\"g1\")") != std::string::npos);
@@ -253,7 +253,7 @@ TEST_CASE("R10: in the debug variant an input from a node that has not run is pr
     nlohmann::json variables = nlohmann::json::array(
         {{{"id", "v1"}, {"name", "count"}, {"type", "int"}, {"default", 1}}});
     nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
-        nlohmann::json::array({node("n1", "event.load"),
+        "g1", nlohmann::json::array({node("n1", "event.load"),
                                node("n2", "var.set", {{"variable", "v1"}}, {{"value", 5}}),
                                node("n3", "call.api", {{"member", "ui.toast"}})}),
         nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n3", "exec"),
@@ -261,7 +261,7 @@ TEST_CASE("R10: in the debug variant an input from a node that has not run is pr
     const gs::bp::CompileResult result =
         gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(),
                         gs::bp::CompileOptions{.module = "logic.gsbp", .debug = true});
-    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("__gs.probe(\"n3\", { \"message\": __bp.raw(__f, \"n2\", \"result\"), })")
           != std::string::npos);
@@ -286,13 +286,13 @@ TEST_CASE("R10: a component compiles to a class with props, setup and overrides"
     file["component"] = {{"name", "按住切换"}, {"description", ""}, {"icon", "hold"}, {"category", ""},
                          {"base", "builtin:Hold"}};
     const gs::bp::CompileResult result = compileOf(file, "component.gsbp");
-    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("export default class ") != std::string::npos);
     CHECK(result.javascript.find("extends globalThis.Hold {") != std::string::npos);
     CHECK(result.javascript.find("static props = {") != std::string::npos);
     CHECK(result.javascript.find("开镜中: { kind: \"toggle\", value: false, label: \"开镜中\" },") != std::string::npos);
-    CHECK(result.javascript.find("__bpv1 = this.props[\"开镜中\"];") != std::string::npos);
+    CHECK(result.javascript.find("__bpvv1 = this.props[\"开镜中\"];") != std::string::npos);
     CHECK(result.javascript.find("setup() {") != std::string::npos);
     CHECK(result.javascript.find("onPress(__first, __options) {") != std::string::npos);
     CHECK(result.javascript.find("return super.onPress(__first, __options);") != std::string::npos);
@@ -306,7 +306,7 @@ TEST_CASE("R10: a task compiles to a Task subclass whose run starts the task eve
         fileOf(nlohmann::json::array({eventGraph("g1", nodes, nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}),
                 "task"),
         "task.gsbp");
-    INFO(result.diagnostics.empty() ? std::string() : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("export default class __bpTask extends globalThis.Task {") != std::string::npos);
     CHECK(result.javascript.find("async run(__ctx) {") != std::string::npos);

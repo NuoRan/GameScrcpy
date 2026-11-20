@@ -1316,6 +1316,8 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
     if (type.starts_with("event.") || type == "default.action") {
         emitEventPayload(b, graph, node);
         emitNext(b, graph, node, "then");
+    } else if (type == "function.entry" || type == "state.entry") {
+        emitNext(b, graph, node, "then");
     } else if (type == "function.return") {
         for (const PinSpec& pin : specOfNode(b, graph, node).inputs) {
             if (pin.exec) {

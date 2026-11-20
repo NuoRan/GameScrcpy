@@ -652,9 +652,17 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
     if (source == nullptr) {
         return refused(context(), "reason:notFound");
     }
-    const std::optional<CatalogEntry> entry = catalogEntry(base, *source, context(), id);
+    std::optional<CatalogEntry> entry = catalogEntry(base, *source, context(), id);
     if (!entry || entry->node.type.empty()) {
         return refused(context(), "reason:noEntry");
+    }
+    if (!fromNode.empty() && entry->pin.empty()) {
+        for (const CatalogEntry& fitting : gs::bp::catalog(base, *source, context(), fromNode, fromPin, {})) {
+            if (fitting.id == entry->id) {
+                entry->pin = fitting.pin;
+                break;
+            }
+        }
     }
     Node node = entry->node;
     if (node.type == "function.entry" || node.type == "state.entry" || node.type == "default.action") {
@@ -1305,6 +1313,7 @@ Outcome Blueprint::promoteToVariable(std::string_view page, std::string_view nod
         get.extra = Json::object();
         accessor = get.id;
         canvas->nodes.push_back(std::move(get));
+        target = findNode(*canvas, node);
         addWire(*canvas, PinRef{.node = accessor, .pin = "value"},
                 PinRef{.node = std::string(node), .pin = std::string(pin)});
         if (target->values.is_object()) {
@@ -1391,6 +1400,7 @@ Outcome Blueprint::collapse(std::string_view page, const std::vector<std::string
     std::vector<Wire> exits;
     std::vector<Wire> dataIn;
     std::vector<Wire> dataOut;
+    std::vector<Wire> internal;
     for (const Wire& wire : source->wires) {
         if (findNode(*source, wire.from.node) == nullptr || findNode(*source, wire.to.node) == nullptr) {
             continue;
@@ -1398,6 +1408,7 @@ Outcome Blueprint::collapse(std::string_view page, const std::vector<std::string
         const bool fromIn = chosen.contains(wire.from.node);
         const bool toIn = chosen.contains(wire.to.node);
         if (fromIn && toIn) {
+            internal.push_back(wire);
             continue;
         }
         if (fromIn) {
@@ -1521,6 +1532,9 @@ Outcome Blueprint::collapse(std::string_view page, const std::vector<std::string
     std::erase_if(canvas->wires, [&chosen](const Wire& wire) {
         return chosen.contains(wire.from.node) || chosen.contains(wire.to.node);
     });
+    for (const Wire& wire : internal) {
+        addWire(*target, wire.from, wire.to);
+    }
     Node entry;
     entry.id = freshId(next, 'n');
     entry.type = "function.entry";

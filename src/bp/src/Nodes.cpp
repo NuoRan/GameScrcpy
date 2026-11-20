@@ -287,7 +287,6 @@ bool identifierStart(char c) noexcept
 
 bool identifierPart(char c) noexcept
 {
-    const auto value = static_cast<unsigned char>(c);
     return identifierStart(c) || (c >= '0' && c <= '9');
 }
 
@@ -707,6 +706,9 @@ void Maker::controlEvent()
     s.apiMember = handler->label;
     s.title = name + " · " + memberTitle(*handler);
     payload(*handler);
+    if (control == nullptr && id != c.ownControl) {
+        s.problem = missingControl(id);
+    }
 }
 
 void Maker::apiEvent()
@@ -1503,15 +1505,17 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
         dataOut("result", pinLabel("pin:value", "Value"), pinTypeOf(a, c, member.type, member.name, nullptr));
         return true;
     }
-    std::size_t overload = 0;
+    const std::vector<TypeParam>* chosen = &member.params;
     if (n.data.is_object()) {
-        const double index = dataNumber(n, "overload", 0);
-        if (index > 0) {
-            overload = static_cast<std::size_t>(index);
+        const auto overload = n.data.find("overload");
+        if (overload != n.data.end() && overload->is_number_integer()) {
+            const auto index = overload->get<long long>();
+            if (index >= 0 && static_cast<std::size_t>(index) < member.overloads.size()) {
+                chosen = &member.overloads[static_cast<std::size_t>(index)];
+            }
         }
     }
-    const std::vector<TypeParam>& params =
-        overload < member.overloads.size() ? member.overloads[overload] : member.params;
+    const std::vector<TypeParam>& params = *chosen;
     s.tone = pure ? Tone::Pure : tone;
     s.icon = groupIcon(member.owner);
     s.pure = pure;
@@ -1569,7 +1573,7 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
     }
     const TypeRef returned = withoutEmpty(awaited(member.returns));
     if (returned != nullptr && !isName(returned, "void") && !isName(member.returns, "Subscription")) {
-        const std::string resultType = pinTypeOf(a, c, member.returns, "", nullptr);
+        const std::string resultType = pinTypeOf(a, c, returned, "", nullptr);
         dataOut("result", pinLabel("pin:result", "Result"), resultType);
         if (resultType.starts_with("object:")) {
             const std::string shape = resultType.substr(std::string("object:").size());
@@ -1767,6 +1771,7 @@ bool Maker::accessors()
         return true;
     }
     s.apiMember = member->label;
+    bool receiver = false;
     if (control) {
         const std::string name = owner != nullptr ? (owner->name.empty() ? owner->id : owner->name) : id;
         s.tone = setting ? Tone::Action : Tone::Pure;
@@ -1777,10 +1782,8 @@ bool Maker::accessors()
         s.tone = setting ? Tone::Action : Tone::Pure;
         s.icon = groupIcon(member->owner);
         s.title = setting ? fill(say("node:set", "Set %1"), memberTitle(*member)) : memberTitle(*member);
-        if (!control && member->property && !member->owner.empty() && c.api != nullptr
-            && c.api->space(member->owner) == nullptr) {
-            dataIn("object", pinLabel("pin:object", "Object"), "object:" + member->owner, false);
-        }
+        receiver = member->property && !member->owner.empty() && c.api != nullptr
+                && c.api->space(member->owner) == nullptr;
     }
     s.pure = !setting;
     if (!member->property) {
@@ -1789,6 +1792,11 @@ bool Maker::accessors()
     const std::string memberType = pinTypeOf(a, c, member->type, member->name, nullptr);
     if (setting) {
         execIn();
+    }
+    if (receiver) {
+        dataIn("object", pinLabel("pin:object", "Object"), "object:" + member->owner, false);
+    }
+    if (setting) {
         dataIn("value", pinLabel("pin:value", "Value"), memberType, false);
         execOut("then", thenLabel());
     } else {

@@ -624,13 +624,14 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
     Builder builder(asset, graph, context);
     builder.build();
     const Node* from = fromNode.empty() ? nullptr : findNode(graph, fromNode);
+    NodeSpec fromSpec;
     const PinSpec* output = nullptr;
     const PinSpec* input = nullptr;
     if (from != nullptr) {
-        const NodeSpec spec = specOf(asset, graph, *from, context);
-        output = outputPin(spec, fromPin);
+        fromSpec = specOf(asset, graph, *from, context);
+        output = outputPin(fromSpec, fromPin);
         if (output == nullptr) {
-            input = inputPin(spec, fromPin);
+            input = inputPin(fromSpec, fromPin);
         }
     }
     const std::string needle = lower(query);

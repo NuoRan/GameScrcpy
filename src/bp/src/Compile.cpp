@@ -733,7 +733,7 @@ void emitSetup(Build& b)
         for (const auto& [graph, node] : ready) {
             put(b, "(");
             ++b.depth;
-            emitHandler(b, *graph, *node, "", ")()"),");
+            emitHandler(b, *graph, *node, "__x", ")(),");
             --b.depth;
         }
         --b.depth;
@@ -963,28 +963,23 @@ CompileResult compile(const Asset& asset, const Context& context, const CompileO
 std::vector<std::string> blueprintModules(const std::filesystem::path& folder)
 {
     std::vector<std::string> modules;
-    std::error_code error;
-    const auto add = [&folder, &modules, &error](std::string_view name) {
-        if (std::filesystem::is_regular_file(folder / detail::pathOf(name), error)) {
-            modules.emplace_back(name);
+    const auto scan = [&folder, &modules](std::string_view subfolder) {
+        std::error_code error;
+        const std::filesystem::path where = subfolder.empty() ? folder : folder / detail::pathOf(subfolder);
+        for (std::filesystem::directory_iterator it(where, error), end; !error && it != end; it.increment(error)) {
+            std::error_code kind;
+            if (!it->is_regular_file(kind)) {
+                continue;
+            }
+            const std::u8string file = it->path().filename().u8string();
+            std::string name(reinterpret_cast<const char*>(file.data()), file.size());
+            if (name.ends_with(".gsbp")) {
+                modules.push_back(subfolder.empty() ? name : std::string(subfolder) + "/" + name);
+            }
         }
     };
-    add("logic.gsbp");
-    add("library.gsbp");
-    add("task.gsbp");
-    add("component.gsbp");
-    for (std::filesystem::directory_iterator it(folder / "controls", error), end; !error && it != end;
-         it.increment(error)) {
-        std::error_code kind;
-        if (!it->is_regular_file(kind)) {
-            continue;
-        }
-        const std::u8string file = it->path().filename().u8string();
-        std::string name(reinterpret_cast<const char*>(file.data()), file.size());
-        if (name.ends_with(".gsbp")) {
-            modules.push_back("controls/" + name);
-        }
-    }
+    scan("");
+    scan("controls");
     std::ranges::sort(modules);
     modules.erase(std::unique(modules.begin(), modules.end()), modules.end());
     return modules;
