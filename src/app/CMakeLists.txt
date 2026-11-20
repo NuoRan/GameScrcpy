@@ -462,6 +462,8 @@ qt_add_qml_module(GameScrcpy
         WindowChrome.h
         WindowFit.cpp
         WindowFit.h
+        WindowShape.cpp
+        WindowShape.h
         WirelessController.cpp
         WirelessController.h
         LanHosts.cpp

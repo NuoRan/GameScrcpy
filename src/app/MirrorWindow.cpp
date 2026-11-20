@@ -7,6 +7,7 @@
 #include "PictureZoom.h"
 #include "ProfileEditor.h"
 #include "ScriptWorkbench.h"
+#include "WindowShape.h"
 
 #include <gs/input/InputSource.h>
 #include <gs/platform/Cursor.h>
@@ -27,6 +28,8 @@
 #include <QVariant>
 #include <QVariantMap>
 
+#include <windows.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -43,6 +46,7 @@ constexpr qreal kOverlayZ = 2;
 constexpr int kPinnedBarHeight = 44;
 constexpr int kMiniLongSide = 360;
 constexpr int kMiniMargin = 16;
+constexpr int kLeastViewSide = 160;
 constexpr qreal kLeastZoom = 0.5;
 constexpr qreal kMostZoom = 2.0;
 constexpr std::chrono::milliseconds kTitleRest{2000};
@@ -51,6 +55,30 @@ constexpr std::chrono::milliseconds kClipCheck{100};
 bool plain(Qt::WindowStates states)
 {
     return !states.testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen);
+}
+
+ShapeEdge edgeOf(WPARAM edge)
+{
+    switch (edge) {
+    case WMSZ_LEFT:
+        return ShapeEdge::Left;
+    case WMSZ_RIGHT:
+        return ShapeEdge::Right;
+    case WMSZ_TOP:
+        return ShapeEdge::Top;
+    case WMSZ_BOTTOM:
+        return ShapeEdge::Bottom;
+    case WMSZ_TOPLEFT:
+        return ShapeEdge::TopLeft;
+    case WMSZ_TOPRIGHT:
+        return ShapeEdge::TopRight;
+    case WMSZ_BOTTOMLEFT:
+        return ShapeEdge::BottomLeft;
+    case WMSZ_BOTTOMRIGHT:
+        return ShapeEdge::BottomRight;
+    default:
+        return ShapeEdge::None;
+    }
 }
 
 }
@@ -128,6 +156,96 @@ bool MirrorWindow::nativeEventFilter(const QByteArray& eventType, void* message,
         break;
     }
     return false;
+}
+
+bool MirrorWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
+{
+    if (eventType == "windows_generic_MSG" && message != nullptr && result != nullptr) {
+        const auto* msg = static_cast<const MSG*>(message);
+        if (msg->message == WM_ENTERSIZEMOVE || msg->message == WM_EXITSIZEMOVE) {
+            m_lastProposal = QRect();
+        } else if (msg->message == WM_SIZING && shapeSizing(message)) {
+            *result = TRUE;
+            return true;
+        }
+    }
+    return QQuickWindow::nativeEvent(eventType, message, result);
+}
+
+bool MirrorWindow::shapeSizing(const void* message)
+{
+    const auto* msg = static_cast<const MSG*>(message);
+    if (!plain(windowStates()) || m_mini || m_logicShown || m_editor != nullptr || !isVisible()) {
+        return false;
+    }
+    const auto hwnd = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(winId()));
+    auto* proposed = reinterpret_cast<RECT*>(msg->lParam);
+    if (hwnd == nullptr || msg->hwnd != hwnd || proposed == nullptr) {
+        return false;
+    }
+    qreal aspect = 0;
+    const QRectF content = m_video->contentRect();
+    if (!content.isEmpty()) {
+        aspect = content.width() / content.height();
+    } else if (const QSize frame = m_video->frameSize(); !frame.isEmpty()) {
+        aspect = static_cast<qreal>(frame.width()) / static_cast<qreal>(frame.height());
+    }
+    if (!(aspect > 0.0)) {
+        return false;
+    }
+    RECT windowRect{};
+    RECT clientRect{};
+    POINT origin{};
+    if (!GetWindowRect(hwnd, &windowRect) || !GetClientRect(hwnd, &clientRect) ||
+        !ClientToScreen(hwnd, &origin)) {
+        return false;
+    }
+    MONITORINFO monitor{};
+    monitor.cbSize = static_cast<DWORD>(sizeof(MONITORINFO));
+    const HMONITOR nearest = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    if (nearest == nullptr || !GetMonitorInfoW(nearest, &monitor)) {
+        return false;
+    }
+    const qreal ratio = devicePixelRatio();
+    const QSize leastClient = minimumSize().expandedTo(QSize(kLeastViewSide, kLeastViewSide));
+    const int frameLeft = static_cast<int>(origin.x - windowRect.left);
+    const int frameTop = static_cast<int>(origin.y - windowRect.top);
+    const int frameRight = static_cast<int>(windowRect.right - (origin.x + clientRect.right));
+    const int frameBottom = static_cast<int>(windowRect.bottom - (origin.y + clientRect.bottom));
+    const QMargins chrome(frameLeft, frameTop + qRound(reservedTop() * ratio),
+                          frameRight + qRound(reservedRight() * ratio),
+                          frameBottom + qRound(reservedBottom() * ratio));
+    const QSize least(std::max(1, qRound((leastClient.width() - reservedRight()) * ratio)),
+                      std::max(1, qRound((leastClient.height() - reservedTop() -
+                                          reservedBottom()) * ratio)));
+    const QRect current(static_cast<int>(windowRect.left), static_cast<int>(windowRect.top),
+                        static_cast<int>(windowRect.right - windowRect.left),
+                        static_cast<int>(windowRect.bottom - windowRect.top));
+    const QRect wanted(static_cast<int>(proposed->left), static_cast<int>(proposed->top),
+                       static_cast<int>(proposed->right - proposed->left),
+                       static_cast<int>(proposed->bottom - proposed->top));
+    const QRect previous = m_lastProposal.isValid() ? m_lastProposal : current;
+    m_lastProposal = wanted;
+    const WindowShape shape{
+        wanted,
+        previous,
+        edgeOf(msg->wParam),
+        aspect,
+        chrome,
+        least,
+        QRect(static_cast<int>(monitor.rcWork.left), static_cast<int>(monitor.rcWork.top),
+              static_cast<int>(monitor.rcWork.right - monitor.rcWork.left),
+              static_cast<int>(monitor.rcWork.bottom - monitor.rcWork.top)),
+    };
+    const QRect shaped = shapedWindowRect(shape);
+    if (shaped == wanted || shaped.isEmpty()) {
+        return false;
+    }
+    proposed->left = shaped.left();
+    proposed->top = shaped.top();
+    proposed->right = shaped.right() + 1;
+    proposed->bottom = shaped.bottom() + 1;
+    return true;
 }
 
 void MirrorWindow::restOnTitle(bool resting)

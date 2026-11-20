@@ -500,6 +500,7 @@ if(GS_BUILD_APP)
             unit/app/VisionEnginesTests.cpp
             unit/app/VisionWorkbenchTests.cpp
             unit/app/WindowFitTests.cpp
+            unit/app/WindowShapeTests.cpp
             unit/app/ExtensionExportTests.cpp
             unit/app/ExtensionSecurityTests.cpp
             unit/app/ExtensionLinksTests.cpp
@@ -775,6 +776,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/VisionWorkbench.h"
             "${PROJECT_SOURCE_DIR}/src/app/WindowFit.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/WindowFit.h"
+            "${PROJECT_SOURCE_DIR}/src/app/WindowShape.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/WindowShape.h"
             "${PROJECT_SOURCE_DIR}/src/app/Converters.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/Converters.h"
             "${PROJECT_SOURCE_DIR}/src/app/WebSocketClient.cpp"

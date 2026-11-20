@@ -156,11 +156,13 @@ private slots:
 
 protected:
     bool event(QEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
     bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result) override;
+    bool shapeSizing(const void* message);
     void restOnTitle(bool resting);
     void titleRested();
     void fitToPicture();
@@ -206,6 +208,7 @@ private:
     QTimer m_clipGuard;
     bool m_restoreMaximized = false;
     QRect m_normalGeometry;
+    QRect m_lastProposal;
     bool m_mini = false;
     Qt::WindowStates m_miniStates;
     QRect m_miniRestore;
