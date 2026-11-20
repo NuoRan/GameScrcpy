@@ -482,6 +482,7 @@ qt_add_qml_module(GameScrcpy
         BlueprintModel.h
         BlueprintApi.cpp
         BlueprintApi.h
+        BlueprintModelDebug.cpp
         AmsiScan.cpp
         AmsiScan.h
         ExtensionContent.h
@@ -578,6 +579,7 @@ target_link_libraries(GameScrcpy PRIVATE
     Qt6::Qml
     Qt6::Quick
     gs::blueprint
+    gs::bp
     ws2_32
 )
 target_compile_definitions(GameScrcpy PRIVATE GS_BUILD_CONFIG="$<CONFIG>")

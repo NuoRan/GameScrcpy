@@ -569,6 +569,7 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.h"
+            "${PROJECT_SOURCE_DIR}/src/app/BlueprintModelDebug.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureCards.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureCards.h"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureFeed.cpp"

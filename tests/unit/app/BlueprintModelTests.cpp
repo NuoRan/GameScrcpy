@@ -7,12 +7,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonParseError>
 #include <QMetaType>
 #include <QObject>
+#include <QSignalBlocker>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QVariant>
 
 #include <doctest/doctest.h>
@@ -34,49 +36,84 @@ class FakeText final : public QObject, public gs::app::BlueprintText
     Q_PROPERTY(QString path READ path CONSTANT FINAL)
     Q_PROPERTY(QString name READ name CONSTANT FINAL)
     Q_PROPERTY(bool readOnly READ readOnly CONSTANT FINAL)
+    Q_PROPERTY(bool recorded READ recorded CONSTANT FINAL)
 
 public:
-    explicit FakeText(QString text, QString path = QStringLiteral("logic.ts"))
+    explicit FakeText(QString text, QString path = QStringLiteral("logic.gsbp"))
         : m_text(std::move(text))
         , m_path(std::move(path))
     {
+        m_editor.setPlainText(m_text);
+        m_editor.setModified(false);
+        connect(&m_editor, &QTextDocument::contentsChanged, this, &FakeText::follow);
     }
 
     [[nodiscard]] QString text() const override { return m_text; }
+
     bool edit(std::span<const TextChange> changes) override
     {
+        QString next = m_text;
         std::vector<TextChange> ordered(changes.begin(), changes.end());
         std::ranges::stable_sort(ordered, {}, &TextChange::start);
         for (auto it = ordered.rbegin(); it != ordered.rend(); ++it) {
-            m_text.replace(it->start, it->end - it->start, it->text);
+            if (it->start < 0 || it->end < it->start || it->end > next.size()) {
+                return false;
+            }
+            next.replace(it->start, it->end - it->start, it->text);
         }
         ++m_edits;
+        m_text = next;
+        {
+            const QSignalBlocker blocker(&m_editor);
+            QTextCursor cursor(&m_editor);
+            cursor.beginEditBlock();
+            cursor.select(QTextCursor::Document);
+            cursor.insertText(next);
+            cursor.endEditBlock();
+        }
         emit textChanged();
         return true;
     }
-    [[nodiscard]] QTextDocument* editor() const override { return nullptr; }
-    void setLayoutDirty(bool dirty) override { m_layoutDirty = dirty; }
-    [[nodiscard]] bool layoutDirty() const noexcept { return m_layoutDirty; }
+
+    [[nodiscard]] QTextDocument* editor() const override { return const_cast<QTextDocument*>(&m_editor); }
     [[nodiscard]] QString path() const { return m_path; }
     [[nodiscard]] QString name() const { return m_path.section(u'/', -1); }
     [[nodiscard]] bool readOnly() const { return false; }
+    [[nodiscard]] bool recorded() const { return false; }
     [[nodiscard]] int edits() const noexcept { return m_edits; }
 
     void type(const QString& text)
     {
         m_text = text;
+        const QSignalBlocker blocker(&m_editor);
+        m_editor.setPlainText(text);
+        m_editor.setModified(false);
         emit textChanged();
     }
+
+    void save() { emit saved(); }
 
 signals:
     void textChanged();
     void saved();
 
 private:
+    void follow()
+    {
+        QString next = m_editor.toRawText();
+        next.replace(QChar(QChar::ParagraphSeparator), QChar(u'\n'));
+        next.replace(QChar(QChar::LineSeparator), QChar(u'\n'));
+        if (next == m_text) {
+            return;
+        }
+        m_text = std::move(next);
+        emit textChanged();
+    }
+
     QString m_text;
     QString m_path;
     int m_edits = 0;
-    bool m_layoutDirty = false;
+    QTextDocument m_editor;
 };
 
 struct Application {
@@ -91,6 +128,80 @@ struct Application {
     std::vector<char*> argv{const_cast<char*>("gs_app_tests"), nullptr};
     std::unique_ptr<QCoreApplication> app;
 };
+
+struct DataFolder {
+    explicit DataFolder(const QString& folder)
+        : previous(qEnvironmentVariable("GS_DATA_DIR"))
+    {
+        qputenv("GS_DATA_DIR", folder.toUtf8());
+    }
+    ~DataFolder()
+    {
+        if (previous.isEmpty()) {
+            qunsetenv("GS_DATA_DIR");
+        } else {
+            qputenv("GS_DATA_DIR", previous);
+        }
+    }
+    DataFolder(const DataFolder&) = delete;
+    DataFolder& operator=(const DataFolder&) = delete;
+
+    QByteArray previous;
+};
+
+const QString kBlueprint = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[{"id":"v1","name":"holding","type":"bool","default":false,"category":"","description":"","keep":false,"editable":false,"public":false}],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":500},"comment":""}],"wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]},{"id":"f1","kind":"function","name":"Combo","public":true,"pure":false,"category":"","description":"","inputs":[],"outputs":[],"locals":[],"nodes":[{"id":"n3","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+QStringList pageKeys(const BlueprintModel& model)
+{
+    QStringList keys;
+    for (const QVariant& value : model.pages()) {
+        keys.push_back(value.toMap().value(QStringLiteral("key")).toString());
+    }
+    return keys;
+}
+
+int nodeCount(const BlueprintModel& model)
+{
+    return static_cast<int>(model.graph().value(QStringLiteral("nodes")).toList().size());
+}
+
+QString pageWith(BlueprintModel& model, int nodes)
+{
+    for (const QString& key : pageKeys(model)) {
+        model.setPage(key);
+        if (nodeCount(model) == nodes) {
+            return key;
+        }
+    }
+    return {};
+}
+
+QVariantMap nodeKeyed(const BlueprintModel& model, const QString& key)
+{
+    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
+        QVariantMap node = value.toMap();
+        if (node.value(QStringLiteral("key")).toString() == key) {
+            return node;
+        }
+    }
+    return {};
+}
+
+QJsonObject parsed(const QString& text)
+{
+    return QJsonDocument::fromJson(text.toUtf8()).object();
+}
+
+bool hasInput(const BlueprintModel& model, const QString& key, const QString& pin)
+{
+    for (const QVariant& value : nodeKeyed(model, key).value(QStringLiteral("inputs")).toList()) {
+        if (value.toMap().value(QStringLiteral("name")).toString() == pin) {
+            return true;
+        }
+    }
+    return false;
+}
 
 class FakeBench final : public QObject
 {
@@ -111,508 +222,198 @@ private:
     QString m_folder;
 };
 
-void writeFile(const QString& path, const QByteArray& contents)
-{
-    QFile file(path);
-    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
-    REQUIRE(file.write(contents) == contents.size());
 }
 
-const QString kSource = QStringLiteral("keys.F.onPress(async () => {\n"
-                                       "  await touch.tap(0.5, 0.5)\n"
-                                       "  await sleep(500)\n"
-                                       "})\n");
-
-QVariantMap nodeTitled(const BlueprintModel& model, const QString& title)
-{
-    for (const QVariant& node : model.graph().value(QStringLiteral("nodes")).toList()) {
-        if (node.toMap().value(QStringLiteral("title")).toString() == title) {
-            return node.toMap();
-        }
-    }
-    return {};
-}
-
-QString keyTitled(const BlueprintModel& model, const QString& title)
-{
-    return nodeTitled(model, title).value(QStringLiteral("key")).toString();
-}
-
-bool is(const QVariantMap& map, const char* field, QMetaType::Type type)
-{
-    const auto found = map.constFind(QString::fromLatin1(field));
-    return found != map.constEnd() && found->typeId() == type;
-}
-
-}
-
-TEST_CASE("BP-APP-001 the model publishes the contract's shapes")
+TEST_CASE("R10 BP-APP-101 a .gsbp document publishes its pages and the graph")
 {
     const Application application;
-    FakeText text(kSource);
+    FakeText text(kBlueprint);
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
     CHECK(model.problem().isEmpty());
-    const QVariantMap graph = model.graph();
-    CHECK(is(graph, "key", QMetaType::QString));
-    CHECK(is(graph, "kind", QMetaType::QString));
-    CHECK(is(graph, "title", QMetaType::QString));
-    CHECK(is(graph, "readOnly", QMetaType::Bool));
-    CHECK(is(graph, "nodes", QMetaType::QVariantList));
-    CHECK(is(graph, "wires", QMetaType::QVariantList));
-    CHECK(is(graph, "comments", QMetaType::QVariantList));
-    CHECK(is(graph, "problem", QMetaType::QString));
-    CHECK(is(graph, "problemLine", QMetaType::Int));
-    const QVariantList nodes = graph.value(QStringLiteral("nodes")).toList();
-    REQUIRE(nodes.size() == 3);
-    for (const QVariant& value : nodes) {
-        const QVariantMap node = value.toMap();
-        for (const char* field : {"key", "kind", "tone", "icon", "title", "badge", "subtitle", "note", "code", "breakpoint",
-                                  "breakpointReason", "problem"}) {
-            CHECK_MESSAGE(is(node, field, QMetaType::QString), field);
-        }
-        for (const char* field : {"x", "y", "activeSince"}) {
-            CHECK_MESSAGE(is(node, field, QMetaType::Double), field);
-        }
-        for (const char* field : {"floating", "start", "active", "visited"}) {
-            CHECK_MESSAGE(is(node, field, QMetaType::Bool), field);
-        }
-        CHECK(is(node, "inputs", QMetaType::QVariantList));
-        CHECK(is(node, "outputs", QMetaType::QVariantList));
-        for (const char* side : {"inputs", "outputs"}) {
-            for (const QVariant& pinValue : node.value(QString::fromLatin1(side)).toList()) {
-                const QVariantMap pin = pinValue.toMap();
-                for (const char* field : {"name", "label", "type", "value", "editor", "preview"}) {
-                    CHECK_MESSAGE(is(pin, field, QMetaType::QString), field);
-                }
-                CHECK(is(pin, "connected", QMetaType::Bool));
-                CHECK(is(pin, "optional", QMetaType::Bool));
-                CHECK(is(pin, "choices", QMetaType::QVariantList));
-                CHECK(pin.contains(QStringLiteral("raw")));
-            }
-        }
-    }
-    const QVariantList wires = graph.value(QStringLiteral("wires")).toList();
-    REQUIRE(wires.size() == 2);
-    for (const QVariant& value : wires) {
-        const QVariantMap wire = value.toMap();
-        for (const char* field : {"key", "from", "fromPin", "to", "toPin", "type", "label"}) {
-            CHECK_MESSAGE(is(wire, field, QMetaType::QString), field);
-        }
-        CHECK(is(wire, "active", QMetaType::Bool));
-        CHECK(is(wire, "dashed", QMetaType::Bool));
-    }
-    CHECK(nodeTitled(model, QStringLiteral("Key F")).value(QStringLiteral("badge")).toString() == "Pressed");
-    const QVariantMap tap = nodeTitled(model, QStringLiteral("Tap Screen"));
-    REQUIRE_FALSE(tap.isEmpty());
-    const QVariantMap point = tap.value(QStringLiteral("inputs")).toList().at(1).toMap();
-    CHECK(point.value(QStringLiteral("type")).toString() == "point");
-    CHECK(point.value(QStringLiteral("value")).toString() == "50%, 50%");
-    CHECK(point.value(QStringLiteral("raw")).toMap().value(QStringLiteral("x")).toDouble() == doctest::Approx(0.5));
-    CHECK(model.pages().size() == 1);
-    CHECK(model.pages().front().toMap().value(QStringLiteral("title")).toString() == "Main");
-    CHECK(model.crumbs().size() == 1);
+    CHECK(model.problemLine() == 0);
+    CHECK(model.compileState() == QStringLiteral("ok"));
+    CHECK(model.errorCount() == 0);
+    CHECK(model.results().isEmpty());
+    const QStringList keys = pageKeys(model);
+    REQUIRE(keys.size() == 2);
+    CHECK_FALSE(model.page().isEmpty());
+
+    const QString eventPage = pageWith(model, 2);
+    CHECK_FALSE(eventPage.isEmpty());
+    CHECK(nodeCount(model) == 2);
+    const QString functionPage = pageWith(model, 1);
+    CHECK_FALSE(functionPage.isEmpty());
+    CHECK(eventPage != functionPage);
+    CHECK(model.page() == functionPage);
+    CHECK_FALSE(model.crumbs().isEmpty());
+    model.setPage(eventPage);
+    CHECK(nodeKeyed(model, QStringLiteral("n2")).value(QStringLiteral("key")).toString() == QStringLiteral("n2"));
+    CHECK(hasInput(model, QStringLiteral("n2"), QStringLiteral("duration")));
+    CHECK_FALSE(model.check(QStringLiteral("n1"), QStringLiteral("then"), QStringLiteral("n2"),
+                            QStringLiteral("duration")).isEmpty());
     CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(1.0));
+
+    const QJsonDocument graph = QJsonDocument::fromJson(model.graphText().toUtf8());
+    CHECK(graph.object() == QJsonDocument::fromVariant(model.graph()).object());
+    CHECK_FALSE(model.sidebarText().isEmpty());
 }
 
-TEST_CASE("BP-APP-002 every edit is one undo step, text and layout interleaved")
+TEST_CASE("R10 BP-APP-102 one edit writes the whole file once and undo restores it")
 {
     const Application application;
-    FakeText text(kSource);
+    FakeText text(kBlueprint);
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
     CHECK_FALSE(model.canUndo());
-    const QString wait = keyTitled(model, QStringLiteral("Delay"));
-    REQUIRE_FALSE(wait.isEmpty());
-    CHECK(model.setValue(wait, QStringLiteral("ms"), 800).isEmpty());
-    CHECK(text.edits() == 1);
-    CHECK(text.text().contains(QStringLiteral("sleep(800)")));
-    CHECK(model.canUndo());
-    const QString tap = keyTitled(model, QStringLiteral("Tap Screen"));
-    const double before = nodeTitled(model, QStringLiteral("Tap Screen")).value(QStringLiteral("x")).toDouble();
-    CHECK(model.move({tap}, 100, 20).isEmpty());
-    CHECK(model.layoutDirty());
-    CHECK(text.layoutDirty());
-    CHECK(nodeTitled(model, QStringLiteral("Tap Screen")).value(QStringLiteral("x")).toDouble()
-          == doctest::Approx(before + 100));
-    CHECK(text.edits() == 1);
-    CHECK(model.setValue(keyTitled(model, QStringLiteral("Delay")), QStringLiteral("ms"), 900).isEmpty());
-    CHECK(text.text().contains(QStringLiteral("sleep(900)")));
 
+    CHECK(model.setValue(QStringLiteral("n2"), QStringLiteral("duration"), 800).isEmpty());
+    CHECK(text.edits() == 1);
+    CHECK(text.text() != kBlueprint);
+    CHECK(text.text().endsWith(u'\n'));
+    const QJsonArray nodes = parsed(text.text()).value(QStringLiteral("graphs")).toArray().at(0).toObject()
+                                 .value(QStringLiteral("nodes")).toArray();
+    REQUIRE(nodes.size() == 2);
+    CHECK(nodes.at(1).toObject().value(QStringLiteral("values")).toObject()
+              .value(QStringLiteral("duration")).toInt() == 800);
+
+    CHECK(model.canUndo());
     CHECK(model.undo());
-    CHECK(text.text().contains(QStringLiteral("sleep(800)")));
-    CHECK(nodeTitled(model, QStringLiteral("Tap Screen")).value(QStringLiteral("x")).toDouble()
-          == doctest::Approx(before + 100));
-    CHECK(model.undo());
-    CHECK(text.text().contains(QStringLiteral("sleep(800)")));
-    CHECK(nodeTitled(model, QStringLiteral("Tap Screen")).value(QStringLiteral("x")).toDouble() == doctest::Approx(before));
-    CHECK(model.undo());
-    CHECK(text.text() == kSource);
+    QCoreApplication::processEvents();
+    CHECK(text.text() == kBlueprint);
     CHECK_FALSE(model.canUndo());
     CHECK(model.canRedo());
-    CHECK_FALSE(model.layoutDirty());
-    CHECK_FALSE(text.layoutDirty());
+    CHECK(model.graph().value(QStringLiteral("readOnly")).toBool() == false);
 
     CHECK(model.redo());
-    CHECK(text.text().contains(QStringLiteral("sleep(800)")));
-    CHECK_FALSE(model.layoutDirty());
-    CHECK(model.redo());
-    CHECK(nodeTitled(model, QStringLiteral("Tap Screen")).value(QStringLiteral("x")).toDouble()
-          == doctest::Approx(before + 100));
-    CHECK(model.layoutDirty());
-    CHECK(model.redo());
-    CHECK(text.text().contains(QStringLiteral("sleep(900)")));
-    CHECK_FALSE(model.canRedo());
-
-    text.type(kSource);
     QCoreApplication::processEvents();
-    CHECK(nodeTitled(model, QStringLiteral("Delay")).value(QStringLiteral("inputs")).toList().at(1).toMap().value(
-              QStringLiteral("raw"))
-          == 500);
+    CHECK(text.text().contains(QStringLiteral("\"duration\": 800")));
+    CHECK(hasInput(model, QStringLiteral("n2"), QStringLiteral("duration")));
 }
 
-TEST_CASE("BP-APP-003 details of an event node and probe positions")
+TEST_CASE("R10 BP-APP-103 a change made outside the model is read again")
 {
     const Application application;
-    FakeText text(kSource);
+    FakeText text(kBlueprint);
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    const QString event = keyTitled(model, QStringLiteral("Key F"));
-    model.setSelection({event});
-    const QVariantMap details = model.details();
-    CHECK(details.value(QStringLiteral("title")).toString() == "Key event");
-    QStringList fields;
-    for (const QVariant& group : details.value(QStringLiteral("groups")).toList()) {
-        for (const QVariant& field : group.toMap().value(QStringLiteral("fields")).toList()) {
-            fields.push_back(field.toMap().value(QStringLiteral("name")).toString());
-        }
-    }
-    CHECK(fields.contains(QStringLiteral("key")));
-    CHECK(fields.contains(QStringLiteral("when")));
-    CHECK(fields.contains(QStringLiteral("note")));
-    CHECK(model.editDetail(QStringLiteral("key"), QStringLiteral("G")).isEmpty());
-    CHECK(text.text().startsWith(QStringLiteral("keys.G.onPress(")));
+    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+    REQUIRE(nodeCount(model) == 2);
 
-    const QString tap = keyTitled(model, QStringLiteral("Tap Screen"));
-    CHECK(model.nodeAt(QStringLiteral("2:3")) == tap);
-    std::vector<std::pair<QString, QString>> pulses;
-    QObject::connect(&model, &BlueprintModel::pulse,
-                     [&pulses](const QString& node, const QString& wire) { pulses.emplace_back(node, wire); });
-    model.setDebugging(true);
-    model.hit(QStringLiteral("2:3"));
-    model.hit(QStringLiteral("3:3"));
-    REQUIRE(pulses.size() == 2);
-    CHECK(pulses.at(0).first == tap);
-    CHECK(pulses.at(1).first == keyTitled(model, QStringLiteral("Delay")));
-    CHECK_FALSE(pulses.at(1).second.isEmpty());
-    CHECK(model.reached().size() == 2);
-}
-
-TEST_CASE("BP-APP-004 the machine feed marks the active state, the visited one and the transition")
-{
-    const Application application;
-    FakeText text(QStringLiteral("await machine({\n  async a(to) {\n    return to.b(\"go\")\n  },\n  async b(to) {\n  },\n})\n"));
-    BlueprintModel model;
-    model.setDocument(&text);
-    REQUIRE(model.ready());
-    model.setPage(QStringLiteral("machine:1:7"));
-    REQUIRE(model.page() == QStringLiteral("machine:1:7"));
-    CHECK(model.graph().value(QStringLiteral("kind")).toString() == "machine");
-    model.setDebugging(true);
-    model.machineState(QStringLiteral("1:7"), QStringLiteral("a"), QString(), 1000);
-    model.machineState(QStringLiteral("1:7"), QStringLiteral("b"), QStringLiteral("go"), 2000);
-    const QVariantMap a = nodeTitled(model, QStringLiteral("a"));
-    const QVariantMap b = nodeTitled(model, QStringLiteral("b"));
-    CHECK(b.value(QStringLiteral("active")).toBool());
-    CHECK(b.value(QStringLiteral("activeSince")).toDouble() == doctest::Approx(2000));
-    CHECK_FALSE(a.value(QStringLiteral("active")).toBool());
-    CHECK(a.value(QStringLiteral("visited")).toBool());
-    const QVariantList wires = model.graph().value(QStringLiteral("wires")).toList();
-    REQUIRE(wires.size() == 1);
-    CHECK(wires.front().toMap().value(QStringLiteral("active")).toBool());
-    CHECK(wires.front().toMap().value(QStringLiteral("label")).toString() == "go");
-    model.setSelection({a.value(QStringLiteral("key")).toString()});
-    bool logged = false;
-    for (const QVariant& group : model.details().value(QStringLiteral("groups")).toList()) {
-        for (const QVariant& field : group.toMap().value(QStringLiteral("fields")).toList()) {
-            if (field.toMap().value(QStringLiteral("name")).toString() == "log") {
-                logged = field.toMap().value(QStringLiteral("entries")).toList().size() == 1;
-            }
-        }
-    }
-    CHECK(logged);
-    const QVariantMap instrumented = model.instrument(text.text());
-    CHECK(instrumented.value(QStringLiteral("problems")).toStringList().isEmpty());
-    CHECK(instrumented.value(QStringLiteral("javascript")).toString().contains(QStringLiteral("__gs.enter(\"2:10\")")));
-
-    model.machineState(QStringLiteral("7"), QStringLiteral("a"), QStringLiteral("again"), 3000);
-    CHECK(nodeTitled(model, QStringLiteral("a")).value(QStringLiteral("active")).toBool());
-    model.machineState(QStringLiteral("7"), QString(), QString(), 4000);
-    CHECK_FALSE(nodeTitled(model, QStringLiteral("a")).value(QStringLiteral("active")).toBool());
-    CHECK_FALSE(nodeTitled(model, QStringLiteral("b")).value(QStringLiteral("active")).toBool());
-    const std::optional<std::string> run = gs::app::instrumentModule({}, "logic.ts", text.text().toStdString());
-    REQUIRE(run.has_value());
-    CHECK(run->starts_with("const __gs=__gsFor(\"logic.ts\");"));
-}
-
-TEST_CASE("BP-APP-004 states played back from a recording have no running clock and log the time in the recording")
-{
-    const Application application;
-    FakeText text(QStringLiteral("await machine({\n  async a(to) {\n    return to.b(\"go\")\n  },\n  async b(to) {\n  },\n})\n"));
-    BlueprintModel model;
-    model.setDocument(&text);
-    REQUIRE(model.ready());
-    model.setPage(QStringLiteral("machine:1:7"));
-    model.machineState(QStringLiteral("7"), QStringLiteral("a"), QString(), 0, 0);
-    model.machineState(QStringLiteral("7"), QStringLiteral("b"), QStringLiteral("go"), 0, 1500);
-    const QVariantMap b = nodeTitled(model, QStringLiteral("b"));
-    CHECK(b.value(QStringLiteral("active")).toBool());
-    CHECK(b.value(QStringLiteral("activeSince")).toDouble() == doctest::Approx(0));
-    CHECK(nodeTitled(model, QStringLiteral("a")).value(QStringLiteral("visited")).toBool());
-    model.setSelection({nodeTitled(model, QStringLiteral("a")).value(QStringLiteral("key")).toString()});
-    QVariantList entries;
-    for (const QVariant& group : model.details().value(QStringLiteral("groups")).toList()) {
-        for (const QVariant& field : group.toMap().value(QStringLiteral("fields")).toList()) {
-            if (field.toMap().value(QStringLiteral("name")).toString() == "log") {
-                entries = field.toMap().value(QStringLiteral("entries")).toList();
-            }
-        }
-    }
-    REQUIRE(entries.size() == 1);
-    CHECK(entries.front().toMap().value(QStringLiteral("time")).toString() == QStringLiteral("00:01.5"));
-    CHECK(entries.front().toMap().value(QStringLiteral("text")).toString() == QStringLiteral("go → b"));
-
-    model.resetMachines();
-    CHECK_FALSE(nodeTitled(model, QStringLiteral("b")).value(QStringLiteral("active")).toBool());
-    CHECK_FALSE(nodeTitled(model, QStringLiteral("a")).value(QStringLiteral("visited")).toBool());
-}
-
-TEST_CASE("ADR-0091 00:5x a component's own file opens as its page, and the blueprint reopens on its last view")
-{
-    const Application application;
-    QTemporaryDir folder;
-    REQUIRE(folder.isValid());
-    const QByteArray profile = QByteArray(R"json({"format":"gamescrcpy.profile","version":3,"controls":[
-        {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"Space"}},
-        {"id":"jump","type":"tap","inputs":{"press":"Mouse.Right"}},
-        {"id":"spare","type":"tap"}]})json");
-    writeFile(QDir(folder.path()).filePath(QStringLiteral("profile.json")), profile);
-    const QString logic = QStringLiteral("controls.fire.onPress(async () => {\n"
-                                         "  await touch.tap(0.5, 0.5)\n"
-                                         "})\n"
-                                         "keys.F.onPress(() => {})\n");
-    writeFile(QDir(folder.path()).filePath(QStringLiteral("logic.ts")), logic.toUtf8());
-    const QString own = QStringLiteral("controls.fire.onRelease(() => {})\n");
-    REQUIRE(QDir(folder.path()).mkpath(QStringLiteral("controls")));
-    writeFile(QDir(folder.path()).filePath(QStringLiteral("controls/fire.ts")), own.toUtf8());
-    const auto hasNode = [](const BlueprintModel& model, const QString& prefix) {
-        for (const QVariant& node : model.graph().value(QStringLiteral("nodes")).toList()) {
-            if (node.toMap().value(QStringLiteral("key")).toString().startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    FakeBench bench(folder.path());
-    FakeText main(logic);
-    BlueprintModel model;
-    model.setBench(&bench);
-    model.setDocument(&main);
-    REQUIRE(model.ready());
-    CHECK(model.pages().size() == 1);
-    CHECK(hasNode(model, QStringLiteral("e:controls.fire.onPress")));
-
-    FakeText file(own, QStringLiteral("controls/fire.ts"));
-    model.setDocument(&file);
-    REQUIRE(model.ready());
-    const QVariantList pages = model.pages();
-    REQUIRE(pages.size() == 1);
-    CHECK(pages.front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Fire · Space"));
-    CHECK(model.graph().value(QStringLiteral("title")).toString() == QStringLiteral("Fire · Space"));
-    CHECK(hasNode(model, QStringLiteral("e:controls.fire.onRelease")));
-    model.setView(120, 80, 1.25);
-    REQUIRE(QFile::exists(QDir(folder.path()).filePath(QStringLiteral("controls/fire.blueprint.json"))));
-
-    FakeText again(own, QStringLiteral("controls/fire.ts"));
-    BlueprintModel second;
-    second.setBench(&bench);
-    second.setDocument(&again);
-    REQUIRE(second.ready());
-    CHECK(second.viewState().value(QStringLiteral("x")).toDouble() == doctest::Approx(120));
-    CHECK(second.viewState().value(QStringLiteral("y")).toDouble() == doctest::Approx(80));
-    CHECK(second.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(1.25));
-}
-
-TEST_CASE("ADR-0091 the exported functions of library.ts are blocks in the logic, and the library's own page is titled")
-{
-    const Application application;
-    QTemporaryDir folder;
-    REQUIRE(folder.isValid());
-    const QString library = QStringLiteral("export async function burst(count: number) {\n}\n");
-    writeFile(QDir(folder.path()).filePath(QStringLiteral("library.ts")), library.toUtf8());
-    FakeBench bench(folder.path());
-    FakeText main(QStringLiteral("import { burst } from \"./library.ts\"\n"
-                                 "keys.F.onPress(async () => {\n"
-                                 "  await burst(3)\n"
-                                 "})\n"));
-    BlueprintModel model;
-    model.setBench(&bench);
-    model.setDocument(&main);
-    REQUIRE(model.ready());
-    bool listed = false;
-    for (const QVariant& entry : model.catalog({}, {}, {})) {
-        listed = listed || entry.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("call:lib:burst");
-    }
-    CHECK(listed);
-    const QVariantMap call = nodeTitled(model, QStringLiteral("burst"));
-    REQUIRE_FALSE(call.isEmpty());
-    CHECK(call.value(QStringLiteral("badge")).toString() == QStringLiteral("Library"));
-    CHECK(model.open(call.value(QStringLiteral("key")).toString()) == QStringLiteral("file:library.ts"));
-    CHECK(model.page().isEmpty());
-
-    FakeText own(library, QStringLiteral("library.ts"));
-    model.setDocument(&own);
-    REQUIRE(model.ready());
-    CHECK(model.pages().front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Function Library"));
-    bool self = false;
-    for (const QVariant& entry : model.catalog({}, {}, {})) {
-        self = self || entry.toMap().value(QStringLiteral("id")).toString().startsWith(u"call:lib:");
-    }
-    CHECK_FALSE(self);
-}
-
-TEST_CASE("BP-APP-005 the block picker lists the blocks to add by name, the text reading blocks among them")
-{
-    const Application application;
-    FakeText text(kSource);
-    BlueprintModel model;
-    model.setDocument(&text);
-    REQUIRE(model.ready());
-    CHECK(model.catalog({}, {}, {}).size() > 50);
-    const auto titles = [&model](const QString& query) {
-        QStringList found;
-        for (const QVariant& entry : model.catalog({}, {}, query)) {
-            found.push_back(entry.toMap().value(QStringLiteral("id")).toString() + " "
-                            + entry.toMap().value(QStringLiteral("title")).toString());
-        }
-        return found;
-    };
-    CHECK(titles(QStringLiteral("recognize text")).contains(QStringLiteral("call:vision.readText Recognize Text")));
-    CHECK(titles(QStringLiteral("find text")).contains(QStringLiteral("call:vision.findText Find Text")));
-    CHECK(titles(QStringLiteral("capture")).contains(QStringLiteral("call:vision.capture Capture Region")));
-    const auto descriptionOf = [&model](const QString& id) {
-        for (const QVariant& entry : model.catalog({}, {}, {})) {
-            if (entry.toMap().value(QStringLiteral("id")).toString() == id) {
-                return entry.toMap().value(QStringLiteral("description")).toString();
-            }
-        }
-        return QStringLiteral("(not listed)");
-    };
-    CHECK(descriptionOf(QStringLiteral("call:vision.readText")).startsWith(u"Reads"));
-    CHECK(descriptionOf(QStringLiteral("flow:sequence")).isEmpty());
-}
-
-TEST_CASE("BP-APP-007 undoing every step back to the saved code and layout clears the unsaved mark")
-{
-    const Application application;
-    FakeText text(kSource);
-    BlueprintModel model;
-    model.setDocument(&text);
-    REQUIRE(model.ready());
-    CHECK_FALSE(text.layoutDirty());
-    const QString floating =
-        model.add(QStringLiteral("call:sleep"), 400, 300, {}, {}).value(QStringLiteral("key")).toString();
-    REQUIRE_FALSE(floating.isEmpty());
-    CHECK(text.text() == kSource);
-    CHECK(text.layoutDirty());
-    QString wire;
-    for (const QVariant& value : model.graph().value(QStringLiteral("wires")).toList()) {
-        const QVariantMap item = value.toMap();
-        if (item.value(QStringLiteral("type")).toString() == u"exec") {
-            wire = item.value(QStringLiteral("key")).toString();
-            break;
-        }
-    }
-    REQUIRE_FALSE(wire.isEmpty());
-    CHECK(model.insertOnWire(wire, floating).value(QStringLiteral("problem")).toString().isEmpty());
-    CHECK(text.text() != kSource);
-    REQUIRE(model.undo());
-    CHECK(text.text() == kSource);
-    CHECK(text.layoutDirty());
-    REQUIRE(model.undo());
-    CHECK(text.text() == kSource);
-    CHECK_FALSE(text.layoutDirty());
-}
-
-TEST_CASE("BP-APP-006 the marks of a draft compare its blocks with the blocks of the version in use")
-{
-    const Application application;
-    FakeText text(kSource);
-    BlueprintModel model;
-    model.setDocument(&text);
-    REQUIRE(model.ready());
-    model.setDiffBase(kSource);
-    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
-        CHECK(value.toMap().value(QStringLiteral("diff")).toString().isEmpty());
-    }
-    CHECK(model.diffRemoved().isEmpty());
-
-    text.type(QStringLiteral("keys.F.onPress(async () => {\n"
-                             "  await touch.tap(0.2, 0.8)\n"
-                             "  log.info(\"ready\")\n"
-                             "})\n"));
+    QString edited = kBlueprint;
+    edited.replace(QStringLiteral("\"id\":\"n2\",\"type\":\"flow.delay\""),
+                   QStringLiteral("\"id\":\"n2\",\"type\":\"flow.stop\""));
+    edited.replace(QStringLiteral("\"values\":{\"duration\":500}"), QStringLiteral("\"values\":{}"));
+    text.type(edited);
     QCoreApplication::processEvents();
-    int added = 0;
-    int changed = 0;
-    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
-        const QString mark = value.toMap().value(QStringLiteral("diff")).toString();
-        added += mark == u"added" ? 1 : 0;
-        changed += mark == u"changed" ? 1 : 0;
-    }
-    CHECK(added >= 1);
-    CHECK(changed >= 1);
-    bool removedSleep = false;
-    for (const QVariant& value : model.diffRemoved()) {
-        removedSleep = removedSleep || value.toMap().value(QStringLiteral("key")).toString().contains(u"sleep");
-    }
-    CHECK(removedSleep);
-
-    model.setDiffBase(QString());
-    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
-        CHECK(value.toMap().value(QStringLiteral("diff")).toString().isEmpty());
-    }
-    CHECK(model.diffRemoved().isEmpty());
+    CHECK(model.problem().isEmpty());
+    CHECK(hasInput(model, QStringLiteral("n2"), QStringLiteral("exec")));
+    CHECK_FALSE(hasInput(model, QStringLiteral("n2"), QStringLiteral("duration")));
 }
 
-TEST_CASE("BP-APP-008 the graph and the sidebar reach QML as JSON text with the same content as the model")
+TEST_CASE("R10 BP-APP-104 a file that cannot be read keeps the last good graph read only")
 {
     const Application application;
-    QString source = QStringLiteral("keys.F.onPress(async () => {\n");
-    for (int index = 1; index <= 60; ++index) {
-        source += QStringLiteral("  await sleep(%1)\n").arg(index);
-    }
-    source += QStringLiteral("})\n");
-    FakeText text(source);
+    FakeText text(kBlueprint);
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    QJsonParseError problem{};
-    const QJsonDocument graph = QJsonDocument::fromJson(model.graphText().toUtf8(), &problem);
-    REQUIRE(problem.error == QJsonParseError::NoError);
-    CHECK(graph == QJsonDocument::fromVariant(model.graph()));
-    CHECK(graph.object().value(QStringLiteral("nodes")).toArray().size() == 61);
-    const QJsonDocument sidebar = QJsonDocument::fromJson(model.sidebarText().toUtf8(), &problem);
-    REQUIRE(problem.error == QJsonParseError::NoError);
-    CHECK(sidebar == QJsonDocument::fromVariant(model.sidebar()));
-    CHECK_FALSE(sidebar.array().isEmpty());
+    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+    REQUIRE(nodeCount(model) == 2);
+    const int edits = text.edits();
 
-    model.setDocument(nullptr);
-    CHECK(model.graphText() == QStringLiteral("{}"));
-    CHECK(model.sidebarText() == QStringLiteral("[]"));
+    text.type(QStringLiteral("{\"format\":\"gamescrcpy.blueprint\","));
+    QCoreApplication::processEvents();
+    CHECK_FALSE(model.problem().isEmpty());
+    CHECK(model.ready());
+    CHECK(model.graph().value(QStringLiteral("readOnly")).toBool());
+    CHECK(nodeCount(model) == 2);
+    CHECK(model.setValue(QStringLiteral("n2"), QStringLiteral("duration"), 900).isEmpty());
+    CHECK(text.edits() == edits);
+
+    text.type(kBlueprint);
+    QCoreApplication::processEvents();
+    CHECK(model.problem().isEmpty());
+    CHECK_FALSE(model.graph().value(QStringLiteral("readOnly")).toBool());
+}
+
+TEST_CASE("R10 BP-APP-105 the page, its view and the open page survive a reopen")
+{
+    const Application application;
+    QTemporaryDir profile;
+    QTemporaryDir data;
+    REQUIRE(profile.isValid());
+    REQUIRE(data.isValid());
+    const DataFolder guard(data.path());
+    FakeBench bench(profile.path());
+    QString secondary;
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        secondary = pageWith(model, 1);
+        REQUIRE_FALSE(secondary.isEmpty());
+        model.setPage(secondary);
+        model.setView(120, 80, 1.25);
+        text.save();
+    }
+    CHECK(QFile::exists(QDir(data.path()).filePath(QStringLiteral("blueprints/state.json"))));
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        CHECK(model.page() == secondary);
+        CHECK(model.viewState().value(QStringLiteral("x")).toDouble() == doctest::Approx(120));
+        CHECK(model.viewState().value(QStringLiteral("y")).toDouble() == doctest::Approx(80));
+        CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(1.25));
+    }
+}
+
+TEST_CASE("R10 BP-APP-106 a node the version does not know is an error that names it")
+{
+    const Application application;
+    QString broken = kBlueprint;
+    broken.replace(QStringLiteral("\"type\":\"flow.delay\""), QStringLiteral("\"type\":\"flow.future\""));
+    FakeText text(broken);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    CHECK(model.compileState() == QStringLiteral("errors"));
+    CHECK(model.errorCount() >= 1);
+    CHECK_FALSE(model.results().isEmpty());
+    bool named = false;
+    for (const QVariant& value : model.results()) {
+        named = named || value.toMap().value(QStringLiteral("node")).toString() == QStringLiteral("n2");
+    }
+    CHECK(named);
+}
+
+TEST_CASE("R10 BP-APP-107 find lists what matches and focusing a node switches to its page")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    CHECK_FALSE(model.find(QStringLiteral("Delay")).isEmpty());
+
+    const QString eventPage = pageWith(model, 2);
+    REQUIRE_FALSE(eventPage.isEmpty());
+    QString focused;
+    QObject::connect(&model, &BlueprintModel::focusRequested,
+                     [&focused](const QString& key) { focused = key; });
+    model.focusNode(QStringLiteral("n3"));
+    CHECK(focused == QStringLiteral("n3"));
+    CHECK(model.selection() == QStringList{QStringLiteral("n3")});
+    CHECK(model.page() != eventPage);
+    CHECK(nodeCount(model) == 1);
 }
 
 #include "BlueprintModelTests.moc"

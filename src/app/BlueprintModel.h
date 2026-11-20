@@ -2,6 +2,8 @@
 
 #include "BlueprintLabels.h"
 
+#include <gs/bp/Blueprint.h>
+
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -24,9 +26,7 @@ class QTextDocument;
 
 namespace gs::blueprint {
 class Api;
-class Document;
-struct Layout;
-struct Outcome;
+struct Environment;
 }
 
 namespace gs::app {
@@ -82,13 +82,14 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QVariantMap variableEditor READ variableEditor NOTIFY variableEditorChanged FINAL)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged FINAL)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged FINAL)
-    Q_PROPERTY(bool layoutDirty READ layoutDirty NOTIFY layoutDirtyChanged FINAL)
+    Q_PROPERTY(QVariantList results READ results NOTIFY graphChanged FINAL)
+    Q_PROPERTY(QString compileState READ compileState NOTIFY graphChanged FINAL)
+    Q_PROPERTY(int errorCount READ errorCount NOTIFY graphChanged FINAL)
+    Q_PROPERTY(int warningCount READ warningCount NOTIFY graphChanged FINAL)
     Q_PROPERTY(bool debugging READ debugging WRITE setDebugging NOTIFY debuggingChanged FINAL)
     Q_PROPERTY(QString pausedNode READ pausedNode NOTIFY pausedChanged FINAL)
     Q_PROPERTY(QVariantMap pinValues READ pinValues NOTIFY pausedChanged FINAL)
     Q_PROPERTY(QStringList reached READ reached NOTIFY reachedChanged FINAL)
-    Q_PROPERTY(QString diffBase READ diffBase WRITE setDiffBase NOTIFY diffBaseChanged FINAL)
-    Q_PROPERTY(QVariantList diffRemoved READ diffRemoved NOTIFY graphChanged FINAL)
 
 public:
     explicit BlueprintModel(QObject* parent = nullptr);
@@ -116,17 +117,17 @@ public:
     void setSelection(const QStringList& keys);
     [[nodiscard]] QVariantMap details() const { return m_details; }
     [[nodiscard]] QVariantMap variableEditor() const { return m_variableEditor; }
-    [[nodiscard]] bool canUndo() const noexcept { return !m_undo.empty(); }
-    [[nodiscard]] bool canRedo() const noexcept { return !m_redo.empty(); }
-    [[nodiscard]] bool layoutDirty() const noexcept { return m_layoutDirty; }
+    [[nodiscard]] bool canUndo() const;
+    [[nodiscard]] bool canRedo() const;
+    [[nodiscard]] QVariantList results() const { return m_results; }
+    [[nodiscard]] QString compileState() const { return m_compileState; }
+    [[nodiscard]] int errorCount() const noexcept { return m_errorCount; }
+    [[nodiscard]] int warningCount() const noexcept { return m_warningCount; }
     [[nodiscard]] bool debugging() const noexcept { return m_debugging; }
     void setDebugging(bool on);
     [[nodiscard]] QString pausedNode() const { return m_pausedNode; }
     [[nodiscard]] QVariantMap pinValues() const { return m_pinValues; }
     [[nodiscard]] QStringList reached() const { return m_reached; }
-    [[nodiscard]] QString diffBase() const { return m_diffBase; }
-    void setDiffBase(const QString& base);
-    [[nodiscard]] QVariantList diffRemoved() const { return m_diffRemoved; }
 
     Q_INVOKABLE QString check(const QString& from, const QString& fromPin, const QString& to, const QString& toPin) const;
     Q_INVOKABLE QString connectPins(const QString& from, const QString& fromPin, const QString& to, const QString& toPin);
@@ -142,7 +143,6 @@ public:
     Q_INVOKABLE QString duplicate(const QStringList& keys);
     Q_INVOKABLE QString copyText(const QStringList& keys) const;
     Q_INVOKABLE QString paste(const QString& text, double x, double y);
-    Q_INVOKABLE QString setCode(const QString& node, const QString& text);
     Q_INVOKABLE QString replaceControl(const QString& node, const QString& from, const QString& to);
     Q_INVOKABLE QVariantList controls() const;
     Q_INVOKABLE QString collapse(const QStringList& keys);
@@ -154,9 +154,6 @@ public:
     Q_INVOKABLE void measured(const QVariantMap& sizes);
     Q_INVOKABLE void setView(double x, double y, double zoom);
     Q_INVOKABLE QString open(const QString& node);
-    Q_INVOKABLE QVariantMap jumpTarget(const QString& node) const;
-    Q_INVOKABLE QString toggleBreakpoint(const QString& node);
-    Q_INVOKABLE QString enableBreakpoint(const QString& node, bool on);
     Q_INVOKABLE QString editDetail(const QString& name, const QVariant& value);
     Q_INVOKABLE void newVariable();
     Q_INVOKABLE void editVariable(const QString& key);
@@ -174,7 +171,8 @@ public:
     Q_INVOKABLE QString setStart(const QString& node);
     Q_INVOKABLE bool undo();
     Q_INVOKABLE bool redo();
-    Q_INVOKABLE bool saveLayout();
+    Q_INVOKABLE QVariantList find(const QString& query);
+    Q_INVOKABLE void focusNode(const QString& key);
 
     Q_INVOKABLE void hit(const QString& position);
     Q_INVOKABLE void pausedAt(const QString& position, const QVariantMap& values);
@@ -185,8 +183,8 @@ public:
     Q_INVOKABLE QVariantList breakpointPositions() const;
     Q_INVOKABLE QString nodeAt(const QString& position) const;
     Q_INVOKABLE QVariantMap instrument(const QString& source) const;
-
-    [[nodiscard]] QString layoutPath() const;
+    Q_INVOKABLE QString toggleBreakpoint(const QString& node);
+    Q_INVOKABLE QString enableBreakpoint(const QString& node, bool on);
 
 signals:
     void benchChanged();
@@ -197,32 +195,19 @@ signals:
     void detailsChanged();
     void variableEditorChanged();
     void historyChanged();
-    void layoutDirtyChanged();
     void debuggingChanged();
     void pausedChanged();
     void reachedChanged();
-    void diffBaseChanged();
     void pulse(const QString& node, const QString& wire);
-    void jumpRequested(const QString& path, int line, int column);
     void toast(const QString& text);
+    void focusRequested(const QString& key);
 
 private slots:
     void textChanged();
     void documentSaved();
     void benchFilesChanged();
-    void editorCommandAdded();
 
 private:
-    struct Step {
-        bool text = false;
-        bool external = false;
-        int undoIndex = -1;
-        QString before;
-        QString after;
-        std::shared_ptr<const blueprint::Layout> layoutBefore;
-        std::shared_ptr<const blueprint::Layout> layoutAfter;
-    };
-
     struct Transition {
         QString time;
         QString text;
@@ -237,40 +222,52 @@ private:
         std::map<QString, std::vector<Transition>> log;
     };
 
+    struct PageView {
+        double x = 0;
+        double y = 0;
+        double zoom = 1;
+    };
+
+    struct FileState {
+        std::string page;
+        std::map<std::string, PageView, std::less<>> views;
+        std::set<std::string, std::less<>> breakpoints;
+        std::set<std::string, std::less<>> disabled;
+    };
+
     [[nodiscard]] BlueprintText* text() const;
     [[nodiscard]] QString documentPath() const;
     [[nodiscard]] QString folder() const;
     [[nodiscard]] QString documentFolder() const;
-    [[nodiscard]] QString layoutKey() const;
+    [[nodiscard]] QString fileKey() const;
+    [[nodiscard]] gs::bp::Blueprint* blueprint();
     void refreshEnvironment();
-    void loadLayout();
     void scheduleParse();
     void parse();
-    [[nodiscard]] blueprint::Document* doc();
-    void rebuild(const QString& text, std::shared_ptr<const blueprint::Layout> layout);
+    void rebuild(std::shared_ptr<const gs::bp::Asset> asset);
+    [[nodiscard]] QString apply(const gs::bp::Outcome& outcome);
     void publish();
     void publishDetails();
+    void syncEditor();
     [[nodiscard]] QVariantMap variableForm(QVariantMap spec) const;
-    [[nodiscard]] QString apply(const blueprint::Outcome& outcome);
-    [[nodiscard]] QString applyLayout(const blueprint::Outcome& outcome);
-    void setLayoutDirty(bool dirty);
-    void rememberLayout();
-    void persistView();
-    [[nodiscard]] std::shared_ptr<const blueprint::Layout> currentLayout() const;
-    void restore(const Step& step, bool forward);
-    void syncWithEditor();
+    [[nodiscard]] const FileState* savedState() const;
+    [[nodiscard]] FileState& fileState();
+    void loadPersonalState();
+    void savePersonalState();
 
     QPointer<QObject> m_bench;
     QPointer<QObject> m_documentObject;
     QPointer<QTextDocument> m_editor;
     BlueprintLabels m_labels;
-    std::shared_ptr<const blueprint::Api> m_api;
-    blueprint::Environment m_environment;
-    std::unique_ptr<blueprint::Document> m_doc;
-    std::string m_utf8;
+    std::shared_ptr<const gs::bp::Api> m_api;
+    std::shared_ptr<gs::bp::Context> m_context;
+    std::unique_ptr<gs::bp::Blueprint> m_bp;
+    gs::bp::Sizes m_measured;
+    std::map<std::string, FileState, std::less<>> m_personal;
+    bool m_personalLoaded = false;
     QString m_parsedText;
-    std::map<QString, std::shared_ptr<const blueprint::Layout>> m_layouts;
-    std::map<std::string, std::pair<double, double>> m_sizes;
+    bool m_parseQueued = false;
+    bool m_applying = false;
     bool m_ready = false;
     QString m_problem;
     int m_problemLine = 0;
@@ -285,20 +282,17 @@ private:
     QStringList m_selection;
     QVariantMap m_details;
     QVariantMap m_variableEditor;
-    std::vector<Step> m_undo;
-    std::vector<Step> m_redo;
-    std::shared_ptr<const blueprint::Layout> m_cleanLayout;
-    bool m_layoutDirty = false;
-    bool m_parseQueued = false;
-    bool m_applying = false;
+    QVariantList m_results;
+    QString m_compileState = QStringLiteral("ok");
+    int m_errorCount = 0;
+    int m_warningCount = 0;
+    gs::bp::ViewState m_view;
     bool m_debugging = false;
     QString m_pausedNode;
     QVariantMap m_pinValues;
     QStringList m_reached;
-    QString m_diffBase;
-    QVariantList m_diffRemoved;
-    QString m_lastHit;
     std::map<QString, MachineRun> m_machines;
+    QString m_lastHit;
 };
 
 }
