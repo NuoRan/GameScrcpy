@@ -740,7 +740,7 @@ TEST_CASE("R10 BP-APP-130 the model collapses blocks into a graph, expands it ag
     CHECK(macroSection);
     CHECK(model.open(callKey) == model.page());
     CHECK(pageKeys(model).size() == 2);
-    CHECK(nodeCount(model) == 2);
+    CHECK(nodeCount(model) == 3);
 }
 
 namespace {

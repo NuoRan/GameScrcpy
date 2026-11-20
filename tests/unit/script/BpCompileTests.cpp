@@ -616,7 +616,7 @@ TEST_CASE("R10: a sequence starts its next output when the one before it waits i
     CHECK(joined(harness.logs()) == "second|tapped");
 }
 
-TEST_CASE("R10: a macro used twice keeps its own do once state per use")
+TEST_CASE("R10: one macro used twice keeps a separate do once per use across its invocations")
 {
     nlohmann::json macro = bpg("x1", "macro",
         nlohmann::json::array({bpn("m1", "macro.entry"), bpn("m2", "flow.doOnce"), logNode("m3", "pass"),
@@ -626,19 +626,25 @@ TEST_CASE("R10: a macro used twice keeps its own do once state per use")
         {{"name", "Once"},
          {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
          {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
-    const nlohmann::json file = bpfile(nlohmann::json::array(
-        {eventGraph(nlohmann::json::array({bpn("n1", "event.load"),
-                                           bpn("n2", "call.macro", {{"macro", "x1"}}),
-                                           bpn("n3", "call.macro", {{"macro", "x1"}}),
-                                           bpn("n4", "call.macro", {{"macro", "x1"}})}),
-                    nlohmann::json::array({bpw("n1", "then", "n2", "p1"), bpw("n2", "p2", "n3", "p1"),
-                                           bpw("n3", "p2", "n4", "p1")})),
+    nlohmann::json custom = bpn("n10", "event.custom",
+                                {{"name", "tick"}, {"public", false}, {"params", nlohmann::json::array()}});
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.event", {{"event", "n10"}}),
+                               bpn("n3", "call.event", {{"event", "n10"}}),
+                               bpn("n4", "call.event", {{"event", "n10"}}),
+                               custom,
+                               bpn("n5", "call.macro", {{"macro", "x1"}}),
+                               bpn("n6", "call.macro", {{"macro", "x1"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n10", "then", "n5", "p1"),
+                               bpw("n5", "p2", "n6", "p1")})),
          macro}));
     Harness harness;
     harness.load(compiled(file));
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "pass");
+    CHECK(joined(harness.logs()) == "pass|pass");
 }
 
 TEST_CASE("R10: a macro with a delay waits on every use")
@@ -727,14 +733,14 @@ TEST_CASE("R10: a macro that expands another macro works and a recursive one doe
 {
     nlohmann::json inner = bpg("x2", "macro",
         nlohmann::json::array({bpn("q1", "macro.entry"), logNode("q2", "inner macro"), bpn("q3", "macro.exit")}),
-        nlohmann::json::array({bpw("q1", "p1", "q2", "exec"), bpw("q2", "then", "q3", "p2")}),
+        nlohmann::json::array({bpw("q1", "p5", "q2", "exec"), bpw("q2", "then", "q3", "p6")}),
         {{"name", "Inner"},
-         {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
-         {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
+         {"inputs", {{{"id", "p5"}, {"name", "Exec"}, {"type", "exec"}}}},
+         {"outputs", {{{"id", "p6"}, {"name", "Completed"}, {"type", "exec"}}}}});
     nlohmann::json outer = bpg("x1", "macro",
         nlohmann::json::array({bpn("m1", "macro.entry"), bpn("m2", "call.macro", {{"macro", "x2"}}),
                                bpn("m3", "macro.exit")}),
-        nlohmann::json::array({bpw("m1", "p1", "m2", "p1"), bpw("m2", "p2", "m3", "p2")}),
+        nlohmann::json::array({bpw("m1", "p1", "m2", "p5"), bpw("m2", "p6", "m3", "p2")}),
         {{"name", "Outer"},
          {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
          {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
@@ -757,8 +763,8 @@ TEST_CASE("R10: a macro that expands another macro works and a recursive one doe
          {"inputs", {{{"id", "p1"}, {"name", "Exec"}, {"type", "exec"}}}},
          {"outputs", {{{"id", "p2"}, {"name", "Completed"}, {"type", "exec"}}}}});
     const nlohmann::json bad = bpfile(nlohmann::json::array(
-        {eventGraph(nlohmann::json::array({bpn("p1", "event.load"), bpn("p2", "call.macro", {{"macro", "x3"}})}),
-                    nlohmann::json::array({bpw("p1", "then", "p2", "p1")})),
+        {eventGraph(nlohmann::json::array({bpn("e1", "event.load"), bpn("e2", "call.macro", {{"macro", "x3"}})}),
+                    nlohmann::json::array({bpw("e1", "then", "e2", "p1")})),
          loop}));
     const gs::bp::CompileResult result =
         gs::bp::compile(bp_test::parse(bad.dump()), *bp_test::context(),

@@ -1070,7 +1070,8 @@ TEST_CASE("R10: collapsing blocks into a collapsed graph keeps the tunnels and e
     CHECK(hasWire(*expanded.asset, "g1", "n1", "then", "n2", "exec"));
     CHECK(hasWire(*expanded.asset, "g1", "n2", "then", "n4", "exec"));
     CHECK(hasWire(*expanded.asset, "g1", "n3", "result", "n2", "duration"));
-    const Outcome again = second.expandNode(collapsed.key);
+    const Blueprint third(expanded.asset, current.context);
+    const Outcome again = third.expandNode(collapsed.key);
     CHECK_FALSE(again.ok());
 }
 

@@ -122,7 +122,8 @@ struct Expander {
         }
 
         int passes = 0;
-        const auto resolvedSources = [&](const PinRef& ref) {            std::vector<PinRef> found;
+        const auto resolvedSources = [&](const PinRef& ref) {
+            std::vector<PinRef> found;
             if (entry != nullptr && ref.node == entry->id) {
                 return found;
             }
@@ -307,7 +308,7 @@ Asset expandNested(const Asset& asset, const Context& context, std::vector<Diagn
         scratch.nodes.clear();
         scratch.wires.clear();
         Sub unused;
-        expander.visiting.insert(graph.id);
+        expander.visiting.insert("#" + graph.id);
         expander.body(graph, "", scratch, unused, 0);
         expander.visiting.clear();
     }
