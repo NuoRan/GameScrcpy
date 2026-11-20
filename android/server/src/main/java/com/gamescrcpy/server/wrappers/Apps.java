@@ -15,6 +15,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.IInterface;
@@ -193,6 +194,9 @@ public final class Apps implements AppService.Platform {
     @SuppressWarnings("deprecation")
     @SuppressLint("QueryPermissionsNeeded")
     private Intent homeIntent() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return null;
+        }
         final Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_SECONDARY_HOME);
         final List<ResolveInfo> found = packages.queryIntentActivities(intent, 0);
         if (found == null || found.isEmpty()) {

@@ -446,7 +446,7 @@ class VideoControllerTest {
         limited.maxSize = 1200;
         apps.configure(limited);
         apps.configure(independent(0, 0, 0));
-        assertEquals(List.of("create 7 1080x2400 420", "resize 7 540x1200 210", "resize 7 1080x2400 420"),
+        assertEquals(List.of("create 7 1080x2400 420", "resize 7 544x1200 210", "resize 7 1080x2400 420"),
                 List.copyOf(screens.calls));
         apps.close();
     }

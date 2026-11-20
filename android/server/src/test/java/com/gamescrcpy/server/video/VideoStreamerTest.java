@@ -58,6 +58,11 @@ class VideoStreamerTest {
         return packet;
     }
 
+    private static void awaitFirstFrameHandled(FakeEncoding.Session session) throws InterruptedException {
+        session.awaitDeadline();
+        session.awaitDeadline();
+    }
+
     private void awaitEnd() throws InterruptedException {
         thread.join(TimeUnit.SECONDS.toMillis(FakeEncoding.WAIT_SECONDS));
         assertFalse(thread.isAlive(), "the streamer did not stop");
@@ -223,6 +228,7 @@ class VideoStreamerTest {
         expect(MediaKind.FRAME);
         final FakeEncoding.Session ignoring = factory.awaitOpened();
         assertTrue(ignoring.keyFramesOnRequest);
+        awaitFirstFrameHandled(ignoring);
 
         streamer.requestKeyFrame();
         for (int i = 0; i < VideoStreamer.FRAMES_WITHOUT_KEY_FRAME; ++i) {
@@ -246,6 +252,7 @@ class VideoStreamerTest {
         expectSession(1);
         expect(MediaKind.FRAME);
         final FakeEncoding.Session answering = factory.awaitOpened();
+        awaitFirstFrameHandled(answering);
 
         streamer.requestKeyFrame();
         for (int i = 0; i < 20; ++i) {
