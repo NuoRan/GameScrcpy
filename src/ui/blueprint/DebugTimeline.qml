@@ -281,6 +281,7 @@ Rectangle {
                         required property var modelData
                         readonly property bool current: timeline.shown >= modelData.start && timeline.shown <= modelData.end
 
+                        objectName: "bpStep"
                         x: timeline.xOf(modelData.start)
                         y: (lane.height - height) / 2
                         width: Math.max(Theme.size.stroke * 2, timeline.xOf(modelData.end) - x)
@@ -299,6 +300,7 @@ Rectangle {
                             width: parent.width - 2 * x
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText
+                            objectName: "bpStepText"
                             text: stepItem.modelData.text ?? ""
                             elide: Text.ElideRight
                             color: BlueprintLook.ink(stepItem.modelData.tone ?? "")

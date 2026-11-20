@@ -455,3 +455,135 @@ TEST_CASE("a busy loop keeps at most 200 steps a second, always with the newest,
     CHECK(joined[0].toMap().value(QStringLiteral("text")).toString() == QStringLiteral("every(500) · main.ts line 3"));
     CHECK(record.timeline().value(QStringLiteral("lanes")).toList().size() == 1);
 }
+
+TEST_CASE("R10: a blueprint step names its block, keeps the block id in the record and old records still open")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 40'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    record.start(QDir(root.path()).filePath(QStringLiteral("debug-records/.live-blueprint")));
+    DebugRecord::noteBlueprintTitles(QStringLiteral("logic.gsbp"),
+                                     {{QStringLiteral("n1"), QStringLiteral("Key F")},
+                                      {QStringLiteral("n2"), QStringLiteral("Fire")}});
+
+    const QVariantMap hit{{QStringLiteral("task"), 4},
+                          {QStringLiteral("label"), QStringLiteral("Key F")},
+                          {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+                          {QStringLiteral("position"), QStringLiteral("n2")},
+                          {QStringLiteral("values"), QVariantMap{{QStringLiteral("hp"), QStringLiteral("42")}}},
+                          {QStringLiteral("at"), clock}};
+    record.addHits({hit});
+
+    const QVariantList steps = laneSteps(record.timeline(), QStringLiteral("code"));
+    REQUIRE(steps.size() == 1);
+    CHECK(steps[0].toMap().value(QStringLiteral("text")).toString() == QStringLiteral("Key F · Fire"));
+
+    record.seek(clock);
+    const QVariantMap moment = record.moment();
+    CHECK(moment.value(QStringLiteral("subtitle")).toString() == QStringLiteral("Key F · Fire"));
+    const QVariantList stack = moment.value(QStringLiteral("stack")).toList();
+    REQUIRE(stack.size() == 1);
+    CHECK(stack[0].toMap().value(QStringLiteral("place")).toString() == QStringLiteral("logic.gsbp#n2"));
+
+    const QString folder = record.save(root.path(), QString(), QStringLiteral("Blueprint"));
+    REQUIRE_FALSE(folder.isEmpty());
+    const QJsonArray saved = savedRecord(folder).value(QStringLiteral("steps")).toArray();
+    REQUIRE(saved.size() == 1);
+    CHECK(saved[0].toObject().value(QStringLiteral("node")).toString() == QStringLiteral("n2"));
+    CHECK(saved[0].toObject().value(QStringLiteral("position")).toString() == QStringLiteral("n2"));
+    record.stop();
+
+    QTemporaryDir code;
+    REQUIRE(code.isValid());
+    QFile blueprint(QDir(code.path()).filePath(QStringLiteral("logic.gsbp")));
+    REQUIRE(blueprint.open(QIODevice::WriteOnly));
+    blueprint.write("{\"format\":\"gamescrcpy.blueprint\"}");
+    blueprint.close();
+    record.start(QDir(root.path()).filePath(QStringLiteral("debug-records/.live-blueprint")));
+    record.addHits({hit});
+    const QString kept = record.save(root.path(), code.path(), QStringLiteral("Blueprint files"));
+    REQUIRE_FALSE(kept.isEmpty());
+    CHECK(QFileInfo::exists(QDir(kept).filePath(QStringLiteral("code/logic.gsbp"))));
+    record.stop();
+
+    DebugRecord opened;
+    std::optional<QString> replayed;
+    QObject::connect(&opened, &DebugRecord::replayed,
+                     [&replayed](const QString& file, const QString& position, const QVariantMap&) {
+                         replayed = file + u'#' + position;
+                     });
+    REQUIRE(opened.open(folder));
+    const QVariantList reopened = laneSteps(opened.timeline(), QStringLiteral("code"));
+    REQUIRE(reopened.size() == 1);
+    CHECK(reopened[0].toMap().value(QStringLiteral("text")).toString() == QStringLiteral("Key F · Fire"));
+    CHECK(replayed == QStringLiteral("logic.gsbp#n2"));
+    opened.close();
+
+    const QString legacy = QDir(root.path()).filePath(QStringLiteral("debug-records/old"));
+    REQUIRE(QDir().mkpath(QDir(legacy).filePath(QStringLiteral("frames"))));
+    QFile old(QDir(legacy).filePath(QStringLiteral("record.json")));
+    REQUIRE(old.open(QIODevice::WriteOnly));
+    old.write(QJsonDocument(QJsonObject{
+                                {QStringLiteral("format"), QStringLiteral("gamescrcpy.debug-record")},
+                                {QStringLiteral("version"), 1},
+                                {QStringLiteral("name"), QStringLiteral("Old")},
+                                {QStringLiteral("steps"),
+                                 QJsonArray{QJsonObject{{QStringLiteral("at"), 1000.0},
+                                                        {QStringLiteral("task"), 1},
+                                                        {QStringLiteral("label"), QStringLiteral("Key F")},
+                                                        {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+                                                        {QStringLiteral("position"), QStringLiteral("n2")},
+                                                        {QStringLiteral("values"), QJsonObject{}}}}},
+                                {QStringLiteral("events"), QJsonArray{}},
+                                {QStringLiteral("frames"), QJsonArray{}}})
+                       .toJson(QJsonDocument::Compact));
+    old.close();
+    DebugRecord legacyRecord;
+    REQUIRE(legacyRecord.open(legacy));
+    const QVariantList oldSteps = laneSteps(legacyRecord.timeline(), QStringLiteral("code"));
+    REQUIRE(oldSteps.size() == 1);
+    CHECK(oldSteps[0].toMap().value(QStringLiteral("text")).toString() == QStringLiteral("Key F · Fire"));
+    CHECK(legacyRecord.moment().value(QStringLiteral("stack")).toList().size() == 1);
+    legacyRecord.close();
+}
+
+TEST_CASE("R10: a pin the run has not computed shows a dash, not a zero")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 50'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    record.start(QDir(root.path()).filePath(QStringLiteral("debug-records/.live-uncomputed")));
+    record.addHits({QVariantMap{{QStringLiteral("task"), 5},
+                                {QStringLiteral("label"), QStringLiteral("Key F")},
+                                {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+                                {QStringLiteral("position"), QStringLiteral("n5")},
+                                {QStringLiteral("values"), QVariantMap{}},
+                                {QStringLiteral("at"), clock}}});
+    record.addPause({{QStringLiteral("pause"), 3},
+                     {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
+                     {QStringLiteral("position"), QStringLiteral("n5")},
+                     {QStringLiteral("values"),
+                      QVariantMap{{QStringLiteral("aim"), QStringLiteral("undefined")},
+                                  {QStringLiteral("ammo"), QStringLiteral("0")}}},
+                     {QStringLiteral("stack"), QVariantList{}}});
+    const QVariantList variables = record.moment().value(QStringLiteral("variables")).toList();
+    REQUIRE(variables.size() == 2);
+    QString aim;
+    QString ammo;
+    for (const QVariant& value : variables) {
+        const QVariantMap entry = value.toMap();
+        if (entry.value(QStringLiteral("name")).toString() == QStringLiteral("aim")) {
+            aim = entry.value(QStringLiteral("value")).toString();
+        } else if (entry.value(QStringLiteral("name")).toString() == QStringLiteral("ammo")) {
+            ammo = entry.value(QStringLiteral("value")).toString();
+        }
+    }
+    CHECK(aim == QString(QChar(0x2014)));
+    CHECK(ammo == QStringLiteral("0"));
+    record.stop();
+}

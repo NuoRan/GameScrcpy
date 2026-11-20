@@ -200,10 +200,13 @@ Item {
             if (index >= 0)
                 view.bench.current = index
         }
-        if (view.blueprintDocument !== null && view.blueprintDocument.path === file)
+        if (view.blueprintDocument !== null && view.blueprintDocument.path === file) {
             blueprintModel.pausedAt(position, values)
-        else
+            if (file.toLowerCase().endsWith(".gsbp"))
+                blueprintModel.focusNode(String(position ?? ""))
+        } else {
             blueprintModel.resumed()
+        }
     }
 
     function applyReplayStates() {
@@ -212,8 +215,20 @@ Item {
         blueprintModel.resetMachines()
         for (const state of view.replayStates) {
             if (state.file === view.blueprintDocument.path)
-                blueprintModel.machineState(String(state.line), state.state, state.reason, 0, state.at)
+                blueprintModel.machineState(String(state.node ?? "") !== "" ? String(state.node) : String(state.line),
+                                            state.state, state.reason, 0, state.at)
         }
+    }
+
+    function debugTitle(pause: var): string {
+        if (pause === null)
+            return ""
+        const file = String(pause.file ?? "")
+        const node = String(pause.position ?? "")
+        if (!file.toLowerCase().endsWith(".gsbp"))
+            return qsTr("%1, line %2").arg(file).arg(node.split(":")[0])
+        const found = (view.graphData.nodes ?? []).find(item => item.key === node)
+        return qsTr("%1 · %2").arg(file).arg(found !== undefined ? (found.title ?? node) : node)
     }
 
     function chooseStack(index: int) {
@@ -221,6 +236,22 @@ Item {
         if (entry === undefined)
             return
         const place = String(entry.place ?? "")
+        const hash = place.lastIndexOf("#")
+        if (hash > 0) {
+            const file = place.substring(0, hash)
+            const node = place.substring(hash + 1)
+            if (view.record.opened) {
+                view.jumpRecorded(file, 1, 1)
+                return
+            }
+            const target = view.blueprintDocument !== null && view.blueprintDocument.path === file
+                           ? view.bench.current : view.bench.open(file)
+            if (target >= 0)
+                view.bench.current = target
+            view.blueprint = true
+            Qt.callLater(() => blueprintModel.focusNode(node))
+            return
+        }
         const split = place.lastIndexOf(":")
         if (split <= 0)
             return
@@ -313,7 +344,8 @@ Item {
         function onMachineState(state: var) {
             view.replayStates = []
             if (view.blueprintDocument !== null && view.blueprintDocument.path === state.file)
-                blueprintModel.machineState(String(state.line), state.state, state.reason, state.since)
+                blueprintModel.machineState(String(state.node ?? "") !== "" ? String(state.node) : String(state.line),
+                                            state.state, state.reason, state.since)
         }
 
         function onReplayMachines(states: var) {
@@ -995,9 +1027,7 @@ Item {
             anchors.topMargin: Theme.space.sm
             visible: view.bench.debugging && blueprintCanvas.visible
             state: view.debugPause !== null ? "paused" : "running"
-            pausedTitle: view.debugPause !== null
-                         ? qsTr("%1, line %2").arg(view.debugPause.file).arg(String(view.debugPause.position).split(":")[0])
-                         : ""
+            pausedTitle: view.debugPause !== null ? view.debugTitle(view.debugPause) : ""
             shortcutsEnabled: view.visible && view.blueprint && view.debugPause !== null
             onContinueClicked: view.step(0)
             onStepOverClicked: view.step(1)

@@ -38,6 +38,8 @@ public:
     DebugRecord& operator=(const DebugRecord&) = delete;
 
     [[nodiscard]] static QByteArray encodeFrame(const QImage& image);
+    static void noteBlueprintTitles(const QString& file, const QVariantMap& titles);
+    [[nodiscard]] static QString blueprintTitle(const QString& file, const QString& node);
 
     void setClock(std::function<double()> clock);
     void start(const QString& liveFolder);
@@ -74,6 +76,7 @@ private:
         int line = 0;
         QString label;
         QString file;
+        QString node;
         QString position;
         QVariantMap values;
     };
@@ -95,6 +98,8 @@ private:
     [[nodiscard]] const Event* pauseAt(double at) const;
     [[nodiscard]] QString laneTitle(const QString& label) const;
     [[nodiscard]] QString stepText(const Step& step) const;
+    [[nodiscard]] QString stepPlace(const Step& step) const;
+    [[nodiscard]] QString momentPlace(const QString& file, const QString& position) const;
     [[nodiscard]] QString eventText(const QVariantMap& data) const;
     [[nodiscard]] QString visionText(const QString& json) const;
     void keep(Step step);

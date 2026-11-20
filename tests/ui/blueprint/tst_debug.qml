@@ -239,5 +239,27 @@ Item {
             compare(frames.count, 1)
             compare(frames.signalArguments[0][0], 2)
         }
+
+        function test_aBlueprintFrameNamesItsBlockAndPlacesItInTheFile() {
+            moment.stack = [{ title: "开火", place: "logic.gsbp#n2", current: true }]
+            wait(0)
+            const entry = findChild(moment, "bpStack_0")
+            verify(entry !== null)
+            const shown = findChild(moment, "bpStackPlace")
+            verify(shown !== null)
+            compare(shown.text, "logic.gsbp#n2")
+            mouseClick(entry)
+            compare(frames.count, 1)
+            compare(frames.signalArguments[0][0], 0)
+        }
+
+        function test_aBlueprintStepShowsTheBlockTextItWasGiven() {
+            timeline.lanes = [{ key: "code", title: "Steps" }]
+            timeline.steps = [{ lane: "code", start: 1000, end: 1300, text: "按键 · F · 开火", tone: "action" }]
+            wait(0)
+            const shown = findChild(timeline, "bpStepText")
+            verify(shown !== null)
+            compare(shown.text, "按键 · F · 开火")
+        }
     }
 }

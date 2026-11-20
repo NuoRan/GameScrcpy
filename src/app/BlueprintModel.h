@@ -241,6 +241,8 @@ private:
     [[nodiscard]] QString documentFolder() const;
     [[nodiscard]] QString fileKey() const;
     [[nodiscard]] gs::bp::Blueprint* blueprint();
+    [[nodiscard]] const gs::bp::Blueprint* blueprint() const;
+    [[nodiscard]] QString breakpointRefusal(const QString& node) const;
     void refreshEnvironment();
     void scheduleParse();
     void parse();

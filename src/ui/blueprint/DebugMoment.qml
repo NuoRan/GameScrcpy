@@ -360,6 +360,7 @@ Item {
                                     anchors.rightMargin: Theme.space.sm + Theme.space.xxs
                                     anchors.verticalCenter: parent.verticalCenter
                                     textFormat: Text.PlainText
+                                    objectName: "bpStackPlace"
                                     text: entry.modelData.place ?? ""
                                     color: Theme.colors.textTertiary
                                     font.family: Theme.type.monoFamily

@@ -6,9 +6,12 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSaveFile>
 #include <QSet>
 #include <QUrl>
@@ -16,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -34,6 +38,27 @@ constexpr int kFrameQuality = 70;
 int lineOf(const QString& position)
 {
     return position.section(u':', 0, 0).toInt();
+}
+
+bool blueprintFile(const QString& file)
+{
+    return file.endsWith(QStringLiteral(".gsbp"), Qt::CaseInsensitive);
+}
+
+QString shownPin(const QString& file, const QString& value)
+{
+    return blueprintFile(file) && value == QStringLiteral("undefined") ? QString(QChar(0x2014)) : value;
+}
+
+struct Titles {
+    QMutex mutex;
+    std::map<QString, QHash<QString, QString>> byFile;
+};
+
+Titles& titleTable()
+{
+    static Titles table;
+    return table;
 }
 
 QString clockText(double ms)
@@ -95,7 +120,7 @@ bool codeFile(const QString& name)
     const QString lower = name.toLower();
     return lower.endsWith(QStringLiteral(".ts")) || lower.endsWith(QStringLiteral(".mts")) ||
            lower.endsWith(QStringLiteral(".js")) || lower.endsWith(QStringLiteral(".mjs")) ||
-           lower.endsWith(QStringLiteral(".json"));
+           lower.endsWith(QStringLiteral(".json")) || lower.endsWith(QStringLiteral(".gsbp"));
 }
 
 struct Block {
@@ -160,6 +185,34 @@ void DebugRecord::setClock(std::function<double()> clock)
 double DebugRecord::now() const
 {
     return m_clock();
+}
+
+void DebugRecord::noteBlueprintTitles(const QString& file, const QVariantMap& titles)
+{
+    if (file.isEmpty()) {
+        return;
+    }
+    QHash<QString, QString> table;
+    for (auto it = titles.cbegin(); it != titles.cend(); ++it) {
+        table.insert(it.key(), it.value().toString());
+    }
+    const QMutexLocker lock(&titleTable().mutex);
+    titleTable().byFile[file] = std::move(table);
+}
+
+QString DebugRecord::blueprintTitle(const QString& file, const QString& node)
+{
+    if (file.isEmpty() || node.isEmpty()) {
+        return {};
+    }
+    const QMutexLocker lock(&titleTable().mutex);
+    const auto found = titleTable().byFile.find(file);
+    return found == titleTable().byFile.end() ? QString() : found->second.value(node);
+}
+
+QString DebugRecord::momentPlace(const QString& file, const QString& position) const
+{
+    return blueprintFile(file) ? file + u'#' + position : file + u':' + QString::number(lineOf(position));
 }
 
 void DebugRecord::start(const QString& liveFolder)
@@ -269,11 +322,14 @@ void DebugRecord::addHits(const QVariantList& hits)
             continue;
         }
         const QString position = hit.value(QStringLiteral("position")).toString();
+        const QString file = hit.value(QStringLiteral("file")).toString();
+        const bool blueprint = blueprintFile(file);
         keep(Step{.at = at,
                   .task = hit.value(QStringLiteral("task")).toLongLong(),
-                  .line = lineOf(position),
+                  .line = blueprint ? 0 : lineOf(position),
                   .label = hit.value(QStringLiteral("label")).toString(),
-                  .file = hit.value(QStringLiteral("file")).toString(),
+                  .file = file,
+                  .node = blueprint ? position : QString(),
                   .position = position,
                   .values = hit.value(QStringLiteral("values")).toMap()});
     }
@@ -423,7 +479,16 @@ QString DebugRecord::laneTitle(const QString& label) const
 
 QString DebugRecord::stepText(const Step& step) const
 {
+    if (blueprintFile(step.file)) {
+        const QString title = blueprintTitle(step.file, step.node);
+        return laneTitle(step.label) + QStringLiteral(" · ") + (title.isEmpty() ? step.node : title);
+    }
     return laneTitle(step.label) + QStringLiteral(" · ") + tr("%1 line %2").arg(step.file).arg(step.line);
+}
+
+QString DebugRecord::stepPlace(const Step& step) const
+{
+    return blueprintFile(step.file) ? step.file + u'#' + step.node : step.file + u':' + QString::number(step.line);
 }
 
 QString DebugRecord::eventText(const QVariantMap& data) const
@@ -477,7 +542,7 @@ QVariantMap DebugRecord::timeline() const
     QString text;
     for (const Step& step : m_steps) {
         if (previous == nullptr || previous->line != step.line || previous->file != step.file ||
-            previous->label != step.label) {
+            previous->node != step.node || previous->label != step.label) {
             text = stepText(step);
             previous = &step;
         }
@@ -556,32 +621,46 @@ QVariantMap DebugRecord::moment() const
     const Step* step = stepAt(at);
     if (pause != nullptr) {
         const QString file = pause->data.value(QStringLiteral("file")).toString();
-        const int line = lineOf(pause->data.value(QStringLiteral("position")).toString());
+        const QString position = pause->data.value(QStringLiteral("position")).toString();
+        const int line = lineOf(position);
+        const bool blueprint = blueprintFile(file);
         const Step* paused = stepAt(pause->at);
-        const QString label = paused != nullptr && paused->file == file && paused->line == line ? paused->label : QString();
-        moment.insert(QStringLiteral("subtitle"), laneTitle(label) + QStringLiteral(" · ") + tr("%1 line %2").arg(file).arg(line));
+        const bool same = paused != nullptr && paused->file == file && (blueprint ? paused->node == position
+                                                                                 : paused->line == line);
+        const QString label = same ? laneTitle(paused->label) : QString();
+        const QString title = blueprint ? blueprintTitle(file, position) : QString();
+        const QString where = blueprint ? (title.isEmpty() ? position : title)
+                                        : tr("%1 line %2").arg(file).arg(line);
+        moment.insert(QStringLiteral("subtitle"),
+                      label.isEmpty() ? where : label + QStringLiteral(" · ") + where);
         const QVariantMap values = pause->data.value(QStringLiteral("values")).toMap();
         for (auto it = values.cbegin(); it != values.cend(); ++it) {
-            variables.push_back(QVariantMap{{QStringLiteral("name"), it.key()}, {QStringLiteral("value"), it.value().toString()}});
+            variables.push_back(QVariantMap{{QStringLiteral("name"), it.key()},
+                                            {QStringLiteral("value"), shownPin(file, it.value().toString())}});
         }
         const QVariantList frames = pause->data.value(QStringLiteral("stack")).toList();
         for (qsizetype i = 0; i < frames.size(); ++i) {
             const QString frame = frames[i].toString();
-            const QString place = frame.section(u'#', 0, 0) + u':' + QString::number(lineOf(frame.section(u'#', 1)));
-            stack.push_back(QVariantMap{{QStringLiteral("title"), i == 0 ? laneTitle(label) : place},
+            const QString in = frame.section(u'#', 0, 0);
+            const QString frameAt = frame.section(u'#', 1);
+            const QString place = momentPlace(in, frameAt);
+            const QString named = blueprintFile(in) ? blueprintTitle(in, frameAt) : QString();
+            const QString frameTitle = i == 0 && !label.isEmpty() ? label : (named.isEmpty() ? place : named);
+            stack.push_back(QVariantMap{{QStringLiteral("title"), frameTitle},
                                         {QStringLiteral("place"), place},
                                         {QStringLiteral("current"), false}});
         }
         stack.push_back(QVariantMap{{QStringLiteral("title"), tr("Paused here")},
-                                    {QStringLiteral("place"), file + u':' + QString::number(line)},
+                                    {QStringLiteral("place"), momentPlace(file, position)},
                                     {QStringLiteral("current"), true}});
     } else if (step != nullptr) {
         moment.insert(QStringLiteral("subtitle"), stepText(*step));
         for (auto it = step->values.cbegin(); it != step->values.cend(); ++it) {
-            variables.push_back(QVariantMap{{QStringLiteral("name"), it.key()}, {QStringLiteral("value"), it.value().toString()}});
+            variables.push_back(QVariantMap{{QStringLiteral("name"), it.key()},
+                                            {QStringLiteral("value"), shownPin(step->file, it.value().toString())}});
         }
         stack.push_back(QVariantMap{{QStringLiteral("title"), laneTitle(step->label)},
-                                    {QStringLiteral("place"), step->file + u':' + QString::number(step->line)},
+                                    {QStringLiteral("place"), stepPlace(*step)},
                                     {QStringLiteral("current"), true}});
     }
     moment.insert(QStringLiteral("frame"), frameUrl);
@@ -631,6 +710,7 @@ QString DebugRecord::save(const QString& root, const QString& codeFolder, const 
                                     {QStringLiteral("task"), step.task},
                                     {QStringLiteral("label"), step.label},
                                     {QStringLiteral("file"), step.file},
+                                    {QStringLiteral("node"), step.node},
                                     {QStringLiteral("position"), step.position},
                                     {QStringLiteral("values"), QJsonObject::fromVariantMap(step.values)}});
     }
@@ -690,11 +770,15 @@ bool DebugRecord::open(const QString& folder)
     for (const QJsonValue& value : root.value(QStringLiteral("steps")).toArray()) {
         const QJsonObject step = value.toObject();
         const QString position = step.value(QStringLiteral("position")).toString();
+        const QString file = step.value(QStringLiteral("file")).toString();
+        const QString node = step.value(QStringLiteral("node")).toString();
+        const bool blueprint = blueprintFile(file);
         m_steps.push_back(Step{.at = step.value(QStringLiteral("at")).toDouble(),
                                .task = step.value(QStringLiteral("task")).toInteger(),
-                               .line = lineOf(position),
+                               .line = blueprint ? 0 : lineOf(position),
                                .label = step.value(QStringLiteral("label")).toString(),
-                               .file = step.value(QStringLiteral("file")).toString(),
+                               .file = file,
+                               .node = blueprint ? (node.isEmpty() ? position : node) : QString(),
                                .position = position,
                                .values = step.value(QStringLiteral("values")).toObject().toVariantMap()});
     }

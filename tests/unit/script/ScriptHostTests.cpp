@@ -720,3 +720,104 @@ TEST_CASE("ADR-0091: making the debugged copy of the modules is not counted agai
                      (report.kind == ReportKind::SliceSpike || report.kind == ReportKind::ScriptFailed);
           }) == 0);
 }
+
+TEST_CASE("R10: a debugged blueprint stops by block id, shows its pins and steps over, into and out of a function")
+{
+    Fixture fixture;
+    fixture.folder.write("main.js", "export default async function () {}\n");
+    gs::script::ScriptSource source = fixture.folder.source("main.js");
+    source.transform = [](const std::string& module, const std::string&) -> std::optional<std::string> {
+        if (module != "main.js") {
+            return std::nullopt;
+        }
+        return std::string(R"js(const __gs = __gsFor("logic.gsbp");
+
+async function aim() {
+    const __gsf = __gs.enter("f1");
+    try {
+        if (__gs.probe("n11", { shot: 1 })) await __gs.pause("n11");
+        log.info("aimed");
+    } finally {
+        __gs.exit(__gsf);
+    }
+}
+
+export async function OnKey() {
+    if (__gs.probe("n3", { key: "F", hp: 42 })) await __gs.pause("n3");
+    await aim();
+    if (__gs.probe("n4", { fired: true })) await __gs.pause("n4");
+    log.info("done");
+}
+
+export async function Other() {
+    if (__gs.probe("n20", {})) await __gs.pause("n20");
+    log.info("other");
+}
+)js");
+    };
+    ScriptId script = 0;
+    const auto loaded = loadScript(*fixture.host, fixture.recorder, source, &script);
+    REQUIRE(loaded.has_value());
+    INFO(gs::script::describe(*loaded));
+    REQUIRE(loaded->kind == ReportKind::ScriptLoaded);
+    fixture.host->setBreakpoints({"logic.gsbp#n3"});
+
+    const TaskId task = fixture.host->start(script, "OnKey");
+    const auto first = fixture.recorder.waitFor(kindIs(ReportKind::DebugPaused, task));
+    REQUIRE(first.has_value());
+    CHECK(first->report.message.find(R"("position":"n3")") != std::string::npos);
+    CHECK(first->report.message.find(R"("key":"\"F\"")") != std::string::npos);
+    CHECK(first->report.message.find(R"("hp":"42")") != std::string::npos);
+
+    const TaskId other = fixture.host->start(script, "Other");
+    REQUIRE(fixture.recorder.waitFor(logged("other", other)).has_value());
+    REQUIRE(fixture.recorder.waitFor(taskEnded(other)).has_value());
+    CHECK(fixture.recorder.count(kindIs(ReportKind::DebugPaused, other)) == 0);
+    CHECK(fixture.recorder.count(kindIs(ReportKind::DebugPaused, task)) == 1);
+
+    const std::size_t at = first->report.message.find(R"("pause":)");
+    REQUIRE(at != std::string::npos);
+    fixture.host->resume(std::stoull(first->report.message.substr(at + 8)), gs::script::StepMode::Over);
+    const auto over = fixture.recorder.waitFor(
+        [task](const Report& report) {
+            return report.kind == ReportKind::DebugPaused && report.task == task &&
+                   report.message.find(R"("position":"n4")") != std::string::npos;
+        },
+        first->index + 1);
+    REQUIRE(over.has_value());
+    CHECK(fixture.recorder.count(kindIs(ReportKind::DebugPaused, task), first->index + 1) == 1);
+    const std::size_t overAt = over->report.message.find(R"("pause":)");
+    REQUIRE(overAt != std::string::npos);
+    fixture.host->resume(std::stoull(over->report.message.substr(overAt + 8)), gs::script::StepMode::Continue);
+    REQUIRE(fixture.recorder.waitFor(logged("done", task)).has_value());
+
+    const TaskId inside = fixture.host->start(script, "OnKey");
+    const auto again = fixture.recorder.waitFor(kindIs(ReportKind::DebugPaused, inside));
+    REQUIRE(again.has_value());
+    CHECK(again->report.message.find(R"("position":"n3")") != std::string::npos);
+    const std::size_t againAt = again->report.message.find(R"("pause":)");
+    REQUIRE(againAt != std::string::npos);
+    fixture.host->resume(std::stoull(again->report.message.substr(againAt + 8)), gs::script::StepMode::Into);
+    const auto stepped = fixture.recorder.waitFor(
+        [inside](const Report& report) {
+            return report.kind == ReportKind::DebugPaused && report.task == inside &&
+                   report.message.find(R"("position":"n11")") != std::string::npos;
+        },
+        again->index + 1);
+    REQUIRE(stepped.has_value());
+    CHECK(stepped->report.message.find(R"("stack":["logic.gsbp#f1"])") != std::string::npos);
+    const std::size_t steppedAt = stepped->report.message.find(R"("pause":)");
+    REQUIRE(steppedAt != std::string::npos);
+    fixture.host->resume(std::stoull(stepped->report.message.substr(steppedAt + 8)), gs::script::StepMode::Out);
+    const auto out = fixture.recorder.waitFor(
+        [inside](const Report& report) {
+            return report.kind == ReportKind::DebugPaused && report.task == inside &&
+                   report.message.find(R"("position":"n4")") != std::string::npos;
+        },
+        stepped->index + 1);
+    REQUIRE(out.has_value());
+    const std::size_t outAt = out->report.message.find(R"("pause":)");
+    REQUIRE(outAt != std::string::npos);
+    fixture.host->resume(std::stoull(out->report.message.substr(outAt + 8)), gs::script::StepMode::Continue);
+    REQUIRE(fixture.recorder.waitFor(logged("done", inside)).has_value());
+}
