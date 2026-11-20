@@ -651,6 +651,13 @@ Window {
                 rail.currentIndex = 0
                 devicesPage.showApps(target)
                 break
+            case "device.appsHere":
+                rail.currentIndex = 0
+                devicesPage.showAppsForDisplay(target)
+                break
+            case "device.desktop":
+                DeviceManager.openDesktop(target)
+                break
             case "device.files":
                 rail.currentIndex = 0
                 devicesPage.showFiles(target)

@@ -11,6 +11,7 @@ Item {
     id: page
 
     required property string serial
+    property string target
     readonly property string selected: AppCatalog.current
     readonly property string selectedLabel: AppCatalog.currentApp.label ?? ""
     readonly property int iconSize: Theme.size.iconHero + Theme.space.md
@@ -54,8 +55,9 @@ Item {
         return found
     }
 
-    onSerialChanged: AppCatalog.open(serial)
-    Component.onCompleted: AppCatalog.open(serial)
+    onSerialChanged: AppCatalog.openFor(serial, target)
+    onTargetChanged: AppCatalog.openFor(serial, target)
+    Component.onCompleted: AppCatalog.openFor(serial, target)
     Component.onDestruction: AppCatalog.close()
 
     Row {
@@ -195,7 +197,7 @@ Item {
                 joined: "end"
                 iconName: "chevron-down"
                 description: qsTr("More actions")
-                enabled: page.canLaunch || page.canManage
+                enabled: page.canLaunch || page.canManage || AppCatalog.independentDisplays
                 onClicked: launchMenu.open()
 
                 Menu {
@@ -216,8 +218,17 @@ Item {
                         objectName: "launchIndependent"
                         iconName: "monitor-smartphone"
                         text: qsTr("Launch on an independent display")
+                        description: qsTr("Opens in its own window; the phone's screen is not affected")
                         enabled: page.canLaunch && AppCatalog.independentDisplays
                         onTriggered: page.launch(true)
+                    }
+                    MenuItem {
+                        objectName: "launchDesktop"
+                        iconName: "monitor-smartphone"
+                        text: qsTr("Open the desktop on an independent display")
+                        description: qsTr("The phone's home screen in its own window")
+                        enabled: AppCatalog.independentDisplays
+                        onTriggered: AppCatalog.openDesktop()
                     }
                     MenuSeparator {
                     }

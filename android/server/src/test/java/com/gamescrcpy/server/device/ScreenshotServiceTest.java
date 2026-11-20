@@ -112,6 +112,10 @@ class ScreenshotServiceTest {
         @Override
         public void start(String packageName, int displayId, boolean forceStop) {
         }
+
+        @Override
+        public void startHome(int displayId) {
+        }
     }
 
     private final Phone phone = new Phone();

@@ -254,7 +254,10 @@ public:
     [[nodiscard]] AppAvailability appAvailability(const QString& serial) const;
     bool requestApps(const QString& serial, std::uint32_t requestId);
     bool requestAppIcon(const QString& serial, std::uint32_t requestId, const QString& package, int sizePx);
-    void launchApp(const QString& serial, const QString& package, const QString& label, bool independent);
+    void launchApp(const QString& serial, const QString& package, const QString& label, bool independent,
+                   const QString& target = {});
+    Q_INVOKABLE void openDesktop(const QString& serial);
+    [[nodiscard]] Q_INVOKABLE QString hostOf(const QString& serial) const;
     Q_INVOKABLE void pushFiles(const QStringList& serials, const QStringList& localPaths,
                                const QString& remoteDir = QStringLiteral("/sdcard/Download"));
     Q_INVOKABLE void dropOnMirror(const QString& serial, const QList<QUrl>& urls);
@@ -706,9 +709,9 @@ private:
     quint64 installOn(const QString& serial, const QString& apkPath);
     quint64 startAppAction(const QString& serial, PackageAction action, const QString& package);
     void finishScreenshot(std::uint32_t requestId, const QImage& image);
-    void openAppDisplay(const Row& phone, const QString& package, const QString& label);
+    void openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop = false);
     void appDisplayChanged(const QString& key, const session::SessionState& state);
-    void appDisplayRefused(const QString& key, protocol::ErrorCode code);
+    void appDisplayRefused(const QString& key, protocol::ErrorCode code, const QString& message);
     void endAppDisplay(const QString& key);
     struct Measures;
     [[nodiscard]] Measures measure(Row& row);

@@ -7,10 +7,12 @@ app.help
 app.sponsor
 device.appSwitch
 device.apps
+device.appsHere
 device.back
 device.cameraLock
 device.cancel
 device.collapsePanels
+device.desktop
 device.diagnostics
 device.disconnect
 device.editKeymap

@@ -50,6 +50,7 @@ Item {
     property string profileId
     property string foregroundApp
     property string startOffer
+    property bool desktopHint: false
     readonly property string startGame: internal.startOpened ? foregroundApp : startOffer
     readonly property bool startShown: (internal.startOpened || startOffer !== "") && !editing && !mini && !textInput
     property var keyHints: []
@@ -538,6 +539,49 @@ Item {
 
                 width: parent.width
                 qr: overlay.companionQr
+            }
+        }
+    }
+
+    Rectangle {
+        id: desktopHintCard
+
+        objectName: "desktopHint"
+        visible: overlay.desktopHint && !overlay.mini && !overlay.editing
+        x: Math.round(overlay.pictureRect.x + (overlay.pictureRect.width - width) / 2)
+        y: Math.round(overlay.pictureRect.y + (overlay.pictureRect.height - height) / 2)
+        width: Math.min(Theme.size.toastMaxWidth + Theme.space.x3l, overlay.width - 2 * Theme.space.xl)
+        height: content.implicitHeight + 2 * Theme.space.lg
+        radius: Theme.radius.xl
+        color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
+        border.width: Theme.size.stroke
+        border.color: Theme.colors.strokeStrong
+        Accessible.role: Accessible.AlertMessage
+
+        Column {
+            id: content
+
+            anchors.centerIn: parent
+            width: parent.width - 2 * Theme.space.lg
+            spacing: Theme.space.md
+
+            Text {
+                objectName: "desktopHintText"
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: qsTr("This phone shows no desktop on an independent display. Start apps from the Apps page.")
+                color: Theme.colors.textPrimary
+                font.pixelSize: Theme.type.body.size
+                wrapMode: Text.Wrap
+            }
+
+            Button {
+                objectName: "desktopHintApps"
+                anchors.horizontalCenter: parent.horizontalCenter
+                tone: "primary"
+                text: qsTr("Open the Apps page")
+                onClicked: Commands.trigger("device.appsHere", overlay.serial)
             }
         }
     }

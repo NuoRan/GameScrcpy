@@ -108,6 +108,8 @@ public:
     void setAimingControls(const QList<bool>& aiming, quintptr profile);
     void setForegroundApp(const QString& package);
     void setStartOffer(const QString& package);
+    void setDesktopHint(bool shown);
+    [[nodiscard]] bool desktopHint() const noexcept { return m_desktopHint; }
     void setNoPicture(QSize canvas, int turn);
     [[nodiscard]] bool noPicture() const noexcept { return m_noPicture; }
     void setSync(const QString& role, int tone, int followers, const QString& leader);
@@ -243,6 +245,7 @@ private:
     QString m_profileName;
     QString m_foregroundApp;
     QString m_startOffer;
+    bool m_desktopHint = false;
     bool m_noPicture = false;
     QSize m_canvas;
     int m_turn = 0;

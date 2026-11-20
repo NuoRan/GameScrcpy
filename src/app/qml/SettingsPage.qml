@@ -439,6 +439,48 @@ Item {
                 }
 
                 SettingCard {
+                    title: qsTr("Independent displays")
+                    iconName: "monitor-smartphone"
+                    tone: "azure"
+                    note: qsTr("Used by app displays opened afterwards.")
+
+                    SelectSetting {
+                        id: independentSize
+
+                        path: "independentDisplay.size"
+                        labels: ({ same: qsTr("Same as the phone"), "720p": "720p", "1080p": "1080p",
+                                   "1440p": "1440p", custom: qsTr("Custom…") })
+                    }
+                    NumberSetting {
+                        objectName: "independentDisplayWidth"
+                        path: "independentDisplay.width"
+                        unit: "px"
+                        shown: independentSize.value === "custom"
+                    }
+                    NumberSetting {
+                        objectName: "independentDisplayHeight"
+                        path: "independentDisplay.height"
+                        unit: "px"
+                        shown: independentSize.value === "custom"
+                    }
+                    SliderSetting {
+                        path: "independentDisplay.density"
+                        unit: "dpi"
+                        step: 10
+                        sliderFrom: 72
+                        sliderTo: 640
+                        marks: [120, 160, 240, 320, 480, 640]
+                        special: ({
+                            value: 0,
+                            text: qsTr("Same as the phone"),
+                            word: qsTr("Same"),
+                            fallback: 420,
+                            note: qsTr("The phone's own density")
+                        })
+                    }
+                }
+
+                SettingCard {
                     title: qsTr("Display")
                     iconName: "gauge"
                     tone: "azure"

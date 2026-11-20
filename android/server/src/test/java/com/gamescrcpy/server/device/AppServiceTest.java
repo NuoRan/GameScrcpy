@@ -99,6 +99,14 @@ class AppServiceTest {
             }
             started.add(packageName + "@" + displayId + (forceStop ? " stopped first" : ""));
         }
+
+        @Override
+        public void startHome(int displayId) throws AppService.Failure {
+            if (displayId < 0) {
+                throw new AppService.Failure(ErrorCode.NOT_FOUND, "no desktop here");
+            }
+            started.add("desktop@" + displayId);
+        }
     }
 
     private final Phone phone = new Phone();
@@ -249,5 +257,16 @@ class AppServiceTest {
         service.start(startRequest("nolauncher", 0));
         assertEquals("notFound: nolauncher has no launcher entry", notices.poll(WAIT_SECONDS, TimeUnit.SECONDS));
         assertNull(phone.started.poll(100, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void theDesktopStartsOnTheDisplayTheVideoShows() throws Exception {
+        service.home();
+        assertEquals("notFound: desktop: no video display to put it on yet",
+                notices.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+
+        videoDisplay.set(9);
+        service.home();
+        assertEquals("desktop@9", phone.started.poll(WAIT_SECONDS, TimeUnit.SECONDS));
     }
 }

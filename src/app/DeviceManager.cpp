@@ -1029,6 +1029,8 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.profiles = m_library != nullptr ? m_library->usableCount() : 0;
     facts.apps = row.host.isEmpty() && hasCapability(row, protocol::Welcome::kApps) && row.demo == nullptr;
     facts.files = filesOnline(row);
+    facts.independent = row.host.isEmpty() && row.demo == nullptr &&
+                        hasCapability(row, protocol::Welcome::kIndependentDisplay);
     facts.noPicture = noPictureOf(row);
     facts.recording = m_recordings != nullptr && m_recordings->running(row.serial);
     facts.systemPanel = panelReachOf(row) == PanelReach::Ready;
@@ -8244,8 +8246,24 @@ bool DeviceManager::requestAppIcon(const QString& serial, std::uint32_t requestI
            controller->requestAppIcon(requestId, package, sizePx);
 }
 
-void DeviceManager::launchApp(const QString& serial, const QString& package, const QString& label, bool independent)
+void DeviceManager::launchApp(const QString& serial, const QString& package, const QString& label, bool independent,
+                              const QString& target)
 {
+    if (!target.isEmpty()) {
+        const int at = indexOf(target);
+        if (at >= 0) {
+            Row& display = m_rows[static_cast<std::size_t>(at)];
+            if (display.host == serial && display.controller != nullptr && active(display.session.phase) &&
+                display.session.phase != session::SessionPhase::Stopping) {
+                if (display.controller->startApp(package)) {
+                    qInfo("starting %s on the independent display %s of %s", qUtf8Printable(package),
+                          qUtf8Printable(display.appLabel), qUtf8Printable(serial));
+                    showWindow(target);
+                }
+                return;
+            }
+        }
+    }
     const int index = indexOf(serial);
     if (index < 0 || package.isEmpty()) {
         return;
@@ -8273,6 +8291,35 @@ void DeviceManager::launchApp(const QString& serial, const QString& package, con
         return;
     }
     openAppDisplay(phone, package, label);
+}
+
+void DeviceManager::openDesktop(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    const Row& phone = m_rows[static_cast<std::size_t>(index)];
+    if (phone.controller == nullptr || !phone.host.isEmpty() || !streaming(phone) ||
+        !hasCapability(phone, protocol::Welcome::kIndependentDisplay)) {
+        return;
+    }
+    const auto running = std::ranges::find_if(m_rows, [&serial](const Row& row) {
+        return row.host == serial && row.appPackage.isEmpty() && active(row.session.phase) &&
+               row.session.phase != session::SessionPhase::Stopping;
+    });
+    if (running != m_rows.end()) {
+        const QString key = running->serial;
+        showWindow(key);
+        return;
+    }
+    openAppDisplay(phone, {}, tr("Desktop"), true);
+}
+
+QString DeviceManager::hostOf(const QString& serial) const
+{
+    const int index = indexOf(serial);
+    return index >= 0 ? m_rows[static_cast<std::size_t>(index)].host : QString();
 }
 
 void DeviceManager::installApk(const QStringList& serials, const QString& apkPath)
@@ -8374,7 +8421,7 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
             [this](std::uint32_t requestId, const QImage& image) { finishScreenshot(requestId, image); });
 }
 
-void DeviceManager::openAppDisplay(const Row& phone, const QString& package, const QString& label)
+void DeviceManager::openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop)
 {
     Row row;
     row.serial = QStringLiteral("%1#%2").arg(phone.serial).arg(++m_appDisplays);
@@ -8396,13 +8443,19 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     const session::TransportChoice transport = row.transport;
     const std::string deviceId = row.deviceId.toStdString();
     auto* controller = new SessionController(m_adb, row.host, m_package, m_graphics, this);
-    controller->showAppDisplay(package);
+    if (desktop) {
+        controller->showDesktopDisplay();
+    } else {
+        controller->showAppDisplay(package);
+    }
+    controller->setAppDisplayPhoneSize(naturalScreenOf(phone.screen, phone.rotation));
     controller->forceTouchBackend(m_touchBackend);
     if (phone.transported) {
         controller->setHostFactory(transportHost(*phone.transported));
     }
     row.controller = controller;
-    qInfo("opening %s of %s on an independent display", qUtf8Printable(package), qUtf8Printable(row.host));
+    qInfo("opening %s of %s on an independent display", desktop ? "the desktop" : qUtf8Printable(package),
+          qUtf8Printable(row.host));
     const int at = static_cast<int>(m_rows.size());
     beginInsertRows({}, at, at);
     m_rows.push_back(std::move(row));
@@ -8420,7 +8473,9 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     connect(controller, &SessionController::foregroundAppChanged, this,
             [this, key](const QString& foreground, const QString&, bool game) { foregroundApp(key, foreground, game); });
     connect(controller, &SessionController::refused, this,
-            [this, key](protocol::ErrorCode code, const QString&) { appDisplayRefused(key, code); });
+            [this, key](protocol::ErrorCode code, const QString& message) {
+                appDisplayRefused(key, code, message);
+            });
     connect(controller, &SessionController::latencyTestChanged, this, [this, key] {
         const int index = indexOf(key);
         if (index < 0) {
@@ -8448,9 +8503,20 @@ void DeviceManager::appDisplayChanged(const QString& key, const session::Session
     }
 }
 
-void DeviceManager::appDisplayRefused(const QString& key, protocol::ErrorCode code)
+void DeviceManager::appDisplayRefused(const QString& key, protocol::ErrorCode code, const QString& message)
 {
-    if (code == protocol::ErrorCode::ChannelUnavailable || code == protocol::ErrorCode::NotFound) {
+    if (message.startsWith(u"desktop: ")) {
+        qInfo("the desktop of %s: %s", qUtf8Printable(key), qUtf8Printable(message));
+        if (const int index = indexOf(key); index >= 0) {
+            if (MirrorWindow* mirror = m_rows[static_cast<std::size_t>(index)].mirror; mirror != nullptr) {
+                mirror->setDesktopHint(true);
+            }
+        }
+        return;
+    }
+    const int index = indexOf(key);
+    const bool desktop = index >= 0 && m_rows[static_cast<std::size_t>(index)].appPackage.isEmpty();
+    if (code == protocol::ErrorCode::ChannelUnavailable || (code == protocol::ErrorCode::NotFound && !desktop)) {
         endAppDisplay(key);
     }
 }

@@ -397,6 +397,11 @@ void AppCatalog::setFilter(int filter)
 
 void AppCatalog::open(const QString& serial)
 {
+    openFor(serial, {});
+}
+
+void AppCatalog::openFor(const QString& serial, const QString& target)
+{
     if (serial != m_serial) {
         m_serial = serial;
         m_model.reset({});
@@ -416,6 +421,7 @@ void AppCatalog::open(const QString& serial)
         emit selectionChanged();
         emit workChanged();
     }
+    m_target = target;
     m_wantList = !serial.isEmpty();
     m_listFailed = false;
     refresh();
@@ -423,7 +429,7 @@ void AppCatalog::open(const QString& serial)
 
 void AppCatalog::close()
 {
-    open({});
+    openFor({}, {});
 }
 
 void AppCatalog::reload()
@@ -443,8 +449,17 @@ void AppCatalog::launch(const QString& package, bool independent)
         return;
     }
     qInfo("starting %s (%s)%s", qUtf8Printable(app->label), qUtf8Printable(package),
-          independent ? " on an independent display" : "");
-    m_source.launch(m_serial, package, app->label, independent);
+          independent ? " on an independent display" : m_target.isEmpty() ? "" : " on an app display");
+    m_source.launch(m_serial, package, app->label, independent, independent ? QString() : m_target);
+}
+
+void AppCatalog::openDesktop()
+{
+    if (!ready() || !m_availability.independent || !m_source.desktop) {
+        return;
+    }
+    qInfo("opening the desktop of %s on an independent display", qUtf8Printable(m_serial));
+    m_source.desktop(m_serial);
 }
 
 void AppCatalog::copyPackage(const QString& package) const

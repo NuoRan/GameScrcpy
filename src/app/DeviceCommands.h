@@ -45,6 +45,7 @@ struct DeviceFacts {
     bool usbDebugging = false;
     bool apps = false;
     bool files = false;
+    bool independent = false;
     bool noPicture = false;
     bool recording = false;
     bool systemPanel = false;

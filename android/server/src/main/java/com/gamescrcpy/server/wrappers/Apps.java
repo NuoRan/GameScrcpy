@@ -1,7 +1,9 @@
 package com.gamescrcpy.server.wrappers;
 
 import android.annotation.SuppressLint;
+import android.app.ActivityManager;
 import android.app.ActivityOptions;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -10,14 +12,17 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.IInterface;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
+import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.device.AppService;
 import com.gamescrcpy.server.device.ForegroundTracker;
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -28,18 +33,24 @@ import java.util.Set;
 public final class Apps implements AppService.Platform {
 
     private static final int USER_CURRENT = -2;
+    private static final int TASKS_PER_DISPLAY_LOOKUP = 32;
+    private static final Field TASK_DISPLAY = taskField("displayId");
+    private static final Field TASK_BOUNDS = taskField("bounds");
     private static final int INCLUDE_DISABLED =
             PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS;
     private final PackageManager packages;
     private final IInterface activities;
     private final Method startActivity;
     private final Method forceStop;
+    private final ActivityManager tasks;
 
-    private Apps(PackageManager packages, IInterface activities, Method startActivity, Method forceStop) {
+    private Apps(PackageManager packages, IInterface activities, Method startActivity, Method forceStop,
+                 ActivityManager tasks) {
         this.packages = packages;
         this.activities = activities;
         this.startActivity = startActivity;
         this.forceStop = forceStop;
+        this.tasks = tasks;
     }
 
     public static Apps create() throws PlatformException {
@@ -58,7 +69,7 @@ public final class Apps implements AppService.Platform {
                     IBinder.class, String.class, int.class, int.class, Class.forName("android.app.ProfilerInfo"),
                     Bundle.class, int.class);
             final Method stop = activities.getClass().getMethod("forceStopPackage", String.class, int.class);
-            return new Apps(packages, activities, start, stop);
+            return new Apps(packages, activities, start, stop, context.getSystemService(ActivityManager.class));
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new PlatformException("apps cannot be started from the shell", e);
         }
@@ -149,6 +160,133 @@ public final class Apps implements AppService.Platform {
             throw new AppService.Failure(ErrorCode.INTERNAL_ERROR, "the system refused to start " + packageName
                     + " (result " + result + ")");
         }
+        logTopTask(displayId, "after starting " + packageName);
+    }
+
+    @Override
+    public void startHome(int displayId) throws AppService.Failure {
+        final Intent home = homeIntent();
+        if (home == null) {
+            throw new AppService.Failure(ErrorCode.NOT_FOUND, "this phone has no home screen");
+        }
+        final ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchDisplayId(displayId);
+        final int result;
+        try {
+            result = (int) startActivity.invoke(activities, null, ProcessEnvironment.SHELL_PACKAGE, home, null, null,
+                    null, 0, 0, null, options.toBundle(), USER_CURRENT);
+        } catch (InvocationTargetException e) {
+            throw new AppService.Failure(ErrorCode.INTERNAL_ERROR, "the system refused the home screen: "
+                    + e.getCause(), e);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw new AppService.Failure(ErrorCode.INTERNAL_ERROR, "cannot start the home screen: " + e, e);
+        }
+        if (result < 0) {
+            throw new AppService.Failure(ErrorCode.INTERNAL_ERROR,
+                    "the system refused the home screen (result " + result + ")");
+        }
+        Log.i("asked for the home screen " + home.getComponent() + " on display " + displayId);
+        if (!showsHome(displayId, home)) {
+            throw new AppService.Failure(ErrorCode.NOT_FOUND,
+                    "this phone shows no home screen on an independent display");
+        }
+    }
+
+    @SuppressLint("QueryPermissionsNeeded")
+    private Intent homeIntent() {
+        for (String category : new String[] {Intent.CATEGORY_SECONDARY_HOME, Intent.CATEGORY_HOME}) {
+            final Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(category);
+            final ResolveInfo resolved = packages.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+            if (resolved != null && resolved.activityInfo != null) {
+                intent.setComponent(new ComponentName(resolved.activityInfo.packageName, resolved.activityInfo.name));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                return intent;
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean showsHome(int displayId, Intent home) {
+        if (tasks == null || TASK_DISPLAY == null) {
+            return true;
+        }
+        final List<ActivityManager.RunningTaskInfo> running;
+        try {
+            running = tasks.getRunningTasks(TASKS_PER_DISPLAY_LOOKUP);
+        } catch (RuntimeException e) {
+            Log.w("cannot read the tasks to check the desktop", e);
+            return true;
+        }
+        if (running == null) {
+            return false;
+        }
+        final String wanted = home.getComponent().getPackageName();
+        for (ActivityManager.RunningTaskInfo task : running) {
+            if (displayOf(task) != displayId) {
+                continue;
+            }
+            final ComponentName top = task.topActivity;
+            Log.i("display " + displayId + " shows " + (top == null ? "no activity" : top.flattenToShortString())
+                    + " in " + boundsOf(task));
+            return top != null && wanted.equals(top.getPackageName());
+        }
+        return false;
+    }
+
+    private static int displayOf(ActivityManager.RunningTaskInfo task) {
+        try {
+            return TASK_DISPLAY.getInt(task);
+        } catch (IllegalAccessException e) {
+            return 0;
+        }
+    }
+
+    private static Field taskField(String name) {
+        try {
+            return Class.forName("android.app.TaskInfo").getField(name);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String boundsOf(ActivityManager.RunningTaskInfo task) {
+        if (TASK_BOUNDS == null) {
+            return "size unknown";
+        }
+        try {
+            final Object value = TASK_BOUNDS.get(task);
+            return value instanceof Rect bounds ? bounds.flattenToString() : "size unknown";
+        } catch (IllegalAccessException e) {
+            return "size unknown";
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void logTopTask(int displayId, String event) {
+        if (tasks == null || TASK_DISPLAY == null) {
+            return;
+        }
+        final List<ActivityManager.RunningTaskInfo> running;
+        try {
+            running = tasks.getRunningTasks(TASKS_PER_DISPLAY_LOOKUP);
+        } catch (RuntimeException e) {
+            Log.d(event + ": cannot read the tasks of display " + displayId + ": " + e);
+            return;
+        }
+        if (running == null) {
+            return;
+        }
+        for (ActivityManager.RunningTaskInfo task : running) {
+            if (displayOf(task) != displayId) {
+                continue;
+            }
+            final ComponentName top = task.topActivity;
+            Log.i(event + ": display " + displayId + " shows " + (top == null ? "no activity"
+                    : top.flattenToShortString()) + " in " + boundsOf(task));
+            return;
+        }
+        Log.i(event + ": display " + displayId + " shows no task");
     }
 
     @SuppressWarnings("deprecation")

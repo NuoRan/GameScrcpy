@@ -29,7 +29,7 @@ using ToServerMessage = std::variant<
     TouchFrame, Key, Text, Scroll, BackOrScreenOn, UhidCreate, UhidInput, UhidDestroy, UhidFeature,
     ConfigureVideo, SetVideoBitrate, SetMaxFps, RequestKeyFrame, SetVideoPaused, ConfigureAudio,
     SetClipboard, GetClipboard, SetDisplayPower, SetOrientation, StartApp, SystemPanel,
-    RequestAppList, RequestAppIcon, RequestScreenshot, SetShowTouches, SubscribeStatus,
+    RequestAppList, RequestAppIcon, RequestScreenshot, SetShowTouches, SubscribeStatus, StartHome,
     Ping, Goodbye, ReceiverReport,
     CompanionHello, CursorState,
     CommitText, EditorAction, KeyHintLayout, KeyHintState,

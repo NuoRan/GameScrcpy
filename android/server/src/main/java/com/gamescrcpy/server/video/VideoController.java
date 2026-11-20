@@ -252,6 +252,12 @@ public final class VideoController {
             }
         }
         final int displayId = independent.create(width, height, densityDpi);
+        final DisplaySnapshot made = displays.snapshot(displayId);
+        if (made != null) {
+            Log.i("independent display " + displayId + " is " + made.width() + "x" + made.height() + " at "
+                    + made.densityDpi() + " dpi, rotation " + made.rotation() + " (asked " + message.virtualWidth + "x"
+                    + message.virtualHeight + " at " + message.virtualDensity + " dpi)");
+        }
         return new Independent(displayId, message.virtualWidth, message.virtualHeight, message.virtualDensity,
                 densityDpi);
     }
@@ -352,9 +358,14 @@ public final class VideoController {
             return false;
         }
         if (uprightTurns >= MAX_UPRIGHT_TURNS) {
+            Log.i("independent display " + shown.displayId() + " turned to rotation " + snapshot.rotation() + " again; "
+                    + "keeping its " + snapshot.width() + "x" + snapshot.height() + " size");
             return false;
         }
         ++uprightTurns;
+        Log.i("independent display " + shown.displayId() + " turned to rotation " + snapshot.rotation() + " at "
+                + snapshot.width() + "x" + snapshot.height() + " at " + shown.densityDpi()
+                + " dpi; resizing it so the picture stays upright");
         independent.resize(shown.displayId(), snapshot.width(), snapshot.height(), shown.densityDpi());
         return true;
     }

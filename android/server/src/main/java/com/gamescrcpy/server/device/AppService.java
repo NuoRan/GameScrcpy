@@ -49,6 +49,8 @@ public final class AppService implements AutoCloseable {
         byte[] icon(String packageName, int sizePx) throws Failure;
 
         void start(String packageName, int displayId, boolean forceStop) throws Failure;
+
+        void startHome(int displayId) throws Failure;
     }
 
     public interface Notices {
@@ -128,6 +130,24 @@ public final class AppService implements AutoCloseable {
                 launchFailed(e.code(), e.getMessage());
             } catch (RuntimeException e) {
                 launchFailed(ErrorCode.INTERNAL_ERROR, "cannot start " + packageName + ": " + e);
+            }
+        });
+    }
+
+    public void home() {
+        final int displayId = videoDisplay.getAsInt();
+        if (displayId == NO_DISPLAY) {
+            launchFailed(ErrorCode.NOT_FOUND, "desktop: no video display to put it on yet");
+            return;
+        }
+        launches.execute(() -> {
+            try {
+                platform.startHome(displayId);
+                Log.i("the desktop is on display " + displayId);
+            } catch (Failure e) {
+                launchFailed(e.code(), "desktop: " + e.getMessage());
+            } catch (RuntimeException e) {
+                launchFailed(ErrorCode.INTERNAL_ERROR, "desktop: cannot start the home screen: " + e);
             }
         });
     }

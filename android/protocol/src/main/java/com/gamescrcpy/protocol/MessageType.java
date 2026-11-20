@@ -36,6 +36,7 @@ public enum MessageType {
     REQUEST_SCREENSHOT(0x0309, "RequestScreenshot", Messages.RequestScreenshot::new),
     SET_SHOW_TOUCHES(0x030A, "SetShowTouches", Messages.SetShowTouches::new),
     SUBSCRIBE_STATUS(0x030B, "SubscribeStatus", Messages.SubscribeStatus::new),
+    START_HOME(0x030C, "StartHome", Messages.StartHome::new),
 
     PING(0x0401, "Ping", Messages.Ping::new),
     GOODBYE(0x0402, "Goodbye", Messages.Goodbye::new),

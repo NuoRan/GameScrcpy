@@ -1,5 +1,6 @@
 #include "SessionController.h"
 
+#include "AppDisplay.h"
 #include "UhidMouse.h"
 
 #include <gs/base/BuildInfo.h>
@@ -101,6 +102,13 @@ public:
             m_frameScale = displayLong > 0
                                ? static_cast<double>(std::max(info->frameWidth, info->frameHeight)) / displayLong
                                : 1.0;
+            if (m_controller.showsAppDisplay()) {
+                qInfo("independent display of %s: video session %u sends %ux%u of a %ux%u display at rotation %u",
+                      qUtf8Printable(m_controller.m_serial), static_cast<unsigned>(packet.header.session),
+                      static_cast<unsigned>(info->frameWidth), static_cast<unsigned>(info->frameHeight),
+                      static_cast<unsigned>(info->displayWidth), static_cast<unsigned>(info->displayHeight),
+                      static_cast<unsigned>(info->rotation));
+            }
         }
         if (m_awaitingKeyFrame && packet.header.kind == protocol::MediaKind::Frame && !packet.header.keyFrame) {
             return;
@@ -229,6 +237,8 @@ public:
                 (capabilities & protocol::Welcome::kClipboard) != 0 && !controller->showsAppDisplay();
             controller->m_clipboardAsked = false;
             controller->m_launchPending = controller->m_launchPending || (controller->showsAppDisplay() && !resumed);
+            controller->m_desktopPending =
+                controller->m_desktopPending || (controller->showsDesktop() && !resumed);
             emit controller->welcomed(manufacturer, model);
             emit controller->codecsDescribed(codecs);
             if (audio != protocol::AudioStatus::Available) {
@@ -930,6 +940,17 @@ void SessionController::start(session::TransportChoice transport, const settings
     video.bitrate = controlOnly ? kControlOnlyBitrate : static_cast<std::uint32_t>(settings.video.bitrateKbps) * 1000U;
     if (showsAppDisplay()) {
         video.source = protocol::VideoSource::VirtualDisplay;
+        const AppDisplaySize display = independentDisplaySize(settings.independentDisplay, m_appDisplayPhone.width(),
+                                                              m_appDisplayPhone.height());
+        video.virtualWidth = static_cast<std::uint16_t>(display.width);
+        video.virtualHeight = static_cast<std::uint16_t>(display.height);
+        video.virtualDensity = static_cast<std::uint16_t>(display.density);
+        qInfo("independent display of %s: %ux%u at %u dpi (asked for setting %d, phone %dx%d), video at most %u px "
+              "and %u fps",
+              qUtf8Printable(m_serial), static_cast<unsigned>(video.virtualWidth),
+              static_cast<unsigned>(video.virtualHeight), static_cast<unsigned>(video.virtualDensity),
+              static_cast<int>(settings.independentDisplay.size), m_appDisplayPhone.width(),
+              m_appDisplayPhone.height(), static_cast<unsigned>(video.maxSize), static_cast<unsigned>(video.maxFps));
     }
     options.video = video;
     if (!showsAppDisplay()) {
@@ -940,6 +961,7 @@ void SessionController::start(session::TransportChoice transport, const settings
     }
     options.bulk = !showsAppDisplay();
     m_launchPending = false;
+    m_desktopPending = false;
     m_bulkReady = false;
     std::unique_ptr<session::ServerHost> host = m_hostFactory ? m_hostFactory() : nullptr;
     if (host == nullptr) {
@@ -983,7 +1005,14 @@ void SessionController::stop()
 
 void SessionController::showAppDisplay(const QString& package)
 {
+    m_appDisplay = true;
     m_appPackage = package;
+}
+
+void SessionController::showDesktopDisplay()
+{
+    m_appDisplay = true;
+    m_appPackage.clear();
 }
 
 bool SessionController::requestAppList(std::uint32_t requestId)
@@ -1036,12 +1065,29 @@ bool SessionController::startApp(const QString& package, bool forceStop)
     return m_session->send(start);
 }
 
+bool SessionController::startHome()
+{
+    if (!m_session || m_phase != session::SessionPhase::Streaming || !showsAppDisplay() ||
+        (m_capabilities & protocol::Welcome::kApps) == 0 ||
+        (m_capabilities & protocol::Welcome::kIndependentDisplay) == 0) {
+        return false;
+    }
+    return m_session->send(protocol::StartHome{});
+}
+
 void SessionController::applyLaunch()
 {
-    if (!m_launchPending || !showsAppDisplay()) {
+    if (!m_desktopPending && !m_launchPending) {
         return;
     }
-    m_launchPending = false;
+    if (std::exchange(m_desktopPending, false)) {
+        if (startHome()) {
+            qInfo("showing the desktop on the independent display of %s", qUtf8Printable(m_serial));
+        }
+    }
+    if (!std::exchange(m_launchPending, false) || !showsAppDisplay() || m_appPackage.isEmpty()) {
+        return;
+    }
     if (startApp(m_appPackage)) {
         qInfo("starting %s on an independent display of %s", qUtf8Printable(m_appPackage), qUtf8Printable(m_serial));
     }

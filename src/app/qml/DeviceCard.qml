@@ -117,6 +117,7 @@ Card {
     DeviceCommand { id: networkCommand; command: "device.network" }
     DeviceCommand { id: settingsCommand; command: "device.settings" }
     DeviceCommand { id: appsCommand; command: "device.apps" }
+    DeviceCommand { id: desktopCommand; command: "device.desktop" }
     DeviceCommand { id: filesCommand; command: "device.files" }
 
     component Figure: Row {
@@ -531,7 +532,8 @@ Card {
                 Button {
                     id: moreButton
 
-                    readonly property bool ownItems: appsCommand.enabled || filesCommand.enabled || screenCommand.enabled
+                    readonly property bool ownItems: appsCommand.enabled || desktopCommand.enabled
+                                                     || filesCommand.enabled || screenCommand.enabled
                                                      || followCommand.enabled || backCommand.enabled
                                                      || endWirelessCommand.enabled || networkCommand.enabled
                                                      || card.isCapture || card.menuActions.length > 0
@@ -578,6 +580,10 @@ Card {
                         CommandMenuItem {
                             objectName: "deviceApps"
                             commandState: appsCommand
+                        }
+                        CommandMenuItem {
+                            objectName: "deviceDesktop"
+                            commandState: desktopCommand
                         }
                         CommandMenuItem {
                             objectName: "deviceFiles"

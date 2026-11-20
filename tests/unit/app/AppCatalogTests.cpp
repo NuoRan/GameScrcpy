@@ -69,9 +69,11 @@ struct FakePhone {
                         return true;
                     },
                 .launch =
-                    [this](const QString& serial, const QString& package, const QString& label, bool independent) {
-                        launches.append(QStringLiteral("%1 %2 %3 %4")
-                                            .arg(serial, package, label, independent ? u"independent" : u"phone"));
+                    [this](const QString& serial, const QString& package, const QString& label, bool independent,
+                           const QString& target) {
+                        launches.append(QStringLiteral("%1 %2 %3 %4 %5")
+                                            .arg(serial, package, label, independent ? u"independent" : u"phone",
+                                                 target.isEmpty() ? QStringLiteral("-") : target));
                     }};
     }
 };
@@ -364,8 +366,22 @@ TEST_CASE("launching names the app, and an independent display only where the ph
     catalog.availabilityChanged(QStringLiteral("A"));
     CHECK_FALSE(catalog.independentDisplays());
     catalog.launch(QStringLiteral("com.game"), true);
-    CHECK(phone.launches == QStringList{QStringLiteral("A com.game Game phone"),
-                                        QStringLiteral("A com.game Game independent")});
+    CHECK(phone.launches == QStringList{QStringLiteral("A com.game Game phone -"),
+                                        QStringLiteral("A com.game Game independent -")});
+}
+
+TEST_CASE("R10: an app launched from an app display's Apps page goes to that display")
+{
+    QTemporaryDir dir;
+    FakePhone phone;
+    AppCatalog catalog(pathOf(dir), phone.source());
+    catalog.openFor(QStringLiteral("A"), QStringLiteral("A#3"));
+    catalog.listed(QStringLiteral("A"), phone.lists[0], {entry("com.game", "Game", 1, true)});
+
+    catalog.launch(QStringLiteral("com.game"), false);
+    catalog.launch(QStringLiteral("com.game"), true);
+    CHECK(phone.launches == QStringList{QStringLiteral("A com.game Game phone A#3"),
+                                        QStringLiteral("A com.game Game independent -")});
 }
 
 TEST_CASE("the catalog's filter and query reach the grid")

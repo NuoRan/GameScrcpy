@@ -51,6 +51,7 @@ enum class MessageType : std::uint16_t {
     RequestScreenshot = 0x0309,
     SetShowTouches = 0x030A,
     SubscribeStatus = 0x030B,
+    StartHome = 0x030C,
 
     Ping = 0x0401,
     Goodbye = 0x0402,
@@ -790,6 +791,18 @@ struct SubscribeStatus {
     }
 
     friend bool operator==(const SubscribeStatus&, const SubscribeStatus&) = default;
+};
+
+struct StartHome {
+    static constexpr MessageType kType = MessageType::StartHome;
+    static constexpr std::string_view kName = "StartHome";
+
+    template <typename V, typename Self>
+    static void visit(V&, Self&)
+    {
+    }
+
+    friend bool operator==(const StartHome&, const StartHome&) = default;
 };
 
 struct Ping {

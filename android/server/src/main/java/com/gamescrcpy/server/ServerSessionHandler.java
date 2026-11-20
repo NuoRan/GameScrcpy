@@ -27,6 +27,7 @@ import com.gamescrcpy.protocol.Messages.SetShowTouches;
 import com.gamescrcpy.protocol.Messages.SetVideoBitrate;
 import com.gamescrcpy.protocol.Messages.SetVideoPaused;
 import com.gamescrcpy.protocol.Messages.StartApp;
+import com.gamescrcpy.protocol.Messages.StartHome;
 import com.gamescrcpy.protocol.Messages.SubscribeStatus;
 import com.gamescrcpy.protocol.Messages.SystemPanel;
 import com.gamescrcpy.protocol.Messages.Text;
@@ -363,6 +364,12 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         } else if (message instanceof StartApp start) {
             if (apps != null) {
                 apps.start(start);
+            }
+        } else if (message instanceof StartHome) {
+            if (apps != null && video.supportsIndependentDisplays()) {
+                apps.home();
+            } else {
+                notice(ErrorCode.CHANNEL_UNAVAILABLE, "desktop: this phone cannot run an independent display");
             }
         } else if (message instanceof SubscribeStatus subscribe) {
             status.subscribe(subscribe.on, subscribe.periodMs);

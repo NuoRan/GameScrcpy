@@ -340,6 +340,7 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
     overlay->setProperty("textInput", m_textInput);
     overlay->setProperty("foregroundApp", m_foregroundApp);
     overlay->setProperty("startOffer", m_startOffer);
+    overlay->setProperty("desktopHint", m_desktopHint);
     overlay->setProperty("noPicture", m_noPicture);
     overlay->setProperty("controlTurn", m_turn);
     overlay->setProperty("recording", m_recording);
@@ -433,6 +434,17 @@ void MirrorWindow::setStartOffer(const QString& package)
     m_startOffer = package;
     if (m_overlay != nullptr) {
         m_overlay->setProperty("startOffer", package);
+    }
+}
+
+void MirrorWindow::setDesktopHint(bool shown)
+{
+    if (shown == m_desktopHint) {
+        return;
+    }
+    m_desktopHint = shown;
+    if (m_overlay != nullptr) {
+        m_overlay->setProperty("desktopHint", shown);
     }
 }
 

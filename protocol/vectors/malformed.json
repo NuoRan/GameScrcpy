@@ -382,6 +382,13 @@
       "hex": "02040000000100"
     },
     {
+      "name": "start-home-trailing",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "TrailingBytes",
+      "hex": "030c0000000100"
+    },
+    {
       "name": "channel-open-control-channel",
       "channel": "handshake",
       "direction": "toServer",

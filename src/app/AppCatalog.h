@@ -140,8 +140,10 @@ public:
         std::function<AppAvailability(const QString& serial)> availability;
         std::function<bool(const QString& serial, std::uint32_t requestId)> list;
         std::function<bool(const QString& serial, std::uint32_t requestId, const QString& package, int sizePx)> icon;
-        std::function<void(const QString& serial, const QString& package, const QString& label, bool independent)>
+        std::function<void(const QString& serial, const QString& package, const QString& label, bool independent,
+                           const QString& target)>
             launch;
+        std::function<void(const QString& serial)> desktop;
     };
 
     struct Actions {
@@ -183,9 +185,11 @@ public:
     [[nodiscard]] QString activity() const;
 
     Q_INVOKABLE void open(const QString& serial);
+    Q_INVOKABLE void openFor(const QString& serial, const QString& target);
     Q_INVOKABLE void close();
     Q_INVOKABLE void reload();
     Q_INVOKABLE void launch(const QString& package, bool independent);
+    Q_INVOKABLE void openDesktop();
     Q_INVOKABLE void copyPackage(const QString& package) const;
     Q_INVOKABLE void toggleChecked(const QString& package);
     Q_INVOKABLE void checkAll();
@@ -249,6 +253,7 @@ private:
     Source m_source;
     AppListModel m_model;
     QString m_serial;
+    QString m_target;
     AppAvailability m_availability;
     QString m_query;
     int m_filter = 0;

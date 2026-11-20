@@ -180,6 +180,8 @@ qt_add_qml_module(GameScrcpy
         AppCatalog.h
         AppCommandHost.cpp
         AppCommandHost.h
+        AppDisplay.cpp
+        AppDisplay.h
         AppEvents.cpp
         AppEvents.h
         AppInfo.cpp

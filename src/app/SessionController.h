@@ -59,7 +59,10 @@ public:
     void start(session::TransportChoice transport, const settings::Settings& settings);
     void stop();
     void showAppDisplay(const QString& package);
-    [[nodiscard]] bool showsAppDisplay() const noexcept { return !m_appPackage.isEmpty(); }
+    void showDesktopDisplay();
+    void setAppDisplayPhoneSize(const QSize& size) { m_appDisplayPhone = size; }
+    [[nodiscard]] bool showsAppDisplay() const noexcept { return m_appDisplay; }
+    [[nodiscard]] bool showsDesktop() const noexcept { return m_appDisplay && m_appPackage.isEmpty(); }
     void forceTouchBackend(std::optional<TouchBackend> backend) noexcept { m_forcedTouch = backend; }
     void setPictureSource(settings::PictureSource source) noexcept { m_pictureSource = source; }
     [[nodiscard]] settings::PictureSource pictureSource() const noexcept { return m_pictureSource; }
@@ -74,6 +77,7 @@ public:
     bool requestAppIcon(std::uint32_t requestId, const QString& package, int sizePx);
     bool requestScreenshot(std::uint32_t requestId, std::uint32_t displayId = 0);
     bool startApp(const QString& package, bool forceStop = false);
+    bool startHome();
     bool readPhoneClipboard();
     bool writePhoneClipboard(const QString& text);
     void pressKey(std::uint32_t keycode);
@@ -186,7 +190,10 @@ private:
     protocol::OrientationMode m_orientation = protocol::OrientationMode::Follow;
     bool m_statusReports = false;
     QString m_appPackage;
+    bool m_appDisplay = false;
+    QSize m_appDisplayPhone;
     bool m_launchPending = false;
+    bool m_desktopPending = false;
     bool m_bulkReady = false;
     void releaseSession();
 

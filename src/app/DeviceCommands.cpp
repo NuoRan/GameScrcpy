@@ -458,6 +458,20 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .enabled = [](const DeviceFacts& facts) { return facts.apps; },
          .run = [request](const DeviceFacts& facts) { request(QStringLiteral("device.apps"), facts.serial); }});
     add(table, host,
+        {.id = "device.appsHere",
+         .title = GS_TRANSLATE_NOOP("Commands", "Apps"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "applications launch start open independent display"),
+         .icon = "layout-grid",
+         .enabled = [](const DeviceFacts& facts) { return facts.connected; },
+         .run = [request](const DeviceFacts& facts) { request(QStringLiteral("device.appsHere"), facts.serial); }});
+    add(table, host,
+        {.id = "device.desktop",
+         .title = GS_TRANSLATE_NOOP("Commands", "Desktop on an independent display"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "desktop home launcher independent display new screen"),
+         .icon = "monitor-smartphone",
+         .enabled = [](const DeviceFacts& facts) { return facts.independent; },
+         .run = [request](const DeviceFacts& facts) { request(QStringLiteral("device.desktop"), facts.serial); }});
+    add(table, host,
         {.id = "device.files",
          .title = GS_TRANSLATE_NOOP("Commands", "Files"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "files folders storage upload download copy transfer sdcard"),

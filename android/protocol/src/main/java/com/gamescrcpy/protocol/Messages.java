@@ -623,6 +623,14 @@ public final class Messages {
         }
     }
 
+    public static final class StartHome implements Message {
+        @Override public MessageType type() { return MessageType.START_HOME; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+        }
+    }
+
     public static final class Ping implements Message {
         public long nonce;
         public long clientTimeUs;

@@ -213,6 +213,51 @@ struct Video {
     friend bool operator==(const Video&, const Video&) = default;
 };
 
+enum class AppDisplayPreset : std::uint8_t { Same, P720, P1080, P1440, Custom };
+inline constexpr std::array<std::string_view, 5> kAppDisplayPresetNames{"same", "720p", "1080p", "1440p", "custom"};
+
+struct IndependentDisplay {
+    AppDisplayPreset size = AppDisplayPreset::Same;
+    std::int32_t width = 1080;
+    std::int32_t height = 2400;
+    std::int32_t density = 0;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.choice("size", m.size, kAppDisplayPresetNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Independent display resolution"),
+                  .description = GS_TRANSLATE_NOOP(
+                      "Settings", "The size of the display opened for an app on its own, in the phone's proportions. "
+                                  "A smaller size keeps the phone's density, so the same layout takes fewer pixels "
+                                  "and looks denser; raise the density below to keep the layout the size it is on "
+                                  "the phone. Used by app displays opened afterwards."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "independent display virtual screen resolution size "
+                                                            "720p 1080p 1440p"),
+                  .scope = Scope::Device});
+        v.integer("width", m.width, 320, 8192,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Independent display width"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Used with a custom resolution. Rounded to a "
+                                                                "multiple of 8 for the video encoder."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "independent display width pixels custom"),
+                   .scope = Scope::Device});
+        v.integer("height", m.height, 320, 8192,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Independent display height"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Used with a custom resolution. Rounded to a "
+                                                                "multiple of 8 for the video encoder."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "independent display height pixels custom"),
+                   .scope = Scope::Device});
+        v.integer("density", m.density, 0, 640,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Independent display density"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "0 keeps the phone's density. More dots per inch "
+                                                                "make the same layout smaller on the screen."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "independent display density dpi scaling"),
+                   .scope = Scope::Device});
+    }
+
+    friend bool operator==(const IndependentDisplay&, const IndependentDisplay&) = default;
+};
+
 enum class TitleBarMode : std::uint8_t { Fixed, Auto };
 inline constexpr std::array<std::string_view, 2> kTitleBarModeNames{"fixed", "auto"};
 
@@ -996,6 +1041,7 @@ struct Settings {
     Updates updates;
     Appearance appearance;
     Video video;
+    IndependentDisplay independentDisplay;
     Display display;
     Audio audio;
     Speech speech;
@@ -1026,6 +1072,7 @@ struct Settings {
         v.object("updates", m.updates, Page::General);
         v.object("appearance", m.appearance, Page::Appearance);
         v.object("video", m.video, Page::Video);
+        v.object("independentDisplay", m.independentDisplay, Page::Video);
         v.object("display", m.display, Page::Video);
         v.object("audio", m.audio, Page::Audio);
         v.object("speech", m.speech, Page::Audio);

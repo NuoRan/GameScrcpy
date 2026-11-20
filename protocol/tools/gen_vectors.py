@@ -375,6 +375,11 @@ def _subscribe_status(w: Writer, f: dict) -> None:
     w.u16(f["periodMs"])
 
 
+@message("StartHome", 0x030C, "control")
+def _start_home(w: Writer, f: dict) -> None:
+    pass
+
+
 @message("Ping", 0x0401, "control")
 def _ping(w: Writer, f: dict) -> None:
     w.u32(f["nonce"])
@@ -900,6 +905,7 @@ def device_vectors() -> list[dict]:
         ok("subscribe-status-off", "SubscribeStatus", {"on": False, "periodMs": 2000}),
         ok("subscribe-status-fastest", "SubscribeStatus", {"on": True, "periodMs": STATUS_PERIOD_MIN}),
         ok("subscribe-status-slowest", "SubscribeStatus", {"on": True, "periodMs": STATUS_PERIOD_MAX}),
+        ok("start-home", "StartHome", {}),
     ]
 
 
@@ -1339,6 +1345,8 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0402, struct.pack(">H", len(ERROR_CODE)))),
         bad("request-key-frame-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x0204, b"\x00")),
+        bad("start-home-trailing", "control", "toServer", "TrailingBytes",
+            raw_frame(0x030C, b"\x00")),
         bad("channel-open-control-channel", "handshake", "toServer", "InvalidEnum",
             raw_frame(0x0005, b"\x00" + b"\x00" * 32)),
         bad("server-hello-bad-magic", "handshake", "toClient", "BadMagic",

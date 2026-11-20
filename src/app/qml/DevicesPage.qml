@@ -11,6 +11,7 @@ Item {
     id: page
 
     property string appsSerial
+    property string appsTarget
     property string filesSerial
     readonly property bool listShown: appsSerial === "" && filesSerial === ""
 
@@ -21,16 +22,25 @@ Item {
 
     function showApps(serial: string) {
         filesSerial = ""
+        appsTarget = ""
         appsSerial = serial
+    }
+
+    function showAppsForDisplay(displaySerial: string) {
+        filesSerial = ""
+        appsTarget = displaySerial
+        appsSerial = DeviceManager.hostOf(displaySerial)
     }
 
     function showFiles(serial: string) {
         appsSerial = ""
+        appsTarget = ""
         filesSerial = serial
     }
 
     function startPairing() {
         appsSerial = ""
+        appsTarget = ""
         filesSerial = ""
         AppSettings.wirelessCollapsed = false
         Qt.callLater(() => {
@@ -43,6 +53,7 @@ Item {
 
     function showNetwork() {
         appsSerial = ""
+        appsTarget = ""
         filesSerial = ""
         AppSettings.wirelessCollapsed = false
         Qt.callLater(() => list.positionViewAtEnd())
@@ -454,7 +465,11 @@ Item {
         active: page.appsSerial !== ""
         sourceComponent: AppsPage {
             serial: page.appsSerial
-            onBack: page.appsSerial = ""
+            target: page.appsTarget
+            onBack: {
+                page.appsSerial = ""
+                page.appsTarget = ""
+            }
         }
     }
 

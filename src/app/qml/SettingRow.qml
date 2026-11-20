@@ -46,7 +46,8 @@ SettingsRow {
     }
 
     width: parent ? parent.width : implicitWidth
-    visible: matched
+    property bool shown: true
+    visible: matched && shown
     divider: {
         const siblings = parent ? parent.visibleChildren : []
         for (let i = 0; i < siblings.length; ++i) {

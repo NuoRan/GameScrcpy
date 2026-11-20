@@ -377,6 +377,14 @@
         "periodMs": 60000
       },
       "hex": "030b0000000301ea60"
+    },
+    {
+      "name": "start-home",
+      "message": "StartHome",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {},
+      "hex": "030c00000000"
     }
   ]
 }
