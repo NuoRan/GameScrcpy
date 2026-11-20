@@ -191,6 +191,31 @@ Item {
             verify(Object.keys(reported).length > 0)
         }
 
+        function test_aBlockMarksWhatTheDraftAddsOrChanges() {
+            const graph = mock.eventGraph()
+            for (const node of graph.nodes) {
+                if (node.key === "pick")
+                    node.diff = "added"
+                else if (node.key === "wait")
+                    node.diff = "changed"
+            }
+            canvas.graph = graph
+            wait(0)
+            const added = findChild(canvas, "bpDiff_pick")
+            verify(added !== null)
+            verify(added.visible)
+            const changed = findChild(canvas, "bpDiff_wait")
+            verify(changed !== null)
+            verify(changed.visible)
+            const plain = findChild(canvas, "bpDiff_fTap")
+            verify(plain === null || plain.visible === false)
+
+            canvas.graph = mock.eventGraph()
+            wait(0)
+            const cleared = findChild(canvas, "bpDiff_pick")
+            verify(cleared === null || cleared.visible === false)
+        }
+
         function test_dragFromAnOutputToAnInputConnects() {
             dragBetween(centerOf(pinItem("pressKey", "exec", true)), centerOf(pinItem("log", "exec", false)))
             compare(connects.count, 1)

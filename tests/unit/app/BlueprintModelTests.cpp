@@ -416,4 +416,62 @@ TEST_CASE("R10 BP-APP-107 find lists what matches and focusing a node switches t
     CHECK(nodeCount(model) == 1);
 }
 
+TEST_CASE("R10 BP-APP-108 the marks of a draft compare its blocks with the blocks of the version in use")
+{
+    const Application application;
+    const QString draft = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n4","type":"flow.stop","x":300,"y":60,"data":{},"values":{},"comment":""}],"wires":[{"from":["n1","then"],"to":["n4","exec"]}],"comments":[]},{"id":"f1","kind":"function","name":"Combo","public":true,"pure":false,"category":"","description":"","inputs":[],"outputs":[],"locals":[],"nodes":[{"id":"n3","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+    FakeText text(draft);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+    CHECK(model.diffRemoved().isEmpty());
+
+    model.setDiffBase(draft);
+    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
+        CHECK(value.toMap().value(QStringLiteral("diff")).toString().isEmpty());
+    }
+    CHECK(model.diffRemoved().isEmpty());
+
+    model.setDiffBase(kBlueprint);
+    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
+        const QVariantMap node = value.toMap();
+        const QString key = node.value(QStringLiteral("key")).toString();
+        const QString mark = node.value(QStringLiteral("diff")).toString();
+        const QString expected = key == QStringLiteral("n4") ? QStringLiteral("added")
+                               : key == QStringLiteral("n1") ? QStringLiteral("changed")
+                                                             : QString();
+        CHECK(mark == expected);
+    }
+    REQUIRE(model.diffRemoved().size() == 1);
+    CHECK(model.diffRemoved().front().toMap().value(QStringLiteral("key")).toString() == QStringLiteral("n2"));
+    CHECK(model.diffRemoved().front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Delay"));
+
+    const QJsonDocument graph = QJsonDocument::fromJson(model.graphText().toUtf8());
+    CHECK(graph.object() == QJsonDocument::fromVariant(model.graph()).object());
+
+    model.setDiffBase(QString());
+    CHECK(model.diffRemoved().isEmpty());
+    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
+        CHECK(value.toMap().value(QStringLiteral("diff")).toString().isEmpty());
+    }
+}
+
+TEST_CASE("R10 BP-APP-109 a diff base that cannot be read leaves the canvas unmarked")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE_FALSE(pageWith(model, 2).isEmpty());
+
+    model.setDiffBase(QStringLiteral("{\"format\":"));
+    CHECK(model.diffRemoved().isEmpty());
+    for (const QVariant& value : model.graph().value(QStringLiteral("nodes")).toList()) {
+        CHECK(value.toMap().value(QStringLiteral("diff")).toString().isEmpty());
+    }
+}
+
 #include "BlueprintModelTests.moc"

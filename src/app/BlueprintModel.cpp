@@ -2,6 +2,7 @@
 
 #include "AppSettings.h"
 #include "BlueprintApi.h"
+#include "DraftDiff.h"
 #include "KeyLabels.h"
 #include "NativeExtensions.h"
 #include "QtConversions.h"
@@ -893,6 +894,30 @@ QString BlueprintModel::apply(const bp::Outcome& outcome)
     return {};
 }
 
+void BlueprintModel::publishDiff(const std::string& page)
+{
+    DraftGraphChanges changes;
+    if (!m_diffBase.isEmpty() && m_context != nullptr) {
+        const bp::ReadResult base = bp::readAsset(utf8(m_diffBase));
+        if (base.asset) {
+            changes = draftGraphChanges(*base.asset, m_bp->asset(), page, *m_context);
+        }
+    }
+    m_diffRemoved = changes.removed;
+    QVariantList nodes = m_graph.value(QStringLiteral("nodes")).toList();
+    for (QVariant& value : nodes) {
+        QVariantMap node = value.toMap();
+        const QString mark = changes.marks.value(node.value(QStringLiteral("key")).toString());
+        if (mark.isEmpty()) {
+            node.remove(QStringLiteral("diff"));
+        } else {
+            node.insert(QStringLiteral("diff"), mark);
+        }
+        value = node;
+    }
+    m_graph.insert(QStringLiteral("nodes"), nodes);
+}
+
 void BlueprintModel::publish()
 {
     syncEditor();
@@ -907,6 +932,7 @@ void BlueprintModel::publish()
         m_viewState.clear();
         m_results.clear();
         m_compileState = QStringLiteral("ok");
+        m_diffRemoved.clear();
         m_errorCount = 0;
         m_warningCount = 0;
         emit graphChanged();
@@ -965,6 +991,7 @@ void BlueprintModel::publish()
                                   {QStringLiteral("y"), view.y},
                                   {QStringLiteral("zoom"), view.zoom}};
     }
+    publishDiff(page);
     m_graphText = QString::fromUtf8(QJsonDocument::fromVariant(m_graph).toJson(QJsonDocument::Compact));
     std::set<QString> present;
     for (const QVariant& value : m_graph.value(QStringLiteral("nodes")).toList()) {
@@ -1068,6 +1095,16 @@ void BlueprintModel::setSelection(const QStringList& keys)
     m_selection = keys;
     emit selectionChanged();
     publishDetails();
+}
+
+void BlueprintModel::setDiffBase(const QString& base)
+{
+    if (base == m_diffBase) {
+        return;
+    }
+    m_diffBase = base;
+    emit diffBaseChanged();
+    publish();
 }
 
 QVariantList BlueprintModel::controls() const

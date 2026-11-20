@@ -2,7 +2,8 @@
 
 #include "QtConversions.h"
 
-#include <gs/blueprint/Document.h>
+#include <gs/bp/Asset.h>
+#include <gs/bp/Nodes.h>
 #include <gs/input/Profile.h>
 
 #include <QVariantMap>
@@ -90,6 +91,38 @@ QVariantMap lineEntry(const DraftLine& line)
                          : line.kind == DraftLine::Kind::Removed ? QStringLiteral("removed")
                                                                  : QStringLiteral("context");
     return {{QStringLiteral("kind"), kind}, {QStringLiteral("text"), line.text}};
+}
+
+QString nodeKindOf(const bp::NodeSpec& spec, std::string_view type)
+{
+    if (type == "reroute") {
+        return QStringLiteral("reroute");
+    }
+    if (type == "function.entry" || type == "state.entry") {
+        return QStringLiteral("entry");
+    }
+    if (type == "function.return" || type == "state.goto" || type == "state.finish") {
+        return QStringLiteral("return");
+    }
+    if (type == "machine.state") {
+        return QStringLiteral("state");
+    }
+    if (type == "flow.machine") {
+        return QStringLiteral("machine");
+    }
+    if (type == "default.action") {
+        return QStringLiteral("action");
+    }
+    if (spec.pure) {
+        return QStringLiteral("pure");
+    }
+    if (spec.event || type.starts_with("event.")) {
+        return QStringLiteral("event");
+    }
+    if (spec.tone == bp::Tone::Flow || spec.tone == bp::Tone::Wait) {
+        return QStringLiteral("flow");
+    }
+    return QStringLiteral("action");
 }
 
 }
@@ -276,50 +309,58 @@ QHash<QString, QString> draftControlChanges(const input::Profile& live, const in
     return marks;
 }
 
-QString draftNodeSignature(const blueprint::GraphNode& node)
+QString draftNodeSignature(const bp::Graph& graph, const bp::Node& node)
 {
+    const QChar unit(u'\u001f');
+    QStringList wires;
+    for (const bp::Wire& wire : graph.wires) {
+        if (wire.from.node == node.id) {
+            wires.push_back(QStringLiteral("out") + unit + toQString(wire.from.pin) + unit + toQString(wire.to.node) +
+                            unit + toQString(wire.to.pin));
+        } else if (wire.to.node == node.id) {
+            wires.push_back(QStringLiteral("in") + unit + toQString(wire.to.pin) + unit + toQString(wire.from.node) +
+                            unit + toQString(wire.from.pin));
+        }
+    }
+    std::sort(wires.begin(), wires.end());
+    constexpr auto safe = nlohmann::json::error_handler_t::replace;
     QStringList parts;
-    parts << toQString(node.kind) << toQString(node.tone) << toQString(node.icon) << toQString(node.title)
-          << toQString(node.badge) << toQString(node.subtitle) << toQString(node.note) << toQString(node.code)
-          << QString::number(node.floating ? 1 : 0) << QString::number(node.start ? 1 : 0) << toQString(node.problem);
-    for (const blueprint::GraphPin& pin : node.inputs) {
-        parts << QStringLiteral("in") << toQString(pin.name) << toQString(pin.type) << toQString(pin.value)
-              << QString::number(pin.connected ? 1 : 0) << QString::number(pin.optional ? 1 : 0);
-    }
-    for (const blueprint::GraphPin& pin : node.outputs) {
-        parts << QStringLiteral("out") << toQString(pin.name) << toQString(pin.type)
-              << QString::number(pin.connected ? 1 : 0);
-    }
-    return parts.join(QChar(u'\u001f'));
+    parts << toQString(node.type) << toQString(node.data.dump(-1, ' ', false, safe))
+          << toQString(node.values.dump(-1, ' ', false, safe)) << toQString(node.comment);
+    parts << wires;
+    return parts.join(unit);
 }
 
-DraftGraphChanges draftGraphChanges(const blueprint::Graph& live, const blueprint::Graph& draft)
+DraftGraphChanges draftGraphChanges(const bp::Asset& live, const bp::Asset& draft, std::string_view page,
+                                    const bp::Context& context)
 {
     DraftGraphChanges changes;
-    const auto findLive = [&live](std::string_view key) {
-        return std::ranges::find(live.nodes, key, &blueprint::GraphNode::key);
-    };
-    for (const blueprint::GraphNode& node : draft.nodes) {
-        const QString key = toQString(node.key);
-        const auto found = findLive(node.key);
-        if (found == live.nodes.end()) {
-            changes.marks.insert(key, draftChangeName(DraftChange::Added));
-            ++changes.added;
-        } else if (draftNodeSignature(node) != draftNodeSignature(*found)) {
-            changes.marks.insert(key, draftChangeName(DraftChange::Changed));
-            ++changes.changed;
+    const bp::Graph* livePage = bp::findGraph(live, page);
+    const bp::Graph* draftPage = bp::findGraph(draft, page);
+    if (draftPage != nullptr) {
+        for (const bp::Node& node : draftPage->nodes) {
+            const bp::Node* found = livePage != nullptr ? bp::findNode(*livePage, node.id) : nullptr;
+            if (found == nullptr) {
+                changes.marks.insert(toQString(node.id), draftChangeName(DraftChange::Added));
+                ++changes.added;
+            } else if (draftNodeSignature(*draftPage, node) != draftNodeSignature(*livePage, *found)) {
+                changes.marks.insert(toQString(node.id), draftChangeName(DraftChange::Changed));
+                ++changes.changed;
+            }
         }
     }
-    for (const blueprint::GraphNode& node : live.nodes) {
-        const auto found = std::ranges::find(draft.nodes, node.key, &blueprint::GraphNode::key);
-        if (found != draft.nodes.end()) {
-            continue;
+    if (livePage != nullptr) {
+        for (const bp::Node& node : livePage->nodes) {
+            if (draftPage != nullptr && bp::findNode(*draftPage, node.id) != nullptr) {
+                continue;
+            }
+            const bp::NodeSpec spec = bp::specOf(live, *livePage, node, context);
+            changes.removed.append(QVariantMap{{QStringLiteral("key"), toQString(node.id)},
+                                               {QStringLiteral("title"), toQString(spec.title)},
+                                               {QStringLiteral("kind"), nodeKindOf(spec, node.type)},
+                                               {QStringLiteral("note"), toQString(node.comment)}});
+            ++changes.removedCount;
         }
-        changes.removed.append(QVariantMap{{QStringLiteral("key"), toQString(node.key)},
-                                           {QStringLiteral("title"), toQString(node.title)},
-                                           {QStringLiteral("kind"), toQString(node.kind)},
-                                           {QStringLiteral("note"), toQString(node.note)}});
-        ++changes.removedCount;
     }
     return changes;
 }

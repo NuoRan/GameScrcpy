@@ -1,6 +1,7 @@
 #include "DraftDiff.h"
 
-#include <gs/blueprint/Document.h>
+#include <gs/bp/Asset.h>
+#include <gs/bp/Context.h>
 #include <gs/input/Profile.h>
 
 #include <doctest/doctest.h>
@@ -12,7 +13,6 @@
 #include <QVariantMap>
 
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
 
@@ -29,7 +29,7 @@ using gs::app::draftTextDiff;
 
 namespace {
 
-namespace bp = gs::blueprint;
+namespace bp = gs::bp;
 
 QString changeOf(const gs::input::Profile& live, const gs::input::Profile& draft, const QString& id)
 {
@@ -43,19 +43,65 @@ gs::input::Profile profileOf(const char* json)
     return loaded.profile;
 }
 
-bp::GraphNode nodeOf(const char* key, const char* title, const char* code = "")
+bp::Asset assetOf(const char* json)
 {
-    bp::GraphNode node;
-    node.key = key;
-    node.kind = "action";
-    node.tone = "flow";
-    node.icon = "play";
-    node.title = title;
-    node.code = code;
-    node.inputs = {};
-    node.outputs = {};
-    return node;
+    bp::ReadResult read = bp::readAsset(json);
+    REQUIRE(read.asset.has_value());
+    return *read.asset;
 }
+
+const char* const kLive = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},
+ {"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":500},"comment":"the wait"}],
+ "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json";
+
+const char* const kWithExtra = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},
+ {"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":500},"comment":"the wait"},
+ {"id":"n3","type":"flow.stop","x":300,"y":200,"data":{},"values":{},"comment":""}],
+ "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json";
+
+const char* const kSwapped = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},
+ {"id":"n3","type":"flow.stop","x":300,"y":60,"data":{},"values":{},"comment":""}],
+ "wires":[{"from":["n1","then"],"to":["n3","exec"]}],"comments":[]}]})json";
+
+const char* const kNewDuration = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},
+ {"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":800},"comment":"the wait"}],
+ "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json";
+
+const char* const kMoved = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":400,"y":360,"data":{},"values":{},"comment":""},
+ {"id":"n2","type":"flow.delay","x":900,"y":700,"data":{},"values":{"duration":500},"comment":"the wait"}],
+ "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json";
+
+const char* const kWired = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},
+ {"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":500},"comment":"the wait"}],
+ "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json";
+
+const char* const kUnwired = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},
+ {"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":500},"comment":"the wait"}],
+ "wires":[],"comments":[]}]})json";
+
+const char* const kSecondPage = R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+{"id":"g1","kind":"event","name":"Event Graph","nodes":[
+ {"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},
+ {"id":"n2","type":"flow.delay","x":300,"y":60,"data":{},"values":{"duration":500},"comment":"the wait"}],
+ "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]},
+{"id":"g2","kind":"function","name":"Combo","public":true,"pure":false,"category":"","description":"",
+ "inputs":[],"outputs":[],"locals":[],
+ "nodes":[{"id":"n9","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""}],
+ "wires":[],"comments":[]}]})json";
 
 std::vector<DraftLine::Kind> kindsOf(const DraftTextDiff& diff)
 {
@@ -209,49 +255,94 @@ TEST_CASE("draft component diff: the same profile has no marks, and an empty pro
     CHECK(marks.value(QStringLiteral("jump")) == u"removed");
 }
 
-TEST_CASE("draft blueprint diff: blocks are compared by key and signature, and removed blocks are listed")
+TEST_CASE("R10 draft blueprint diff: a block the draft adds is marked and the same file has no marks")
 {
-    bp::Graph live;
-    live.nodes.push_back(nodeOf("keys.F.onPress/setPosition#0", "Set position"));
-    live.nodes.push_back(nodeOf("keys.F.onPress/log#1", "Log"));
-    bp::Graph draft;
-    draft.nodes.push_back(nodeOf("keys.F.onPress/setPosition#0", "Set position"));
-    draft.nodes.push_back(nodeOf("keys.F.onPress/tap#1", "Tap", "await touch.tap(0.5, 0.5);"));
-    const DraftGraphChanges changes = gs::app::draftGraphChanges(live, draft);
-    CHECK(changes.marks.value(QStringLiteral("keys.F.onPress/setPosition#0")).isEmpty());
-    CHECK(changes.marks.value(QStringLiteral("keys.F.onPress/tap#1")) == u"added");
+    const bp::Asset live = assetOf(kLive);
+    const bp::Context context;
+    CHECK(gs::app::draftGraphChanges(live, live, "g1", context).empty());
+    CHECK(gs::app::draftGraphChanges(live, live, "nowhere", context).empty());
+
+    const DraftGraphChanges changes = gs::app::draftGraphChanges(live, assetOf(kWithExtra), "g1", context);
+    CHECK(changes.marks.value(QStringLiteral("n3")) == u"added");
+    CHECK(changes.marks.value(QStringLiteral("n1")).isEmpty());
+    CHECK(changes.marks.value(QStringLiteral("n2")).isEmpty());
     CHECK(changes.added == 1);
     CHECK(changes.changed == 0);
-    CHECK(changes.removedCount == 1);
-    REQUIRE(changes.removed.size() == 1);
-    CHECK(changes.removed.front().toMap().value(QStringLiteral("key")).toString() == u"keys.F.onPress/log#1");
-    CHECK(changes.removed.front().toMap().value(QStringLiteral("title")).toString() == u"Log");
+    CHECK(changes.removedCount == 0);
+    CHECK(changes.removed.isEmpty());
 }
 
-TEST_CASE("draft blueprint diff: a block whose value changed is changed, and the same graph has no marks")
+TEST_CASE("R10 draft blueprint diff: a page the live file does not have is all added, and the other way round all removed")
 {
-    bp::GraphPin pin;
-    pin.name = "position";
-    pin.label = "Position";
-    pin.type = "point";
-    pin.value = "0.2, 0.3";
-    bp::Graph live;
-    live.pins.push_back(pin);
-    bp::GraphNode node = nodeOf("keys.F.onPress/setPosition#0", "Set position");
-    node.inputs = std::span<const bp::GraphPin>(&live.pins.back(), 1);
-    live.nodes.push_back(node);
-    CHECK(gs::app::draftGraphChanges(live, live).empty());
+    const DraftGraphChanges added = gs::app::draftGraphChanges(assetOf(kLive), assetOf(kSecondPage), "g2",
+                                                              bp::Context{});
+    CHECK(added.marks.value(QStringLiteral("n9")) == u"added");
+    CHECK(added.added == 1);
+    CHECK(added.removedCount == 0);
 
-    bp::GraphPin moved = pin;
-    moved.value = "0.6, 0.7";
-    bp::Graph draft;
-    draft.pins.push_back(moved);
-    bp::GraphNode other = nodeOf("keys.F.onPress/setPosition#0", "Set position");
-    other.inputs = std::span<const bp::GraphPin>(&draft.pins.back(), 1);
-    draft.nodes.push_back(other);
-    const DraftGraphChanges changes = gs::app::draftGraphChanges(live, draft);
-    CHECK(changes.marks.value(QStringLiteral("keys.F.onPress/setPosition#0")) == u"changed");
+    const DraftGraphChanges removed = gs::app::draftGraphChanges(assetOf(kSecondPage), assetOf(kLive), "g2",
+                                                                bp::Context{});
+    CHECK(removed.added == 0);
+    CHECK(removed.removedCount == 1);
+    REQUIRE(removed.removed.size() == 1);
+    CHECK(removed.removed.front().toMap().value(QStringLiteral("key")).toString() == u"n9");
+    CHECK(removed.marks.isEmpty());
+}
+
+TEST_CASE("R10 draft blueprint diff: a block the draft removes is listed with its title, and the block that fed it changes")
+{
+    const DraftGraphChanges changes = gs::app::draftGraphChanges(assetOf(kLive), assetOf(kSwapped), "g1", bp::Context{});
+    CHECK(changes.marks.value(QStringLiteral("n3")) == u"added");
+    CHECK(changes.marks.value(QStringLiteral("n1")) == u"changed");
+    CHECK(changes.added == 1);
     CHECK(changes.changed == 1);
+    REQUIRE(changes.removedCount == 1);
+    REQUIRE(changes.removed.size() == 1);
+    const QVariantMap removed = changes.removed.front().toMap();
+    CHECK(removed.value(QStringLiteral("key")).toString() == u"n2");
+    CHECK(removed.value(QStringLiteral("title")).toString() == u"Delay");
+    CHECK(removed.value(QStringLiteral("kind")).toString() == u"flow");
+    CHECK(removed.value(QStringLiteral("note")).toString() == u"the wait");
+}
+
+TEST_CASE("R10 draft blueprint diff: a changed value is a change, a block that only moved is not")
+{
+    const bp::Asset live = assetOf(kLive);
+    const DraftGraphChanges changed = gs::app::draftGraphChanges(live, assetOf(kNewDuration), "g1", bp::Context{});
+    CHECK(changed.marks.value(QStringLiteral("n2")) == u"changed");
+    CHECK(changed.marks.value(QStringLiteral("n1")).isEmpty());
+    CHECK(changed.changed == 1);
+    CHECK(changed.added == 0);
+    CHECK(changed.removedCount == 0);
+
+    const DraftGraphChanges moved = gs::app::draftGraphChanges(live, assetOf(kMoved), "g1", bp::Context{});
+    CHECK(moved.empty());
+
+    const bp::Asset movedAsset = assetOf(kMoved);
+    const bp::Asset changedAsset = assetOf(kNewDuration);
+    const bp::Graph* graph = bp::findGraph(live, "g1");
+    const bp::Graph* movedGraph = bp::findGraph(movedAsset, "g1");
+    const bp::Graph* changedGraph = bp::findGraph(changedAsset, "g1");
+    REQUIRE(graph != nullptr);
+    REQUIRE(movedGraph != nullptr);
+    REQUIRE(changedGraph != nullptr);
+    const bp::Node* node = bp::findNode(*graph, "n2");
+    const bp::Node* movedNode = bp::findNode(*movedGraph, "n2");
+    const bp::Node* changedNode = bp::findNode(*changedGraph, "n2");
+    REQUIRE(node != nullptr);
+    REQUIRE(movedNode != nullptr);
+    REQUIRE(changedNode != nullptr);
+    CHECK(draftNodeSignature(*graph, *node) == draftNodeSignature(*movedGraph, *movedNode));
+    CHECK(draftNodeSignature(*graph, *node) != draftNodeSignature(*changedGraph, *changedNode));
+}
+
+TEST_CASE("R10 draft blueprint diff: a new wire changes both of the blocks it joins")
+{
+    const DraftGraphChanges changes = gs::app::draftGraphChanges(assetOf(kUnwired), assetOf(kWired), "g1",
+                                                                bp::Context{});
+    CHECK(changes.marks.value(QStringLiteral("n1")) == u"changed");
+    CHECK(changes.marks.value(QStringLiteral("n2")) == u"changed");
+    CHECK(changes.changed == 2);
+    CHECK(changes.added == 0);
     CHECK(changes.removedCount == 0);
-    CHECK(draftNodeSignature(live.nodes.front()) != draftNodeSignature(other));
 }

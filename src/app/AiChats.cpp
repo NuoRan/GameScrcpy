@@ -1,8 +1,8 @@
 #include "AiChats.h"
 
 #include "AppSettings.h"
+#include "BlueprintApi.h"
 #include "BlueprintLabels.h"
-#include "BlueprintModel.h"
 #include "Commands.h"
 #include "HelpLibrary.h"
 #include "McpGuides.h"
@@ -10,7 +10,8 @@
 #include "SettingsCatalog.h"
 
 #include <gs/base/Log.h>
-#include <gs/blueprint/Document.h>
+#include <gs/bp/Blueprint.h>
+#include <gs/bp/Nodes.h>
 #include <gs/input/Profile.h>
 #include <gs/platform/AtomicFile.h>
 
@@ -28,6 +29,7 @@
 #include <array>
 #include <cctype>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -107,10 +109,21 @@ QString cut(const QString& text, qsizetype most)
     return text.size() > most ? text.left(most) + u"\u2026"_s : text;
 }
 
-QString textOf(const nlohmann::ordered_json& item, const char* key)
+class EnglishLabels final : public bp::Labels
 {
-    return QString::fromStdString(item.value(key, std::string()));
-}
+public:
+    explicit EnglishLabels(const BlueprintLabels& labels)
+        : m_labels(labels)
+    {
+    }
+
+    [[nodiscard]] std::string text(std::string_view key) const override { return m_labels.english(key); }
+    [[nodiscard]] std::string english(std::string_view key) const override { return m_labels.english(key); }
+    [[nodiscard]] std::string keyName(std::string_view key) const override { return m_labels.keyName(key); }
+
+private:
+    const BlueprintLabels& m_labels;
+};
 
 QString textOf(const McpOutcome& outcome)
 {
@@ -297,10 +310,10 @@ QJsonArray AiChatTools::tools() const
     all.append(toolSchema(
         u"read_blocks"_s,
         u"Looks up the blocks of the logic view, the blueprint editor: each block's name as the user sees it, its "
-        u"English name, its group, the code it writes and what it does. With query it lists the blocks whose names or "
-        u"code mention the words; without it, the groups and the blocks in each. Use it to explain a block or to say "
+        u"English name, its group, the API it calls and what it does. With query it lists the blocks whose names or "
+        u"API mention the words; without it, the groups and the blocks in each. Use it to explain a block or to say "
         u"which block does something."_s,
-        QJsonObject{{u"query"_s, stringProperty(u"Words from a block's name or code, in any language."_s)}}));
+        QJsonObject{{u"query"_s, stringProperty(u"Words from a block's name or the API it calls, in any language."_s)}}));
     all.append(toolSchema(
         u"read_settings"_s,
         u"Reads GameScrcpy's settings: what each one does, the section of the settings page that has it, its value now "
@@ -444,7 +457,11 @@ McpOutcome AiChatTools::openPage(const QJsonObject& arguments) const
 McpOutcome AiChatTools::readBlocks(const QJsonObject& arguments)
 {
     static const BlueprintLabels labels;
-    blueprint::Environment environment = blueprintEnvironment({}, "logic.ts", &labels);
+    static const EnglishLabels englishLabels(labels);
+    auto context = std::make_shared<bp::Context>();
+    context->api = blueprintApi();
+    context->labels = &labels;
+    context->fileName = "logic.gsbp";
     std::map<std::string, QString, std::less<>> typeTitles;
     for (const std::string_view name : input::kControlTypeNames) {
         if (name == "component" || name == "behavior") {
@@ -454,51 +471,70 @@ McpOutcome AiChatTools::readBlocks(const QJsonObject& arguments)
         type[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(type[0])));
         const std::string title = labels.text("type:" + type);
         typeTitles.emplace(std::string(name), QString::fromStdString(title));
-        environment.controls.push_back({std::string(name), title, type, {}});
+        context->controls.push_back({std::string(name), title, type, {}});
     }
-    const blueprint::Document document({}, environment, blueprint::Layout{});
-    const nlohmann::ordered_json entries = document.catalog({}, {}, {}, {});
-    const auto groupOf = [&typeTitles](const nlohmann::ordered_json& entry) {
-        const auto owner = typeTitles.find(entry.value("control", std::string()));
-        return owner != typeTitles.end() ? u"blocks of a %1 component"_s.arg(owner->second) : textOf(entry, "group");
+    bp::Context english = *context;
+    english.labels = &englishLabels;
+    const bp::Asset asset = bp::Blueprint::starter(bp::AssetKind::Profile, *context);
+    std::vector<bp::CatalogEntry> entries;
+    std::map<std::string, QString, std::less<>> englishTitles;
+    if (!asset.graphs.empty()) {
+        const bp::Graph& graph = asset.graphs.front();
+        entries = bp::catalog(asset, graph, *context, {}, {}, {});
+        for (const bp::CatalogEntry& entry : bp::catalog(asset, graph, english, {}, {}, {})) {
+            englishTitles.emplace(entry.id, QString::fromStdString(entry.title));
+        }
+    }
+    const auto groupOf = [&typeTitles](const bp::CatalogEntry& entry) {
+        if (entry.node.data.is_object()) {
+            const auto control = entry.node.data.find("control");
+            if (control != entry.node.data.end() && control->is_string()) {
+                const auto owner = typeTitles.find(control->get<std::string>());
+                if (owner != typeTitles.end()) {
+                    return u"blocks of a %1 component"_s.arg(owner->second);
+                }
+            }
+        }
+        return QString::fromStdString(entry.groupTitle);
     };
     const QString query = arguments.value(u"query"_s).toString().simplified();
     if (query.isEmpty()) {
         std::vector<std::pair<QString, QStringList>> groups;
-        for (const nlohmann::ordered_json& entry : entries) {
+        for (const bp::CatalogEntry& entry : entries) {
             const QString group = groupOf(entry);
             auto found = std::ranges::find(groups, group, &std::pair<QString, QStringList>::first);
             if (found == groups.end()) {
                 found = groups.emplace(groups.end(), group, QStringList());
             }
-            found->second.append(textOf(entry, "title"));
+            found->second.append(QString::fromStdString(entry.title));
         }
         QStringList lines;
         for (const auto& [group, titles] : groups) {
             lines.append(u"- %1: %2"_s.arg(group, titles.join(u", "_s)));
         }
-        return said(u"Blocks by group; call read_blocks with words to see what a block does and the code it writes:\n"_s +
+        return said(u"Blocks by group; call read_blocks with words to see what a block does and the API it calls:\n"_s +
                     lines.join(u'\n'));
     }
     const ScriptApi& api = ScriptApi::installed();
     QStringList lines;
     int found = 0;
-    for (const nlohmann::ordered_json& entry : entries) {
-        const QString title = textOf(entry, "title");
-        const QString english = textOf(entry, "english");
-        const QString code = textOf(entry, "subtitle");
-        if (!mentions(query, {title, english, code, textOf(entry, "keywords")}) || ++found > kMostBlocks) {
+    for (const bp::CatalogEntry& entry : entries) {
+        const QString title = QString::fromStdString(entry.title);
+        const auto known = englishTitles.find(entry.id);
+        const QString englishTitle = known != englishTitles.end() ? known->second : QString();
+        const QString called = QString::fromStdString(entry.api);
+        if (!mentions(query, {title, englishTitle, called}) || ++found > kMostBlocks) {
             continue;
         }
         QString line = u"- "_s + title;
-        if (!english.isEmpty() && english != title) {
-            line += u" (%1)"_s.arg(english);
+        if (!englishTitle.isEmpty() && englishTitle != title) {
+            line += u" (%1)"_s.arg(englishTitle);
         }
         line += u" · "_s + groupOf(entry);
-        if (!code.isEmpty()) {
-            line += u" · `%1`"_s.arg(code);
+        if (!called.isEmpty()) {
+            line += u" · `%1`"_s.arg(called);
         }
-        const QString description = api.documentationOf(textOf(entry, "api"));
+        const QString description = api.documentationOf(called);
         if (!description.isEmpty()) {
             line += u"\n  "_s + cut(description.simplified(), kMostBlockChars);
         }
@@ -507,7 +543,8 @@ McpOutcome AiChatTools::readBlocks(const QJsonObject& arguments)
     if (lines.isEmpty()) {
         return said(u"No block mentions \"%1\"; call read_blocks without query for all of them."_s.arg(query));
     }
-    QString text = u"Blocks that mention \"%1\" (name, English name, group, code):\n"_s.arg(query) + lines.join(u'\n');
+    QString text =
+        u"Blocks that mention \"%1\" (name, English name, group, the API it calls):\n"_s.arg(query) + lines.join(u'\n');
     if (found > kMostBlocks) {
         text += u"\n[%1 more; add words to narrow them.]"_s.arg(found - kMostBlocks);
     }

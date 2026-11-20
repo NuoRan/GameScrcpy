@@ -7,11 +7,14 @@
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
-namespace gs::blueprint {
+namespace gs::bp {
+struct Asset;
+struct Context;
 struct Graph;
-struct GraphNode;
+struct Node;
 }
 
 namespace gs::input {
@@ -64,7 +67,7 @@ enum class DraftChange : std::uint8_t { None, Added, Changed, Removed };
 [[nodiscard]] QString draftChangeName(DraftChange change);
 [[nodiscard]] QHash<QString, QString> draftControlChanges(const input::Profile& live, const input::Profile& draft);
 
-[[nodiscard]] QString draftNodeSignature(const blueprint::GraphNode& node);
+[[nodiscard]] QString draftNodeSignature(const bp::Graph& graph, const bp::Node& node);
 
 struct DraftGraphChanges {
     QHash<QString, QString> marks;
@@ -76,6 +79,7 @@ struct DraftGraphChanges {
     [[nodiscard]] bool empty() const noexcept { return added == 0 && changed == 0 && removedCount == 0; }
 };
 
-[[nodiscard]] DraftGraphChanges draftGraphChanges(const blueprint::Graph& live, const blueprint::Graph& draft);
+[[nodiscard]] DraftGraphChanges draftGraphChanges(const bp::Asset& live, const bp::Asset& draft, std::string_view page,
+                                                  const bp::Context& context);
 
 }

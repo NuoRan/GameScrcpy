@@ -487,11 +487,12 @@ TEST_CASE("ADR-0099 02:4x: the assistant looks up the blocks, the settings with 
 
     const QString groups = textOf(ran(tools, u"read_blocks"_s, {}));
     CHECK(groups.startsWith(u"Blocks by group"));
+    CHECK(groups.contains(u"the API it calls"));
     CHECK(groups.contains(u"Branch"));
     CHECK(groups.contains(u"blocks of a Movement component"));
     const QString tap = textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"tap screen"_s}}));
     CHECK(tap.contains(u"- Tap Screen"));
-    CHECK(tap.contains(u"touch.tap"));
+    CHECK(tap.contains(u"`touch.tap`"));
     CHECK(textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"tap button"_s}}))
               .contains(u"blocks of a Tap button component"));
     CHECK(textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"zzzz-no-block"_s}})).startsWith(u"No block"));
@@ -513,6 +514,19 @@ TEST_CASE("ADR-0099 02:4x: the assistant looks up the blocks, the settings with 
     CHECK(assistant.contains(u"`app.assistant`"));
     CHECK(assistant.contains(u"shortcut Ctrl+J"));
     CHECK(textOf(ran(tools, u"list_commands"_s, {{u"query"_s, u"zzzz-no-command"_s}})).startsWith(u"No command"));
+}
+
+TEST_CASE("R10 the blocks of the assistant name the API a block calls instead of the code it writes")
+{
+    gs::test::McpApplication application;
+    AiChatTools tools(nullptr, nullptr, {});
+    const QString tap = textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"tap screen"_s}}));
+    CHECK(tap.startsWith(u"Blocks that mention"));
+    CHECK(tap.contains(u"the API it calls"));
+    CHECK(tap.contains(u"- Tap Screen · Touch · `touch.tap`"));
+    CHECK_FALSE(tap.contains(u"the code it writes"));
+    const QString branch = textOf(ran(tools, u"read_blocks"_s, {{u"query"_s, u"branch"_s}}));
+    CHECK(branch.contains(u"- Branch"));
 }
 
 TEST_CASE("ADR-0099 02:4x: the connection log keeps only the lines about connecting and mirroring, newest last, "

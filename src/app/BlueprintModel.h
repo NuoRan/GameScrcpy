@@ -90,6 +90,8 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QString pausedNode READ pausedNode NOTIFY pausedChanged FINAL)
     Q_PROPERTY(QVariantMap pinValues READ pinValues NOTIFY pausedChanged FINAL)
     Q_PROPERTY(QStringList reached READ reached NOTIFY reachedChanged FINAL)
+    Q_PROPERTY(QString diffBase READ diffBase WRITE setDiffBase NOTIFY diffBaseChanged FINAL)
+    Q_PROPERTY(QVariantList diffRemoved READ diffRemoved NOTIFY graphChanged FINAL)
 
 public:
     explicit BlueprintModel(QObject* parent = nullptr);
@@ -128,6 +130,9 @@ public:
     [[nodiscard]] QString pausedNode() const { return m_pausedNode; }
     [[nodiscard]] QVariantMap pinValues() const { return m_pinValues; }
     [[nodiscard]] QStringList reached() const { return m_reached; }
+    [[nodiscard]] QString diffBase() const { return m_diffBase; }
+    void setDiffBase(const QString& base);
+    [[nodiscard]] QVariantList diffRemoved() const { return m_diffRemoved; }
 
     Q_INVOKABLE QString check(const QString& from, const QString& fromPin, const QString& to, const QString& toPin) const;
     Q_INVOKABLE QString connectPins(const QString& from, const QString& fromPin, const QString& to, const QString& toPin);
@@ -198,6 +203,7 @@ signals:
     void debuggingChanged();
     void pausedChanged();
     void reachedChanged();
+    void diffBaseChanged();
     void pulse(const QString& node, const QString& wire);
     void toast(const QString& text);
     void focusRequested(const QString& key);
@@ -249,6 +255,7 @@ private:
     void rebuild(std::shared_ptr<const gs::bp::Asset> asset);
     [[nodiscard]] QString apply(const gs::bp::Outcome& outcome);
     void publish();
+    void publishDiff(const std::string& page);
     void publishDetails();
     void syncEditor();
     [[nodiscard]] QVariantMap variableForm(QVariantMap spec) const;
@@ -293,6 +300,8 @@ private:
     QString m_pausedNode;
     QVariantMap m_pinValues;
     QStringList m_reached;
+    QString m_diffBase;
+    QVariantList m_diffRemoved;
     std::map<QString, MachineRun> m_machines;
     QString m_lastHit;
 };

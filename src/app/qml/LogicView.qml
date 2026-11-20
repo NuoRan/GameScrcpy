@@ -895,6 +895,55 @@ Item {
                     : qsTr("Pick “Replace with another component…” or “Delete block” on each block with a warning mark.")
         }
 
+        Rectangle {
+            objectName: "logicDraftRemoved"
+
+            visible: view.preview !== null && view.blueprint && view.blueprintDocument !== null
+                     && blueprintModel.diffRemoved.length > 0
+            anchors.left: parent.left
+            anchors.bottom: timelineBar.top
+            anchors.margins: Theme.space.md
+            width: Math.min(Theme.size.dialogWidth, parent.width - 2 * Theme.space.md)
+            height: removedColumn.implicitHeight + 2 * Theme.space.sm
+            radius: Theme.radius.md
+            color: Theme.colors.dangerSubtle
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.dangerLine
+
+            Column {
+                id: removedColumn
+
+                x: Theme.space.sm
+                y: Theme.space.sm
+                width: parent.width - 2 * Theme.space.sm
+                spacing: Theme.space.xxs
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: qsTr("Removed in this draft: %n block(s)", "", blueprintModel.diffRemoved.length)
+                    color: Theme.colors.dangerText
+                    font.pixelSize: Theme.type.caption.size
+                    font.weight: Font.DemiBold
+                }
+
+                Repeater {
+                    model: blueprintModel.diffRemoved
+
+                    delegate: Text {
+                        required property var modelData
+
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        text: (modelData.title ?? "") !== "" ? modelData.title : modelData.key
+                        elide: Text.ElideRight
+                        color: Theme.colors.textSecondary
+                        font.pixelSize: Theme.type.caption.size
+                    }
+                }
+            }
+        }
+
         DebugBar {
             objectName: "logicDebugBar"
             anchors.horizontalCenter: blueprintCanvas.horizontalCenter
@@ -957,6 +1006,8 @@ Item {
 
         bench: view.bench
         document: view.blueprint ? view.blueprintDocument : null
+        diffBase: view.preview !== null && view.blueprintDocument !== null
+                  ? view.preview.liveTextOf(view.blueprintDocument.path) : ""
         onPulse: (node, wire) => blueprintCanvas.pulse(node, wire)
         onToast: text => blueprintCanvas.showToast(text)
     }
