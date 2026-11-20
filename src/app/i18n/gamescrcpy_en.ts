@@ -156,6 +156,23 @@
     </message>
 </context>
 <context>
+    <name>BlueprintStatusChip</name>
+    <message numerus="yes">
+        <source>%n error(s)</source>
+        <translation>
+            <numerusform>%n error</numerusform>
+            <numerusform>%n errors</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n warning</numerusform>
+            <numerusform>%n warnings</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ComponentSettings</name>
     <message numerus="yes">
         <source>%n place(s)</source>
@@ -388,16 +405,6 @@
         <translation>
             <numerusform>%n key selected</numerusform>
             <numerusform>%n keys selected</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>LogicView</name>
-    <message numerus="yes">
-        <source>Removed in this draft: %n block(s)</source>
-        <translation>
-            <numerusform>Removed in this draft: %n block</numerusform>
-            <numerusform>Removed in this draft: %n blocks</numerusform>
         </translation>
     </message>
 </context>

@@ -3809,6 +3809,394 @@
         <translation>从 %1 解绑事件</translation>
     </message>
     <message>
+        <source>State Machines</source>
+        <translation>状态机</translation>
+    </message>
+    <message>
+        <source>Event Dispatchers</source>
+        <translation>事件分派器</translation>
+    </message>
+    <message>
+        <source>Blueprints</source>
+        <translation>蓝图</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>Types</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Local Variables</source>
+        <translation>局部变量</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>输入</translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation>输出</translation>
+    </message>
+    <message>
+        <source>Function</source>
+        <translation>函数</translation>
+    </message>
+    <message>
+        <source>Event</source>
+        <translation>事件</translation>
+    </message>
+    <message>
+        <source>Pure</source>
+        <translation>纯函数</translation>
+    </message>
+    <message>
+        <source>Waits</source>
+        <translation>会等待</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>公开</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>自定义</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <source>Entry</source>
+        <translation>入口</translation>
+    </message>
+    <message>
+        <source>Task</source>
+        <translation>任务</translation>
+    </message>
+    <message>
+        <source>Blueprint</source>
+        <translation>蓝图</translation>
+    </message>
+    <message>
+        <source>On Blueprint Loaded</source>
+        <translation>蓝图载入时</translation>
+    </message>
+    <message>
+        <source>Component Event</source>
+        <translation>组件事件</translation>
+    </message>
+    <message>
+        <source>API Event</source>
+        <translation>接口事件</translation>
+    </message>
+    <message>
+        <source>Custom Event</source>
+        <translation>自定义事件</translation>
+    </message>
+    <message>
+        <source>Override Event</source>
+        <translation>重写事件</translation>
+    </message>
+    <message>
+        <source>Function Entry</source>
+        <translation>函数入口</translation>
+    </message>
+    <message>
+        <source>State Entry</source>
+        <translation>状态入口</translation>
+    </message>
+    <message>
+        <source>Go to State</source>
+        <translation>转到状态</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>转换</translation>
+    </message>
+    <message>
+        <source>Math Expression</source>
+        <translation>数学表达式</translation>
+    </message>
+    <message>
+        <source>Enum Value</source>
+        <translation>枚举值</translation>
+    </message>
+    <message>
+        <source>Reroute</source>
+        <translation>转接点</translation>
+    </message>
+    <message>
+        <source>Call Component</source>
+        <translation>调用组件</translation>
+    </message>
+    <message>
+        <source>Get from Component</source>
+        <translation>获取组件属性</translation>
+    </message>
+    <message>
+        <source>Set on Component</source>
+        <translation>设置组件属性</translation>
+    </message>
+    <message>
+        <source>%1</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <source>Bind %1</source>
+        <translation>绑定 %1</translation>
+    </message>
+    <message>
+        <source>Unbind %1</source>
+        <translation>解绑 %1</translation>
+    </message>
+    <message>
+        <source>Unbind All</source>
+        <translation>全部解绑</translation>
+    </message>
+    <message>
+        <source>Unknown Node</source>
+        <translation>未知方块</translation>
+    </message>
+    <message>
+        <source>This version does not know this node</source>
+        <translation>这个版本不认识这个方块</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>选择</translation>
+    </message>
+    <message>
+        <source>In</source>
+        <translation>输入</translation>
+    </message>
+    <message>
+        <source>Out</source>
+        <translation>输出</translation>
+    </message>
+    <message>
+        <source>Body</source>
+        <translation>循环体</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>元素</translation>
+    </message>
+    <message>
+        <source>First</source>
+        <translation>起始</translation>
+    </message>
+    <message>
+        <source>Last</source>
+        <translation>结束</translation>
+    </message>
+    <message>
+        <source>A</source>
+        <translation>A</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation>B</translation>
+    </message>
+    <message>
+        <source>Is A</source>
+        <translation>是否为 A</translation>
+    </message>
+    <message>
+        <source>Enter</source>
+        <translation>进入</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Toggle</source>
+        <translation>切换</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>退出</translation>
+    </message>
+    <message>
+        <source>N</source>
+        <translation>N</translation>
+    </message>
+    <message>
+        <source>Counter</source>
+        <translation>计数</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>原因</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>开始</translation>
+    </message>
+    <message>
+        <source>Delegate</source>
+        <translation>委托</translation>
+    </message>
+    <message>
+        <source>If Already Running</source>
+        <translation>已在运行时</translation>
+    </message>
+    <message>
+        <source>If true</source>
+        <translation>为真时</translation>
+    </message>
+    <message>
+        <source>If false</source>
+        <translation>为假时</translation>
+    </message>
+    <message>
+        <source>That execution output already has a wire, so a Sequence was inserted: the old wire goes to 0, the new one to 1</source>
+        <translation>这个执行输出已经连了线，所以插入了一个序列：原来的线接到 0，新的接到 1</translation>
+    </message>
+    <message>
+        <source>The old wire was replaced</source>
+        <translation>原来的线已被替换</translation>
+    </message>
+    <message>
+        <source>The types differ (%1 → %2), so a Convert node was inserted</source>
+        <translation>类型不同（%1 → %2），已自动插入一个转换方块</translation>
+    </message>
+    <message>
+        <source>To pass a value between different events, use a variable: right-click the pin → Promote to Variable</source>
+        <translation>要在不同事件之间传值，请用变量：右键点引脚 → 提升为变量</translation>
+    </message>
+    <message>
+        <source>Types differ: %1 cannot connect to %2</source>
+        <translation>类型不同：%1 不能连到 %2</translation>
+    </message>
+    <message>
+        <source>This looks like an endless loop: stopped at “%1”</source>
+        <translation>这里像是死循环：停在了“%1”</translation>
+    </message>
+    <message>
+        <source>This value may not be computed yet: some paths reach here without passing through “%1”</source>
+        <translation>这个值可能还没算出来：有的路径没经过“%1”就到了这里</translation>
+    </message>
+    <message>
+        <source>Not connected, so it will not run</source>
+        <translation>没有连上，不会执行</translation>
+    </message>
+    <message>
+        <source>This event has nothing after it</source>
+        <translation>这个事件后面什么也没接</translation>
+    </message>
+    <message>
+        <source>“%1” needs a value or a wire</source>
+        <translation>“%1”需要填值或连线</translation>
+    </message>
+    <message>
+        <source>The component “%1” does not exist</source>
+        <translation>组件“%1”不存在</translation>
+    </message>
+    <message>
+        <source>The variable “%1” does not exist</source>
+        <translation>变量“%1”不存在</translation>
+    </message>
+    <message>
+        <source>The function “%1” does not exist</source>
+        <translation>函数“%1”不存在</translation>
+    </message>
+    <message>
+        <source>The event “%1” does not exist</source>
+        <translation>事件“%1”不存在</translation>
+    </message>
+    <message>
+        <source>The event dispatcher “%1” does not exist</source>
+        <translation>事件分派器“%1”不存在</translation>
+    </message>
+    <message>
+        <source>The type “%1” does not exist</source>
+        <translation>类型“%1”不存在</translation>
+    </message>
+    <message>
+        <source>The library function “%1” does not exist</source>
+        <translation>库函数“%1”不存在</translation>
+    </message>
+    <message>
+        <source>This version does not know the node “%1”</source>
+        <translation>这个版本不认识方块“%1”</translation>
+    </message>
+    <message>
+        <source>The types of this wire differ: %1 and %2</source>
+        <translation>这条线两端的类型不同：%1 和 %2</translation>
+    </message>
+    <message>
+        <source>A pure function cannot contain “%1”</source>
+        <translation>纯函数里不能放“%1”</translation>
+    </message>
+    <message>
+        <source>Break is not inside a loop</source>
+        <translation>“跳出循环”不在循环里</translation>
+    </message>
+    <message>
+        <source>Default Action must come right after its event</source>
+        <translation>默认动作必须紧跟在它的事件后面</translation>
+    </message>
+    <message>
+        <source>A state needs exactly one State Entry</source>
+        <translation>一个状态必须有且只有一个状态入口</translation>
+    </message>
+    <message>
+        <source>A function needs exactly one Function Entry</source>
+        <translation>一个函数必须有且只有一个函数入口</translation>
+    </message>
+    <message>
+        <source>“%1” may not be computed on every path</source>
+        <translation>不是每条路径都会算出“%1”</translation>
+    </message>
+    <message>
+        <source>“%1” is not connected to any event</source>
+        <translation>“%1”没有连到任何事件</translation>
+    </message>
+    <message>
+        <source>Event Graph</source>
+        <translation>事件图表</translation>
+    </message>
+    <message>
+        <source>New Function</source>
+        <translation>新函数</translation>
+    </message>
+    <message>
+        <source>New Event</source>
+        <translation>新事件</translation>
+    </message>
+    <message>
+        <source>New State</source>
+        <translation>新状态</translation>
+    </message>
+    <message>
+        <source>New Dispatcher</source>
+        <translation>新分派器</translation>
+    </message>
+    <message>
+        <source>New Variable</source>
+        <translation>新变量</translation>
+    </message>
+    <message>
+        <source>New Structure</source>
+        <translation>新结构</translation>
+    </message>
+    <message>
+        <source>New Enum</source>
+        <translation>新枚举</translation>
+    </message>
+    <message>
         <source>gate</source>
         <translation>门</translation>
     </message>
@@ -4224,10 +4612,6 @@
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
-    <message>
-        <source>The blueprint layout could not be saved</source>
-        <translation>蓝图布局没能保存</translation>
-    </message>
 </context>
 <context>
     <name>BlueprintCanvas</name>
@@ -4238,14 +4622,6 @@
     <message>
         <source>Insert between</source>
         <translation>插在中间</translation>
-    </message>
-    <message>
-        <source>Line %1</source>
-        <translation>第 %1 行</translation>
-    </message>
-    <message>
-        <source>Jump to the code</source>
-        <translation>跳到代码</translation>
     </message>
     <message>
         <source>Add a state</source>
@@ -4406,17 +4782,24 @@
         <source>Select a block to see and change it here.</source>
         <translation>选中一个方块，在这里查看和修改它。</translation>
     </message>
+</context>
+<context>
+    <name>BlueprintFindBar</name>
     <message>
-        <source>The code</source>
-        <translation>对应的代码</translation>
+        <source>Find a block, a value or a name</source>
+        <translation>查找方块、值或名字</translation>
     </message>
     <message>
-        <source>Line %1</source>
-        <translation>第 %1 行</translation>
+        <source>Find in the blueprint</source>
+        <translation>在蓝图中查找</translation>
     </message>
     <message>
-        <source>Jump to the code</source>
-        <translation>跳到代码</translation>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>没有找到</translation>
     </message>
 </context>
 <context>
@@ -4492,12 +4875,12 @@
         <translation>%1：%2</translation>
     </message>
     <message>
-        <source>Output: %1</source>
-        <translation>输出：%1</translation>
+        <source>It waits here: this path pauses while the rest goes on</source>
+        <translation>会在这里等待：这条路径暂停，其余的照常进行</translation>
     </message>
     <message>
-        <source>Code of “%1”</source>
-        <translation>“%1”的代码</translation>
+        <source>Output: %1</source>
+        <translation>输出：%1</translation>
     </message>
     <message>
         <source>Replace with another component…</source>
@@ -4552,14 +4935,76 @@
     </message>
 </context>
 <context>
+    <name>BlueprintResults</name>
+    <message>
+        <source>Compile results</source>
+        <translation>编译结果</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>No problems found.</source>
+        <translation>没有发现问题。</translation>
+    </message>
+</context>
+<context>
     <name>BlueprintSidebar</name>
     <message>
         <source>My blueprint</source>
         <translation>我的蓝图</translation>
     </message>
     <message>
+        <source>New</source>
+        <translation>新建</translation>
+    </message>
+    <message>
+        <source>Create a file</source>
+        <translation>新建文件</translation>
+    </message>
+    <message>
+        <source>Blueprint</source>
+        <translation>蓝图</translation>
+    </message>
+    <message>
+        <source>Recommended</source>
+        <translation>推荐</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>代码</translation>
+    </message>
+    <message>
+        <source>Blueprint function library</source>
+        <translation>蓝图函数库</translation>
+    </message>
+    <message>
         <source>Add to “%1”</source>
         <translation>添加到“%1”</translation>
+    </message>
+</context>
+<context>
+    <name>BlueprintStatusChip</name>
+    <message>
+        <source>Show the compile results</source>
+        <translation>查看编译结果</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n error(s)</source>
+        <translation>
+            <numerusform>%n 条错误</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n 条提醒</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Compiled</source>
+        <translation>已编译</translation>
     </message>
 </context>
 <context>
@@ -4863,6 +5308,21 @@
     <message>
         <source>%1 × %2 · %3 fps · %4</source>
         <translation>%1 × %2 · %3 fps · %4</translation>
+    </message>
+</context>
+<context>
+    <name>CodeFileBanner</name>
+    <message>
+        <source>This is a code file. Blueprints drawn with the old version now show as code and still run; to use a blueprint, create one in the left panel.</source>
+        <translation>这是一个代码文件。旧版画的蓝图现在显示为代码，照样能运行；要用蓝图，请在左侧面板新建一个。</translation>
+    </message>
+    <message>
+        <source>New blueprint</source>
+        <translation>新建蓝图</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
     </message>
 </context>
 <context>
@@ -10092,28 +10552,8 @@
         <translation>关闭 %1</translation>
     </message>
     <message>
-        <source>Main page</source>
-        <translation>主页</translation>
-    </message>
-    <message>
-        <source>Blueprint</source>
-        <translation>蓝图</translation>
-    </message>
-    <message>
-        <source>Code</source>
-        <translation>代码</translation>
-    </message>
-    <message>
-        <source>Show the logic as a blueprint or as code</source>
-        <translation>把逻辑显示成蓝图或代码</translation>
-    </message>
-    <message>
         <source>This profile has no logic yet</source>
         <translation>这个方案还没有逻辑</translation>
-    </message>
-    <message>
-        <source>Add logic</source>
-        <translation>添加逻辑</translation>
     </message>
     <message>
         <source>Choose a file on the left</source>
@@ -10131,15 +10571,13 @@
         <source>Pick “Replace with another component…” or “Delete block” on each block with a warning mark.</source>
         <translation>在每个带警告标记的方块上选“换成别的组件…”或“删除方块”。</translation>
     </message>
-    <message numerus="yes">
-        <source>Removed in this draft: %n block(s)</source>
-        <translation>
-            <numerusform>这份草稿删掉了 %n 个方块</numerusform>
-        </translation>
-    </message>
     <message>
         <source>%1, line %2</source>
         <translation>%1 第 %2 行</translation>
+    </message>
+    <message>
+        <source>New blueprint</source>
+        <translation>新建蓝图</translation>
     </message>
     <message>
         <source>Save the changes to %1?</source>
@@ -10178,8 +10616,12 @@
         <translation>逻辑视图</translation>
     </message>
     <message>
-        <source>Logic lets keys do more: a combo on one press, a tap when a picture shows up, a different move depending on what is happening. The blueprint draws the logic as blocks; it is the code, and you can edit either one.</source>
-        <translation>逻辑让按键做更多事：按一下打出一套连招、看到某张图就点、按情况换做法。蓝图把逻辑画成方块，它就是代码本身，改哪一边都行。</translation>
+        <source>Logic lets keys do more: a combo on one press, a tap when a picture shows up, a different move depending on what is happening. A blueprint draws the logic as blocks and is a file of its own; code files stay code.</source>
+        <translation>逻辑让按键能做更多事：按一下打出一套连招、画面出现时自动点一下、按当前情况做不同的动作。蓝图用方块把逻辑画出来，是一个单独的文件；代码文件仍然是代码。</translation>
+    </message>
+    <message>
+        <source>Each event graph, function and state machine has a page of its own; switch between them here.</source>
+        <translation>每个事件图表、函数和状态机都有自己的一页，在这里切换。</translation>
     </message>
     <message>
         <source>My blueprint</source>
@@ -10208,18 +10650,6 @@
     <message>
         <source>Pages</source>
         <translation>页</translation>
-    </message>
-    <message>
-        <source>The main page, the component files and every function have a page of their own; switch between them here.</source>
-        <translation>主页、各组件的文件和每个函数都有自己的一页，在这里切换。</translation>
-    </message>
-    <message>
-        <source>Blueprint and code</source>
-        <translation>蓝图与代码</translation>
-    </message>
-    <message>
-        <source>Switch to the code to see the TypeScript behind the blueprint. Change the code and the blueprint follows.</source>
-        <translation>切到代码可以看蓝图背后的 TypeScript。改了代码，蓝图也跟着变。</translation>
     </message>
     <message>
         <source>Run and debug</source>
@@ -11437,6 +11867,14 @@
         <translation>从零开始</translation>
     </message>
     <message>
+        <source>Blueprint</source>
+        <translation>蓝图</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>代码</translation>
+    </message>
+    <message>
         <source>New component</source>
         <translation>新组件</translation>
     </message>
@@ -11463,6 +11901,10 @@
     <message>
         <source>Name</source>
         <translation>名称</translation>
+    </message>
+    <message>
+        <source>Made with</source>
+        <translation>制作方式</translation>
     </message>
     <message>
         <source>Based on</source>
@@ -20247,8 +20689,12 @@
         <translation>新建任务</translation>
     </message>
     <message>
-        <source>Blank task</source>
-        <translation>空白任务</translation>
+        <source>Blueprint task</source>
+        <translation>蓝图任务</translation>
+    </message>
+    <message>
+        <source>Code task</source>
+        <translation>代码任务</translation>
     </message>
     <message>
         <source>From an example…</source>
@@ -23659,6 +24105,10 @@
 <context>
     <name>gs::app::ScriptRuntime</name>
     <message>
+        <source>node %1: %2</source>
+        <translation>方块 %1：%2</translation>
+    </message>
+    <message>
         <source>Logic error: it used too much memory and was stopped</source>
         <translation>逻辑出错：占用内存太多，已停止</translation>
     </message>
@@ -23669,6 +24119,10 @@
     <message>
         <source>it ran too long without waiting and was stopped</source>
         <translation>运行太久没有等待，已停止</translation>
+    </message>
+    <message>
+        <source>Logic error: %1 node %2: %3</source>
+        <translation>逻辑出错：%1 的方块 %2：%3</translation>
     </message>
     <message>
         <source>Logic error: %1</source>
@@ -23704,6 +24158,14 @@
     <message>
         <source>%1 could not be created</source>
         <translation>%1 没能创建</translation>
+    </message>
+    <message>
+        <source>This blueprint cannot be written here</source>
+        <translation>这里不能写入这个蓝图</translation>
+    </message>
+    <message>
+        <source>This file cannot be written here</source>
+        <translation>这里不能写入这个文件</translation>
     </message>
     <message>
         <source>The logic could not be written</source>
