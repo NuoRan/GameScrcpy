@@ -3008,6 +3008,14 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
             std::set<std::string, std::less<>> used;
             fieldValue.id = nextId(next, 'p', used);
             fieldValue.name = defaultName(context, "field", "field");
+            int suffix = 2;
+            const std::string base = fieldValue.name;
+            while (std::find_if(def->fields.begin(), def->fields.end(),
+                                [&fieldValue](const Param& each) { return each.name == fieldValue.name; })
+                   != def->fields.end()) {
+                fieldValue.name = base + std::to_string(suffix);
+                ++suffix;
+            }
             fieldValue.type = "float";
             fieldValue.defaultValue = defaultValue(next, fieldValue.type);
             def->fields.push_back(std::move(fieldValue));

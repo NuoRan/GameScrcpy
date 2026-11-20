@@ -1,4 +1,5 @@
 #include "ComponentLibrary.h"
+#include "McpBlueprint.h"
 #include "McpDrafts.h"
 #include "McpTestSupport.h"
 #include "McpTools.h"
@@ -1114,7 +1115,7 @@ TEST_CASE("R10: blueprint variable and type operations write members, and read_b
     REQUIRE(keys.size() == 3);
     CHECK(keys.at(0).toString() == u"v1");
     CHECK(keys.at(1).toString() == u"t1");
-    CHECK(keys.at(2).toString() == u"t1");
+    CHECK(keys.at(2).isNull());
 
     const McpOutcome read = setup.run(QStringLiteral("read_blueprint"),
                                       {{QStringLiteral("target"), QStringLiteral("profile:members")},
@@ -1153,13 +1154,12 @@ TEST_CASE("R10: the blueprint tools take only .gsbp files, refuse an unknown pag
     writeFile(made / "logic.blueprint.json", "{\"format\":\"gamescrcpy.blueprint.layout\",\"version\":1}\n");
     setup.library.reload();
 
-    const McpOutcome none = setup.run(QStringLiteral("read_blueprint"),
-                                      {{QStringLiteral("target"), QStringLiteral("profile:files")}});
-    CAPTURE(textOf(none).toStdString());
-    CHECK(none.code == u"GS-MCP-016");
-    CHECK(textOf(none) ==
-          QStringLiteral("GS-MCP-016 the folder has no blueprint (logic.gsbp, task.gsbp, component.gsbp or "
-                         "library.gsbp); give file, such as logic.gsbp, to start one"));
+    const McpOutcome own = setup.run(QStringLiteral("read_blueprint"),
+                                     {{QStringLiteral("target"), QStringLiteral("profile:files")}});
+    CAPTURE(textOf(own).toStdString());
+    REQUIRE_FALSE(own.failed);
+    CHECK(objectOf(own).value(QStringLiteral("file")).toString() == u"logic.gsbp");
+    CHECK(objectOf(own).value(QStringLiteral("pages")).toArray().size() == 1);
 
     for (const QString& path : {QStringLiteral("logic.ts"), QStringLiteral("logic.blueprint.json"),
                                 QStringLiteral("../logic.gsbp"), QStringLiteral("C:/x.gsbp")}) {
@@ -1202,6 +1202,32 @@ TEST_CASE("R10: the blueprint tools take only .gsbp files, refuse an unknown pag
     CHECK(setCode.code == u"GS-MCP-016");
     CHECK(textOf(setCode).contains(QStringLiteral("operation 0 (setCode): op must be add")));
     CHECK_FALSE(fs::exists(setup.drafts.folderOf(kClient, QStringLiteral("profile:files")) / "logic.gsbp"));
+}
+
+TEST_CASE("R10: the blueprint tools start the folder's own blueprint when the folder has none")
+{
+    Setup setup;
+    const fs::path root = setup.folder.path() / "kinds";
+    const fs::path profile = root / "profile";
+    const fs::path task = root / "task";
+    const fs::path component = root / "component";
+    const fs::path plain = root / "plain";
+    writeFile(profile / "profile.json", kProfile);
+    writeFile(task / "task.json", "{}");
+    writeFile(component / "component.json", "{}");
+    fs::create_directories(plain);
+
+    QString problem;
+    CHECK(gs::app::mcpBlueprintFile(profile, {}, problem) == u"logic.gsbp");
+    CHECK(gs::app::mcpBlueprintFile(task, {}, problem) == u"task.gsbp");
+    CHECK(gs::app::mcpBlueprintFile(component, {}, problem) == u"component.gsbp");
+    CHECK(gs::app::mcpBlueprintFile(plain, {}, problem).isEmpty());
+    CHECK(problem.startsWith(QStringLiteral("the folder has no blueprint")));
+
+    writeFile(profile / "library.gsbp", "{}");
+    CHECK(gs::app::mcpBlueprintFile(profile, {}, problem) == u"library.gsbp");
+    writeFile(profile / "logic.gsbp", "{}");
+    CHECK(gs::app::mcpBlueprintFile(profile, {}, problem) == u"logic.gsbp");
 }
 
 TEST_CASE("check returns the problems gs check finds in a broken file")

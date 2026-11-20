@@ -307,8 +307,10 @@ QJsonArray toolList()
         property("string", QStringLiteral("A component ref from list_components, such as mine/burst."));
     const QJsonObject taskId = property("string", QStringLiteral("A task id from list_tasks."));
     const QJsonObject file =
-        property("string", QStringLiteral("The blueprint file inside the folder (.gsbp; default logic.gsbp, "
-                                          "task.gsbp, component.gsbp or library.gsbp)."));
+        property("string", QStringLiteral("The blueprint file inside the folder (.gsbp; without it, the first of "
+                                          "logic.gsbp, task.gsbp, component.gsbp and library.gsbp that exists, else "
+                                          "the folder's own blueprint: logic.gsbp for a profile, task.gsbp for a task, "
+                                          "component.gsbp for a component)."));
     QJsonObject operations = property("array", QStringLiteral("The changes, in order; see the description."));
     operations.insert(QStringLiteral("items"), QJsonObject{{QStringLiteral("type"), QStringLiteral("object")}});
     QJsonObject controls = property("array", QStringLiteral("The controls to suggest, written as in profile.json."));

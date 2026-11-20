@@ -900,6 +900,28 @@ TEST_CASE("R10: a structure's fields are added, renamed and removed")
     CHECK(gs::bp::findStruct(*outcome.asset, "t1")->name == "Spot");
 }
 
+TEST_CASE("R10: two new structure fields get different names and no duplicate-name error")
+{
+    Fixture fixture;
+    gs::bp::Outcome outcome = fixture.blueprint->editType("Target", "addField");
+    REQUIRE(outcome.ok());
+    fixture.adopt(outcome);
+    outcome = fixture.blueprint->editType("Target", "addField");
+    REQUIRE(outcome.ok());
+    const gs::bp::StructDef* def = gs::bp::findStruct(*outcome.asset, "t1");
+    REQUIRE(def != nullptr);
+    REQUIRE(def->fields.size() == 4);
+    CHECK(def->fields[2].name != def->fields[0].name);
+    CHECK(def->fields[2].name != def->fields[1].name);
+    CHECK(def->fields[3].name == def->fields[2].name + "2");
+    fixture.adopt(outcome);
+    bool duplicate = false;
+    for (const gs::bp::Diagnostic& diagnostic : fixture.blueprint->diagnostics()) {
+        duplicate = duplicate || diagnostic.code == "bp.duplicateName";
+    }
+    CHECK_FALSE(duplicate);
+}
+
 TEST_CASE("R10: an enum option can be added, renamed and removed and the uses follow")
 {
     Fixture fixture;

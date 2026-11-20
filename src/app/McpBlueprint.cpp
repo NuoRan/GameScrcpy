@@ -115,6 +115,20 @@ bool hiddenSegment(const QString& segment)
     return segment.isEmpty() || segment == u"." || segment == u".." || !shownInTree(segment);
 }
 
+QString ownBlueprintOf(const fs::path& folder)
+{
+    if (exists(folder, QStringLiteral("profile.json"))) {
+        return QStringLiteral("logic.gsbp");
+    }
+    if (exists(folder, QStringLiteral("task.json"))) {
+        return QStringLiteral("task.gsbp");
+    }
+    if (exists(folder, QStringLiteral("component.json"))) {
+        return QStringLiteral("component.gsbp");
+    }
+    return {};
+}
+
 struct Opened {
     std::shared_ptr<const bp::Asset> asset;
     std::shared_ptr<const bp::Context> context;
@@ -436,6 +450,9 @@ QString mcpBlueprintFile(const std::filesystem::path& folder, const QString& giv
                 file = name;
                 break;
             }
+        }
+        if (file.isEmpty()) {
+            file = ownBlueprintOf(folder);
         }
         if (file.isEmpty()) {
             problem = QStringLiteral("the folder has no blueprint (logic.gsbp, task.gsbp, component.gsbp or "
