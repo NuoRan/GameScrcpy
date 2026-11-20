@@ -46,7 +46,12 @@ public:
     bool setState(std::string_view, const VarValue&) override { return false; }
     std::optional<std::string> loadStore(std::string_view) override { return std::nullopt; }
     void saveStore(std::string_view, std::string_view) override {}
-    void toast(std::string_view) override {}
+    void toast(std::string_view text) override { m_toasts.emplace_back(text); }
+
+    [[nodiscard]] const std::vector<std::string>& toasts() const noexcept { return m_toasts; }
+
+private:
+    std::vector<std::string> m_toasts;
 };
 
 std::string joined(const std::vector<std::string>& lines)
@@ -111,6 +116,8 @@ public:
         }
         return lines;
     }
+
+    [[nodiscard]] std::vector<std::string> toasts() const { return m_services->toasts(); }
 
     [[nodiscard]] bool failed() const
     {
@@ -182,7 +189,7 @@ nlohmann::json fileOf(std::string kind, nlohmann::json graphs)
 }
 
 nlohmann::json functionOf(std::string id, std::string name, bool isPublic, nlohmann::json nodes,
-                          nlohmann::json wires)
+                          nlohmann::json wires, nlohmann::json inputs = nlohmann::json::array())
 {
     return {{"id", std::move(id)},
             {"kind", "function"},
@@ -191,7 +198,7 @@ nlohmann::json functionOf(std::string id, std::string name, bool isPublic, nlohm
             {"pure", false},
             {"category", ""},
             {"description", ""},
-            {"inputs", nlohmann::json::array()},
+            {"inputs", std::move(inputs)},
             {"outputs", nlohmann::json::array()},
             {"locals", nlohmann::json::array()},
             {"nodes", std::move(nodes)},
@@ -199,10 +206,12 @@ nlohmann::json functionOf(std::string id, std::string name, bool isPublic, nlohm
             {"comments", nlohmann::json::array()}};
 }
 
-nlohmann::json libraryWith(std::string functionName, nlohmann::json nodes, nlohmann::json wires)
+nlohmann::json libraryWith(std::string functionName, nlohmann::json nodes, nlohmann::json wires,
+                           nlohmann::json inputs = nlohmann::json::array())
 {
     return fileOf("library", nlohmann::json::array({functionOf("f1", std::move(functionName), true,
-                                                               std::move(nodes), std::move(wires))}));
+                                                               std::move(nodes), std::move(wires),
+                                                               std::move(inputs))}));
 }
 
 std::string compiledModule(const nlohmann::json& file, std::string_view module)
@@ -216,26 +225,29 @@ std::string compiledModule(const nlohmann::json& file, std::string_view module)
 
 }
 
-TEST_CASE("R10: code imports a public function from library.gsbp and calls it")
+TEST_CASE("R10: code imports a public function from library.gsbp and calls it with an argument")
 {
     const nlohmann::json library = libraryWith(
         "combo",
-        nlohmann::json::array({node("n1", "function.entry"), logNode("n2", "combo ran"),
+        nlohmann::json::array({node("n1", "function.entry"),
+                               node("n2", "call.api", {{"member", "ui.toast"}}),
                                node("n3", "function.return")}),
-        nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n3", "exec")}));
+        nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n3", "exec"),
+                               wire("n1", "p1", "n2", "message")}),
+        nlohmann::json::array({{{"id", "p1"}, {"name", "message"}, {"type", "text"}}}));
     gs::script::ScriptFiles compiled;
     compiled.emplace("library.gsbp", compiledModule(library, "library.gsbp"));
     Harness harness;
     harness.load("logic.ts", R"ts(import { combo } from "./library.gsbp";
 
 export function start(): void {
-    combo();
+    combo("combo ran");
 }
 )ts",
                  compiled);
     harness.start("start");
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "combo ran");
+    CHECK(joined(harness.toasts()) == "combo ran");
 }
 
 TEST_CASE("R10: a latent public function is awaited by code")
@@ -330,6 +342,6 @@ TEST_CASE("R10: a private function of a blueprint is not exported to code")
     REQUIRE(result.ok);
     CHECK(result.declarations.find("export declare function visible(): void;") != std::string::npos);
     CHECK(result.declarations.find("hidden") == std::string::npos);
-    CHECK(result.javascript.find("export { __bpFf1 as visible };") != std::string::npos);
+    CHECK(result.javascript.find("export { __bpEff1 as visible };") != std::string::npos);
     CHECK(result.javascript.find("as hidden") == std::string::npos);
 }

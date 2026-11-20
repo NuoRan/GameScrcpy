@@ -168,7 +168,9 @@ TEST_CASE("R10: declarations list the public functions, events and dispatchers")
     REQUIRE(result.ok);
     CHECK(result.declarations.find("export declare function 连招(次数: number): { 放完了: boolean };")
           != std::string::npos);
-    CHECK(result.javascript.find("export { __bpFf1 as 连招 };") != std::string::npos);
+    CHECK(result.javascript.find("const __bpEff1 = (...__a) => __bpFf1(__bp.child(__bp.frame(")
+          != std::string::npos);
+    CHECK(result.javascript.find("export { __bpEff1 as 连招 };") != std::string::npos);
     CHECK(result.javascript.find("function __bpFf1(__f, 次数) {") != std::string::npos);
 }
 

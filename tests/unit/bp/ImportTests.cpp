@@ -76,17 +76,23 @@ nlohmann::json fileOf(nlohmann::json graphs, std::string kind = "profile",
             {"graphs", std::move(graphs)}};
 }
 
-nlohmann::json body()
+std::string idOf(int base, int offset)
 {
-    return nlohmann::json::array(
-        {node("n1", "function.entry"), node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"x"}}}),
-         node("n3", "function.return")});
+    return "n" + std::to_string(base + offset);
 }
 
-nlohmann::json bodyWires()
+nlohmann::json body(int base = 1)
 {
     return nlohmann::json::array(
-        {wire("n1", "then", "n2", "exec"), wire("n2", "then", "n3", "exec")});
+        {node(idOf(base, 0), "function.entry"),
+         node(idOf(base, 1), "call.api", {{"member", "log.info"}}, {{"values", {"x"}}}),
+         node(idOf(base, 2), "function.return")});
+}
+
+nlohmann::json bodyWires(int base = 1)
+{
+    return nlohmann::json::array({wire(idOf(base, 0), "then", idOf(base, 1), "exec"),
+                                  wire(idOf(base, 1), "then", idOf(base, 2), "exec")});
 }
 
 gs::bp::CompileResult compileOf(const nlohmann::json& file, std::string_view module = "logic.gsbp")
@@ -173,7 +179,7 @@ TEST_CASE("R10: the declarations name exactly what the compiled module exports")
                                node("n6", "function.return", nlohmann::json::object(), {{"p3", true}})}),
         nlohmann::json::array({wire("n4", "then", "n5", "exec"), wire("n5", "then", "n6", "exec")}));
     const nlohmann::json hidden = functionOf("f3", "helper", false, nlohmann::json::array(),
-                                             nlohmann::json::array(), body(), bodyWires());
+                                             nlohmann::json::array(), body(20), bodyWires(20));
     const nlohmann::json eventNode = node("n7", "event.custom",
                                           {{"name", "boom"}, {"public", true}, {"params", nlohmann::json::array()}});
     const nlohmann::json eventGraph =
@@ -204,7 +210,7 @@ TEST_CASE("R10: a latent function and a public event are declared as promises")
                                node("n3", "function.return", nlohmann::json::object(), {{"p2", true}})}),
         nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n3", "exec")}));
     const nlohmann::json plain = functionOf("f2", "combo", true, nlohmann::json::array(),
-                                            nlohmann::json::array(), body(), bodyWires());
+                                            nlohmann::json::array(), body(10), bodyWires(10));
     const nlohmann::json eventNode = node("n7", "event.custom",
                                           {{"name", "boom"},
                                            {"public", true},
@@ -293,7 +299,7 @@ TEST_CASE("R10: a component declares only its class and a task declares its clas
         fileOf(nlohmann::json::array({functionOf("f1", "combo", true, nlohmann::json::array(),
                                                  nlohmann::json::array(), body(), bodyWires()),
                                       graphOf("g1", "event", "start",
-                                              nlohmann::json::array({node("n1", "event.task")}),
+                                              nlohmann::json::array({node("n9", "event.task")}),
                                               nlohmann::json::array())}),
                "task"),
         "task.gsbp");

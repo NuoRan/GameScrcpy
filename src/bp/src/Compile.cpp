@@ -571,7 +571,10 @@ void emitExports(Build& b)
 {
     for (const Graph& graph : b.asset.graphs) {
         if (graph.kind == GraphKind::Function && graph.isPublic && validName(graph.name)) {
-            put(b, "export { " + detail::functionName(graph.id) + " as " + graph.name + " };");
+            const std::string exported = "__bpEf" + graph.id;
+            put(b, "const " + exported + " = (...__a) => " + detail::functionName(graph.id)
+                    + "(__bp.child(__bp.frame(" + jsString(b.runaway) + ", __bpInst)), ...__a);");
+            put(b, "export { " + exported + " as " + graph.name + " };");
         }
     }
     for (const Graph& graph : b.asset.graphs) {
