@@ -38,6 +38,7 @@ struct SourceLocation {
     int line = 0;
     int column = 0;
     std::string function;
+    std::string node;
 
     friend bool operator==(const SourceLocation&, const SourceLocation&) = default;
 };

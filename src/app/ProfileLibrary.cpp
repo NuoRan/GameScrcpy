@@ -1288,6 +1288,10 @@ std::string logicEntryOf(const std::filesystem::path& folder)
             return name;
         }
     }
+    std::error_code blueprint;
+    if (std::filesystem::is_regular_file(folder / "logic.gsbp", blueprint)) {
+        return "logic.gsbp";
+    }
     return script::controlModules(folder).empty() ? std::string() : std::string("logic.ts");
 }
 

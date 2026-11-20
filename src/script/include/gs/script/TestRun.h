@@ -35,6 +35,7 @@ struct ReplayRequest {
     std::filesystem::path session;
     std::optional<double> untilMs;
     std::uint64_t seed = 1;
+    std::shared_ptr<const ScriptFiles> compiled;
 };
 
 struct ReplayRun {
@@ -70,7 +71,8 @@ inline constexpr double kLongestReplayMs = 24.0 * 3600.0 * 1000.0;
 [[nodiscard]] std::vector<std::string> outputLines(const std::vector<ReplayLine>& lines);
 [[nodiscard]] std::vector<std::filesystem::path> testFiles(const std::filesystem::path& folder);
 [[nodiscard]] TestOutcome runTest(const std::filesystem::path& file, const std::filesystem::path& folder,
-                                  std::string_view entry, bool update, const ReplayKit& kit);
+                                  std::string_view entry, bool update, const ReplayKit& kit,
+                                  std::shared_ptr<const ScriptFiles> compiled = {});
 [[nodiscard]] std::string testText(std::string_view session, const std::vector<std::string>& expect);
 [[nodiscard]] std::string_view verdictName(TestVerdict verdict) noexcept;
 

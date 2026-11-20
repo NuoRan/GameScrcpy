@@ -165,6 +165,7 @@ private:
         std::vector<std::string> modules;
         SourceTransform transform;
         std::shared_ptr<const ScriptFiles> files;
+        std::shared_ptr<const ScriptFiles> compiled;
         std::optional<std::vector<std::string>> permissions;
         bool phone = true;
         std::optional<LoadedResources> memoryResources;

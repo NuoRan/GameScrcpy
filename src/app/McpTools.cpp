@@ -1,5 +1,6 @@
 #include "McpTools.h"
 
+#include "BlueprintApi.h"
 #include "BlueprintModel.h"
 #include "ComponentLibrary.h"
 #include "McpBlueprint.h"
@@ -917,7 +918,8 @@ std::optional<std::string> entryOf(const fs::path& folder)
     std::error_code error;
     const bool profile = fs::is_regular_file(folder / "profile.json", error);
     const std::string_view candidates[] = {profile ? "logic.ts" : "src/main.ts", profile ? "logic.js" : "src/main.js",
-                                           "task.ts", "component.ts"};
+                                           "task.ts", "component.ts", profile ? "logic.gsbp" : "task.gsbp",
+                                           "component.gsbp"};
     for (const std::string_view candidate : candidates) {
         if (fs::is_regular_file(folder / utf8Path(candidate), error)) {
             return std::string(candidate);
@@ -1095,6 +1097,17 @@ McpOutcome replayed(const ReplayPlan& plan)
                                           .entry = plan.entry,
                                           .modules = script::controlModules(plan.folder),
                                           .components = plan.components};
+    std::error_code blueprint;
+    if (plan.entry != "logic.gsbp" && fs::is_regular_file(plan.folder / "logic.gsbp", blueprint)) {
+        options.source.modules.push_back("logic.gsbp");
+    }
+    std::vector<BlueprintProblem> blueprintProblems;
+    options.source.compiled = compileBlueprints(plan.folder, plan.components, plan.trace, blueprintProblems);
+    keepCompiledModules(options.source);
+    for (const BlueprintProblem& problem : blueprintProblems) {
+        services.note("error blueprint " + problem.module +
+                      (problem.node.empty() ? std::string() : " node " + problem.node) + ": " + problem.text);
+    }
     if (plan.trace) {
         options.source.transform = [folder = plan.folder](const std::string& module, const std::string& code) {
             return instrumentModule(folder, module, code);
@@ -2560,6 +2573,7 @@ std::vector<script::ComponentModule> McpTools::componentModules(const std::strin
         } else {
             continue;
         }
+        placed.entry = entryModule(placed.folder, placed.entry, "component.gsbp");
         if (entry != nullptr) {
             for (const ComponentChild& child : entry->children) {
                 placed.children.push_back(child.name.toStdString());
@@ -2571,11 +2585,13 @@ std::vector<script::ComponentModule> McpTools::componentModules(const std::strin
         for (const ComponentEntry& entry : library->entries()) {
             const std::string ref = entry.ref.toStdString();
             if (!listed(ref)) {
-                modules.push_back(script::ComponentModule{.ref = ref,
-                                                          .folder = entry.ref == drafted ? draftFolder
-                                                                                         : library->folderOf(entry.ref),
-                                                          .entry = entryName,
-                                                          .placed = false});
+                script::ComponentModule each{.ref = ref,
+                                             .folder = entry.ref == drafted ? draftFolder
+                                                                            : library->folderOf(entry.ref),
+                                             .entry = entryName,
+                                             .placed = false};
+                each.entry = entryModule(each.folder, each.entry, "component.gsbp");
+                modules.push_back(std::move(each));
             }
         }
     }

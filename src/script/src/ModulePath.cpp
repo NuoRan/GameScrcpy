@@ -59,7 +59,8 @@ std::string extensionOf(std::string_view name)
 bool hasModuleExtension(std::string_view name)
 {
     const std::string extension = extensionOf(name);
-    return extension == ".js" || extension == ".mjs" || extension == ".ts" || extension == ".mts";
+    return extension == ".js" || extension == ".mjs" || extension == ".ts" || extension == ".mts" ||
+           extension == ".gsbp";
 }
 
 }
@@ -68,6 +69,11 @@ bool isTypeScriptModule(std::string_view name)
 {
     const std::string extension = extensionOf(name);
     return extension == ".ts" || extension == ".mts";
+}
+
+bool isBlueprintModule(std::string_view name)
+{
+    return extensionOf(name) == ".gsbp";
 }
 
 std::filesystem::path pathOf(std::string_view utf8)
@@ -90,7 +96,7 @@ std::optional<std::string> moduleNameProblem(std::string_view name)
         }
     }
     if (!hasModuleExtension(name)) {
-        return "is not a .js, .mjs, .ts or .mts file";
+        return "is not a .js, .mjs, .ts or .mts module or a .gsbp blueprint";
     }
     return std::nullopt;
 }
@@ -128,7 +134,7 @@ Expected<std::string, std::string> resolveImport(std::string_view importer,
         resolved += part;
     }
     if (!hasModuleExtension(resolved)) {
-        return makeUnexpected(std::string("the path does not name a .js, .mjs, .ts or .mts file"));
+        return makeUnexpected(std::string("the path does not name a .js, .mjs, .ts or .mts module or a .gsbp blueprint"));
     }
     return resolved;
 }

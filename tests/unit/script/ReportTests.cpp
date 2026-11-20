@@ -58,3 +58,13 @@ TEST_CASE("descriptions of failures, warnings and memory use read as sentences")
           "Task 9 (hold) was cancelled");
     CHECK(describe(Report{.kind = ReportKind::Log, .message = "hello"}) == "hello");
 }
+
+TEST_CASE("a blueprint error names the node it came from")
+{
+    const Report report{.kind = ReportKind::TaskFailed,
+                        .task = 5,
+                        .handler = "play",
+                        .message = "Error: boom",
+                        .location = {.module = "logic.gsbp", .line = 3, .column = 1, .node = "n12"}};
+    CHECK(describe(report) == "logic.gsbp:3:1 node n12: Error: boom (Task 5 (play))");
+}

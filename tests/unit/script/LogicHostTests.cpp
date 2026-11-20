@@ -224,6 +224,80 @@ export function hello(): void {
     CHECK(lost->message.find("gone.ts") != std::string::npos);
 }
 
+TEST_CASE("a compiled blueprint loads from the text the host prepared, imports another compiled blueprint and a "
+          "TypeScript module, and reports the node of a thrown blueprint error")
+{
+    Recorder recorder;
+    ScriptHost host(recorder.sink(), gs::script::Limits{}, std::make_shared<ChannelServices>());
+    ScriptFolder disk;
+    disk.write("logic.gsbp", "this is the blueprint file, not JavaScript");
+    disk.write("lib/util.ts", "export function helper() { return \"ts\"; }\n");
+    auto files = std::make_shared<ScriptFiles>();
+    files->emplace("lib/util.ts", "export function helper() { return \"ts\"; }\n");
+    auto compiled = std::make_shared<ScriptFiles>();
+    compiled->emplace("logic.gsbp", R"js(import { twice } from "./library.gsbp";
+import { helper } from "./lib/util.ts";
+log.info("bp", twice(21), helper());
+export function boom() {
+    const error = new Error("bad node");
+    error.gsNode = "n7";
+    throw error;
+}
+)js");
+    compiled->emplace("library.gsbp", "export function twice(value) { return value * 2; }\n");
+    ScriptId script = 0;
+    const auto loaded = loadScript(
+        host, recorder,
+        ScriptSource{.folder = disk.path(), .entry = "logic.gsbp", .files = files, .compiled = compiled}, &script);
+    REQUIRE(loaded.has_value());
+    INFO(gs::script::describe(*loaded));
+    REQUIRE(loaded->kind == ReportKind::ScriptLoaded);
+    CHECK(recorder.count(logged("bp 42 ts")) == 1);
+
+    const TaskId boom = host.start(script, "boom");
+    const auto failed = recorder.waitFor(taskEnded(boom));
+    REQUIRE(failed.has_value());
+    CHECK(failed->report.kind == ReportKind::TaskFailed);
+    CHECK(failed->report.location.node == "n7");
+    CHECK(gs::script::describe(failed->report).find("node n7") != std::string::npos);
+
+    const auto fromDisk = loadScript(host, recorder,
+                                     ScriptSource{.folder = disk.path(), .entry = "logic.gsbp", .compiled = compiled});
+    REQUIRE(fromDisk.has_value());
+    CHECK(fromDisk->kind == ReportKind::ScriptLoaded);
+    CHECK(recorder.count(logged("bp 42 ts")) == 2);
+}
+
+TEST_CASE("a blueprint module that the host did not compile fails to load with the text that says so")
+{
+    Recorder recorder;
+    ScriptHost host(recorder.sink(), gs::script::Limits{}, std::make_shared<ChannelServices>());
+    ScriptFolder disk;
+    disk.write("logic.gsbp", R"({"format":"gamescrcpy.blueprint","version":1})");
+    auto files = std::make_shared<ScriptFiles>();
+    files->emplace("logic.gsbp", R"({"format":"gamescrcpy.blueprint","version":1})");
+
+    const auto entry = loadScript(host, recorder, ScriptSource{.folder = disk.path(), .entry = "logic.gsbp", .files = files});
+    REQUIRE(entry.has_value());
+    CHECK(entry->kind == ReportKind::ScriptFailed);
+    CHECK(entry->message == "The blueprint logic.gsbp could not be compiled");
+
+    const auto onDisk = loadScript(host, recorder, ScriptSource{.folder = disk.path(), .entry = "logic.gsbp"});
+    REQUIRE(onDisk.has_value());
+    CHECK(onDisk->kind == ReportKind::ScriptFailed);
+    CHECK(onDisk->message == "The blueprint logic.gsbp could not be compiled");
+
+    auto importing = std::make_shared<ScriptFiles>();
+    importing->emplace("main.ts", "import \"./logic.gsbp\";\n");
+    importing->emplace("logic.gsbp", R"({"format":"gamescrcpy.blueprint","version":1})");
+    const auto imported =
+        loadScript(host, recorder, ScriptSource{.folder = disk.path(), .entry = "main.ts", .files = importing});
+    REQUIRE(imported.has_value());
+    CHECK(imported->kind == ReportKind::ScriptFailed);
+    CHECK(imported->message.find("The blueprint logic.gsbp could not be compiled") != std::string::npos);
+    CHECK(imported->location.module == "main.ts");
+}
+
 TEST_CASE("an extension's logic gets GS-API-072 for what it was not allowed and GS-API-073 without a phone, and "
           "nothing reaches the phone")
 {

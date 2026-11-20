@@ -421,3 +421,39 @@ log.info("listening");
     MESSAGE("key to tap through the sandbox: ", gs::script::test::summary(micros, "us"));
     CHECK(p99 < 20000.0);
 }
+
+TEST_CASE("a compiled blueprint reaches the sandbox in the load message and runs there")
+{
+    Recorder recorder;
+    const auto services = std::make_shared<PhoneServices>();
+    ScriptFolder folder;
+    folder.write("main.gsbp", R"({"format":"gamescrcpy.blueprint","version":1})");
+    auto compiled = std::make_shared<gs::script::ScriptFiles>();
+    compiled->emplace("main.gsbp", R"js(export async function play() {
+    log.info("compiled in the sandbox");
+}
+export async function boom() {
+    const error = new Error("bad node");
+    error.gsNode = "n9";
+    throw error;
+}
+)js");
+    ScriptSource source = folder.source("main.gsbp");
+    source.compiled = compiled;
+    RemoteLogicHost host(recorder.sink(), gs::script::Limits{}, services, options());
+    const ScriptId script = host.load(source);
+    const auto loaded = recorder.waitFor(loadedOrFailed(script));
+    REQUIRE(loaded.has_value());
+    INFO(gs::script::describe(loaded->report));
+    REQUIRE(loaded->report.kind == ReportKind::ScriptLoaded);
+    const TaskId play = host.start(script, "play");
+    const auto ended = recorder.waitFor(taskEnded(play));
+    REQUIRE(ended.has_value());
+    CHECK(ended->report.kind == ReportKind::TaskFinished);
+    CHECK(recorder.count(logged("compiled in the sandbox")) == 1);
+    const TaskId boom = host.start(script, "boom");
+    const auto failed = recorder.waitFor(taskEnded(boom));
+    REQUIRE(failed.has_value());
+    CHECK(failed->report.kind == ReportKind::TaskFailed);
+    CHECK(failed->report.location.node == "n9");
+}

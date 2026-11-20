@@ -1,5 +1,6 @@
 #include "ScriptTools.h"
 
+#include "ScriptBlueprints.h"
 #include "ScriptProject.h"
 
 #include <gs/ext/Package.h>
@@ -102,7 +103,7 @@ std::string logicTemplate(const ProjectProfile& profile)
     return control + ".onPress(async () => {\n    log.info(\"pressed\", " + control + ".name);\n});\n";
 }
 
-std::vector<script::NodeInfo> installedNodes()
+std::vector<script::NodeInfo> scannedNodes()
 {
     std::vector<ext::Manifest> chosen;
     const fs::path data = dataFolder();
@@ -145,7 +146,7 @@ std::vector<script::NodeInfo> installedNodes()
 
 std::string extensionDeclarations()
 {
-    return script::extensionTypes(installedNodes());
+    return script::extensionTypes(scannedNodes());
 }
 
 std::optional<std::string> runProcess(const fs::path& program, const std::wstring& arguments, const fs::path& folder)
@@ -556,7 +557,14 @@ int printProblems(const std::vector<Problem>& problems, bool json)
         if (problem.line > 0) {
             std::cout << ':' << problem.line << ':' << problem.column;
         }
-        std::cout << ": " << problem.severity << ' ' << problem.code << ' ' << problem.message << '\n';
+        std::cout << ": " << problem.severity;
+        if (!problem.code.empty()) {
+            std::cout << ' ' << problem.code;
+        }
+        if (!problem.message.empty()) {
+            std::cout << ' ' << problem.message;
+        }
+        std::cout << '\n';
     }
     std::cout << (problems.empty()       ? std::string("no problems")
                   : problems.size() == 1 ? std::string("1 problem")
@@ -577,6 +585,11 @@ script::LoadedResources projectResources(const fs::path& folder)
     return script::loadResources(folder / pathOf(script::kResourcesFile));
 }
 
+}
+
+std::vector<script::NodeInfo> installedNodes()
+{
+    return scannedNodes();
 }
 
 int newScriptProject(const fs::path& folder, const std::optional<fs::path>& profile)
@@ -702,6 +715,16 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
     }
     const std::vector<fs::path> files = sourceFiles(folder);
     sourceProblems(folder, files, problems);
+    std::vector<BlueprintProblem> blueprintProblems;
+    static_cast<void>(compileBlueprints(folder, false, blueprintProblems));
+    for (const BlueprintProblem& problem : blueprintProblems) {
+        std::string message = problem.node.empty() ? std::string() : "node " + problem.node;
+        if (!problem.code.empty() && problem.text != problem.code) {
+            message += (message.empty() ? "" : ": ") + problem.text;
+        }
+        problems.push_back({problem.module, 0, 0, problem.error ? "error" : "warning", problem.code,
+                            std::move(message), "blueprint"});
+    }
     if (!profileFolder || profileTypes) {
         typeProblems(folder, files, profileTypes, locale, problems);
     }

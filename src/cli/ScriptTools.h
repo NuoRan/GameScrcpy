@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gs/script/Services.h>
+
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -14,5 +16,6 @@ namespace gs::cli {
 [[nodiscard]] int runReplayCommand(const std::vector<std::wstring_view>& args);
 [[nodiscard]] int runTestCommand(const std::vector<std::wstring_view>& args);
 [[nodiscard]] std::optional<int> runScriptCommand(int argc, wchar_t** argv);
+[[nodiscard]] std::vector<script::NodeInfo> installedNodes();
 
 }

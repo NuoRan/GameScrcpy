@@ -246,6 +246,18 @@ add_test(NAME gs_cli_check_renamed_control_exit
     COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-renamed" --json)
 set_tests_properties(gs_cli_check_renamed_control_exit PROPERTIES WILL_FAIL TRUE)
 
+add_test(NAME gs_cli_check_broken_blueprint
+    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
+set_tests_properties(gs_cli_check_broken_blueprint PROPERTIES PASS_REGULAR_EXPRESSION
+    "task[.]gsbp: error [^\n]*n2")
+add_test(NAME gs_cli_check_broken_blueprint_json
+    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken" --json)
+set_tests_properties(gs_cli_check_broken_blueprint_json PROPERTIES PASS_REGULAR_EXPRESSION
+    "\"ok\": false")
+add_test(NAME gs_cli_check_broken_blueprint_exit
+    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
+set_tests_properties(gs_cli_check_broken_blueprint_exit PROPERTIES WILL_FAIL TRUE)
+
 gs_add_unit_test(gs_tsstrip_tests
     SOURCES
         unit/tsstrip/StripTests.cpp
@@ -555,6 +567,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.h"
+            "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/BlueprintApi.h"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureCards.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureCards.h"
             "${PROJECT_SOURCE_DIR}/src/app/CaptureFeed.cpp"
@@ -798,6 +812,7 @@ if(GS_BUILD_APP)
         LIBRARIES
             gs::adb
             gs::blueprint
+            gs::bp
             gs::capture
             gs::ext
             gs::exthost

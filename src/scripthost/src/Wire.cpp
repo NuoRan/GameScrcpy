@@ -518,6 +518,7 @@ void put(Writer& out, const script::Report& value)
     enumOut(out, value.level);
     out.u32(value.script).u64(value.task).text(value.handler).text(value.message);
     out.text(value.location.module).i32(value.location.line).i32(value.location.column).text(value.location.function);
+    out.text(value.location.node);
     out.text(value.stack);
     putMicros(out, value.duration);
     putMicros(out, value.limit);
@@ -534,7 +535,8 @@ bool get(Reader& in, script::Report& value)
     const bool read = enumIn(in, value.kind, script::ReportKind::DebugResumed) &&
                       enumIn(in, value.level, log::Level::Error) && in.u32(value.script) && in.u64(value.task) &&
                       in.text(value.handler) && in.text(value.message) && in.text(value.location.module) &&
-                      in.i32(line) && in.i32(column) && in.text(value.location.function) && in.text(value.stack) &&
+                      in.i32(line) && in.i32(column) && in.text(value.location.function) &&
+                      in.text(value.location.node) && in.text(value.stack) &&
                       getMicros(in, value.duration) && getMicros(in, value.limit) && getMicros(in, value.window) &&
                       in.u64(bytes) && in.u64(byteLimit);
     value.location.line = line;
@@ -604,6 +606,13 @@ void put(Writer& out, const LoadMessage& value)
     put(out, source.permissions);
     out.flag(source.phone);
     put(out, source.modules);
+    out.flag(source.compiled != nullptr);
+    if (source.compiled != nullptr) {
+        out.u32(static_cast<std::uint32_t>(source.compiled->size()));
+        for (const auto& [path, contents] : *source.compiled) {
+            out.text(path).text(contents);
+        }
+    }
 }
 
 bool get(Reader& in, LoadMessage& value)
@@ -632,7 +641,30 @@ bool get(Reader& in, LoadMessage& value)
         }
         source.files = std::make_shared<const script::ScriptFiles>(std::move(files));
     }
-    return get(in, source.permissions) && in.flag(source.phone) && get(in, source.modules);
+    if (!get(in, source.permissions) || !in.flag(source.phone) || !get(in, source.modules)) {
+        return false;
+    }
+    bool hasCompiled = false;
+    if (!in.flag(hasCompiled)) {
+        return false;
+    }
+    if (hasCompiled) {
+        std::uint32_t count = 0;
+        if (!in.u32(count) || count > kMostItems) {
+            return false;
+        }
+        script::ScriptFiles compiled;
+        for (std::uint32_t index = 0; index < count; ++index) {
+            std::string path;
+            std::string contents;
+            if (!in.text(path) || !in.text(contents)) {
+                return false;
+            }
+            compiled.insert_or_assign(std::move(path), std::move(contents));
+        }
+        source.compiled = std::make_shared<const script::ScriptFiles>(std::move(compiled));
+    }
+    return true;
 }
 
 void put(Writer& out, const SelfTestProbe& value)

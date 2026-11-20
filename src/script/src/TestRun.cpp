@@ -106,6 +106,30 @@ fs::path sessionFileOf(const fs::path& sessionOrRecording)
     return fs::is_directory(sessionOrRecording, error) ? sessionOrRecording / pathOf(kSessionFile) : sessionOrRecording;
 }
 
+namespace {
+
+ScriptSource sourceOf(const ReplayRequest& request)
+{
+    ScriptSource source{.folder = request.folder,
+                        .entry = request.entry,
+                        .modules = controlModules(request.folder),
+                        .compiled = request.compiled};
+    std::error_code error;
+    if (request.entry != "logic.gsbp" &&
+        std::filesystem::is_regular_file(request.folder / "logic.gsbp", error)) {
+        source.modules.push_back("logic.gsbp");
+    }
+    if (source.compiled != nullptr) {
+        const ScriptFiles& compiled = *source.compiled;
+        std::erase_if(source.modules, [&compiled](const std::string& module) {
+            return module.ends_with(".gsbp") && compiled.find(module) == compiled.end();
+        });
+    }
+    return source;
+}
+
+}
+
 ReplayRun replaySession(const ReplayRequest& request, const ReplayKit& kit)
 {
     ReplayRun run;
@@ -159,8 +183,7 @@ ReplayRun replaySession(const ReplayRequest& request, const ReplayKit& kit)
         }
     };
     ReplayOptions options;
-    options.source =
-        ScriptSource{.folder = request.folder, .entry = request.entry, .modules = controlModules(request.folder)};
+    options.source = sourceOf(request);
     options.events = session->events;
     const double untilMs = request.untilMs.value_or(
         session->durationMs > 0 ? static_cast<double>(session->durationMs) : kDefaultReplayMs);
@@ -201,7 +224,7 @@ std::vector<fs::path> testFiles(const fs::path& folder)
 }
 
 TestOutcome runTest(const fs::path& file, const fs::path& folder, std::string_view entry, bool update,
-                    const ReplayKit& kit)
+                    const ReplayKit& kit, std::shared_ptr<const ScriptFiles> compiled)
 {
     TestOutcome outcome;
     outcome.file = file;
@@ -222,6 +245,7 @@ TestOutcome runTest(const fs::path& file, const fs::path& folder, std::string_vi
             problem = "the recording is no longer there: " + utf8(session);
         } else {
             ReplayRequest request{.folder = folder, .entry = std::string(entry), .session = session};
+            request.compiled = compiled;
             if (spec.contains("until")) {
                 request.untilMs = spec.at("until").get<double>();
             }

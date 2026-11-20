@@ -5,6 +5,7 @@
 #include "AppCatalog.h"
 #include "AppEvents.h"
 #include "AppSettings.h"
+#include "BlueprintApi.h"
 #include "CaptureCards.h"
 #include "CaptureDemo.h"
 #include "CaptureFeed.h"
@@ -5630,7 +5631,7 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     }
     LogicSource source;
     source.folder = std::filesystem::path(entry->folder.toStdWString());
-    source.entry = TaskLibrary::entryName().toStdString();
+    source.entry = entryModule(source.folder, TaskLibrary::entryName().toStdString(), "task.gsbp");
     source.profile = effectiveProfile(row);
     source.id = QStringLiteral("task-") + id;
     source.name = entry->name;

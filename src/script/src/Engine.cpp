@@ -349,9 +349,13 @@ bool readMemoryModule(const ScriptFiles& files, std::string_view name, std::stri
     return true;
 }
 
-std::optional<std::string> missingModule(const ScriptFiles* files, const std::filesystem::path& folder,
-                                         std::string_view key, std::string_view path)
+std::optional<std::string> missingModule(const ScriptFiles* files, const ScriptFiles* compiled,
+                                         const std::filesystem::path& folder, std::string_view key,
+                                         std::string_view path)
 {
+    if (compiled != nullptr && memoryFile(*compiled, key) != nullptr) {
+        return std::nullopt;
+    }
     if (files != nullptr) {
         return memoryFile(*files, key) != nullptr ? std::nullopt : std::optional<std::string>("cannot be found");
     }
@@ -502,6 +506,7 @@ void Engine::load(ScriptId id, const ScriptSource& source)
     script.components = source.components;
     script.transform = source.transform;
     script.files = source.files;
+    script.compiled = source.compiled;
     script.permissions = source.permissions;
     script.phone = source.phone;
     slice(Owner{id, 0}, [this, &script] { evaluate(script); });
@@ -1332,8 +1337,17 @@ void Engine::evaluate(Script& script)
     std::string entryName = script.entry;
     std::optional<std::string> missing;
     bool read = false;
-    if (script.files != nullptr) {
-        missing = missingModule(script.files.get(), script.folder, script.entry, script.entry);
+    bool prepared = false;
+    const std::string* const compiledEntry =
+        script.compiled != nullptr ? memoryFile(*script.compiled, script.entry) : nullptr;
+    if (compiledEntry != nullptr) {
+        read = readMemoryModule(*script.compiled, script.entry, source);
+        prepared = read;
+    } else if (isBlueprintModule(script.entry)) {
+        missing = "cannot be compiled";
+    } else if (script.files != nullptr) {
+        missing =
+            missingModule(script.files.get(), script.compiled.get(), script.folder, script.entry, script.entry);
         read = !missing && readMemoryModule(*script.files, script.entry, source);
     } else if (const auto file = moduleFile(script.folder, script.entry); !file) {
         missing = file.error();
@@ -1347,8 +1361,10 @@ void Engine::evaluate(Script& script)
         entryName = std::string(kComponentsOnlyModule);
         source = "export {};";
     } else if (missing) {
-        failLoad(script.id, ErrorInfo{.message = std::format("The entry module {} {}", script.entry, *missing),
-                                      .location = {.module = script.entry}});
+        const std::string why = isBlueprintModule(script.entry)
+                                    ? std::format("The blueprint {} could not be compiled", script.entry)
+                                    : std::format("The entry module {} {}", script.entry, *missing);
+        failLoad(script.id, ErrorInfo{.message = why, .location = {.module = script.entry}});
         return;
     } else if (!read) {
         failLoad(script.id, ErrorInfo{.message = std::format(
@@ -1358,7 +1374,12 @@ void Engine::evaluate(Script& script)
                                       .location = {.module = script.entry}});
         return;
     }
-    if (entryName == script.entry && isTypeScriptModule(script.entry)) {
+    if (!prepared && script.compiled != nullptr && entryName != script.entry) {
+        if (memoryFile(*script.compiled, entryName) != nullptr) {
+            prepared = readMemoryModule(*script.compiled, entryName, source);
+        }
+    }
+    if (!prepared && entryName == script.entry && isTypeScriptModule(script.entry)) {
         std::optional<std::string> debugged;
         if (script.transform) {
             const Microseconds started = m_clock.now();
@@ -2300,6 +2321,7 @@ Engine::ErrorInfo Engine::describeError(JSContext* ctx, JSValueConst value)
         error.stack = propertyText(ctx, value, "stack");
         error.abort = propertyText(ctx, value, "name") == "AbortError";
         error.location = locationFromStack(error.stack);
+        error.location.node = propertyText(ctx, value, "gsNode");
     }
     return error;
 }
@@ -2412,7 +2434,8 @@ char* Engine::jsNormalize(JSContext* ctx, const char* base, const char* name, vo
         }
         if (wanted.starts_with(kComponentPrefix)) {
             const auto found = componentPart(script->components, wanted);
-            if (!found || missingModule(script->files.get(), found->folder, wanted, found->path)) {
+            if (!found ||
+                missingModule(script->files.get(), script->compiled.get(), found->folder, wanted, found->path)) {
                 engine.m_importFailure = base;
                 JS_ThrowReferenceError(ctx, "Cannot find the component module %s", name);
                 return nullptr;
@@ -2439,7 +2462,8 @@ char* Engine::jsNormalize(JSContext* ctx, const char* base, const char* name, vo
             }
             const std::string path = resolved->substr(cut + 1);
             const std::string module = std::string(kComponentPrefix) + ref + "/" + path;
-            if (const auto missing = missingModule(script->files.get(), sibling->folder, module, path)) {
+            if (const auto missing =
+                    missingModule(script->files.get(), script->compiled.get(), sibling->folder, module, path)) {
                 engine.m_importFailure = base;
                 JS_ThrowReferenceError(ctx, "Cannot import '%s' from %s: %s %s", name, base, path.c_str(),
                                        missing->c_str());
@@ -2454,7 +2478,8 @@ char* Engine::jsNormalize(JSContext* ctx, const char* base, const char* name, vo
                               resolved.error().c_str());
             return nullptr;
         }
-        if (const auto missing = missingModule(script->files.get(), script->folder, *resolved, *resolved)) {
+        if (const auto missing =
+                missingModule(script->files.get(), script->compiled.get(), script->folder, *resolved, *resolved)) {
             engine.m_importFailure = base;
             JS_ThrowReferenceError(ctx, "Cannot import '%s' from %s: %s %s", name, base,
                                    resolved->c_str(), missing->c_str());
@@ -2485,7 +2510,19 @@ JSModuleDef* Engine::jsLoadModule(JSContext* ctx, const char* name, void*, JSVal
             return nullptr;
         }
         std::string source;
-        if (script->files != nullptr) {
+        bool prepared = false;
+        if (script->compiled != nullptr && memoryFile(*script->compiled, wanted) != nullptr) {
+            if (!readMemoryModule(*script->compiled, wanted, source)) {
+                JS_ThrowReferenceError(ctx, "Cannot load %s: it is larger than 8 MiB", name);
+                return nullptr;
+            }
+            prepared = true;
+        }
+        if (!prepared && isBlueprintModule(wanted)) {
+            JS_ThrowReferenceError(ctx, "The blueprint %s could not be compiled", name);
+            return nullptr;
+        }
+        if (!prepared && script->files != nullptr) {
             if (memoryFile(*script->files, wanted) == nullptr) {
                 JS_ThrowReferenceError(ctx, "Cannot load %s: it cannot be found", name);
                 return nullptr;
@@ -2494,7 +2531,7 @@ JSModuleDef* Engine::jsLoadModule(JSContext* ctx, const char* name, void*, JSVal
                 JS_ThrowReferenceError(ctx, "Cannot load %s: it is larger than 8 MiB", name);
                 return nullptr;
             }
-        } else {
+        } else if (!prepared) {
             const auto file = part ? moduleFile(part->folder, part->path) : moduleFile(script->folder, name);
             if (!file) {
                 JS_ThrowReferenceError(ctx, "Cannot load %s: it %s", name, file.error().c_str());
@@ -2506,7 +2543,7 @@ JSModuleDef* Engine::jsLoadModule(JSContext* ctx, const char* name, void*, JSVal
                 return nullptr;
             }
         }
-        if (isTypeScriptModule(name)) {
+        if (!prepared && isTypeScriptModule(name)) {
             std::optional<std::string> debugged;
             if (script->transform && !part) {
                 Engine& engine = of(ctx);

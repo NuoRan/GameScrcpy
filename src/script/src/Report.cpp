@@ -32,6 +32,9 @@ std::string where(const SourceLocation& location)
     if (!location.function.empty() && location.function.front() != '<') {
         text += " in " + location.function;
     }
+    if (!location.node.empty()) {
+        text += " node " + location.node;
+    }
     return text + ": ";
 }
 

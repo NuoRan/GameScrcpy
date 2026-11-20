@@ -1,5 +1,6 @@
 #include "ScriptTools.h"
 
+#include "ScriptBlueprints.h"
 #include "ScriptProject.h"
 
 #include <gs/base/Expected.h>
@@ -64,6 +65,12 @@ script::ReplayKit replayKit()
             }
             return vision;
         }};
+}
+
+std::string problemLine(const BlueprintProblem& problem)
+{
+    const std::string where = problem.node.empty() ? problem.module : problem.module + " node " + problem.node;
+    return where + ": " + problem.text;
 }
 
 std::string endText(const script::ReplayRun& run)
@@ -137,6 +144,13 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
         return runUsage();
     }
     request.entry = entryOf(request.folder).value_or(std::string());
+    std::vector<BlueprintProblem> blueprintProblems;
+    request.compiled = compileBlueprints(request.folder, false, blueprintProblems);
+    for (const BlueprintProblem& problem : blueprintProblems) {
+        if (problem.error) {
+            std::cerr << "gs run: blueprint " << problemLine(problem) << '\n';
+        }
+    }
     const script::ReplayRun run = script::replaySession(request, replayKit());
     if (!run.problem.empty()) {
         std::cerr << "gs run: " << run.problem << '\n';
@@ -198,10 +212,17 @@ int runTestCommand(const std::vector<std::wstring_view>& args)
     }
     const std::string entry = entryOf(folder).value_or(std::string());
     const script::ReplayKit kit = replayKit();
+    std::vector<BlueprintProblem> blueprintProblems;
+    const std::shared_ptr<const script::ScriptFiles> compiled = compileBlueprints(folder, false, blueprintProblems);
+    for (const BlueprintProblem& problem : blueprintProblems) {
+        if (problem.error) {
+            std::cerr << "gs test: blueprint " << problemLine(problem) << '\n';
+        }
+    }
     Json results = Json::array();
     std::size_t passed = 0;
     for (const fs::path& file : files) {
-        const script::TestOutcome outcome = script::runTest(file, folder, entry, update, kit);
+        const script::TestOutcome outcome = script::runTest(file, folder, entry, update, kit, compiled);
         if (outcome.verdict == script::TestVerdict::Pass || outcome.verdict == script::TestVerdict::Updated) {
             ++passed;
         }

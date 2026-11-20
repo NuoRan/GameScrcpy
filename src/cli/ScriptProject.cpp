@@ -66,7 +66,8 @@ std::optional<std::string> entryOf(const fs::path& folder)
 {
     const bool profile = isProfileFolder(folder);
     const std::string_view candidates[] = {profile ? "logic.ts" : "src/main.ts", profile ? "logic.js" : "src/main.js",
-                                           "task.ts", "component.ts"};
+                                           "task.ts", "component.ts", profile ? "logic.gsbp" : "task.gsbp",
+                                           "component.gsbp"};
     for (const std::string_view candidate : candidates) {
         std::error_code error;
         if (fs::is_regular_file(folder / pathOf(candidate), error)) {

@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 using gs::script::detail::isTypeScriptModule;
 using gs::script::detail::moduleFile;
@@ -80,4 +81,22 @@ TEST_CASE("module files are found inside the folder only")
     CHECK(moduleFile(folder.path(), "missing.js").error() == "cannot be found");
     CHECK(moduleFile(folder.path(), "lib").error() == "cannot be found");
     CHECK_FALSE(moduleFile(folder.path() / "absent", "main.js").has_value());
+}
+
+TEST_CASE("blueprint files are module names too, and control modules list them")
+{
+    CHECK_FALSE(moduleNameProblem("logic.gsbp").has_value());
+    CHECK_FALSE(moduleNameProblem("controls/fire.gsbp").has_value());
+    CHECK(gs::script::detail::isBlueprintModule("logic.gsbp"));
+    CHECK_FALSE(gs::script::detail::isBlueprintModule("logic.ts"));
+    CHECK(resolveImport("logic.ts", "./library.gsbp").value() == "library.gsbp");
+    CHECK(moduleNameProblem("logic.gsb").has_value());
+
+    const gs::script::test::ScriptFolder folder;
+    folder.write("controls/fire.gsbp", "{}");
+    folder.write("controls/fire.ts", "export {};");
+    folder.write("controls/skip.d.ts", "export {};");
+    folder.write("controls/notes.txt", "no");
+    const std::vector<std::string> modules = gs::script::controlModules(folder.path());
+    CHECK(modules == std::vector<std::string>{"controls/fire.gsbp", "controls/fire.ts"});
 }

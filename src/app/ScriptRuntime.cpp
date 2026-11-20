@@ -1,5 +1,6 @@
 #include "ScriptRuntime.h"
 
+#include "BlueprintApi.h"
 #include "BlueprintModel.h"
 #include "ComponentLibrary.h"
 #include "InputController.h"
@@ -79,7 +80,20 @@ bool scriptFile(const std::filesystem::path& path)
     if (name.ends_with(L".d.ts")) {
         return false;
     }
-    return name.ends_with(L".ts") || name.ends_with(L".mts") || name.ends_with(L".js") || name.ends_with(L".mjs");
+    return name.ends_with(L".ts") || name.ends_with(L".mts") || name.ends_with(L".js") ||
+           name.ends_with(L".mjs") || name.ends_with(L".gsbp");
+}
+
+QString blueprintProblemText(const BlueprintProblem& problem)
+{
+    const QString message = QString::fromStdString(problem.text);
+    const QString node = QString::fromStdString(problem.node);
+    QString text = node.isEmpty() ? message
+                                 : ScriptRuntime::tr("node %1: %2").arg(node, message);
+    if (!problem.code.empty()) {
+        text = QString::fromStdString(problem.code) + u' ' + text;
+    }
+    return text;
 }
 
 bool skipped(const std::filesystem::path& directory)
@@ -3075,6 +3089,11 @@ void ScriptRuntime::load()
             return std::ranges::none_of(m_source.profile->controls,
                                         [id](const input::Control& control) { return control.id == id; });
         });
+        std::error_code blueprint;
+        if (m_source.entry != "logic.gsbp" &&
+            std::filesystem::is_regular_file(m_source.folder / "logic.gsbp", blueprint)) {
+            source.modules.push_back("logic.gsbp");
+        }
     }
     if (!m_source.extension.isEmpty()) {
         source.permissions = m_source.permissions;
@@ -3133,6 +3152,26 @@ void ScriptRuntime::load()
         if (source.components.empty() && source.modules.empty() && input::usesComponents(*m_source.profile) &&
             !std::filesystem::exists(m_source.folder / m_source.entry, missing)) {
             return;
+        }
+        for (script::ComponentModule& component : source.components) {
+            component.entry = entryModule(component.folder, component.entry, "component.gsbp");
+        }
+    }
+    std::vector<BlueprintProblem> blueprintProblems;
+    source.compiled = compileBlueprints(m_source.folder, source.components, m_debugging, blueprintProblems);
+    keepCompiledModules(source);
+    if (!blueprintProblems.empty()) {
+        const QByteArray logicName = m_source.name.toUtf8();
+        const QByteArray logicDevice = m_source.device.toUtf8();
+        for (const BlueprintProblem& problem : blueprintProblems) {
+            qWarning("logic %s on %s: blueprint %s: %s", logicName.constData(), logicDevice.constData(),
+                     problem.module.c_str(), problem.text.c_str());
+            emit reported(LogicReport{.kind = script::ReportKind::Log,
+                                      .level = problem.error ? log::Level::Error : log::Level::Warning,
+                                      .text = blueprintProblemText(problem),
+                                      .file = QString::fromStdString(problem.module),
+                                      .folder = pathText(m_source.folder),
+                                      .time = QDateTime::currentDateTime()});
         }
     }
     m_script = m_host->load(source);
@@ -3267,6 +3306,10 @@ QString ScriptRuntime::problemOf(const script::Report& report) const
         message = message.left(kMostProblemChars - 1) + QChar(0x2026);
     }
     const QString file = QFileInfo(QString::fromStdString(report.location.module)).fileName();
+    if (!file.isEmpty() && !report.location.node.empty()) {
+        return tr("Logic error: %1 node %2: %3")
+            .arg(file, QString::fromStdString(report.location.node), message);
+    }
     if (file.isEmpty() || report.location.line <= 0) {
         return tr("Logic error: %1").arg(message);
     }

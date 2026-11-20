@@ -480,6 +480,8 @@ qt_add_qml_module(GameScrcpy
         BlueprintLabels.h
         BlueprintModel.cpp
         BlueprintModel.h
+        BlueprintApi.cpp
+        BlueprintApi.h
         AmsiScan.cpp
         AmsiScan.h
         ExtensionContent.h
@@ -546,6 +548,7 @@ target_link_libraries(gs_help_articles PRIVATE Qt6::Core)
 
 target_link_libraries(GameScrcpy PRIVATE
     gs::base
+    gs::bp
     gs::capture
     gs::ext
     gs::exthost
