@@ -18,7 +18,7 @@ namespace gs::bp {
 
 namespace {
 
-constexpr std::string_view kGroups[] = {"events", "components", "touch",    "vision",     "flow",
+constexpr std::string_view kGroups[] = {"events", "task", "components", "touch",    "vision",     "flow",
                                         "wait",   "vars",       "types",    "device",     "ui",
                                         "mapping", "math",      "text",     "list",       "dict",
                                         "set",    "log",        "functions", "macros",    "interfaces",
@@ -303,6 +303,7 @@ void Builder::events()
     add("event.load", "events", made("event.load"), "On Logic Loaded", "load start");
     if (a.kind == AssetKind::Task) {
         add("event.task", "events", made("event.task"), "On Task Started", "task start");
+        add("task.progress", "task", made("task.progress"), "Set Task Progress", "task progress status");
     }
     if (a.kind == AssetKind::Component) {
         add("event.ready", "events", made("event.ready"), "On Component Ready", "ready setup");

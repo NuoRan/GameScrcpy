@@ -30,7 +30,7 @@ Item {
     readonly property bool canBeEditable: spec.canBeEditable === true
     readonly property bool kindEditable: kind === "toggle" || kind === "integer" || kind === "decimal"
                                          || kind === "duration" || kind === "text" || kind === "point"
-                                         || kind === "key" || kind === "component"
+                                         || kind === "key" || kind === "component" || kind === "image"
 
     signal saved(var spec)
     signal removed()

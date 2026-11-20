@@ -411,6 +411,10 @@ public:
             if (!dispatchers()) {
                 unknown();
             }
+        } else if (n.type.starts_with("task.")) {
+            if (!taskBlocks()) {
+                unknown();
+            }
         } else {
             unknown();
         }
@@ -614,6 +618,7 @@ private:
     bool calls();
     bool accessors();
     bool dispatchers();
+    bool taskBlocks();
     void unknown();
 
     bool apiCall(const ApiMember& member, std::string_view path, Tone tone);
@@ -1029,6 +1034,26 @@ bool Maker::collapsed()
         }
     }
     return true;
+}
+
+}
+namespace {
+
+bool Maker::taskBlocks()
+{
+    if (n.type == "task.progress") {
+        s.tone = Tone::Action;
+        s.icon = "gauge";
+        s.title = say("node:taskProgress", "Set Task Progress");
+        if (a.kind != AssetKind::Task) {
+            s.problem = say("reason:taskOnly", "This block only works in a task");
+        }
+        execIn();
+        dataIn("text", pinLabel("pin:progressText", "Progress"), "text", false);
+        execOut("then", thenLabel());
+        return true;
+    }
+    return false;
 }
 
 }

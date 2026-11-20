@@ -2373,9 +2373,9 @@ bool kindEditable(const Type& type)
     case Base::Key:
     case Base::Duration:
     case Base::Component:
+    case Base::Image:
         return true;
     case Base::Region:
-    case Base::Image:
     case Base::Color:
     case Base::Any:
     case Base::Struct:
@@ -2384,6 +2384,11 @@ bool kindEditable(const Type& type)
         return false;
     }
     return false;
+}
+
+bool acceptsEditable(AssetKind kind) noexcept
+{
+    return kind == AssetKind::Component || kind == AssetKind::Task;
 }
 
 Json variableJson(const Asset& asset, const Variable& variable, bool local, std::string_view page)
@@ -2408,7 +2413,7 @@ Json variableJson(const Asset& asset, const Variable& variable, bool local, std:
     made["local"] = local;
     made["inClass"] = !local && asset.kind == AssetKind::Component;
     made["page"] = std::string(page);
-    made["canBeEditable"] = asset.kind == AssetKind::Component;
+    made["canBeEditable"] = acceptsEditable(asset.kind);
     made["kindEditable"] = parsed.has_value() && kindEditable(*parsed);
     return made;
 }
@@ -2448,7 +2453,7 @@ Json Blueprint::newVariable(std::string_view page) const
     made["local"] = local;
     made["inClass"] = !local && m_asset->kind == AssetKind::Component;
     made["page"] = std::string(page);
-    made["canBeEditable"] = m_asset->kind == AssetKind::Component;
+    made["canBeEditable"] = acceptsEditable(m_asset->kind);
     made["kindEditable"] = true;
     return made;
 }
@@ -2504,7 +2509,7 @@ Outcome Blueprint::createVariable(std::string_view page, const nlohmann::json& s
     variable.category = textMember(spec, "category");
     variable.description = textMember(spec, "description");
     variable.keep = boolMember(spec, "keep", false);
-    variable.editable = boolMember(spec, "editable", false) && next.kind == AssetKind::Component && !local;
+    variable.editable = boolMember(spec, "editable", false) && acceptsEditable(next.kind) && !local;
     variable.isPublic = boolMember(spec, "public", false);
     const std::string id = variable.id;
     if (local) {
@@ -2592,7 +2597,7 @@ Outcome Blueprint::saveVariable(std::string_view, std::string_view key, const nl
     target->isPublic = boolMember(spec, "public", target->isPublic);
     const std::optional<Type> parsed = parseType(type);
     const bool editable = boolMember(spec, "editable", target->editable);
-    target->editable = owner == nullptr && next.kind == AssetKind::Component && editable && parsed.has_value()
+    target->editable = owner == nullptr && acceptsEditable(next.kind) && editable && parsed.has_value()
                     && kindEditable(*parsed);
     return changed(std::move(next), std::string(key));
 }

@@ -556,8 +556,10 @@ std::optional<ConvertInput> Converters::sourceOf(const ConverterEntry& entry, co
             problem = tr("the task is not there");
             return std::nullopt;
         }
-        file = std::filesystem::path(task->folder.toStdWString()) / TaskLibrary::entryName().toStdWString();
-        name = source.section(u'/', -1) + QStringLiteral(".ts");
+        file = std::filesystem::path(task->folder.toStdWString()) / TaskLibrary::entryIn(task->folder).toStdWString();
+        name = source.section(u'/', -1)
+             + (file.extension() == std::filesystem::path(L".gsbp") ? QStringLiteral(".gsbp")
+                                                                    : QStringLiteral(".ts"));
     } else {
         const QString folder = QDir::cleanPath(QDir::fromNativeSeparators(source));
         if (folder.isEmpty() || !record::isRecordingFolder(folder.toStdWString())) {

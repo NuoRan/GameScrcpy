@@ -1004,6 +1004,9 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             add(out, Severity::Error, "bp.breakOutsideLoop", graph.id, node.id, {},
                 say.text("diag:breakOutsideLoop"));
         }
+        if (node.type == "task.progress" && asset.kind != AssetKind::Task) {
+            add(out, Severity::Error, "bp.taskOnly", graph.id, node.id, {}, say.text("diag:taskOnly"));
+        }
         if (node.type == "flow.timeline") {
             if (!detail::timelineGraphAllowed(graph.kind)) {
                 add(out, Severity::Error, "bp.timelineHere", graph.id, node.id, {},

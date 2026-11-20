@@ -1,0 +1,1497 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "task",
+  "variables": [
+    {
+      "id": "v1",
+      "name": "app",
+      "type": "text",
+      "default": "com.android.settings",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": true,
+      "label": "App to open (package name)"
+    },
+    {
+      "id": "v2",
+      "name": "button",
+      "type": "image",
+      "default": "res/check-in.png",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": true,
+      "label": "Picture of the check-in button"
+    },
+    {
+      "id": "v3",
+      "name": "done",
+      "type": "image",
+      "default": "res/done.png",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": true,
+      "label": "Picture shown once checked in"
+    },
+    {
+      "id": "v4",
+      "name": "waitMs",
+      "type": "int",
+      "default": 30000,
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": true,
+      "label": "Wait for each picture up to (ms)",
+      "min": 1000,
+      "max": 600000
+    },
+    {
+      "id": "v5",
+      "name": "deadline",
+      "type": "float",
+      "default": 0,
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": false,
+      "public": false
+    },
+    {
+      "id": "v6",
+      "name": "place",
+      "type": "point",
+      "default": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": false,
+      "public": false
+    },
+    {
+      "id": "v7",
+      "name": "isThere",
+      "type": "bool",
+      "default": false,
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": false,
+      "public": false
+    }
+  ],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "Started",
+      "nodes": [
+        {
+          "id": "n1",
+          "type": "event.task",
+          "x": 40,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n2",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 210,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n3",
+          "type": "math.expression",
+          "x": 320,
+          "y": 210,
+          "data": {
+            "expression": "len > 0"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n4",
+          "type": "call.api",
+          "x": 600,
+          "y": 210,
+          "data": {
+            "member": "text.length"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n5",
+          "type": "var.get",
+          "x": 880,
+          "y": 210,
+          "data": {
+            "variable": "v1"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n6",
+          "type": "log.info",
+          "x": 40,
+          "y": 360,
+          "data": {
+            "member": "log.info"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n7",
+          "type": "call.api",
+          "x": 320,
+          "y": 360,
+          "data": {
+            "member": "text.split"
+          },
+          "values": {
+            "separator": "\u0000"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n8",
+          "type": "call.api",
+          "x": 320,
+          "y": 510,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "text": "Opening {0}",
+            "part": "{0}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n9",
+          "type": "call.api",
+          "x": 40,
+          "y": 510,
+          "data": {
+            "member": "device.launch"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n10",
+          "type": "var.set",
+          "x": 40,
+          "y": 660,
+          "data": {
+            "variable": "v5"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n11",
+          "type": "math.expression",
+          "x": 320,
+          "y": 660,
+          "data": {
+            "expression": "now + ms"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n12",
+          "type": "call.api",
+          "x": 600,
+          "y": 660,
+          "data": {
+            "member": "time.now"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n13",
+          "type": "var.get",
+          "x": 880,
+          "y": 660,
+          "data": {
+            "variable": "v4"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n14",
+          "type": "var.get",
+          "x": 1160,
+          "y": 660,
+          "data": {
+            "variable": "v2"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n15",
+          "type": "math.expression",
+          "x": 1440,
+          "y": 660,
+          "data": {
+            "expression": "ms / 1000"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n16",
+          "type": "var.set",
+          "x": 40,
+          "y": 810,
+          "data": {
+            "variable": "v7"
+          },
+          "values": {
+            "value": false
+          },
+          "comment": ""
+        },
+        {
+          "id": "n17",
+          "type": "flow.while",
+          "x": 40,
+          "y": 960,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n18",
+          "type": "math.expression",
+          "x": 320,
+          "y": 960,
+          "data": {
+            "expression": "now < deadline"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n19",
+          "type": "var.get",
+          "x": 600,
+          "y": 960,
+          "data": {
+            "variable": "v5"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n20",
+          "type": "call.api",
+          "x": 40,
+          "y": 1110,
+          "data": {
+            "member": "vision.find"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n21",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 1260,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n22",
+          "type": "call.function",
+          "x": 320,
+          "y": 1260,
+          "data": {
+            "function": "g2"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n23",
+          "type": "var.set",
+          "x": 600,
+          "y": 1260,
+          "data": {
+            "variable": "v6"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n24",
+          "type": "var.set",
+          "x": 40,
+          "y": 1410,
+          "data": {
+            "variable": "v7"
+          },
+          "values": {
+            "value": true
+          },
+          "comment": ""
+        },
+        {
+          "id": "n25",
+          "type": "flow.break",
+          "x": 40,
+          "y": 1560,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n26",
+          "type": "call.api",
+          "x": 880,
+          "y": 1260,
+          "data": {
+            "member": "nextFrame"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n27",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 1710,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n28",
+          "type": "var.get",
+          "x": 320,
+          "y": 1710,
+          "data": {
+            "variable": "v7"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n29",
+          "type": "log.error",
+          "x": 40,
+          "y": 2310,
+          "data": {
+            "member": "log.error"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n30",
+          "type": "call.api",
+          "x": 320,
+          "y": 2310,
+          "data": {
+            "member": "text.split"
+          },
+          "values": {
+            "separator": "\u0000"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n31",
+          "type": "call.api",
+          "x": 320,
+          "y": 2460,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "text": "The check-in button did not appear within {0} s",
+            "part": "{0}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n32",
+          "type": "flow.stop",
+          "x": 40,
+          "y": 2460,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n33",
+          "type": "call.api",
+          "x": 40,
+          "y": 1860,
+          "data": {
+            "member": "touch.tap"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n34",
+          "type": "var.get",
+          "x": 320,
+          "y": 1860,
+          "data": {
+            "variable": "v6"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n35",
+          "type": "log.info",
+          "x": 40,
+          "y": 2010,
+          "data": {
+            "member": "log.info"
+          },
+          "values": {
+            "values": [
+              "Tapped the check-in button"
+            ]
+          },
+          "comment": ""
+        },
+        {
+          "id": "n36",
+          "type": "var.set",
+          "x": 40,
+          "y": 2160,
+          "data": {
+            "variable": "v5"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n37",
+          "type": "var.set",
+          "x": 40,
+          "y": 2610,
+          "data": {
+            "variable": "v7"
+          },
+          "values": {
+            "value": false
+          },
+          "comment": ""
+        },
+        {
+          "id": "n38",
+          "type": "flow.while",
+          "x": 40,
+          "y": 2760,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n39",
+          "type": "math.expression",
+          "x": 320,
+          "y": 2760,
+          "data": {
+            "expression": "now < deadline"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n40",
+          "type": "var.get",
+          "x": 600,
+          "y": 2760,
+          "data": {
+            "variable": "v5"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n41",
+          "type": "var.get",
+          "x": 880,
+          "y": 2760,
+          "data": {
+            "variable": "v3"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n42",
+          "type": "call.api",
+          "x": 40,
+          "y": 2910,
+          "data": {
+            "member": "vision.find"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n43",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 3060,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n44",
+          "type": "call.function",
+          "x": 320,
+          "y": 3060,
+          "data": {
+            "function": "g2"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n45",
+          "type": "var.set",
+          "x": 600,
+          "y": 3060,
+          "data": {
+            "variable": "v7"
+          },
+          "values": {
+            "value": true
+          },
+          "comment": ""
+        },
+        {
+          "id": "n46",
+          "type": "flow.break",
+          "x": 40,
+          "y": 3210,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n47",
+          "type": "call.api",
+          "x": 880,
+          "y": 3060,
+          "data": {
+            "member": "nextFrame"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n48",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 3360,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n49",
+          "type": "var.get",
+          "x": 320,
+          "y": 3360,
+          "data": {
+            "variable": "v7"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n50",
+          "type": "log.error",
+          "x": 40,
+          "y": 3960,
+          "data": {
+            "member": "log.error"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n51",
+          "type": "call.api",
+          "x": 320,
+          "y": 3960,
+          "data": {
+            "member": "text.split"
+          },
+          "values": {
+            "separator": "\u0000"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n52",
+          "type": "call.api",
+          "x": 320,
+          "y": 4110,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "text": "The check-in button was tapped, but the picture for done did not appear within {0} s",
+            "part": "{0}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n53",
+          "type": "flow.stop",
+          "x": 40,
+          "y": 4110,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n54",
+          "type": "log.info",
+          "x": 40,
+          "y": 3510,
+          "data": {
+            "member": "log.info"
+          },
+          "values": {
+            "values": [
+              "Checked in"
+            ]
+          },
+          "comment": ""
+        }
+      ],
+      "wires": [
+        {
+          "from": [
+            "n1",
+            "then"
+          ],
+          "to": [
+            "n2",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "result"
+          ],
+          "to": [
+            "n2",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n4",
+            "result"
+          ],
+          "to": [
+            "n3",
+            "len"
+          ]
+        },
+        {
+          "from": [
+            "n5",
+            "value"
+          ],
+          "to": [
+            "n4",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n2",
+            "true"
+          ],
+          "to": [
+            "n6",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n2",
+            "false"
+          ],
+          "to": [
+            "n10",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n7",
+            "result"
+          ],
+          "to": [
+            "n6",
+            "values"
+          ]
+        },
+        {
+          "from": [
+            "n8",
+            "result"
+          ],
+          "to": [
+            "n7",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n5",
+            "value"
+          ],
+          "to": [
+            "n8",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n6",
+            "then"
+          ],
+          "to": [
+            "n9",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n5",
+            "value"
+          ],
+          "to": [
+            "n9",
+            "packageName"
+          ]
+        },
+        {
+          "from": [
+            "n9",
+            "then"
+          ],
+          "to": [
+            "n10",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n11",
+            "result"
+          ],
+          "to": [
+            "n10",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n12",
+            "result"
+          ],
+          "to": [
+            "n11",
+            "now"
+          ]
+        },
+        {
+          "from": [
+            "n13",
+            "value"
+          ],
+          "to": [
+            "n11",
+            "ms"
+          ]
+        },
+        {
+          "from": [
+            "n13",
+            "value"
+          ],
+          "to": [
+            "n15",
+            "ms"
+          ]
+        },
+        {
+          "from": [
+            "n10",
+            "then"
+          ],
+          "to": [
+            "n16",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n16",
+            "then"
+          ],
+          "to": [
+            "n17",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n18",
+            "result"
+          ],
+          "to": [
+            "n17",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n12",
+            "result"
+          ],
+          "to": [
+            "n18",
+            "now"
+          ]
+        },
+        {
+          "from": [
+            "n19",
+            "value"
+          ],
+          "to": [
+            "n18",
+            "deadline"
+          ]
+        },
+        {
+          "from": [
+            "n17",
+            "body"
+          ],
+          "to": [
+            "n20",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n17",
+            "done"
+          ],
+          "to": [
+            "n27",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n14",
+            "value"
+          ],
+          "to": [
+            "n20",
+            "image"
+          ]
+        },
+        {
+          "from": [
+            "n20",
+            "then"
+          ],
+          "to": [
+            "n21",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n20",
+            "result"
+          ],
+          "to": [
+            "n22",
+            "p1"
+          ]
+        },
+        {
+          "from": [
+            "n22",
+            "p2"
+          ],
+          "to": [
+            "n21",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n21",
+            "true"
+          ],
+          "to": [
+            "n23",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n20",
+            "result"
+          ],
+          "to": [
+            "n23",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n23",
+            "then"
+          ],
+          "to": [
+            "n24",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n24",
+            "then"
+          ],
+          "to": [
+            "n25",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n21",
+            "false"
+          ],
+          "to": [
+            "n26",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n28",
+            "value"
+          ],
+          "to": [
+            "n27",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n27",
+            "false"
+          ],
+          "to": [
+            "n29",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n27",
+            "true"
+          ],
+          "to": [
+            "n33",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n30",
+            "result"
+          ],
+          "to": [
+            "n29",
+            "values"
+          ]
+        },
+        {
+          "from": [
+            "n31",
+            "result"
+          ],
+          "to": [
+            "n30",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n15",
+            "result"
+          ],
+          "to": [
+            "n31",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n29",
+            "then"
+          ],
+          "to": [
+            "n32",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n34",
+            "value"
+          ],
+          "to": [
+            "n33",
+            "x"
+          ]
+        },
+        {
+          "from": [
+            "n33",
+            "then"
+          ],
+          "to": [
+            "n35",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n35",
+            "then"
+          ],
+          "to": [
+            "n36",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n11",
+            "result"
+          ],
+          "to": [
+            "n36",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n36",
+            "then"
+          ],
+          "to": [
+            "n37",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n37",
+            "then"
+          ],
+          "to": [
+            "n38",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n39",
+            "result"
+          ],
+          "to": [
+            "n38",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n12",
+            "result"
+          ],
+          "to": [
+            "n39",
+            "now"
+          ]
+        },
+        {
+          "from": [
+            "n40",
+            "value"
+          ],
+          "to": [
+            "n39",
+            "deadline"
+          ]
+        },
+        {
+          "from": [
+            "n38",
+            "body"
+          ],
+          "to": [
+            "n42",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n38",
+            "done"
+          ],
+          "to": [
+            "n48",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n41",
+            "value"
+          ],
+          "to": [
+            "n42",
+            "image"
+          ]
+        },
+        {
+          "from": [
+            "n42",
+            "then"
+          ],
+          "to": [
+            "n43",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n42",
+            "result"
+          ],
+          "to": [
+            "n44",
+            "p1"
+          ]
+        },
+        {
+          "from": [
+            "n44",
+            "p2"
+          ],
+          "to": [
+            "n43",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n43",
+            "true"
+          ],
+          "to": [
+            "n45",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n45",
+            "then"
+          ],
+          "to": [
+            "n46",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n43",
+            "false"
+          ],
+          "to": [
+            "n47",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n49",
+            "value"
+          ],
+          "to": [
+            "n48",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n48",
+            "false"
+          ],
+          "to": [
+            "n50",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n48",
+            "true"
+          ],
+          "to": [
+            "n54",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n51",
+            "result"
+          ],
+          "to": [
+            "n50",
+            "values"
+          ]
+        },
+        {
+          "from": [
+            "n52",
+            "result"
+          ],
+          "to": [
+            "n51",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n15",
+            "result"
+          ],
+          "to": [
+            "n52",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n50",
+            "then"
+          ],
+          "to": [
+            "n53",
+            "exec"
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "x": 40,
+          "y": 190,
+          "width": 1120,
+          "height": 300,
+          "title": "Open the app when one was given",
+          "color": "blue"
+        },
+        {
+          "id": "c2",
+          "x": 40,
+          "y": 790,
+          "width": 1120,
+          "height": 460,
+          "title": "Wait for the check-in button",
+          "color": "blue"
+        },
+        {
+          "id": "c3",
+          "x": 40,
+          "y": 1840,
+          "width": 560,
+          "height": 200,
+          "title": "Tap it",
+          "color": "green"
+        },
+        {
+          "id": "c4",
+          "x": 40,
+          "y": 2590,
+          "width": 1120,
+          "height": 460,
+          "title": "Wait for the picture that says it worked",
+          "color": "blue"
+        },
+        {
+          "id": "c5",
+          "x": 40,
+          "y": 2290,
+          "width": 1120,
+          "height": 200,
+          "title": "It did not appear",
+          "color": "amber"
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "kind": "function",
+      "name": "hasPlace",
+      "public": false,
+      "pure": true,
+      "category": "",
+      "description": "",
+      "inputs": [
+        {
+          "id": "p1",
+          "name": "place",
+          "type": "point"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "p2",
+          "name": "yes",
+          "type": "bool"
+        }
+      ],
+      "locals": [],
+      "nodes": [
+        {
+          "id": "n55",
+          "type": "function.entry",
+          "x": 40,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n56",
+          "type": "convert",
+          "x": 320,
+          "y": 60,
+          "data": {
+            "from": "point",
+            "to": "text"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n57",
+          "type": "call.api",
+          "x": 600,
+          "y": 60,
+          "data": {
+            "member": "text.has"
+          },
+          "values": {
+            "part": ","
+          },
+          "comment": ""
+        },
+        {
+          "id": "n58",
+          "type": "function.return",
+          "x": 880,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [
+        {
+          "from": [
+            "n55",
+            "p1"
+          ],
+          "to": [
+            "n56",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n56",
+            "result"
+          ],
+          "to": [
+            "n57",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n57",
+            "result"
+          ],
+          "to": [
+            "n58",
+            "p2"
+          ]
+        }
+      ],
+      "comments": []
+    }
+  ]
+}

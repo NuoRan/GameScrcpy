@@ -1,8 +1,13 @@
 #include "McpTestSupport.h"
 #include "TaskLibrary.h"
 
+#include "BlueprintApi.h"
+
 #include <gs/base/Clock.h>
 #include <gs/base/Log.h>
+#include <gs/bp/Asset.h>
+#include <gs/bp/Context.h>
+#include <gs/bp/Rules.h>
 #include <gs/protocol/Codec.h>
 #include <gs/protocol/Constants.h>
 #include <gs/record/MediaFile.h>
@@ -73,6 +78,7 @@ struct Replayed {
     std::vector<script::ReplayLine> outputs;
     std::vector<Logged> logs;
     std::vector<std::string> failures;
+    std::vector<gs::app::BlueprintProblem> problems;
 };
 
 fs::path pathOf(const QString& text)
@@ -152,6 +158,7 @@ Replayed replayed(const fs::path& folder, const std::string& entry, std::vector<
     };
     script::ReplayOptions options;
     options.source = script::ScriptSource{.folder = folder, .entry = entry};
+    options.source.compiled = gs::app::compileBlueprints(folder, {}, false, result.problems);
     options.events = std::move(events);
     options.until = until;
     const script::ReplayResult ran = script::replay(options, services, clock, sink);
@@ -163,7 +170,7 @@ Replayed replayed(const fs::path& folder, const std::string& entry, std::vector<
 
 Replayed ranTask(const fs::path& folder, Microseconds until)
 {
-    return replayed(folder, "task.ts",
+    return replayed(folder, "task.gsbp",
                     {script::SessionEvent{Microseconds{0}, script::SessionEventKind::Run, "default", false}}, until);
 }
 
@@ -205,6 +212,9 @@ std::string transcriptOf(const Replayed& run)
     }
     for (const Logged& line : run.logs) {
         text += "log " + line.message + '\n';
+    }
+    for (const gs::app::BlueprintProblem& problem : run.problems) {
+        text += "blueprint " + problem.module + " " + problem.code + ": " + problem.text + '\n';
     }
     for (const std::string& failure : run.failures) {
         text += "failed " + failure + '\n';
@@ -296,7 +306,9 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     for (const TaskExample& example : library.exampleTasks()) {
         const std::string id = example.id.toStdString();
         CAPTURE(id);
-        CHECK(readLines(pathOf(example.folder) / "tsconfig.json") == gs::script::profileTsconfig());
+        CHECK(fs::is_regular_file(pathOf(example.folder) / "task.gsbp"));
+        CHECK_FALSE(fs::exists(pathOf(example.folder) / "task.ts"));
+        CHECK_FALSE(fs::exists(pathOf(example.folder) / "tsconfig.json"));
         for (const gs::app::TaskParamSpec& spec : example.params) {
             const QString value = spec.value.toString();
             if (spec.kind == QStringLiteral("text") && value.endsWith(QStringLiteral(".png"))) {
@@ -334,7 +346,7 @@ TEST_CASE("ADR-0105: choosing an example copies it to the user's tasks as a norm
         CHECK(entry->params.size() == 4);
         const fs::path copied = pathOf(entry->folder);
         const fs::path example = exampleTasks() / "daily-check-in";
-        for (const char* file : {"task.ts", "tsconfig.json", "res/check-in.png", "res/done.png"}) {
+        for (const char* file : {"task.gsbp", "res/check-in.png", "res/done.png"}) {
             CAPTURE(file);
             const std::string bytes = readBytes(copied / file);
             CHECK_FALSE(bytes.empty());
@@ -397,7 +409,7 @@ TEST_CASE("ADR-0105: an example task itself cannot be renamed, set, scheduled, r
     const QString id = QStringLiteral("examples/find-and-tap");
     const fs::path folder = exampleTasks() / "find-and-tap";
     const std::string json = readBytes(folder / "task.json");
-    const std::string code = readBytes(folder / "task.ts");
+    const std::string code = readBytes(folder / "task.gsbp");
     CHECK(library.find(id) == nullptr);
     CHECK_FALSE(library.rename(id, QStringLiteral("Mine")));
     CHECK_FALSE(library.setValue(id, QStringLiteral("searchMs"), 100));
@@ -412,7 +424,7 @@ TEST_CASE("ADR-0105: an example task itself cannot be renamed, set, scheduled, r
     CHECK(library.paramsJson(id) == QStringLiteral("{}"));
     CHECK(library.tasks().isEmpty());
     CHECK(readBytes(folder / "task.json") == json);
-    CHECK(readBytes(folder / "task.ts") == code);
+    CHECK(readBytes(folder / "task.gsbp") == code);
     CHECK(fs::is_regular_file(folder / "res" / "notifications.png"));
 }
 
@@ -547,15 +559,26 @@ TEST_CASE("SCR-008: every example component and example task loads and passes gs
     for (const fs::path& folder : folders) {
         const std::string name = folder.filename().string();
         CAPTURE(name);
-        const std::string entry = fs::is_regular_file(folder / "task.ts") ? "task.ts" : "component.ts";
-        REQUIRE(fs::is_regular_file(folder / entry));
-        CHECK(readLines(folder / "tsconfig.json") == gs::script::profileTsconfig());
+        std::string entry;
+        for (const char* candidate : {"task.gsbp", "component.gsbp", "task.ts", "component.ts"}) {
+            if (fs::is_regular_file(folder / candidate)) {
+                entry = candidate;
+                break;
+            }
+        }
+        REQUIRE_FALSE(entry.empty());
+        if (entry.ends_with(".ts")) {
+            CHECK(readLines(folder / "tsconfig.json") == gs::script::profileTsconfig());
+        } else {
+            CHECK_FALSE(fs::exists(folder / "tsconfig.json"));
+        }
 
         const Replayed loaded = replayed(folder, entry, {}, Microseconds{1'000'000});
         const std::string transcript = transcriptOf(loaded);
         CAPTURE(transcript);
         CHECK(loaded.loaded);
         CHECK(loaded.failures.empty());
+        CHECK(loaded.problems.empty());
 
         QProcess check;
         check.setProgram(QString::fromUtf8(GS_CLI_PROGRAM));
@@ -570,5 +593,51 @@ TEST_CASE("SCR-008: every example component and example task loads and passes gs
         const QJsonObject result = QJsonDocument::fromJson(output).object();
         CHECK(result.value(QStringLiteral("ok")).toBool());
         CHECK(result.value(QStringLiteral("problems")).toArray().isEmpty());
+    }
+}
+
+TEST_CASE("R10: each example task is a blueprint that loads, validates and keeps its settings")
+{
+    struct Expected {
+        const char* folder;
+        std::vector<std::pair<const char*, const char*>> settings;
+    };
+    const Expected expected[] = {
+        {"find-and-tap", {{"picture", "image"}, {"searchMs", "int"}}},
+        {"wait-then-tap",
+         {{"picture", "image"}, {"waitMs", "int"}, {"tapPicture", "bool"}, {"atX", "int"}, {"atY", "int"}}},
+        {"tap-in-order", {{"places", "text"}, {"gapMs", "int"}, {"times", "int"}}},
+        {"daily-check-in", {{"app", "text"}, {"button", "image"}, {"done", "image"}, {"waitMs", "int"}}},
+    };
+    for (const Expected& each : expected) {
+        const fs::path folder = exampleTasks() / each.folder;
+        CAPTURE(each.folder);
+        const std::string text = readBytes(folder / "task.gsbp");
+        const gs::bp::ReadResult read = gs::bp::readAsset(text);
+        REQUIRE(read.asset.has_value());
+        CHECK(read.asset->kind == gs::bp::AssetKind::Task);
+        CHECK(gs::bp::writeAsset(*read.asset) == text);
+        std::size_t at = 0;
+        for (const gs::bp::Variable& variable : read.asset->variables) {
+            if (!variable.editable) {
+                continue;
+            }
+            REQUIRE(at < each.settings.size());
+            CHECK(variable.name == each.settings[at].first);
+            CHECK(variable.type == each.settings[at].second);
+            CHECK_FALSE(variable.defaultValue.is_null());
+            ++at;
+        }
+        CHECK(at == each.settings.size());
+
+        const std::shared_ptr<const gs::bp::Context> context =
+            gs::bp::readContext(folder, "task.gsbp", gs::app::blueprintApi(), gs::app::blueprintLabels());
+        REQUIRE(context != nullptr);
+        const std::vector<gs::bp::Diagnostic> problems = gs::bp::validate(*read.asset, *context);
+        for (const gs::bp::Diagnostic& problem : problems) {
+            CAPTURE(problem.code + " " + problem.graph + "/" + problem.node + ": " + problem.text);
+            CHECK(problem.severity == gs::bp::Severity::Warning);
+        }
+        CHECK(problems.empty());
     }
 }

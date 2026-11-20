@@ -1,7 +1,11 @@
 #include "ScriptFixture.h"
 
+#include "../bp/Fixture.h"
+
 #include "gs/script/ApiFiles.h"
 #include "gs/script/Services.h"
+
+#include <gs/bp/Compile.h>
 
 #include <doctest/doctest.h>
 
@@ -1087,6 +1091,54 @@ export function wrong() {
     const std::vector<std::string> events = fixture.services->events();
     CHECK(std::ranges::count(events, std::string("app taskParams null")) == 1);
     CHECK(std::ranges::count(events, std::string("app taskProgress \"1 / 2\"")) == 1);
+}
+
+TEST_CASE("R10: a task blueprint's progress block reports the line a task class reports")
+{
+    Fixture fixture;
+    const gs::bp::Asset asset = bp_test::parse(R"json({
+        "format": "gamescrcpy.blueprint",
+        "version": 1,
+        "kind": "task",
+        "variables": [],
+        "structs": [],
+        "enums": [],
+        "dispatchers": [],
+        "graphs": [
+            {
+                "id": "g1",
+                "kind": "event",
+                "name": "Started",
+                "nodes": [
+                    { "id": "n1", "type": "event.task", "x": 40, "y": 60, "data": {}, "values": {},
+                      "comment": "" },
+                    { "id": "n2", "type": "task.progress", "x": 40, "y": 210, "data": {}, "values": {},
+                      "comment": "" },
+                    { "id": "n3", "type": "call.api", "x": 320, "y": 210, "data": { "member": "text.replace" },
+                      "values": { "text": "{0} / 2", "part": "{0}" }, "comment": "" },
+                    { "id": "n4", "type": "math.expression", "x": 600, "y": 210,
+                      "data": { "expression": "2 + 3" }, "values": {}, "comment": "" }
+                ],
+                "wires": [
+                    { "from": ["n1", "then"], "to": ["n2", "exec"] },
+                    { "from": ["n3", "result"], "to": ["n2", "text"] },
+                    { "from": ["n4", "result"], "to": ["n3", "instead"] }
+                ],
+                "comments": []
+            }
+        ]
+    })json");
+    const gs::bp::CompileResult built =
+        gs::bp::compile(asset, *bp_test::context("task.gsbp"),
+                        gs::bp::CompileOptions{.module = "task.gsbp", .debug = false});
+    REQUIRE(built.ok);
+    CHECK(built.javascript.find("__bp.progress(") != std::string::npos);
+    const ScriptId script = fixture.load(built.javascript);
+    const Report ended = fixture.run(script, "default");
+    INFO(gs::script::describe(ended));
+    CHECK(ended.kind == ReportKind::TaskFinished);
+    const std::vector<std::string> events = fixture.services->events();
+    CHECK(std::ranges::count(events, std::string("app taskProgress \"5 / 2\"")) == 1);
 }
 
 TEST_CASE("ADR-0091: a default export that is not a task class fails like any other handler")

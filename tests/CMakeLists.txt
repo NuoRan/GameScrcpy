@@ -1209,6 +1209,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/ReferenceTests.cpp
         unit/bp/RuleTests.cpp
         unit/bp/TimelineTests.cpp
+        unit/bp/TaskCompileTests.cpp
         unit/bp/TypeTests.cpp
         unit/bp/ViewTests.cpp
     LIBRARIES

@@ -839,13 +839,93 @@ void emitComponentClass(Build& b)
     put(b, "}");
 }
 
+void emitTaskParams(Build& b)
+{
+    bool any = false;
+    std::string text = "static params = {";
+    for (const Variable& variable : b.asset.variables) {
+        if (!variable.editable || !validName(variable.name)) {
+            continue;
+        }
+        std::string kind = "value";
+        if (const auto parsed = parseType(variable.type); parsed.has_value() && parsed->container == Container::None) {
+            switch (parsed->base) {
+            case Base::Bool:
+                kind = "toggle";
+                break;
+            case Base::Int:
+            case Base::Float:
+            case Base::Duration:
+                kind = "number";
+                break;
+            case Base::Text:
+            case Base::Color:
+            case Base::Key:
+            case Base::Enum:
+            case Base::Image:
+                kind = "text";
+                break;
+            case Base::Point:
+            case Base::Region:
+            case Base::Component:
+            case Base::Any:
+            case Base::Struct:
+            case Base::Object:
+                break;
+            }
+        }
+        const std::string value = variable.defaultValue.is_null() ? detail::defaultOf(b, variable.type)
+                                                                  : detail::literalOf(b, variable.type,
+                                                                                      variable.defaultValue);
+        std::string label = variable.name;
+        std::vector<std::pair<std::string, double>> limits;
+        if (variable.extra.is_object()) {
+            const auto shown = variable.extra.find("label");
+            if (shown != variable.extra.end() && shown->is_string()) {
+                label = shown->get<std::string>();
+            }
+            for (const char* limit : {"min", "max"}) {
+                const auto found = variable.extra.find(limit);
+                if (found != variable.extra.end() && found->is_number()) {
+                    limits.emplace_back(limit, found->get<double>());
+                }
+            }
+        }
+        std::string declaration;
+        if (kind == "value") {
+            declaration = "{ value: " + value + " }";
+        } else {
+            std::string options = "{ label: " + jsString(label);
+            for (const auto& [name, number] : limits) {
+                options += ", " + name + ": " + numberText(number);
+            }
+            options += " }";
+            declaration = "globalThis.param." + kind + "(" + value + ", " + options + ")";
+        }
+        text += "\n" + std::string(static_cast<std::size_t>(b.depth + 1) * 4, ' ') + variable.name + ": "
+              + declaration + ",";
+        any = true;
+    }
+    if (!any) {
+        put(b, "static params = {};");
+        return;
+    }
+    text += "\n" + std::string(static_cast<std::size_t>(b.depth) * 4, ' ') + "};";
+    put(b, text);
+}
+
 void emitTaskClass(Build& b)
 {
     put(b, "export default class __bpTask extends globalThis.Task {");
     ++b.depth;
-    put(b, "static params = {};");
+    emitTaskParams(b);
     put(b, "async run(__ctx) {");
     ++b.depth;
+    for (const Variable& variable : b.asset.variables) {
+        if (variable.editable && validName(variable.name)) {
+            put(b, variable.name + " = this.params[" + jsString(variable.name) + "];");
+        }
+    }
     std::size_t index = 0;
     for (const Graph& graph : b.asset.graphs) {
         if (graph.kind != GraphKind::Event) {

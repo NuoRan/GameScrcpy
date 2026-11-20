@@ -1422,6 +1422,9 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
     } else if (type == "flow.stop") {
         put(b, "__bp.stop(__f);");
         put(b, leave);
+    } else if (type == "task.progress") {
+        put(b, "__bp.progress(" + inExpr(b, graph, node, "text") + ");");
+        emitNext(b, graph, node, "then");
     } else if (type == "flow.delay" || type == "flow.retriggerableDelay") {
         if (b.awaiting) {
             put(b, "const __w = __bp.delay(__f, " + id + ", " + inExpr(b, graph, node, "duration") + ", "

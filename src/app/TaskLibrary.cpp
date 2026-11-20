@@ -205,7 +205,8 @@ QString freeNameIn(const std::vector<TaskEntry>& entries, const QString& wanted)
 std::optional<TaskExample> exampleIn(const std::filesystem::path& folder)
 {
     const QString code = readText(folder / "task.ts");
-    if (code.isEmpty()) {
+    const QString blueprint = readText(folder / "task.gsbp");
+    if (code.isEmpty() && blueprint.isEmpty()) {
         return std::nullopt;
     }
     const QString name = pathText(folder.filename());
@@ -214,7 +215,8 @@ std::optional<TaskExample> exampleIn(const std::filesystem::path& folder)
     TaskExample example{.id = QStringLiteral("examples/") + name,
                         .name = object.value(QStringLiteral("name")).toString(name),
                         .folder = pathText(folder),
-                        .params = taskParamsIn(code)};
+                        .params = blueprint.isEmpty() ? taskParamsIn(code)
+                                                      : blueprintParamsIn(blueprint.toStdString())};
     if (const QString mode = schedule.value(QStringLiteral("mode")).toString(); knownMode(mode)) {
         example.schedule = mode;
     }
@@ -287,10 +289,29 @@ std::vector<TaskParamSpec> blueprintParamsIn(std::string_view json)
                              : type == u"int" || type == u"float" || type == u"duration"
                                  ? QStringLiteral("number")
                                  : QStringLiteral("text");
+        QString label = QString::fromStdString(variable.name);
+        std::optional<double> min;
+        std::optional<double> max;
+        if (variable.extra.is_object()) {
+            const auto shown = variable.extra.find("label");
+            if (shown != variable.extra.end() && shown->is_string()) {
+                label = QString::fromStdString(shown->get<std::string>());
+            }
+            const auto low = variable.extra.find("min");
+            if (low != variable.extra.end() && low->is_number()) {
+                min = low->get<double>();
+            }
+            const auto high = variable.extra.find("max");
+            if (high != variable.extra.end() && high->is_number()) {
+                max = high->get<double>();
+            }
+        }
         params.push_back({.name = QString::fromStdString(variable.name),
                           .kind = kind,
                           .value = variantOf(variable.defaultValue, kind),
-                          .label = QString::fromStdString(variable.name)});
+                          .label = label,
+                          .min = min,
+                          .max = max});
     }
     return params;
 }
@@ -755,7 +776,8 @@ void TaskLibrary::reload()
     std::vector<TaskEntry> contributed;
     for (const ExtensionTask& task : m_extensionTasks) {
         const QString code = readText(task.folder / "task.ts");
-        if (code.isEmpty()) {
+        const QString blueprint = readText(task.folder / "task.gsbp");
+        if (code.isEmpty() && blueprint.isEmpty()) {
             continue;
         }
         const QJsonObject object = QJsonDocument::fromJson(readText(task.folder / "task.json").toUtf8()).object();
@@ -766,7 +788,8 @@ void TaskLibrary::reload()
         entry.wake = object.value(QStringLiteral("wake")).toBool();
         entry.sleepAfter = object.value(QStringLiteral("sleepAfter")).toBool();
         entry.values = object.value(QStringLiteral("values")).toObject().toVariantMap();
-        entry.params = taskParamsIn(code);
+        entry.blueprint = !blueprint.isEmpty();
+        entry.params = entry.blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
         entry.readOnly = true;
         entry.extensionId = task.extensionId;
         entry.extensionName = task.extensionName;

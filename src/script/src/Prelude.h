@@ -5404,6 +5404,9 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
         const table = bpInterfaceTargets.get(control);
         return table !== undefined && table.has(String(iface));
     };
+    const bpProgress = (text) => {
+        appCall("taskProgress", String(text));
+    };
     defineProperty(globalThis, "__bp", {
         ...replaceable,
         value: freeze({
@@ -5443,6 +5446,7 @@ inline constexpr std::array<std::string_view, 23> kPreludeParts{
             inst: bpInst,
             turn: bpTurn,
             delay: bpDelay,
+            progress: bpProgress,
         }),
     });
 

@@ -212,7 +212,7 @@ The shader can use `Original`, `Source`, `Linear`, `Point`, `SourceSize`, `Origi
 ### `components` and `tasks` (extension points `component` / `task`, up to 256 each)
 
 - `components`: `{ "name": "burst", "folder": "components/burst" }`, a folder with `component.ts` (a class that extends `Component`; see [examples/components](../../examples/components)).
-- `tasks`: `{ "name": "daily-check-in", "folder": "tasks/daily" }`, a folder with `task.json` (the `gamescrcpy.task` format: name and schedule), `task.ts` (a class that extends `Task`) and the pictures it uses; see [examples/tasks](../../examples/tasks).
+- `tasks`: `{ "name": "daily-check-in", "folder": "tasks/daily" }`, a folder with `task.json` (the `gamescrcpy.task` format: name and schedule), the task's entry `task.gsbp` (a blueprint) or `task.ts` (a class that extends `Task`), and the pictures it uses; see [examples/tasks](../../examples/tasks).
 
 The logic of components and tasks also runs in the low-privilege child process and is checked against the extension's permissions.
 
