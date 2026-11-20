@@ -1,0 +1,695 @@
+#include "gs/bp/Nodes.h"
+
+#include "gs/bp/Api.h"
+#include "gs/bp/Asset.h"
+#include "gs/bp/Types.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace gs::bp {
+
+namespace {
+
+constexpr std::string_view kGroups[] = {"events", "components", "touch",    "vision",     "flow",
+                                        "wait",   "vars",       "types",    "device",     "ui",
+                                        "mapping", "math",      "text",     "list",       "dict",
+                                        "set",    "log",        "functions", "extensions", "other"};
+
+std::size_t groupIndex(std::string_view group)
+{
+    for (std::size_t index = 0; index < std::size(kGroups); ++index) {
+        if (kGroups[index] == group) {
+            return index;
+        }
+    }
+    return std::size(kGroups);
+}
+
+std::string groupOf(std::string_view owner, std::string_view name)
+{
+    if (owner.starts_with("ext.") || owner.starts_with("ext[")) {
+        return "extensions";
+    }
+    if (owner == "touch") {
+        return "touch";
+    }
+    if (owner == "vision" || owner == "res") {
+        return "vision";
+    }
+    if (owner == "device" || owner == "input") {
+        return "device";
+    }
+    if (owner == "ui" || owner == "hints") {
+        return "ui";
+    }
+    if (owner == "mapping" || owner == "profile") {
+        return "mapping";
+    }
+    if (owner == "math") {
+        return "math";
+    }
+    if (owner == "text" || owner == "list" || owner == "dict" || owner == "set") {
+        return std::string(owner);
+    }
+    if (owner == "log") {
+        return "log";
+    }
+    if (owner == "store") {
+        return "vars";
+    }
+    if (owner.empty()) {
+        if (name == "sleep" || name == "nextFrame" || name == "waitUntil" || name == "withTimeout" || name == "retry") {
+            return "wait";
+        }
+        if (name == "every" || name == "after") {
+            return "events";
+        }
+        if (name == "point") {
+            return "math";
+        }
+        return "flow";
+    }
+    return "other";
+}
+
+std::string lower(std::string_view text)
+{
+    std::string made(text);
+    for (char& c : made) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return made;
+}
+
+bool skippedMember(std::string_view name)
+{
+    static constexpr std::string_view kSkipped[] = {"setup", "event", "bind", "props", "inputs", "hint", "finger",
+                                                    "id",    "type"};
+    return std::find(std::begin(kSkipped), std::end(kSkipped), name) != std::end(kSkipped);
+}
+
+struct HiddenBlock {
+    std::string_view shape;
+    std::string_view label;
+};
+
+constexpr HiddenBlock kHiddenBlocks[] = {
+    {"*", "Component.child"},        {"*", "Component.enable"},       {"*", "Component.disable"},
+    {"*", "Component.toggle"},       {"*", "Component.touching"},     {"Tap", "Component.trigger"},
+    {"Hold", "Component.hold"},      {"Hold", "Hold.onPressed"},      {"Hold", "Hold.onReleased"},
+    {"LongPress", "Component.hold"}, {"LongPress", "Component.trigger"}, {"LongPress", "LongPress.onStart"},
+    {"LongPress", "LongPress.onEnd"}, {"Turbo", "Component.hold"},    {"Turbo", "Component.trigger"},
+    {"Swipe", "Component.hold"},     {"Swipe", "Component.trigger"},  {"Swipe", "Component.press"},
+    {"Swipe", "Component.release"},  {"Swipe", "Swipe.onStart"},      {"Swipe", "Swipe.onEnd"},
+    {"Pinch", "Component.hold"},     {"Pinch", "Component.trigger"},  {"Pinch", "Component.press"},
+    {"Pinch", "Component.release"},  {"Wasd", "Component.hold"},      {"Wasd", "Component.trigger"},
+    {"Wasd", "Component.press"},     {"PadStick", "Component.hold"},  {"PadStick", "Component.trigger"},
+    {"PadStick", "Component.press"}, {"PadStick", "Component.active"}, {"PadStick", "Component.pressedAt"},
+    {"PadStick", "Component.heldMs"}, {"PadStick", "Component.onPress"}, {"PadStick", "Component.onRelease"},
+    {"PadStick", "Component.whileHeld"}, {"RightWalk", "Component.hold"}, {"RightWalk", "Component.trigger"},
+    {"RightWalk", "Component.press"}, {"RightWalk", "Component.release"}, {"Camera", "Component.hold"},
+    {"Camera", "Component.trigger"}, {"Camera", "Component.press"},  {"Camera", "Component.release"},
+    {"Camera", "Component.active"},  {"Camera", "Component.key"},    {"Camera", "Component.pressedAt"},
+    {"Camera", "Component.heldMs"},  {"Camera", "Component.onPress"}, {"Camera", "Component.onRelease"},
+    {"Camera", "Component.whileHeld"}, {"Camera", "Component.onTouchStart"}, {"Camera", "Component.onTouchEnd"},
+    {"PadCamera", "Component.hold"}, {"PadCamera", "Component.trigger"}, {"PadCamera", "Component.press"},
+    {"PadCamera", "Component.release"}, {"PadCamera", "Component.active"}, {"PadCamera", "Component.key"},
+    {"PadCamera", "Component.pressedAt"}, {"PadCamera", "Component.heldMs"}, {"PadCamera", "Component.onPress"},
+    {"PadCamera", "Component.onRelease"}, {"PadCamera", "Component.whileHeld"},
+    {"PadCamera", "Component.onTouchStart"}, {"PadCamera", "Component.onTouchEnd"}, {"FreeLook", "Component.hold"},
+    {"FreeLook", "Component.trigger"}, {"FreeLook", "Component.press"}, {"FreeLook", "Component.release"},
+    {"FreeLook", "FreeLook.onStart"}, {"FreeLook", "FreeLook.onEnd"}, {"Skill", "Component.hold"},
+    {"Skill", "Component.trigger"},  {"Skill", "Component.press"},   {"Skill", "Component.release"},
+    {"Dial", "Component.hold"},      {"Dial", "Component.trigger"},  {"Dial", "Component.press"},
+    {"Dial", "Component.release"},   {"Dial", "Component.onTouchStart"}, {"Dial", "Component.onTouchEnd"},
+    {"MultiPress", "Component.hold"}, {"MultiPress", "MultiPress.onPressed"},
+    {"MultiPress", "MultiPress.onReleased"}, {"TempCursor", "Component.trigger"},
+    {"TempCursor", "Component.onTouchStart"}, {"TempCursor", "Component.onTouchEnd"},
+    {"ActionWheel", "Component.hold"}, {"ActionWheel", "Component.trigger"}, {"ActionWheel", "Component.press"},
+    {"ActionWheel", "Component.release"}, {"ActionWheel", "Component.onTouchStart"},
+    {"ActionWheel", "Component.onTouchEnd"},
+};
+
+bool hiddenBlock(std::string_view shape, std::string_view label)
+{
+    return std::any_of(std::begin(kHiddenBlocks), std::end(kHiddenBlocks), [shape, label](const HiddenBlock& hidden) {
+        return (hidden.shape == "*" || hidden.shape == shape) && hidden.label == label;
+    });
+}
+
+std::string text(const Context& context, std::string_view key, std::string_view english)
+{
+    if (context.labels != nullptr) {
+        std::string made = context.labels->text(key);
+        if (!made.empty()) {
+            return made;
+        }
+    }
+    return std::string(english);
+}
+
+std::string fill(std::string text, std::string_view first, std::string_view second = {})
+{
+    if (const std::size_t at = text.find("%1"); at != std::string::npos) {
+        text.replace(at, 2, first);
+    }
+    if (const std::size_t at = text.find("%2"); at != std::string::npos) {
+        text.replace(at, 2, second);
+    }
+    return text;
+}
+
+Node made(std::string type)
+{
+    Node node;
+    node.type = std::move(type);
+    node.data = nlohmann::json::object();
+    node.values = nlohmann::json::object();
+    return node;
+}
+
+Node made(std::string type, nlohmann::json data)
+{
+    Node node = made(std::move(type));
+    node.data = std::move(data);
+    return node;
+}
+
+}
+namespace {
+
+std::string dataText(const Node& node, std::string_view key, std::string fallback = {})
+{
+    if (!node.data.is_object()) {
+        return fallback;
+    }
+    const auto found = node.data.find(std::string(key));
+    return found != node.data.end() && found->is_string() ? found->get<std::string>() : fallback;
+}
+
+struct Item {
+    CatalogEntry entry;
+    NodeSpec spec;
+    std::string english;
+    std::string keywords;
+    std::string kind;
+};
+
+std::string pageTitle(const ControlInfo& control)
+{
+    const std::string name = control.name.empty() ? control.id : control.name;
+    return control.key.empty() ? name : name + " · " + control.key;
+}
+
+class Builder
+{
+public:
+    Builder(const Asset& asset, const Graph& graph, const Context& context)
+        : a(asset), g(graph), c(context)
+    {
+    }
+
+    std::vector<Item> items;
+
+    void build()
+    {
+        events();
+        flows();
+        api();
+        controlMembers();
+        variables();
+        functions();
+        types();
+        dispatchers();
+        externals();
+    }
+
+private:
+    const Asset& a;
+    const Graph& g;
+    const Context& c;
+
+    void add(std::string id, std::string group, Node node, std::string english, std::string keywords,
+             std::string kind = {})
+    {
+        const NodeSpec spec = specOf(a, g, node, c);
+        Item item;
+        item.entry.id = std::move(id);
+        item.entry.group = std::move(group);
+        item.entry.icon = spec.icon;
+        item.entry.tone = spec.tone;
+        item.entry.api = spec.apiMember;
+        item.entry.latent = spec.latent;
+        item.entry.groupTitle = groupTitle(item.entry.group);
+        if (node.type == "event.key") {
+            const std::string trigger = dataText(node, "trigger", "onPress");
+            item.entry.title = spec.title + " · " + text(c, "when:" + trigger, trigger);
+        } else {
+            item.entry.title = spec.title;
+        }
+        if (node.data.is_object()) {
+            const auto control = node.data.find("control");
+            if (control != node.data.end() && control->is_string()) {
+                for (const ControlInfo& entry : c.controls) {
+                    if (entry.id == control->get<std::string>()) {
+                        item.entry.controlTitle = pageTitle(entry);
+                        break;
+                    }
+                }
+            }
+        }
+        item.english = std::move(english);
+        item.keywords = std::move(keywords);
+        if (!spec.subtitle.empty()) {
+            item.keywords += " " + spec.subtitle;
+        }
+        item.kind = std::move(kind);
+        item.entry.node = std::move(node);
+        item.spec = spec;
+        items.push_back(std::move(item));
+    }
+
+    [[nodiscard]] std::string groupTitle(const std::string& group) const
+    {
+        return text(c, "group:" + group, group);
+    }
+
+    void events();
+    void flows();
+    void api();
+    void controlMembers();
+    void variables();
+    void functions();
+    void types();
+    void dispatchers();
+    void externals();
+};
+
+void Builder::events()
+{
+    add("event.load", "events", made("event.load"), "On Logic Loaded", "load start");
+    if (a.kind == AssetKind::Task) {
+        add("event.task", "events", made("event.task"), "On Task Started", "task start");
+    }
+    if (a.kind == AssetKind::Component) {
+        add("event.ready", "events", made("event.ready"), "On Component Ready", "ready setup");
+        add("event.override", "events", made("event.override", {{"event", ""}}), "Override", "override base");
+    }
+    add("event.custom", "events", made("event.custom", {{"name", ""}, {"params", nlohmann::json::array()},
+                                                       {"public", false}}),
+        "Custom Event", "custom event");
+    if (c.api != nullptr) {
+        for (const ApiMember* member : c.api->members("Key")) {
+            if (!isEventMember(*c.api, *member)) {
+                continue;
+            }
+            add("event.key:" + member->name, "events",
+                made("event.key", {{"key", ""}, {"trigger", member->name}}),
+                text(c, "badge:Key." + member->name, member->name), "key keys " + member->name);
+        }
+        for (const ApiMember& member : c.api->globals) {
+            if (!isEventMember(*c.api, member)) {
+                continue;
+            }
+            add("event.api:" + member.label, "events", made("event.api", {{"member", member.label}}),
+                text(c, member.label, member.label), "event " + member.label);
+        }
+        for (const ApiNamespace& space : c.api->namespaces) {
+            if (space.name == "prop" || space.name == "param") {
+                continue;
+            }
+            for (const ApiMember& member : space.functions) {
+                if (!isEventMember(*c.api, member)) {
+                    continue;
+                }
+                add("event.api:" + member.label, "events", made("event.api", {{"member", member.label}}),
+                    text(c, member.label, member.label), "event " + member.label);
+            }
+        }
+    }
+    for (const ProfileVariable& variable : c.vars) {
+        const std::string name = variable.name.empty() ? variable.id : variable.name;
+        add("event.api:vars." + variable.id + ".onChange", "events",
+            made("event.api", {{"member", "vars." + variable.id + ".onChange"}}),
+            text(c, "Variable.onChange", "On Value Changed"), name + " variable changed");
+    }
+}
+
+void Builder::flows()
+{
+    add("flow.branch", "flow", made("flow.branch"), "Branch", "if condition true false");
+    add("select", "flow", made("select"), "Select", "select choose true false");
+    add("flow.sequence", "flow", made("flow.sequence", {{"count", 2}}), "Sequence", "sequence order");
+    add("flow.parallel", "flow", made("flow.parallel", {{"count", 2}}), "Parallel", "parallel all");
+    add("flow.race", "flow", made("flow.race", {{"count", 2}}), "Race", "race first");
+    add("flow.forEach", "flow", made("flow.forEach"), "For Each Loop", "loop list each");
+    add("flow.forLoop", "flow", made("flow.forLoop"), "For Loop", "loop range index");
+    add("flow.while", "flow", made("flow.while"), "While Loop", "loop while condition");
+    add("flow.break", "flow", made("flow.break"), "Break", "break loop");
+    add("flow.doOnce", "flow", made("flow.doOnce", {{"startClosed", false}}), "Do Once", "once");
+    add("flow.doN", "flow", made("flow.doN"), "Do N", "times counter");
+    add("flow.flipFlop", "flow", made("flow.flipFlop"), "Flip Flop", "alternate a b");
+    add("flow.gate", "flow", made("flow.gate", {{"startClosed", false}}), "Gate", "gate open close");
+    add("flow.multiGate", "flow", made("flow.multiGate", {{"count", 2}, {"random", false}, {"loop", false},
+                                                          {"startIndex", 0}}),
+        "MultiGate", "multi gate order");
+    add("flow.switch", "flow", made("flow.switch", {{"on", "int"}, {"cases", nlohmann::json::array({1, 2})}}),
+        "Switch on Value", "switch case");
+    add("flow.delay", "wait", made("flow.delay"), "Delay", "wait sleep timer");
+    add("flow.stop", "flow", made("flow.stop"), "Stop", "stop end");
+    add("flow.machine", "flow", made("flow.machine", {{"machine", ""}}), "State Machine", "state machine");
+    add("function.return", "flow", made("function.return"), "Return", "return result");
+    add("reroute", "flow", made("reroute"), "Reroute", "reroute knot");
+    add("convert", "flow", made("convert", {{"from", "any"}, {"to", "any"}}), "Convert", "convert type");
+    add("math.expression", "math", made("math.expression", {{"expression", ""}}), "Expression", "expression math");
+    for (const EnumDef& choices : a.enums) {
+        add("flow.switch:" + choices.id, "types",
+            made("flow.switch", {{"on", "enum:" + choices.id}, {"cases", nlohmann::json::array()}}),
+            choices.name, "switch enum " + choices.name);
+    }
+}
+
+void Builder::api()
+{
+    if (c.api == nullptr) {
+        return;
+    }
+    const auto skipped = [](std::string_view name) {
+        static constexpr std::string_view kFlow[] = {"sequence", "multiGate", "parallel", "race",
+                                                     "doOnce", "resetOnce", "doN",  "resetDoN",
+                                                     "gate",   "flipFlop"};
+        return std::find(std::begin(kFlow), std::end(kFlow), name) != std::end(kFlow);
+    };
+    for (const ApiMember& member : c.api->globals) {
+        if (skipped(member.name) || isEventMember(*c.api, member)) {
+            continue;
+        }
+        Node node = made("call.api", {{"member", member.label}});
+        add("call.api:" + member.label, groupOf({}, member.name), std::move(node), member.label,
+            "call " + member.label);
+    }
+    for (const ApiNamespace& space : c.api->namespaces) {
+        if (space.name == "prop" || space.name == "param") {
+            continue;
+        }
+        for (const ApiMember& member : space.functions) {
+            if (isEventMember(*c.api, member)) {
+                continue;
+            }
+            Node node = made("call.api", {{"member", member.label}});
+            add("call.api:" + member.label, groupOf(space.name, member.name), std::move(node), member.label,
+                "call " + member.label);
+        }
+    }
+}
+
+void Builder::controlMembers()
+{
+    if (c.api == nullptr) {
+        return;
+    }
+    for (const ControlInfo& control : c.controls) {
+        const std::string shape = c.api->interfaces.contains(control.type) ? control.type : "Component";
+        const std::string name = control.name.empty() ? control.id : control.name;
+        for (const ApiMember* member : c.api->members(shape)) {
+            if (skippedMember(member->name) || member->construct || hiddenBlock(shape, member->label)) {
+                continue;
+            }
+            const std::string memberTitle = text(c, member->label, member->name);
+            const std::string path = control.id + ":" + member->name;
+            if (isEventMember(*c.api, *member)) {
+                add("event.control:" + path, "events",
+                    made("event.control", {{"control", control.id}, {"event", member->name}}),
+                    name + " · " + memberTitle, control.id + " " + control.name + " " + member->name, "event");
+                continue;
+            }
+            if (!member->property) {
+                add("call.control:" + path, "components",
+                    made("call.control", {{"control", control.id}, {"member", member->name}}),
+                    name + " · " + memberTitle, control.id + " " + control.name + " " + member->name, "function");
+                continue;
+            }
+            add("get.control:" + path, "components",
+                made("get.control", {{"control", control.id}, {"member", member->name}}),
+                name + " · " + memberTitle, control.id + " " + control.name + " " + member->name,
+                member->readonly ? "state" : "property");
+            if (!member->readonly) {
+                add("set.control:" + path, "components",
+                    made("set.control", {{"control", control.id}, {"member", member->name}}),
+                    fill(text(c, "node:set", "Set %1"), name + " · " + memberTitle),
+                    control.id + " " + control.name + " " + member->name, "function");
+            }
+        }
+    }
+}
+
+void Builder::variables()
+{
+    for (const Variable& variable : a.variables) {
+        const std::string name = variable.name.empty() ? variable.id : variable.name;
+        add("var.get:" + variable.id, "vars", made("var.get", {{"variable", variable.id}}),
+            fill(text(c, "node:varGet", "Get Variable %1"), name), name + " variable");
+        add("var.set:" + variable.id, "vars", made("var.set", {{"variable", variable.id}}),
+            fill(text(c, "node:setVar", "Set Variable %1"), name), name + " variable");
+    }
+    if (g.kind == GraphKind::Function) {
+        for (const Variable& local : g.locals) {
+            const std::string name = local.name.empty() ? local.id : local.name;
+            add("var.get:" + local.id, "vars", made("var.get", {{"variable", local.id}}),
+                fill(text(c, "node:get", "Get %1"), name), name + " local");
+            add("var.set:" + local.id, "vars", made("var.set", {{"variable", local.id}}),
+                fill(text(c, "node:set", "Set %1"), name), name + " local");
+        }
+    }
+    for (const ProfileVariable& variable : c.vars) {
+        const std::string name = variable.name.empty() ? variable.id : variable.name;
+        add("var.get:" + variable.id, "vars", made("var.get", {{"profileVar", variable.id}}),
+            fill(text(c, "node:varGet", "Get Variable %1"), name), name + " variable");
+        add("var.set:" + variable.id, "vars", made("var.set", {{"profileVar", variable.id}}),
+            fill(text(c, "node:setVar", "Set Variable %1"), name), name + " variable");
+    }
+}
+
+void Builder::functions()
+{
+    for (const Graph& graph : a.graphs) {
+        if (graph.kind != GraphKind::Function || graph.name.empty()) {
+            continue;
+        }
+        add("call.function:" + graph.id, "functions", made("call.function", {{"function", graph.id}}), graph.name,
+            "call function " + graph.name);
+    }
+    for (const Graph& graph : a.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (node.type != "event.custom" || !node.data.is_object()) {
+                continue;
+            }
+            const std::string name = dataText(node, "name");
+            if (name.empty()) {
+                continue;
+            }
+            add("call.event:" + node.id, "events", made("call.event", {{"event", node.id}}),
+                fill(text(c, "node:callEvent", "Call Event %1"), name), "call event " + name);
+        }
+    }
+}
+
+void Builder::types()
+{
+    for (const StructDef& shape : a.structs) {
+        add("struct.make:" + shape.id, "types", made("struct.make", {{"struct", shape.id}}), shape.name,
+            "make struct " + shape.name);
+    }
+    for (const EnumDef& choices : a.enums) {
+        nlohmann::json data = {{"enum", choices.id}};
+        if (!choices.options.empty()) {
+            data["option"] = choices.options.front();
+        }
+        add("enum.value:" + choices.id, "types", made("enum.value", std::move(data)), choices.name,
+            "enum " + choices.name);
+    }
+}
+
+void Builder::dispatchers()
+{
+    for (const Dispatcher& dispatcher : a.dispatchers) {
+        const std::string name = dispatcher.name.empty() ? dispatcher.id : dispatcher.name;
+        add("dispatcher.call:" + dispatcher.id, "events", made("dispatcher.call", {{"dispatcher", dispatcher.id}}),
+            fill(text(c, "node:emit", "Call %1"), name), "dispatcher " + name);
+        add("dispatcher.bind:" + dispatcher.id, "events", made("dispatcher.bind", {{"dispatcher", dispatcher.id}}),
+            fill(text(c, "node:bind", "Bind Event to %1"), name), "bind " + name);
+        add("dispatcher.unbind:" + dispatcher.id, "events",
+            made("dispatcher.unbind", {{"dispatcher", dispatcher.id}}),
+            fill(text(c, "node:unbind", "Unbind Event from %1"), name), "unbind " + name);
+        add("dispatcher.unbindAll:" + dispatcher.id, "events",
+            made("dispatcher.unbindAll", {{"dispatcher", dispatcher.id}}),
+            fill(text(c, "node:unbindAll", "Unbind All Events from %1"), name), "unbind " + name);
+    }
+}
+
+void Builder::externals()
+{
+    for (const External& external : c.external) {
+        const bool library = external.file == kCodeLibrary || external.file == kBlueprintLibrary;
+        const std::string type = library ? "call.library" : "call.blueprint";
+        if (!library && external.kind == ExternalKind::Event) {
+            add("call.blueprint:" + external.file + ":" + external.name, "events",
+                made("call.blueprint", {{"file", external.file}, {"name", external.name}}), external.name,
+                external.file + " " + external.name);
+            continue;
+        }
+        add(type + ":" + external.file + ":" + external.name, "functions",
+            made(type, {{"file", external.file}, {"name", external.name}}), external.name,
+            external.file + " " + external.name);
+    }
+}
+
+}
+namespace {
+
+std::size_t kindRank(std::string_view kind)
+{
+    if (kind == "property") {
+        return 0;
+    }
+    if (kind == "state") {
+        return 1;
+    }
+    if (kind == "event") {
+        return 2;
+    }
+    if (kind == "function") {
+        return 3;
+    }
+    return 2;
+}
+
+const PinSpec* firstInput(const std::vector<PinSpec>& pins, bool exec)
+{
+    for (const PinSpec& pin : pins) {
+        if (pin.exec == exec) {
+            return &pin;
+        }
+    }
+    return nullptr;
+}
+
+const PinSpec* fittingInput(const NodeSpec& spec, const PinSpec& from)
+{
+    const PinSpec* fallback = nullptr;
+    for (const PinSpec& pin : spec.inputs) {
+        if (pin.exec || fit(from.type, pin.type) == Fit::None) {
+            continue;
+        }
+        if (!pin.optional) {
+            return &pin;
+        }
+        if (fallback == nullptr) {
+            fallback = &pin;
+        }
+    }
+    return fallback;
+}
+
+const PinSpec* fittingOutput(const NodeSpec& spec, const PinSpec& into)
+{
+    for (const PinSpec& pin : spec.outputs) {
+        if (!pin.exec && fit(pin.type, into.type) != Fit::None) {
+            return &pin;
+        }
+    }
+    return nullptr;
+}
+
+struct Row {
+    CatalogEntry entry;
+    std::string group;
+    std::string kind;
+};
+
+}
+
+std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const Context& context,
+                                  std::string_view fromNode, std::string_view fromPin, std::string_view query)
+{
+    Builder builder(asset, graph, context);
+    builder.build();
+    const Node* from = fromNode.empty() ? nullptr : findNode(graph, fromNode);
+    const PinSpec* output = nullptr;
+    const PinSpec* input = nullptr;
+    if (from != nullptr) {
+        const NodeSpec spec = specOf(asset, graph, *from, context);
+        output = outputPin(spec, fromPin);
+        if (output == nullptr) {
+            input = inputPin(spec, fromPin);
+        }
+    }
+    const std::string needle = lower(query);
+    std::vector<Row> rows;
+    for (const Item& item : builder.items) {
+        CatalogEntry entry = item.entry;
+        if (output != nullptr) {
+            const PinSpec* wanted = output->exec ? firstInput(item.spec.inputs, true)
+                                                 : fittingInput(item.spec, *output);
+            if (wanted == nullptr) {
+                continue;
+            }
+            entry.pin = wanted->id;
+        } else if (input != nullptr) {
+            const PinSpec* wanted = input->exec ? firstInput(item.spec.outputs, true)
+                                                : fittingOutput(item.spec, *input);
+            if (wanted == nullptr) {
+                continue;
+            }
+            entry.pin = wanted->id;
+        }
+        if (!needle.empty()) {
+            const bool hit = lower(entry.title).find(needle) != std::string::npos
+                          || lower(item.english).find(needle) != std::string::npos
+                          || lower(item.keywords).find(needle) != std::string::npos
+                          || lower(entry.api).find(needle) != std::string::npos;
+            if (!hit) {
+                continue;
+            }
+        }
+        rows.push_back({std::move(entry), item.entry.group, item.kind});
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const Row& left, const Row& right) {
+        const std::size_t one = groupIndex(left.group);
+        const std::size_t other = groupIndex(right.group);
+        if (one != other) {
+            return one < other;
+        }
+        return kindRank(left.kind) < kindRank(right.kind);
+    });
+    std::vector<CatalogEntry> list;
+    list.reserve(rows.size());
+    for (Row& row : rows) {
+        list.push_back(std::move(row.entry));
+    }
+    return list;
+}
+
+std::optional<CatalogEntry> catalogEntry(const Asset& asset, const Graph& graph, const Context& context,
+                                         std::string_view id)
+{
+    Builder builder(asset, graph, context);
+    builder.build();
+    for (const Item& item : builder.items) {
+        if (item.entry.id == id) {
+            return item.entry;
+        }
+    }
+    return std::nullopt;
+}
+
+}

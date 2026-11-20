@@ -22,5 +22,5 @@ add_library(gs_bp STATIC
 add_library(gs::bp ALIAS gs_bp)
 
 target_include_directories(gs_bp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(gs_bp PUBLIC gs::nlohmann_json PRIVATE gs::tsstrip gs::base)
+target_link_libraries(gs_bp PUBLIC gs::nlohmann_json PRIVATE gs::base gs::input gs::tsstrip)
 gs_apply_compiler_policy(gs_bp)

@@ -1,0 +1,118 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "component",
+  "component": {
+    "name": "按住切换",
+    "description": "",
+    "icon": "hold",
+    "category": "",
+    "base": "builtin:Hold",
+    "unknownComponent": true
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "name": "开镜中",
+      "type": "bool",
+      "default": false,
+      "category": "",
+      "description": "写着玩的",
+      "keep": true,
+      "editable": false,
+      "public": true,
+      "unknownVariable": 1
+    }
+  ],
+  "structs": [
+    {
+      "id": "t1",
+      "name": "目标",
+      "fields": [
+        { "id": "p1", "name": "位置", "type": "point", "default": { "x": 0.5, "y": 0.5 }, "unknownField": "x" }
+      ],
+      "unknownStruct": []
+    }
+  ],
+  "enums": [
+    { "id": "t2", "name": "模式", "options": ["待机", "战斗"], "unknownEnum": 0 }
+  ],
+  "dispatchers": [
+    {
+      "id": "d1",
+      "name": "切换了",
+      "params": [ { "id": "p3", "name": "开着", "type": "bool", "unknownParam": null } ],
+      "public": true,
+      "unknownDispatcher": "y"
+    }
+  ],
+  "graphs": [
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "事件图",
+      "nodes": [
+        {
+          "id": "n1",
+          "type": "event.key",
+          "x": 40,
+          "y": 60,
+          "data": { "key": "F", "trigger": "tap" },
+          "values": {},
+          "comment": "",
+          "unknownNode": { "deep": [1, 2, 3] }
+        },
+        {
+          "id": "n2",
+          "type": "call.api",
+          "x": 300,
+          "y": 60,
+          "data": { "member": "touch.tap" },
+          "values": { "x": 0.5 },
+          "comment": "点一下"
+        }
+      ],
+      "wires": [
+        { "from": ["n1", "then"], "to": ["n2", "exec"], "unknownWire": 7 }
+      ],
+      "comments": [
+        { "id": "c1", "x": 20, "y": 20, "width": 600, "height": 260, "title": "开火", "color": "blue", "unknownComment": "yes" }
+      ],
+      "unknownGraph": 3
+    },
+    {
+      "id": "f1",
+      "kind": "function",
+      "name": "连招",
+      "public": true,
+      "pure": false,
+      "category": "",
+      "description": "放一套",
+      "inputs": [ { "id": "p4", "name": "次数", "type": "int", "default": 3 } ],
+      "outputs": [ { "id": "p5", "name": "放完了", "type": "bool" } ],
+      "locals": [ { "id": "v2", "name": "已放", "type": "int", "default": 0 } ],
+      "nodes": [],
+      "wires": [],
+      "comments": []
+    },
+    {
+      "id": "m1",
+      "kind": "machine",
+      "name": "挂机",
+      "owner": "n7",
+      "nodes": [ { "id": "n7", "type": "machine.state", "x": 10, "y": 10, "data": { "state": "s1", "start": true }, "values": {}, "comment": "" } ],
+      "wires": [],
+      "comments": []
+    },
+    {
+      "id": "s1",
+      "kind": "state",
+      "name": "大厅",
+      "machine": "m1",
+      "nodes": [ { "id": "n8", "type": "state.entry", "x": 50, "y": 50, "data": {}, "values": {}, "comment": "" } ],
+      "wires": [],
+      "comments": []
+    }
+  ],
+  "unknownTop": { "list": [ { "inner": true } ] }
+}

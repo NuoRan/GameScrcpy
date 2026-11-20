@@ -1,0 +1,655 @@
+#include "Fixture.h"
+
+#include <gs/bp/Asset.h>
+#include <gs/bp/Context.h>
+#include <gs/bp/Nodes.h>
+#include <gs/bp/Types.h>
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+gs::bp::Asset baseAsset()
+{
+    return bp_test::parse(R"({
+        "format": "gamescrcpy.blueprint",
+        "version": 1,
+        "kind": "component",
+        "component": { "name": "C", "description": "", "icon": "hold", "category": "", "base": "builtin:Hold" },
+        "variables": [ { "id": "v1", "name": "In car", "type": "bool", "default": false } ],
+        "structs": [ { "id": "t1", "name": "Target", "fields": [
+            { "id": "p1", "name": "spot", "type": "point" },
+            { "id": "p2", "name": "speed", "type": "float", "default": 1.5 } ] } ],
+        "enums": [ { "id": "t2", "name": "Mode", "options": ["idle", "fight"] } ],
+        "dispatchers": [ { "id": "d1", "name": "changed", "params": [ { "id": "p3", "name": "on", "type": "bool" } ],
+                           "public": true } ],
+        "graphs": [
+            { "id": "g1", "kind": "event", "nodes": [ { "id": "n2", "type": "event.custom",
+                "data": { "name": "fired", "params": [ { "id": "p6", "name": "count", "type": "int" } ],
+                          "public": true } } ] },
+            { "id": "f1", "kind": "function", "name": "combo",
+              "inputs": [ { "id": "p4", "name": "times", "type": "int", "default": 3 } ],
+              "outputs": [ { "id": "p5", "name": "done", "type": "bool" } ] },
+            { "id": "m1", "kind": "machine", "name": "idle" },
+            { "id": "s1", "kind": "state", "name": "lobby", "machine": "m1" }
+        ]
+    })");
+}
+
+gs::bp::Context baseContext()
+{
+    gs::bp::Context context = *bp_test::context();
+    gs::bp::External library;
+    library.file = "library.ts";
+    library.name = "burst";
+    library.kind = gs::bp::ExternalKind::Function;
+    library.signature.inputs = {gs::bp::Param{.id = "times", .name = "times", .type = "int"}};
+    library.signature.outputs = {gs::bp::Param{.id = "result", .name = "result", .type = "any"}};
+    context.external.push_back(std::move(library));
+    gs::bp::External blueprint;
+    blueprint.file = "library.gsbp";
+    blueprint.name = "reload";
+    blueprint.kind = gs::bp::ExternalKind::Function;
+    blueprint.signature.latent = true;
+    context.external.push_back(std::move(blueprint));
+    return context;
+}
+
+gs::bp::NodeSpec specOfNode(const gs::bp::Context& context, std::string_view type, nlohmann::json data = nullptr,
+                            std::string_view graphId = "g1")
+{
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, graphId);
+    gs::bp::Node node;
+    node.id = "n1";
+    node.type = std::string(type);
+    node.values = nlohmann::json::object();
+    if (!data.is_null()) {
+        node.data = std::move(data);
+    }
+    graph->nodes.push_back(std::move(node));
+    return gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
+}
+
+std::string joinIds(const std::vector<gs::bp::PinSpec>& pins)
+{
+    std::string text;
+    for (const gs::bp::PinSpec& pin : pins) {
+        if (!text.empty()) {
+            text += ",";
+        }
+        text += pin.id;
+    }
+    return text;
+}
+
+std::string joinIds(const std::vector<std::string>& pins)
+{
+    std::string text;
+    for (const std::string& pin : pins) {
+        if (!text.empty()) {
+            text += ",";
+        }
+        text += pin;
+    }
+    return text;
+}
+
+struct Case {
+    std::string_view type;
+    nlohmann::json data;
+    std::vector<std::string> inputs;
+    std::vector<std::string> outputs;
+    std::string_view graph = "g1";
+};
+
+}
+
+TEST_CASE("R10: every built-in node has the pins of the contract")
+{
+    const gs::bp::Context context = baseContext();
+    const std::vector<Case> cases{
+        {"event.load", nullptr, {}, {"then"}, "g1"},
+        {"event.key", nlohmann::json{{"key", "F"}, {"trigger", "onTap"}}, {}, {"then", "key", "heldMs"}, "g1"},
+        {"event.control", nlohmann::json{{"control", "holdF"}, {"event", "onPress"}}, {}, {"then", "control"}, "g1"},
+        {"event.api", nlohmann::json{{"member", "every"}}, {"intervalMs"}, {"then"}, "g1"},
+        {"event.custom", nlohmann::json{{"name", "x"}, {"params", nlohmann::json::array()}}, {},
+         {"then", "delegate"}, "g1"},
+        {"event.task", nullptr, {}, {"then"}, "g1"},
+        {"event.ready", nullptr, {}, {"then"}, "g1"},
+        {"event.override", nlohmann::json{{"event", "onPress"}}, {}, {"then", "control"}, "g1"},
+        {"default.action", nullptr, {"exec"}, {"then"}, "g1"},
+        {"function.entry", nullptr, {}, {"then", "p4"}, "f1"},
+        {"function.return", nullptr, {"exec", "p5"}, {}, "f1"},
+        {"machine.state", nlohmann::json{{"state", "s1"}, {"start", true}}, {"in"}, {"out"}, "m1"},
+        {"state.entry", nullptr, {}, {"then"}, "s1"},
+        {"state.goto", nlohmann::json{{"state", "s1"}}, {"exec", "reason"}, {}, "s1"},
+        {"state.finish", nullptr, {"exec"}, {}, "s1"},
+        {"flow.branch", nullptr, {"exec", "condition"}, {"true", "false"}, "g1"},
+        {"flow.sequence", nlohmann::json{{"count", 3}}, {"exec"}, {"o0", "o1", "o2"}, "g1"},
+        {"flow.parallel", nlohmann::json{{"count", 2}}, {"exec"}, {"o0", "o1", "done"}, "g1"},
+        {"flow.race", nlohmann::json{{"count", 2}}, {"exec"}, {"o0", "o1", "done"}, "g1"},
+        {"flow.forEach", nullptr, {"exec", "list"}, {"body", "item", "index", "done"}, "g1"},
+        {"flow.forLoop", nullptr, {"exec", "first", "last"}, {"body", "index", "done"}, "g1"},
+        {"flow.while", nullptr, {"exec", "condition"}, {"body", "done"}, "g1"},
+        {"flow.break", nullptr, {"exec"}, {}, "g1"},
+        {"flow.doOnce", nlohmann::json{{"startClosed", false}}, {"exec", "reset"}, {"then"}, "g1"},
+        {"flow.doN", nullptr, {"exec", "n", "reset"}, {"then", "counter"}, "g1"},
+        {"flow.flipFlop", nullptr, {"exec"}, {"a", "b", "isA"}, "g1"},
+        {"flow.gate", nlohmann::json{{"startClosed", false}}, {"enter", "open", "close", "toggle"}, {"exit"}, "g1"},
+        {"flow.multiGate", nlohmann::json{{"count", 2}}, {"exec", "reset"}, {"o0", "o1"}, "g1"},
+        {"flow.switch", nlohmann::json{{"on", "int"}, {"cases", nlohmann::json::array({1, 2})}}, {"exec", "value"},
+         {"c0", "c1", "default"}, "g1"},
+        {"flow.switch", nlohmann::json{{"on", "enum:t2"}, {"cases", nlohmann::json::array()}}, {"exec", "value"},
+         {"c0", "c1", "default"}, "g1"},
+        {"flow.delay", nullptr, {"exec", "duration"}, {"then"}, "g1"},
+        {"flow.stop", nullptr, {"exec"}, {}, "g1"},
+        {"flow.machine", nlohmann::json{{"machine", "m1"}}, {"exec"}, {"then"}, "g1"},
+        {"var.get", nlohmann::json{{"variable", "v1"}}, {}, {"value"}, "g1"},
+        {"var.set", nlohmann::json{{"variable", "v1"}}, {"exec", "value"}, {"then", "result"}, "g1"},
+        {"convert", nlohmann::json{{"from", "int"}, {"to", "text"}}, {"value"}, {"result"}, "g1"},
+        {"select", nullptr, {"condition", "whenTrue", "whenFalse"}, {"result"}, "g1"},
+        {"math.expression", nlohmann::json{{"expression", "a + b * 2"}}, {"a", "b"}, {"result"}, "g1"},
+        {"struct.make", nlohmann::json{{"struct", "t1"}}, {"p1", "p2"}, {"value"}, "g1"},
+        {"struct.break", nlohmann::json{{"struct", "t1"}}, {"value"}, {"p1", "p2"}, "g1"},
+        {"enum.value", nlohmann::json{{"enum", "t2"}, {"option", "idle"}}, {}, {"value"}, "g1"},
+        {"reroute", nullptr, {"in"}, {"out"}, "g1"},
+        {"call.api", nlohmann::json{{"member", "touch.tap"}}, {"x", "y", "durationMs"}, {"then"}, "g1"},
+        {"get.api", nlohmann::json{{"member", "Finger.down"}}, {"object"}, {"value"}, "g1"},
+        {"set.api", nlohmann::json{{"member", "Component.enabled"}}, {"object", "value"}, {"then"}, "g1"},
+        {"call.control", nlohmann::json{{"control", "holdF"}, {"member", "press"}}, {"exec"}, {"then"}, "g1"},
+        {"get.control", nlohmann::json{{"control", "holdF"}, {"member", "enabled"}}, {}, {"value"}, "g1"},
+        {"set.control", nlohmann::json{{"control", "holdF"}, {"member", "enabled"}}, {"exec", "value"}, {"then"}, "g1"},
+        {"call.function", nlohmann::json{{"function", "f1"}}, {"exec", "p4"}, {"then", "p5"}, "g1"},
+        {"call.library", nlohmann::json{{"file", "library.ts"}, {"name", "burst"}}, {"exec", "times"},
+         {"then", "result"}, "g1"},
+        {"call.blueprint", nlohmann::json{{"file", "library.gsbp"}, {"name", "reload"}}, {"exec"}, {"then"}, "g1"},
+        {"call.event", nlohmann::json{{"event", "n2"}}, {"exec", "p6"}, {"then"}, "g1"},
+        {"dispatcher.call", nlohmann::json{{"dispatcher", "d1"}}, {"exec", "p3"}, {"then"}, "g1"},
+        {"dispatcher.bind", nlohmann::json{{"dispatcher", "d1"}}, {"exec", "event"}, {"then"}, "g1"},
+        {"dispatcher.unbind", nlohmann::json{{"dispatcher", "d1"}}, {"exec", "event"}, {"then"}, "g1"},
+        {"dispatcher.unbindAll", nlohmann::json{{"dispatcher", "d1"}}, {"exec"}, {"then"}, "g1"},
+    };
+    for (const Case& item : cases) {
+        CAPTURE(item.type);
+        const gs::bp::NodeSpec spec = specOfNode(context, item.type, item.data, item.graph);
+        CHECK(spec.known);
+        CHECK(joinIds(spec.inputs) == joinIds(item.inputs));
+        CHECK(joinIds(spec.outputs) == joinIds(item.outputs));
+    }
+}
+
+TEST_CASE("R10: the pins of API members carry the types and the defaults of the declaration")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec tap = specOfNode(context, "call.api", nlohmann::json{{"member", "touch.tap"}});
+    REQUIRE(tap.inputs.size() == 3);
+    CHECK(tap.inputs[0].type == "point");
+    CHECK(tap.inputs[1].type == "float");
+    CHECK(tap.inputs[1].optional);
+    CHECK(tap.inputs[2].type == "duration");
+    CHECK(tap.inputs[2].optional);
+    CHECK(tap.inputs[2].editor == "duration");
+    CHECK(tap.latent);
+    CHECK(tap.outputs.size() == 1);
+
+    const gs::bp::NodeSpec find = specOfNode(context, "call.api", nlohmann::json{{"member", "vision.find"}});
+    REQUIRE(find.inputs.size() == 2);
+    CHECK(find.inputs[0].type == "image");
+    CHECK(find.inputs[1].type == "object:FindOptions");
+    CHECK(find.inputs[1].optional);
+    REQUIRE(find.outputs.size() == 2);
+    CHECK(find.outputs[1].id == "result");
+    CHECK(find.outputs[1].type == "point");
+    CHECK(find.title != "vision.find");
+
+    const gs::bp::NodeSpec swipe =
+        specOfNode(context, "call.api", nlohmann::json{{"member", "touch.swipe"}, {"overload", 0}});
+    CHECK(joinIds(swipe.inputs) == "fromX,fromY,toX,toY,durationMs");
+    CHECK(swipe.inputs[0].type == "point");
+    CHECK(swipe.inputs[2].type == "float");
+    CHECK(swipe.inputs[3].optional);
+    CHECK(swipe.inputs[4].type == "duration");
+
+    const gs::bp::NodeSpec capture = specOfNode(context, "call.api", nlohmann::json{{"member", "vision.capture"}});
+    REQUIRE(capture.outputs.size() == 5);
+    CHECK(capture.outputs[1].id == "result");
+    CHECK(capture.outputs[1].type == "object:CapturedImage");
+    CHECK(capture.outputs[2].id == "region");
+    CHECK(capture.outputs[3].id == "width");
+    CHECK(capture.outputs[4].id == "height");
+
+    const gs::bp::NodeSpec sleep = specOfNode(context, "call.api", nlohmann::json{{"member", "sleep"}});
+    CHECK(sleep.title != "sleep");
+    CHECK(sleep.latent);
+    CHECK(sleep.inputs[0].type == "duration");
+
+    const gs::bp::NodeSpec missing = specOfNode(context, "call.api", nlohmann::json{{"member", "touch.nothing"}});
+    CHECK_FALSE(missing.problem.empty());
+}
+
+TEST_CASE("R10: keys, controls and events hand over their payload")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec key = specOfNode(context, "event.key", nlohmann::json{{"key", "F"}, {"trigger", "onLongPress"}});
+    CHECK(joinIds(key.outputs) == "then,key,heldMs");
+    CHECK(key.outputs[1].type == "key");
+    CHECK(key.outputs[2].type == "duration");
+
+    const gs::bp::NodeSpec press =
+        specOfNode(context, "event.control", nlohmann::json{{"control", "holdF"}, {"event", "onPress"}});
+    CHECK(joinIds(press.outputs) == "then,control");
+    CHECK(press.outputs[1].type == "text");
+
+    const gs::bp::NodeSpec watch = specOfNode(context, "event.api", nlohmann::json{{"member", "vision.watch"}});
+    CHECK(joinIds(watch.inputs) == "image");
+    CHECK(joinIds(watch.outputs) == "then,x,y,width,height,score");
+
+    const gs::bp::NodeSpec gone =
+        specOfNode(context, "event.control", nlohmann::json{{"control", "nope"}, {"event", "onPress"}});
+    CHECK_FALSE(gone.problem.empty());
+}
+
+TEST_CASE("R10: a latent body makes its loop latent")
+{
+    gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Node loop;
+    loop.id = "n10";
+    loop.type = "flow.forEach";
+    graph->nodes.push_back(loop);
+    gs::bp::Node wait;
+    wait.id = "n11";
+    wait.type = "flow.delay";
+    graph->nodes.push_back(wait);
+    gs::bp::Wire wire;
+    wire.from = {.node = "n10", .pin = "body"};
+    wire.to = {.node = "n11", .pin = "exec"};
+    graph->wires.push_back(wire);
+    const gs::bp::Node& loopNode = *gs::bp::findNode(*graph, "n10");
+    const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *graph, loopNode, context);
+    CHECK(spec.latent);
+    CHECK(gs::bp::resolvedType(asset, *graph, *gs::bp::findNode(*graph, "n11"), "duration", context) == "duration");
+}
+
+TEST_CASE("R10: reroutes carry the type of what they join")
+{
+    const gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Node getter;
+    getter.id = "n20";
+    getter.type = "var.get";
+    getter.data = nlohmann::json{{"variable", "v1"}};
+    graph->nodes.push_back(getter);
+    gs::bp::Node knot;
+    knot.id = "n21";
+    knot.type = "reroute";
+    graph->nodes.push_back(knot);
+    gs::bp::Node branch;
+    branch.id = "n22";
+    branch.type = "flow.branch";
+    graph->nodes.push_back(branch);
+    gs::bp::Wire wire;
+    wire.from = {.node = "n20", .pin = "value"};
+    wire.to = {.node = "n21", .pin = "in"};
+    graph->wires.push_back(wire);
+    gs::bp::Wire onward;
+    onward.from = {.node = "n21", .pin = "out"};
+    onward.to = {.node = "n22", .pin = "condition"};
+    graph->wires.push_back(onward);
+    const gs::bp::Node& knotNode = *gs::bp::findNode(*graph, "n21");
+    CHECK(gs::bp::resolvedType(asset, *graph, knotNode, "out", context) == "bool");
+    CHECK(gs::bp::resolvedType(asset, *graph, knotNode, "in", context) == "bool");
+}
+
+TEST_CASE("R10: an unknown node keeps its wires and says so")
+{
+    const gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Node future;
+    future.id = "n30";
+    future.type = "future.node";
+    graph->nodes.push_back(future);
+    gs::bp::Wire first;
+    first.from = {.node = "n30", .pin = "out"};
+    first.to = {.node = "n2", .pin = "then"};
+    gs::bp::Wire second;
+    second.from = {.node = "n2", .pin = "delegate"};
+    second.to = {.node = "n30", .pin = "in"};
+    graph->wires.push_back(first);
+    graph->wires.push_back(second);
+    const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
+    CHECK_FALSE(spec.known);
+    CHECK_FALSE(spec.problem.empty());
+    CHECK(joinIds(spec.inputs) == "in");
+    CHECK(joinIds(spec.outputs) == "out");
+}
+
+TEST_CASE("R10: select resolves its whole wildcard group from one wire")
+{
+    const gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Node getter;
+    getter.id = "n50";
+    getter.type = "var.get";
+    getter.data = nlohmann::json{{"variable", "v1"}};
+    graph->nodes.push_back(getter);
+    gs::bp::Node select;
+    select.id = "n51";
+    select.type = "select";
+    graph->nodes.push_back(select);
+    gs::bp::Wire wire;
+    wire.from = {.node = "n50", .pin = "value"};
+    wire.to = {.node = "n51", .pin = "whenTrue"};
+    graph->wires.push_back(wire);
+    const gs::bp::Node& made = *gs::bp::findNode(*graph, "n51");
+    const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *graph, made, context);
+    CHECK(spec.pure);
+    CHECK(gs::bp::toneName(spec.tone) == "pure");
+    REQUIRE(spec.inputs.size() == 3);
+    CHECK(spec.inputs[0].type == "bool");
+    CHECK(spec.inputs[1].group == spec.inputs[2].group);
+    REQUIRE(spec.outputs.size() == 1);
+    CHECK(spec.outputs[0].group == spec.inputs[1].group);
+    CHECK(gs::bp::resolvedType(asset, *graph, made, "result", context) == "bool");
+    CHECK(gs::bp::resolvedType(asset, *graph, made, "whenFalse", context) == "bool");
+}
+
+TEST_CASE("R10: a function is latent when it waits, directly or through another call")
+{
+    gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* plain = gs::bp::findGraph(asset, "f1");
+    CHECK_FALSE(gs::bp::isLatentFunction(asset, *plain, context));
+    gs::bp::Node wait;
+    wait.id = "n40";
+    wait.type = "flow.delay";
+    plain->nodes.push_back(wait);
+    CHECK(gs::bp::isLatentFunction(asset, *plain, context));
+
+    gs::bp::Graph* caller = gs::bp::findGraph(asset, "m1");
+    gs::bp::Node call;
+    call.id = "n41";
+    call.type = "call.function";
+    call.data = nlohmann::json{{"function", "f1"}};
+    caller->nodes.push_back(call);
+    CHECK(gs::bp::isLatentFunction(asset, *caller, context));
+}
+namespace {
+
+bool hasEntry(const std::vector<gs::bp::CatalogEntry>& list, std::string_view id)
+{
+    return std::any_of(list.begin(), list.end(),
+                       [id](const gs::bp::CatalogEntry& entry) { return entry.id == id; });
+}
+
+std::string pinOf(const std::vector<gs::bp::CatalogEntry>& list, std::string_view id)
+{
+    for (const gs::bp::CatalogEntry& entry : list) {
+        if (entry.id == id) {
+            return entry.pin;
+        }
+    }
+    return {};
+}
+
+std::string joinParams(const std::vector<gs::bp::Param>& params)
+{
+    std::string text;
+    for (const gs::bp::Param& param : params) {
+        if (!text.empty()) {
+            text += ",";
+        }
+        text += param.id;
+    }
+    return text;
+}
+
+void writeFile(const std::filesystem::path& path, std::string_view text)
+{
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream out(path, std::ios::binary);
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+}
+
+}
+
+TEST_CASE("R10: the catalog lists what fits the pin that is dragged")
+{
+    const gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Node getter;
+    getter.id = "n3";
+    getter.type = "var.get";
+    getter.data = nlohmann::json{{"variable", "v1"}};
+    graph->nodes.push_back(getter);
+
+    const std::vector<gs::bp::CatalogEntry> fromBool = gs::bp::catalog(asset, *graph, context, "n3", "value", "");
+    CHECK(hasEntry(fromBool, "flow.branch"));
+    CHECK_FALSE(hasEntry(fromBool, "flow.delay"));
+    CHECK(pinOf(fromBool, "flow.branch") == "condition");
+    CHECK(hasEntry(fromBool, "set.control:holdF:enabled"));
+
+    const std::vector<gs::bp::CatalogEntry> fromExec = gs::bp::catalog(asset, *graph, context, "n2", "then", "");
+    CHECK(hasEntry(fromExec, "flow.delay"));
+    CHECK(pinOf(fromExec, "flow.delay") == "exec");
+    CHECK_FALSE(hasEntry(fromExec, "var.get:v1"));
+
+    const std::vector<gs::bp::CatalogEntry> whole = gs::bp::catalog(asset, *graph, context, "", "", "");
+    CHECK(hasEntry(whole, "call.control:holdF:press"));
+    CHECK(hasEntry(whole, "event.control:holdF:onPress"));
+    CHECK_FALSE(hasEntry(whole, "call.control:holdF:trigger"));
+    CHECK_FALSE(hasEntry(whole, "call.control:holdF:hold"));
+    CHECK_FALSE(hasEntry(whole, "call.control:holdF:child"));
+    CHECK_FALSE(hasEntry(whole, "call.control:holdF:setup"));
+    CHECK(hasEntry(whole, "call.api:touch.tap"));
+    CHECK(hasEntry(whole, "var.get:v1"));
+    CHECK(hasEntry(whole, "struct.make:t1"));
+    CHECK(hasEntry(whole, "enum.value:t2"));
+    CHECK(hasEntry(whole, "call.function:f1"));
+    CHECK(hasEntry(whole, "call.event:n2"));
+    CHECK(hasEntry(whole, "dispatcher.call:d1"));
+    CHECK(hasEntry(whole, "call.library:library.ts:burst"));
+    CHECK(hasEntry(whole, "call.blueprint:library.gsbp:reload"));
+
+    const std::vector<gs::bp::CatalogEntry> search = gs::bp::catalog(asset, *graph, context, "", "", "delay");
+    CHECK(hasEntry(search, "flow.delay"));
+    CHECK_FALSE(hasEntry(search, "flow.branch"));
+    CHECK(hasEntry(gs::bp::catalog(asset, *graph, context, "", "", "touch.tap"), "call.api:touch.tap"));
+}
+
+TEST_CASE("R10: a catalog entry carries the node to place")
+{
+    const gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    const std::optional<gs::bp::CatalogEntry> tap =
+        gs::bp::catalogEntry(asset, *graph, context, "call.api:touch.tap");
+    REQUIRE(tap.has_value());
+    CHECK(tap->node.type == "call.api");
+    CHECK(tap->node.data["member"] == "touch.tap");
+    CHECK(tap->node.id.empty());
+    CHECK(tap->node.x == 0);
+    CHECK_FALSE(tap->title.empty());
+    CHECK(tap->latent);
+    const std::optional<gs::bp::CatalogEntry> hold =
+        gs::bp::catalogEntry(asset, *graph, context, "call.control:holdF:press");
+    REQUIRE(hold.has_value());
+    CHECK(hold->node.data["control"] == "holdF");
+    CHECK(hold->node.data["member"] == "press");
+    CHECK_FALSE(hold->controlTitle.empty());
+    CHECK_FALSE(gs::bp::catalogEntry(asset, *graph, context, "nope").has_value());
+}
+
+TEST_CASE("R10: the code library lists exported functions with their signatures")
+{
+    const std::string text = "/**\n"
+                             " * Adds two numbers.\n"
+                             " * More words here.\n"
+                             " * @category Math\n"
+                             " */\n"
+                             "export function add(a: number, b: number = 2): number { return a + b; }\n"
+                             "\n"
+                             "/** Waits a while. */\n"
+                             "export async function waitSome(ms: number, tag?: string) { await sleep(ms); }\n"
+                             "\n"
+                             "function hidden(value: number) { return value; }\n"
+                             "export const notAFunction = 1;\n";
+    const std::vector<gs::bp::External> functions = gs::bp::codeLibraryFunctions(text);
+    REQUIRE(functions.size() == 2);
+    CHECK(functions[0].file == "library.ts");
+    CHECK(functions[0].name == "add");
+    CHECK(functions[0].kind == gs::bp::ExternalKind::Function);
+    CHECK(joinParams(functions[0].signature.inputs) == "a,b");
+    CHECK_FALSE(functions[0].signature.inputs[0].extra.contains("optional"));
+    CHECK(functions[0].signature.inputs[1].extra["optional"] == true);
+    CHECK(functions[0].signature.outputs.front().id == "result");
+    CHECK(functions[0].signature.outputs.front().type == "any");
+    CHECK(functions[0].signature.description == "Adds two numbers");
+    CHECK(functions[0].signature.category == "Math");
+    CHECK_FALSE(functions[0].signature.latent);
+    CHECK(functions[1].name == "waitSome");
+    CHECK(joinParams(functions[1].signature.inputs) == "ms,tag");
+    CHECK(functions[1].signature.inputs[1].extra["optional"] == true);
+    CHECK(functions[1].signature.latent);
+    CHECK(functions[1].signature.description == "Waits a while");
+    CHECK(functions[1].signature.category.empty());
+    CHECK(gs::bp::codeLibraryFunctions("export enum Mode { A, B }").empty());
+}
+
+TEST_CASE("R10: the context reads the profile, the resources, the library and the blueprints")
+{
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs-bp-r10-context";
+    std::error_code failure;
+    std::filesystem::remove_all(folder, failure);
+    writeFile(folder / "profile.json",
+              R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"T"},
+                  "controls":[{"id":"fire","name":"Fire","type":"hold","anchor":"bottomRight",
+                               "offset":[-0.1,-0.2],"inputs":{"press":"KeyF"}}],
+                  "vars":[{"id":"aiming","name":"Aiming"}]})");
+    writeFile(folder / "res" / "resources.json",
+              R"({"format":"gamescrcpy.resources","version":1,
+                  "templates":[{"name":"startButton","file":"startButton.png","threshold":0.9,"match":"color",
+                                "region":"bottomRight","source":{"width":1080,"height":2400}}],
+                  "regions":[{"name":"bottomRight","x":0.5,"y":0.6,"width":0.5,"height":0.4}],
+                  "points":[{"name":"活动入口","x":0.12,"y":0.08}]})");
+    writeFile(folder / "library.ts",
+              "/**\n * Fires twice.\n * @category Combat\n */\n"
+              "export function burst(times: number): void {}\n"
+              "export async function prepare(): Promise<void> {}\n");
+    writeFile(folder / "library.gsbp",
+              R"({"format":"gamescrcpy.blueprint","version":1,"kind":"library","graphs":[
+                  {"id":"f1","kind":"function","name":"reload","public":true,
+                   "nodes":[{"id":"n1","type":"flow.delay"}]},
+                  {"id":"g2","kind":"event","nodes":[{"id":"n2","type":"event.custom",
+                    "data":{"name":"ready","public":true}}]}]})");
+    writeFile(folder / "logic.gsbp",
+              R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+                  {"id":"f1","kind":"function","name":"helper","public":true,"nodes":[]}]})");
+    writeFile(folder / "controls" / "fire.gsbp",
+              R"({"format":"gamescrcpy.blueprint","version":1,"kind":"control","control":"fire","graphs":[]})");
+
+    const std::shared_ptr<gs::bp::Context> context =
+        gs::bp::readContext(folder, "controls/fire.gsbp", bp_test::api(), &bp_test::labels());
+    REQUIRE(context != nullptr);
+    CHECK(context->fileName == "controls/fire.gsbp");
+    CHECK(context->ownControl == "fire");
+    REQUIRE(context->controls.size() == 1);
+    CHECK(context->controls[0].id == "fire");
+    CHECK(context->controls[0].name == "Fire");
+    CHECK(context->controls[0].type == "Hold");
+    CHECK(context->controls[0].key == "F");
+    REQUIRE(context->vars.size() == 1);
+    CHECK(context->vars[0].id == "aiming");
+    CHECK(context->vars[0].kind == "toggle");
+    REQUIRE(context->images.size() == 1);
+    CHECK(context->images[0].name == "startButton");
+    CHECK(context->images[0].preview.ends_with("startButton.png"));
+    CHECK(joinIds(context->regions) == "bottomRight");
+    CHECK(joinIds(context->points) == "活动入口");
+    const auto listed = [&context](std::string_view file) {
+        return std::find(context->files.begin(), context->files.end(), file) != context->files.end();
+    };
+    CHECK(listed("logic.gsbp"));
+    CHECK(listed("library.ts"));
+    CHECK(listed("library.gsbp"));
+    CHECK(listed("controls/fire.gsbp"));
+    const auto external = [&context](std::string_view file, std::string_view name) -> const gs::bp::External* {
+        for (const gs::bp::External& item : context->external) {
+            if (item.file == file && item.name == name) {
+                return &item;
+            }
+        }
+        return nullptr;
+    };
+    const gs::bp::External* burst = external("library.ts", "burst");
+    REQUIRE(burst != nullptr);
+    CHECK(burst->signature.category == "Combat");
+    CHECK(burst->signature.description == "Fires twice");
+    CHECK(joinParams(burst->signature.inputs) == "times");
+    const gs::bp::External* prepare = external("library.ts", "prepare");
+    REQUIRE(prepare != nullptr);
+    CHECK(prepare->signature.latent);
+    const gs::bp::External* reload = external("library.gsbp", "reload");
+    REQUIRE(reload != nullptr);
+    CHECK(reload->signature.latent);
+    const gs::bp::External* ready = external("library.gsbp", "ready");
+    REQUIRE(ready != nullptr);
+    CHECK(ready->kind == gs::bp::ExternalKind::Event);
+    const gs::bp::External* helper = external("logic.gsbp", "helper");
+    REQUIRE(helper != nullptr);
+    CHECK_FALSE(helper->signature.latent);
+    CHECK(external("controls/fire.gsbp", "anything") == nullptr);
+    std::filesystem::remove_all(folder, failure);
+}
+
+TEST_CASE("R10: a module name says which control it belongs to")
+{
+    CHECK(gs::bp::ownControlOf("controls/fire.gsbp") == "fire");
+    CHECK(gs::bp::ownControlOf("controls/fire.ts") == "fire");
+    CHECK(gs::bp::ownControlOf("logic.gsbp").empty());
+    CHECK(gs::bp::ownControlOf("controls/.gsbp").empty());
+    CHECK(gs::bp::ownControlOf("controls/a/b.gsbp").empty());
+    CHECK(gs::bp::ownControlOf("").empty());
+}
+
+TEST_CASE("R10: tone and type titles read from the labels")
+{
+    bp_test::KeyLabels labels;
+    labels.texts["type:bool"] = "Switch";
+    labels.texts["type:number"] = "Number";
+    labels.texts["variable:listOf"] = "%1 list";
+    gs::bp::Context context = baseContext();
+    context.labels = &labels;
+    const gs::bp::Asset asset = baseAsset();
+    CHECK(gs::bp::toneName(gs::bp::Tone::Event) == "event");
+    CHECK(gs::bp::toneName(gs::bp::Tone::Action) == "action");
+    CHECK(gs::bp::toneName(gs::bp::Tone::Wait) == "wait");
+    CHECK(gs::bp::toneName(gs::bp::Tone::Vision) == "vision");
+    CHECK(gs::bp::toneName(gs::bp::Tone::Flow) == "flow");
+    CHECK(gs::bp::toneName(gs::bp::Tone::Custom) == "custom");
+    CHECK(gs::bp::toneName(gs::bp::Tone::Pure) == "pure");
+    CHECK(gs::bp::toneName(gs::bp::Tone::Function) == "custom");
+    CHECK(gs::bp::typeTitle(asset, context, "bool") == "Switch");
+    CHECK(gs::bp::typeTitle(asset, context, "int") == "Number");
+    CHECK(gs::bp::typeTitle(asset, context, "list<int>") == "Number list");
+    CHECK(gs::bp::typeTitle(asset, context, "struct:t1") == "Target");
+    CHECK(gs::bp::typeTitle(asset, context, "enum:t2") == "Mode");
+    CHECK(gs::bp::typeTitle(asset, context, "object:Finger") == "Finger");
+    CHECK(gs::bp::typeTitle(asset, context, "nonsense") == "nonsense");
+}
