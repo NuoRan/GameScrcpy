@@ -1225,6 +1225,20 @@ target_compile_definitions(gs_bp_tests PRIVATE
     GS_SDK_DIR="${PROJECT_SOURCE_DIR}/sdk"
 )
 
+gs_add_unit_test(gs_codedebug_tests
+    SOURCES
+        unit/codedebug/InstrumentTests.cpp
+    LIBRARIES
+        gs::codedebug
+        gs::quickjs
+        gs::tsstrip
+)
+target_compile_definitions(gs_codedebug_tests PRIVATE
+    GS_CODEDEBUG_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/codedebug"
+    GS_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples"
+    GS_SCRIPTS_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/scripts"
+)
+
 if(GS_BUILD_APP)
     add_executable(gs_blueprint_ui_tests
         ui/blueprint/BlueprintTests.cpp

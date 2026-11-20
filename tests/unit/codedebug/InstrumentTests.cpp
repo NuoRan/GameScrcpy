@@ -1,0 +1,326 @@
+#include <gs/codedebug/Instrument.h>
+#include <gs/tsstrip/Strip.h>
+
+#include <quickjs.h>
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace gs::codedebug;
+
+namespace {
+
+class Js
+{
+public:
+    Js() : m_runtime(JS_NewRuntime()), m_context(JS_NewContext(m_runtime)) {}
+    ~Js()
+    {
+        JS_FreeContext(m_context);
+        JS_FreeRuntime(m_runtime);
+    }
+    Js(const Js&) = delete;
+    Js& operator=(const Js&) = delete;
+
+    std::string run(const std::string& code, int flags, const char* name = "fixture.js")
+    {
+        const JSValue value = JS_Eval(m_context, code.c_str(), code.size(), name, flags);
+        std::string problem;
+        if (JS_IsException(value)) {
+            const JSValue error = JS_GetException(m_context);
+            const char* text = JS_ToCString(m_context, error);
+            problem = text != nullptr ? text : "exception";
+            JS_FreeCString(m_context, text);
+            JS_FreeValue(m_context, error);
+        }
+        JS_FreeValue(m_context, value);
+        return problem;
+    }
+
+    void settle()
+    {
+        JSContext* context = nullptr;
+        while (JS_ExecutePendingJob(m_runtime, &context) > 0) {
+        }
+    }
+
+    std::string text(const std::string& expression)
+    {
+        const JSValue value = JS_Eval(m_context, expression.c_str(), expression.size(), "read.js", JS_EVAL_TYPE_GLOBAL);
+        const char* text = JS_ToCString(m_context, value);
+        std::string out = text != nullptr ? text : std::string();
+        JS_FreeCString(m_context, text);
+        JS_FreeValue(m_context, value);
+        return out;
+    }
+
+private:
+    JSRuntime* m_runtime;
+    JSContext* m_context;
+};
+
+std::string readFile(const std::filesystem::path& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+std::string lf(std::string text)
+{
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') {
+            continue;
+        }
+        out.push_back(text[i]);
+    }
+    return out;
+}
+
+std::size_t lineCount(std::string_view text)
+{
+    return static_cast<std::size_t>(std::ranges::count(text, '\n')) + 1;
+}
+
+std::vector<std::filesystem::path> sources()
+{
+    std::vector<std::filesystem::path> found;
+    for (const auto& root : {std::filesystem::path(GS_CODEDEBUG_DATA_DIR), std::filesystem::path(GS_EXAMPLES_DIR),
+                             std::filesystem::path(GS_SCRIPTS_DATA_DIR)}) {
+        if (!std::filesystem::exists(root)) {
+            continue;
+        }
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(root)) {
+            if (entry.is_regular_file() && entry.path().extension() == ".ts") {
+                found.push_back(entry.path());
+            }
+        }
+    }
+    return found;
+}
+
+const Probe* probeAt(const Instrumented& result, std::string_view position)
+{
+    for (const Probe& probe : result.probes) {
+        if (probe.position == position) {
+            return &probe;
+        }
+    }
+    return nullptr;
+}
+
+constexpr std::string_view kPrelude = R"(const calls = [];
+globalThis.__gs = {
+  probe(at, values) { calls.push("probe " + at + " " + Object.keys(values).sort().join(",")); return at === "11:10"; },
+  pause(at) { calls.push("pause " + at); return Promise.resolve(); },
+  enter(at) { calls.push("enter " + at); return at; },
+  exit(frame) { calls.push("exit " + frame); },
+};
+globalThis.keys = { F: { onTap(h) { h({}); } }, G: { onTap(h) { h({}); } } };
+globalThis.log = { info() {} };
+globalThis.sleep = () => Promise.resolve();
+)";
+
+constexpr std::string_view kRun = R"(function pick(n) {
+  let total = 0
+  if (n > 1) total = 10
+  else total = 1
+  while (n > 0) n--
+  return total
+}
+keys.F.onTap(() => log.info(pick(2)))
+keys.G.onTap(async (e) => {
+  const v = pick(0)
+  if (v) await sleep(1)
+  for (const x of [1, 2]) log.info(x)
+})
+)";
+
+}
+
+TEST_CASE("BP-040 instrumented fixtures keep their lines and still compile")
+{
+    std::size_t checked = 0;
+    for (const std::filesystem::path& path : sources()) {
+        CAPTURE(path.string());
+        const std::string source = lf(readFile(path));
+        const Instrumented result = instrument(source);
+        CHECK(lineCount(result.javascript) == lineCount(source));
+        const std::string plain = gs::tsstrip::strip(source, gs::tsstrip::Offsets::Bytes).javascript;
+        Js js;
+        if (!js.run(plain, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY).empty()) {
+            continue;
+        }
+        Js again;
+        CHECK(again.run(result.javascript, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY) == "");
+        CHECK(result.problems.empty());
+        ++checked;
+    }
+    CHECK(checked >= 6);
+}
+
+TEST_CASE("BP-041 probes, pauses and frames run in order through branches, loops and arrows")
+{
+    const Instrumented result = instrument(kRun);
+    REQUIRE(result.problems.empty());
+    CHECK(lineCount(result.javascript) == lineCount(kRun));
+    Js js;
+    REQUIRE(js.run(std::string(kPrelude), JS_EVAL_TYPE_GLOBAL, "prelude.js") == "");
+    REQUIRE(js.run(result.javascript, JS_EVAL_TYPE_GLOBAL) == "");
+    js.settle();
+    CHECK(js.text("calls.join('\\n')")
+          == "probe 8:1 \n"
+             "enter 8:14\n"
+             "probe 8:20 \n"
+             "enter 1:1\n"
+             "probe 2:3 n\n"
+             "probe 3:3 n,total\n"
+             "probe 3:14 n,total\n"
+             "probe 5:3 n,total\n"
+             "probe 5:17 n,total\n"
+             "probe 5:17 n,total\n"
+             "probe 6:3 n,total\n"
+             "exit 1:1\n"
+             "exit 8:14\n"
+             "probe 9:1 \n"
+             "enter 9:14\n"
+             "probe 10:3 e\n"
+             "enter 1:1\n"
+             "probe 2:3 n\n"
+             "probe 3:3 n,total\n"
+             "probe 4:8 n,total\n"
+             "probe 5:3 n,total\n"
+             "probe 6:3 n,total\n"
+             "exit 1:1\n"
+             "probe 11:3 e,v\n"
+             "probe 11:10 e,v\n"
+             "pause 11:10\n"
+             "probe 12:3 e,v\n"
+             "probe 12:27 e,v,x\n"
+             "probe 12:27 e,v,x\n"
+             "exit 9:14");
+    const Probe* functionEntry = probeAt(result, "1:1");
+    REQUIRE(functionEntry != nullptr);
+    CHECK(functionEntry->kind == "entry");
+    CHECK_FALSE(functionEntry->async);
+    const Probe* wait = probeAt(result, "11:10");
+    REQUIRE(wait != nullptr);
+    CHECK(wait->kind == "statement");
+    CHECK(wait->async);
+    const Probe* assignment = probeAt(result, "3:14");
+    REQUIRE(assignment != nullptr);
+    CHECK(assignment->kind == "statement");
+    CHECK_FALSE(assignment->async);
+}
+
+TEST_CASE("BP-042 every stop has a probe and a stop needs an async body")
+{
+    const Instrumented result = instrument(kRun);
+    REQUIRE(result.problems.empty());
+    const Probe* wait = probeAt(result, "11:10");
+    REQUIRE(wait != nullptr);
+    CHECK(wait->kind == "statement");
+    CHECK(wait->async);
+    const Probe* assignment = probeAt(result, "3:14");
+    REQUIRE(assignment != nullptr);
+    CHECK(assignment->kind == "statement");
+    CHECK_FALSE(assignment->async);
+    const Probe* entry = probeAt(result, "8:14");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->kind == "entry");
+    CHECK_FALSE(entry->async);
+    const std::size_t entries = static_cast<std::size_t>(
+        std::ranges::count_if(result.probes, [](const Probe& probe) { return probe.kind == "entry"; }));
+    CHECK(entries == 3);
+}
+
+TEST_CASE("R10: a non-async function gets probes but no way to pause")
+{
+    const std::string source = "function step(n) {\n  let total = n\n  total = total + 1\n  return total\n}\n";
+    const Instrumented result = instrument(source);
+    REQUIRE(result.problems.empty());
+    CHECK(result.javascript.find("__gs.enter(\"1:1\")") != std::string::npos);
+    CHECK(result.javascript.find("__gs.exit(__gsf)") != std::string::npos);
+    CHECK(result.javascript.find("__gs.probe(\"2:3\",{n})") != std::string::npos);
+    CHECK(result.javascript.find("__gs.probe(\"3:3\",{n,total})") != std::string::npos);
+    CHECK(result.javascript.find("__gs.pause") == std::string::npos);
+    CHECK(result.javascript.find("await") == std::string::npos);
+    CHECK(lineCount(result.javascript) == lineCount(source));
+}
+
+TEST_CASE("R10: an arrow with an expression body gets the entry wrapper")
+{
+    const std::string source = "keys.F.onTap(() => log.info(\"go\"));\n";
+    const Instrumented result = instrument(source);
+    REQUIRE(result.problems.empty());
+    CHECK(result.javascript.find("__gs.probe(\"1:1\",{})") != std::string::npos);
+    CHECK(result.javascript.find("__gs.enter(\"1:14\")") != std::string::npos);
+    CHECK(result.javascript.find("{const __gsf=__gs.enter(\"1:14\");try{__gs.probe(\"1:20\",{});return (")
+          != std::string::npos);
+    CHECK(result.javascript.find(")}finally{__gs.exit(__gsf)}}") != std::string::npos);
+    const Probe* entry = probeAt(result, "1:14");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->kind == "entry");
+    CHECK_FALSE(entry->async);
+    const Probe* statement = probeAt(result, "1:20");
+    REQUIRE(statement != nullptr);
+    CHECK(statement->kind == "statement");
+}
+
+TEST_CASE("R10: a single-statement if and loop body get braces")
+{
+    const std::string source = "async function walk(n) {\n  if (n > 0) await sleep(1)\n  while (n > 0) n--\n}\n";
+    const Instrumented result = instrument(source);
+    REQUIRE(result.problems.empty());
+    CHECK(result.javascript.find("if (n > 0) {if(__gs.probe(\"2:14\",{n}))await __gs.pause(\"2:14\");await sleep(1)}")
+          != std::string::npos);
+    CHECK(result.javascript.find("while (n > 0) {if(__gs.probe(\"3:17\",{n}))await __gs.pause(\"3:17\");n--}")
+          != std::string::npos);
+    CHECK(result.javascript.find("__gs.enter(\"1:1\")") != std::string::npos);
+    CHECK(lineCount(result.javascript) == lineCount(source));
+}
+
+TEST_CASE("R10: statements at the top level of a module get probes")
+{
+    const std::string source = "import { log } from \"gamescrcpy\";\nlog.info(\"one\");\nconst answer = 42;\n";
+    const Instrumented result = instrument(source);
+    REQUIRE(result.problems.empty());
+    CHECK(result.javascript.find("__gs.probe(\"2:1\",{})") != std::string::npos);
+    CHECK(result.javascript.find("__gs.probe(\"3:1\",{})") != std::string::npos);
+    CHECK(result.javascript.find("__gs.probe(\"1:1\"") == std::string::npos);
+    CHECK(result.javascript.find("__gs.enter") == std::string::npos);
+    CHECK(lineCount(result.javascript) == lineCount(source));
+}
+
+TEST_CASE("R10: a vision.find and the check right after it are one stop")
+{
+    const std::string source =
+        "const found = await vision.find(\"res/x.png\");\nif (found) {\n  await touch.tap(found.x, found.y);\n}\n";
+    const Instrumented result = instrument(source);
+    REQUIRE(result.problems.empty());
+    CHECK(probeAt(result, "1:1") != nullptr);
+    CHECK(probeAt(result, "2:1") == nullptr);
+    const Probe* body = probeAt(result, "3:3");
+    REQUIRE(body != nullptr);
+    CHECK(body->kind == "statement");
+    CHECK(lineCount(result.javascript) == lineCount(source));
+}
+
+TEST_CASE("R10: a file that does not parse returns problems and the stripped JavaScript")
+{
+    const std::string source = "function broken( {\n  return 1\n}\n";
+    const Instrumented result = instrument(source);
+    REQUIRE_FALSE(result.problems.empty());
+    CHECK(result.problems.front().starts_with("line "));
+    CHECK(result.javascript == gs::tsstrip::strip(source, gs::tsstrip::Offsets::Bytes).javascript);
+    CHECK(result.javascript.find("__gs.probe") == std::string::npos);
+    CHECK(result.probes.empty());
+}
