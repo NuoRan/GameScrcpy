@@ -74,6 +74,28 @@ struct Tray {
     friend bool operator==(const Tray&, const Tray&) = default;
 };
 
+struct Connections {
+    bool autoMirrorOnUsb = false;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.boolean("autoMirrorOnUsb", m.autoMirrorOnUsb,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Open the mirror window when a phone is plugged in"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "A phone connected by USB with USB debugging "
+                                                                "allowed opens its mirror window by itself. Once you "
+                                                                "close that window it stays closed until the phone is "
+                                                                "unplugged and plugged in again, or GameScrcpy "
+                                                                "restarts. A phone that is already mirrored over "
+                                                                "Wi-Fi is not opened a second time."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic mirror usb cable plug unplug connect "
+                                                             "open window launch start"),
+                   .live = true});
+    }
+
+    friend bool operator==(const Connections&, const Connections&) = default;
+};
+
 struct Updates {
     bool extensions = false;
 
@@ -966,6 +988,7 @@ struct Settings {
 
     General general;
     Tray tray;
+    Connections connections;
     Updates updates;
     Appearance appearance;
     Video video;
@@ -995,6 +1018,7 @@ struct Settings {
         v.constantInteger("version", kVersion);
         v.object("general", m.general, Page::Appearance);
         v.object("tray", m.tray, Page::General);
+        v.object("connections", m.connections, Page::General);
         v.object("updates", m.updates, Page::General);
         v.object("appearance", m.appearance, Page::Appearance);
         v.object("video", m.video, Page::Video);

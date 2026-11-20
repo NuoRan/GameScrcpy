@@ -186,6 +186,8 @@ qt_add_qml_module(GameScrcpy
         AppInfo.h
         AppSettings.cpp
         AppSettings.h
+        AutoMirror.cpp
+        AutoMirror.h
         CaptureCards.cpp
         CaptureCards.h
         CaptureDemo.cpp

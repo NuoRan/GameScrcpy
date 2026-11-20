@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AutoMirror.h"
 #include "CompanionInput.h"
 #include "CompanionLan.h"
 #include "CompanionLink.h"
@@ -621,6 +622,7 @@ private:
     void setAdbFailure(std::optional<session::SessionFailure> failure);
     void describeRendering();
     void devicesChanged(const adb::TrackerUpdate& update);
+    void autoMirrorArrivals();
     void sessionChanged(const QString& serial, const session::SessionState& state);
     void identify(Row& row);
     void identified(const QString& serial, const std::optional<adb::DeviceInfo>& info);
@@ -849,6 +851,7 @@ private:
     QTimer m_statsTimer;
     QTimer m_offlineGrace;
     adb::TrackerUpdate m_lastDevices;
+    AutoMirror m_autoMirror;
     std::map<QString, std::array<QString, 3>> m_knownNames;
     QSortFilterProxyModel m_sorted;
     std::map<QString, QString> m_chosenLink;

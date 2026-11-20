@@ -461,6 +461,11 @@ bool AppSettings::setDevice(const std::string& id, const settings::DeviceSetting
     return true;
 }
 
+bool AppSettings::autoMirrorOnUsb() const
+{
+    return m_file.document().connections.autoMirrorOnUsb;
+}
+
 bool AppSettings::wirelessCollapsed() const
 {
     return m_file.document().wireless.collapsed;

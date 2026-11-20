@@ -405,6 +405,7 @@ if(GS_BUILD_APP)
             unit/app/AppEventsTests.cpp
             unit/app/AppSettingsPaletteTests.cpp
             unit/app/AppSettingsTests.cpp
+            unit/app/AutoMirrorTests.cpp
             unit/app/BlueprintModelTests.cpp
             unit/app/CaptureCardsTests.cpp
             unit/app/CaptureFeedTests.cpp
@@ -540,6 +541,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AppEvents.h"
             "${PROJECT_SOURCE_DIR}/src/app/AppSettings.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/AppSettings.h"
+            "${PROJECT_SOURCE_DIR}/src/app/AutoMirror.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/AutoMirror.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.cpp"

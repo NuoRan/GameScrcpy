@@ -2723,10 +2723,49 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     }
     nameConnections();
     usbChanged();
+    autoMirrorArrivals();
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
     emit countsChanged();
+}
+
+void DeviceManager::autoMirrorArrivals()
+{
+    if (!m_lastDevices.serverAvailable) {
+        return;
+    }
+    std::vector<AutoMirrorDevice> devices;
+    devices.reserve(m_lastDevices.devices.size());
+    for (const adb::DeviceEntry& entry : m_lastDevices.devices) {
+        AutoMirrorDevice device;
+        device.serial = QString::fromStdString(entry.serial);
+        device.usb = !isWireless(device.serial) && !device.serial.startsWith(u"emulator-");
+        device.ready = entry.state == adb::DeviceState::Device;
+        const int index = indexOf(device.serial);
+        if (index >= 0) {
+            device.deviceId = m_rows[static_cast<std::size_t>(index)].deviceId;
+        }
+        devices.push_back(std::move(device));
+    }
+    std::set<QString> busy;
+    for (const Row& row : m_rows) {
+        if (row.mirror == nullptr && !active(row.session.phase)) {
+            continue;
+        }
+        busy.insert(row.serial);
+        if (!row.deviceId.isEmpty()) {
+            busy.insert(row.deviceId);
+        }
+    }
+    for (const QString& serial : m_autoMirror.arrivals(m_settings.autoMirrorOnUsb(), devices, busy)) {
+        const int index = indexOf(serial);
+        if (index < 0 || !canConnect(m_rows[static_cast<std::size_t>(index)])) {
+            continue;
+        }
+        qInfo("auto mirror: %s is on USB, opening its mirror window", qUtf8Printable(serial));
+        connectDevice(serial);
+    }
 }
 
 void DeviceManager::nameConnections()
@@ -2793,6 +2832,7 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
         emit mirrorsChanged();
     }
     usbChanged();
+    autoMirrorArrivals();
 }
 
 void DeviceManager::identify(Row& row)
@@ -7449,6 +7489,7 @@ void DeviceManager::mirrorClosed(const QString& serial)
     if (index < 0) {
         return;
     }
+    m_autoMirror.noteClosed(serial);
     if (m_grid != nullptr && m_grid->separate(serial)) {
         if (const MirrorWindow* mirror = m_rows[static_cast<std::size_t>(index)].mirror;
             mirror != nullptr && mirror->editing()) {

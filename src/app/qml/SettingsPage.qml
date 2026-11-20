@@ -838,6 +838,18 @@ Item {
                 shown: page.shows(name, true)
 
                 SettingCard {
+                    objectName: "connectionsCard"
+                    title: qsTr("Connection")
+                    iconName: "usb"
+                    tone: "lime"
+
+                    SwitchSetting {
+                        objectName: "autoMirrorOnUsbSwitch"
+                        path: "connections.autoMirrorOnUsb"
+                    }
+                }
+
+                SettingCard {
                     objectName: "trayCard"
                     title: qsTr("Scheduled tasks")
                     iconName: "timer"
