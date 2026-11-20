@@ -310,8 +310,7 @@ bool parallelArrow(const Node* node)
 
 bool eventMemberName(std::string_view name) noexcept
 {
-    if (name == "whileHeld" || name == "watch" || name == "on" || name == "tool" || name == "frames"
-        || name == "provide") {
+    if (name == "whileHeld" || name == "watch" || name == "on") {
         return true;
     }
     return name.size() > 2 && name[0] == 'o' && name[1] == 'n' && name[2] >= 'A' && name[2] <= 'Z';
@@ -319,7 +318,7 @@ bool eventMemberName(std::string_view name) noexcept
 
 bool globalEventName(std::string_view name) noexcept
 {
-    constexpr std::array<std::string_view, 6> kNames = {"every", "after", "watch", "frames", "tool", "provide"};
+    constexpr std::array<std::string_view, 2> kNames = {"every", "after"};
     return std::ranges::find(kNames, name) != kNames.end();
 }
 
@@ -987,8 +986,11 @@ void Instrumenter::generate()
 
 void Instrumenter::generateChain(const Chain& chain)
 {
+    if (chain.statements.empty()) {
+        return;
+    }
     if (chain.form == Form::Expression) {
-        if (!chain.bodyChain || chain.function == nullptr || chain.statements.empty()) {
+        if (!chain.bodyChain || chain.function == nullptr) {
             return;
         }
         const Node* expression = chain.statements.front();
@@ -1004,16 +1006,10 @@ void Instrumenter::generateChain(const Chain& chain)
         const Node* body = chain.function->body;
         const std::string where = m_lines.position(chain.function->start);
         m_result.probes.push_back({where, "entry", chain.async});
-        const std::string enter = "const __gsf=__gs.enter(\"" + where + "\");try{";
-        const std::string exit = "}finally{__gs.exit(__gsf)}";
-        if (body->end == body->start + 2) {
-            add(body->start + 1, 1, chain.depth * 2, enter + exit);
-        } else {
-            add(body->start + 1, 1, chain.depth * 2, enter);
-            add(body->end - 1, 0, -chain.depth, exit);
-        }
+        add(body->start + 1, 1, chain.depth * 2, "const __gsf=__gs.enter(\"" + where + "\");try{");
+        add(body->end - 1, 0, -chain.depth, "}finally{__gs.exit(__gsf)}");
     }
-    if (chain.form == Form::Single && !chain.statements.empty()) {
+    if (chain.form == Form::Single) {
         const Node* statement = chain.statements.front();
         add(statement->start, 1, chain.depth * 2, "{");
         add(statement->end, 0, -chain.depth, "}");

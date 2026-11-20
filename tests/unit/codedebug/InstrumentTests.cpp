@@ -314,6 +314,41 @@ TEST_CASE("R10: a vision.find and the check right after it are one stop")
     CHECK(lineCount(result.javascript) == lineCount(source));
 }
 
+TEST_CASE("R10: a setup that only registers handlers gets no frame of its own")
+{
+    const std::string source = "export default class Burst extends Component {\n"
+                               "    setup() {\n"
+                               "        this.props.key.onPress(async () => {\n"
+                               "            await tap();\n"
+                               "        });\n"
+                               "    }\n"
+                               "}\n";
+    const Instrumented result = instrument(source);
+    REQUIRE(result.problems.empty());
+    CHECK(probeAt(result, "2:10") == nullptr);
+    CHECK(result.javascript.find("__gs.enter(\"2:10\")") == std::string::npos);
+    CHECK(result.javascript.find("setup() {const __gsf") == std::string::npos);
+    const Probe* entry = probeAt(result, "3:32");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->kind == "entry");
+    CHECK(entry->async);
+    CHECK(probeAt(result, "4:13") != nullptr);
+    CHECK(result.javascript.find("__gs.exit(__gsf)") != std::string::npos);
+}
+
+TEST_CASE("R10: a handler passed to an extension-only registrar is left alone")
+{
+    const std::string source = "ext.provide(\"x\", async () => {\n    run();\n});\n";
+    const Instrumented result = instrument(source);
+    REQUIRE(result.problems.empty());
+    CHECK(result.javascript.find("__gs.probe(\"1:1\",{})") != std::string::npos);
+    CHECK(result.javascript.find("__gs.enter") == std::string::npos);
+    CHECK(result.javascript.find("__gs.exit") == std::string::npos);
+    CHECK(result.javascript.find("__gs.probe(\"2:5\"") == std::string::npos);
+    CHECK(probeAt(result, "2:5") == nullptr);
+    CHECK(lineCount(result.javascript) == lineCount(source));
+}
+
 TEST_CASE("R10: a file that does not parse returns problems and the stripped JavaScript")
 {
     const std::string source = "function broken( {\n  return 1\n}\n";
