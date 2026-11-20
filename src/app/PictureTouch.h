@@ -47,6 +47,8 @@ struct LinkChoices {
 [[nodiscard]] LinkChoices linkChoices(const PhoneLinks& phone);
 [[nodiscard]] QVariantList pictureChoiceList(const std::vector<LinkChoice>& choices);
 [[nodiscard]] QVariantList touchChoiceList(const std::vector<LinkChoice>& choices);
+[[nodiscard]] bool touchBackWanted(std::string_view inUse, std::string_view wanted,
+                                   const std::vector<QString>& returned);
 
 enum class CaptureAssignment : std::uint8_t { Ask, Standalone, Assigned };
 

@@ -150,13 +150,7 @@ void TouchBoxSession::setOrientation(int rotation, QSize canvas)
 
 void TouchBoxSession::pressKey(std::uint32_t keycode)
 {
-    protocol::Key key;
-    key.keycode = keycode;
-    key.action = protocol::KeyAction::Down;
-    const bool down = m_channel->send(key);
-    key.action = protocol::KeyAction::Up;
-    const bool up = m_channel->send(key);
-    if (!down || !up) {
+    if (!m_channel->pressKey(keycode)) {
         qInfo("touch box for %s: key %u did not reach it", qUtf8Printable(m_name), keycode);
     }
 }

@@ -2476,7 +2476,17 @@ void DeviceManager::pressKey(const QString& serial, int keycode)
     const Row* lent = row.aoaOnly ? lentCardOf(row) : nullptr;
     CaptureRow* card = row.capture != nullptr ? row.capture.get() : lent != nullptr ? lent->capture.get() : nullptr;
     if (card != nullptr) {
-        if (card->aoa == nullptr || !card->aoa->pressKey(static_cast<std::uint32_t>(keycode))) {
+        if (card->aoa != nullptr) {
+            if (!card->aoa->pressKey(static_cast<std::uint32_t>(keycode))) {
+                qInfo("capture card: key %d has no way to the phone", keycode);
+                return;
+            }
+        } else if (card->extension != nullptr) {
+            if (!card->channel->pressKey(static_cast<std::uint32_t>(keycode))) {
+                qInfo("capture card: key %d has no way to the phone", keycode);
+                return;
+            }
+        } else {
             qInfo("capture card: key %d has no way to the phone", keycode);
             return;
         }
@@ -2946,6 +2956,7 @@ void DeviceManager::openMirror(Row& row)
     if (row.mirror != nullptr || m_graphics == nullptr || frames == nullptr) {
         return;
     }
+    syncTouchRate(row);
     const settings::Display display = m_settings.effective(row.deviceId.toStdString()).display;
     qInfo("mirror window for %s: low-latency mode %s, sharpening %d%%", qUtf8Printable(row.name()),
           display.lowLatency ? "on, presenting without vertical sync" : "off", static_cast<int>(display.sharpness));
@@ -10296,13 +10307,20 @@ void DeviceManager::syncProvided()
     const std::vector<ProvidedDevice> devices =
         native != nullptr ? native->providedDevices() : std::vector<ProvidedDevice>{};
     std::set<QString> present;
+    std::vector<QString> returned;
     for (const ProvidedDevice& device : devices) {
         const QString serial = touchBoxSerial(device);
         present.insert(serial);
+        const bool listed = device.state != u"offline";
+        const bool ready = listed && device.state != u"busy";
         if (const int found = indexOf(serial); found >= 0) {
             Row& row = m_rows[static_cast<std::size_t>(found)];
+            const bool was = row.listed;
             row.provided = device;
-            row.listed = device.state != u"offline";
+            row.listed = listed;
+            if (ready && !was) {
+                returned.push_back(serial);
+            }
             rowChanged(found);
             continue;
         }
@@ -10312,11 +10330,14 @@ void DeviceManager::syncProvided()
         row.serial = serial;
         row.deviceId = serial;
         row.provided = device;
-        row.listed = device.state != u"offline";
+        row.listed = listed;
         row.state = adb::DeviceState::Unknown;
         qInfo("%s adds %s to the devices page", qUtf8Printable(device.extensionName), qUtf8Printable(device.name));
         m_rows.push_back(std::move(row));
         endInsertRows();
+        if (ready) {
+            returned.push_back(serial);
+        }
     }
     for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
         Row& row = m_rows[static_cast<std::size_t>(i)];
@@ -10328,6 +10349,21 @@ void DeviceManager::syncProvided()
             removeRow(i);
         } else {
             rowChanged(i);
+        }
+    }
+    if (!returned.empty()) {
+        for (std::size_t index = 0; index < m_rows.size(); ++index) {
+            Row& row = m_rows[index];
+            if (row.capture == nullptr || row.capture->feed == nullptr || !row.capture->feed->running()) {
+                continue;
+            }
+            const std::pair<QString, std::string> wanted = captureTouchWanted(row);
+            if (!touchBackWanted(row.capture->touch.toStdString(), wanted.first.toStdString(), returned)) {
+                continue;
+            }
+            qInfo("capture card %s: %s is back, touch goes through it again", qUtf8Printable(row.name()),
+                  qUtf8Printable(captureTouchName(wanted.first)));
+            attachCaptureTouch(row);
         }
     }
     for (std::size_t index = 0; index < m_rows.size(); ++index) {

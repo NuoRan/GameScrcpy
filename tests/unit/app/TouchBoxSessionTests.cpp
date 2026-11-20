@@ -2,6 +2,7 @@
 
 #include "ExtensionTouchSink.h"
 #include "PointerMerge.h"
+#include "TouchSinkFakes.h"
 
 #include <doctest/doctest.h>
 
@@ -67,7 +68,7 @@ public:
     [[nodiscard]] bool frame(const exthost::TouchFrame& frame) override
     {
         frames.push_back(frame);
-        return !broken;
+        return !broken && !refuse;
     }
 
     [[nodiscard]] bool key(const protocol::Key& key) override
@@ -97,6 +98,7 @@ public:
     std::vector<std::string> texts;
     std::vector<exthost::MouseEvent> mice;
     bool broken = false;
+    bool refuse = false;
     bool closed = false;
 };
 
@@ -218,6 +220,54 @@ TEST_CASE("without a picture the mouse, its buttons and the wheel go to the box'
 
     CHECK(control.channel()->type("ok"));
     CHECK(source.port->texts == std::vector<std::string>{"ok"});
+}
+
+TEST_CASE("R10: a channel press sends a key down and up, the way a capture card's touch box hears the toolbar's Back")
+{
+    const auto app = ensureApp();
+    auto port = std::make_shared<BoxPort>();
+    gs::test::SinkLog injection;
+    ExtensionTouchSink box(injection, port, {});
+    gs::app::ControlChannel channel;
+    channel.attach(box);
+
+    CHECK(channel.pressKey(4));
+    REQUIRE(port->keys.size() == 2);
+    CHECK(port->keys[0].keycode == 4U);
+    CHECK(port->keys[0].action == protocol::KeyAction::Down);
+    CHECK(port->keys[1].keycode == 4U);
+    CHECK(port->keys[1].action == protocol::KeyAction::Up);
+    CHECK(injection.keys.empty());
+}
+
+TEST_CASE("R10: a frame a live touch box could not take is kept for a retry, and only a dead box lets the touch go "
+          "the normal way")
+{
+    const auto app = ensureApp();
+    auto port = std::make_shared<BoxPort>();
+    gs::test::SinkLog injection;
+    int fell = 0;
+    ExtensionTouchSink box(injection, port, [&fell] { ++fell; });
+    box.setVideo(1, 0);
+    const protocol::TouchFrame down = touchAt(1, protocol::TouchAction::Down, 0.25, 0.5);
+
+    port->refuse = true;
+    CHECK_FALSE(box.send(down));
+    CHECK_FALSE(box.fellBack());
+    CHECK(fell == 0);
+    CHECK(injection.frames.empty());
+
+    port->refuse = false;
+    CHECK(box.send(down));
+    REQUIRE(port->frames.size() == 2);
+    CHECK(port->frames.back().contacts[0].action == exthost::TouchAction::Down);
+    CHECK(injection.frames.empty());
+
+    port->broken = true;
+    CHECK(box.send(touchAt(1, protocol::TouchAction::Down, 0.6, 0.6)));
+    CHECK(box.fellBack());
+    CHECK(fell == 1);
+    CHECK(injection.frames.size() == 1);
 }
 
 TEST_CASE("R9: mouse moves reach the box once per pacing tick and summed, and the wheel keeps its own way")

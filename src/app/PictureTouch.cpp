@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 
@@ -76,6 +77,16 @@ QVariantList touchChoiceList(const std::vector<LinkChoice>& choices)
                                 {QStringLiteral("reason"), each.reason}});
     }
     return list;
+}
+
+bool touchBackWanted(std::string_view inUse, std::string_view wanted, const std::vector<QString>& returned)
+{
+    if (inUse != "none" || wanted.empty() || wanted == "none") {
+        return false;
+    }
+    return std::ranges::any_of(returned, [wanted](const QString& serial) {
+        return serial.toStdString() == wanted;
+    });
 }
 
 bool assignedToPhone(std::string_view phone) noexcept

@@ -148,6 +148,7 @@ public:
 
     [[nodiscard]] bool send(const protocol::TouchFrame& frame);
     [[nodiscard]] bool send(const protocol::Key& key);
+    [[nodiscard]] bool pressKey(std::uint32_t keycode);
     [[nodiscard]] bool scroll(input::Vec2 position, std::int16_t horizontal, std::int16_t vertical);
     [[nodiscard]] bool type(std::string_view utf8);
 

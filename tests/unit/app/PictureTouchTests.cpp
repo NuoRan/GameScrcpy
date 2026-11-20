@@ -26,6 +26,7 @@ using gs::app::PictureInUse;
 using gs::app::pictureChoiceList;
 using gs::app::pictureSourceName;
 using gs::app::touchChoiceList;
+using gs::app::touchBackWanted;
 using gs::app::settings::PictureSource;
 
 namespace {
@@ -235,4 +236,18 @@ TEST_CASE("ADR-0108: phone mirroring needs adb, and no picture stays no picture"
     CHECK(pictureSourceName(PictureSource::Phone) == QStringLiteral("phone"));
     CHECK(pictureSourceName(PictureSource::Capture) == QStringLiteral("capture"));
     CHECK(pictureSourceName(PictureSource::None) == QStringLiteral("none"));
+}
+
+TEST_CASE("R10: a capture card takes its touch box again once the box is back, and only for the box it wants")
+{
+    const QString box = QStringLiteral("box:community.esp32/esp32/AA");
+    const QString other = QStringLiteral("box:community.esp32/esp32/BB");
+    CHECK(touchBackWanted("none", box.toStdString(), {box}));
+    CHECK_FALSE(touchBackWanted(box.toStdString(), box.toStdString(), {box}));
+    CHECK_FALSE(touchBackWanted("aoa", box.toStdString(), {box}));
+    CHECK_FALSE(touchBackWanted("none", "none", {box}));
+    CHECK_FALSE(touchBackWanted("none", "", {box}));
+    CHECK_FALSE(touchBackWanted("none", other.toStdString(), {box}));
+    CHECK_FALSE(touchBackWanted("none", box.toStdString(), {}));
+    CHECK_FALSE(touchBackWanted("none", box.toStdString(), {other}));
 }

@@ -272,6 +272,17 @@ bool ControlChannel::send(const protocol::Key& key)
     return sent;
 }
 
+bool ControlChannel::pressKey(std::uint32_t keycode)
+{
+    protocol::Key key;
+    key.keycode = keycode;
+    key.action = protocol::KeyAction::Down;
+    const bool down = send(key);
+    key.action = protocol::KeyAction::Up;
+    const bool up = send(key);
+    return down && up;
+}
+
 bool ControlChannel::scroll(input::Vec2 position, std::int16_t horizontal, std::int16_t vertical)
 {
     const std::scoped_lock lock(m_mutex);
