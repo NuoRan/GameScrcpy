@@ -1,0 +1,1042 @@
+#include "Fixture.h"
+
+#include <gs/bp/Blueprint.h>
+#include <gs/bp/Nodes.h>
+
+#include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+using namespace gs::bp;
+using namespace bp_test;
+
+namespace {
+
+std::shared_ptr<const Asset> shared(Asset asset)
+{
+    return std::make_shared<const Asset>(std::move(asset));
+}
+
+struct Session
+{
+    std::shared_ptr<const Context> context;
+    Blueprint blueprint;
+};
+
+Session session(Asset asset, std::string fileName = "logic.gsbp")
+{
+    std::shared_ptr<const Context> ctx = context(std::move(fileName));
+    Blueprint made(shared(std::move(asset)), ctx);
+    return Session{.context = std::move(ctx), .blueprint = std::move(made)};
+}
+
+Blueprint applied(const Session& current, const Outcome& outcome)
+{
+    REQUIRE_MESSAGE(outcome.ok(), outcome.reason);
+    REQUIRE_MESSAGE(outcome.asset != nullptr, "the edit should change the file");
+    return Blueprint(outcome.asset, current.context);
+}
+
+std::string nodeOfType(const Asset& asset, std::string_view graph, std::string_view type, int index = 0)
+{
+    const Graph* found = findGraph(asset, graph);
+    REQUIRE(found != nullptr);
+    int seen = 0;
+    for (const Node& node : found->nodes) {
+        if (node.type == type) {
+            if (seen == index) {
+                return node.id;
+            }
+            ++seen;
+        }
+    }
+    return {};
+}
+
+bool hasWire(const Asset& asset, std::string_view graph, std::string_view from, std::string_view fromPin,
+             std::string_view to, std::string_view toPin)
+{
+    const Graph* found = findGraph(asset, graph);
+    if (found == nullptr) {
+        return false;
+    }
+    return std::ranges::any_of(found->wires, [&](const Wire& wire) {
+        return wire.from.node == from && wire.from.pin == fromPin && wire.to.node == to && wire.to.pin == toPin;
+    });
+}
+
+bool hasNode(const Asset& asset, std::string_view graph, std::string_view type)
+{
+    const Graph* found = findGraph(asset, graph);
+    if (found == nullptr) {
+        return false;
+    }
+    return std::ranges::any_of(found->nodes, [type](const Node& node) { return node.type == type; });
+}
+
+std::string profileJson()
+{
+    return R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "variables": [
+    { "id": "v1", "name": "count", "type": "int", "default": 0 },
+    { "id": "v2", "name": "spot", "type": "point", "default": { "x": 0.5, "y": 0.5 } }
+  ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] },
+    { "id": "f1", "kind": "function", "name": "Twice", "public": true, "pure": false, "category": "", "description": "",
+      "inputs": [ { "id": "p1", "name": "times", "type": "int", "default": 2 } ],
+      "outputs": [ { "id": "p2", "name": "done", "type": "bool" } ],
+      "locals": [],
+      "nodes": [ { "id": "n20", "type": "function.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" } ],
+      "wires": [], "comments": [] },
+    { "id": "m1", "kind": "machine", "name": "M", "nodes": [], "wires": [], "comments": [] },
+    { "id": "s1", "kind": "state", "name": "Idle", "machine": "m1", "nodes": [
+        { "id": "n30", "type": "state.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})";
+}
+
+std::string chainJson()
+{
+    return R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "variables": [ { "id": "v1", "name": "count", "type": "int", "default": 0 } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doOnce", "x": 300, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.delay", "x": 560, "y": 60, "data": {}, "values": { "duration": 500 }, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 820, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n3", "then" ], "to": [ "n4", "exec" ] }
+      ], "comments": [] }
+  ]
+})";
+}
+
+std::string convertJson()
+{
+    return R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.switch", "x": 400, "y": 60, "data": { "on": "text", "cases": [ "a", "b" ] }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "math.expression", "x": 160, "y": 200, "data": { "expression": "1+1" }, "values": {}, "comment": "" }
+      ], "wires": [ { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] } ], "comments": [] }
+  ]
+})";
+}
+
+std::string branchJson()
+{
+    return R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "variables": [ { "id": "v2", "name": "spot", "type": "point", "default": { "x": 0.5, "y": 0.5 } } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.branch", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "var.get", "x": 40, "y": 220, "data": { "variable": "v2" }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 560, "y": 20, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n5", "type": "flow.doOnce", "x": 560, "y": 160, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "true" ], "to": [ "n4", "exec" ] },
+        { "from": [ "n2", "false" ], "to": [ "n5", "exec" ] }
+      ], "comments": [] }
+  ]
+})";
+}
+
+std::string machineJson()
+{
+    return R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.machine", "x": 300, "y": 60, "data": { "machine": "m1" }, "values": {}, "comment": "" }
+      ], "wires": [ { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] } ], "comments": [] },
+    { "id": "m1", "kind": "machine", "name": "M", "nodes": [], "wires": [], "comments": [] },
+    { "id": "s1", "kind": "state", "name": "Idle", "machine": "m1", "nodes": [
+        { "id": "n10", "type": "state.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})";
+}
+
+}
+
+TEST_CASE("R10: the starter writes the default graph of each kind")
+{
+    const Asset profile = Blueprint::starter(AssetKind::Profile, *context());
+    CHECK(profile.kind == AssetKind::Profile);
+    REQUIRE(profile.graphs.size() == 1);
+    CHECK(profile.graphs.front().id == "g1");
+    CHECK(profile.graphs.front().kind == GraphKind::Event);
+    REQUIRE(profile.graphs.front().nodes.size() == 1);
+    CHECK(profile.graphs.front().nodes.front().type == "event.load");
+    CHECK(profile.graphs.front().nodes.front().x == 40);
+
+    const Asset task = Blueprint::starter(AssetKind::Task, *context());
+    REQUIRE(task.graphs.size() == 1);
+    REQUIRE(task.graphs.front().nodes.size() == 1);
+    CHECK(task.graphs.front().nodes.front().type == "event.task");
+
+    const Asset component = Blueprint::starter(AssetKind::Component, *context());
+    REQUIRE(component.graphs.size() == 1);
+    REQUIRE(component.graphs.front().nodes.size() == 1);
+    CHECK(component.graphs.front().nodes.front().type == "event.ready");
+
+    CHECK(Blueprint::starter(AssetKind::Library, *context()).graphs.empty());
+
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Asset control = Blueprint::starter(AssetKind::Control, *hold);
+    CHECK(control.kind == AssetKind::Control);
+    CHECK(control.control == "holdF");
+    REQUIRE(control.graphs.size() == 1);
+    REQUIRE(control.graphs.front().nodes.size() == 4);
+    CHECK(control.graphs.front().nodes[0].type == "event.control");
+    CHECK(control.graphs.front().nodes[0].data["event"] == "onPress");
+    CHECK(control.graphs.front().nodes[1].type == "default.action");
+    CHECK(control.graphs.front().nodes[2].data["event"] == "onRelease");
+    CHECK(control.graphs.front().nodes[3].type == "default.action");
+    REQUIRE(control.graphs.front().wires.size() == 2);
+    CHECK(control.graphs.front().wires[0].from.node == control.graphs.front().nodes[0].id);
+
+    std::shared_ptr<Context> tap = context("controls/tapG.gsbp");
+    const Asset pressed = Blueprint::starter(AssetKind::Control, *tap);
+    REQUIRE(pressed.graphs.size() == 1);
+    CHECK(pressed.graphs.front().nodes.size() == 2);
+    CHECK(pressed.graphs.front().nodes[0].data["event"] == "onPress");
+}
+
+TEST_CASE("R10: pages are graph ids and the copy text holds the selected nodes and their wires")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Blueprint& blueprint = current.blueprint;
+    CHECK(blueprint.hasPage("g1"));
+    CHECK_FALSE(blueprint.hasPage("n1"));
+    CHECK(blueprint.mainPage() == "g1");
+    CHECK(blueprint.pageOf("n2") == "g1");
+    CHECK(blueprint.pageOf("g1") == "g1");
+    CHECK(blueprint.pageOf("nope").empty());
+    const std::vector<std::string> keys = blueprint.keys("g1");
+    REQUIRE(keys.size() == 4);
+    CHECK(keys[0] == "n1");
+    CHECK(keys[3] == "n4");
+    CHECK(blueprint.open("n1").empty());
+
+    const std::string text = blueprint.copy({"n1", "n2"});
+    const nlohmann::json root = nlohmann::json::parse(text);
+    CHECK(root["format"] == "gamescrcpy.blueprint.nodes");
+    CHECK(root["version"] == 1);
+    REQUIRE(root["nodes"].size() == 2);
+    REQUIRE(root["wires"].size() == 1);
+    CHECK(root["wires"][0]["from"][0] == "n1");
+    CHECK(root["wires"][0]["to"][0] == "n2");
+
+    const std::string single = blueprint.copy({"n3"});
+    CHECK(nlohmann::json::parse(single)["wires"].empty());
+}
+
+TEST_CASE("R10: open follows a function call, a machine and a state")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "call.function", "x": 300, "y": 60, "data": { "function": "f1" }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.machine", "x": 300, "y": 200, "data": { "machine": "m1" }, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] },
+    { "id": "f1", "kind": "function", "name": "F", "public": false, "pure": false, "category": "", "description": "",
+      "inputs": [], "outputs": [], "locals": [], "nodes": [
+        { "id": "n10", "type": "function.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" } ], "wires": [], "comments": [] },
+    { "id": "m1", "kind": "machine", "name": "M", "nodes": [
+        { "id": "n11", "type": "machine.state", "x": 40, "y": 60, "data": { "state": "s1", "start": true }, "values": {}, "comment": "" } ], "wires": [], "comments": [] },
+    { "id": "s1", "kind": "state", "name": "S", "machine": "m1", "nodes": [
+        { "id": "n12", "type": "state.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" } ], "wires": [], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    CHECK(current.blueprint.open("n2") == "f1");
+    CHECK(current.blueprint.open("n3") == "m1");
+    CHECK(current.blueprint.open("n11") == "s1");
+    CHECK(current.blueprint.open("n1").empty());
+    CHECK(current.blueprint.diagnostics().size() == current.blueprint.diagnostics().size());
+}
+
+TEST_CASE("R10: connect converts a float into a text pin")
+{
+    Session current = session(bp_test::parse(convertJson()));
+    const Outcome wire = current.blueprint.connect("n3", "result", "n2", "value");
+    REQUIRE_MESSAGE(wire.ok(), wire.reason);
+    Blueprint blueprint = applied(current, wire);
+    CHECK(hasNode(blueprint.asset(), "g1", "convert"));
+    const std::string convert = nodeOfType(blueprint.asset(), "g1", "convert");
+    REQUIRE(!convert.empty());
+    const Node* made = findNode(blueprint.asset(), convert);
+    REQUIRE(made != nullptr);
+    CHECK(made->data["from"] == "float");
+    CHECK(made->data["to"] == "text");
+    CHECK(hasWire(blueprint.asset(), "g1", "n3", "result", convert, "value"));
+    CHECK(hasWire(blueprint.asset(), "g1", convert, "result", "n2", "value"));
+
+    const Outcome replacement = blueprint.setValue("n2", "value", "x");
+    CHECK_FALSE(replacement.ok());
+
+    const Outcome bad = current.blueprint.connect("n1", "then", "n1", "exec");
+    CHECK_FALSE(bad.ok());
+    CHECK(bad.asset == nullptr);
+
+    Session plain = session(bp_test::parse(profileJson()));
+    const Outcome across = plain.blueprint.connect("n1", "then", "n20", "then");
+    CHECK_FALSE(across.ok());
+    CHECK(across.asset == nullptr);
+}
+
+TEST_CASE("R10: a second data wire replaces the first with a notice")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "count", "type": "int", "default": 0 } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doN", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "var.get", "x": 40, "y": 220, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "var.get", "x": 40, "y": 340, "data": { "variable": "v1" }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n3", "value" ], "to": [ "n2", "n" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome replaced = current.blueprint.connect("n4", "value", "n2", "n");
+    REQUIRE_MESSAGE(replaced.ok(), replaced.reason);
+    CHECK_FALSE(replaced.notice.empty());
+    CHECK(hasWire(*replaced.asset, "g1", "n4", "value", "n2", "n"));
+    CHECK_FALSE(hasWire(*replaced.asset, "g1", "n3", "value", "n2", "n"));
+}
+
+TEST_CASE("R10: a second wire from one execution output inserts a sequence")
+{
+    Session current = session(bp_test::parse(profileJson()));
+    Blueprint blueprint = current.blueprint;
+    Outcome branch = blueprint.add("g1", "flow.branch", 300, 60, {}, {});
+    REQUIRE_MESSAGE(branch.ok(), branch.reason);
+    blueprint = applied(current, branch);
+    const std::string branchId = branch.key;
+
+    Outcome first = blueprint.connect("n1", "then", branchId, "exec");
+    REQUIRE_MESSAGE(first.ok(), first.reason);
+    blueprint = applied(current, first);
+
+    Outcome doOnce = blueprint.add("g1", "flow.doOnce", 600, 60, {}, {});
+    REQUIRE_MESSAGE(doOnce.ok(), doOnce.reason);
+    blueprint = applied(current, doOnce);
+    Outcome second = blueprint.connect("n1", "then", doOnce.key, "exec");
+    REQUIRE_MESSAGE(second.ok(), second.reason);
+    CHECK_FALSE(second.notice.empty());
+    const Asset after = *second.asset;
+    const std::string sequence = nodeOfType(after, "g1", "flow.sequence");
+    REQUIRE(!sequence.empty());
+    CHECK(findNode(after, sequence)->data["count"] == 2);
+    CHECK(hasWire(after, "g1", "n1", "then", sequence, "exec"));
+    CHECK(hasWire(after, "g1", sequence, "o0", branchId, "exec"));
+    CHECK(hasWire(after, "g1", sequence, "o1", doOnce.key, "exec"));
+}
+
+TEST_CASE("R10: adding from a connected execution output puts the node in between")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome added = current.blueprint.add("g1", "flow.doN", 400, 300, "n1", "then");
+    REQUIRE_MESSAGE(added.ok(), added.reason);
+    const Asset after = *added.asset;
+    const std::string addedId = added.key;
+    CHECK(hasWire(after, "g1", "n1", "then", addedId, "exec"));
+    CHECK(hasWire(after, "g1", addedId, "then", "n2", "exec"));
+    CHECK_FALSE(hasWire(after, "g1", "n1", "then", "n2", "exec"));
+    CHECK_FALSE(hasNode(after, "g1", "flow.sequence"));
+}
+
+TEST_CASE("R10: adding a machine node makes the machine and its start state")
+{
+    Session current = session(bp_test::parse(profileJson()));
+    const Outcome added = current.blueprint.add("g1", "flow.machine", 300, 200, {}, {});
+    REQUIRE_MESSAGE(added.ok(), added.reason);
+    const Asset after = *added.asset;
+    const Node* node = findNode(after, added.key);
+    REQUIRE(node != nullptr);
+    const std::string machineId = node->data["machine"].get<std::string>();
+    CHECK(!machineId.empty());
+    const Graph* machine = findGraph(after, machineId);
+    REQUIRE(machine != nullptr);
+    CHECK(machine->kind == GraphKind::Machine);
+    REQUIRE(machine->nodes.size() == 1);
+    CHECK(machine->nodes.front().type == "machine.state");
+    CHECK(machine->nodes.front().data["start"] == true);
+    const std::string stateId = machine->nodes.front().data["state"].get<std::string>();
+    const Graph* state = findGraph(after, stateId);
+    REQUIRE(state != nullptr);
+    CHECK(state->kind == GraphKind::State);
+    CHECK(state->machine == machineId);
+    REQUIRE(state->nodes.size() == 1);
+    CHECK(state->nodes.front().type == "state.entry");
+}
+
+TEST_CASE("R10: events are refused outside event graphs and entries are never added")
+{
+    Session current = session(bp_test::parse(profileJson()));
+    const Outcome event = current.blueprint.add("f1", "event.key", 100, 100, {}, {});
+    CHECK_FALSE(event.ok());
+    CHECK(event.asset == nullptr);
+    const Outcome entry = current.blueprint.add("f1", "function.entry", 100, 100, {}, {});
+    CHECK_FALSE(entry.ok());
+}
+
+TEST_CASE("R10: drop uses placeSet for a variable in set mode")
+{
+    Session current = session(bp_test::parse(profileJson()));
+    const nlohmann::json item{{"mode", "set"}, {"place", "var.get:v1"}, {"placeSet", "var.set:v1"}};
+    const Outcome dropped = current.blueprint.drop("g1", item, 200, 200, {}, {});
+    REQUIRE_MESSAGE(dropped.ok(), dropped.reason);
+    const Node* node = findNode(*dropped.asset, dropped.key);
+    REQUIRE(node != nullptr);
+    CHECK(node->type == "var.set");
+    CHECK(node->data["variable"] == "v1");
+    const nlohmann::json get{{"mode", "get"}, {"place", "var.get:v1"}};
+    const Outcome fetched = current.blueprint.drop("g1", get, 200, 300, {}, {});
+    REQUIRE_MESSAGE(fetched.ok(), fetched.reason);
+    CHECK(findNode(*fetched.asset, fetched.key)->type == "var.get");
+}
+
+TEST_CASE("R10: setValue writes, clears and refuses")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome value = current.blueprint.setValue("n3", "duration", 800);
+    REQUIRE_MESSAGE(value.ok(), value.reason);
+    CHECK(findNode(*value.asset, "n3")->values["duration"] == 800);
+
+    const Outcome cleared = applied(current, value).setValue("n3", "duration", nullptr);
+    REQUIRE_MESSAGE(cleared.ok(), cleared.reason);
+    CHECK_FALSE(findNode(*cleared.asset, "n3")->values.contains("duration"));
+
+    const Outcome bad = current.blueprint.setValue("n3", "duration", "soon");
+    CHECK_FALSE(bad.ok());
+    CHECK(bad.asset == nullptr);
+
+    const Outcome missing = current.blueprint.setValue("n3", "exec", 1);
+    CHECK_FALSE(missing.ok());
+}
+
+TEST_CASE("R10: setValue refuses a connected pin and checks points and enums")
+{
+    const Asset connected = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v2", "name": "spot", "type": "point", "default": { "x": 0.5, "y": 0.5 } } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "var.set", "x": 300, "y": 60, "data": { "variable": "v2" }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "math.expression", "x": 300, "y": 200, "data": { "expression": "1" }, "values": {}, "comment": "" }
+      ], "wires": [ { "from": [ "n4", "result" ], "to": [ "n2", "value" ] } ], "comments": [] }
+  ]
+})");
+    Session current = session(connected);
+    const Outcome refused = current.blueprint.setValue("n2", "value", 3);
+    CHECK_FALSE(refused.ok());
+    CHECK(refused.asset == nullptr);
+
+    const Asset literals = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [
+    { "id": "v2", "name": "spot", "type": "point", "default": { "x": 0.5, "y": 0.5 } },
+    { "id": "v3", "name": "mode", "type": "enum:t2", "default": "idle" }
+  ],
+  "enums": [ { "id": "t2", "name": "Mode", "options": [ "idle", "fight" ] } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "var.set", "x": 300, "y": 60, "data": { "variable": "v2" }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "var.set", "x": 300, "y": 160, "data": { "variable": "v3" }, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})");
+    Session clean = session(literals);
+    const Outcome picked = clean.blueprint.setValue("n2", "value", nlohmann::json{{"x", 0.2}, {"y", 0.3}});
+    REQUIRE_MESSAGE(picked.ok(), picked.reason);
+    CHECK(findNode(*picked.asset, "n2")->values["value"]["x"] == 0.2);
+    const Outcome named = clean.blueprint.setValue("n2", "value", nlohmann::json{{"point", "door"}});
+    REQUIRE_MESSAGE(named.ok(), named.reason);
+    CHECK_FALSE(clean.blueprint.setValue("n2", "value", 3).ok());
+    const Outcome option = clean.blueprint.setValue("n3", "value", "fight");
+    REQUIRE_MESSAGE(option.ok(), option.reason);
+    CHECK_FALSE(clean.blueprint.setValue("n3", "value", "run").ok());
+}
+
+TEST_CASE("R10: promoting an input and an output pin")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome promoted = current.blueprint.promoteToVariable("g1", "n3", "duration");
+    REQUIRE_MESSAGE(promoted.ok(), promoted.reason);
+    const Asset after = *promoted.asset;
+    REQUIRE(after.variables.size() == 2);
+    const Variable& variable = after.variables.back();
+    CHECK(variable.type == "duration");
+    CHECK(variable.defaultValue == 500);
+    CHECK_FALSE(variable.name.empty());
+    CHECK(validName(variable.name));
+    const std::string get = nodeOfType(after, "g1", "var.get");
+    REQUIRE(!get.empty());
+    CHECK(findNode(after, get)->data["variable"] == variable.id);
+    CHECK(hasWire(after, "g1", get, "value", "n3", "duration"));
+    CHECK_FALSE(findNode(after, "n3")->values.contains("duration"));
+
+    const Outcome output = current.blueprint.promoteToVariable("g1", "n3", "then");
+    CHECK_FALSE(output.ok());
+    const Outcome unknown = current.blueprint.promoteToVariable("g1", "n3", "missing");
+    CHECK_FALSE(unknown.ok());
+    const Outcome exec = current.blueprint.promoteToVariable("g1", "n3", "exec");
+    CHECK_FALSE(exec.ok());
+}
+
+TEST_CASE("R10: promoting an output pin puts a set after its node")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doN", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.doOnce", "x": 560, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome promoted = current.blueprint.promoteToVariable("g1", "n2", "counter");
+    REQUIRE_MESSAGE(promoted.ok(), promoted.reason);
+    const Asset& after = *promoted.asset;
+    REQUIRE(after.variables.size() == 1);
+    CHECK(after.variables.front().type == "int");
+    const std::string set = nodeOfType(after, "g1", "var.set");
+    REQUIRE(!set.empty());
+    CHECK(findNode(after, set)->data["variable"] == after.variables.front().id);
+    CHECK(hasWire(after, "g1", "n2", "then", set, "exec"));
+    CHECK(hasWire(after, "g1", set, "then", "n3", "exec"));
+    CHECK(hasWire(after, "g1", "n2", "counter", set, "value"));
+    CHECK_FALSE(hasWire(after, "g1", "n2", "then", "n3", "exec"));
+}
+
+TEST_CASE("R10: removing a middle node joins its neighbours")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome removed = current.blueprint.remove("g1", {"n3"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    const Asset& after = *removed.asset;
+    CHECK(findNode(after, "n3") == nullptr);
+    CHECK(hasWire(after, "g1", "n2", "then", "n4", "exec"));
+    CHECK_FALSE(hasWire(after, "g1", "n2", "then", "n3", "exec"));
+    CHECK(findNode(current.blueprint.asset(), "n3") != nullptr);
+}
+
+TEST_CASE("R10: removing a branch leaves its successors unconnected")
+{
+    const Asset asset = bp_test::parse(branchJson());
+    Session current = session(asset);
+    const Outcome removed = current.blueprint.remove("g1", {"n2"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK(findNode(*removed.asset, "n2") == nullptr);
+    CHECK_FALSE(hasWire(*removed.asset, "g1", "n1", "then", "n4", "exec"));
+    CHECK_FALSE(hasWire(*removed.asset, "g1", "n1", "then", "n5", "exec"));
+    CHECK(findNode(*removed.asset, "n4") != nullptr);
+    CHECK(findNode(*removed.asset, "n5") != nullptr);
+}
+
+TEST_CASE("R10: removing a loop leaves its successors unconnected")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.forEach", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.delay", "x": 560, "y": 20, "data": {}, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 560, "y": 220, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "body" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n2", "done" ], "to": [ "n4", "exec" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome removed = current.blueprint.remove("g1", {"n2"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK_FALSE(hasWire(*removed.asset, "g1", "n1", "then", "n4", "exec"));
+    CHECK_FALSE(hasWire(*removed.asset, "g1", "n1", "then", "n3", "exec"));
+    CHECK(findNode(*removed.asset, "n3") != nullptr);
+    CHECK(findNode(*removed.asset, "n4") != nullptr);
+}
+
+TEST_CASE("R10: a middle default action is healed")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.control", "x": 40, "y": 60, "data": { "event": "onPress", "again": false }, "values": {}, "comment": "" },
+        { "id": "n2", "type": "default.action", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.doOnce", "x": 560, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] }
+      ], "comments": [] }
+  ]
+})");
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    Session current{.context = hold, .blueprint = Blueprint(shared(asset), hold)};
+    const Outcome removed = current.blueprint.remove("g1", {"n2"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK(findNode(*removed.asset, "n2") == nullptr);
+    CHECK(hasWire(*removed.asset, "g1", "n1", "then", "n3", "exec"));
+}
+
+TEST_CASE("R10: a reroute is healed for execution and for data")
+{
+    const Asset exec = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doOnce", "x": 300, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.doOnce", "x": 820, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "reroute", "x": 560, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n4", "in" ] },
+        { "from": [ "n4", "out" ], "to": [ "n3", "exec" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(exec);
+    const Outcome removed = current.blueprint.remove("g1", {"n4"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK(hasWire(*removed.asset, "g1", "n2", "then", "n3", "exec"));
+
+    const Asset data = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "count", "type": "int", "default": 0 } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doN", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n4", "type": "reroute", "x": 560, "y": 220, "data": {}, "values": {}, "comment": "" },
+        { "id": "n5", "type": "var.get", "x": 40, "y": 220, "data": { "variable": "v1" }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n5", "value" ], "to": [ "n4", "in" ] },
+        { "from": [ "n4", "out" ], "to": [ "n2", "n" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session second = session(data);
+    const Outcome dropped = second.blueprint.remove("g1", {"n4"});
+    REQUIRE_MESSAGE(dropped.ok(), dropped.reason);
+    CHECK(hasWire(*dropped.asset, "g1", "n5", "value", "n2", "n"));
+}
+
+TEST_CASE("R10: a gate heals from enter and ignores its control pins")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.gate", "x": 300, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.doOnce", "x": 560, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 300, "y": 220, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "enter" ] },
+        { "from": [ "n2", "exit" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n4", "then" ], "to": [ "n2", "open" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome removed = current.blueprint.remove("g1", {"n2"});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK(hasWire(*removed.asset, "g1", "n1", "then", "n3", "exec"));
+    CHECK_FALSE(hasWire(*removed.asset, "g1", "n4", "then", "n3", "exec"));
+}
+
+TEST_CASE("R10: an entry is kept while the rest is removed")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] },
+    { "id": "f1", "kind": "function", "name": "F", "public": false, "pure": false, "category": "", "description": "",
+      "inputs": [], "outputs": [], "locals": [], "nodes": [
+        { "id": "n10", "type": "function.entry", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n11", "type": "function.return", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [ { "from": [ "n10", "then" ], "to": [ "n11", "exec" ] } ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome alone = current.blueprint.remove("f1", {"n10"});
+    CHECK_FALSE(alone.ok());
+    CHECK(alone.asset == nullptr);
+    const Outcome both = current.blueprint.remove("f1", {"n10", "n11"});
+    REQUIRE_MESSAGE(both.ok(), both.reason);
+    CHECK(findNode(*both.asset, "n10") != nullptr);
+    CHECK(findNode(*both.asset, "n11") == nullptr);
+    CHECK_FALSE(both.notice.empty());
+}
+
+TEST_CASE("R10: removing a default action leaves the event running only its logic")
+{
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Asset starter = Blueprint::starter(AssetKind::Control, *hold);
+    const std::string action = findGraph(starter, "g1")->nodes[1].id;
+    Session current{.context = hold, .blueprint = Blueprint(shared(starter), hold)};
+    const Outcome removed = current.blueprint.remove("g1", {action});
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    const Graph* after = findGraph(*removed.asset, "g1");
+    REQUIRE(after != nullptr);
+    CHECK(after->nodes.size() == 3);
+    CHECK(after->wires.size() == 1);
+    CHECK_FALSE(hasWire(*removed.asset, "g1", "n1", "then", action, "exec"));
+}
+
+TEST_CASE("R10: pasting keeps the inside wires and gives fresh ids")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const std::string text = current.blueprint.copy({"n2", "n3"});
+    const Outcome pasted = current.blueprint.paste("g1", text, 100, 500);
+    REQUIRE_MESSAGE(pasted.ok(), pasted.reason);
+    const Asset& after = *pasted.asset;
+    const Graph* graph = findGraph(after, "g1");
+    REQUIRE(graph != nullptr);
+    CHECK(graph->nodes.size() == 6);
+    CHECK(!pasted.key.empty());
+    CHECK(pasted.key != "n2");
+    const auto delays = std::ranges::count_if(graph->nodes, [](const Node& node) { return node.type == "flow.delay"; });
+    CHECK(delays == 2);
+    const auto pastedWires = std::ranges::count_if(graph->wires, [](const Wire& wire) {
+        return wire.from.node != "n1" && wire.from.node != "n2" && wire.from.node != "n3" && wire.from.node != "n4";
+    });
+    CHECK(pastedWires >= 1);
+    const Outcome bad = current.blueprint.paste("g1", "not json", 0, 0);
+    CHECK_FALSE(bad.ok());
+    CHECK(bad.asset == nullptr);
+    const std::string eventText = current.blueprint.copy({"n1"});
+    CHECK_FALSE(current.blueprint.paste("f1", eventText, 0, 0).ok());
+}
+
+TEST_CASE("R10: duplicating puts a copy down and right")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome duplicated = current.blueprint.duplicate("g1", {"n2"});
+    REQUIRE_MESSAGE(duplicated.ok(), duplicated.reason);
+    const Node* copy = findNode(*duplicated.asset, duplicated.key);
+    REQUIRE(copy != nullptr);
+    CHECK(copy->type == "flow.doOnce");
+    CHECK(copy->x == 330);
+    CHECK(copy->y == 90);
+    CHECK_FALSE(current.blueprint.duplicate("g1", {}).ok());
+}
+
+TEST_CASE("R10: a node dropped on a wire sits between and pushes what overlaps")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome added = current.blueprint.add("g1", "flow.doOnce", 450, 60, {}, {});
+    REQUIRE_MESSAGE(added.ok(), added.reason);
+    Blueprint blueprint = applied(current, added);
+    const Wire wire{.from = PinRef{.node = "n2", .pin = "then"}, .to = PinRef{.node = "n3", .pin = "exec"}};
+    const Outcome inserted = blueprint.insertOnWire(wireKey(wire), added.key);
+    REQUIRE_MESSAGE(inserted.ok(), inserted.reason);
+    const Asset& after = *inserted.asset;
+    CHECK(hasWire(after, "g1", "n2", "then", added.key, "exec"));
+    CHECK(hasWire(after, "g1", added.key, "then", "n3", "exec"));
+    CHECK_FALSE(hasWire(after, "g1", "n2", "then", "n3", "exec"));
+    CHECK(findNode(after, "n3")->x > 560);
+    CHECK(findNode(after, "n4")->x == 820);
+}
+
+TEST_CASE("R10: comments wrap the selected nodes and follow an edit")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Outcome added = current.blueprint.addComment("g1", {"n2", "n3"});
+    REQUIRE_MESSAGE(added.ok(), added.reason);
+    const Graph* graph = findGraph(*added.asset, "g1");
+    REQUIRE(graph != nullptr);
+    REQUIRE(graph->comments.size() == 1);
+    const Comment& comment = graph->comments.front();
+    CHECK(comment.id == added.key);
+    CHECK(comment.x <= 300 - 24);
+    CHECK(comment.y <= 60 - 54);
+    CHECK(comment.width > 300);
+    CHECK(comment.height > 80);
+    CHECK_FALSE(comment.title.empty());
+
+    Blueprint blueprint = applied(current, added);
+    const Outcome edited = blueprint.editComment("g1", added.key,
+                                                 nlohmann::json{{"title", "Fight"}, {"color", "red"}, {"width", 400}});
+    REQUIRE_MESSAGE(edited.ok(), edited.reason);
+    const Comment& changed = findGraph(*edited.asset, "g1")->comments.front();
+    CHECK(changed.title == "Fight");
+    CHECK(changed.color == "red");
+    CHECK(changed.width == 400);
+    CHECK_FALSE(blueprint.editComment("g1", "c99", nlohmann::json{{"title", "x"}}).ok());
+}
+
+TEST_CASE("R10: moving shifts nodes and leaves the file it came from alone")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const double before = findNode(current.blueprint.asset(), "n2")->x;
+    const double top = findNode(current.blueprint.asset(), "n3")->y;
+    const Outcome moved = current.blueprint.move("g1", {"n2", "n3"}, 10.4, -10.4);
+    REQUIRE_MESSAGE(moved.ok(), moved.reason);
+    CHECK(findNode(*moved.asset, "n2")->x == before + 10);
+    CHECK(findNode(*moved.asset, "n3")->y == top - 10);
+    CHECK(findNode(current.blueprint.asset(), "n2")->x == before);
+    CHECK(moved.asset.get() != &current.blueprint.asset());
+    CHECK(current.blueprint.move("g1", {"n2"}, 0, 0).ok());
+    CHECK(current.blueprint.move("g1", {"n2"}, 0, 0).asset == nullptr);
+}
+
+TEST_CASE("R10: a reroute splits a wire")
+{
+    Session current = session(bp_test::parse(chainJson()));
+    const Wire wire{.from = PinRef{.node = "n2", .pin = "then"}, .to = PinRef{.node = "n3", .pin = "exec"}};
+    const Outcome split = current.blueprint.addReroute("g1", wireKey(wire), 400, 120);
+    REQUIRE_MESSAGE(split.ok(), split.reason);
+    const Node* reroute = findNode(*split.asset, split.key);
+    REQUIRE(reroute != nullptr);
+    CHECK(reroute->type == "reroute");
+    CHECK(reroute->x == 400);
+    CHECK(reroute->y == 120);
+    CHECK(hasWire(*split.asset, "g1", "n2", "then", split.key, "in"));
+    CHECK(hasWire(*split.asset, "g1", split.key, "out", "n3", "exec"));
+    CHECK_FALSE(current.blueprint.addReroute("g1", "n2:then>n9:exec", 0, 0).ok());
+}
+
+TEST_CASE("R10: arranging lays an event out left to right and twice changes nothing")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 700, "y": 400, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doOnce", "x": 100, "y": 20, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.delay", "x": 500, "y": 700, "data": {}, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 20, "y": 300, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n3", "then" ], "to": [ "n4", "exec" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome arranged = current.blueprint.arrange("g1");
+    REQUIRE_MESSAGE(arranged.ok(), arranged.reason);
+    const Asset& after = *arranged.asset;
+    const double x1 = findNode(after, "n1")->x;
+    const double x2 = findNode(after, "n2")->x;
+    const double x3 = findNode(after, "n3")->x;
+    const double x4 = findNode(after, "n4")->x;
+    CHECK(x1 < x2);
+    CHECK(x2 < x3);
+    CHECK(x3 < x4);
+    Session again{.context = current.context, .blueprint = Blueprint(arranged.asset, current.context)};
+    const Outcome twice = again.blueprint.arrange("g1");
+    REQUIRE_MESSAGE(twice.ok(), twice.reason);
+    CHECK(findNode(*twice.asset, "n1")->x == x1);
+    CHECK(findNode(*twice.asset, "n4")->x == x4);
+}
+
+TEST_CASE("R10: the machine page adds states, transitions, labels and a start")
+{
+    Session current = session(bp_test::parse(machineJson()));
+    const Outcome first = current.blueprint.addState("m1", 120, 140);
+    REQUIRE_MESSAGE(first.ok(), first.reason);
+    Blueprint blueprint = applied(current, first);
+    const Node* firstNode = findNode(*first.asset, first.key);
+    REQUIRE(firstNode != nullptr);
+    CHECK(firstNode->type == "machine.state");
+    CHECK(firstNode->data["start"] == true);
+    const std::string firstState = firstNode->data["state"].get<std::string>();
+    const Graph* stateGraph = findGraph(*first.asset, firstState);
+    REQUIRE(stateGraph != nullptr);
+    CHECK(stateGraph->kind == GraphKind::State);
+    CHECK(stateGraph->machine == "m1");
+    REQUIRE(stateGraph->nodes.size() == 1);
+    CHECK(stateGraph->nodes.front().type == "state.entry");
+
+    const Outcome second = blueprint.addState("m1", 480, 140);
+    REQUIRE_MESSAGE(second.ok(), second.reason);
+    blueprint = applied(current, second);
+    CHECK(findNode(*second.asset, second.key)->data["start"] == false);
+    const Outcome join = blueprint.connectStates(first.key, second.key);
+    REQUIRE_MESSAGE(join.ok(), join.reason);
+    blueprint = applied(current, join);
+    CHECK(hasWire(*join.asset, "m1", first.key, "out", second.key, "in"));
+    CHECK_FALSE(blueprint.connectStates(first.key, second.key).ok());
+
+    const Wire transition{.from = PinRef{.node = first.key, .pin = "out"},
+                          .to = PinRef{.node = second.key, .pin = "in"}};
+    const Outcome label = blueprint.setTransitionLabel(wireKey(transition), "fight");
+    REQUIRE_MESSAGE(label.ok(), label.reason);
+    CHECK(findGraph(*label.asset, "m1")->wires.front().label == "fight");
+    Blueprint labelled = applied(current, label);
+    const Outcome cleared = labelled.setTransitionLabel(wireKey(transition), "");
+    REQUIRE_MESSAGE(cleared.ok(), cleared.reason);
+    CHECK(findGraph(*cleared.asset, "m1")->wires.front().label.empty());
+
+    const Outcome renamed = blueprint.renameState(second.key, "Running");
+    REQUIRE_MESSAGE(renamed.ok(), renamed.reason);
+    CHECK(findGraph(*renamed.asset, findNode(*renamed.asset, second.key)->data["state"].get<std::string>())->name
+          == "Running");
+    CHECK_FALSE(blueprint.renameState(second.key, "1bad").ok());
+    CHECK_FALSE(blueprint.renameState(second.key, "Idle").ok());
+    const Outcome start = blueprint.setStart(second.key);
+    REQUIRE_MESSAGE(start.ok(), start.reason);
+    CHECK(findNode(*start.asset, second.key)->data["start"] == true);
+    CHECK(findNode(*start.asset, first.key)->data["start"] == false);
+}
+
+TEST_CASE("R10: replacing, renaming and removing a control")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "get.control", "x": 300, "y": 60, "data": { "control": "holdF", "member": "pressed" }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "get.control", "x": 300, "y": 160, "data": { "control": "gone", "member": "pressed" }, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome replaced = current.blueprint.replaceControl("n3", "gone", "tapG");
+    REQUIRE_MESSAGE(replaced.ok(), replaced.reason);
+    CHECK(findNode(*replaced.asset, "n3")->data["control"] == "tapG");
+    CHECK_FALSE(current.blueprint.replaceControl("n3", "gone", "missing").ok());
+    CHECK_FALSE(current.blueprint.replaceControl("n2", "gone", "tapG").ok());
+
+    const Outcome renamed = current.blueprint.renameControl("holdF", "tapG");
+    REQUIRE_MESSAGE(renamed.ok(), renamed.reason);
+    CHECK(findNode(*renamed.asset, "n2")->data["control"] == "tapG");
+    CHECK(current.blueprint.renameControl("nothing", "tapG").asset == nullptr);
+
+    const Outcome removed = current.blueprint.removeControlUses("holdF");
+    REQUIRE_MESSAGE(removed.ok(), removed.reason);
+    CHECK(findNode(*removed.asset, "n2") == nullptr);
+    CHECK(findNode(*removed.asset, "n3") != nullptr);
+    CHECK(current.blueprint.removeControlUses("nothing").asset == nullptr);
+}
+
+TEST_CASE("R10: a read-only context refuses every edit")
+{
+    std::shared_ptr<Context> locked = context();
+    locked->readOnly = true;
+    const Asset asset = bp_test::parse(chainJson());
+    Session current{.context = locked, .blueprint = Blueprint(shared(asset), locked)};
+    CHECK(current.blueprint.connect("n1", "then", "n2", "exec").reason == "reason:readOnly");
+    CHECK(current.blueprint.add("g1", "flow.branch", 0, 0, {}, {}).reason == "reason:readOnly");
+    CHECK(current.blueprint.remove("g1", {"n2"}).reason == "reason:readOnly");
+    CHECK(current.blueprint.setValue("n3", "duration", 1).reason == "reason:readOnly");
+    CHECK(current.blueprint.move("g1", {"n2"}, 1, 1).reason == "reason:readOnly");
+    CHECK(current.blueprint.paste("g1", current.blueprint.copy({"n2"}), 0, 0).reason == "reason:readOnly");
+}
+
+TEST_CASE("R10: collapsing two blocks into a function keeps both kinds of values")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "count", "type": "int", "default": 0 } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doN", "x": 300, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.delay", "x": 560, "y": 60, "data": {}, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 900, "y": 60, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n5", "type": "math.expression", "x": 100, "y": 300, "data": { "expression": "1+1" }, "values": {}, "comment": "" },
+        { "id": "n6", "type": "var.set", "x": 600, "y": 300, "data": { "variable": "v1" }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n3", "then" ], "to": [ "n4", "exec" ] },
+        { "from": [ "n5", "result" ], "to": [ "n3", "duration" ] },
+        { "from": [ "n2", "counter" ], "to": [ "n6", "value" ] }
+      ], "comments": [] }
+  ]
+})");
+    Session current = session(asset);
+    const Outcome collapsed = current.blueprint.collapse("g1", {"n2", "n3"});
+    REQUIRE_MESSAGE(collapsed.ok(), collapsed.reason);
+    const Asset& after = *collapsed.asset;
+    const Node* call = findNode(after, collapsed.key);
+    REQUIRE(call != nullptr);
+    CHECK(call->type == "call.function");
+    CHECK(call->x == 300);
+    CHECK(call->y == 60);
+    const std::string functionId = call->data["function"].get<std::string>();
+    const Graph* function = findGraph(after, functionId);
+    REQUIRE(function != nullptr);
+    CHECK(function->kind == GraphKind::Function);
+    REQUIRE(function->inputs.size() == 1);
+    CHECK(function->inputs.front().type == "float");
+    REQUIRE(function->outputs.size() == 1);
+    CHECK(function->outputs.front().type == "int");
+    CHECK(findNode(*function, "n2") != nullptr);
+    CHECK(findNode(*function, "n3") != nullptr);
+    CHECK(findNode(*findGraph(after, "g1"), "n2") == nullptr);
+    CHECK(hasWire(after, "g1", "n1", "then", collapsed.key, "exec"));
+    CHECK(hasWire(after, "g1", collapsed.key, "then", "n4", "exec"));
+    CHECK(hasWire(after, "g1", "n5", "result", collapsed.key, function->inputs.front().id));
+    CHECK(hasWire(after, "g1", collapsed.key, function->outputs.front().id, "n6", "value"));
+    const std::string entry = nodeOfType(after, functionId, "function.entry");
+    REQUIRE(!entry.empty());
+    CHECK(hasWire(after, functionId, entry, function->inputs.front().id, "n3", "duration"));
+    CHECK(hasWire(after, functionId, "n2", "then", "n3", "exec"));
+
+    const Outcome noEntry = current.blueprint.collapse("g1", {"n5"});
+    CHECK_FALSE(noEntry.ok());
+    const Outcome event = current.blueprint.collapse("g1", {"n1"});
+    CHECK_FALSE(event.ok());
+    CHECK(current.blueprint.collapse("g1", {}).asset == nullptr);
+}
