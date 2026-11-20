@@ -146,6 +146,7 @@ public:
     {
         for (const Report& report : m_reports) {
             if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+                MESSAGE(report.message);
                 return true;
             }
         }
