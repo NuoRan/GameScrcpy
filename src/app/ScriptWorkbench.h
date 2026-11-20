@@ -291,7 +291,6 @@ public:
     Q_INVOKABLE int newInterface(const QString& name);
     Q_INVOKABLE int newCode(const QString& kind);
     Q_INVOKABLE int openControlBlueprint(const QString& id);
-    Q_INVOKABLE bool hasOldLayout(const QString& path) const;
     Q_INVOKABLE void closeDocument(int index);
     Q_INVOKABLE bool save(int index);
     Q_INVOKABLE bool saveAll();

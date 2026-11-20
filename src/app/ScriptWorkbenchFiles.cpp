@@ -437,16 +437,4 @@ QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QS
     return QString::fromStdString(bp::writeAsset(asset));
 }
 
-QString staleLayoutOf(const QString& path)
-{
-    QString stem = QDir::fromNativeSeparators(path);
-    for (const QString& extension : {QStringLiteral(".ts"), QStringLiteral(".mts"), QStringLiteral(".js")}) {
-        if (stem.endsWith(extension, Qt::CaseInsensitive) && stem.size() > extension.size()) {
-            stem.chop(extension.size());
-            break;
-        }
-    }
-    return stem + QStringLiteral(".blueprint.json");
-}
-
 }

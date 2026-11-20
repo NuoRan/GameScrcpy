@@ -650,8 +650,11 @@ FocusScope {
             moveOrigin = toCanvas(point)
             if (keys.length === 1 && !machinePage) {
                 const info = nodeData[keys[0]]
-                if (info && info.dead === true && info.pure !== true
-                        && (info.inputs ?? []).every(entry => entry.connected !== true))
+                const inputs = info?.inputs ?? []
+                const outputs = info?.outputs ?? []
+                if (info && inputs.some(entry => entry.type === "exec") && outputs.some(entry => entry.type === "exec")
+                        && inputs.every(entry => entry.connected !== true)
+                        && outputs.every(entry => entry.connected !== true))
                     insertNode = keys[0]
             }
         }

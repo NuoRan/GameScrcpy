@@ -23,7 +23,6 @@ qt_add_qml_module(gs_ui_blueprint
         BlueprintSidebar.qml
         BlueprintStatusChip.qml
         BlueprintWire.qml
-        CodeFileBanner.qml
         CommentBox.qml
         DebugBar.qml
         DebugMoment.qml

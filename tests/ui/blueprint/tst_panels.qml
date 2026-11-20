@@ -109,14 +109,6 @@ Item {
         search: query => mock.find(query)
     }
 
-    CodeFileBanner {
-        id: banner
-
-        x: 520
-        y: 1020
-        width: 660
-    }
-
     BlueprintResults {
         id: results
     }
@@ -192,20 +184,6 @@ Item {
     }
 
     SignalSpy {
-        id: newBlueprints
-
-        target: banner
-        signalName: "newBlueprint"
-    }
-
-    SignalSpy {
-        id: closedBanners
-
-        target: banner
-        signalName: "dismissed"
-    }
-
-    SignalSpy {
         id: newFiles
 
         target: modelSidebar
@@ -219,7 +197,7 @@ Item {
         function init() {
             failOnWarning(/.?/)
             for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
-                               chosenFinds, closedFinds, newBlueprints, closedBanners, newFiles])
+                               chosenFinds, closedFinds, newFiles])
                 spy.clear()
             sidebar.collapsed = {}
             sidebar.expanded = {}
@@ -234,7 +212,6 @@ Item {
             const field = findChild(findBar, "bpFindField")
             if (field !== null)
                 field.text = ""
-            banner.visible = true
             results.close()
             waitForPolish(sidebar)
         }
@@ -499,8 +476,8 @@ Item {
 
         function test_theCompileChipSaysWhatHappened() {
             compare(findChild(chip, "bpChipText").text, "Compiled")
-            mock.results = [{ severity: "warning", code: "bp.notReachable", node: "flash",
-                              title: "在画面上闪一下", text: "没接上，不会运行" }]
+            mock.results = [{ severity: "warning", code: "bp.maybeUncomputed", node: "flash",
+                              title: "在画面上闪一下", text: "“位置”不一定每次都会算出" }]
             mock.compileState = "warnings"
             verify(findChild(chip, "bpChipText").text.indexOf("warning") >= 0)
             verify(findChild(chip, "bpChipText").text.indexOf("1") >= 0)
@@ -514,8 +491,8 @@ Item {
         function test_theResultsPanelListsAndGoesToTheNode() {
             mock.results = [
                 { severity: "error", code: "bp.requiredPin", node: "find", title: "找图", text: "“图片”没有接" },
-                { severity: "warning", code: "bp.notReachable", node: "flash", title: "在画面上闪一下",
-                  text: "没接上，不会运行" }
+                { severity: "warning", code: "bp.maybeUncomputed", node: "flash", title: "在画面上闪一下",
+                  text: "“位置”不一定每次都会算出" }
             ]
             results.results = mock.results
             results.open()
@@ -563,15 +540,6 @@ Item {
             verify(findChild(findBar, "bpFindEmpty").visible)
             keyClick(Qt.Key_Escape)
             compare(closedFinds.count, 1)
-        }
-
-        function test_theOldLayoutBannerOffersABlueprint() {
-            verify(banner.visible)
-            waitForPolish(banner)
-            mouseClick(findChild(banner, "oldLayoutNewBlueprint"))
-            compare(newBlueprints.count, 1)
-            mouseClick(findChild(banner, "oldLayoutDismiss"))
-            compare(closedBanners.count, 1)
         }
 
         function test_theSidebarAsksTheModelToAdd() {

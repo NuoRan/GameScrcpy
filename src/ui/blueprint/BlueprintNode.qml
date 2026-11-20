@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Shapes
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
@@ -31,7 +30,6 @@ Item {
     readonly property bool pure: info.pure === true || kind === "pure"
     readonly property bool reroute: kind === "reroute"
     readonly property bool latent: info.latent === true
-    readonly property bool dead: info.dead === true
     readonly property bool fixed: info.fixed === true
     readonly property string problem: info.problem ?? ""
     readonly property bool fixable: (info.fix ?? "") === "missing"
@@ -131,7 +129,7 @@ Item {
             total += fixRow.height + Theme.space.xs
         return total + internal.pad
     }
-    opacity: faded || dead ? Theme.fadedOpacity : 1
+    opacity: faded ? Theme.fadedOpacity : 1
     objectName: "bpNode_" + key
 
     Accessible.role: Accessible.Button
@@ -259,8 +257,6 @@ Item {
                 return Theme.colors.accentLine
             if (node.problem !== "")
                 return Theme.colors.danger
-            if (node.dead)
-                return Theme.colors.bpDeadStroke
             return Theme.colors.bpNodeStroke
         }
     }
@@ -278,31 +274,6 @@ Item {
         border.color: mark === "added" ? Theme.colors.success
                     : mark === "changed" ? Theme.colors.warning : Theme.colors.danger
         opacity: 0.9
-    }
-
-    Loader {
-        anchors.fill: face
-        active: node.dead
-
-        sourceComponent: Shape {
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                strokeColor: node.selected ? Theme.colors.accent : Theme.colors.bpDeadStroke
-                strokeWidth: Theme.size.stroke
-                strokeStyle: ShapePath.DashLine
-                dashPattern: [Theme.space.xs, Theme.space.xs]
-                fillColor: "transparent"
-
-                PathRectangle {
-                    x: Theme.size.stroke / 2
-                    y: Theme.size.stroke / 2
-                    width: face.width - Theme.size.stroke
-                    height: face.height - Theme.size.stroke
-                    radius: face.radius
-                }
-            }
-        }
     }
 
     MouseArea {
@@ -694,39 +665,7 @@ Item {
 
         Row {
             spacing: Theme.space.xs
-            visible: node.dead || node.paused
-
-            Rectangle {
-                objectName: "bpDead_" + node.key
-                visible: node.dead
-                width: deadRow.implicitWidth + 2 * Theme.space.sm
-                height: Theme.size.badge
-                radius: Theme.radius.xs
-                color: Theme.colors.statePress
-
-                Row {
-                    id: deadRow
-
-                    anchors.centerIn: parent
-                    spacing: Theme.space.xs
-
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "unlink"
-                        size: Theme.size.keyHintTagIcon
-                        color: Theme.colors.textSecondary
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: qsTr("Not connected, will not run")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Theme.type.micro.weight
-                    }
-                }
-            }
+            visible: node.paused
 
             Rectangle {
                 objectName: "bpPaused_" + node.key

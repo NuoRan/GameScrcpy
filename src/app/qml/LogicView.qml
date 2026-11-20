@@ -14,7 +14,6 @@ Item {
     required property ScriptWorkbench bench
     property int tourBaseNodes: 0
     property int tourBaseWires: 0
-    property var oldLayoutClosed: ({})
     readonly property var graphData: JSON.parse(blueprintModel.graphText)
     readonly property var sidebarData: JSON.parse(blueprintModel.sidebarText)
     readonly property int tourNodes: (view.graphData.nodes ?? []).length
@@ -42,10 +41,6 @@ Item {
         return document.script || document.path.endsWith(".gsbp") ? document : null
     }
     readonly property bool blueprint: view.blueprintDocument !== null && view.blueprintDocument.path.endsWith(".gsbp")
-    readonly property bool codeFile: view.blueprintDocument !== null && !view.blueprint
-    readonly property bool oldLayoutShown: view.codeFile
-                                           && view.oldLayoutClosed[view.blueprintDocument.path] !== true
-                                           && view.bench.hasOldLayout(view.blueprintDocument.path)
     readonly property bool canUndo: view.blueprint ? blueprintModel.canUndo
                                                    : view.currentEditor !== null && view.currentEditor.canUndo
     readonly property bool canRedo: view.blueprint ? blueprintModel.canRedo
@@ -852,30 +847,12 @@ Item {
             }
         }
 
-        CodeFileBanner {
-            id: oldBanner
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: tabStrip.bottom
-            anchors.leftMargin: Theme.space.md
-            anchors.rightMargin: Theme.space.md
-            anchors.topMargin: Theme.space.xs
-            visible: view.oldLayoutShown
-            onNewBlueprint: view.makeNew("profile")
-            onDismissed: {
-                const closed = Object.assign({}, view.oldLayoutClosed)
-                closed[view.blueprintDocument.path] = true
-                view.oldLayoutClosed = closed
-            }
-        }
-
         Item {
             id: editorArea
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: oldBanner.visible ? oldBanner.bottom + Theme.space.xs : tabStrip.bottom
+            anchors.top: tabStrip.bottom
             anchors.bottom: parent.bottom
             visible: !view.blueprint || view.blueprintDocument === null
 

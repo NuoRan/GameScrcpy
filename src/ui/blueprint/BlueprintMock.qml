@@ -140,7 +140,7 @@ QtObject {
                    inputs: var, outputs: var, extra: var): var {
         return Object.assign({ key: key, kind: kind, tone: tone, icon: icon, title: title, badge: "", subtitle: "",
                                note: "", x: x, y: y, inputs: inputs, outputs: outputs, latent: false,
-                               pure: kind === "pure", fixed: false, dead: false,
+                               pure: kind === "pure", fixed: false,
                                breakpoint: "", breakpointReason: "", problem: "", start: false, active: false,
                                activeSince: 0, visited: false }, extra ?? {})
     }
@@ -157,29 +157,11 @@ QtObject {
             used[wire.from + "/out/" + wire.fromPin] = true
             used[wire.to + "/in/" + wire.toPin] = true
         }
-        const reachable = {}
-        const queue = []
-        for (const node of graph.nodes) {
-            if (node.kind === "event" || node.kind === "entry" || node.kind === "state")
-                queue.push(node.key)
-        }
-        while (queue.length > 0) {
-            const key = queue.shift()
-            if (reachable[key] === true)
-                continue
-            reachable[key] = true
-            for (const wire of graph.wires) {
-                if (wire.from === key && wire.type === "exec" && reachable[wire.to] !== true)
-                    queue.push(wire.to)
-            }
-        }
         graph.nodes = graph.nodes.map(node => Object.assign({}, node, {
             inputs: node.inputs.map(entry => Object.assign({}, entry, {
                 connected: used[node.key + "/in/" + entry.name] === true })),
             outputs: node.outputs.map(entry => Object.assign({}, entry, {
-                connected: used[node.key + "/out/" + entry.name] === true })),
-            dead: node.pure !== true && node.kind !== "event" && node.kind !== "entry" && node.kind !== "state"
-                  && node.kind !== "reroute" && reachable[node.key] !== true
+                connected: used[node.key + "/out/" + entry.name] === true }))
         }))
         return graph
     }
@@ -588,7 +570,11 @@ QtObject {
     function insertOnWire(wireKey: string, node: string) {
         const wire = (graph.wires ?? []).find(entry => entry.key === wireKey)
         const block = nodeOf(node)
-        if (!wire || !block || block.dead !== true || wire.type !== "exec")
+        if (!wire || !block || wire.type !== "exec")
+            return
+        if (!block.inputs.some(entry => entry.type === "exec") || !block.outputs.some(entry => entry.type === "exec"))
+            return
+        if (block.inputs.some(entry => entry.connected === true) || block.outputs.some(entry => entry.connected === true))
             return
         edit(current => {
             const target = current.wires.find(entry => entry.key === wireKey)
@@ -600,7 +586,6 @@ QtObject {
             current.wires = current.wires.filter(entry => entry.key !== wireKey)
             current.wires.push(mock.line("ins" + mock.created + "a", target.from, target.fromPin, node, "exec", "exec"))
             current.wires.push(mock.line("ins" + mock.created + "b", node, "exec", target.to, target.toPin, "exec"))
-            moved.dead = false
             moved.x = head.x + 240
             moved.y = head.y
             return current

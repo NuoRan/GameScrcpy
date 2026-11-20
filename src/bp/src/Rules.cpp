@@ -1183,22 +1183,6 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                     say.fill("diag:timelineNameTwice", name));
             }
         }
-        if (graph.kind != GraphKind::Machine && !pureFunction && isImpure(nodeSpec, node)
-            && node.type != "default.action" && !nodeSpec.fixed && !facts.reachable.contains(node.id)) {
-            add(out, Severity::Warning, "bp.unreachable", graph.id, node.id, {}, say.text("diag:unreachable"));
-        }
-        if (nodeSpec.event && outputPin(nodeSpec, "then") != nullptr) {
-            bool wired = false;
-            for (const Wire& wire : graph.wires) {
-                if (wire.from.node == node.id && wire.from.pin == "then") {
-                    wired = true;
-                    break;
-                }
-            }
-            if (!wired) {
-                add(out, Severity::Warning, "bp.emptyEvent", graph.id, node.id, {}, say.text("diag:emptyEvent"));
-            }
-        }
         for (const PinSpec& pin : nodeSpec.inputs) {
             if (facts.maybe.find(std::make_pair(node.id, pin.id)) == facts.maybe.end()) {
                 continue;

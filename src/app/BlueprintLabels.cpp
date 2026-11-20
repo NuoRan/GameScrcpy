@@ -62,7 +62,6 @@ constexpr Entry kEntries[] = {
 
     {"pin:true", QT_TRANSLATE_NOOP("Blueprint", "Yes")},
     {"pin:false", QT_TRANSLATE_NOOP("Blueprint", "No")},
-    {"pin:then", QT_TRANSLATE_NOOP("Blueprint", "Then")},
     {"pin:condition", QT_TRANSLATE_NOOP("Blueprint", "Condition")},
     {"pin:value", QT_TRANSLATE_NOOP("Blueprint", "Value")},
     {"pin:found", QT_TRANSLATE_NOOP("Blueprint", "Found")},
@@ -990,8 +989,6 @@ constexpr Entry kEntries[] = {
     {"reason:typeMismatch", QT_TRANSLATE_NOOP("Blueprint", "Types differ: %1 cannot connect to %2")},
     {"reason:runaway", QT_TRANSLATE_NOOP("Blueprint", "This looks like an endless loop: stopped at “%1”")},
     {"warn:maybeUncomputed", QT_TRANSLATE_NOOP("Blueprint", "This value may not be computed yet: some paths reach here without passing through “%1”")},
-    {"warn:unreachable", QT_TRANSLATE_NOOP("Blueprint", "Not connected, so it will not run")},
-    {"warn:emptyEvent", QT_TRANSLATE_NOOP("Blueprint", "This event has nothing after it")},
 
     {"section:bookmarks", QT_TRANSLATE_NOOP("Blueprint", "Bookmarks")},
     {"ref:get", QT_TRANSLATE_NOOP("Blueprint", "Get")},
@@ -1030,7 +1027,6 @@ constexpr Entry kEntries[] = {
     {"diag:stateEntry", QT_TRANSLATE_NOOP("Blueprint", "A state needs exactly one State Entry")},
     {"diag:functionEntry", QT_TRANSLATE_NOOP("Blueprint", "A function needs exactly one Function Entry")},
     {"diag:maybeUncomputed", QT_TRANSLATE_NOOP("Blueprint", "“%1” may not be computed on every path")},
-    {"diag:unreachable", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not connected to any event")},
     {"diag:timelineHere", QT_TRANSLATE_NOOP("Blueprint", "A timeline works only in an event graph")},
     {"diag:timelineNameTwice", QT_TRANSLATE_NOOP("Blueprint", "Another timeline is already called “%1”")},
 

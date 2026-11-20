@@ -633,7 +633,7 @@ TEST_CASE("check messages that the program knows are translated, others are kept
           QStringLiteral("Syntax error: expected ')'"));
 }
 
-TEST_CASE("R10: blueprint files are listed and opened like code, and an old layout is found next to a code file")
+TEST_CASE("R10: blueprint files are listed and opened like code")
 {
     CHECK(fileKindOf(u"logic.gsbp") == ScriptFileKind::Blueprint);
     CHECK(fileKindOf(u"controls/fireMouseLeft.GSBP") == ScriptFileKind::Blueprint);
@@ -651,11 +651,6 @@ TEST_CASE("R10: blueprint files are listed and opened like code, and an old layo
     CHECK(fileAt(files, QStringLiteral("logic.gsbp")).kind == ScriptFileKind::Blueprint);
     CHECK(fileAt(files, QStringLiteral("controls/fire.gsbp")).kind == ScriptFileKind::Blueprint);
     CHECK(fileAt(files, QStringLiteral("controls/fire.ts")).kind == ScriptFileKind::Code);
-
-    CHECK(staleLayoutOf(QStringLiteral("logic.ts")) == QStringLiteral("logic.blueprint.json"));
-    CHECK(staleLayoutOf(QStringLiteral("controls/fire.mts")) == QStringLiteral("controls/fire.blueprint.json"));
-    CHECK(staleLayoutOf(QStringLiteral("a.js")) == QStringLiteral("a.blueprint.json"));
-    CHECK(staleLayoutOf(QStringLiteral("logic.gsbp")) == QStringLiteral("logic.gsbp.blueprint.json"));
 }
 
 TEST_CASE("R10: a folder's logic entry is its code or its blueprint, whichever it has")

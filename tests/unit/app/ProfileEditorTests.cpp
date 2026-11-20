@@ -1873,7 +1873,8 @@ TEST_CASE("profile editor: a component's own file follows its code name, and und
     CHECK_FALSE(QFile::exists(QDir(folder).filePath(QStringLiteral("controls/hold.ts"))));
     CHECK(readAll(folder, QStringLiteral("controls/holdF.ts")) ==
           QByteArray("controls.holdF.onPress(() => {\n  log.info(\"own\");\n}, { consume: false });\n"));
-    CHECK(readAll(folder, QStringLiteral("controls/holdF.blueprint.json")) == QByteArray("{}\n"));
+    CHECK_FALSE(QFile::exists(QDir(folder).filePath(QStringLiteral("controls/holdF.blueprint.json"))));
+    CHECK(readAll(folder, QStringLiteral("controls/hold.blueprint.json")) == QByteArray("{}\n"));
 
     editor.undo();
     CHECK(idAt(editor, 0) == QStringLiteral("hold"));
@@ -1976,7 +1977,7 @@ TEST_CASE("profile editor: deleting a component the logic uses asks first, and b
           QByteArray("keys.F.onPress(async () => {\n"
                      "});\n"));
     CHECK_FALSE(ownFileThere("controls/hold.ts"));
-    CHECK_FALSE(ownFileThere("controls/hold.blueprint.json"));
+    CHECK(ownFileThere("controls/hold.blueprint.json"));
     editor.undo();
     CHECK(editor.profile().controls.size() == 1);
     CHECK(readAll(folder, QStringLiteral("logic.ts")) == before);

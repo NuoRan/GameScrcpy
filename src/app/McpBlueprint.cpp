@@ -256,7 +256,7 @@ QJsonObject graphJson(const bp::Blueprint& view, std::string_view page)
                 item.insert(QLatin1StringView(name), text);
             }
         }
-        for (const char* name : {"latent", "pure", "fixed", "dead", "start"}) {
+        for (const char* name : {"latent", "pure", "fixed", "start"}) {
             if (node.value(QLatin1StringView(name)).toBool(false)) {
                 item.insert(QLatin1StringView(name), true);
             }

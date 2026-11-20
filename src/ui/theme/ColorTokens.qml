@@ -112,5 +112,4 @@ QtObject {
     final readonly property color bpBubbleStroke: overrides.bpBubbleStroke ?? (dark ? "#29FFFFFF" : "#29000000")
     final readonly property color bpLabel: overrides.bpLabel ?? (dark ? "#D10B0C0F" : "#EBFFFFFF")
     final readonly property color bpLatent: overrides.bpLatent ?? (dark ? "#7DD3FC" : "#0B6A99")
-    final readonly property color bpDeadStroke: overrides.bpDeadStroke ?? (dark ? "#66FFFFFF" : "#52000000")
 }

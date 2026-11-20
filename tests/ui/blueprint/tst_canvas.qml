@@ -185,7 +185,6 @@ Item {
             compare(fTap.Accessible.name, "Event: 按键 F · 单击")
             const pin = pinItem("find", "pos", true)
             compare(pin.Accessible.name, "Output: 位置")
-            verify(findChild(canvas, "bpDead_flash").visible)
             tryVerify(() => sizes.count > 0)
             const reported = sizes.signalArguments[sizes.count - 1][0]
             verify(Object.keys(reported).length > 0)
@@ -533,12 +532,11 @@ Item {
             verify(findChild(canvas, "bpLatent_find").visible)
         }
 
-        function test_aNodeThatIsNotConnectedIsDimmedAndSaysSo() {
+        function test_aNodeThatIsNotConnectedLooksLikeAnyOther() {
             const flash = findChild(canvas, "bpNode_flash")
-            compare(flash.opacity, Theme.fadedOpacity)
-            verify(findChild(canvas, "bpDead_flash").visible)
+            compare(flash.opacity, 1)
+            verify(findChild(canvas, "bpDead_flash") === null)
             compare(findChild(canvas, "bpNode_pick").opacity, 1)
-            verify(!findChild(canvas, "bpDead_pick").visible)
         }
 
         function test_anInputThatMayNotBeComputedShowsAWarningDot() {
@@ -680,7 +678,6 @@ Item {
             compare(argsOf(inserts, 0), ["w1", "flash"])
             compare(moves.count, 0)
             verify(!highlight.visible)
-            tryVerify(() => mock.nodeOf("flash").dead === false)
             verify(mock.graph.wires.some(entry => entry.from === "flash" && entry.to === "pick"))
         }
 

@@ -305,7 +305,7 @@ TEST_CASE("R10: blueprint graph draws nodes, pins and warnings")
     REQUIRE(delay != nullptr);
     CHECK((*delay)["latent"] == true);
     CHECK((*delay)["pure"] == false);
-    CHECK((*delay)["dead"] == false);
+    CHECK_FALSE((*delay).contains("dead"));
     CHECK((*delay)["breakpoint"] == "on");
     const nlohmann::ordered_json* duration = pinOf(*delay, "inputs", "duration");
     REQUIRE(duration != nullptr);
@@ -314,10 +314,10 @@ TEST_CASE("R10: blueprint graph draws nodes, pins and warnings")
     CHECK((*duration)["value"] == "1.5 s");
     CHECK((*duration)["raw"] == 1500);
 
-    const nlohmann::ordered_json* dead = nodeOf(page, "n6");
-    REQUIRE(dead != nullptr);
-    CHECK((*dead)["dead"] == true);
-    CHECK((*dead)["latent"] == true);
+    const nlohmann::ordered_json* lonely = nodeOf(page, "n6");
+    REQUIRE(lonely != nullptr);
+    CHECK_FALSE((*lonely).contains("dead"));
+    CHECK((*lonely)["latent"] == true);
 
     const nlohmann::ordered_json* branch = nodeOf(page, "n4");
     REQUIRE(branch != nullptr);

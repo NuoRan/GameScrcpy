@@ -1685,13 +1685,12 @@ std::vector<ProfileEditor::LogicEdit> ProfileEditor::changeLogic(const std::vect
         return LogicEdit{.file = file, .before = bytes, .after = bytes};
     };
     const auto componentFiles = [](const std::string& id) {
-        const QString code = QStringLiteral("controls/%1.ts").arg(QString::fromStdString(id));
-        return std::array<QString, 3>{code, staleLayoutOf(code),
+        return std::array<QString, 2>{QStringLiteral("controls/%1.ts").arg(QString::fromStdString(id)),
                                       QStringLiteral("controls/%1.gsbp").arg(QString::fromStdString(id))};
     };
     for (const CodeRename& rename : renames) {
-        const std::array<QString, 3> from = componentFiles(rename.from);
-        const std::array<QString, 3> to = componentFiles(rename.to);
+        const std::array<QString, 2> from = componentFiles(rename.from);
+        const std::array<QString, 2> to = componentFiles(rename.to);
         std::error_code error;
         if (std::filesystem::exists(folder / to[0].toStdWString(), error)) {
             continue;

@@ -435,8 +435,6 @@ private:
         return text(c, key, english);
     }
 
-    [[nodiscard]] std::string thenLabel() const { return pinLabel("pin:then", "Then"); }
-
     PinSpec& in(PinSpec pin)
     {
         s.inputs.push_back(std::move(pin));
@@ -454,7 +452,7 @@ private:
         in(execPin("exec", std::move(label)));
     }
 
-    void execOut(std::string id, std::string label)
+    void execOut(std::string id, std::string label = {})
     {
         out(execPin(std::move(id), std::move(label)));
     }
@@ -660,7 +658,7 @@ void Maker::defaultAction()
     s.title = say("node:defaultAction", "Default Action");
     s.fixed = true;
     execIn();
-    execOut("then", thenLabel());
+    execOut("then");
 }
 
 void Maker::keyEvent()
@@ -678,7 +676,7 @@ void Maker::keyEvent()
                     ? fill(badge, numberText(dataNumber(n, "holdMs", 500) / 1000.0))
                     : badge;
     }
-    execOut("then", thenLabel());
+    execOut("then");
     if (c.api == nullptr) {
         return;
     }
@@ -710,7 +708,7 @@ void Maker::controlEvent()
     }
     s.title = say("node:controlEvent", "On Component Event");
     s.subtitle = id;
-    execOut("then", thenLabel());
+    execOut("then");
     const ApiMember* handler = c.api != nullptr ? c.api->member(shape, event) : nullptr;
     if (handler == nullptr) {
         s.problem = control == nullptr ? missingControl(id) : unknownTarget(event);
@@ -747,7 +745,7 @@ void Maker::apiEvent()
         }
         s.title = say("Variable.onChange", "On Value Changed");
         s.subtitle = name;
-        execOut("then", thenLabel());
+        execOut("then");
         dataOut("value", pinLabel("pin:value", "Value"), type);
         if (found == c.vars.end()) {
             s.problem = unknownTarget(id);
@@ -758,12 +756,12 @@ void Maker::apiEvent()
     if (handler == nullptr) {
         s.title = path;
         s.problem = unknownTarget(path);
-        execOut("then", thenLabel());
+        execOut("then");
         return;
     }
     s.title = memberTitle(*handler);
     s.icon = handler->owner.empty() ? "timer" : groupIcon(handler->owner);
-    execOut("then", thenLabel());
+    execOut("then");
     for (const TypeParam& param : handler->params) {
         if (c.api != nullptr && isFunctionType(*c.api, param.type)) {
             continue;
@@ -789,7 +787,7 @@ void Maker::customEvent()
     if (dataBool(n, "public", false)) {
         s.badge = say("badge:global", "Global");
     }
-    execOut("then", thenLabel());
+    execOut("then");
     PinSpec delegate = dataPin("delegate", pinLabel("pin:delegate", "Delegate"), "object:Delegate", false, a, c);
     delegate.editor.clear();
     out(std::move(delegate));
@@ -806,7 +804,7 @@ void Maker::overrideEvent()
     const std::string event = dataText(n, "event");
     s.title = say("node:override", "Override");
     s.subtitle = event;
-    execOut("then", thenLabel());
+    execOut("then");
     if (c.api == nullptr) {
         return;
     }
@@ -834,7 +832,7 @@ bool Maker::events()
         s.tone = Tone::Event;
         s.icon = "play";
         s.title = say("node:load", "On Logic Loaded");
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     if (n.type == "event.task") {
@@ -842,7 +840,7 @@ bool Maker::events()
         s.tone = Tone::Event;
         s.icon = "play";
         s.title = say("node:run", "On Task Started");
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     if (n.type == "event.ready") {
@@ -850,7 +848,7 @@ bool Maker::events()
         s.tone = Tone::Event;
         s.icon = "play";
         s.title = say("node:setup", "On Component Ready");
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     if (n.type == "event.key") {
@@ -886,7 +884,7 @@ bool Maker::functions()
         s.fixed = true;
         s.removable = false;
         if (!g.pure) {
-            execOut("then", thenLabel());
+            execOut("then");
         }
         for (const Param& param : g.inputs) {
             out(paramPin(a, c, param, false));
@@ -932,7 +930,7 @@ bool Maker::machines()
         s.title = say("node:stateEntry", "State Entry");
         s.fixed = true;
         s.removable = false;
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     if (n.type == "state.goto") {
@@ -1011,7 +1009,7 @@ bool Maker::collapsed()
         s.title = id.empty() ? say("node:collapsed", "Collapsed Graph") : id;
         s.problem = id.empty() ? say("reason:noChoice", "Choose a value") : unknownTarget(id);
         execIn();
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     s.title = target->name.empty() ? say("node:collapsed", "Collapsed Graph") : target->name;
@@ -1123,7 +1121,7 @@ bool Maker::flow()
         s.title = say("doOnce", "Do Once");
         execIn();
         in(execPin("reset", pinLabel("pin:reset", "Reset")));
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     if (type == "flow.doN") {
@@ -1133,7 +1131,7 @@ bool Maker::flow()
         execIn();
         dataIn("n", pinLabel("pin:times", "Times"), "int", false);
         in(execPin("reset", pinLabel("pin:reset", "Reset")));
-        execOut("then", thenLabel());
+        execOut("then");
         dataOut("counter", pinLabel("pin:counter", "Counter"), "int");
         return true;
     }
@@ -1210,7 +1208,7 @@ bool Maker::flow()
         s.title = say("node:wait", "Delay");
         execIn();
         dataIn("duration", pinLabel("param:durationMs", "Duration"), "duration", false);
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     if (type == "flow.machine") {
@@ -1222,7 +1220,7 @@ bool Maker::flow()
         s.title = say("node:machine", "State Machine");
         s.subtitle = target != nullptr ? target->name : id;
         execIn();
-        execOut("then", thenLabel());
+        execOut("then");
         if (target == nullptr && !id.empty()) {
             s.problem = unknownTarget(id);
         }
@@ -1291,7 +1289,7 @@ bool Maker::variables()
     if (setting) {
         execIn();
         dataIn("value", pinLabel("pin:value", "Value"), type, false);
-        execOut("then", thenLabel());
+        execOut("then");
         dataOut("result", pinLabel("pin:result", "Result"), type);
     } else {
         dataOut("value", "", type);
@@ -1686,7 +1684,7 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
         in(std::move(made));
     }
     if (!pure) {
-        execOut("then", thenLabel());
+        execOut("then");
     }
     const TypeRef returned = withoutEmpty(awaited(member.returns));
     if (returned != nullptr && !isName(returned, "void") && !isName(member.returns, "Subscription")) {
@@ -1725,7 +1723,7 @@ bool Maker::calls()
             s.title = path;
             s.problem = unknownTarget(path);
             execIn();
-            execOut("then", thenLabel());
+            execOut("then");
             dataOut("result", pinLabel("pin:result", "Result"), "any");
             return true;
         }
@@ -1749,7 +1747,7 @@ bool Maker::calls()
             s.problem = fill(say("reason:missingInterface", "Cannot find the blueprint interface “%1”"), iface);
             execIn();
             dataIn("target", pinLabel("pin:target", "Target"), "component", true);
-            execOut("then", thenLabel());
+            execOut("then");
             return true;
         }
         if (target == nullptr) {
@@ -1757,7 +1755,7 @@ bool Maker::calls()
             s.problem = unknownTarget(function);
             execIn();
             dataIn("target", pinLabel("pin:target", "Target"), "component", true);
-            execOut("then", thenLabel());
+            execOut("then");
             return true;
         }
         s.title = target->name;
@@ -1770,7 +1768,7 @@ bool Maker::calls()
         for (const Param& param : target->inputs) {
             in(paramPin(a, c, param, false));
         }
-        execOut("then", thenLabel());
+        execOut("then");
         for (const Param& param : target->outputs) {
             out(paramPin(a, c, param, false));
         }
@@ -1790,7 +1788,7 @@ bool Maker::calls()
             s.title = name;
             s.problem = control == nullptr ? missingControl(id) : unknownTarget(memberName);
             execIn();
-            execOut("then", thenLabel());
+            execOut("then");
             dataOut("result", pinLabel("pin:result", "Result"), "any");
             return true;
         }
@@ -1806,7 +1804,7 @@ bool Maker::calls()
             s.title = id;
             s.problem = unknownTarget(id);
             execIn();
-            execOut("then", thenLabel());
+            execOut("then");
             return true;
         }
         s.title = target->name;
@@ -1819,7 +1817,7 @@ bool Maker::calls()
             in(paramPin(a, c, param, !param.defaultValue.is_null()));
         }
         if (!target->pure) {
-            execOut("then", thenLabel());
+            execOut("then");
         }
         for (const Param& param : target->outputs) {
             out(paramPin(a, c, param, false));
@@ -1844,7 +1842,7 @@ bool Maker::calls()
             s.title = name;
             s.problem = unknownTarget(name);
             execIn();
-            execOut("then", thenLabel());
+            execOut("then");
             return true;
         }
         s.title = name;
@@ -1865,7 +1863,7 @@ bool Maker::calls()
             in(std::move(made));
         }
         if (!s.pure) {
-            execOut("then", thenLabel());
+            execOut("then");
         }
         if (used == ExternalKind::Function) {
             for (const Param& param : external->signature.outputs) {
@@ -1885,7 +1883,7 @@ bool Maker::calls()
             s.title = id.empty() ? say("node:macro", "Macro") : id;
             s.problem = id.empty() ? say("reason:noChoice", "Choose a value") : unknownTarget(id);
             execIn();
-            execOut("then", thenLabel());
+            execOut("then");
             return true;
         }
         s.title = target->name.empty() ? say("node:macro", "Macro") : target->name;
@@ -1918,7 +1916,7 @@ bool Maker::calls()
             s.title = id;
             s.problem = unknownTarget(id);
             execIn();
-            execOut("then", thenLabel());
+            execOut("then");
             return true;
         }
         const std::string name = dataText(*event, "name");
@@ -1928,7 +1926,7 @@ bool Maker::calls()
         for (const Param& param : paramsOf(event->data)) {
             in(paramPin(a, c, param, false));
         }
-        execOut("then", thenLabel());
+        execOut("then");
         return true;
     }
     return false;
@@ -1957,7 +1955,7 @@ bool Maker::accessors()
         if (setting) {
             execIn();
             dataIn("value", pinLabel("pin:value", "Value"), "any", false);
-            execOut("then", thenLabel());
+            execOut("then");
         } else {
             dataOut("value", pinLabel("pin:value", "Value"), "any");
         }
@@ -1991,7 +1989,7 @@ bool Maker::accessors()
     }
     if (setting) {
         dataIn("value", pinLabel("pin:value", "Value"), memberType, false);
-        execOut("then", thenLabel());
+        execOut("then");
     } else {
         dataOut("value", pinLabel("pin:value", "Value"), memberType);
     }
@@ -2027,7 +2025,7 @@ bool Maker::dispatchers()
     } else {
         s.title = fill(say("node:unbindAll", "Unbind All Events from %1"), name);
     }
-    execOut("then", thenLabel());
+    execOut("then");
     if (dispatcher == nullptr) {
         s.problem = unknownTarget(id);
     }

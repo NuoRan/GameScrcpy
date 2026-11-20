@@ -1,5 +1,6 @@
 #include "Fixture.h"
 
+#include <gs/bp/Blueprint.h>
 #include <gs/bp/Nodes.h>
 #include <gs/bp/Rules.h>
 #include <gs/bp/Types.h>
@@ -576,26 +577,37 @@ TEST_CASE("R10: maybe-uncomputed is a warning on the pin")
     CHECK(found->pin == "value");
 }
 
-TEST_CASE("R10: an unreachable node is a warning")
+TEST_CASE("R10: a node that no path reaches is not a problem")
 {
     Json sheet = graph("g1");
     addNode(sheet, apiNode("n1", "ui.toast", Json{{"message", "hi"}}));
     const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
-    const gs::bp::Diagnostic* found = findCode(list, "bp.unreachable");
-    REQUIRE(found != nullptr);
-    CHECK(found->severity == gs::bp::Severity::Warning);
-    CHECK(found->node == "n1");
+    CHECK_FALSE(hasCode(list, "bp.unreachable"));
+    CHECK(list.empty());
 }
 
-TEST_CASE("R10: an event with nothing after it is a warning")
+TEST_CASE("R10: an event with nothing after it is not a problem")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
     const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
-    const gs::bp::Diagnostic* found = findCode(list, "bp.emptyEvent");
-    REQUIRE(found != nullptr);
-    CHECK(found->severity == gs::bp::Severity::Warning);
-    CHECK(found->node == "n1");
+    CHECK_FALSE(hasCode(list, "bp.emptyEvent"));
+    CHECK(list.empty());
+}
+
+TEST_CASE("R10: a new blueprint opens with no problems")
+{
+    for (const gs::bp::AssetKind kind : {gs::bp::AssetKind::Profile, gs::bp::AssetKind::Task,
+                                        gs::bp::AssetKind::Component}) {
+        auto context = bp_test::context();
+        const gs::bp::Asset made = gs::bp::Blueprint::starter(kind, *context);
+        const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(made, *context);
+        INFO(static_cast<int>(kind));
+        CHECK(list.empty());
+    }
+    auto control = bp_test::context("controls/holdF.gsbp");
+    const gs::bp::Asset starter = gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *control);
+    CHECK(gs::bp::validate(starter, *control).empty());
 }
 
 TEST_CASE("R10: a wire to a node that is gone is an error")
@@ -624,17 +636,18 @@ TEST_CASE("R10: diagnostics keep graph and node order")
     addNode(first, node("n2", "zeta.nope"));
     Json second = graph("g2");
     addNode(second, node("n3", "event.load"));
+    addNode(second, node("n4", "zeta.nope"));
     const std::vector<gs::bp::Diagnostic> list = diagnose(document({first, second}));
-    REQUIRE(list.size() >= std::size_t{4});
+    REQUIRE(list.size() == std::size_t{3});
     CHECK(list[0].graph == "g1");
     CHECK(list[0].node == "n1");
     CHECK(list[0].code == "bp.requiredPin");
-    CHECK(list[1].code == "bp.unreachable");
-    CHECK(list[1].node == "n1");
+    CHECK(list[1].graph == "g1");
+    CHECK(list[1].code == "bp.unknownNode");
+    CHECK(list[1].node == "n2");
+    CHECK(list[2].graph == "g2");
     CHECK(list[2].code == "bp.unknownNode");
-    CHECK(list[2].node == "n2");
-    CHECK(list[3].graph == "g2");
-    CHECK(list[3].code == "bp.emptyEvent");
+    CHECK(list[2].node == "n4");
 }
 
 TEST_CASE("R10: diagnostic texts come from the labels")

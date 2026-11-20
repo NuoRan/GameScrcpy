@@ -743,8 +743,7 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                          {"visited", visited},
                          {"latent", spec.latent},
                          {"pure", spec.pure},
-                         {"fixed", spec.fixed},
-                         {"dead", !spec.pure && !analysis.reachable.contains(node.id)}});
+                         {"fixed", spec.fixed}});
     }
 
     Ordered wires = Ordered::array();

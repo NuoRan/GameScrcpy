@@ -795,3 +795,39 @@ TEST_CASE("R10: a collapsed graph node takes the tunnel's pins and its title")
     CHECK(spec.outputs[0].type == "bool");
     CHECK_FALSE(spec.outputs[0].exec);
 }
+
+TEST_CASE("R10: the default execution pins carry no text")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec call = specOfNode(context, "call.api", nlohmann::json{{"member", "touch.tap"}});
+    REQUIRE_FALSE(call.inputs.empty());
+    CHECK(call.inputs.front().id == "exec");
+    CHECK(call.inputs.front().label.empty());
+    const gs::bp::PinSpec* then = gs::bp::outputPin(call, "then");
+    REQUIRE(then != nullptr);
+    CHECK(then->label.empty());
+
+    const gs::bp::NodeSpec delay = specOfNode(context, "flow.delay");
+    REQUIRE_FALSE(delay.inputs.empty());
+    CHECK(delay.inputs.front().id == "exec");
+    CHECK(delay.inputs.front().label.empty());
+    const gs::bp::PinSpec* delayed = gs::bp::outputPin(delay, "then");
+    REQUIRE(delayed != nullptr);
+    CHECK(delayed->label.empty());
+
+    const gs::bp::NodeSpec branch = specOfNode(context, "flow.branch");
+    const gs::bp::PinSpec* yes = gs::bp::outputPin(branch, "true");
+    REQUIRE(yes != nullptr);
+    CHECK_FALSE(yes->label.empty());
+    const gs::bp::PinSpec* no = gs::bp::outputPin(branch, "false");
+    REQUIRE(no != nullptr);
+    CHECK_FALSE(no->label.empty());
+
+    const gs::bp::NodeSpec loop = specOfNode(context, "flow.forEach");
+    const gs::bp::PinSpec* body = gs::bp::outputPin(loop, "body");
+    REQUIRE(body != nullptr);
+    CHECK_FALSE(body->label.empty());
+    const gs::bp::PinSpec* done = gs::bp::outputPin(loop, "done");
+    REQUIRE(done != nullptr);
+    CHECK_FALSE(done->label.empty());
+}

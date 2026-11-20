@@ -1117,15 +1117,6 @@ int ScriptWorkbench::openControlBlueprint(const QString& id)
     return openFresh(path, blueprintStarter(gs::bp::AssetKind::Control, m_folder, path), ScriptFileKind::Blueprint);
 }
 
-bool ScriptWorkbench::hasOldLayout(const QString& path) const
-{
-    if (path.isEmpty()) {
-        return false;
-    }
-    const QString layout = staleLayoutOf(path);
-    return layout != path && QFileInfo(QDir(m_folder).filePath(layout)).isFile();
-}
-
 int ScriptWorkbench::openFresh(const QString& path, const QString& initial, ScriptFileKind kind)
 {
     if (documentIndex(path) >= 0 || QFileInfo(QDir(m_folder).filePath(path)).isFile()) {
