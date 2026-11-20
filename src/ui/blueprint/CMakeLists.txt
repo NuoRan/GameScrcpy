@@ -32,6 +32,7 @@ qt_add_qml_module(gs_ui_blueprint
         Geometry.js
         GridDots.qml
         NodePin.qml
+        ParamEditor.qml
         PinEditor.qml
         StateNode.qml
         TimelineEditor.qml

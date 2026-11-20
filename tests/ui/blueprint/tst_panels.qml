@@ -563,5 +563,79 @@ Item {
             compare(newFiles.count, 1)
             compare(newFiles.signalArguments[0][0], "profile")
         }
+
+        function test_functionInputsAreAddedRenamedAndRemovedAsRows() {
+            const row = (id, name, type, base, container, value) => {
+                const made = { id: id, name: name, type: type, base: base, container: container }
+                made["default"] = value
+                return made
+            }
+            details.details = {
+                icon: "", tone: "", title: "连招", subtitle: "函数", code: "", codeLine: 0,
+                groups: [{ title: "", fields: [{
+                    name: "inputs", label: "输入", kind: "params", caption: "", info: "", unit: "",
+                    choices: [], items: [], entries: [],
+                    value: [row("p1", "次数", "int", "int", "", 3), row("p2", "名字", "text", "text", "", "")],
+                    types: [{ value: "bool", text: "开关" }, { value: "int", text: "整数" },
+                            { value: "float", text: "小数" }, { value: "text", text: "文字" }],
+                    containers: [{ value: "", text: "一个" }, { value: "list", text: "列表" }],
+                    defaults: true, allowExec: false, newName: "NewParam"
+                }] }]
+            }
+            const add = findChild(details, "bpParamAdd_inputs")
+            verify(add !== null)
+            waitForPolish(add)
+            mouseClick(add, add.width / 2, add.height / 2)
+            compare(edits.count, 1)
+            let rows = argsOf(edits, 0)[1]
+            compare(rows.length, 3)
+            compare(rows[0].id, "p1")
+            compare(rows[1].name, "名字")
+            compare(rows[2].name, "NewParam")
+            compare(rows[2].type, "float")
+            compare(rows[2].base, "float")
+
+            const secondAdd = findChild(details, "bpParamAdd_inputs")
+            verify(secondAdd !== null)
+            wait(0)
+            mouseClick(secondAdd, secondAdd.width / 2, secondAdd.height / 2)
+            compare(edits.count, 2)
+            rows = argsOf(edits, 1)[1]
+            compare(rows.length, 4)
+            compare(rows[3].name, "NewParam2")
+
+            wait(0)
+            const nameField = findChild(details, "bpParamName_inputs_1")
+            verify(nameField !== null)
+            waitForPolish(nameField)
+            nameField.text = "目标"
+            nameField.editingFinished()
+            compare(edits.count, 3)
+            rows = argsOf(edits, 2)[1]
+            compare(rows[1].name, "目标")
+            compare(rows[1].id, "p2")
+            compare(rows[0].name, "次数")
+
+            wait(0)
+            const moveUp = findChild(details, "bpParamUp_inputs_1")
+            verify(moveUp !== null)
+            verify(moveUp.enabled)
+            mouseClick(moveUp, moveUp.width / 2, moveUp.height / 2)
+            compare(edits.count, 4)
+            rows = argsOf(edits, 3)[1]
+            compare(rows[0].name, "目标")
+            compare(rows[1].name, "次数")
+
+            wait(0)
+            const removeFirst = findChild(details, "bpParamDelete_inputs_0")
+            verify(removeFirst !== null)
+            mouseClick(removeFirst, removeFirst.width / 2, removeFirst.height / 2)
+            compare(edits.count, 5)
+            rows = argsOf(edits, 4)[1]
+            compare(rows.length, 3)
+            compare(rows[0].name, "次数")
+            wait(0)
+            verify(findChild(details, "bpParamUp_inputs_0").enabled === false)
+        }
     }
 }

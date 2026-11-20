@@ -111,6 +111,8 @@ Column {
                 return textEditor
             case "list":
                 return listView
+            case "params":
+                return paramsEditor
             case "log":
                 return logView
             case "action":
@@ -304,6 +306,15 @@ Column {
             wrapMode: Text.Wrap
             color: Theme.colors.textSecondary
             font.pixelSize: Theme.type.label.size
+        }
+    }
+
+    Component {
+        id: paramsEditor
+
+        ParamEditor {
+            spec: field.spec
+            onEdited: value => field.edited(value)
         }
     }
 

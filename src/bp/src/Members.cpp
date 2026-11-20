@@ -371,36 +371,143 @@ Json eventChoicesOf(const Context& context, const ControlInfo* control, const st
     return choices;
 }
 
-Json paramListField(std::string name, std::string label, const nlohmann::json& params, const Asset& asset,
-                    const Context& context)
+std::string paramNameBase(const Context& context)
 {
-    Json value = params.is_array() ? Json(params) : Json::array();
-    Json made = field(std::move(name), std::move(label), "list", value);
-    for (const nlohmann::json& entry : value) {
-        const std::string paramName = textMember(entry, "name");
-        const std::string type = textMember(entry, "type", "any");
-        made["items"].push_back(itemOf("", paramName, typeTitle(asset, context, type), ""));
+    const std::string text = say(context, "name:newParam");
+    return validName(text) ? text : std::string("NewParam");
+}
+
+Json typeChoices(const Asset& asset, const Context& context, bool allowExec)
+{
+    Json choices = Json::array();
+    for (const char* base : {"bool", "int", "float", "text", "point", "region", "image", "color", "key", "duration",
+                             "component", "any"}) {
+        const std::string_view name(base);
+        std::string text = typeTitle(asset, context, base);
+        std::string_view pickedKey;
+        if (name == "int") {
+            pickedKey = "variable:type:integer";
+        } else if (name == "float") {
+            pickedKey = "variable:type:decimal";
+        }
+        if (!pickedKey.empty()) {
+            const std::string picked = say(context, pickedKey);
+            if (!picked.empty()) {
+                text = picked;
+            }
+        }
+        choices.push_back(choiceOf(base, std::move(text)));
     }
+    for (const StructDef& def : asset.structs) {
+        const std::string type = "struct:" + def.id;
+        choices.push_back(choiceOf(type, def.name.empty() ? typeTitle(asset, context, type) : def.name));
+    }
+    for (const EnumDef& def : asset.enums) {
+        const std::string type = "enum:" + def.id;
+        choices.push_back(choiceOf(type, def.name.empty() ? typeTitle(asset, context, type) : def.name));
+    }
+    if (allowExec) {
+        const std::string text = say(context, "type:exec");
+        choices.push_back(choiceOf("exec", text.empty() ? std::string("exec") : text));
+    }
+    return choices;
+}
+
+Json containerChoices(const Context& context)
+{
+    Json choices = Json::array();
+    choices.push_back(choiceOf("", say(context, "variable:single")));
+    choices.push_back(choiceOf("list", say(context, "variable:list")));
+    choices.push_back(choiceOf("set", say(context, "variable:set")));
+    choices.push_back(choiceOf("dict", say(context, "variable:dict")));
+    return choices;
+}
+
+std::vector<Param> paramsOfLocals(const std::vector<Variable>& locals)
+{
+    std::vector<Param> params;
+    params.reserve(locals.size());
+    for (const Variable& local : locals) {
+        Param param;
+        param.id = local.id;
+        param.name = local.name;
+        param.type = local.type;
+        param.defaultValue = local.defaultValue;
+        params.push_back(std::move(param));
+    }
+    return params;
+}
+
+std::vector<Param> paramsOfData(const nlohmann::json& data)
+{
+    std::vector<Param> params;
+    if (!data.is_object()) {
+        return params;
+    }
+    const auto found = data.find("params");
+    if (found == data.end() || !found->is_array()) {
+        return params;
+    }
+    for (const nlohmann::json& entry : *found) {
+        Param param;
+        param.id = textMember(entry, "id");
+        param.name = textMember(entry, "name");
+        param.type = textMember(entry, "type", "any");
+        if (entry.is_object() && entry.contains("default")) {
+            param.defaultValue = entry["default"];
+        }
+        params.push_back(std::move(param));
+    }
+    return params;
+}
+
+Json paramsField(const Asset& asset, const Context& context, std::string name, std::string label,
+                 const std::vector<Param>& params, bool defaults, bool allowExec)
+{
+    Json rows = Json::array();
+    Json items = Json::array();
+    for (const Param& param : params) {
+        std::string base = param.type;
+        std::string container;
+        if (const std::optional<Type> parsed = parseType(param.type)) {
+            base = formatType(elementOf(*parsed));
+            container = containerName(*parsed);
+        }
+        Json entry = Json::object();
+        entry["id"] = param.id;
+        entry["name"] = param.name;
+        entry["type"] = param.type;
+        entry["base"] = std::move(base);
+        entry["container"] = std::move(container);
+        if (defaults) {
+            entry["default"] = param.defaultValue;
+        }
+        rows.push_back(std::move(entry));
+        items.push_back(itemOf("", param.name, typeTitle(asset, context, param.type), ""));
+    }
+    Json made = field(std::move(name), std::move(label), "params", std::move(rows));
+    made["items"] = std::move(items);
+    made["types"] = typeChoices(asset, context, allowExec);
+    made["containers"] = containerChoices(context);
+    made["defaults"] = defaults;
+    made["allowExec"] = allowExec;
+    made["newName"] = paramNameBase(context);
     return made;
 }
 
-Json localsField(const Graph& graph, const Asset& asset, const Context& context)
+bool execAllowed(const Graph& graph)
 {
-    Json value = Json::array();
-    for (const Variable& variable : graph.locals) {
-        Json entry = Json::object();
-        entry["id"] = variable.id;
-        entry["name"] = variable.name;
-        entry["type"] = variable.type;
-        entry["default"] = variable.defaultValue;
-        value.push_back(std::move(entry));
+    switch (graph.kind) {
+    case GraphKind::Event:
+    case GraphKind::Function:
+    case GraphKind::Machine:
+    case GraphKind::State:
+        return false;
+    case GraphKind::Macro:
+    case GraphKind::Collapsed:
+        return true;
     }
-    Json made = field("locals", say(context, "detail:locals"), "list", value);
-    for (const Variable& variable : graph.locals) {
-        made["items"].push_back(itemOf("sliders-horizontal", variable.name,
-                                       typeTitle(asset, context, variable.type), ""));
-    }
-    return made;
+    return false;
 }
 
 Json countField(const Context& context, const Node& node)
@@ -505,14 +612,8 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         named.insert("name");
         fields.push_back(field("name", say(context, "detail:name"), "text", textMember(node.data, "name")));
         named.insert("params");
-        Json paramsValue = Json::array();
-        if (node.data.is_object()) {
-            const auto found = node.data.find("params");
-            if (found != node.data.end()) {
-                paramsValue = *found;
-            }
-        }
-        fields.push_back(paramListField("params", say(context, "field:params"), paramsValue, asset, context));
+        fields.push_back(paramsField(asset, context, "params", say(context, "field:params"), paramsOfData(node.data), true,
+                                     false));
         named.insert("public");
         fields.push_back(field("public", say(context, "detail:public"), "toggle",
                                boolMember(node.data, "public", false)));
@@ -720,33 +821,17 @@ Json macroDetails(const Asset& asset, const Graph& graph, const Context& context
 
 Json functionDetails(const Asset& asset, const Graph& graph, const Context& context)
 {
+    const bool exec = execAllowed(graph);
     Json fields = Json::array();
     fields.push_back(field("name", say(context, "detail:name"), "text", graph.name));
     fields.push_back(field("public", say(context, "detail:public"), "toggle", graph.isPublic));
     fields.push_back(field("pure", say(context, "detail:pure"), "toggle", graph.pure));
     fields.push_back(field("category", say(context, "detail:category"), "text", graph.category));
     fields.push_back(field("description", say(context, "detail:description"), "text", graph.description));
-    Json inputs = Json::array();
-    for (const Param& param : graph.inputs) {
-        Json entry = Json::object();
-        entry["id"] = param.id;
-        entry["name"] = param.name;
-        entry["type"] = param.type;
-        entry["default"] = param.defaultValue;
-        inputs.push_back(std::move(entry));
-    }
-    Json outputs = Json::array();
-    for (const Param& param : graph.outputs) {
-        Json entry = Json::object();
-        entry["id"] = param.id;
-        entry["name"] = param.name;
-        entry["type"] = param.type;
-        entry["default"] = param.defaultValue;
-        outputs.push_back(std::move(entry));
-    }
-    fields.push_back(paramListField("inputs", say(context, "detail:inputs"), inputs, asset, context));
-    fields.push_back(paramListField("outputs", say(context, "detail:outputs"), outputs, asset, context));
-    fields.push_back(localsField(graph, asset, context));
+    fields.push_back(paramsField(asset, context, "inputs", say(context, "detail:inputs"), graph.inputs, true, exec));
+    fields.push_back(paramsField(asset, context, "outputs", say(context, "detail:outputs"), graph.outputs, false, exec));
+    fields.push_back(
+        paramsField(asset, context, "locals", say(context, "detail:locals"), paramsOfLocals(graph.locals), true, false));
     Json groups = Json::array();
     Json group = Json::object();
     group["title"] = "";
@@ -1028,6 +1113,9 @@ std::string nextId(const Asset& asset, char prefix, std::set<std::string, std::l
     return id;
 }
 
+bool defaultFromText(const Asset& asset, std::string_view type, std::string_view text, const Context& context,
+                     nlohmann::json& value, std::string& reason);
+
 bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std::vector<Param>& existing,
                      const Context& context, std::vector<Param>& result, std::string& reason, bool allowExec = false)
 {
@@ -1040,6 +1128,8 @@ bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std:
     for (const nlohmann::json& entry : value) {
         Param param;
         bool hasDefault = false;
+        bool hasText = false;
+        std::string defaultText;
         if (entry.is_string()) {
             param.name = entry.get<std::string>();
             param.type = "any";
@@ -1050,6 +1140,10 @@ bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std:
             if (entry.contains("default")) {
                 param.defaultValue = entry["default"];
                 hasDefault = true;
+            }
+            if (entry.contains("defaultText") && entry["defaultText"].is_string()) {
+                defaultText = entry["defaultText"].get<std::string>();
+                hasText = true;
             }
         } else {
             reason = reasonNotFound(context);
@@ -1063,10 +1157,8 @@ bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std:
             reason = fill(say(context, "reason:typeTaken"), {param.name});
             return false;
         }
-        if (!allowExec || param.type != "exec") {
-            if (!parseType(param.type).has_value()) {
-                param.type = "any";
-            }
+        if (!parseType(param.type).has_value() && !(allowExec && param.type == "exec")) {
+            param.type = "any";
         }
         if (param.id.empty() || ids.contains(param.id)) {
             for (const Param& old : existing) {
@@ -1080,8 +1172,22 @@ bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std:
             param.id = nextId(asset, 'p', ids);
         }
         ids.insert(param.id);
-        if (!hasDefault) {
-            param.defaultValue = defaultValue(asset, param.type);
+        const Param* old = nullptr;
+        for (const Param& each : existing) {
+            if (each.id == param.id) {
+                old = &each;
+                break;
+            }
+        }
+        if (hasText) {
+            nlohmann::json made;
+            if (!defaultFromText(asset, param.type, defaultText, context, made, reason)) {
+                return false;
+            }
+            param.defaultValue = std::move(made);
+        } else if (!hasDefault) {
+            param.defaultValue = old != nullptr && old->type == param.type ? old->defaultValue
+                                                                          : defaultValue(asset, param.type);
         }
         result.push_back(std::move(param));
     }
@@ -1854,7 +1960,7 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
         const std::vector<Param>& existing = field == "inputs" ? graph->inputs : graph->outputs;
         std::vector<Param> params;
         std::string reason;
-        if (!normalizeParams(next, value, existing, context, params, reason)) {
+        if (!normalizeParams(next, value, existing, context, params, reason, execAllowed(*graph))) {
             return refuse(std::move(reason));
         }
         if (field == "inputs") {
@@ -1881,9 +1987,7 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
             variable.name = textMember(entry, "name");
             variable.type = textMember(entry, "type", "any");
             const bool hasDefault = entry.contains("default");
-            if (hasDefault) {
-                variable.defaultValue = entry["default"];
-            }
+            const bool hasText = entry.contains("defaultText") && entry["defaultText"].is_string();
             if (!validName(variable.name)) {
                 return refuse(fill(say(context, "reason:variableName"), {variable.name}));
             }
@@ -1905,10 +2009,48 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
                 variable.id = nextId(next, 'v', ids);
             }
             ids.insert(variable.id);
-            if (!hasDefault) {
+            if (hasText) {
+                nlohmann::json made;
+                std::string reason;
+                if (!defaultFromText(next, variable.type, entry["defaultText"].get<std::string>(), context, made,
+                                     reason)) {
+                    return refuse(std::move(reason));
+                }
+                variable.defaultValue = std::move(made);
+            } else if (hasDefault) {
+                variable.defaultValue = entry["default"];
+            } else if (const Variable* old = findVariable(next, variable.id);
+                       old != nullptr && old->type == variable.type) {
+                variable.defaultValue = old->defaultValue;
+            } else {
                 variable.defaultValue = defaultValue(next, variable.type);
             }
             locals.push_back(std::move(variable));
+        }
+        std::size_t missing = 0;
+        std::string missingName;
+        for (const Variable& old : graph->locals) {
+            bool kept = false;
+            for (const Variable& each : locals) {
+                if (each.id == old.id) {
+                    kept = true;
+                }
+            }
+            if (kept) {
+                continue;
+            }
+            for (const Graph& other : next.graphs) {
+                for (const Node& node : other.nodes) {
+                    if ((node.type == "var.get" || node.type == "var.set")
+                        && textMember(node.data, "variable") == old.id) {
+                        ++missing;
+                        missingName = old.name;
+                    }
+                }
+            }
+        }
+        if (missing > 0) {
+            return refuse(fill(say(context, "reason:variableUsed"), {missingName, std::to_string(missing)}));
         }
         graph->locals = std::move(locals);
         return changed(std::move(next));
@@ -2068,6 +2210,156 @@ bool defaultOfSpec(const Asset& asset, const std::string& type, const nlohmann::
     }
     result = value;
     return true;
+}
+
+std::vector<double> numbersOfText(std::string_view text)
+{
+    std::vector<double> values;
+    std::size_t at = 0;
+    while (at <= text.size()) {
+        const std::size_t comma = text.find(',', at);
+        const std::size_t end = comma == std::string_view::npos ? text.size() : comma;
+        const std::string piece = trim(text.substr(at, end - at));
+        if (!piece.empty()) {
+            double number = 0;
+            if (!numberFromText(piece, number)) {
+                return {};
+            }
+            values.push_back(number);
+        }
+        if (comma == std::string_view::npos) {
+            break;
+        }
+        at = comma + 1;
+    }
+    return values;
+}
+
+bool defaultFromText(const Asset& asset, std::string_view type, std::string_view text, const Context& context,
+                     nlohmann::json& value, std::string& reason)
+{
+    const auto refuse = [&context, &reason](const std::string& shown) {
+        reason = fill(say(context, "reason:paramDefault"), {shown});
+        return false;
+    };
+    const std::optional<Type> parsed = parseType(type);
+    if (!parsed.has_value()) {
+        return refuse(std::string(type));
+    }
+    const std::string given = trim(text);
+    if (given.empty()) {
+        value = defaultValue(asset, type);
+        return true;
+    }
+    if (parsed->container != Container::None) {
+        const nlohmann::json made = nlohmann::json::parse(given, nullptr, false);
+        const bool fits = parsed->container == Container::Dict ? made.is_object() : made.is_array();
+        if (made.is_discarded() || !fits) {
+            return refuse(typeTitle(asset, context, type));
+        }
+        value = made;
+        return true;
+    }
+    switch (parsed->base) {
+    case Base::Bool:
+        if (given == "true" || given == "1") {
+            value = true;
+            return true;
+        }
+        if (given == "false" || given == "0") {
+            value = false;
+            return true;
+        }
+        return refuse(typeTitle(asset, context, type));
+    case Base::Int: {
+        double number = 0;
+        if (!numberFromText(given, number)) {
+            return refuse(typeTitle(asset, context, type));
+        }
+        value = static_cast<long long>(std::llround(number));
+        return true;
+    }
+    case Base::Float:
+    case Base::Duration: {
+        double number = 0;
+        if (!numberFromText(given, number)) {
+            return refuse(typeTitle(asset, context, type));
+        }
+        value = number;
+        return true;
+    }
+    case Base::Point: {
+        const nlohmann::json made = nlohmann::json::parse(given, nullptr, false);
+        if (made.is_object()) {
+            const bool saved = made.contains("point") && made["point"].is_string();
+            const bool placed = made.contains("x") && made["x"].is_number() && made.contains("y")
+                             && made["y"].is_number();
+            if (!saved && !placed) {
+                return refuse(typeTitle(asset, context, type));
+            }
+            value = made;
+            return true;
+        }
+        const std::vector<double> numbers = numbersOfText(given);
+        if (numbers.size() != 2) {
+            return refuse(typeTitle(asset, context, type));
+        }
+        value = nlohmann::json{{"x", numbers[0]}, {"y", numbers[1]}};
+        return true;
+    }
+    case Base::Region: {
+        const nlohmann::json made = nlohmann::json::parse(given, nullptr, false);
+        if (made.is_object()) {
+            const bool saved = made.contains("region") && made["region"].is_string();
+            const bool placed = made.contains("x") && made["x"].is_number() && made.contains("y")
+                             && made["y"].is_number() && made.contains("width") && made["width"].is_number()
+                             && made.contains("height") && made["height"].is_number();
+            if (!saved && !placed) {
+                return refuse(typeTitle(asset, context, type));
+            }
+            value = made;
+            return true;
+        }
+        const std::vector<double> numbers = numbersOfText(given);
+        if (numbers.size() != 4) {
+            return refuse(typeTitle(asset, context, type));
+        }
+        value = nlohmann::json{{"x", numbers[0]}, {"y", numbers[1]}, {"width", numbers[2]}, {"height", numbers[3]}};
+        return true;
+    }
+    case Base::Text:
+    case Base::Image:
+    case Base::Color:
+    case Base::Key:
+    case Base::Component:
+        value = given;
+        return true;
+    case Base::Enum:
+        if (const EnumDef* def = findEnum(asset, parsed->name)) {
+            if (std::find(def->options.begin(), def->options.end(), given) == def->options.end()) {
+                reason = fill(say(context, "reason:paramOption"), {given, def->name});
+                return false;
+            }
+        }
+        value = given;
+        return true;
+    case Base::Struct: {
+        const nlohmann::json made = nlohmann::json::parse(given, nullptr, false);
+        if (!made.is_object()) {
+            return refuse(typeTitle(asset, context, type));
+        }
+        value = made;
+        return true;
+    }
+    case Base::Any: {
+        const nlohmann::json made = nlohmann::json::parse(given, nullptr, false);
+        value = made.is_discarded() ? nlohmann::json(given) : made;
+        return true;
+    }
+    case Base::Object:
+        return refuse(typeTitle(asset, context, type));
+    }
+    return refuse(typeTitle(asset, context, type));
 }
 
 bool kindEditable(const Type& type)
@@ -2520,6 +2812,8 @@ Json Blueprint::typeInfo(std::string_view name) const
         made["id"] = def->id;
         made["kind"] = "dispatcher";
         made["params"] = paramsJson(def->params);
+        made["paramField"] =
+            paramsField(*m_asset, *m_context, "params", say(*m_context, "field:params"), def->params, false, false);
         made["public"] = def->isPublic;
         return made;
     }
@@ -3199,6 +3493,26 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
         }
         if (given == "public") {
             def->isPublic = value.is_boolean() && value.get<bool>();
+            return changed(std::move(next), id);
+        }
+        if (given == "params") {
+            std::vector<Param> params;
+            std::string reason;
+            if (!normalizeParams(next, value, def->params, context, params, reason)) {
+                return refuse(std::move(reason));
+            }
+            def->params = std::move(params);
+            for (Graph& graph : next.graphs) {
+                std::vector<std::string> targets;
+                for (const Node& node : graph.nodes) {
+                    if (node.type.starts_with("dispatcher.") && textMember(node.data, "dispatcher") == id) {
+                        targets.push_back(node.id);
+                    }
+                }
+                for (const std::string& node : targets) {
+                    prunePins(next, graph, node, context);
+                }
+            }
             return changed(std::move(next), id);
         }
         if (given == "addParam") {

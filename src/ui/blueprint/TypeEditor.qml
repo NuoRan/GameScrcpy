@@ -22,6 +22,8 @@ T.Popup {
     readonly property var options: info.options ?? []
     readonly property var members: info.members ?? []
     readonly property var params: info.params ?? []
+    readonly property var paramField: info.paramField ?? ({})
+    readonly property string shownName: (info.name ?? "") !== "" ? String(info.name) : typeName
 
     function showType(name: string) {
         typeName = name
@@ -44,7 +46,10 @@ T.Popup {
     }
 
     function kindName(): string {
-        return kind === "struct" ? qsTr("Structure") : kind === "enum" ? qsTr("Enum") : kind === "class" ? qsTr("Class") : ""
+        return kind === "struct" ? qsTr("Structure")
+             : kind === "enum" ? qsTr("Enum")
+             : kind === "dispatcher" ? qsTr("Event dispatcher")
+             : kind === "class" ? qsTr("Class") : ""
     }
 
     function typeChoices(): var {
@@ -118,7 +123,7 @@ T.Popup {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - parent.spacing - Theme.size.iconSmall - closeButton.width
                     textFormat: Text.PlainText
-                    text: editor.typeName !== "" ? editor.typeName : qsTr("New type")
+                    text: editor.shownName
                     elide: Text.ElideRight
                     color: Theme.colors.textPrimary
                     font.pixelSize: Theme.type.heading.size
@@ -157,7 +162,7 @@ T.Popup {
 
             DetailField {
                 width: parent.width
-                spec: ({ name: "name", label: qsTr("Name"), kind: "text", value: editor.typeName })
+                spec: ({ name: "name", label: qsTr("Name"), kind: "text", value: editor.shownName })
                 onEdited: value => editor.edit("name", value)
             }
 
@@ -431,6 +436,19 @@ T.Popup {
                     iconName: "plus"
                     text: qsTr("Add a constructor parameter")
                     onClicked: editor.edit("addCtorParam", "")
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.space.xs
+                visible: editor.kind === "dispatcher" && Object.keys(editor.paramField).length > 0
+
+                DetailField {
+                    objectName: "bpDispatcherParams"
+                    width: parent.width
+                    spec: editor.paramField
+                    onEdited: value => editor.edit("params", value)
                 }
             }
 

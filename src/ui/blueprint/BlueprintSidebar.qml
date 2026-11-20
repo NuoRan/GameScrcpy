@@ -60,6 +60,10 @@ Item {
             typeEditor.showType(key.substring(4))
             return
         }
+        if (key.startsWith("dispatcher:")) {
+            typeEditor.showType(key.substring(11))
+            return
+        }
         sidebar.itemActivated(payload)
     }
 

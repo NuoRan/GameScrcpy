@@ -743,6 +743,111 @@ TEST_CASE("R10 BP-APP-130 the model collapses blocks into a graph, expands it ag
     CHECK(nodeCount(model) == 2);
 }
 
+namespace {
+
+QVariantMap detailFieldOf(const BlueprintModel& model, const QString& name)
+{
+    for (const QVariant& group : model.details().value(QStringLiteral("groups")).toList()) {
+        for (const QVariant& field : group.toMap().value(QStringLiteral("fields")).toList()) {
+            if (field.toMap().value(QStringLiteral("name")).toString() == name) {
+                return field.toMap();
+            }
+        }
+    }
+    return {};
+}
+
+}
+
+TEST_CASE("R10 BP-APP-110 a function page shows and edits its inputs without a selection")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setPage(QStringLiteral("f1"));
+    model.setSelection({});
+    CHECK(model.details().value(QStringLiteral("title")).toString() == QStringLiteral("Combo"));
+    const QVariantMap inputs = detailFieldOf(model, QStringLiteral("inputs"));
+    REQUIRE_FALSE(inputs.isEmpty());
+    CHECK(inputs.value(QStringLiteral("kind")).toString() == QStringLiteral("params"));
+    CHECK(inputs.value(QStringLiteral("defaults")).toBool());
+    CHECK(inputs.value(QStringLiteral("newName")).toString() == QStringLiteral("NewParam"));
+    CHECK(inputs.value(QStringLiteral("types")).toList().size() >= 12);
+    CHECK(inputs.value(QStringLiteral("value")).toList().isEmpty());
+    CHECK_FALSE(detailFieldOf(model, QStringLiteral("outputs")).isEmpty());
+    CHECK_FALSE(detailFieldOf(model, QStringLiteral("locals")).isEmpty());
+
+    QVariantMap row{{QStringLiteral("name"), QStringLiteral("times")},
+                    {QStringLiteral("type"), QStringLiteral("int")},
+                    {QStringLiteral("defaultText"), QStringLiteral("4")}};
+    CHECK(model.editDetail(QStringLiteral("inputs"), QVariantList{row}).isEmpty());
+    CHECK(text.edits() == 1);
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"times\"")));
+    const QVariantMap stored = detailFieldOf(model, QStringLiteral("inputs"));
+    REQUIRE(stored.value(QStringLiteral("value")).toList().size() == 1);
+    const QVariantMap made = stored.value(QStringLiteral("value")).toList().front().toMap();
+    CHECK(made.value(QStringLiteral("name")).toString() == QStringLiteral("times"));
+    CHECK(made.value(QStringLiteral("type")).toString() == QStringLiteral("int"));
+    CHECK(made.value(QStringLiteral("default")).toInt() == 4);
+    const QString id = made.value(QStringLiteral("id")).toString();
+    CHECK_FALSE(id.isEmpty());
+
+    CHECK(model.canUndo());
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(text.text() == kBlueprint);
+    CHECK(detailFieldOf(model, QStringLiteral("inputs")).value(QStringLiteral("value")).toList().isEmpty());
+
+    const int edits = text.edits();
+    QVariantMap bad{{QStringLiteral("name"), QStringLiteral("1bad")},
+                    {QStringLiteral("type"), QStringLiteral("int")}};
+    CHECK_FALSE(model.editDetail(QStringLiteral("inputs"), QVariantList{bad}).isEmpty());
+    CHECK(text.edits() == edits);
+    CHECK_FALSE(model.editDetail(QStringLiteral("outputs"), QStringLiteral("not a list")).isEmpty());
+    CHECK(text.edits() == edits);
+}
+
+TEST_CASE("R10 BP-APP-111 one row change is one undo step on a function page")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setPage(QStringLiteral("f1"));
+    model.setSelection({});
+
+    QVariantList rows;
+    rows.push_back(QVariantMap{{QStringLiteral("name"), QStringLiteral("first")},
+                               {QStringLiteral("type"), QStringLiteral("int")}});
+    CHECK(model.editDetail(QStringLiteral("inputs"), rows).isEmpty());
+    CHECK(text.edits() == 1);
+    const QString firstId = detailFieldOf(model, QStringLiteral("inputs"))
+                                .value(QStringLiteral("value")).toList().front().toMap()
+                                .value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(firstId.isEmpty());
+
+    rows.push_back(QVariantMap{{QStringLiteral("name"), QStringLiteral("second")},
+                               {QStringLiteral("type"), QStringLiteral("text")}});
+    CHECK(model.editDetail(QStringLiteral("inputs"), rows).isEmpty());
+    CHECK(text.edits() == 2);
+
+    QVariantList kept;
+    kept.push_back(rows.front().toMap());
+    CHECK(model.editDetail(QStringLiteral("inputs"), kept).isEmpty());
+    CHECK(text.edits() == 3);
+    const QVariantList now = detailFieldOf(model, QStringLiteral("inputs")).value(QStringLiteral("value")).toList();
+    REQUIRE(now.size() == 1);
+    CHECK(now.front().toMap().value(QStringLiteral("id")).toString() == firstId);
+
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(text.edits() >= 3);
+    CHECK(detailFieldOf(model, QStringLiteral("inputs")).value(QStringLiteral("value")).toList().size() == 2);
+}
+
 #include "BlueprintModelTests.moc"
 
 namespace {

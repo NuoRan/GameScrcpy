@@ -1002,6 +1002,314 @@ TEST_CASE("R10: function inputs are added and removed through the type editor")
     CHECK(gs::bp::findGraph(*outcome.asset, "f1")->name == "Chain");
 }
 
+TEST_CASE("R10: a function's signature is a params field with types, rows and defaults")
+{
+    Fixture fixture;
+    const Json details = fixture.blueprint->details("f1", "");
+    const Json* inputs = detailField(details, "inputs");
+    REQUIRE(inputs != nullptr);
+    CHECK((*inputs)["kind"] == "params");
+    CHECK((*inputs)["defaults"] == true);
+    CHECK((*inputs)["allowExec"] == false);
+    CHECK((*inputs)["newName"] == "NewParam");
+    REQUIRE((*inputs)["value"].size() == 1);
+    CHECK((*inputs)["value"][0]["id"] == "p4");
+    CHECK((*inputs)["value"][0]["name"] == "times");
+    CHECK((*inputs)["value"][0]["type"] == "int");
+    CHECK((*inputs)["value"][0]["base"] == "int");
+    CHECK((*inputs)["value"][0]["container"] == "");
+    CHECK((*inputs)["value"][0]["default"] == 3);
+    CHECK((*inputs)["items"].size() == 1);
+
+    bool structChoice = false;
+    bool enumChoice = false;
+    bool execChoice = false;
+    for (const Json& choice : (*inputs)["types"]) {
+        const std::string value = choice.value("value", std::string());
+        structChoice = structChoice || value == "struct:t1";
+        enumChoice = enumChoice || value == "enum:t2";
+        execChoice = execChoice || value == "exec";
+    }
+    CHECK(structChoice);
+    CHECK(enumChoice);
+    CHECK(!execChoice);
+    REQUIRE((*inputs)["containers"].size() == 4);
+    CHECK((*inputs)["containers"][0]["value"] == "");
+    CHECK((*inputs)["containers"][1]["value"] == "list");
+    CHECK((*inputs)["containers"][2]["value"] == "set");
+    CHECK((*inputs)["containers"][3]["value"] == "dict");
+
+    const Json* outputs = detailField(details, "outputs");
+    REQUIRE(outputs != nullptr);
+    CHECK((*outputs)["kind"] == "params");
+    CHECK((*outputs)["defaults"] == false);
+    CHECK((*outputs)["value"][0]["id"] == "p5");
+    CHECK(!(*outputs)["value"][0].contains("default"));
+
+    const Json* locals = detailField(details, "locals");
+    REQUIRE(locals != nullptr);
+    CHECK((*locals)["kind"] == "params");
+    CHECK((*locals)["defaults"] == true);
+    CHECK((*locals)["value"][0]["id"] == "v4");
+    CHECK((*locals)["value"][0]["name"] == "played");
+    CHECK((*locals)["value"][0]["default"] == 0);
+
+    const Json* name = detailField(details, "name");
+    REQUIRE(name != nullptr);
+    CHECK((*name)["value"] == "Combo");
+}
+
+TEST_CASE("R10: renaming, reordering and dropping parameter rows keeps or prunes their wires")
+{
+    Fixture fixture;
+    nlohmann::json rows = nlohmann::json::array();
+    rows.push_back(nlohmann::json{{"id", "p4"}, {"name", "count"}, {"type", "int"}, {"defaultText", "3"}});
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("f1", "", "inputs", rows);
+    REQUIRE(outcome.ok());
+    const gs::bp::Graph* function = gs::bp::findGraph(*outcome.asset, "f1");
+    REQUIRE(function != nullptr);
+    REQUIRE(function->inputs.size() == 1);
+    CHECK(function->inputs[0].id == "p4");
+    CHECK(function->inputs[0].name == "count");
+    CHECK(function->inputs[0].defaultValue == 3);
+    CHECK(hasWire(*function, "n20", "p4", "n22", "a"));
+    CHECK(valuesOf(*outcome.asset, "n12").contains("p4"));
+    fixture.adopt(outcome);
+
+    rows.push_back(nlohmann::json{{"name", "extra"}, {"type", "text"}});
+    outcome = fixture.blueprint->editDetail("f1", "", "inputs", rows);
+    REQUIRE(outcome.ok());
+    function = gs::bp::findGraph(*outcome.asset, "f1");
+    REQUIRE(function != nullptr);
+    REQUIRE(function->inputs.size() == 2);
+    CHECK(function->inputs[0].id == "p4");
+    CHECK(function->inputs[1].id != "p4");
+    CHECK(hasWire(*function, "n20", "p4", "n22", "a"));
+
+    nlohmann::json reordered = nlohmann::json::array();
+    reordered.push_back(rows[1]);
+    reordered.push_back(rows[0]);
+    const gs::bp::Outcome moved = fixture.blueprint->editDetail("f1", "", "inputs", reordered);
+    REQUIRE(moved.ok());
+    function = gs::bp::findGraph(*moved.asset, "f1");
+    REQUIRE(function != nullptr);
+    REQUIRE(function->inputs.size() == 2);
+    CHECK(function->inputs[0].name == "extra");
+    CHECK(function->inputs[1].id == "p4");
+    CHECK(hasWire(*function, "n20", "p4", "n22", "a"));
+
+    const gs::bp::Outcome dropped = fixture.blueprint->editDetail("f1", "", "inputs", nlohmann::json::array());
+    REQUIRE(dropped.ok());
+    function = gs::bp::findGraph(*dropped.asset, "f1");
+    REQUIRE(function != nullptr);
+    CHECK(function->inputs.empty());
+    CHECK(!hasWire(*function, "n20", "p4", "n22", "a"));
+    CHECK(!valuesOf(*dropped.asset, "n12").contains("p4"));
+}
+
+TEST_CASE("R10: a parameter row takes a typed default from its text and refuses what does not fit")
+{
+    Fixture fixture;
+    nlohmann::json rows = nlohmann::json::array();
+    rows.push_back(nlohmann::json{{"id", "p4"}, {"name", "times"}, {"type", "int"}, {"defaultText", "7"}});
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("f1", "", "inputs", rows);
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findGraph(*outcome.asset, "f1")->inputs[0].defaultValue == 7);
+    fixture.adopt(outcome);
+
+    rows[0]["defaultText"] = "";
+    outcome = fixture.blueprint->editDetail("f1", "", "inputs", rows);
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findGraph(*outcome.asset, "f1")->inputs[0].defaultValue == 0);
+    fixture.adopt(outcome);
+
+    CHECK(!fixture.blueprint->editDetail("f1", "", "inputs",
+                                         nlohmann::json::array({nlohmann::json{{"id", "p4"},
+                                                                               {"name", "times"},
+                                                                               {"type", "int"},
+                                                                               {"defaultText", "many"}}}))
+               .ok());
+
+    const gs::bp::Outcome flag = [&fixture]() {
+        nlohmann::json list = nlohmann::json::array();
+        list.push_back(nlohmann::json{{"id", "p9"}, {"name", "open"}, {"type", "bool"}, {"defaultText", "true"}});
+        return fixture.blueprint->editDetail("f1", "", "inputs", list);
+    }();
+    REQUIRE(flag.ok());
+    CHECK(gs::bp::findGraph(*flag.asset, "f1")->inputs[0].defaultValue == true);
+    fixture.adopt(flag);
+
+    const gs::bp::Outcome placed = [&fixture]() {
+        nlohmann::json list = nlohmann::json::array();
+        list.push_back(nlohmann::json{{"id", "p10"}, {"name", "spot"}, {"type", "point"},
+                                      {"defaultText", "0.25, 0.75"}});
+        return fixture.blueprint->editDetail("f1", "", "inputs", list);
+    }();
+    REQUIRE(placed.ok());
+    const nlohmann::json spot = gs::bp::findGraph(*placed.asset, "f1")->inputs[0].defaultValue;
+    CHECK(spot["x"] == 0.25);
+    CHECK(spot["y"] == 0.75);
+    fixture.adopt(placed);
+
+    const gs::bp::Outcome mode = [&fixture]() {
+        nlohmann::json list = nlohmann::json::array();
+        list.push_back(nlohmann::json{{"id", "p11"}, {"name", "mode"}, {"type", "enum:t2"},
+                                      {"defaultText", "fight"}});
+        return fixture.blueprint->editDetail("f1", "", "inputs", list);
+    }();
+    REQUIRE(mode.ok());
+    CHECK(gs::bp::findGraph(*mode.asset, "f1")->inputs[0].defaultValue == "fight");
+    fixture.adopt(mode);
+
+    CHECK(!fixture.blueprint->editDetail("f1", "", "inputs",
+                                         nlohmann::json::array({nlohmann::json{{"id", "p11"},
+                                                                               {"name", "mode"},
+                                                                               {"type", "enum:t2"},
+                                                                               {"defaultText", "walk"}}}))
+               .ok());
+    const gs::bp::Outcome blank = fixture.blueprint->editDetail(
+        "f1", "", "inputs",
+        nlohmann::json::array({nlohmann::json{{"id", "p11"}, {"name", "mode"}, {"type", "enum:t2"},
+                                              {"defaultText", " "}}}));
+    REQUIRE(blank.ok());
+    CHECK(gs::bp::findGraph(*blank.asset, "f1")->inputs[0].defaultValue == "idle");
+}
+
+TEST_CASE("R10: a parameter row with no default of its own keeps the one it had")
+{
+    Fixture fixture;
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail(
+        "f1", "", "inputs",
+        nlohmann::json::array({nlohmann::json{{"id", "p4"}, {"name", "times"}, {"type", "int"}}}));
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findGraph(*outcome.asset, "f1")->inputs[0].defaultValue == 3);
+    fixture.adopt(outcome);
+
+    outcome = fixture.blueprint->editDetail(
+        "f1", "", "inputs",
+        nlohmann::json::array({nlohmann::json{{"id", "p4"}, {"name", "times"}, {"type", "text"}}}));
+    REQUIRE(outcome.ok());
+    const gs::bp::Graph* function = gs::bp::findGraph(*outcome.asset, "f1");
+    REQUIRE(function != nullptr);
+    CHECK(function->inputs[0].defaultValue == "");
+    CHECK(hasWire(*function, "n20", "p4", "n22", "a"));
+}
+
+TEST_CASE("R10: a local variable still read or written cannot be dropped from the rows")
+{
+    Fixture fixture;
+    gs::bp::Outcome added = fixture.blueprint->add("f1", "var.get:v4", 400, 200, "", "");
+    REQUIRE(added.ok());
+    fixture.adopt(added);
+    const gs::bp::Outcome refused = fixture.blueprint->editDetail("f1", "", "locals", nlohmann::json::array());
+    CHECK(!refused.ok());
+    CHECK(!refused.reason.empty());
+    const gs::bp::Graph* function = gs::bp::findGraph(fixture.blueprint->asset(), "f1");
+    REQUIRE(function != nullptr);
+    CHECK(function->locals.size() == 1);
+
+    const gs::bp::Outcome renamed = fixture.blueprint->editDetail(
+        "f1", "", "locals",
+        nlohmann::json::array({nlohmann::json{{"id", "v4"}, {"name", "turns"}, {"type", "int"},
+                                              {"defaultText", "2"}}}));
+    REQUIRE(renamed.ok());
+    function = gs::bp::findGraph(*renamed.asset, "f1");
+    REQUIRE(function != nullptr);
+    REQUIRE(function->locals.size() == 1);
+    CHECK(function->locals[0].id == "v4");
+    CHECK(function->locals[0].name == "turns");
+    CHECK(function->locals[0].defaultValue == 2);
+}
+
+TEST_CASE("R10: a custom event shows its parameters as rows and keeps their wires")
+{
+    Fixture fixture;
+    const Json details = fixture.blueprint->details("g1", "n3");
+    const Json* params = detailField(details, "params");
+    REQUIRE(params != nullptr);
+    CHECK((*params)["kind"] == "params");
+    CHECK((*params)["defaults"] == true);
+    REQUIRE((*params)["value"].size() == 1);
+    CHECK((*params)["value"][0]["id"] == "p21");
+    CHECK((*params)["value"][0]["base"] == "int");
+    CHECK((*params)["value"][0]["default"] == 1);
+
+    nlohmann::json rows = nlohmann::json::array();
+    rows.push_back(nlohmann::json{{"id", "p21"}, {"name", "amount"}, {"type", "int"}, {"defaultText", "9"}});
+    rows.push_back(nlohmann::json{{"name", "label"}, {"type", "text"}});
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n3", "params", rows);
+    REQUIRE(outcome.ok());
+    const Json stored = dataOf(*outcome.asset, "n3")["params"];
+    REQUIRE(stored.size() == 2);
+    CHECK(stored[0]["id"] == "p21");
+    CHECK(stored[0]["default"] == 9);
+    CHECK(valuesOf(*outcome.asset, "n15").contains("p21"));
+    fixture.adopt(outcome);
+
+    const gs::bp::Outcome dropped =
+        fixture.blueprint->editDetail("g1", "n3", "params", nlohmann::json::array());
+    REQUIRE(dropped.ok());
+    CHECK(dataOf(*dropped.asset, "n3")["params"].empty());
+    CHECK(!valuesOf(*dropped.asset, "n15").contains("p21"));
+}
+
+TEST_CASE("R10: a dispatcher's parameters are one params field in its type info")
+{
+    Fixture fixture;
+    const Json info = fixture.blueprint->typeInfo("changed");
+    CHECK(info["kind"] == "dispatcher");
+    const Json& field = info["paramField"];
+    CHECK(field["kind"] == "params");
+    CHECK(field["defaults"] == false);
+    REQUIRE(field["value"].size() == 1);
+    CHECK(field["value"][0]["id"] == "p3");
+    CHECK(field["value"][0]["base"] == "bool");
+    CHECK(fixture.blueprint->typeInfo("d1")["name"] == "changed");
+
+    nlohmann::json rows = nlohmann::json::array();
+    rows.push_back(nlohmann::json{{"id", "p3"}, {"name", "on"}, {"type", "bool"}});
+    rows.push_back(nlohmann::json{{"name", "why"}, {"type", "text"}});
+    gs::bp::Outcome outcome = fixture.blueprint->editType("changed", "params", rows);
+    REQUIRE(outcome.ok());
+    const gs::bp::Dispatcher* def = gs::bp::findDispatcher(*outcome.asset, "d1");
+    REQUIRE(def != nullptr);
+    REQUIRE(def->params.size() == 2);
+    CHECK(def->params[0].id == "p3");
+    CHECK(def->params[0].name == "on");
+    CHECK(def->params[1].type == "text");
+    CHECK(valuesOf(*outcome.asset, "n14").contains("p3"));
+    fixture.adopt(outcome);
+
+    rows.pop_back();
+    outcome = fixture.blueprint->editType("changed", "params", rows);
+    REQUIRE(outcome.ok());
+    REQUIRE(gs::bp::findDispatcher(*outcome.asset, "d1")->params.size() == 1);
+    CHECK(valuesOf(*outcome.asset, "n14").contains("p3"));
+    fixture.adopt(outcome);
+
+    CHECK(!fixture.blueprint->editType("changed", "params",
+                                       nlohmann::json::array({nlohmann::json{{"name", "1bad"}, {"type", "bool"}}}))
+               .ok());
+}
+
+TEST_CASE("R10: parameter rows refuse names that cannot be written")
+{
+    Fixture fixture;
+    CHECK(!fixture.blueprint->editDetail("f1", "", "inputs",
+                                         nlohmann::json::array({nlohmann::json{{"name", "1bad"},
+                                                                               {"type", "int"}}}))
+               .ok());
+    CHECK(!fixture.blueprint->editDetail("f1", "", "inputs",
+                                         nlohmann::json::array({nlohmann::json{{"name", "same"}, {"type", "int"}},
+                                                                nlohmann::json{{"name", "same"}, {"type", "int"}}}))
+               .ok());
+    const gs::bp::Outcome outcome = fixture.blueprint->editDetail(
+        "f1", "", "inputs",
+        nlohmann::json::array({nlohmann::json{{"id", "p4"}, {"name", "times"}, {"type", "nonsense"}}}));
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findGraph(*outcome.asset, "f1")->inputs[0].type == "any");
+}
+
 
 
 

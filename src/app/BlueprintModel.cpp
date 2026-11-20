@@ -825,8 +825,16 @@ void BlueprintModel::publish()
 void BlueprintModel::publishDetails()
 {
     QVariantMap made;
-    if (m_bp != nullptr && m_selection.size() == 1) {
-        const QString key = m_selection.front();
+    bool owned = m_bp != nullptr && m_selection.size() == 1;
+    if (m_bp != nullptr && m_selection.isEmpty() && !m_page.isEmpty()) {
+        for (const bp::Graph& graph : m_bp->asset().graphs) {
+            if (graph.kind == bp::GraphKind::Function && qs(graph.id) == m_page) {
+                owned = true;
+            }
+        }
+    }
+    if (owned) {
+        const QString key = m_selection.isEmpty() ? QString() : m_selection.front();
         made = variantOf(m_bp->details(utf8(m_page), utf8(key))).toMap();
         QVariantList entries;
         for (auto it = m_machines.cbegin(); it != m_machines.cend(); ++it) {
@@ -1160,10 +1168,11 @@ QString BlueprintModel::open(const QString& node)
 QString BlueprintModel::editDetail(const QString& name, const QVariant& value)
 {
     gs::bp::Blueprint* edited = blueprint();
-    if (edited == nullptr || m_selection.size() != 1) {
+    if (edited == nullptr || m_selection.size() > 1) {
         return {};
     }
-    return apply(edited->editDetail(utf8(m_page), utf8(m_selection.front()), utf8(name), jsonOf(value)));
+    const QString key = m_selection.isEmpty() ? QString() : m_selection.front();
+    return apply(edited->editDetail(utf8(m_page), utf8(key), utf8(name), jsonOf(value)));
 }
 
 QVariantMap BlueprintModel::timeline(const QString& node) const
