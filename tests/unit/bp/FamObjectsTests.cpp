@@ -494,3 +494,18 @@ TEST_CASE("R10: an object target that is left empty points at self")
     const std::string controlText = compiledIn(placed, *control, "controls/holdF.gsbp");
     CHECK(controlText.find("__ot = globalThis.controls[\"holdF\"]") != std::string::npos);
 }
+
+TEST_CASE("R10: the picker offers a finger only for a component placed in the profile")
+{
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context();
+    context->controls.push_back(
+        {.id = "part", .name = "Part", .type = "Component", .key = {}, .component = "mine/part", .settings = {}});
+    gs::bp::Asset asset = objectsAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::vector<gs::bp::CatalogEntry> all = gs::bp::catalog(asset, *graph, *context, "", "", "");
+    CHECK(hasEntry(all, "get.control:part:finger"));
+    CHECK_FALSE(hasEntry(all, "get.control:tapG:finger"));
+    CHECK_FALSE(hasEntry(all, "get.control:holdF:finger"));
+    CHECK(hasEntry(all, "get.control:tapG:enabled"));
+}

@@ -64,6 +64,10 @@ KeyLabels& labelsWithTexts()
         labels.texts["node:math.mapRange"] = "Map Range";
         labels.texts["node:math.min"] = "Min";
         labels.texts["node:math.max"] = "Max";
+        labels.texts["node:math.add"] = "Add";
+        labels.texts["node:math.subtract"] = "Subtract";
+        labels.texts["node:math.multiply"] = "Multiply";
+        labels.texts["node:math.divide"] = "Divide";
         labels.texts["node:math.abs"] = "Abs";
         labels.texts["node:math.power"] = "Power";
         labels.texts["node:math.sign"] = "Sign";

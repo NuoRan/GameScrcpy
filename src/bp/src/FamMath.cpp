@@ -241,8 +241,7 @@ PinSpec mathOutput(std::string_view type, const Asset& asset, const Context& con
     return dataPinOf("result", nodeText(context, "pin:result", "Result"), std::string(type), false, asset, context);
 }
 
-PinSpec mathResult(const Asset& asset, const Graph& graph, const Node& node, NumberKinds kinds,
-                   const Context& context)
+PinSpec mathResult(const Asset& asset, NumberKinds kinds, const Context& context)
 {
     const std::string type = kinds.type();
     PinSpec pin = dataPinOf("result", nodeText(context, "pin:result", "Result"), type, false, asset, context);
@@ -276,7 +275,7 @@ bool mathSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
             spec.inputs.push_back(std::move(pin));
         }
         spec.outputs.push_back(
-            mathResult(asset, graph, node, countedKinds(asset, graph, node, context, count), context));
+            mathResult(asset, countedKinds(asset, graph, node, context, count), context));
         return true;
     }
     spec.title = nodeText(context, block->titleKey, block->titleEnglish);
@@ -287,8 +286,7 @@ bool mathSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         if (node.type == "math.divide" && spec.inputs.size() == 2) {
             spec.inputs[1].defaultValue = 1;
         }
-        spec.outputs.push_back(mathResult(asset, graph, node, blockKinds(asset, graph, node, context, *block),
-                                          context));
+        spec.outputs.push_back(mathResult(asset, blockKinds(asset, graph, node, context, *block), context));
         return true;
     }
     spec.outputs.push_back(mathOutput(block->outputType, asset, context));

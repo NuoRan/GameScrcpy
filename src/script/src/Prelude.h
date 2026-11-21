@@ -5977,10 +5977,10 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         divide: (left, right, integers) => {
             const dividend = bpMathNumber(left);
             const divisor = bpMathNumber(right);
-            if (integers === true) {
-                return divisor === 0 ? 0 : Math.trunc(dividend / divisor);
+            if (divisor === 0) {
+                return 0;
             }
-            return dividend / divisor;
+            return integers === true ? Math.trunc(dividend / divisor) : dividend / divisor;
         },
         trunc: (value) => Math.trunc(bpMathNumber(value)),
         round: (value) => Math.round(bpMathNumber(value)),

@@ -481,7 +481,8 @@ void Builder::controlMembers()
         const std::string shape = c.api->interfaces.contains(control.type) ? control.type : "Component";
         const std::string name = control.name.empty() ? control.id : control.name;
         for (const ApiMember* member : c.api->members(shape)) {
-            if (skippedMember(member->name) || member->construct || hiddenBlock(shape, member->label)) {
+            if (skippedMember(member->name) || member->construct || hiddenBlock(shape, member->label)
+                || (member->name == "finger" && control.component.empty())) {
                 continue;
             }
             const std::string memberTitle = text(c, member->label, member->name);

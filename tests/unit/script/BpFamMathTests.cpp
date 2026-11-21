@@ -456,6 +456,6 @@ TEST_CASE("R10: the arithmetic blocks add, subtract, multiply and divide in a ru
     CHECK(parts[6] == "-3");
     CHECK(parts[7] == "2.8");
     CHECK(parts[8] == "0");
-    CHECK(parts[9] == "Infinity");
+    CHECK(parts[9] == "0");
     CHECK(parts[10] == "9");
 }
