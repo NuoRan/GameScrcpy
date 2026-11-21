@@ -129,8 +129,6 @@ private:
     gs::script::detail::Engine m_engine;
 };
 
-namespace {
-
 nlohmann::json node(std::string id, std::string type, nlohmann::json data = nlohmann::json::object(),
                     nlohmann::json values = nlohmann::json::object())
 {
@@ -186,10 +184,16 @@ TEST_CASE("R10: Is Valid tells a missing picture from a found one")
                                node("n3", "valid.is"),
                                node("n4", "valid.branch"),
                                node("n5", "call.api", {{"member", "ui.toast"}}, {{"message", "found"}}),
-                               node("n6", "call.api", {{"member", "ui.toast"}}, {{"message", "missing"}})}),
+                               node("n6", "call.api", {{"member", "ui.toast"}}, {{"message", "missing"}}),
+                               node("n7", "flow.branch"),
+                               node("n8", "call.api", {{"member", "ui.toast"}}, {{"message", "valid"}}),
+                               node("n9", "call.api", {{"member", "ui.toast"}}, {{"message", "empty"}})}),
         nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n4", "exec"),
-                               wire("n2", "result", "n3", "value"), wire("n3", "valid", "n4", "value"),
-                               wire("n4", "isValid", "n5", "exec"), wire("n4", "isNotValid", "n6", "exec")}),
+                               wire("n2", "result", "n3", "value"), wire("n2", "result", "n4", "value"),
+                               wire("n4", "isValid", "n5", "exec"), wire("n4", "isNotValid", "n6", "exec"),
+                               wire("n5", "then", "n7", "exec"), wire("n6", "then", "n7", "exec"),
+                               wire("n3", "valid", "n7", "condition"), wire("n7", "true", "n8", "exec"),
+                               wire("n7", "false", "n9", "exec")}),
         nlohmann::json::array());
 
     Harness missing;
@@ -199,7 +203,7 @@ TEST_CASE("R10: Is Valid tells a missing picture from a found one")
     missing.answer(missing.services().finds().front(), "null");
     missing.runTimers();
     CHECK_FALSE(missing.failed());
-    CHECK(joined(missing.services().toasts()) == "missing");
+    CHECK(joined(missing.services().toasts()) == "missing|empty");
 
     Harness found;
     found.load(compiled(file));
@@ -208,7 +212,7 @@ TEST_CASE("R10: Is Valid tells a missing picture from a found one")
     found.answer(found.services().finds().front(), R"({"x":0.7,"y":0.8,"width":0.1,"height":0.05,"score":0.9})");
     found.runTimers();
     CHECK_FALSE(found.failed());
-    CHECK(joined(found.services().toasts()) == "found");
+    CHECK(joined(found.services().toasts()) == "found|valid");
 }
 
 TEST_CASE("R10: value or fallback hands the found point on and uses the backup when the picture is missing")

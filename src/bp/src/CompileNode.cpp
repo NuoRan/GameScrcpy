@@ -417,6 +417,7 @@ Plan planProperty(Build& b, const Graph& graph, const Node& node)
     }
     plan.result = true;
     plan.outputs = extraOutputs(b, graph, node);
+    std::erase(plan.outputs, std::string("value"));
     plan.valid = true;
     return plan;
 }
@@ -552,6 +553,7 @@ Plan planOf(Build& b, const Graph& graph, const Node& node)
         plan.expression = controlPath(b, graph, node, textData(node, "member"));
         plan.result = !plan.expression.empty();
         plan.outputs = extraOutputs(b, graph, node);
+        std::erase(plan.outputs, std::string("value"));
         plan.valid = plan.result;
         return plan;
     }
@@ -911,10 +913,13 @@ void emitPureCall(Build& b, const Graph& graph, const Node& node, const Plan& pl
         }
     }
     put(b, "const __v = " + plan.expression + ";");
-    std::string text = "return { " + jsString(value) + ": __v";
+    const bool whole = std::find(plan.outputs.begin(), plan.outputs.end(), value) == plan.outputs.end();
+    std::string text = whole ? "return { " + jsString(value) + ": __v" : std::string("return { ");
+    bool first = !whole;
     for (const std::string& out : plan.outputs) {
-        text += ", " + jsString(out) + ": __v === null || __v === undefined ? "
+        text += (first ? "" : ", ") + jsString(out) + ": __v === null || __v === undefined ? "
               + defaultOf(b, nodePinType(b, graph, node, out)) + " : __v[" + jsString(out) + "]";
+        first = false;
     }
     put(b, text + " };");
 }
