@@ -944,6 +944,8 @@ TEST_CASE("R10: a blueprint interface call runs the implementation of the target
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
                                bpw("n2", "p2", "n3", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    INFO("control module: " + modules["controls/holdF.gsbp"]);
+    INFO("logic module: " + modules["logic.gsbp"]);
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
                          {.id = "tapG", .name = "Pick", .type = "Tap", .enabled = true, .props = "{}"}});
@@ -1003,6 +1005,8 @@ TEST_CASE("R10: a waiting implementation is awaited before the path goes on")
                                logNode("n7", "after")}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n7", "exec")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    INFO("control module: " + modules["controls/holdF.gsbp"]);
+    INFO("logic module: " + modules["logic.gsbp"]);
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"}});
     harness.loadModules(modules, "logic.gsbp", {"controls/holdF.gsbp"});
@@ -1077,6 +1081,8 @@ TEST_CASE("R10: two controls of one blueprint component keep their own implement
                                bpw("n3", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
                                bpw("n2", "p2", "n3", "message"), bpw("n4", "p2", "n5", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
+    INFO("component module: " + modules["@component/mine/myComp/component.gsbp"]);
+    INFO("logic module: " + modules["logic.gsbp"]);
     Harness harness;
     harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
                           .props = "{\"component\":\"mine/myComp\",\"props\":{\"factor\":3}}"},
@@ -1287,7 +1293,7 @@ TEST_CASE("R10: an interface implementation keeps its frame and its delay on the
     nlohmann::json file = damageFile();
     nlohmann::json& graph = file["graphs"][0];
     graph["nodes"].push_back(bpn("n4", "flow.delay", nlohmann::json::object(), {{"duration", 20}}));
-    graph["wires"] = nlohmann::json::array({bpw("n1", "p1", "n4", "exec"), bpw("n4", "then", "n2", "exec"),
+    graph["wires"] = nlohmann::json::array({bpw("n1", "then", "n4", "exec"), bpw("n4", "then", "n3", "exec"),
                                            bpw("n1", "p1", "n2", "amount"), bpw("n2", "result", "n3", "p2")});
     const std::string module = compiledModule(file, *interfaceContext("controls/holdF.gsbp"),
                                               "controls/holdF.gsbp");
@@ -1828,4 +1834,29 @@ TEST_CASE("R10: a key variable that is empty registers nothing")
     harness.runTimers();
     CHECK_FALSE(harness.failed());
     CHECK(harness.logs().empty());
+}
+
+TEST_CASE("R10: the interface registry calls a registered implementation and gives null for a function it does not have")
+{
+    Harness harness;
+    harness.load(R"js(
+const control = Object.freeze({ id: "holdF" });
+globalThis.controls = Object.freeze({ holdF: control });
+__bp.registerInterface(control, "Damageable", {
+    takeDamage: (...__a) => Promise.resolve([(__a[0] ?? 0) * 2]),
+});
+(async () => {
+    const found = await __bp.interfaceCall(control, "Damageable", "takeDamage", [5]);
+    const missing = await __bp.interfaceCall(control, "Damageable", "burn", [5]);
+    log.info([
+        __bp.implementsInterface(control, "Damageable"),
+        __bp.implementsInterface(control, "Burning"),
+        found === null ? "null" : found[0],
+        missing === null ? "null" : missing[0],
+    ].join(","));
+})();
+)js");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "true,false,10,null");
 }

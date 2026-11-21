@@ -2,6 +2,7 @@
 
 #include <gs/bp/Asset.h>
 #include <gs/bp/Blueprint.h>
+#include <gs/bp/Compile.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Nodes.h>
 #include <gs/bp/Rules.h>
@@ -370,4 +371,20 @@ TEST_CASE("R10: the sidebar of a component lists the interfaces it implements")
     REQUIRE(found->at("items").size() == 1);
     CHECK(found->at("items").front().value("title", std::string()) == "Damageable");
     CHECK(found->at("items").front().at("members").size() == 1);
+}
+
+TEST_CASE("R10: an implementing control registers its interface functions under the interface names")
+{
+    const std::shared_ptr<Context> context = controlContext({damageable({function("takeDamage",
+                                                                     {param("p1", "amount", "float")},
+                                                                     {param("p2", "left", "float")})})});
+    const Asset control = bp_test::parse(kControlFile);
+    const CompileResult result =
+        compile(control, *context, CompileOptions{.module = "controls/holdF.gsbp", .debug = false});
+    REQUIRE(result.ok);
+    const std::string registration = "__bp.registerInterface(globalThis.controls[\"holdF\"], \"Damageable\", {";
+    CHECK(result.javascript.find(registration) != std::string::npos);
+    CHECK(result.javascript.find("takeDamage: (...__a) => {") != std::string::npos);
+    CHECK(result.javascript.find("const __f = __bp.frame(") != std::string::npos);
+    CHECK(result.javascript.find(", __bpInst);") != std::string::npos);
 }
