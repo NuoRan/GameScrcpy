@@ -598,12 +598,22 @@ FamilyEdit collectionsEdit(Asset& asset, Graph& graph, Node& node, const std::st
     node.data["count"] = static_cast<int>(asked);
     const NodeSpec pruned = specOf(asset, graph, node, context);
     std::set<std::string, std::less<>> inputs;
+    std::set<std::string, std::less<>> outputs;
     for (const PinSpec& pin : pruned.inputs) {
         inputs.insert(pin.id);
     }
+    for (const PinSpec& pin : pruned.outputs) {
+        outputs.insert(pin.id);
+    }
     const std::string id = node.id;
-    std::erase_if(graph.wires, [&id, &inputs](const Wire& wire) {
-        return wire.to.node == id && !inputs.contains(wire.to.pin);
+    std::erase_if(graph.wires, [&id, &inputs, &outputs](const Wire& wire) {
+        if (wire.from.node == id) {
+            return !outputs.contains(wire.from.pin);
+        }
+        if (wire.to.node == id) {
+            return !inputs.contains(wire.to.pin);
+        }
+        return false;
     });
     if (node.values.is_object()) {
         for (auto at = node.values.begin(); at != node.values.end();) {

@@ -266,8 +266,9 @@ TEST_CASE("R10: the count of a make block is a detail and pruning follows it")
     const nlohmann::json file = fileOf(
         nlohmann::json::array({graphOf(
             nlohmann::json::array({nodeOf("n1", "event.load"), nodeOf("n2", "array.make", {{"count", 2}}),
-                                   nodeOf("n3", "call.api", {{"member", "log.info"}})}),
-            nlohmann::json::array({wireOf("n2", "1", "n3", "values")}))}),
+                                   nodeOf("n3", "call.api", {{"member", "log.info"}}),
+                                   nodeOf("n4", "var.get", {{"variable", "v2"}})}),
+            nlohmann::json::array({wireOf("n4", "value", "n2", "1")}))}),
         textVariable());
     const gs::bp::Blueprint bp = document(file, context);
     const nlohmann::ordered_json details = bp.details("g1", "n2");
@@ -331,7 +332,8 @@ TEST_CASE("R10: a wired list types the collection blocks that read it")
     CHECK_FALSE(bp.check("n6", "value", "n4", "1").empty());
     CHECK(bp.check("n5", "value", "n4", "1").empty());
     CHECK_FALSE(bp.check("n2", "value", "n3", "index").empty());
-    CHECK_FALSE(bp.check("n5", "value", "n3", "index").empty());
+    CHECK(bp.check("n5", "value", "n3", "index").empty());
+    CHECK_FALSE(bp.check("n6", "value", "n3", "index").empty());
 }
 
 TEST_CASE("R10: a negative index literal is a problem")
