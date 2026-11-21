@@ -5179,7 +5179,56 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
 )js",
     R"js(    bpExtra.timers = freeze({});
 )js",
-    R"js(    bpExtra.delegates = freeze({});
+    R"js(    bpExtra.delegates = freeze({
+        of: (fn) => {
+            if (typeof fn !== "function") {
+                return undefined;
+            }
+            const made = (...args) => fn(...args);
+            defineProperty(made, "start", {
+                value: (args) => made(...(Array.isArray(args) ? args : [])),
+                configurable: true,
+            });
+            return made;
+        },
+        value: (result, pin) => {
+            const take = (whole) => {
+                if (pin === undefined || pin === null) {
+                    return whole;
+                }
+                if (pin === "" || whole === null || whole === undefined || typeof whole !== "object") {
+                    return undefined;
+                }
+                return whole[pin];
+            };
+            if (result !== null && (typeof result === "object" || typeof result === "function")
+                && typeof result.then === "function") {
+                return result.then(take);
+            }
+            return take(result);
+        },
+        frame: (f) => {
+            const made = bpChild(bpFrame(f.root.runaway, f.inst));
+            made.self = f.self;
+            return made;
+        },
+        callable: (value) => {
+            if (typeof value === "function") {
+                return value;
+            }
+            if (value !== null && typeof value === "object" && typeof value.start === "function") {
+                return (...args) => value.start(args);
+            }
+            return undefined;
+        },
+        invoke: async (value, args) => {
+            const fn = bpExtra.delegates.callable(value);
+            if (fn === undefined) {
+                return;
+            }
+            await fn(...(Array.isArray(args) ? args : []));
+        },
+    });
 )js",
     R"js(    bpExtra.compare = freeze({});
 )js",
@@ -5412,27 +5461,28 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
                 x.settle();
             }
         }, { again: "parallel" }, typeof label === "string" ? label : "blueprint");
-        return freeze({
-            start: (args) => new Promise((resolve) => {
-                const extra = freeze({ args: Array.isArray(args) ? args : [], settle: resolve });
-                if (!listener.active) {
-                    resolve();
-                } else {
-                    begin(extra);
-                }
-            }),
+        const start = (args) => new Promise((resolve) => {
+            const extra = freeze({ args: Array.isArray(args) ? args : [], settle: resolve });
+            if (!listener.active) {
+                resolve();
+            } else {
+                begin(extra);
+            }
         });
+        const delegate = (...args) => start(args);
+        defineProperty(delegate, "start", { value: start, configurable: true });
+        return freeze(delegate);
     };
     const bpDispatcher = () => {
         const binds = new Set();
         return freeze({
             emit: async (args) => {
                 for (const each of [...binds]) {
-                    await each.start(args);
+                    await bpExtra.delegates.invoke(each, args);
                 }
             },
             bind: (delegate) => {
-                if (delegate !== null && typeof delegate === "object" && typeof delegate.start === "function") {
+                if (bpExtra.delegates.callable(delegate) !== undefined) {
                     binds.add(delegate);
                 }
             },

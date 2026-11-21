@@ -264,15 +264,33 @@ bool firstIsDefaultAction(const Graph& graph, const Node& node)
     return target != nullptr && target->type == "default.action";
 }
 
+std::string importedFileOf(const Node& node)
+{
+    if (node.type == "call.library" || node.type == "call.blueprint") {
+        return textData(node, "file");
+    }
+    if (node.type != "delegate.create") {
+        return {};
+    }
+    const std::string target = textData(node, "target");
+    constexpr std::string_view kLibrary = "library:";
+    if (!target.starts_with(kLibrary)) {
+        return {};
+    }
+    const std::string rest = target.substr(kLibrary.size());
+    const std::size_t colon = rest.rfind(':');
+    if (colon == std::string::npos || colon == 0 || colon + 1 >= rest.size()) {
+        return {};
+    }
+    return rest.substr(0, colon);
+}
+
 void emitImports(Build& b)
 {
     std::set<std::string, std::less<>> files;
     for (const Graph& graph : b.asset.graphs) {
         for (const Node& node : graph.nodes) {
-            if (node.type != "call.library" && node.type != "call.blueprint") {
-                continue;
-            }
-            const std::string file = textData(node, "file");
+            const std::string file = importedFileOf(node);
             if (!file.empty() && file != b.module) {
                 files.insert(file);
             }

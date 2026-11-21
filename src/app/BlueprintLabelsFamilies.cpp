@@ -38,7 +38,13 @@ constexpr FamilyLabel kTimers[] = {
 };
 
 constexpr FamilyLabel kDelegates[] = {
-    {"node:createEvent", QT_TRANSLATE_NOOP("Blueprint", "Create Event")},
+    {"node:createEvent", QT_TRANSLATE_NOOP("Blueprint", "Create Event %1")},
+    {"detail:delegateTarget", QT_TRANSLATE_NOOP("Blueprint", "Function or event")},
+    {"detail:delegateNone", QT_TRANSLATE_NOOP("Blueprint", "None")},
+    {"diag:delegateTarget",
+     QT_TRANSLATE_NOOP("Blueprint", "Choose the function or custom event the delegate calls")},
+    {"diag:delegateMissing",
+     QT_TRANSLATE_NOOP("Blueprint", "“%1” does not exist any more, or this blueprint cannot see it")},
 };
 
 constexpr FamilyLabel kCompare[] = {
