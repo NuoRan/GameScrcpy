@@ -24,6 +24,13 @@ constexpr FamilyLabel kMake[] = {
 
 constexpr FamilyLabel kValid[] = {
     {"node:isValid", QT_TRANSLATE_NOOP("Blueprint", "Is Valid")},
+    {"node:validBranch", QT_TRANSLATE_NOOP("Blueprint", "Is Valid Branch")},
+    {"node:validOr", QT_TRANSLATE_NOOP("Blueprint", "Value or Fallback")},
+    {"pin:valid", QT_TRANSLATE_NOOP("Blueprint", "Valid")},
+    {"pin:isValid", QT_TRANSLATE_NOOP("Blueprint", "Is Valid")},
+    {"pin:isNotValid", QT_TRANSLATE_NOOP("Blueprint", "Is Not Valid")},
+    {"pin:fallback", QT_TRANSLATE_NOOP("Blueprint", "Fallback")},
+    {"diag:validMismatch", QT_TRANSLATE_NOOP("Blueprint", "The value and the fallback are of different types")},
 };
 
 constexpr FamilyLabel kTimers[] = {

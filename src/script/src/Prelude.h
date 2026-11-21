@@ -5139,7 +5139,10 @@ inline constexpr std::array<std::string_view, 35> kPreludeParts{
 )js",
     R"js(    bpExtra.make = freeze({});
 )js",
-    R"js(    bpExtra.valid = freeze({});
+    R"js(    bpExtra.valid = freeze({
+        is: (value) => value !== null && value !== undefined,
+        or: (value, fallback) => (value !== null && value !== undefined ? value : fallback),
+    });
 )js",
     R"js(    bpExtra.timers = freeze({});
 )js",
