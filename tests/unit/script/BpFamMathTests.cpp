@@ -192,7 +192,7 @@ Json componentOf(const std::vector<Sample>& samples)
         const std::string blockId = "b" + number;
         const std::string setId = "s" + number;
         const std::string variableId = "v" + number;
-        variables.push_back(variable(variableId, "Value " + number, samples[index].variableType));
+        variables.push_back(variable(variableId, "Value" + number, samples[index].variableType));
         nodes.push_back(node(blockId, samples[index].nodeType, samples[index].data, samples[index].values));
         nodes.push_back(node(setId, "var.set", Json{{"variable", variableId}}));
         wires.push_back(wire(previous, previousPin, setId, "exec"));

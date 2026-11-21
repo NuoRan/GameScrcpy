@@ -116,10 +116,11 @@ const BlockDef* blockOf(std::string_view type)
 PinSpec mathInput(const PinDef& def, bool numeric, const Asset& asset, const Context& context)
 {
     PinSpec pin = dataPinOf(std::string(def.id), nodeText(context, def.labelKey, def.labelEnglish),
-                            std::string(def.type), false, asset, context);
+                            std::string(def.type), true, asset, context);
     if (numeric) {
         pin.group = "value";
         pin.editor = "number";
+        pin.defaultValue = 0;
     }
     return pin;
 }
@@ -151,10 +152,11 @@ bool mathSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         for (int index = 0; index < count; ++index) {
             const auto at = static_cast<std::size_t>(index);
             const std::string id(kInputIds[at]);
-            PinSpec pin = dataPinOf(id, nodeText(context, "pin:" + id, std::string(kInputLabels[at])), "any", false,
+            PinSpec pin = dataPinOf(id, nodeText(context, "pin:" + id, std::string(kInputLabels[at])), "any", true,
                                     asset, context);
             pin.group = "value";
             pin.editor = "number";
+            pin.defaultValue = 0;
             spec.inputs.push_back(std::move(pin));
         }
         spec.outputs.push_back(mathOutput("any", true, asset, context));

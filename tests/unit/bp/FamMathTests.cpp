@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <set>
@@ -188,8 +189,25 @@ TEST_CASE("R10: every math block has the pins and the result type of the contrac
         CHECK(spec.outputs[0].type == item.result);
         for (const PinSpec& pin : spec.inputs) {
             CHECK_FALSE(pin.exec);
+            CHECK(pin.optional);
         }
     }
+}
+
+TEST_CASE("R10: a placed math block asks for no value")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "event.load"));
+    nodes.push_back(node("n2", "math.mapRange"));
+    nodes.push_back(node("n3", "math.min", Json{{"count", 3}}));
+    nodes.push_back(node("n4", "math.clamp"));
+    nodes.push_back(node("n5", "math.randomIntInRange"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), Json::array()));
+    const std::vector<Diagnostic> list = validate(asset, *makeContext());
+    for (const Diagnostic& diagnostic : list) {
+        CHECK(diagnostic.code != "bp.requiredPin");
+    }
+    CHECK_FALSE(hasErrors(list));
 }
 
 TEST_CASE("R10: math block titles and pin labels come from the labels")
@@ -228,6 +246,8 @@ TEST_CASE("R10: math block titles and pin labels come from the labels")
     CHECK(clamped->type == "any");
     CHECK(clamped->editor == "number");
     CHECK(clamped->group == "value");
+    CHECK(clamped->optional);
+    CHECK(clamped->defaultValue == 0);
 }
 
 TEST_CASE("R10: a rounding block feeds an int pin without a conversion")
@@ -238,11 +258,11 @@ TEST_CASE("R10: a rounding block feeds an int pin without a conversion")
     nodes.push_back(node("n3", "math.intDivide"));
     nodes.push_back(node("n4", "math.randomIntInRange"));
     const Asset asset = assetOf(fileJson(std::move(nodes), Json::array()));
-    const Context& context = *makeContext();
+    const std::shared_ptr<Context> context = makeContext();
     const Graph& graph = asset.graphs.front();
     for (const std::string id : {"n1", "n3", "n4"}) {
         const Connection plain =
-            checkConnection(asset, graph, context, PinRef{id, "result"}, PinRef{"n2", "value"});
+            checkConnection(asset, graph, *context, PinRef{id, "result"}, PinRef{"n2", "value"});
         CHECK(plain.join == Join::Plain);
         CHECK(plain.fromType == "int");
         CHECK(plain.toType == "int");
@@ -263,12 +283,12 @@ TEST_CASE("R10: a numeric block follows the type that is wired")
     wires.push_back(wire("n3", "value", "n4", "value"));
     wires.push_back(wire("n1", "value", "n5", "a"));
     const Asset asset = assetOf(fileJson(std::move(nodes), std::move(wires)));
-    const Context& context = *makeContext();
+    const std::shared_ptr<Context> context = makeContext();
     const Graph& graph = asset.graphs.front();
-    CHECK(resolvedType(asset, graph, *findNode(graph, "n2"), "result", context) == "int");
-    CHECK(resolvedType(asset, graph, *findNode(graph, "n4"), "result", context) == "float");
-    CHECK(resolvedType(asset, graph, *findNode(graph, "n5"), "result", context) == "int");
-    CHECK(resolvedType(asset, graph, *findNode(graph, "n6"), "result", context) == "any");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n2"), "result", *context) == "int");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n4"), "result", *context) == "float");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n5"), "result", *context) == "int");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n6"), "result", *context) == "any");
     const NodeSpec uncovered = specIn(asset, "n6");
     REQUIRE(uncovered.outputs.size() == 1);
     CHECK(uncovered.outputs[0].group == "value");
@@ -290,6 +310,8 @@ TEST_CASE("R10: min and max take their input count from the details")
     CHECK(spec.inputs[2].label == "C");
     CHECK(spec.inputs[2].type == "any");
     CHECK(spec.inputs[2].editor == "number");
+    CHECK(spec.inputs[2].optional);
+    CHECK(spec.inputs[2].defaultValue == 0);
     REQUIRE(spec.outputs.size() == 1);
     CHECK(spec.outputs[0].type == "any");
 }
@@ -297,8 +319,8 @@ TEST_CASE("R10: min and max take their input count from the details")
 TEST_CASE("R10: the picker offers the math blocks and hides the API entries they replace")
 {
     const Asset asset = assetOf(fileJson(Json::array(), Json::array()));
-    const Context& context = *makeContext();
-    const std::vector<CatalogEntry> entries = catalog(asset, asset.graphs.front(), context, "", "", "");
+    const std::shared_ptr<Context> context = makeContext();
+    const std::vector<CatalogEntry> entries = catalog(asset, asset.graphs.front(), *context, "", "", "");
     std::set<std::string> ids;
     for (const CatalogEntry& entry : entries) {
         ids.insert(entry.id);
@@ -314,7 +336,7 @@ TEST_CASE("R10: the picker offers the math blocks and hides the API entries they
     CHECK_FALSE(ids.contains("call.api:math.clamp"));
     CHECK_FALSE(ids.contains("call.api:math.randomInt"));
     CHECK(ids.contains("call.api:math.random"));
-    CHECK(ids.contains("call.api:math.distance"));
+    CHECK(ids.contains("call.api:math.angle"));
     for (const CatalogEntry& entry : entries) {
         if (entry.id == "math.round") {
             CHECK(entry.group == "math");
@@ -364,6 +386,8 @@ TEST_CASE("R10: map range shows its Clamped toggle and min shows its count")
     const nlohmann::ordered_json* inMin = findField(range, "inMin");
     REQUIRE(inMin != nullptr);
     CHECK((*inMin)["kind"] == "number");
+    CHECK((*inMin)["value"] == 0);
+    CHECK((*inMin)["isDefault"] == true);
 
     const nlohmann::ordered_json smallest = blueprint.details("g1", "n2");
     const nlohmann::ordered_json* count = findField(smallest, "count");
