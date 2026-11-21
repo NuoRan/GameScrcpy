@@ -85,6 +85,31 @@ constexpr FamilyLabel kCompare[] = {
 
 constexpr FamilyLabel kText[] = {
     {"node:textAppend", QT_TRANSLATE_NOOP("Blueprint", "Append")},
+    {"node:textLeft", QT_TRANSLATE_NOOP("Blueprint", "Left")},
+    {"node:textRight", QT_TRANSLATE_NOOP("Blueprint", "Right")},
+    {"node:textMid", QT_TRANSLATE_NOOP("Blueprint", "Mid")},
+    {"node:textStartsWith", QT_TRANSLATE_NOOP("Blueprint", "Starts With")},
+    {"node:textEndsWith", QT_TRANSLATE_NOOP("Blueprint", "Ends With")},
+    {"node:textContains", QT_TRANSLATE_NOOP("Blueprint", "Contains")},
+    {"node:textToInt", QT_TRANSLATE_NOOP("Blueprint", "To Int")},
+    {"node:textToFloat", QT_TRANSLATE_NOOP("Blueprint", "To Float")},
+    {"node:textDigits", QT_TRANSLATE_NOOP("Blueprint", "Digits Only")},
+    {"node:textPadLeft", QT_TRANSLATE_NOOP("Blueprint", "Pad Left")},
+    {"node:textRepeat", QT_TRANSLATE_NOOP("Blueprint", "Repeat")},
+    {"node:printString", QT_TRANSLATE_NOOP("Blueprint", "Print String")},
+    {"pin:text", QT_TRANSLATE_NOOP("Blueprint", "Text")},
+    {"pin:part", QT_TRANSLATE_NOOP("Blueprint", "Looking for")},
+    {"pin:count", QT_TRANSLATE_NOOP("Blueprint", "Count")},
+    {"pin:width", QT_TRANSLATE_NOOP("Blueprint", "Width")},
+    {"pin:fill", QT_TRANSLATE_NOOP("Blueprint", "Fill")},
+    {"pin:valid", QT_TRANSLATE_NOOP("Blueprint", "Valid")},
+    {"pin:toScreen", QT_TRANSLATE_NOOP("Blueprint", "To Screen")},
+    {"pin:toLog", QT_TRANSLATE_NOOP("Blueprint", "To Log")},
+    {"badge:ignoreCase", QT_TRANSLATE_NOOP("Blueprint", "Ignore case")},
+    {"detail:ignoreCase", QT_TRANSLATE_NOOP("Blueprint", "Ignore case")},
+    {"reason:textCount", QT_TRANSLATE_NOOP("Blueprint", "The count must be a whole number from %1 to %2")},
+    {"reason:textFlag", QT_TRANSLATE_NOOP("Blueprint", "This setting must be on or off")},
+    {"diag:printSilent", QT_TRANSLATE_NOOP("Blueprint", "This print shows nothing; turn on the screen or the log")},
 };
 
 constexpr FamilyLabel kCollections[] = {

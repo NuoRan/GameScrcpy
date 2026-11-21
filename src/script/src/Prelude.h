@@ -5485,7 +5485,77 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
 )js",
     R"js(    bpExtra.compare = freeze({});
 )js",
-    R"js(    bpExtra.text = freeze({});
+    R"js(    const bpTextString = (value) => (value === null || value === undefined ? "" : String(value));
+    const bpTextCount = (value, most) => Math.min(most, Math.max(0, Math.trunc(Number(value) || 0)));
+    const bpTextPrint = (value, durationMs) => {
+        const length = Math.min(600000, Math.max(0, Math.trunc(Number(durationMs) || 0)));
+        const show = bpTextString(value);
+        if (length <= 0 || show === "") {
+            return;
+        }
+        host.spawn(async () => {
+            globalThis.ui.text(0.05, 0.05, show, { durationMs: length });
+            await host.sleep(length);
+        }, "print", {});
+    };
+    bpExtra.text = freeze({
+        print: bpTextPrint,
+        append: (parts) => (Array.isArray(parts) ? parts : []).map(bpTextString).join(""),
+        left: (value, count) => bpTextString(value).slice(0, bpTextCount(count, 100000)),
+        right: (value, count) => {
+            const text = bpTextString(value);
+            const size = bpTextCount(count, 100000);
+            return size === 0 ? "" : text.slice(Math.max(0, text.length - size));
+        },
+        mid: (value, start, count) => {
+            const text = bpTextString(value);
+            const from = bpTextCount(start, 1000000);
+            return text.slice(from, from + bpTextCount(count, 100000));
+        },
+        starts: (value, part, ignoreCase) => {
+            const text = bpTextString(value);
+            const wanted = bpTextString(part);
+            return ignoreCase === true ? text.toLowerCase().startsWith(wanted.toLowerCase())
+                                       : text.startsWith(wanted);
+        },
+        ends: (value, part, ignoreCase) => {
+            const text = bpTextString(value);
+            const wanted = bpTextString(part);
+            return ignoreCase === true ? text.toLowerCase().endsWith(wanted.toLowerCase())
+                                       : text.endsWith(wanted);
+        },
+        contains: (value, part, ignoreCase) => {
+            const text = bpTextString(value);
+            const wanted = bpTextString(part);
+            return ignoreCase === true ? text.toLowerCase().includes(wanted.toLowerCase())
+                                       : text.includes(wanted);
+        },
+        number: (value) => {
+            const text = bpTextString(value).trim();
+            const ok = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(text);
+            return ok ? { value: Number(text), valid: true } : { value: 0, valid: false };
+        },
+        digits: (value) => bpTextString(value).replace(/[^0-9.-]/g, ""),
+        padLeft: (value, width, fill) => {
+            const text = bpTextString(value);
+            const size = bpTextCount(width, 100000);
+            if (size <= text.length) {
+                return text;
+            }
+            const unit = bpTextString(fill) === "" ? " " : bpTextString(fill);
+            const need = size - text.length;
+            return unit.repeat(Math.ceil(need / unit.length)).slice(0, need) + text;
+        },
+        repeat: (value, times) => {
+            const text = bpTextString(value);
+            if (text.length === 0) {
+                return "";
+            }
+            const wanted = bpTextCount(times, 1000);
+            const fits = Math.min(wanted, Math.floor(100000 / text.length));
+            return text.repeat(fits).slice(0, 100000);
+        },
+    });
 )js",
     R"js(    const bpColList = (value) => (Array.isArray(value) ? value : []);
     const bpColMap = (value) => (value instanceof Map ? value : new Map());
@@ -6181,7 +6251,7 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
             convert: bpConvert,
             callable: bpCallable,
             default: bpDefault,
-            text: bpTextOf,
+            textOf: bpTextOf,
             doOnce: bpDoOnce,
             resetOnce: bpResetOnce,
             doN: bpDoN,
