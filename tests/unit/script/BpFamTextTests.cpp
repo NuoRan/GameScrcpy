@@ -157,7 +157,8 @@ public:
     {
         std::string text;
         for (const Report& report : m_reports) {
-            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
+                || report.kind == ReportKind::UnhandledRejection) {
                 text += report.message;
                 text += ' ';
             }

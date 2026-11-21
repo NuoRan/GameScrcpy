@@ -110,7 +110,8 @@ public:
     [[nodiscard]] bool failed() const
     {
         for (const Report& report : m_reports) {
-            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
+                || report.kind == ReportKind::UnhandledRejection) {
                 MESSAGE(report.message);
                 return true;
             }
