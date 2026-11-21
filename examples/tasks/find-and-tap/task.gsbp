@@ -228,6 +228,17 @@
           "comment": ""
         },
         {
+          "id": "n57",
+          "type": "call.api",
+          "x": 320,
+          "y": 760,
+          "data": {
+            "member": "touch.tap"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
           "id": "n15",
           "type": "var.get",
           "x": 880,
@@ -667,8 +678,28 @@
             "true"
           ],
           "to": [
+            "n57",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n57",
+            "then"
+          ],
+          "to": [
             "n14",
             "exec"
+          ]
+        },
+        {
+          "from": [
+            "n12",
+            "value"
+          ],
+          "to": [
+            "n57",
+            "x"
           ]
         },
         {

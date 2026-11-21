@@ -38,7 +38,8 @@
       "description": "",
       "keep": false,
       "editable": true,
-      "public": "Tap where the picture is"
+      "public": true,
+      "label": "Tap where the picture is"
     },
     {
       "id": "v4",
