@@ -23,6 +23,7 @@ Item {
     property var values: null
     property var targets: null
     property var keyName: null
+    property var hintOf: null
     property bool showOptional: false
     property real glowLevel: 0
     readonly property string kind: info.kind ?? "action"
@@ -468,11 +469,33 @@ Item {
                     anchors.fill: parent
                     anchors.margins: -Theme.space.xs
                     preventStealing: true
+                    hoverEnabled: true
                     cursorShape: node.readOnly ? Qt.ArrowCursor : Qt.CrossCursor
                     onPressed: mouse => node.pinPressed(node.compactPin.name ?? "", true, mouse.button,
                                                         mouse.modifiers, compactArea.mapToItem(null, mouse.x, mouse.y))
                     onPositionChanged: mouse => node.pinMoved(compactArea.mapToItem(null, mouse.x, mouse.y))
                     onReleased: mouse => node.pinReleased(compactArea.mapToItem(null, mouse.x, mouse.y))
+                }
+
+                Tooltip {
+                    readonly property var hint: {
+                        if (node.hintOf === null || !compactArea.containsMouse)
+                            return ({})
+                        const asked = node.hintOf(node.key, node.compactPin.name ?? "")
+                        return asked !== null && asked !== undefined ? asked : ({})
+                    }
+
+                    objectName: "bpPinTip_" + node.key + "_" + (node.compactPin.name ?? "")
+                    parent: compactArea
+                    visible: compactArea.containsMouse && text !== ""
+                    text: (node.compactPin.label ?? "") !== "" ? node.compactPin.label : (node.info.title ?? "")
+                    detail: {
+                        const kind = String(hint.type ?? "")
+                        const note = String(hint.description ?? "")
+                        if (kind === "")
+                            return note
+                        return note === "" ? kind : kind + "\n" + note
+                    }
                 }
             }
         }
@@ -513,6 +536,7 @@ Item {
                         nodeKey: node.key
                         readOnly: node.readOnly
                         keyName: node.keyName
+                        describe: node.hintOf
                         target: node.targets === null ? "" : node.targets["in:" + (inputPin.pin.name ?? "")] ?? ""
                         valueTag: node.values === null ? "" : node.values[inputPin.pin.name ?? ""] ?? ""
                         onHandlePressed: (button, modifiers, scene) => node.pinPressed(inputPin.pin.name, false,
@@ -543,6 +567,7 @@ Item {
                         output: true
                         nodeKey: node.key
                         readOnly: node.readOnly
+                        describe: node.hintOf
                         target: node.targets === null ? "" : node.targets["out:" + (outputPin.pin.name ?? "")] ?? ""
                         valueTag: node.values === null ? "" : node.values[outputPin.pin.name ?? ""] ?? ""
                         onHandlePressed: (button, modifiers, scene) => node.pinPressed(outputPin.pin.name, true,

@@ -14,10 +14,23 @@ Item {
     readonly property int found: references.count ?? 0
     readonly property string name: references.name ?? ""
     readonly property bool profile: (references.scope ?? "blueprint") === "profile"
+    readonly property bool textMode: (references.mode ?? "") === "text"
+    readonly property string query: references.query ?? ""
 
     signal scopeChosen(bool whole)
     signal rowChosen(string file, string page, string node)
+    signal textSearched(string query)
     signal closed()
+
+    function focusSearch() {
+        if (panel.textMode)
+            search.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+
+    onQueryChanged: {
+        if (search.text !== panel.query)
+            search.text = panel.query
+    }
 
     objectName: "blueprintReferences"
 
@@ -25,14 +38,15 @@ Item {
         id: head
 
         width: parent.width
-        height: Theme.size.tab
+        height: Theme.size.tab + (panel.textMode ? Theme.space.xs + Theme.size.search : 0)
         color: Theme.colors.bgRaised
 
         Row {
             id: headRow
 
             x: Theme.space.lg
-            height: parent.height
+            y: Math.round((Theme.size.tab - height) / 2)
+            height: Theme.size.tab
             spacing: Theme.space.md
 
             Icon {
@@ -49,8 +63,16 @@ Item {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 width: Math.max(0, Math.min(implicitWidth, panel.width / 2 - Theme.space.xxl))
-                text: panel.found > 0 ? qsTr("%n reference(s) to %1", "", panel.found).arg(panel.name)
-                                      : qsTr("No references to %1").arg(panel.name)
+                text: {
+                    if (panel.textMode) {
+                        if (panel.query === "")
+                            return qsTr("Find in all blueprints")
+                        return panel.found > 0 ? qsTr("%n block(s) match %1", "", panel.found).arg(panel.query)
+                                               : qsTr("No block matches %1").arg(panel.query)
+                    }
+                    return panel.found > 0 ? qsTr("%n reference(s) to %1", "", panel.found).arg(panel.name)
+                                           : qsTr("No references to %1").arg(panel.name)
+                }
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.label.size
                 font.weight: Font.DemiBold
@@ -64,9 +86,10 @@ Item {
             id: scope
 
             objectName: "referencesScope"
+            visible: !panel.textMode
             anchors.right: closeButton.left
             anchors.rightMargin: Theme.space.sm
-            anchors.verticalCenter: parent.verticalCenter
+            y: Math.round((Theme.size.tab - height) / 2)
             model: [qsTr("This blueprint"), qsTr("All blueprints of this profile")]
             currentIndex: panel.profile ? 1 : 0
             onActivated: index => panel.scopeChosen(index === 1)
@@ -78,10 +101,26 @@ Item {
             objectName: "closeReferences"
             anchors.right: parent.right
             anchors.rightMargin: Theme.space.sm
-            anchors.verticalCenter: parent.verticalCenter
+            y: Math.round((Theme.size.tab - height) / 2)
             iconName: "x"
             text: qsTr("Close")
             onClicked: panel.closed()
+        }
+
+        SearchField {
+            id: search
+
+            objectName: "referencesSearch"
+            visible: panel.textMode
+            x: Theme.space.lg
+            y: Theme.size.tab + Theme.space.xxs
+            width: parent.width - 2 * x
+            placeholderText: qsTr("Find a title, a note or a name in every blueprint")
+            Accessible.name: qsTr("Find in all blueprints")
+            onTextChanged: {
+                if (search.text !== panel.query)
+                    panel.textSearched(search.text)
+            }
         }
 
         Rectangle {
@@ -185,8 +224,11 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        text: panel.profile ? qsTr("Nothing in this profile uses %1").arg(panel.name)
-                            : qsTr("Nothing in this blueprint uses %1").arg(panel.name)
+        text: panel.textMode
+              ? (panel.query === "" ? qsTr("Type to find a block in every blueprint of this profile")
+                                    : qsTr("Nothing in this profile matches %1").arg(panel.query))
+              : panel.profile ? qsTr("Nothing in this profile uses %1").arg(panel.name)
+                              : qsTr("Nothing in this blueprint uses %1").arg(panel.name)
         color: Theme.colors.textTertiary
         font.pixelSize: Theme.type.label.size
 

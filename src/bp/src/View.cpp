@@ -668,12 +668,22 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
     Ordered nodes = Ordered::array();
     for (const Node& node : graph.nodes) {
         const NodeSpec& spec = specs.at(node.id);
+        const bool hidesUnconnected =
+            (node.type == "struct.break" || node.type == "struct.setMembers" || node.type == "break.object")
+            && node.data.is_object() && node.data.contains("hideUnconnected")
+            && node.data["hideUnconnected"].is_boolean() && node.data["hideUnconnected"].get<bool>();
         Ordered inputs = Ordered::array();
         for (const PinSpec& pin : spec.inputs) {
+            if (hidesUnconnected && !pin.exec && !fed.contains(node.id + "\n" + pin.id)) {
+                continue;
+            }
             inputs.push_back(pinned(node, pin, true));
         }
         Ordered outputs = Ordered::array();
         for (const PinSpec& pin : spec.outputs) {
+            if (hidesUnconnected && !pin.exec && !taken.contains(node.id + "\n" + pin.id)) {
+                continue;
+            }
             outputs.push_back(pinned(node, pin, false));
         }
         std::string breakpoint;

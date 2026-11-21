@@ -119,6 +119,8 @@ public:
     [[nodiscard]] Outcome editComment(std::string_view page, std::string_view key, const nlohmann::json& changes) const;
     [[nodiscard]] Outcome addReroute(std::string_view page, std::string_view wire, double x, double y) const;
     [[nodiscard]] Outcome arrange(std::string_view page) const;
+    [[nodiscard]] Outcome align(std::string_view page, const std::vector<std::string>& keys,
+                                std::string_view mode) const;
     [[nodiscard]] Outcome addState(std::string_view page, double x, double y) const;
     [[nodiscard]] Outcome connectStates(std::string_view from, std::string_view to) const;
     [[nodiscard]] Outcome setTransitionLabel(std::string_view wire, std::string_view text) const;

@@ -27,6 +27,9 @@ FocusScope {
     property var keyName: null
     property string pendingFocus: ""
     property var referenceTargets: null
+    property var describePin: null
+    property var favorites: []
+    property var watchedPins: []
 
     readonly property real minimumZoom: 0.25
     readonly property real maximumZoom: 2
@@ -54,6 +57,9 @@ FocusScope {
     signal copyRequested(var keys)
     signal pasteRequested(real x, real y)
     signal findRequested()
+    signal profileFindRequested()
+    signal favoriteToggled(string id)
+    signal watchToggled(string node, string pin)
     signal collapseRequested(var keys)
     signal collapseNodesRequested(var keys)
     signal collapseToMacroRequested(var keys)
@@ -62,6 +68,7 @@ FocusScope {
     signal commentEdited(string key, var changes)
     signal rerouteRequested(string wire, real x, real y)
     signal arrangeRequested()
+    signal alignRequested(var keys, string mode)
     signal opened(string node)
     signal breakpointToggled(string node)
     signal breakpointEnabled(string node, bool on)
@@ -520,6 +527,49 @@ FocusScope {
 
         function selectedNodes(): var {
             return (canvas.selection ?? []).filter(key => nodeData[key] !== undefined)
+        }
+
+        function alignSelected(mode: string) {
+            const keys = selectedNodes()
+            if (keys.length < 2)
+                return
+            canvas.alignRequested(keys, mode)
+        }
+
+        function connectingWire(): var {
+            const keys = selectedNodes()
+            if (keys.length !== 2)
+                return null
+            for (const key of Object.keys(wireData)) {
+                const wire = wireData[key]
+                if (keys.indexOf(wire.from ?? "") >= 0 && keys.indexOf(wire.to ?? "") >= 0)
+                    return wire
+            }
+            return null
+        }
+
+        function canStraighten(): bool {
+            return !canvas.readOnly && connectingWire() !== null
+        }
+
+        function straighten(): bool {
+            const wire = connectingWire()
+            if (wire === null)
+                return false
+            const from = anchorOf(wire.from ?? "", wire.fromPin ?? "", true)
+            const to = anchorOf(wire.to ?? "", wire.toPin ?? "", false)
+            const dx = Math.round(from.x - to.x)
+            const dy = Math.round(from.y - to.y)
+            if (Math.abs(dx) >= Math.abs(dy)) {
+                if (dy === 0)
+                    return false
+                canvas.moved([wire.to], 0, dy)
+            } else {
+                if (dx === 0)
+                    return false
+                canvas.moved([wire.to], dx, 0)
+            }
+            return true
         }
 
         function nodeAt(at: point, skip: string): string {
@@ -1107,10 +1157,14 @@ FocusScope {
         function pinPressed(node: string, pin: string, output: bool, button: int, modifiers: int, scene: point) {
             takeFocus(Qt.MouseFocusReason)
             if (button === Qt.RightButton) {
-                if (!output && !canvas.readOnly) {
+                if (!canvas.readOnly) {
+                    const info = pinOf(node, pin, output)
                     const at = canvas.mapFromItem(null, scene.x, scene.y)
                     pinMenu.node = node
                     pinMenu.pin = pin
+                    pinMenu.output = output
+                    pinMenu.exec = info !== null && info.type === "exec"
+                    pinMenu.watched = (canvas.watchedPins ?? []).indexOf(node + "." + pin) >= 0
                     pinMenu.popup(at.x, at.y)
                 }
                 gesture = "idle"
@@ -1226,15 +1280,37 @@ FocusScope {
             case Qt.Key_C:
                 return control ? "copy" : plain && (event.modifiers & Qt.ShiftModifier) === 0 ? "comment" : ""
             case Qt.Key_V:
-                return control ? "paste" : ""
+                if (control)
+                    return "paste"
+                return (event.modifiers & Qt.ShiftModifier) !== 0 && (event.modifiers & Qt.AltModifier) !== 0
+                       ? "distributeV" : ""
             case Qt.Key_D:
-                return control ? "duplicate" : ""
+                if (control)
+                    return "duplicate"
+                return (event.modifiers & Qt.ShiftModifier) !== 0 && (event.modifiers & Qt.AltModifier) === 0
+                       ? "alignRight" : ""
             case Qt.Key_A:
-                return control ? "all" : ""
+                if (control)
+                    return "all"
+                return (event.modifiers & Qt.ShiftModifier) !== 0 && (event.modifiers & Qt.AltModifier) === 0
+                       ? "alignLeft" : ""
+            case Qt.Key_W:
+                return (event.modifiers & Qt.ShiftModifier) !== 0 && (event.modifiers & Qt.AltModifier) === 0
+                       && (event.modifiers & Qt.ControlModifier) === 0 ? "alignTop" : ""
+            case Qt.Key_S:
+                return (event.modifiers & Qt.ShiftModifier) !== 0 && (event.modifiers & Qt.AltModifier) === 0
+                       && (event.modifiers & Qt.ControlModifier) === 0 ? "alignBottom" : ""
+            case Qt.Key_H:
+                return (event.modifiers & Qt.ShiftModifier) !== 0 && (event.modifiers & Qt.AltModifier) !== 0
+                       && (event.modifiers & Qt.ControlModifier) === 0 ? "distributeH" : ""
+            case Qt.Key_Q:
+                return plain ? "straighten" : ""
             case Qt.Key_F9:
                 return plain ? "breakpoint" : ""
             case Qt.Key_F:
-                return control ? "find" : plain ? "frame" : ""
+                if (!control)
+                    return plain ? "frame" : ""
+                return (event.modifiers & Qt.ShiftModifier) !== 0 ? "profileFind" : "find"
             case Qt.Key_Home:
                 return plain ? "fit" : ""
             case Qt.Key_Escape:
@@ -1324,6 +1400,9 @@ FocusScope {
             case "find":
                 canvas.findRequested()
                 break
+            case "profileFind":
+                canvas.profileFindRequested()
+                break
             case "fit":
                 canvas.fit()
                 break
@@ -1337,6 +1416,25 @@ FocusScope {
             case "bookmarkJump":
                 canvas.bookmarkJumpRequested(event.key - Qt.Key_1 + 1)
                 break
+            case "straighten":
+                if (!canvas.readOnly)
+                    straighten()
+                break
+            case "alignLeft":
+            case "alignRight":
+            case "alignTop":
+            case "alignBottom":
+            case "distributeH":
+            case "distributeV": {
+                if (canvas.readOnly)
+                    break
+                const mode = action === "alignLeft" ? "left"
+                             : action === "alignRight" ? "right"
+                             : action === "alignTop" ? "top"
+                             : action === "alignBottom" ? "bottom" : action
+                alignSelected(mode)
+                break
+            }
             case "escape":
                 if (gesture !== "") {
                     cancel()
@@ -1574,6 +1672,7 @@ FocusScope {
                     values: canvas.pinValues ? canvas.pinValues[block.key] ?? null : null
                     targets: internal.targets === null ? null : internal.targets[block.key] ?? ({})
                     keyName: canvas.keyName
+                    hintOf: canvas.describePin
                     Component.onCompleted: {
                         internal.register(internal.nodeItems, block, internal.nodeData)
                         internal.noteSize(block.key, block.width, block.height)
@@ -1968,7 +2067,9 @@ FocusScope {
         id: picker
 
         catalog: canvas.catalog
+        favorites: canvas.favorites
         onChosen: (id, x, y, node, pin) => canvas.addChosen(id, x, y, node, pin)
+        onFavoriteToggled: id => canvas.favoriteToggled(id)
         onClosed: internal.restoreFocus()
     }
 
@@ -2092,6 +2193,73 @@ FocusScope {
             text: qsTr("Copy as text")
             shortcut: "Ctrl+C"
             onTriggered: canvas.copyRequested((canvas.selection ?? []).slice())
+        }
+        MenuSeparator {
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+        }
+        MenuItem {
+            objectName: "bpMenuStraighten"
+            visible: internal.canStraighten()
+            height: visible ? implicitHeight : 0
+            iconName: "workflow"
+            text: qsTr("Straighten the connection")
+            shortcut: "Q"
+            onTriggered: internal.straighten()
+        }
+        MenuItem {
+            objectName: "bpMenuAlignLeft"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+            iconName: "align-start-vertical"
+            text: qsTr("Align left")
+            shortcut: "Shift+A"
+            onTriggered: internal.alignSelected("left")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignRight"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+            iconName: "align-end-vertical"
+            text: qsTr("Align right")
+            shortcut: "Shift+D"
+            onTriggered: internal.alignSelected("right")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignTop"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+            iconName: "align-start-horizontal"
+            text: qsTr("Align top")
+            shortcut: "Shift+W"
+            onTriggered: internal.alignSelected("top")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignBottom"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+            iconName: "align-end-horizontal"
+            text: qsTr("Align bottom")
+            shortcut: "Shift+S"
+            onTriggered: internal.alignSelected("bottom")
+        }
+        MenuItem {
+            objectName: "bpMenuDistributeH"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+            iconName: "align-horizontal-distribute-center"
+            text: qsTr("Distribute horizontally")
+            shortcut: "Shift+Alt+H"
+            onTriggered: internal.alignSelected("distributeH")
+        }
+        MenuItem {
+            objectName: "bpMenuDistributeV"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+            iconName: "align-vertical-distribute-center"
+            text: qsTr("Distribute vertically")
+            shortcut: "Shift+Alt+V"
+            onTriggered: internal.alignSelected("distributeV")
         }
         MenuItem {
             objectName: "bpMenuFindReferences"
@@ -2401,12 +2569,23 @@ FocusScope {
         objectName: "bpPinMenu"
         property string node: ""
         property string pin: ""
+        property bool output: false
+        property bool exec: false
+        property bool watched: false
 
         MenuItem {
             objectName: "bpPinPromote"
+            visible: !pinMenu.output && !pinMenu.exec
+            height: visible ? implicitHeight : 0
             iconName: "sliders-horizontal"
             text: qsTr("Promote to variable")
             onTriggered: canvas.promoteRequested(pinMenu.node, pinMenu.pin)
+        }
+        MenuItem {
+            objectName: "bpPinWatch"
+            iconName: "eye"
+            text: pinMenu.watched ? qsTr("Stop watching this value") : qsTr("Watch this value")
+            onTriggered: canvas.watchToggled(pinMenu.node, pinMenu.pin)
         }
     }
 

@@ -193,6 +193,13 @@ Item {
         blueprintModel.findReferences(what, profile)
     }
 
+    function openProfileFind() {
+        if (!view.blueprint)
+            return
+        blueprintModel.findInProfile("")
+        Qt.callLater(() => blueprintReferences.focusSearch())
+    }
+
     function referenceWhat(section: string, key: string): string {
         if (key.startsWith("variable:") || key.startsWith("local:"))
             return "var:" + key.substring(key.indexOf(":") + 1)
@@ -804,6 +811,7 @@ Item {
                 references: blueprintModel.blueprintReferences
                 onScopeChosen: whole => blueprintModel.setReferenceScope(whole)
                 onRowChosen: (file, page, node) => view.openReference(file, page, node)
+                onTextSearched: query => blueprintModel.findInProfile(query)
                 onClosed: blueprintModel.closeReferences()
             }
         ]
@@ -1054,6 +1062,9 @@ Item {
             check: (from, fromPin, to, toPin) => blueprintModel.check(from, fromPin, to, toPin)
             catalog: (fromNode, fromPin, query) => blueprintModel.catalog(fromNode, fromPin, query)
             referenceTargets: node => blueprintModel.referenceTargets(node)
+            describePin: (node, pin) => blueprintModel.pinHint(node, pin)
+            favorites: blueprintModel.favoriteBlocks
+            watchedPins: blueprintModel.watchedPins
             onMoved: (keys, dx, dy) => view.report(blueprintModel.move(keys, dx, dy))
             onConnectRequested: (from, fromPin, to, toPin) => view.report(blueprintModel.connectPins(from, fromPin, to, toPin))
             onRewireRequested: (node, pin, toNode, toPin) => view.report(blueprintModel.rewire(node, pin, toNode, toPin))
@@ -1070,6 +1081,9 @@ Item {
             onCopyRequested: keys => view.bench.copyText(blueprintModel.copyText(keys))
             onPasteRequested: (x, y) => view.report(blueprintModel.paste(view.bench.clipboardText(), x, y))
             onFindRequested: view.openFind()
+            onProfileFindRequested: view.openProfileFind()
+            onFavoriteToggled: id => blueprintModel.toggleFavorite(id)
+            onWatchToggled: (node, pin) => blueprintModel.toggleWatch(node, pin)
             onFindReferencesRequested: whats => view.findReferences((whats ?? []).length > 0 ? String(whats[0]) : "",
                                                                   false)
             onBookmarkSetRequested: number => view.setBookmark(number)
@@ -1085,6 +1099,7 @@ Item {
             onCommentEdited: (key, changes) => view.report(blueprintModel.editComment(key, changes))
             onRerouteRequested: (wire, x, y) => view.report(blueprintModel.addReroute(wire, x, y))
             onArrangeRequested: view.report(blueprintModel.arrange())
+            onAlignRequested: (keys, mode) => view.report(blueprintModel.alignNodes(keys, mode))
             onOpened: node => view.openNode(node)
             onBreakpointToggled: node => view.report(blueprintModel.toggleBreakpoint(node))
             onBreakpointEnabled: (node, on) => view.report(blueprintModel.enableBreakpoint(node, on))
@@ -1189,6 +1204,27 @@ Item {
             onStopClicked: view.bench.debug(false)
         }
 
+        BlueprintDebugLists {
+            id: debugLists
+
+            objectName: "logicDebugLists"
+            anchors.right: parent.right
+            anchors.top: tabStrip.bottom
+            anchors.rightMargin: Theme.space.md
+            anchors.topMargin: Theme.space.md
+            width: Theme.size.workbenchSidebar
+            height: Math.min(implicitHeight, Math.max(0, parent.height - tabStrip.height - 2 * Theme.space.md))
+            visible: view.bench.debugging && view.blueprint && blueprintCanvas.visible
+            breakpoints: blueprintModel.breakpointRows
+            watches: blueprintModel.watches
+            values: blueprintModel.watchValues
+            current: blueprintModel.pausedNode
+            onBreakpointChosen: position => blueprintModel.focusNode(position)
+            onBreakpointsCleared: blueprintModel.clearBreakpoints()
+            onWatchChosen: node => blueprintModel.focusNode(node)
+            onWatchRemoved: (node, pin) => blueprintModel.removeWatch(node, pin)
+        }
+
         DebugTimeline {
             id: timelineBar
 
@@ -1227,6 +1263,10 @@ Item {
         z: 2
         search: query => blueprintModel.find(query)
         onNodeChosen: node => blueprintModel.focusNode(node)
+        onAllRequested: {
+            view.closeFind()
+            view.openProfileFind()
+        }
         onClosed: view.closeFind()
     }
 

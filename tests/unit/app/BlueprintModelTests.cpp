@@ -203,6 +203,16 @@ bool hasInput(const BlueprintModel& model, const QString& key, const QString& pi
     return false;
 }
 
+bool hasOutput(const BlueprintModel& model, const QString& key, const QString& pin)
+{
+    for (const QVariant& value : nodeKeyed(model, key).value(QStringLiteral("outputs")).toList()) {
+        if (value.toMap().value(QStringLiteral("name")).toString() == pin) {
+            return true;
+        }
+    }
+    return false;
+}
+
 class FakeBench final : public QObject
 {
     Q_OBJECT
@@ -1228,4 +1238,379 @@ TEST_CASE("R10 BP-APP-124 a task blueprint can mark its variables as editable")
     const QVariantMap spec = model.variableEditor();
     CHECK(spec.value(QStringLiteral("scope")).toString() == QStringLiteral("file"));
     CHECK(spec.value(QStringLiteral("canBeEditable")).toBool());
+}
+
+namespace {
+
+const QString kOtherBlueprint = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Other Graph","nodes":[{"id":"n1","type":"flow.delay","x":40,"y":60,"data":{},"values":{"duration":250},"comment":"hold the key"}],"wires":[],"comments":[]}]})json");
+
+}
+
+TEST_CASE("R10 BP-APP-174 a text search covers every blueprint of the profile and names each file")
+{
+    const Application application;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QDir root(dir.path());
+    {
+        QFile logic(root.filePath(QStringLiteral("logic.gsbp")));
+        REQUIRE(logic.open(QIODevice::WriteOnly));
+        logic.write(kBlueprint.toUtf8());
+    }
+    {
+        QFile library(root.filePath(QStringLiteral("library.gsbp")));
+        REQUIRE(library.open(QIODevice::WriteOnly));
+        library.write(kOtherBlueprint.toUtf8());
+    }
+
+    FakeText text(kBlueprint, QStringLiteral("logic.gsbp"));
+    FakeBench bench(dir.path());
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    const QVariantMap found = model.findInProfile(QStringLiteral("hold"));
+    CHECK(found.value(QStringLiteral("open")).toBool());
+    CHECK(found.value(QStringLiteral("mode")).toString() == QStringLiteral("text"));
+    CHECK(found.value(QStringLiteral("query")).toString() == QStringLiteral("hold"));
+    const QVariantList rows = found.value(QStringLiteral("rows")).toList();
+    REQUIRE(rows.size() == 1);
+    const QVariantMap row = rows.first().toMap();
+    CHECK(row.value(QStringLiteral("file")).toString() == QStringLiteral("library.gsbp"));
+    CHECK(row.value(QStringLiteral("fileName")).toString() == QStringLiteral("library.gsbp"));
+    CHECK(row.value(QStringLiteral("pageTitle")).toString() == QStringLiteral("Other Graph"));
+    CHECK(row.value(QStringLiteral("node")).toString() == QStringLiteral("n1"));
+    CHECK(row.value(QStringLiteral("detail")).toString() == QStringLiteral("hold the key"));
+    CHECK(row.value(QStringLiteral("here")).toBool() == false);
+
+    QVariantMap logicRow;
+    for (const QVariant& value : model.findInProfile(QStringLiteral("Delay")).value(QStringLiteral("rows")).toList()) {
+        const QVariantMap each = value.toMap();
+        if (each.value(QStringLiteral("file")).toString() == QStringLiteral("logic.gsbp")) {
+            logicRow = each;
+        }
+    }
+    CHECK_FALSE(logicRow.isEmpty());
+    CHECK(logicRow.value(QStringLiteral("here")).toBool());
+    CHECK(logicRow.value(QStringLiteral("fileName")).toString() == QStringLiteral("logic.gsbp"));
+
+    const QVariantMap empty = model.findInProfile(QString());
+    CHECK(empty.value(QStringLiteral("rows")).toList().isEmpty());
+    CHECK(empty.value(QStringLiteral("open")).toBool());
+}
+
+namespace {
+
+const QString kPasteSource = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[{"id":"v1","name":"Health","type":"int","default":0,"category":"","description":"","keep":false,"editable":false,"public":false}],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"var.get","x":40,"y":60,"data":{"variable":"v1"},"values":{},"comment":""},{"id":"n2","type":"call.function","x":300,"y":60,"data":{"function":"f1"},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"f1","kind":"function","name":"Jump","public":true,"pure":false,"category":"","description":"","inputs":[],"outputs":[],"locals":[],"nodes":[{"id":"n3","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+const QString kPasteOther = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[{"id":"v1","name":"Speed","type":"int","default":0,"category":"","description":"","keep":false,"editable":false,"public":false}],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[],"wires":[],"comments":[]},{"id":"f1","kind":"function","name":"Walk","public":true,"pure":false,"category":"","description":"","inputs":[],"outputs":[],"locals":[],"nodes":[{"id":"n3","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+const QString kPasteSame = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[{"id":"v1","name":"Health","type":"int","default":0,"category":"","description":"","keep":false,"editable":false,"public":false}],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[],"wires":[],"comments":[]},{"id":"f1","kind":"function","name":"Jump","public":true,"pure":false,"category":"","description":"","inputs":[],"outputs":[],"locals":[],"nodes":[{"id":"n3","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+QStringList pastedValues(const QString& text, const QString& type, const QString& field)
+{
+    QStringList values;
+    const QJsonArray graphs = parsed(text).value(QStringLiteral("graphs")).toArray();
+    for (const QJsonValue& graph : graphs) {
+        for (const QJsonValue& node : graph.toObject().value(QStringLiteral("nodes")).toArray()) {
+            const QJsonObject object = node.toObject();
+            if (object.value(QStringLiteral("type")).toString() == type) {
+                values.push_back(object.value(QStringLiteral("data")).toObject()
+                                     .value(field).toString());
+            }
+        }
+    }
+    return values;
+}
+
+}
+
+TEST_CASE("R10 BP-APP-175 a pasted block keeps its own references and says which ones are missing")
+{
+    const Application application;
+    QTemporaryDir profile;
+    REQUIRE(profile.isValid());
+    FakeBench bench(profile.path());
+
+    FakeText sourceText(kPasteSource);
+    BlueprintModel source;
+    source.setBench(&bench);
+    source.setDocument(&sourceText);
+    REQUIRE(source.ready());
+    const QString copied = source.copyText({QStringLiteral("n1"), QStringLiteral("n2")});
+    CHECK(copied.contains(QStringLiteral("\"refs\"")));
+    CHECK(copied.contains(QStringLiteral("Health")));
+    CHECK(copied.contains(QStringLiteral("Jump")));
+
+    FakeText otherText(kPasteOther);
+    BlueprintModel other;
+    other.setBench(&bench);
+    other.setDocument(&otherText);
+    REQUIRE(other.ready());
+    QStringList toasts;
+    QObject::connect(&other, &BlueprintModel::toast, [&toasts](const QString& text) { toasts.push_back(text); });
+    CHECK(other.paste(copied, 200, 200).isEmpty());
+    REQUIRE(toasts.size() == 1);
+    CHECK(toasts.first().contains(QStringLiteral("2")));
+    CHECK(pastedValues(otherText.text(), QStringLiteral("var.get"), QStringLiteral("variable"))
+          == QStringList{QStringLiteral("Health")});
+    CHECK(pastedValues(otherText.text(), QStringLiteral("call.function"), QStringLiteral("function"))
+          == QStringList{QStringLiteral("Jump")});
+    bool namedHealth = false;
+    bool namedJump = false;
+    for (const QVariant& value : other.results()) {
+        const QString text = value.toMap().value(QStringLiteral("text")).toString();
+        namedHealth = namedHealth || text.contains(QStringLiteral("Health"));
+        namedJump = namedJump || text.contains(QStringLiteral("Jump"));
+    }
+    CHECK(namedHealth);
+    CHECK(namedJump);
+
+    FakeText sameText(kPasteSame);
+    BlueprintModel same;
+    same.setBench(&bench);
+    same.setDocument(&sameText);
+    REQUIRE(same.ready());
+    QStringList quiet;
+    QObject::connect(&same, &BlueprintModel::toast, [&quiet](const QString& text) { quiet.push_back(text); });
+    CHECK(same.paste(copied, 200, 200).isEmpty());
+    CHECK(quiet.isEmpty());
+    CHECK(pastedValues(sameText.text(), QStringLiteral("var.get"), QStringLiteral("variable"))
+          == QStringList{QStringLiteral("v1")});
+    CHECK(pastedValues(sameText.text(), QStringLiteral("call.function"), QStringLiteral("function"))
+          == QStringList{QStringLiteral("f1")});
+}
+
+TEST_CASE("R10 BP-APP-176 a favorite block is remembered in the personal state and not in the file")
+{
+    const Application application;
+    QTemporaryDir profile;
+    QTemporaryDir data;
+    REQUIRE(profile.isValid());
+    REQUIRE(data.isValid());
+    const DataFolder guard(data.path());
+    FakeBench bench(profile.path());
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        CHECK_FALSE(model.isFavorite(QStringLiteral("flow.delay")));
+        model.toggleFavorite(QStringLiteral("flow.delay"));
+        CHECK(model.isFavorite(QStringLiteral("flow.delay")));
+        CHECK(model.favoriteBlocks() == QStringList{QStringLiteral("flow.delay")});
+        CHECK(text.text() == kBlueprint);
+        QCoreApplication::processEvents();
+        QFile state(QDir(data.path()).filePath(QStringLiteral("blueprints/state.json")));
+        REQUIRE(state.open(QIODevice::ReadOnly));
+        CHECK(QString::fromUtf8(state.readAll()).contains(QStringLiteral("\"favorites\"")));
+    }
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        CHECK(model.isFavorite(QStringLiteral("flow.delay")));
+        model.toggleFavorite(QStringLiteral("flow.delay"));
+        CHECK_FALSE(model.isFavorite(QStringLiteral("flow.delay")));
+    }
+}
+
+namespace {
+
+const QString kBreakBlueprint = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[{"id":"t1","name":"Target","fields":[{"id":"p1","name":"where","type":"point","default":{"x":0.5,"y":0.5}},{"id":"p2","name":"speed","type":"float","default":0}]}],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"struct.break","x":40,"y":60,"data":{"struct":"t1"},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+}
+
+TEST_CASE("R10 BP-APP-177 hiding unconnected pins drops every pin without a wire and brings them back")
+{
+    const Application application;
+    FakeText text(kBreakBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setSelection({QStringLiteral("n1")});
+    const QVariantMap toggle = detailFieldOf(model, QStringLiteral("hideUnconnected"));
+    REQUIRE_FALSE(toggle.isEmpty());
+    CHECK(toggle.value(QStringLiteral("kind")).toString() == QStringLiteral("toggle"));
+    CHECK(toggle.value(QStringLiteral("value")).toBool() == false);
+    CHECK(hasOutput(model, QStringLiteral("n1"), QStringLiteral("p1")));
+    CHECK(hasOutput(model, QStringLiteral("n1"), QStringLiteral("p2")));
+
+    CHECK(model.editDetail(QStringLiteral("hideUnconnected"), true).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"hideUnconnected\": true")));
+    CHECK_FALSE(hasInput(model, QStringLiteral("n1"), QStringLiteral("value")));
+    CHECK_FALSE(hasOutput(model, QStringLiteral("n1"), QStringLiteral("p1")));
+    CHECK_FALSE(hasOutput(model, QStringLiteral("n1"), QStringLiteral("p2")));
+    CHECK(detailFieldOf(model, QStringLiteral("hideUnconnected")).value(QStringLiteral("value")).toBool());
+
+    CHECK(model.editDetail(QStringLiteral("hideUnconnected"), false).isEmpty());
+    CHECK(hasInput(model, QStringLiteral("n1"), QStringLiteral("value")));
+    CHECK(hasOutput(model, QStringLiteral("n1"), QStringLiteral("p1")));
+    CHECK(hasOutput(model, QStringLiteral("n1"), QStringLiteral("p2")));
+}
+
+namespace {
+
+const QString kAlignBlueprint = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"flow.stop","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n2","type":"flow.stop","x":300,"y":200,"data":{},"values":{},"comment":""},{"id":"n3","type":"flow.stop","x":700,"y":400,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+QVariantMap alignSizes()
+{
+    QVariantMap sizes;
+    sizes.insert(QStringLiteral("n1"), QVariantList{100, 60});
+    sizes.insert(QStringLiteral("n2"), QVariantList{120, 80});
+    sizes.insert(QStringLiteral("n3"), QVariantList{80, 40});
+    return sizes;
+}
+
+double numberKeyed(const BlueprintModel& model, const QString& key, const QString& field)
+{
+    return nodeKeyed(model, key).value(field).toDouble();
+}
+
+}
+
+TEST_CASE("R10 BP-APP-178 several selected blocks align on an edge")
+{
+    const Application application;
+    FakeText text(kAlignBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setSelection({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")});
+    model.measured(alignSizes());
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")}, QStringLiteral("left"))
+          .isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 40);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("x")) == 40);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("x")) == 40);
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")}, QStringLiteral("top"))
+          .isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("y")) == 60);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("y")) == 60);
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")}, QStringLiteral("right"))
+          .isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 680);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("x")) == 660);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("x")) == 700);
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")},
+                           QStringLiteral("bottom"))
+          .isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("y")) == 380);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("y")) == 360);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("y")) == 400);
+}
+
+TEST_CASE("R10 BP-APP-179 distributing the selected blocks leaves equal gaps")
+{
+    const Application application;
+    FakeText text(kAlignBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setSelection({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")});
+    model.measured(alignSizes());
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")},
+                           QStringLiteral("distributeH"))
+          .isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 40);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("x")) == 360);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("x")) == 700);
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")},
+                           QStringLiteral("distributeV"))
+          .isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("y")) == 60);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("y")) == 220);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("y")) == 400);
+}
+
+TEST_CASE("R10 BP-APP-180 watched pins and breakpoints are listed, kept and cleared")
+{
+    const Application application;
+    QTemporaryDir profile;
+    QTemporaryDir data;
+    REQUIRE(profile.isValid());
+    REQUIRE(data.isValid());
+    const DataFolder guard(data.path());
+    FakeBench bench(profile.path());
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    CHECK_FALSE(model.isWatched(QStringLiteral("n2"), QStringLiteral("duration")));
+    model.toggleWatch(QStringLiteral("n2"), QStringLiteral("duration"));
+    CHECK(model.isWatched(QStringLiteral("n2"), QStringLiteral("duration")));
+    CHECK(model.watchedPins() == QStringList{QStringLiteral("n2.duration")});
+    REQUIRE(model.watches().size() == 1);
+    const QVariantMap watch = model.watches().first().toMap();
+    CHECK(watch.value(QStringLiteral("node")).toString() == QStringLiteral("n2"));
+    CHECK(watch.value(QStringLiteral("pin")).toString() == QStringLiteral("duration"));
+    CHECK_FALSE(watch.value(QStringLiteral("label")).toString().isEmpty());
+    CHECK(watch.value(QStringLiteral("valid")).toBool());
+    QCoreApplication::processEvents();
+    {
+        QFile state(QDir(data.path()).filePath(QStringLiteral("blueprints/state.json")));
+        REQUIRE(state.open(QIODevice::ReadOnly));
+        const QString saved = QString::fromUtf8(state.readAll());
+        CHECK(saved.contains(QStringLiteral("\"watches\"")));
+        CHECK(saved.contains(QStringLiteral("\"node\": \"n2\"")));
+    }
+
+    model.setDebugging(true);
+    model.pausedAt(QStringLiteral("n2"), QVariantMap{{QStringLiteral("duration"), QStringLiteral("0.5 s")}});
+    CHECK(model.watchValues().value(QStringLiteral("n2.duration")).toString() == QStringLiteral("0.5 s"));
+    model.resumed();
+    CHECK(model.watchValues().value(QStringLiteral("n2.duration")).toString() == QStringLiteral("0.5 s"));
+    model.setDebugging(false);
+    CHECK(model.watchValues().isEmpty());
+    CHECK(model.isWatched(QStringLiteral("n2"), QStringLiteral("duration")));
+
+    model.toggleWatch(QStringLiteral("n2"), QStringLiteral("duration"));
+    CHECK_FALSE(model.isWatched(QStringLiteral("n2"), QStringLiteral("duration")));
+    model.toggleWatch(QStringLiteral("n2"), QStringLiteral("duration"));
+    model.clearWatches();
+    CHECK(model.watches().isEmpty());
+
+    CHECK(model.breakpointPositions().isEmpty());
+    CHECK(model.toggleBreakpoint(QStringLiteral("n1")).isEmpty());
+    REQUIRE(model.breakpointRows().size() == 1);
+    const QVariantMap stop = model.breakpointRows().first().toMap();
+    CHECK(stop.value(QStringLiteral("position")).toString() == QStringLiteral("n1"));
+    CHECK(stop.value(QStringLiteral("pageTitle")).toString() == QStringLiteral("Event Graph"));
+    CHECK_FALSE(stop.value(QStringLiteral("title")).toString().isEmpty());
+    model.clearBreakpoints();
+    CHECK(model.breakpointRows().isEmpty());
+}
+
+TEST_CASE("R10 BP-APP-173 a pin hint names the pin's type and the member's first sentence")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    const QVariantMap duration = model.pinHint(QStringLiteral("n2"), QStringLiteral("duration"));
+    CHECK(duration.value(QStringLiteral("type")).toString() == QStringLiteral("Duration"));
+    CHECK(model.pinHint(QStringLiteral("n2"), QStringLiteral("then")).value(QStringLiteral("type")).toString()
+          == QStringLiteral("Exec"));
+    CHECK(model.pinHint(QStringLiteral("n2"), QStringLiteral("nope")).isEmpty());
+    CHECK(model.pinHint(QStringLiteral("nope"), QStringLiteral("then")).isEmpty());
 }

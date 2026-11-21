@@ -12,6 +12,7 @@ Rectangle {
     property int current: -1
 
     signal nodeChosen(string node)
+    signal allRequested()
     signal closed()
 
     function focusField() {
@@ -72,7 +73,7 @@ Rectangle {
                 id: field
 
                 objectName: "bpFindField"
-                width: parent.width - close.width - parent.spacing
+                width: parent.width - close.width - all.width - 2 * parent.spacing
                 placeholderText: qsTr("Find a block, a value or a name")
                 Accessible.name: qsTr("Find in the blueprint")
                 onTextChanged: bar.refresh()
@@ -84,6 +85,18 @@ Rectangle {
                 Keys.onUpPressed: bar.current = Math.max(0, bar.current - 1)
                 Keys.onReturnPressed: bar.choose(bar.current)
                 Keys.onEnterPressed: bar.choose(bar.current)
+            }
+
+            Button {
+                id: all
+
+                objectName: "bpFindAll"
+                tone: "ghost"
+                small: true
+                text: qsTr("All blueprints")
+                Accessible.name: qsTr("Find in all blueprints")
+                focusPolicy: Qt.NoFocus
+                onClicked: bar.allRequested()
             }
 
             Button {

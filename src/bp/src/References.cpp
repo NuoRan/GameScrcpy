@@ -678,4 +678,63 @@ Ordered referencesInFolder(const std::filesystem::path& folder, std::string_view
     return list;
 }
 
+Ordered findInFolder(const std::filesystem::path& folder, std::string_view query, std::shared_ptr<const Api> api,
+                     const Labels* labels, const OpenTexts& open)
+{
+    Ordered list = Ordered::array();
+    if (query.empty()) {
+        return list;
+    }
+    std::vector<std::string> files = folderFiles(folder);
+    {
+        std::error_code failure;
+        std::filesystem::directory_iterator entry(folder / "interfaces", failure);
+        const std::filesystem::directory_iterator last;
+        while (!failure && entry != last) {
+            if (entry->is_regular_file(failure) && entry->path().extension().string() == kExtension) {
+                files.push_back("interfaces/" + entry->path().filename().string());
+            }
+            entry.increment(failure);
+        }
+        std::sort(files.begin(), files.end());
+    }
+    for (const auto& entry : open) {
+        if (!std::string_view(entry.first).ends_with(kExtension)) {
+            continue;
+        }
+        if (std::ranges::find(files, entry.first) == files.end()) {
+            files.push_back(entry.first);
+        }
+    }
+    for (const std::string& file : files) {
+        std::string text;
+        if (!fileText(folder, file, open, text)) {
+            continue;
+        }
+        ReadResult read = readAsset(text);
+        if (!read.asset) {
+            continue;
+        }
+        auto asset = std::make_shared<const Asset>(std::move(*read.asset));
+        const Blueprint blueprint(asset, readContext(folder, file, api, labels));
+        for (const Ordered& row : blueprint.find(query)) {
+            const std::string page = row.value("page", std::string());
+            std::string pageTitle;
+            if (const Graph* graph = findGraph(*asset, page); graph != nullptr) {
+                pageTitle = graphTitleOf(blueprint.context(), *asset, *graph);
+            }
+            list.push_back({{"file", file},
+                            {"page", page},
+                            {"pageTitle", pageTitle},
+                            {"node", row.value("node", std::string())},
+                            {"title", row.value("title", std::string())},
+                            {"detail", row.value("text", std::string())}});
+            if (list.size() >= 400) {
+                return list;
+            }
+        }
+    }
+    return list;
+}
+
 }

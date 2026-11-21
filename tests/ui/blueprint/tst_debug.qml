@@ -37,6 +37,16 @@ Item {
         height: 800
     }
 
+    BlueprintDebugLists {
+        id: lists
+
+        x: 300
+        y: 400
+        width: 300
+        height: 380
+        visible: true
+    }
+
     SignalSpy {
         id: continues
 
@@ -100,6 +110,34 @@ Item {
         signalName: "stackChosen"
     }
 
+    SignalSpy {
+        id: stopsAt
+
+        target: lists
+        signalName: "breakpointChosen"
+    }
+
+    SignalSpy {
+        id: clearedStops
+
+        target: lists
+        signalName: "breakpointsCleared"
+    }
+
+    SignalSpy {
+        id: watched
+
+        target: lists
+        signalName: "watchChosen"
+    }
+
+    SignalSpy {
+        id: unwatched
+
+        target: lists
+        signalName: "watchRemoved"
+    }
+
     TestCase {
         name: "BlueprintDebug"
         when: windowShown
@@ -124,7 +162,13 @@ Item {
             moment.result = now.result
             moment.variables = now.variables
             moment.stack = now.stack
-            for (const spy of [continues, overs, intos, outs, stops, seeks, lives, saves, frames])
+            lists.breakpoints = [{ position: "n2", title: "等待", pageTitle: "Event Graph", enabled: true }]
+            lists.watches = [{ key: "n2.duration", node: "n2", pin: "duration", label: "多久", title: "等待",
+                               value: "0.5 秒", valid: true }]
+            lists.values = ({ "n2.duration": "0.5 秒" })
+            lists.current = "n2"
+            for (const spy of [continues, overs, intos, outs, stops, seeks, lives, saves, frames, stopsAt, clearedStops,
+                               watched, unwatched])
                 spy.clear()
             wait(0)
         }
@@ -260,6 +304,41 @@ Item {
             const shown = findChild(timeline, "bpStepText")
             verify(shown !== null)
             compare(shown.text, "按键 · F · 开火")
+        }
+
+        function test_theDebugListsShowBreakpointsAndWatches() {
+            wait(0)
+            const point = findChild(lists, "bpBreakpointRow_0")
+            verify(point !== null)
+            mouseClick(point, point.width / 2, point.height / 2)
+            compare(stopsAt.count, 1)
+            compare(stopsAt.signalArguments[0][0], "n2")
+
+            compare(findChild(lists, "bpWatchValue_0").text, "0.5 秒")
+            const watch = findChild(lists, "bpWatchRow_0")
+            verify(watch !== null)
+            mouseClick(watch, watch.width / 3, watch.height / 2)
+            compare(watched.count, 1)
+            compare(watched.signalArguments[0][0], "n2")
+
+            const drop = findChild(lists, "bpWatchRemove_0")
+            verify(drop !== null)
+            mouseClick(drop, drop.width / 2, drop.height / 2)
+            compare(unwatched.count, 1)
+            compare(unwatched.signalArguments[0][0], "n2")
+            compare(unwatched.signalArguments[0][1], "duration")
+
+            mouseClick(findChild(lists, "bpClearBreakpoints"))
+            compare(clearedStops.count, 1)
+        }
+
+        function test_theDebugListsSayWhenTheyAreEmpty() {
+            lists.breakpoints = []
+            lists.watches = []
+            wait(0)
+            verify(findChild(lists, "bpNoBreakpoints").visible)
+            verify(findChild(lists, "bpNoWatches").visible)
+            verify(!findChild(lists, "bpClearBreakpoints").enabled)
         }
     }
 }

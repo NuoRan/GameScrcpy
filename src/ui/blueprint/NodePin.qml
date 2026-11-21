@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 
 Item {
     id: side
@@ -13,6 +14,7 @@ Item {
     property string target: ""
     property string valueTag: ""
     property var keyName: null
+    property var describe: null
     readonly property bool exec: (pin.type ?? "") === "exec"
     readonly property bool connected: pin.connected === true
     readonly property bool hasEditor: !output && !connected && (pin.editor ?? "") !== ""
@@ -125,11 +127,35 @@ Item {
             anchors.rightMargin: side.output ? -side.edge : 0
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             preventStealing: true
+            hoverEnabled: true
             cursorShape: side.readOnly ? Qt.ArrowCursor : Qt.CrossCursor
             onPressed: mouse => side.handlePressed(mouse.button, mouse.modifiers,
                                                    handleArea.mapToItem(null, mouse.x, mouse.y))
             onPositionChanged: mouse => side.handleMoved(handleArea.mapToItem(null, mouse.x, mouse.y))
             onReleased: mouse => side.handleReleased(handleArea.mapToItem(null, mouse.x, mouse.y))
+        }
+
+        Tooltip {
+            id: pinTip
+
+            readonly property var hint: {
+                if (side.describe === null || !handleArea.containsMouse)
+                    return ({})
+                const asked = side.describe(side.nodeKey, side.pin.name ?? "")
+                return asked !== null && asked !== undefined ? asked : ({})
+            }
+
+            objectName: "bpPinTip_" + side.nodeKey + "_" + (side.pin.name ?? "")
+            parent: handle
+            visible: handleArea.containsMouse && text !== ""
+            text: side.title
+            detail: {
+                const kind = String(hint.type ?? "")
+                const note = String(hint.description ?? "")
+                if (kind === "")
+                    return note
+                return note === "" ? kind : kind + "\n" + note
+            }
         }
     }
 

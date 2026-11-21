@@ -16,6 +16,7 @@ T.Popup {
     property real canvasX: 0
     property real canvasY: 0
     property var items: []
+    property var favorites: []
     property string openFolder: ""
     readonly property bool folding: search.text === "" && items.some(item => (item.control ?? "") !== "")
                                     && new Set(items.map(item => item.control ?? "").filter(control => control !== "")).size > 1
@@ -23,6 +24,7 @@ T.Popup {
     readonly property var rows: picker.buildRows()
 
     signal chosen(string id, real x, real y, string fromNode, string fromPin)
+    signal favoriteToggled(string id)
 
     onOpenFolderChanged: picker.resetCurrent()
 
@@ -41,8 +43,28 @@ T.Popup {
         search.forceActiveFocus(Qt.PopupFocusReason)
     }
 
+    function starred(): var {
+        if (openFolder !== "" || search.text !== "")
+            return []
+        const found = []
+        for (let index = 0; index < items.length; ++index) {
+            if (favorites.indexOf(String(items[index].id ?? "")) >= 0)
+                found.push(index)
+        }
+        return found
+    }
+
     function buildRows(): var {
         const made = []
+        const marked = picker.starred()
+        const skip = ({})
+        if (marked.length > 0) {
+            made.push({ kind: "heading", title: qsTr("Favorites") })
+            for (const index of marked) {
+                skip[index] = true
+                made.push({ kind: "item", item: items[index], index: index })
+            }
+        }
         if (openFolder !== "" && search.text === "") {
             let title = ""
             for (const item of items) {
@@ -60,8 +82,10 @@ T.Popup {
         }
         if (folding) {
             const counts = ({})
-            for (const item of items) {
-                const control = item.control ?? ""
+            for (let index = 0; index < items.length; ++index) {
+                if (skip[index] === true)
+                    continue
+                const control = items[index].control ?? ""
                 if (control !== "")
                     counts[control] = (counts[control] ?? 0) + 1
             }
@@ -69,6 +93,8 @@ T.Popup {
             let grouped = false
             let group = null
             for (let index = 0; index < items.length; ++index) {
+                if (skip[index] === true)
+                    continue
                 const item = items[index]
                 const control = item.control ?? ""
                 if (control !== "") {
@@ -96,6 +122,8 @@ T.Popup {
         }
         let group = null
         for (let index = 0; index < items.length; ++index) {
+            if (skip[index] === true)
+                continue
             const item = items[index]
             const name = item.group ?? ""
             if (name !== group) {
@@ -304,6 +332,8 @@ T.Popup {
                 readonly property bool current: !heading && row.index === picker.current
                 readonly property string title: kind === "item" ? (row.item.title ?? "") : (row.modelData.title ?? "")
                 readonly property string description: kind === "item" ? (row.item.description ?? "") : ""
+                readonly property bool favorite: kind === "item"
+                                                  && picker.favorites.indexOf(String(row.item.id ?? "")) >= 0
 
                 width: list.width
                 height: heading ? Theme.size.bpSection : Theme.size.menuItem
@@ -340,7 +370,7 @@ T.Popup {
                     visible: row.kind === "item"
                     x: Theme.space.sm
                     y: Math.round((row.height - height) / 2)
-                    width: parent.width - 2 * x
+                    width: parent.width - 2 * x - star.width - Theme.space.xs
                     spacing: Theme.space.sm
 
                     Rectangle {
@@ -483,6 +513,41 @@ T.Popup {
                             picker.hover(row, row.title, row.description)
                         else if (tip.row === row)
                             picker.hover(null, "", "")
+                    }
+                }
+
+                Item {
+                    id: star
+
+                    objectName: row.kind === "item" ? "bpPickerStar_" + (row.item.id ?? "") : ""
+                    visible: row.kind === "item"
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.space.sm
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.size.iconSmall + Theme.space.xs
+                    height: width
+
+                    Accessible.role: Accessible.Button
+                    Accessible.name: row.favorite ? qsTr("Remove %1 from favorites").arg(row.title)
+                                                  : qsTr("Add %1 to favorites").arg(row.title)
+
+                    Text {
+                        anchors.centerIn: parent
+                        textFormat: Text.PlainText
+                        text: row.favorite ? "\u2605" : "\u2606"
+                        color: row.favorite ? Theme.colors.accentText
+                                            : starArea.containsMouse ? Theme.colors.textPrimary
+                                                                     : Theme.colors.textTertiary
+                        font.pixelSize: Theme.type.label.size
+                    }
+
+                    MouseArea {
+                        id: starArea
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: picker.favoriteToggled(String(row.item.id ?? ""))
                     }
                 }
             }

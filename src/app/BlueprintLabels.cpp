@@ -1175,6 +1175,10 @@ constexpr Entry kEntries[] = {
      QT_TRANSLATE_NOOP("Blueprint", "“%2” of the blueprint interface “%1” is implemented twice")},
     {"diag:interfaceFunctionGone",
      QT_TRANSLATE_NOOP("Blueprint", "The blueprint interface “%1” no longer has “%2”; this function is now private")},
+    {"notice:pasteMissing",
+     QT_TRANSLATE_NOOP("Blueprint", "%1 reference(s) in the pasted blocks are not in this blueprint; they are marked "
+                                    "as missing")},
+    {"detail:hideUnconnected", QT_TRANSLATE_NOOP("Blueprint", "Hide Unconnected Pins")},
 };
 
 struct Tables {

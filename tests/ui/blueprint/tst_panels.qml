@@ -120,6 +120,34 @@ Item {
         id: results
     }
 
+    BlueprintReferences {
+        id: referencesPanel
+
+        x: 0
+        y: 1200
+        width: 600
+        height: 280
+        visible: true
+        references: ({ open: true, mode: "text", scope: "profile", query: "hold", name: "hold", count: 1,
+                       rows: [{ file: "library.gsbp", fileName: "library.gsbp", page: "g1",
+                                pageTitle: "Other Graph", node: "n1", title: "等待", detail: "hold the key",
+                                here: false }] })
+    }
+
+    SignalSpy {
+        id: searches
+
+        target: referencesPanel
+        signalName: "textSearched"
+    }
+
+    SignalSpy {
+        id: referenceRows
+
+        target: referencesPanel
+        signalName: "rowChosen"
+    }
+
     SignalSpy {
         id: activations
 
@@ -776,6 +804,22 @@ Item {
             details.problemField = ""
             details.problemText = ""
             verify(!error.visible)
+        }
+
+        function test_theReferencePanelSearchesEveryFileAndNamesTheFile() {
+            wait(0)
+            compare(findChild(referencesPanel, "referencesTitle").text, "1 block(s) match hold")
+            const field = findChild(referencesPanel, "referencesSearch")
+            verify(field.visible)
+            compare(field.text, "hold")
+            field.text = "delay"
+            compare(searches.count, 1)
+            compare(argsOf(searches, 0)[0], "delay")
+            const row = findChild(referencesPanel, "blueprintReferenceRow")
+            verify(row !== null)
+            mouseClick(row, row.width / 2, row.height / 2)
+            compare(referenceRows.count, 1)
+            compare(argsOf(referenceRows, 0), ["library.gsbp", "g1", "n1"])
         }
     }
 }

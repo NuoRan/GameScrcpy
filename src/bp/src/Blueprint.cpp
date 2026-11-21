@@ -1,5 +1,7 @@
 #include "gs/bp/Blueprint.h"
 
+#include "gs/bp/References.h"
+
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -244,6 +246,20 @@ std::string Blueprint::copy(const std::vector<std::string>& selection) const
         }
     }
     nlohmann::ordered_json wires = nlohmann::ordered_json::array();
+    nlohmann::ordered_json refs = nlohmann::ordered_json::object();
+    for (const Graph& canvas : asset().graphs) {
+        for (const Node& node : canvas.nodes) {
+            if (!chosen.contains(node.id)) {
+                continue;
+            }
+            for (const std::string& what : referenceTargets(asset(), node, context())) {
+                const std::string name = referenceName(asset(), context(), what);
+                if (!name.empty() && name != what) {
+                    refs[what] = name;
+                }
+            }
+        }
+    }
     for (const Graph& canvas : asset().graphs) {
         for (const Wire& wire : canvas.wires) {
             if (!chosen.contains(wire.from.node) || !chosen.contains(wire.to.node)) {
@@ -270,6 +286,7 @@ std::string Blueprint::copy(const std::vector<std::string>& selection) const
     root["version"] = 1;
     root["nodes"] = std::move(nodes);
     root["wires"] = std::move(wires);
+    root["refs"] = std::move(refs);
     return root.dump();
 }
 

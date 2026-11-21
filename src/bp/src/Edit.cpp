@@ -1133,6 +1133,86 @@ Outcome Blueprint::paste(std::string_view page, std::string_view text, double x,
             return refused(context(), "reason:wrongPage");
         }
     }
+    const auto refsAt = root.find("refs");
+    const auto recordedName = [&root, &refsAt](const std::string& what) -> std::string {
+        if (refsAt == root.end() || !refsAt->is_object()) {
+            return {};
+        }
+        const auto found = refsAt->find(what);
+        return found != refsAt->end() && found->is_string() ? found->get<std::string>() : std::string();
+    };
+    const auto memberName = [this](std::string_view kind, const std::string& id) -> std::optional<std::string> {
+        const Asset& base = asset();
+        if (kind == "var") {
+            const Variable* variable = findVariable(base, id);
+            if (variable == nullptr) {
+                return std::nullopt;
+            }
+            return variable->name.empty() ? variable->id : variable->name;
+        }
+        if (kind == "function") {
+            const Graph* graph = findGraph(base, id);
+            if (graph == nullptr || graph->kind != GraphKind::Function) {
+                return std::nullopt;
+            }
+            return graph->name.empty() ? graph->id : graph->name;
+        }
+        if (kind == "event") {
+            for (const Graph& graph : base.graphs) {
+                for (const Node& node : graph.nodes) {
+                    if (node.type != "event.custom") {
+                        continue;
+                    }
+                    const std::string name = dataText(node, "name");
+                    if (node.id == id || (!name.empty() && name == id)) {
+                        return name.empty() ? node.id : name;
+                    }
+                }
+            }
+            return std::nullopt;
+        }
+        if (kind == "dispatcher") {
+            const Dispatcher* dispatcher = findDispatcher(base, id);
+            if (dispatcher == nullptr) {
+                return std::nullopt;
+            }
+            return dispatcher->name.empty() ? dispatcher->id : dispatcher->name;
+        }
+        if (kind == "control") {
+            for (const ControlInfo& control : context().controls) {
+                if (control.id == id) {
+                    return control.name.empty() ? control.id : control.name;
+                }
+            }
+            return std::nullopt;
+        }
+        return std::nullopt;
+    };
+    int broken = 0;
+    const std::pair<std::string_view, std::string_view> references[] = {
+        {"variable", "var"}, {"function", "function"}, {"event", "event"}, {"dispatcher", "dispatcher"},
+        {"control", "control"}};
+    for (Node& node : incoming) {
+        for (const auto& [field, kind] : references) {
+            const std::string value = dataText(node, field);
+            if (value.empty()) {
+                continue;
+            }
+            const std::optional<std::string> there = memberName(kind, value);
+            const std::string recorded = recordedName(std::string(kind) + ":" + value);
+            if (there.has_value() && (recorded.empty() || *there == recorded)) {
+                continue;
+            }
+            ++broken;
+            if (recorded.empty() || recorded == value) {
+                continue;
+            }
+            if (!node.data.is_object()) {
+                node.data = Json::object();
+            }
+            node.data[std::string(field)] = recorded;
+        }
+    }
     double left = incoming.front().x;
     double top = incoming.front().y;
     for (const Node& node : incoming) {
@@ -1184,7 +1264,9 @@ Outcome Blueprint::paste(std::string_view page, std::string_view text, double x,
             canvas->wires.push_back(std::move(wire));
         }
     }
-    return outcome(std::make_shared<const Asset>(std::move(next)), first, std::string(page));
+    const std::string notice =
+        broken > 0 ? filled(labelText(context(), "notice:pasteMissing"), std::to_string(broken)) : std::string();
+    return outcome(std::make_shared<const Asset>(std::move(next)), first, std::string(page), notice);
 }
 
 Outcome Blueprint::duplicate(std::string_view page, const std::vector<std::string>& selection) const
@@ -2181,6 +2263,89 @@ Outcome Blueprint::addReroute(std::string_view page, std::string_view wire, doub
     addWire(*canvas, found->from, PinRef{.node = id, .pin = "in"});
     addWire(*canvas, PinRef{.node = id, .pin = "out"}, found->to);
     return outcome(std::make_shared<const Asset>(std::move(next)), id, std::string(page));
+}
+
+Outcome Blueprint::align(std::string_view page, const std::vector<std::string>& keys, std::string_view mode) const
+{
+    if (context().readOnly) {
+        return refused(context(), "reason:readOnly");
+    }
+    const Graph* source = findGraph(asset(), page);
+    if (source == nullptr) {
+        return refused(context(), "reason:notFound");
+    }
+    std::vector<const Node*> chosen;
+    for (const std::string& key : keys) {
+        if (const Node* node = findNode(*source, key); node != nullptr) {
+            chosen.push_back(node);
+        }
+    }
+    if (chosen.size() < 2) {
+        return outcome(nullptr, {}, std::string(page));
+    }
+    const Sizes& measured = sizes();
+    Asset next = asset();
+    Graph* canvas = findGraph(next, page);
+    if (mode == "distributeH" || mode == "distributeV") {
+        const bool horizontal = mode == "distributeH";
+        std::ranges::stable_sort(chosen, [horizontal](const Node* left, const Node* right) {
+            if (horizontal) {
+                return left->x != right->x ? left->x < right->x : left->y < right->y;
+            }
+            return left->y != right->y ? left->y < right->y : left->x < right->x;
+        });
+        const double start = horizontal ? chosen.front()->x : chosen.front()->y;
+        const double end = horizontal ? chosen.back()->x + widthOf(measured, chosen.back()->id)
+                                      : chosen.back()->y + heightOf(measured, chosen.back()->id);
+        double total = 0;
+        for (const Node* node : chosen) {
+            total += horizontal ? widthOf(measured, node->id) : heightOf(measured, node->id);
+        }
+        const double gap = (end - start - total) / static_cast<double>(chosen.size() - 1);
+        double at = start;
+        for (const Node* node : chosen) {
+            Node* target = findNode(*canvas, node->id);
+            const double size = horizontal ? widthOf(measured, node->id) : heightOf(measured, node->id);
+            if (horizontal) {
+                target->x = rounded(at);
+            } else {
+                target->y = rounded(at);
+            }
+            at += size + gap;
+        }
+        return outcome(std::make_shared<const Asset>(std::move(next)), {}, std::string(page));
+    }
+    double edge = 0;
+    bool first = true;
+    for (const Node* node : chosen) {
+        double value = 0;
+        if (mode == "left") {
+            value = node->x;
+        } else if (mode == "right") {
+            value = node->x + widthOf(measured, node->id);
+        } else if (mode == "top") {
+            value = node->y;
+        } else if (mode == "bottom") {
+            value = node->y + heightOf(measured, node->id);
+        } else {
+            return refused(context(), "reason:notFound");
+        }
+        edge = first ? value : (mode == "right" || mode == "bottom" ? std::max(edge, value) : std::min(edge, value));
+        first = false;
+    }
+    for (const Node* node : chosen) {
+        Node* target = findNode(*canvas, node->id);
+        if (mode == "left") {
+            target->x = rounded(edge);
+        } else if (mode == "right") {
+            target->x = rounded(edge - widthOf(measured, node->id));
+        } else if (mode == "top") {
+            target->y = rounded(edge);
+        } else {
+            target->y = rounded(edge - heightOf(measured, node->id));
+        }
+    }
+    return outcome(std::make_shared<const Asset>(std::move(next)), {}, std::string(page));
 }
 
 Outcome Blueprint::arrange(std::string_view page) const

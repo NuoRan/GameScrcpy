@@ -11,6 +11,7 @@ qt_add_qml_module(gs_ui_blueprint
     QML_FILES
         BlueprintCanvas.qml
         BlueprintDetails.qml
+        BlueprintDebugLists.qml
         BlueprintFindBar.qml
         BlueprintLook.qml
         BlueprintMinimap.qml

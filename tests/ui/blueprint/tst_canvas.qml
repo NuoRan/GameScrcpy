@@ -65,6 +65,34 @@ Item {
     }
 
     SignalSpy {
+        id: profileFinds
+
+        target: canvas
+        signalName: "profileFindRequested"
+    }
+
+    SignalSpy {
+        id: favorites
+
+        target: canvas
+        signalName: "favoriteToggled"
+    }
+
+    SignalSpy {
+        id: alignments
+
+        target: canvas
+        signalName: "alignRequested"
+    }
+
+    SignalSpy {
+        id: watches
+
+        target: canvas
+        signalName: "watchToggled"
+    }
+
+    SignalSpy {
         id: moves
 
         target: canvas
@@ -110,10 +138,11 @@ Item {
             canvas.selection = []
             canvas.snap = false
             canvas.pendingFocus = ""
+            canvas.favorites = []
             canvas.viewState = { x: 0, y: 0, zoom: 1 }
             mock.calls = []
             for (const spy of [connects, rewires, disconnects, additions, removals, moves, values, selections,
-                               views, sizes, inserts])
+                               views, sizes, inserts, profileFinds, favorites, alignments, watches])
                 spy.clear()
             canvas.forceActiveFocus()
             wait(0)
@@ -125,6 +154,9 @@ Item {
             const menu = findChild(canvas, "bpWireMenu")
             if (menu !== null && menu.visible)
                 menu.close()
+            const pinMenu = findChild(canvas, "bpPinMenu")
+            if (pinMenu !== null && pinMenu.visible)
+                pinMenu.close()
         }
 
         function pinItem(node, pin, output) {
@@ -245,6 +277,20 @@ Item {
                 verify(findChild(canvas, "bpWire_" + wire.key) !== null, wire.key)
             compare(mock.pinOf("pick", "exec", true).connected, true)
             compare(findChild(canvas, "bpNode_pick").opacity, 1)
+        }
+
+        function test_hoveringAPinShowsItsNameItsTypeAndWhatTheMemberDoes() {
+            canvas.describePin = (node, pin) => ({ type: "Position", description: "Where it was found" })
+            const pin = pinItem("find", "pos", true)
+            mouseMove(pin, pin.width / 2, pin.height / 2)
+            const tip = findChild(pin, "bpPinTip_find_pos")
+            verify(tip !== null)
+            tryVerify(() => tip.visible)
+            compare(tip.text, "位置")
+            compare(tip.detail, "Position\nWhere it was found")
+            canvas.describePin = null
+            mouseMove(canvas, 5, 5)
+            tryVerify(() => !tip.visible)
         }
 
         function test_hoveringAnIncompatiblePinShowsTheReason() {
@@ -592,6 +638,70 @@ Item {
             const finds = createTemporaryObject(spyComponent, root, { signalName: "findRequested" })
             keyClick(Qt.Key_F, Qt.ControlModifier)
             compare(finds.count, 1)
+        }
+
+        function test_controlShiftFAsksToFindInEveryBlueprint() {
+            keyClick(Qt.Key_F, Qt.ControlModifier | Qt.ShiftModifier)
+            compare(profileFinds.count, 1)
+        }
+
+        function test_aFavoriteBlockComesFirstAndItsStarCanBeToggled() {
+            canvas.favorites = ["wait"]
+            const picker = canvas.picker
+            picker.show(10, 10, 100, 100, "", "", "")
+            tryVerify(() => picker.opened)
+            const rows = picker.rows
+            verify(rows.length > 2)
+            compare(rows[0].kind, "heading")
+            compare(rows[0].title, "Favorites")
+            compare(rows[1].kind, "item")
+            compare(rows[1].item.id, "wait")
+            const list = findChild(picker.contentItem, "bpPickerList")
+            const star = findChild(list, "bpPickerStar_wait")
+            verify(star !== null)
+            verify(star.visible)
+            mouseClick(star)
+            compare(favorites.count, 1)
+            compare(favorites.signalArguments[0][0], "wait")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !picker.opened)
+            canvas.favorites = []
+        }
+
+        function test_shiftAAsksToAlignLeft() {
+            canvas.selection = ["fTap", "pick"]
+            wait(0)
+            keyClick(Qt.Key_A, Qt.ShiftModifier)
+            compare(alignments.count, 1)
+            compare(argsOf(alignments, 0)[1], "left")
+        }
+
+        function test_qStraightensTheWireBetweenTwoSelectedBlocks() {
+            const from = centerOf(pinItem("aiming", "value", true))
+            const to = centerOf(pinItem("branch", "cond", false))
+            canvas.selection = ["aiming", "branch"]
+            wait(0)
+            keyClick(Qt.Key_Q)
+            compare(moves.count, 1)
+            const moved = argsOf(moves, 0)
+            compare(moved[0], ["branch"])
+            compare(moved[1], 0)
+            fuzzyCompare(moved[2], from.y - to.y, 1)
+        }
+
+        function test_rightClickingAnOutputPinOffersToWatchIt() {
+            const pin = pinItem("find", "pos", true)
+            mouseClick(pin, pin.width / 2, pin.height / 2, Qt.RightButton)
+            const menu = findChild(canvas, "bpPinMenu")
+            verify(menu !== null)
+            tryVerify(() => menu.visible)
+            compare(findChild(menu.contentItem, "bpPinPromote").visible, false)
+            const item = findChild(menu.contentItem, "bpPinWatch")
+            verify(item.visible)
+            mouseClick(item)
+            compare(watches.count, 1)
+            compare(watches.signalArguments[0][0], "find")
+            compare(watches.signalArguments[0][1], "pos")
         }
 
         function test_revealNodeWaitsForThePageAndCentresIt() {

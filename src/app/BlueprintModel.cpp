@@ -10,6 +10,7 @@
 #include "ScriptWorkbenchApi.h"
 
 #include <gs/bp/Api.h>
+#include <gs/bp/Nodes.h>
 #include <gs/bp/References.h>
 #include <gs/codedebug/Instrument.h>
 #include <gs/input/Profile.h>
@@ -25,6 +26,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJSValue>
+#include <QRegularExpression>
 #include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
@@ -291,6 +293,14 @@ void BlueprintModel::loadPersonalState()
         || root.value("format", std::string()) != std::string(kPersonalFormat)) {
         return;
     }
+    if (const auto favorites = root.find("favorites"); favorites != root.end() && favorites->is_array()) {
+        for (const nlohmann::json& item : *favorites) {
+            const QString name = item.is_string() ? qs(item.get<std::string>()) : QString();
+            if (!name.isEmpty() && !m_favorites.contains(name)) {
+                m_favorites.push_back(name);
+            }
+        }
+    }
     const auto files = root.find("files");
     if (files == root.end() || !files->is_object()) {
         return;
@@ -352,6 +362,21 @@ void BlueprintModel::loadPersonalState()
                 state.bookmarks.push_back(std::move(bookmark));
             }
         }
+        if (const auto watched = it.value().find("watches"); watched != it.value().end() && watched->is_array()) {
+            for (const nlohmann::json& item : *watched) {
+                if (!item.is_object()) {
+                    continue;
+                }
+                Watch watch;
+                watch.node = item.value("node", std::string());
+                watch.pin = item.value("pin", std::string());
+                watch.page = item.value("page", std::string());
+                watch.label = item.value("label", std::string());
+                if (!watch.node.empty() && !watch.pin.empty()) {
+                    state.watches.push_back(std::move(watch));
+                }
+            }
+        }
         m_personal[it.key()] = std::move(state);
     }
 }
@@ -387,15 +412,25 @@ void BlueprintModel::savePersonalState()
                              {"y", bookmark.y},
                              {"zoom", bookmark.zoom}});
         }
+        nlohmann::json watched = nlohmann::json::array();
+        for (const Watch& watch : state.watches) {
+            watched.push_back({{"node", watch.node}, {"pin", watch.pin}, {"page", watch.page}, {"label", watch.label}});
+        }
         files[path] = {{"page", state.page},
                        {"views", std::move(views)},
                        {"breakpoints", state.breakpoints},
                        {"disabled", state.disabled},
-                       {"bookmarks", std::move(marks)}};
+                       {"bookmarks", std::move(marks)},
+                       {"watches", std::move(watched)}};
     }
     nlohmann::json root = nlohmann::json::object();
     root["format"] = kPersonalFormat;
     root["version"] = 1;
+    nlohmann::json favorites = nlohmann::json::array();
+    for (const QString& id : m_favorites) {
+        favorites.push_back(utf8(id));
+    }
+    root["favorites"] = std::move(favorites);
     root["files"] = std::move(files);
     const std::filesystem::path file = dataDirectory() / std::filesystem::path(std::string(kPersonalFile));
     std::error_code ignored;
@@ -459,6 +494,7 @@ void BlueprintModel::setDocument(QObject* document)
     m_problemLine = 0;
     m_selection.clear();
     m_references.clear();
+    m_watchValues.clear();
     m_referenceWhat.clear();
     m_referenceName.clear();
     m_referenceProfile = false;
@@ -489,6 +525,7 @@ void BlueprintModel::setDocument(QObject* document)
     emit pageChanged();
     emit detailsChanged();
     emit blueprintReferencesChanged();
+    emit watchValuesChanged();
     parse();
 }
 
@@ -757,6 +794,7 @@ void BlueprintModel::publish()
         m_errorCount = 0;
         m_warningCount = 0;
         emit graphChanged();
+        emit watchesChanged();
         if (m_viewState != beforeView) {
             emit viewStateChanged();
         }
@@ -857,6 +895,7 @@ void BlueprintModel::publish()
                      : m_warningCount > 0 ? QStringLiteral("warnings")
                                           : QStringLiteral("ok");
     emit graphChanged();
+    emit watchesChanged();
     if (selectionChangedNow) {
         emit selectionChanged();
     }
@@ -1157,6 +1196,12 @@ QString BlueprintModel::arrange()
 {
     gs::bp::Blueprint* edited = blueprint();
     return edited != nullptr ? apply(edited->arrange(utf8(m_page))) : QString();
+}
+
+QString BlueprintModel::alignNodes(const QStringList& keys, const QString& mode)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    return edited != nullptr ? apply(edited->align(utf8(m_page), keysOf(keys), utf8(mode))) : QString();
 }
 
 void BlueprintModel::measured(const QVariantMap& sizes)
@@ -1586,6 +1631,39 @@ QStringList BlueprintModel::referenceTargets(const QString& node) const
     return list;
 }
 
+QVariantMap BlueprintModel::pinHint(const QString& node, const QString& pin) const
+{
+    QVariantMap made;
+    if (m_bp == nullptr || m_context == nullptr || node.isEmpty() || pin.isEmpty()) {
+        return made;
+    }
+    const bp::Graph* graph = nullptr;
+    const bp::Node* found = bp::findNode(m_bp->asset(), utf8(node), &graph);
+    if (found == nullptr || graph == nullptr) {
+        return made;
+    }
+    const bp::NodeSpec spec = bp::specOf(m_bp->asset(), *graph, *found, *m_context);
+    const bp::PinSpec* entry = bp::inputPin(spec, utf8(pin));
+    if (entry == nullptr) {
+        entry = bp::outputPin(spec, utf8(pin));
+    }
+    if (entry == nullptr) {
+        return made;
+    }
+    made.insert(QStringLiteral("type"),
+                entry->exec ? label(m_labels, "type:exec", "Exec")
+                            : qs(bp::typeTitle(m_bp->asset(), *m_context, entry->type)));
+    QString documentation = ScriptApi::installed().documentationOf(qs(spec.apiMember));
+    if (!documentation.isEmpty()) {
+        const qsizetype stop = documentation.indexOf(QRegularExpression(QStringLiteral("[.、。!?\\n]")));
+        if (stop >= 0 && stop + 1 < documentation.size()) {
+            documentation = documentation.left(stop + 1);
+        }
+    }
+    made.insert(QStringLiteral("description"), documentation);
+    return made;
+}
+
 void BlueprintModel::findReferences(const QString& what, bool profile)
 {
     m_referenceWhat = utf8(what);
@@ -1596,6 +1674,51 @@ void BlueprintModel::findReferences(const QString& what, bool profile)
     }
     publishReferences();
     emit blueprintReferencesChanged();
+}
+
+QVariantMap BlueprintModel::findInProfile(const QString& query)
+{
+    QVariantMap made;
+    made.insert(QStringLiteral("open"), true);
+    made.insert(QStringLiteral("mode"), QStringLiteral("text"));
+    made.insert(QStringLiteral("scope"), QStringLiteral("profile"));
+    made.insert(QStringLiteral("query"), query);
+    made.insert(QStringLiteral("name"), query);
+    made.insert(QStringLiteral("what"), QString());
+    QVariantList rows;
+    if (m_bp != nullptr && !query.trimmed().isEmpty()) {
+        const QString root = folder().isEmpty() ? documentFolder() : folder();
+        bp::OpenTexts open;
+        QVariantMap texts;
+        if (m_bench != nullptr
+            && QMetaObject::invokeMethod(m_bench, "openScriptTexts", Qt::DirectConnection,
+                                         Q_RETURN_ARG(QVariantMap, texts))) {
+            for (auto entry = texts.cbegin(); entry != texts.cend(); ++entry) {
+                if (entry.key().endsWith(QStringLiteral(".gsbp"))) {
+                    open.emplace(utf8(entry.key()), utf8(entry.value().toString()));
+                }
+            }
+        }
+        const nlohmann::ordered_json list = bp::findInFolder(toPath(root), utf8(query), m_api, &m_labels, open);
+        for (const nlohmann::ordered_json& row : list) {
+            const QString file = qs(row.value("file", std::string()));
+            QVariantMap entry;
+            entry.insert(QStringLiteral("page"), qs(row.value("page", std::string())));
+            entry.insert(QStringLiteral("pageTitle"), qs(row.value("pageTitle", std::string())));
+            entry.insert(QStringLiteral("node"), qs(row.value("node", std::string())));
+            entry.insert(QStringLiteral("title"), qs(row.value("title", std::string())));
+            entry.insert(QStringLiteral("detail"), qs(row.value("detail", std::string())));
+            entry.insert(QStringLiteral("file"), file);
+            entry.insert(QStringLiteral("fileName"), file.section(u'/', -1));
+            entry.insert(QStringLiteral("here"), file == documentPath());
+            rows.push_back(entry);
+        }
+    }
+    made.insert(QStringLiteral("count"), static_cast<int>(rows.size()));
+    made.insert(QStringLiteral("rows"), rows);
+    m_references = made;
+    emit blueprintReferencesChanged();
+    return made;
 }
 
 void BlueprintModel::setReferenceScope(bool profile)
@@ -1936,6 +2059,25 @@ QString BlueprintModel::deleteBookmark(const QString& id)
     publish();
     emit bookmarksChanged();
     return {};
+}
+
+bool BlueprintModel::isFavorite(const QString& id) const
+{
+    return !id.isEmpty() && m_favorites.contains(id);
+}
+
+void BlueprintModel::toggleFavorite(const QString& id)
+{
+    if (id.isEmpty()) {
+        return;
+    }
+    if (const qsizetype at = m_favorites.indexOf(id); at >= 0) {
+        m_favorites.removeAt(at);
+    } else {
+        m_favorites.push_back(id);
+    }
+    schedulePersonalSave();
+    emit favoritesChanged();
 }
 
 }

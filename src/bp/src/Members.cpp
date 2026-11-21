@@ -591,6 +591,11 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
     std::set<std::string, std::less<>> named;
     const std::string& type = node.type;
     detail::familyFields(asset, graph, node, context, fields, named);
+    if (type == "struct.break" || type == "struct.setMembers" || type == "break.object") {
+        named.insert("hideUnconnected");
+        fields.push_back(field("hideUnconnected", say(context, "detail:hideUnconnected"), "toggle",
+                               boolMember(node.data, "hideUnconnected", false)));
+    }
     if (type == "event.key") {
         named.insert("key");
         fields.push_back(field("key", say(context, "detail:key"), "key", textMember(node.data, "key")));
@@ -1899,6 +1904,18 @@ FieldResult editNodeField(Asset& asset, Graph& graph, std::string_view nodeId, c
     }
     if (name == "note") {
         node->comment = value.is_string() ? value.get<std::string>() : std::string();
+        return handled();
+    }
+    if (name == "hideUnconnected"
+        && (node->type == "struct.break" || node->type == "struct.setMembers" || node->type == "break.object")) {
+        if (!node->data.is_object()) {
+            node->data = nlohmann::json::object();
+        }
+        if (value.is_boolean() && value.get<bool>()) {
+            node->data["hideUnconnected"] = true;
+        } else {
+            node->data.erase("hideUnconnected");
+        }
         return handled();
     }
     if (const detail::FamilyEdit edited = detail::familyEdit(asset, graph, *node, name, value, context);

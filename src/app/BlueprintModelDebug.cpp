@@ -181,6 +181,10 @@ void BlueprintModel::setDebugging(bool on)
     }
     m_debugging = on;
     m_lastHit.clear();
+    if (!on && !m_watchValues.isEmpty()) {
+        m_watchValues.clear();
+        emit watchValuesChanged();
+    }
     m_pausedNode.clear();
     m_pinValues.clear();
     m_reached.clear();
@@ -243,6 +247,27 @@ void BlueprintModel::pausedAt(const QString& position, const QVariantMap& values
     }
     m_pinValues.clear();
     m_pinValues.insert(node, pins);
+    if (const FileState* state = savedState(); state != nullptr) {
+        const std::string watched = node.toStdString();
+        bool changed = false;
+        for (const Watch& watch : state->watches) {
+            if (watch.node != watched) {
+                continue;
+            }
+            const auto found = pins.constFind(textOf(watch.pin));
+            if (found == pins.cend()) {
+                continue;
+            }
+            const QString key = node + u'.' + textOf(watch.pin);
+            if (m_watchValues.value(key).toString() != found->toString()) {
+                m_watchValues.insert(key, found->toString());
+                changed = true;
+            }
+        }
+        if (changed) {
+            emit watchValuesChanged();
+        }
+    }
     m_view.paused = node.toStdString();
     m_pausedNode = node;
     if (m_debugging) {
@@ -350,7 +375,185 @@ QVariantList BlueprintModel::breakpointPositions() const
     if (const gs::bp::Blueprint* current = blueprint(); current != nullptr) {
         noteTitles(*current, documentPath());
     }
-    return breakpointList(m_view);
+    QVariantList rows = breakpointList(m_view);
+    if (const gs::bp::Blueprint* current = blueprint(); current != nullptr) {
+        for (QVariant& value : rows) {
+            QVariantMap row = value.toMap();
+            const std::string id = row.value(QStringLiteral("position")).toString().toStdString();
+            const gs::bp::Graph* graph = graphOf(current->asset(), id);
+            const gs::bp::Node* node = graph != nullptr ? gs::bp::findNode(*graph, id) : nullptr;
+            if (node == nullptr) {
+                continue;
+            }
+            row.insert(QStringLiteral("title"),
+                       textOf(gs::bp::specOf(current->asset(), *graph, *node, current->context()).title));
+            row.insert(QStringLiteral("page"), textOf(graph->id));
+            row.insert(QStringLiteral("pageTitle"), referenceTitle(graph->id));
+            value = row;
+        }
+    }
+    return rows;
+}
+
+QVariantList BlueprintModel::watches() const
+{
+    QVariantList list;
+    const FileState* state = savedState();
+    if (state == nullptr) {
+        return list;
+    }
+    const gs::bp::Blueprint* current = blueprint();
+    for (const Watch& watch : state->watches) {
+        const QString node = textOf(watch.node);
+        const QString pin = textOf(watch.pin);
+        const QString key = node + u'.' + pin;
+        QString label = textOf(watch.label);
+        QString title;
+        bool valid = false;
+        if (current != nullptr) {
+            const gs::bp::Graph* graph = nullptr;
+            if (const gs::bp::Node* found = gs::bp::findNode(current->asset(), watch.node, &graph);
+                found != nullptr && graph != nullptr) {
+                valid = true;
+                const gs::bp::NodeSpec spec =
+                    gs::bp::specOf(current->asset(), *graph, *found, current->context());
+                const gs::bp::PinSpec* entry = gs::bp::inputPin(spec, watch.pin);
+                if (entry == nullptr) {
+                    entry = gs::bp::outputPin(spec, watch.pin);
+                }
+                title = textOf(spec.title);
+                if (label.isEmpty() && entry != nullptr) {
+                    label = textOf(entry->label.empty() ? entry->id : entry->label);
+                }
+            }
+        }
+        list.push_back(QVariantMap{{QStringLiteral("key"), key},
+                                   {QStringLiteral("node"), node},
+                                   {QStringLiteral("pin"), pin},
+                                   {QStringLiteral("page"), textOf(watch.page)},
+                                   {QStringLiteral("label"), label.isEmpty() ? pin : label},
+                                   {QStringLiteral("title"), title},
+                                   {QStringLiteral("value"), m_watchValues.value(key, QString())},
+                                   {QStringLiteral("valid"), valid}});
+    }
+    return list;
+}
+
+QStringList BlueprintModel::watchedPins() const
+{
+    QStringList list;
+    const FileState* state = savedState();
+    if (state == nullptr) {
+        return list;
+    }
+    for (const Watch& watch : state->watches) {
+        list.push_back(textOf(watch.node) + u'.' + textOf(watch.pin));
+    }
+    return list;
+}
+
+bool BlueprintModel::isWatched(const QString& node, const QString& pin) const
+{
+    const FileState* state = savedState();
+    if (state == nullptr || node.isEmpty() || pin.isEmpty()) {
+        return false;
+    }
+    const std::string wanted = node.toStdString();
+    const std::string name = pin.toStdString();
+    return std::ranges::any_of(state->watches, [&wanted, &name](const Watch& watch) {
+        return watch.node == wanted && watch.pin == name;
+    });
+}
+
+void BlueprintModel::toggleWatch(const QString& node, const QString& pin)
+{
+    if (node.isEmpty() || pin.isEmpty() || m_bp == nullptr || fileKey().isEmpty()) {
+        return;
+    }
+    FileState& state = fileState();
+    const std::string wanted = node.toStdString();
+    const std::string name = pin.toStdString();
+    const auto at = std::ranges::find_if(state.watches, [&wanted, &name](const Watch& watch) {
+        return watch.node == wanted && watch.pin == name;
+    });
+    if (at != state.watches.end()) {
+        state.watches.erase(at);
+    } else {
+        QString label = pin;
+        if (const gs::bp::Graph* graph = graphOf(m_bp->asset(), wanted); graph != nullptr) {
+            if (const gs::bp::Node* found = gs::bp::findNode(*graph, wanted); found != nullptr) {
+                const gs::bp::NodeSpec spec = gs::bp::specOf(m_bp->asset(), *graph, *found, m_bp->context());
+                const gs::bp::PinSpec* entry = gs::bp::inputPin(spec, name);
+                if (entry == nullptr) {
+                    entry = gs::bp::outputPin(spec, name);
+                }
+                if (entry != nullptr && !entry->label.empty()) {
+                    label = textOf(entry->label);
+                }
+            }
+        }
+        state.watches.push_back(Watch{.node = wanted,
+                                      .pin = name,
+                                      .page = m_bp->pageOf(wanted),
+                                      .label = label.toStdString()});
+    }
+    savePersonalState();
+    emit watchesChanged();
+}
+
+void BlueprintModel::removeWatch(const QString& node, const QString& pin)
+{
+    const FileState* state = savedState();
+    if (state == nullptr) {
+        return;
+    }
+    const std::string wanted = node.toStdString();
+    const std::string name = pin.toStdString();
+    const bool watched = std::ranges::any_of(state->watches, [&wanted, &name](const Watch& watch) {
+        return watch.node == wanted && watch.pin == name;
+    });
+    if (!watched) {
+        return;
+    }
+    FileState& editable = fileState();
+    std::erase_if(editable.watches, [&wanted, &name](const Watch& watch) {
+        return watch.node == wanted && watch.pin == name;
+    });
+    const QString key = node + u'.' + pin;
+    if (m_watchValues.remove(key) > 0) {
+        emit watchValuesChanged();
+    }
+    savePersonalState();
+    emit watchesChanged();
+}
+
+void BlueprintModel::clearWatches()
+{
+    bool had = false;
+    if (const FileState* state = savedState(); state != nullptr && !state->watches.empty()) {
+        had = true;
+        fileState().watches.clear();
+    }
+    if (!m_watchValues.isEmpty()) {
+        m_watchValues.clear();
+        emit watchValuesChanged();
+    }
+    if (!had) {
+        return;
+    }
+    savePersonalState();
+    emit watchesChanged();
+}
+
+void BlueprintModel::clearBreakpoints()
+{
+    if (m_view.breakpoints.empty() && m_view.disabledBreakpoints.empty()) {
+        return;
+    }
+    m_view.breakpoints.clear();
+    m_view.disabledBreakpoints.clear();
+    savePersonalState();
+    publish();
 }
 
 QString BlueprintModel::nodeAt(const QString& position) const

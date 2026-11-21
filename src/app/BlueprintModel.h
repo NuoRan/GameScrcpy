@@ -86,6 +86,11 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QString diffBase READ diffBase WRITE setDiffBase NOTIFY diffBaseChanged FINAL)
     Q_PROPERTY(QVariantList diffRemoved READ diffRemoved NOTIFY graphChanged FINAL)
     Q_PROPERTY(QVariantMap blueprintReferences READ blueprintReferences NOTIFY blueprintReferencesChanged FINAL)
+    Q_PROPERTY(QStringList favoriteBlocks READ favoriteBlocks NOTIFY favoritesChanged FINAL)
+    Q_PROPERTY(QVariantList watches READ watches NOTIFY watchesChanged FINAL)
+    Q_PROPERTY(QVariantMap watchValues READ watchValues NOTIFY watchValuesChanged FINAL)
+    Q_PROPERTY(QStringList watchedPins READ watchedPins NOTIFY watchesChanged FINAL)
+    Q_PROPERTY(QVariantList breakpointRows READ breakpointRows NOTIFY graphChanged FINAL)
 
 public:
     explicit BlueprintModel(QObject* parent = nullptr);
@@ -128,6 +133,11 @@ public:
     void setDiffBase(const QString& base);
     [[nodiscard]] QVariantList diffRemoved() const { return m_diffRemoved; }
     [[nodiscard]] QVariantMap blueprintReferences() const { return m_references; }
+    [[nodiscard]] QStringList favoriteBlocks() const { return m_favorites; }
+    [[nodiscard]] QVariantList watches() const;
+    [[nodiscard]] QVariantMap watchValues() const { return m_watchValues; }
+    [[nodiscard]] QStringList watchedPins() const;
+    [[nodiscard]] QVariantList breakpointRows() const { return breakpointPositions(); }
     [[nodiscard]] QVariantList bookmarks() const;
 
     Q_INVOKABLE QString check(const QString& from, const QString& fromPin, const QString& to, const QString& toPin) const;
@@ -155,6 +165,7 @@ public:
     Q_INVOKABLE QString editComment(const QString& key, const QVariantMap& changes);
     Q_INVOKABLE QString addReroute(const QString& wire, double x, double y);
     Q_INVOKABLE QString arrange();
+    Q_INVOKABLE QString alignNodes(const QStringList& keys, const QString& mode);
     Q_INVOKABLE void measured(const QVariantMap& sizes);
     Q_INVOKABLE void setView(double x, double y, double zoom);
     Q_INVOKABLE QString open(const QString& node);
@@ -185,7 +196,9 @@ public:
     Q_INVOKABLE QVariantList find(const QString& query);
     Q_INVOKABLE void focusNode(const QString& key);
     Q_INVOKABLE QStringList referenceTargets(const QString& node) const;
+    Q_INVOKABLE QVariantMap pinHint(const QString& node, const QString& pin) const;
     Q_INVOKABLE void findReferences(const QString& what, bool profile);
+    Q_INVOKABLE QVariantMap findInProfile(const QString& query);
     Q_INVOKABLE void setReferenceScope(bool profile);
     Q_INVOKABLE void closeReferences();
     Q_INVOKABLE void setBookmark(int number);
@@ -195,6 +208,13 @@ public:
     Q_INVOKABLE QString addBookmark(const QString& name);
     Q_INVOKABLE QString renameBookmark(const QString& id, const QString& name);
     Q_INVOKABLE QString deleteBookmark(const QString& id);
+    Q_INVOKABLE bool isFavorite(const QString& id) const;
+    Q_INVOKABLE void toggleFavorite(const QString& id);
+    Q_INVOKABLE bool isWatched(const QString& node, const QString& pin) const;
+    Q_INVOKABLE void toggleWatch(const QString& node, const QString& pin);
+    Q_INVOKABLE void removeWatch(const QString& node, const QString& pin);
+    Q_INVOKABLE void clearWatches();
+    Q_INVOKABLE void clearBreakpoints();
 
     Q_INVOKABLE void hit(const QString& position);
     Q_INVOKABLE void pausedAt(const QString& position, const QVariantMap& values);
@@ -223,6 +243,9 @@ signals:
     void reachedChanged();
     void diffBaseChanged();
     void blueprintReferencesChanged();
+    void favoritesChanged();
+    void watchesChanged();
+    void watchValuesChanged();
     void bookmarksChanged();
     void pulse(const QString& node, const QString& wire);
     void toast(const QString& text);
@@ -264,12 +287,20 @@ private:
         double zoom = 1;
     };
 
+    struct Watch {
+        std::string node;
+        std::string pin;
+        std::string page;
+        std::string label;
+    };
+
     struct FileState {
         std::string page;
         std::map<std::string, PageView, std::less<>> views;
         std::set<std::string, std::less<>> breakpoints;
         std::set<std::string, std::less<>> disabled;
         std::vector<Bookmark> bookmarks;
+        std::vector<Watch> watches;
     };
 
     [[nodiscard]] BlueprintText* text() const;
@@ -343,6 +374,8 @@ private:
     QString m_diffBase;
     QVariantList m_diffRemoved;
     QVariantMap m_references;
+    QStringList m_favorites;
+    QVariantMap m_watchValues;
     std::string m_referenceWhat;
     std::string m_referenceName;
     bool m_referenceProfile = false;

@@ -21,5 +21,8 @@ using OpenTexts = std::map<std::string, std::string, std::less<>>;
 [[nodiscard]] nlohmann::ordered_json referencesInFolder(const std::filesystem::path& folder, std::string_view origin,
                                                         std::string_view what, std::shared_ptr<const Api> api,
                                                         const Labels* labels, const OpenTexts& open = {});
+[[nodiscard]] nlohmann::ordered_json findInFolder(const std::filesystem::path& folder, std::string_view query,
+                                                  std::shared_ptr<const Api> api, const Labels* labels,
+                                                  const OpenTexts& open = {});
 
 }
