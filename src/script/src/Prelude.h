@@ -5198,7 +5198,65 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         },
     });
 )js",
-    R"js(    bpExtra.make = freeze({});
+    R"js(    const bpMakePlain = (value, depth) => {
+        if (value === null || value === undefined) {
+            return null;
+        }
+        const kind = typeof value;
+        if (kind === "number") {
+            return Number.isFinite(value) ? value : null;
+        }
+        if (kind === "boolean" || kind === "string") {
+            return value;
+        }
+        if (kind !== "object" || depth > 32) {
+            return null;
+        }
+        if (value instanceof Map) {
+            const out = {};
+            for (const [key, item] of value) {
+                out[String(key)] = bpMakePlain(item, depth + 1);
+            }
+            return out;
+        }
+        if (value instanceof Set) {
+            const out = [];
+            for (const item of value) {
+                out.push(bpMakePlain(item, depth + 1));
+            }
+            return out;
+        }
+        if (Array.isArray(value)) {
+            return value.map((item) => bpMakePlain(item, depth + 1));
+        }
+        if (ArrayBuffer.isView(value)) {
+            return Array.from(value, (item) => bpMakePlain(item, depth + 1));
+        }
+        const out = {};
+        for (const key of Object.keys(value)) {
+            out[key] = bpMakePlain(value[key], depth + 1);
+        }
+        return out;
+    };
+    const bpMakeMembers = (base, defaults, changes) => {
+        const out = {};
+        for (const key of Object.keys(defaults ?? {})) {
+            out[key] = defaults[key];
+        }
+        if (base !== null && typeof base === "object") {
+            for (const key of Object.keys(base)) {
+                out[key] = base[key];
+            }
+        }
+        for (const key of Object.keys(changes ?? {})) {
+            out[key] = changes[key];
+        }
+        return out;
+    };
+    bpExtra.make = freeze({
+        json: (value) => bpMakePlain(value, 0),
+        members: (base, defaults, changes) => bpMakeMembers(base, defaults, changes),
+    });
 )js",
     R"js(    bpExtra.valid = freeze({
         is: (value) => value !== null && value !== undefined,

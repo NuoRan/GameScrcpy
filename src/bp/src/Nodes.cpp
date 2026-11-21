@@ -2542,3 +2542,20 @@ std::string typeTitle(const Asset& asset, const Context& context, std::string_vi
 }
 
 }
+
+namespace gs::bp::detail {
+
+PinSpec apiPinOf(const Asset& asset, const Context& context, std::string id, std::string label, const TypeRef& type,
+                 bool optional)
+{
+    std::vector<Choice> choices;
+    const std::string made = pinTypeOf(asset, context, type, id, &choices);
+    PinSpec pin = dataPin(std::move(id), std::move(label), made, optional, asset, context);
+    if (!choices.empty()) {
+        pin.choices = std::move(choices);
+        pin.editor = "choice";
+    }
+    return pin;
+}
+
+}

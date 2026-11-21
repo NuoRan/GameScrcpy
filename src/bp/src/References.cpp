@@ -276,8 +276,12 @@ std::string nodeMatch(const Graph& graph, const Node& node, const Context& conte
         }
         return {};
     case RefKind::StructDef:
-        if ((node.type == "struct.make" || node.type == "struct.break") && dataText(node.data, "struct") == target.id) {
-            return node.type == "struct.make" ? "make" : "break";
+        if ((node.type == "struct.make" || node.type == "struct.break" || node.type == "struct.setMembers")
+            && dataText(node.data, "struct") == target.id) {
+            if (node.type == "struct.make") {
+                return "make";
+            }
+            return node.type == "struct.break" ? "break" : "set";
         }
         return {};
     case RefKind::EnumDef:
@@ -432,7 +436,7 @@ std::vector<std::string> referenceTargets(const Asset& asset, const Node& node, 
             add("dispatcher:" + dispatcher);
         }
     }
-    if (node.type == "struct.make" || node.type == "struct.break") {
+    if (node.type == "struct.make" || node.type == "struct.break" || node.type == "struct.setMembers") {
         const std::string definition = dataText(node.data, "struct");
         if (!definition.empty()) {
             add("struct:" + definition);

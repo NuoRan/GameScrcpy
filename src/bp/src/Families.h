@@ -77,6 +77,8 @@ void familyCheck(const Asset& asset, const Graph& graph, const Node& node, const
 [[nodiscard]] PinSpec dataPinOf(std::string id, std::string label, std::string type, bool optional,
                                 const Asset& asset, const Context& context);
 [[nodiscard]] PinSpec paramPinOf(const Asset& asset, const Context& context, const Param& param, bool optional);
+[[nodiscard]] PinSpec apiPinOf(const Asset& asset, const Context& context, std::string id, std::string label,
+                               const TypeRef& type, bool optional);
 [[nodiscard]] nlohmann::ordered_json detailField(std::string name, std::string label, std::string kind,
                                                  nlohmann::ordered_json value);
 [[nodiscard]] nlohmann::ordered_json detailChoice(std::string value, std::string text);

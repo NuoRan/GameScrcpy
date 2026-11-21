@@ -31,6 +31,12 @@ constexpr FamilyLabel kObjects[] = {
 constexpr FamilyLabel kMake[] = {
     {"node:objectMake", QT_TRANSLATE_NOOP("Blueprint", "Make %1")},
     {"node:objectBreak", QT_TRANSLATE_NOOP("Blueprint", "Break %1")},
+    {"node:makeJson", QT_TRANSLATE_NOOP("Blueprint", "Make JSON")},
+    {"node:setMembers", QT_TRANSLATE_NOOP("Blueprint", "Set Members in %1")},
+    {"detail:apiType", QT_TRANSLATE_NOOP("Blueprint", "Type")},
+    {"detail:chooseType", QT_TRANSLATE_NOOP("Blueprint", "Choose a type")},
+    {"reason:notShape", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a data shape of the script API")},
+    {"diag:noShape", QT_TRANSLATE_NOOP("Blueprint", "Choose the type this block works with")},
 };
 
 constexpr FamilyLabel kValid[] = {
