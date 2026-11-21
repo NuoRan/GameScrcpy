@@ -93,7 +93,7 @@ std::string lower(std::string_view text)
 
 bool skippedMember(std::string_view name)
 {
-    static constexpr std::string_view kSkipped[] = {"setup", "event", "bind", "props", "inputs", "hint", "finger",
+    static constexpr std::string_view kSkipped[] = {"setup", "event", "bind", "props", "inputs", "hint",
                                                     "id",    "type"};
     return std::find(std::begin(kSkipped), std::end(kSkipped), name) != std::end(kSkipped);
 }

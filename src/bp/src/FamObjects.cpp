@@ -46,6 +46,35 @@ TypeRef namedType(const std::string& name)
     return api.derives(shape, "Component") ? std::string("component") : "object:" + shape;
 }
 
+[[nodiscard]] bool selfShapeOf(const Api& api, const Asset& asset, const Context& context, std::string& shape,
+                              std::string& expression)
+{
+    if (asset.kind == AssetKind::Component) {
+        shape = baseShapeOf(context);
+        expression = "__f.self";
+    } else if (asset.kind == AssetKind::Control && !context.ownControl.empty()) {
+        shape = "Component";
+        for (const ControlInfo& control : context.controls) {
+            if (control.id == context.ownControl) {
+                shape = control.type;
+                break;
+            }
+        }
+        expression = "globalThis.controls[" + jsString(context.ownControl) + "]";
+    } else {
+        return false;
+    }
+    if (!api.interfaces.contains(shape)) {
+        shape = "Component";
+    }
+    return true;
+}
+
+[[nodiscard]] bool selfFits(const Api& api, const ObjectOwner& owner, const std::string& selfShape)
+{
+    return !owner.value && !owner.alias && api.derives(selfShape, owner.shape);
+}
+
 [[nodiscard]] bool returnsSubscription(const Api& api, const TypeRef& returns,
                                        const std::vector<TypeParam>& params)
 {
@@ -431,6 +460,31 @@ struct MemberPins {
     return text;
 }
 
+bool selfSpec(const Asset& asset, const Node& node, const Context& context, NodeSpec& spec)
+{
+    if (node.type != "self") {
+        return false;
+    }
+    const Api* api = context.api.get();
+    spec.tone = Tone::Pure;
+    spec.icon = "cursor-arrow";
+    spec.pure = true;
+    spec.title = nodeText(context, "node:self", "Self");
+    std::string shape;
+    std::string expression;
+    if (api == nullptr || !selfShapeOf(*api, asset, context, shape, expression)) {
+        spec.problem =
+            nodeText(context, "reason:selfHere", "Self only exists inside a component or control blueprint");
+        spec.outputs.push_back(
+            dataPinOf("self", nodeText(context, "pin:self", "Self"), "component", false, asset, context));
+        return true;
+    }
+    spec.subtitle = shape;
+    spec.outputs.push_back(
+        dataPinOf("self", nodeText(context, "pin:self", "Self"), targetTypeOf(*api, shape), false, asset, context));
+    return true;
+}
+
 bool objectSpec(const Asset& asset, const Graph& graph, const Node& node, const Context& context, NodeSpec& spec)
 {
     const bool call = node.type == "object.call";
@@ -441,6 +495,9 @@ bool objectSpec(const Asset& asset, const Graph& graph, const Node& node, const 
         return false;
     }
     const Api* api = context.api.get();
+    std::string selfShape;
+    std::string selfExpression;
+    const bool selfHere = api != nullptr && selfShapeOf(*api, asset, context, selfShape, selfExpression);
     const std::string ownerName = textData(node, "owner");
     const std::string memberName = textData(node, bind ? "event" : "member");
     spec.tone = get ? Tone::Pure : Tone::Action;
@@ -467,7 +524,8 @@ bool objectSpec(const Asset& asset, const Graph& graph, const Node& node, const 
         spec.inputs.push_back(execPinOf("exec", ""));
         if (!ownerFound || !owner.value) {
             const std::string pinType = ownerFound ? owner.pin : std::string("any");
-            spec.inputs.push_back(dataPinOf("target", nodeText(context, "pin:target", "Target"), pinType, false,
+            const bool bySelf = ownerFound && selfHere && selfFits(*api, owner, selfShape);
+            spec.inputs.push_back(dataPinOf("target", nodeText(context, "pin:target", "Target"), pinType, bySelf,
                                             asset, context));
         }
         if (bind) {
@@ -488,8 +546,9 @@ bool objectSpec(const Asset& asset, const Graph& graph, const Node& node, const 
         spec.inputs.push_back(execPinOf("exec", ""));
     }
     if (!owner.value) {
+        const bool bySelf = selfHere && selfFits(*api, owner, selfShape);
         spec.inputs.push_back(
-            dataPinOf("target", nodeText(context, "pin:target", "Target"), owner.pin, false, asset, context));
+            dataPinOf("target", nodeText(context, "pin:target", "Target"), owner.pin, bySelf, asset, context));
     }
     const std::string synthType = bind ? "call.api" : (get ? "get.api" : (set ? "set.api" : "call.api"));
     MemberPins pins = memberPins(asset, graph, context, owner, *member, node, synthType, bind);
@@ -532,10 +591,26 @@ bool objectSpec(const Asset& asset, const Graph& graph, const Node& node, const 
     return true;
 }
 
+bool objectsSpec(const Asset& asset, const Graph& graph, const Node& node, const Context& context, NodeSpec& spec)
+{
+    if (node.type == "self") {
+        return selfSpec(asset, node, context, spec);
+    }
+    return objectSpec(asset, graph, node, context, spec);
+}
+
 [[nodiscard]] std::string memberTarget(Build& b, const Graph& graph, const Node& node, const ObjectOwner& owner)
 {
     if (owner.value) {
         return "globalThis." + owner.name;
+    }
+    if (wireTo(graph, node.id, "target") == nullptr && !node.values.contains("target") && b.context.api != nullptr) {
+        std::string selfShape;
+        std::string selfExpression;
+        if (selfShapeOf(*b.context.api, b.asset, b.context, selfShape, selfExpression)
+            && selfFits(*b.context.api, owner, selfShape)) {
+            return selfExpression;
+        }
     }
     return inExpr(b, graph, node, "target");
 }
@@ -654,6 +729,17 @@ bool objectExec(Build& b, const Graph& graph, const Node& node, std::string_view
 
 bool objectPure(Build& b, const Graph& graph, const Node& node)
 {
+    if (node.type == "self") {
+        const Api* api = b.context.api.get();
+        std::string shape;
+        std::string expression;
+        if (api != nullptr && selfShapeOf(*api, b.asset, b.context, shape, expression)) {
+            put(b, "return { self: " + expression + " };");
+        } else {
+            put(b, "return { self: null };");
+        }
+        return true;
+    }
     if (node.type != "object.get") {
         return false;
     }
@@ -675,11 +761,21 @@ bool objectPure(Build& b, const Graph& graph, const Node& node)
     return true;
 }
 
-void objectsCatalog(const Asset&, const Graph&, const Context& context, std::vector<FamilyEntry>& entries)
+void objectsCatalog(const Asset& asset, const Graph&, const Context& context, std::vector<FamilyEntry>& entries)
 {
     const Api* api = context.api.get();
     if (api == nullptr) {
         return;
+    }
+    std::string selfShape;
+    std::string selfExpression;
+    if (selfShapeOf(*api, asset, context, selfShape, selfExpression)) {
+        Node node;
+        node.values = nlohmann::json::object();
+        node.data = nlohmann::json::object();
+        node.type = "self";
+        entries.push_back(FamilyEntry{.id = "self", .group = "objects", .node = node, .english = "Self",
+                                      .keywords = "self this own component 自己 自身"});
     }
     for (const ObjectOwner& owner : catalogOwners(*api)) {
         for (const ObjectMember& member : owner.members) {
@@ -721,7 +817,7 @@ void objectsCatalog(const Asset&, const Graph&, const Context& context, std::vec
     }
 }
 
-void objectsCheck(const Asset&, const Graph& graph, const Node& node, const Context& context,
+void objectsCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                   std::vector<Diagnostic>& out)
 {
     const bool call = node.type == "object.call";
@@ -729,6 +825,16 @@ void objectsCheck(const Asset&, const Graph& graph, const Node& node, const Cont
     const bool set = node.type == "object.set";
     const bool bind = node.type == "object.bind";
     const Api* api = context.api.get();
+    if (node.type == "self") {
+        std::string selfShape;
+        std::string selfExpression;
+        if (api == nullptr || !selfShapeOf(*api, asset, context, selfShape, selfExpression)) {
+            out.push_back(Diagnostic{Severity::Error, "bp.selfHere", graph.id, node.id, {},
+                                     nodeText(context, "diag:selfHere",
+                                              "Self only exists inside a component or control blueprint")});
+        }
+        return;
+    }
     if ((!call && !get && !set && !bind) || api == nullptr) {
         return;
     }
@@ -769,7 +875,7 @@ void objectsCheck(const Asset&, const Graph& graph, const Node& node, const Cont
 
 const Family& objectsFamily()
 {
-    static const Family family{&objectSpec, &objectsCatalog, nullptr, nullptr, &objectPure, &objectExec, nullptr,
+    static const Family family{&objectsSpec, &objectsCatalog, nullptr, nullptr, &objectPure, &objectExec, nullptr,
                                &objectsCheck};
     return family;
 }

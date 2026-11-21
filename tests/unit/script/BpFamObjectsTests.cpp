@@ -130,6 +130,47 @@ public:
 
     void control(std::string_view id, bool down) { m_engine.controlEvent(std::string(id), down); }
 
+    void writeFile(std::string_view name, std::string_view text) { m_folder.write(name, text); }
+
+    void loadControl(std::string_view module, const std::string& javascript)
+    {
+        gs::script::ScriptFiles modules;
+        modules[std::string(module)] = javascript;
+        m_folder.write("logic.js", "export {};\n");
+        gs::script::ScriptSource source = m_folder.source("logic.js");
+        source.modules = {std::string(module)};
+        source.compiled = std::make_shared<const gs::script::ScriptFiles>(modules);
+        m_engine.load(1, source);
+    }
+
+    void loadComponent(std::string_view ref, std::string_view module)
+    {
+        const std::filesystem::path folder = m_folder.path();
+        const gs::bp::ReadResult read = gs::bp::readAsset(bp_test::readFile(folder / std::string(module)));
+        REQUIRE(read.asset.has_value());
+        const std::shared_ptr<const gs::bp::Context> context =
+            gs::bp::readContext(folder, module, bp_test::api(), &bp_test::labels());
+        const gs::bp::CompileResult result = gs::bp::compile(
+            *read.asset, *context, gs::bp::CompileOptions{.module = std::string(module), .debug = false});
+        if (!result.ok) {
+            std::string text;
+            for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+                text += diagnostic.code + " at " + diagnostic.graph + "/" + diagnostic.node + "/" + diagnostic.pin
+                      + ": " + diagnostic.text + "; ";
+            }
+            FAIL("the component does not compile: " << text);
+        }
+        auto compiled = std::make_shared<gs::script::ScriptFiles>();
+        compiled->emplace("@component/" + std::string(ref) + "/" + std::string(module), result.javascript);
+        m_folder.write("main.js", "export {};\n");
+        gs::script::ScriptSource source = m_folder.source("main.js");
+        source.components = {gs::script::ComponentModule{.ref = std::string(ref),
+                                                         .folder = folder,
+                                                         .entry = std::string(module)}};
+        source.compiled = compiled;
+        m_engine.load(1, source);
+    }
+
     void frame() { m_engine.frame(); }
 
     void runTimers()
@@ -411,4 +452,56 @@ TEST_CASE("R10: a member of an API value compiles to the value itself")
     const std::string text = compiled(file);
     CHECK(text.find("const __ot = globalThis.ext;") != std::string::npos);
     CHECK(text.find("__bp.objects.invoke(__ot, \"call\"") != std::string::npos);
+}
+
+TEST_CASE("R10: a component blueprint reads and calls itself through Self and an empty target")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "object.get", {{"owner", "Component"}, {"member", "id"}}),
+                               bpn("n3", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n7", "object.call", {{"owner", "Component"}, {"member", "toggle"}}),
+                               bpn("n4", "self"),
+                               bpn("n5", "object.get", {{"owner", "Component"}, {"member", "enabled"}}),
+                               bpn("n6", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "result", "n3", "message"),
+                               bpw("n3", "then", "n7", "exec"), bpw("n7", "then", "n6", "exec"),
+                               bpw("n4", "self", "n5", "target"), bpw("n5", "result", "n6", "message")}))}));
+    file["kind"] = "component";
+    file["component"] = {
+        {"name", "Mine"}, {"description", ""}, {"icon", "hold"}, {"category", ""}, {"base", "builtin:Component"}};
+    Harness harness;
+    harness.setControls(
+        {{.id = "a", .name = "A", .type = "component", .enabled = true, .props = "{\"component\":\"mine/myComp\"}"}});
+    harness.writeFile("component.gsbp", file.dump());
+    harness.loadComponent("mine/myComp", "component.gsbp");
+    harness.frame();
+    harness.runTimers();
+    harness.frame();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.events() == "toast a|toast false");
+}
+
+TEST_CASE("R10: a control blueprint calls its own members through an empty target and Self")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "object.call", {{"owner", "Component"}, {"member", "press"}}),
+                               bpn("n3", "self"),
+                               bpn("n4", "object.call", {{"owner", "Component"}, {"member", "press"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n4", "exec"),
+                               bpw("n3", "self", "n4", "target")}))}));
+    file["kind"] = "control";
+    file["control"] = "holdF";
+    const std::string text = compiled(file, "controls/holdF.gsbp");
+    CHECK(text.find("const __ot = __f.self;") == std::string::npos);
+    CHECK(text.find("const __ot = globalThis.controls[\"holdF\"];") != std::string::npos);
+    Harness harness;
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"}});
+    harness.loadControl("controls/holdF.gsbp", text);
+    harness.frame();
+    harness.runTimers();
+    harness.frame();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.events() == "control holdF|control holdF");
 }

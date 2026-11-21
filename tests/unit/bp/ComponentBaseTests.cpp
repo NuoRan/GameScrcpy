@@ -112,7 +112,6 @@ TEST_CASE("R10: every own block of the sample components can be picked again wit
         CHECK(context->baseShape == "Component");
         CHECK(context->baseRef.empty());
         std::size_t own = 0;
-        std::size_t hidden = 0;
         for (const gs::bp::Graph& graph : read.asset->graphs) {
             for (const gs::bp::Node& node : graph.nodes) {
                 if (node.type != "event.control" && node.type != "get.control" && node.type != "set.control"
@@ -124,13 +123,10 @@ TEST_CASE("R10: every own block of the sample components can be picked again wit
                     continue;
                 }
                 const std::string block = blockId(node);
+                INFO(block);
                 const std::optional<gs::bp::CatalogEntry> entry =
                     gs::bp::catalogEntry(*read.asset, graph, *context, block);
-                if (!entry.has_value()) {
-                    CHECK(block == "get.control:@this:finger");
-                    ++hidden;
-                    continue;
-                }
+                REQUIRE(entry.has_value());
                 ++own;
                 CHECK(entry->node.type == node.type);
                 CHECK(entry->node.data == blockIdentity(node));
@@ -138,7 +134,6 @@ TEST_CASE("R10: every own block of the sample components can be picked again wit
             }
         }
         CHECK(own > 0);
-        CHECK(hidden == (id == "toggle-hold" ? std::size_t{1} : std::size_t{0}));
     }
 }
 

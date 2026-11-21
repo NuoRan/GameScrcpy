@@ -2,6 +2,7 @@
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Asset.h>
+#include <gs/bp/Compile.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Nodes.h>
 #include <gs/bp/Rules.h>
@@ -31,18 +32,81 @@ gs::bp::Asset objectsAsset()
     })");
 }
 
+gs::bp::Asset objectsAssetOf(std::string_view kind)
+{
+    nlohmann::json file = {{"format", "gamescrcpy.blueprint"},
+                           {"version", 1},
+                           {"kind", std::string(kind)},
+                           {"variables", nlohmann::json::array()},
+                           {"structs", nlohmann::json::array()},
+                           {"enums", nlohmann::json::array()},
+                           {"dispatchers", nlohmann::json::array()},
+                           {"graphs", nlohmann::json::array({nlohmann::json{{"id", "g1"},
+                                                                           {"kind", "event"},
+                                                                           {"nodes", nlohmann::json::array()},
+                                                                           {"wires", nlohmann::json::array()}}})}};
+    if (kind == "component") {
+        file["component"] = {{"name", "Mine"}, {"description", ""}, {"icon", "hold"}, {"category", ""},
+                             {"base", "builtin:Hold"}};
+    }
+    if (kind == "control") {
+        file["control"] = "holdF";
+    }
+    return bp_test::parse(file.dump());
+}
+
+void putNode(gs::bp::Asset& asset, std::string id, std::string type, nlohmann::json data = nlohmann::json::object())
+{
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    gs::bp::Node node;
+    node.id = std::move(id);
+    node.type = std::move(type);
+    node.data = std::move(data);
+    node.values = nlohmann::json::object();
+    graph->nodes.push_back(std::move(node));
+}
+
+void putWire(gs::bp::Asset& asset, std::string from, std::string fromPin, std::string to, std::string toPin)
+{
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    graph->wires.push_back(gs::bp::Wire{.from = gs::bp::PinRef{std::move(from), std::move(fromPin)},
+                                        .to = gs::bp::PinRef{std::move(to), std::move(toPin)}});
+}
+
+std::string compiledIn(const gs::bp::Asset& asset, const gs::bp::Context& context, std::string_view module)
+{
+    const gs::bp::CompileResult result = gs::bp::compile(
+        asset, context, gs::bp::CompileOptions{.module = std::string(module), .debug = false});
+    if (!result.ok) {
+        std::string text;
+        for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+            text += diagnostic.code + " at " + diagnostic.graph + "/" + diagnostic.node + "/" + diagnostic.pin + ": "
+                  + diagnostic.text + "; ";
+        }
+        FAIL("the blueprint does not compile: " << text);
+    }
+    return result.javascript;
+}
+
+gs::bp::NodeSpec specOfIn(const gs::bp::Asset& assetIn, const gs::bp::Context& context, std::string_view type,
+                          nlohmann::json data = nlohmann::json::object())
+{
+    gs::bp::Asset asset = assetIn;
+    putNode(asset, "n1", std::string(type), std::move(data));
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    return gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
+}
+
 gs::bp::NodeSpec specOfType(const gs::bp::Context& context, std::string_view type,
                             nlohmann::json data = nlohmann::json::object(), std::string_view graphId = "g1")
 {
     gs::bp::Asset asset = objectsAsset();
+    putNode(asset, "n1", std::string(type), std::move(data));
     gs::bp::Graph* graph = gs::bp::findGraph(asset, graphId);
     REQUIRE(graph != nullptr);
-    gs::bp::Node node;
-    node.id = "n1";
-    node.type = std::string(type);
-    node.data = std::move(data);
-    node.values = nlohmann::json::object();
-    graph->nodes.push_back(std::move(node));
     return gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
 }
 
@@ -327,4 +391,106 @@ TEST_CASE("R10: object blocks that do not match the member are reported")
     CHECK(hasCode(diagnostics, "bp.readOnlyMember"));
     CHECK(hasCode(diagnostics, "bp.notProperty"));
     CHECK(hasCode(diagnostics, "bp.notEvent"));
+}
+
+TEST_CASE("R10: the self block stands for the component or control a blueprint runs as")
+{
+    const std::shared_ptr<gs::bp::Context> component = bp_test::context("component.gsbp");
+    component->baseShape = "Hold";
+    const gs::bp::NodeSpec inComponent = specOfIn(objectsAssetOf("component"), *component, "self");
+    REQUIRE(inComponent.known);
+    CHECK(inComponent.problem.empty());
+    CHECK(inComponent.pure);
+    CHECK(pinIds(inComponent.inputs).empty());
+    CHECK(pinIds(inComponent.outputs) == "self");
+    CHECK(typeOf(inComponent, "self") == "component");
+    CHECK(inComponent.subtitle == "Hold");
+
+    const gs::bp::NodeSpec inControl =
+        specOfIn(objectsAssetOf("control"), *bp_test::context("controls/holdF.gsbp"), "self");
+    CHECK(inControl.problem.empty());
+    CHECK(inControl.pure);
+    CHECK(pinIds(inControl.outputs) == "self");
+    CHECK(typeOf(inControl, "self") == "component");
+    CHECK(inControl.subtitle == "Hold");
+
+    const gs::bp::NodeSpec inProfile = specOfIn(objectsAsset(), *bp_test::context(), "self");
+    CHECK_FALSE(inProfile.problem.empty());
+    CHECK(pinIds(inProfile.outputs) == "self");
+
+    gs::bp::Asset profile = objectsAsset();
+    putNode(profile, "s1", "self");
+    CHECK(hasCode(gs::bp::validate(profile, *bp_test::context()), "bp.selfHere"));
+
+    gs::bp::Asset own = objectsAssetOf("component");
+    putNode(own, "s1", "self");
+    CHECK_FALSE(hasCode(gs::bp::validate(own, *component), "bp.selfHere"));
+}
+
+TEST_CASE("R10: the picker offers self in a component or control blueprint only")
+{
+    const std::shared_ptr<gs::bp::Context> component = bp_test::context("component.gsbp");
+    component->baseShape = "Hold";
+    gs::bp::Asset asset = objectsAssetOf("component");
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::vector<gs::bp::CatalogEntry> all = gs::bp::catalog(asset, *graph, *component, "", "", "");
+    const gs::bp::CatalogEntry* self = entryOf(all, "self");
+    REQUIRE(self != nullptr);
+    CHECK(self->node.type == "self");
+    CHECK(self->group == "objects");
+    CHECK(self->node.data == nlohmann::json::object());
+
+    gs::bp::Asset control = objectsAssetOf("control");
+    gs::bp::Graph* controlGraph = gs::bp::findGraph(control, "g1");
+    REQUIRE(controlGraph != nullptr);
+    CHECK(hasEntry(gs::bp::catalog(control, *controlGraph, *bp_test::context("controls/holdF.gsbp"), "", "", ""),
+                   "self"));
+
+    gs::bp::Asset profile = objectsAsset();
+    gs::bp::Graph* profileGraph = gs::bp::findGraph(profile, "g1");
+    REQUIRE(profileGraph != nullptr);
+    CHECK_FALSE(
+        hasEntry(gs::bp::catalog(profile, *profileGraph, *bp_test::context(), "", "", ""), "self"));
+}
+
+TEST_CASE("R10: an object target that is left empty points at self")
+{
+    const auto targetOptional = [](const gs::bp::NodeSpec& spec) {
+        const gs::bp::PinSpec* pin = gs::bp::inputPin(spec, "target");
+        return pin != nullptr && pin->optional;
+    };
+    const std::shared_ptr<gs::bp::Context> component = bp_test::context("component.gsbp");
+    component->baseShape = "Hold";
+    CHECK(targetOptional(
+        specOfIn(objectsAssetOf("component"), *component, "object.get", {{"owner", "Component"}, {"member", "name"}})));
+    CHECK_FALSE(targetOptional(
+        specOfIn(objectsAsset(), *bp_test::context(), "object.get", {{"owner", "Component"}, {"member", "name"}})));
+
+    const std::shared_ptr<gs::bp::Context> control = bp_test::context("controls/holdF.gsbp");
+    CHECK(targetOptional(
+        specOfIn(objectsAssetOf("control"), *control, "object.call", {{"owner", "Component"}, {"member", "press"}})));
+    CHECK_FALSE(
+        targetOptional(specOfIn(objectsAssetOf("control"), *control, "object.get", {{"owner", "Finger"},
+                                                                                     {"member", "down"}})));
+    CHECK_FALSE(
+        targetOptional(specOfIn(objectsAssetOf("component"), *component, "object.call", {{"owner", "Finger"},
+                                                                                           {"member", "move"}})));
+
+    gs::bp::Asset own = objectsAssetOf("component");
+    putNode(own, "n1", "event.load");
+    putNode(own, "n2", "object.get", {{"owner", "Component"}, {"member", "name"}});
+    putNode(own, "n3", "call.api", {{"member", "ui.toast"}});
+    putWire(own, "n1", "then", "n3", "exec");
+    putWire(own, "n2", "result", "n3", "message");
+    CHECK(compiledIn(own, *component, "component.gsbp").find("__ot = __f.self") != std::string::npos);
+
+    gs::bp::Asset placed = objectsAssetOf("control");
+    putNode(placed, "n1", "event.load");
+    putNode(placed, "n2", "object.get", {{"owner", "Component"}, {"member", "name"}});
+    putNode(placed, "n3", "call.api", {{"member", "ui.toast"}});
+    putWire(placed, "n1", "then", "n3", "exec");
+    putWire(placed, "n2", "result", "n3", "message");
+    const std::string controlText = compiledIn(placed, *control, "controls/holdF.gsbp");
+    CHECK(controlText.find("__ot = globalThis.controls[\"holdF\"]") != std::string::npos);
 }
