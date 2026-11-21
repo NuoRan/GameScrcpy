@@ -991,9 +991,9 @@ TEST_CASE("R10: a call that gives a subscription keeps it on the result pin")
     CHECK(watch.outputs.back().type == "object:Subscription");
 
     const gs::bp::NodeSpec server = specOfNode(context, "call.api", nlohmann::json{{"member", "net.listen"}});
-    REQUIRE_FALSE(server.outputs.empty());
-    CHECK(server.outputs.back().id == "result");
-    CHECK(server.outputs.back().type == "object:NetServer");
+    const gs::bp::PinSpec* handle = gs::bp::outputPin(server, "result");
+    REQUIRE(handle != nullptr);
+    CHECK(handle->type == "object:NetServer");
 
     const gs::bp::NodeSpec tool = specOfNode(context, "call.api", nlohmann::json{{"member", "mcp.tool"}});
     REQUIRE_FALSE(tool.outputs.empty());

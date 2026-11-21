@@ -55,6 +55,27 @@ const char* kAsset = R"json({
   ]
 })json";
 
+const bp_test::KeyLabels& timerLabels()
+{
+    static const bp_test::KeyLabels made = [] {
+        bp_test::KeyLabels labels;
+        labels.texts["node:timerSet"] = "Set Timer by Event";
+        labels.texts["node:timerRemaining"] = "Get Timer Remaining Time by Handle";
+        labels.texts["node:timerElapsed"] = "Get Timer Elapsed Time by Handle";
+        labels.texts["unit:s"] = "s";
+        return labels;
+    }();
+    return made;
+}
+
+std::shared_ptr<gs::bp::Context> timerContext()
+{
+    std::shared_ptr<gs::bp::Context> made = bp_test::context();
+    made->labels = &timerLabels();
+    return made;
+}
+
+
 gs::bp::NodeSpec specFor(std::string_view type, nlohmann::json values = nlohmann::json::object())
 {
     gs::bp::Asset asset = bp_test::parse(kAsset);
@@ -64,7 +85,7 @@ gs::bp::NodeSpec specFor(std::string_view type, nlohmann::json values = nlohmann
     node.type = std::string(type);
     node.values = std::move(values);
     graph->nodes.push_back(std::move(node));
-    return gs::bp::specOf(asset, *graph, graph->nodes.back(), *bp_test::context());
+    return gs::bp::specOf(asset, *graph, graph->nodes.back(), *timerContext());
 }
 
 std::string pinList(const std::vector<gs::bp::PinSpec>& pins)
@@ -94,7 +115,7 @@ std::vector<gs::bp::CatalogEntry> catalogOf(std::string_view node = {}, std::str
 {
     const gs::bp::Asset asset = assetOf();
     const gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
-    return gs::bp::catalog(asset, *graph, *bp_test::context(), node, pin, query);
+    return gs::bp::catalog(asset, *graph, *timerContext(), node, pin, query);
 }
 
 const gs::bp::CatalogEntry* entryOf(const std::vector<gs::bp::CatalogEntry>& entries, std::string_view id)
@@ -198,7 +219,7 @@ TEST_CASE("R10: the timer blocks are in the picker under timers")
     const gs::bp::Asset asset = assetOf();
     const gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
     const std::optional<gs::bp::CatalogEntry> picked =
-        gs::bp::catalogEntry(asset, *graph, *bp_test::context(), "timer.set");
+        gs::bp::catalogEntry(asset, *graph, *timerContext(), "timer.set");
     REQUIRE(picked.has_value());
     CHECK(picked->node.type == "timer.set");
 }
@@ -221,7 +242,7 @@ TEST_CASE("R10: a delegate pin offers the timer and a handle pin offers the time
 
 TEST_CASE("R10: the set timer shows its time, looping and initial delay")
 {
-    const gs::bp::Blueprint blueprint(sharedAsset(), bp_test::context());
+    const gs::bp::Blueprint blueprint(sharedAsset(), timerContext());
     const nlohmann::ordered_json details = blueprint.details("g1", "n2");
     const nlohmann::ordered_json time = fieldOf(details, "time");
     REQUIRE(time.is_object());
@@ -243,7 +264,7 @@ TEST_CASE("R10: the set timer shows its time, looping and initial delay")
     const gs::bp::Node* node = gs::bp::findNode(*graph, "n2");
     REQUIRE(node != nullptr);
     CHECK(node->values["time"] == 0.5);
-    const gs::bp::Blueprint after(edited.asset, bp_test::context());
+    const gs::bp::Blueprint after(edited.asset, timerContext());
     CHECK(fieldOf(after.details("g1", "n2"), "time")["value"] == 0.5);
 }
 
@@ -252,7 +273,7 @@ TEST_CASE("R10: a timer time of zero is a problem and a positive one is not")
     nlohmann::json file = nlohmann::json::parse(kAsset);
     file["graphs"][0]["nodes"][1]["values"]["time"] = 0;
     const gs::bp::Asset zero = bp_test::parse(file.dump());
-    const std::vector<gs::bp::Diagnostic> problems = gs::bp::validate(zero, *bp_test::context());
+    const std::vector<gs::bp::Diagnostic> problems = gs::bp::validate(zero, *timerContext());
     CHECK(hasCode(problems, "bp.badTimerTime"));
     for (const gs::bp::Diagnostic& problem : problems) {
         if (problem.code == "bp.badTimerTime") {
@@ -262,19 +283,19 @@ TEST_CASE("R10: a timer time of zero is a problem and a positive one is not")
     }
 
     file["graphs"][0]["nodes"][1]["values"]["time"] = 1;
-    CHECK_FALSE(hasCode(gs::bp::validate(bp_test::parse(file.dump()), *bp_test::context()), "bp.badTimerTime"));
+    CHECK_FALSE(hasCode(gs::bp::validate(bp_test::parse(file.dump()), *timerContext()), "bp.badTimerTime"));
 
     file["graphs"][0]["nodes"][1]["values"]["time"] = 0;
     file["graphs"][0]["nodes"].push_back(
         {{"id", "n11"}, {"type", "var.get"}, {"x", 40}, {"y", 900}, {"data", {{"variable", "v1"}}},
          {"values", nlohmann::json::object()}, {"comment", ""}});
     file["graphs"][0]["wires"].push_back({{"from", {"n11", "value"}}, {"to", {"n2", "time"}}});
-    CHECK_FALSE(hasCode(gs::bp::validate(bp_test::parse(file.dump()), *bp_test::context()), "bp.badTimerTime"));
+    CHECK_FALSE(hasCode(gs::bp::validate(bp_test::parse(file.dump()), *timerContext()), "bp.badTimerTime"));
 }
 
 TEST_CASE("R10: the timer blocks compile to the timer runtime calls")
 {
-    const gs::bp::CompileResult result = gs::bp::compile(assetOf(), *bp_test::context(),
+    const gs::bp::CompileResult result = gs::bp::compile(assetOf(), *timerContext(),
                                                          gs::bp::CompileOptions{.module = "logic.gsbp"});
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
@@ -297,7 +318,7 @@ TEST_CASE("R10: a typed initial delay is compiled and an unset one passes null")
     nlohmann::json file = nlohmann::json::parse(kAsset);
     file["graphs"][0]["nodes"][1]["values"]["initialDelay"] = 0.25;
     file["graphs"][0]["nodes"][1]["values"]["looping"] = true;
-    const gs::bp::CompileResult result = gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(),
+    const gs::bp::CompileResult result = gs::bp::compile(bp_test::parse(file.dump()), *timerContext(),
                                                          gs::bp::CompileOptions{.module = "logic.gsbp"});
     REQUIRE(result.ok);
     CHECK(result.javascript.find("__bp.timers.set(__f, __bpEn1, 1, true, 0.25);") != std::string::npos);

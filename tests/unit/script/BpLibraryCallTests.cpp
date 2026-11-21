@@ -243,7 +243,7 @@ nlohmann::json libraryAsset()
 
 TEST_CASE("R10: a call to library.ts passes its arguments and gives the returned value on its result output")
 {
-    const std::string source = "export function twice(x) { return x * 2; }\n";
+    const std::string source = "export function twice(x: number): number { return x * 2; }\n";
     const nlohmann::json logic = bpfile(
         "profile",
         nlohmann::json::array(
@@ -271,7 +271,7 @@ TEST_CASE("R10: a call to library.ts passes its arguments and gives the returned
 
 TEST_CASE("R10: a call to a library.ts function that waits finishes before the path goes on")
 {
-    const std::string source = "export async function later(x) { await sleep(20); return x + 1; }\n";
+    const std::string source = "export async function later(x: number): Promise<number> { await sleep(20); return x + 1; }\n";
     const nlohmann::json logic = bpfile(
         "profile",
         nlohmann::json::array(
