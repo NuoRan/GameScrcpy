@@ -1294,7 +1294,7 @@ QVariantMap BlueprintModel::variableForm(QVariantMap spec) const
     spec.insert(QStringLiteral("keyKinds"), keyKinds);
     const QString scope = spec.value(QStringLiteral("scope")).toString();
     spec.insert(QStringLiteral("canBeEditable"),
-                scope == QStringLiteral("class") || scope == QStringLiteral("component"));
+                spec.value(QStringLiteral("canBeEditable")).toBool() && scope != QStringLiteral("local"));
     QString pageTitle = qs(m_labels.text("page:main"));
     for (const QVariant& entry : m_pages) {
         const QVariantMap page = entry.toMap();

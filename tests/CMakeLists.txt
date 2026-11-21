@@ -449,6 +449,7 @@ if(GS_BUILD_APP)
             unit/app/AppSettingsPaletteTests.cpp
             unit/app/AppSettingsTests.cpp
             unit/app/AutoMirrorTests.cpp
+            unit/app/BlueprintLabelsTests.cpp
             unit/app/BlueprintModelTests.cpp
             unit/app/CaptureCardsTests.cpp
             unit/app/CaptureFeedTests.cpp

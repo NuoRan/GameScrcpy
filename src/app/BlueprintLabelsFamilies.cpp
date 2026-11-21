@@ -11,6 +11,7 @@ namespace {
 struct FamilyLabel {
     const char* key;
     const char* text;
+    const char* hint = nullptr;
 };
 
 constexpr FamilyLabel kObjects[] = {
@@ -159,38 +160,38 @@ constexpr FamilyLabel kCollections[] = {
     {"node:arrayIsValidIndex", QT_TRANSLATE_NOOP("Blueprint", "Is Valid Index")},
     {"node:arrayContains", QT_TRANSLATE_NOOP("Blueprint", "Contains")},
     {"node:arrayFind", QT_TRANSLATE_NOOP("Blueprint", "Find Index")},
-    {"node:arrayAdd", QT_TRANSLATE_NOOP("Blueprint", "Add")},
+    {"node:arrayAdd", QT_TRANSLATE_NOOP3("Blueprint", "Add", "collection")},
     {"node:arrayAddUnique", QT_TRANSLATE_NOOP("Blueprint", "Add Unique")},
     {"node:arrayInsert", QT_TRANSLATE_NOOP("Blueprint", "Insert")},
     {"node:arrayRemoveAt", QT_TRANSLATE_NOOP("Blueprint", "Remove Index")},
     {"node:arrayRemoveItem", QT_TRANSLATE_NOOP("Blueprint", "Remove Item")},
     {"node:arrayClear", QT_TRANSLATE_NOOP("Blueprint", "Clear")},
     {"node:arrayAppend", QT_TRANSLATE_NOOP("Blueprint", "Append Array")},
-    {"node:arrayReverse", QT_TRANSLATE_NOOP("Blueprint", "Reverse")},
+    {"node:arrayReverse", QT_TRANSLATE_NOOP3("Blueprint", "Reverse", "list")},
     {"node:arrayShuffle", QT_TRANSLATE_NOOP("Blueprint", "Shuffle")},
     {"node:arrayMax", QT_TRANSLATE_NOOP("Blueprint", "Max of Array")},
     {"node:arrayMin", QT_TRANSLATE_NOOP("Blueprint", "Min of Array")},
     {"node:arraySlice", QT_TRANSLATE_NOOP("Blueprint", "Slice")},
     {"node:makeMap", QT_TRANSLATE_NOOP("Blueprint", "Make Map")},
-    {"node:mapAdd", QT_TRANSLATE_NOOP("Blueprint", "Add")},
+    {"node:mapAdd", QT_TRANSLATE_NOOP3("Blueprint", "Add", "collection")},
     {"node:mapRemove", QT_TRANSLATE_NOOP("Blueprint", "Remove")},
     {"node:mapFind", QT_TRANSLATE_NOOP("Blueprint", "Find")},
     {"node:mapContains", QT_TRANSLATE_NOOP("Blueprint", "Contains")},
     {"node:mapKeys", QT_TRANSLATE_NOOP("Blueprint", "Keys")},
     {"node:mapValues", QT_TRANSLATE_NOOP("Blueprint", "Values")},
-    {"node:mapLength", QT_TRANSLATE_NOOP("Blueprint", "Length")},
+    {"node:mapLength", QT_TRANSLATE_NOOP3("Blueprint", "Length", "collection size")},
     {"node:mapClear", QT_TRANSLATE_NOOP("Blueprint", "Clear")},
     {"node:makeSet", QT_TRANSLATE_NOOP("Blueprint", "Make Set")},
-    {"node:setAdd", QT_TRANSLATE_NOOP("Blueprint", "Add")},
+    {"node:setAdd", QT_TRANSLATE_NOOP3("Blueprint", "Add", "collection")},
     {"node:setRemove", QT_TRANSLATE_NOOP("Blueprint", "Remove")},
     {"node:setContains", QT_TRANSLATE_NOOP("Blueprint", "Contains")},
     {"node:setUnion", QT_TRANSLATE_NOOP("Blueprint", "Union")},
     {"node:setIntersection", QT_TRANSLATE_NOOP("Blueprint", "Intersection")},
     {"node:setDifference", QT_TRANSLATE_NOOP("Blueprint", "Difference")},
     {"node:setToArray", QT_TRANSLATE_NOOP("Blueprint", "To Array")},
-    {"node:setLength", QT_TRANSLATE_NOOP("Blueprint", "Length")},
+    {"node:setLength", QT_TRANSLATE_NOOP3("Blueprint", "Length", "collection size")},
     {"pin:map", QT_TRANSLATE_NOOP("Blueprint", "Map")},
-    {"pin:set", QT_TRANSLATE_NOOP("Blueprint", "Set")},
+    {"pin:set", QT_TRANSLATE_NOOP3("Blueprint", "Set", "collection")},
     {"pin:key", QT_TRANSLATE_NOOP("Blueprint", "Key")},
     {"pin:count", QT_TRANSLATE_NOOP("Blueprint", "Count")},
     {"pin:length", QT_TRANSLATE_NOOP("Blueprint", "Length")},
@@ -280,7 +281,7 @@ constexpr FamilyLabel kMath[] = {
     {"node:math.atan", QT_TRANSLATE_NOOP("Blueprint", "Atan (Degrees)")},
     {"node:math.atan2", QT_TRANSLATE_NOOP("Blueprint", "Atan2 (Degrees)")},
     {"node:math.exp", QT_TRANSLATE_NOOP("Blueprint", "Exp")},
-    {"node:math.log", QT_TRANSLATE_NOOP("Blueprint", "Log")},
+    {"node:math.log", QT_TRANSLATE_NOOP("Blueprint", "Loge")},
     {"node:math.modulo", QT_TRANSLATE_NOOP("Blueprint", "Modulo")},
     {"node:math.intDivide", QT_TRANSLATE_NOOP("Blueprint", "Integer Divide")},
     {"node:math.randomInt", QT_TRANSLATE_NOOP("Blueprint", "Random Integer in Range")},
@@ -309,11 +310,15 @@ constexpr FamilyLabel kMath[] = {
 
 }
 
-void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entries)
+void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entries,
+                     std::map<std::string_view, const char*, std::less<>>& hints)
 {
-    const auto put = [&entries](const auto& list) {
+    const auto put = [&entries, &hints](const auto& list) {
         for (const FamilyLabel& label : list) {
             entries.emplace(label.key, label.text);
+            if (label.hint != nullptr) {
+                hints.emplace(label.key, label.hint);
+            }
         }
     };
     put(kObjects);

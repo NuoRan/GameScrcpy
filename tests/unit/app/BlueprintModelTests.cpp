@@ -1209,3 +1209,23 @@ TEST_CASE("R10 BP-APP-123 the variable editor's type list names every type, the 
     CHECK(values.contains(QStringLiteral("enum:t2")));
     CHECK(imageText == QStringLiteral("Image"));
 }
+
+TEST_CASE("R10 BP-APP-124 a task blueprint can mark its variables as editable")
+{
+    const Application application;
+    FakeText text(QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"task","variables":[{"id":"v1","name":"rounds","type":"int","default":1,"category":"","description":"","keep":false,"editable":false,"public":false}],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json"),
+        QStringLiteral("run.gsbp"));
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(model.page() == QStringLiteral("g1"));
+
+    model.newVariable();
+    CHECK(model.variableEditor().value(QStringLiteral("canBeEditable")).toBool());
+
+    model.editVariable(QStringLiteral("v1"));
+    const QVariantMap spec = model.variableEditor();
+    CHECK(spec.value(QStringLiteral("scope")).toString() == QStringLiteral("file"));
+    CHECK(spec.value(QStringLiteral("canBeEditable")).toBool());
+}

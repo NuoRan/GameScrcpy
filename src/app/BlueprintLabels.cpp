@@ -14,7 +14,8 @@
 
 namespace gs::app {
 
-void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entries);
+void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entries,
+                     std::map<std::string_view, const char*, std::less<>>& hints);
 
 namespace {
 
@@ -23,6 +24,7 @@ constexpr const char* kContext = "Blueprint";
 struct Entry {
     const char* key;
     const char* text;
+    const char* hint = nullptr;
 };
 
 constexpr Entry kEntries[] = {
@@ -101,7 +103,7 @@ constexpr Entry kEntries[] = {
     {"pin:play", QT_TRANSLATE_NOOP("Blueprint", "Play")},
     {"pin:playFromStart", QT_TRANSLATE_NOOP("Blueprint", "Play from Start")},
     {"pin:stop", QT_TRANSLATE_NOOP("Blueprint", "Stop")},
-    {"pin:reverse", QT_TRANSLATE_NOOP("Blueprint", "Reverse")},
+    {"pin:reverse", QT_TRANSLATE_NOOP3("Blueprint", "Reverse", "timeline")},
     {"pin:reverseFromEnd", QT_TRANSLATE_NOOP("Blueprint", "Reverse from End")},
     {"pin:setNewTime", QT_TRANSLATE_NOOP("Blueprint", "Set New Time")},
     {"pin:newTime", QT_TRANSLATE_NOOP("Blueprint", "New Time")},
@@ -126,7 +128,7 @@ constexpr Entry kEntries[] = {
     {"badge:alsoPresses", QT_TRANSLATE_NOOP("Blueprint", "Presses first")},
     {"badge:library", QT_TRANSLATE_NOOP("Blueprint", "Library")},
 
-    {"op:+", QT_TRANSLATE_NOOP("Blueprint", "Add")},
+    {"op:+", QT_TRANSLATE_NOOP3("Blueprint", "Add", "addition")},
     {"op:-", QT_TRANSLATE_NOOP("Blueprint", "Subtract")},
     {"op:*", QT_TRANSLATE_NOOP("Blueprint", "Multiply")},
     {"op:/", QT_TRANSLATE_NOOP("Blueprint", "Divide")},
@@ -162,7 +164,7 @@ constexpr Entry kEntries[] = {
     {"group:text", QT_TRANSLATE_NOOP("Blueprint", "Text")},
     {"group:list", QT_TRANSLATE_NOOP("Blueprint", "List")},
     {"group:dict", QT_TRANSLATE_NOOP("Blueprint", "Dictionary")},
-    {"group:set", QT_TRANSLATE_NOOP("Blueprint", "Set")},
+    {"group:set", QT_TRANSLATE_NOOP3("Blueprint", "Set", "collection")},
     {"group:log", QT_TRANSLATE_NOOP("Blueprint", "Log")},
     {"group:functions", QT_TRANSLATE_NOOP("Blueprint", "Functions")},
     {"group:extensions", QT_TRANSLATE_NOOP("Blueprint", "Extensions")},
@@ -253,13 +255,24 @@ constexpr Entry kEntries[] = {
     {"detail:cases", QT_TRANSLATE_NOOP("Blueprint", "Cases")},
     {"detail:from", QT_TRANSLATE_NOOP("Blueprint", "From")},
     {"detail:to", QT_TRANSLATE_NOOP("Blueprint", "To")},
-    {"detail:length", QT_TRANSLATE_NOOP("Blueprint", "Length")},
+    {"detail:length", QT_TRANSLATE_NOOP3("Blueprint", "Length", "timeline")},
     {"detail:loop", QT_TRANSLATE_NOOP("Blueprint", "Loop")},
     {"detail:autoPlay", QT_TRANSLATE_NOOP("Blueprint", "Play when the blueprint loads")},
     {"detail:editTimeline", QT_TRANSLATE_NOOP("Blueprint", "Edit timeline")},
     {"detail:casesCaption",
      QT_TRANSLATE_NOOP("Blueprint", "The values it chooses between, separated by commas, as the code writes them: 1, 2, "
                                     "\"a\". The number of cases stays the same.")},
+    {"detail:control", QT_TRANSLATE_NOOP("Blueprint", "Component")},
+    {"detail:event", QT_TRANSLATE_NOOP("Blueprint", "Event")},
+    {"detail:ownControl", QT_TRANSLATE_NOOP("Blueprint", "This Component")},
+    {"detail:expression", QT_TRANSLATE_NOOP("Blueprint", "Expression")},
+    {"detail:noArguments", QT_TRANSLATE_NOOP("Blueprint", "No arguments")},
+    {"detail:overload", QT_TRANSLATE_NOOP("Blueprint", "Overload")},
+    {"detail:random", QT_TRANSLATE_NOOP("Blueprint", "Random order")},
+    {"detail:startClosed", QT_TRANSLATE_NOOP("Blueprint", "Start closed")},
+    {"detail:startIndex", QT_TRANSLATE_NOOP("Blueprint", "Start index")},
+    {"detail:switchOn", QT_TRANSLATE_NOOP("Blueprint", "Select on")},
+    {"detail:variable", QT_TRANSLATE_NOOP("Blueprint", "Variable")},
     {"when:onPress", QT_TRANSLATE_NOOP("Blueprint", "Pressed")},
     {"when:onRelease", QT_TRANSLATE_NOOP("Blueprint", "Released")},
     {"when:whileHeld", QT_TRANSLATE_NOOP("Blueprint", "While held")},
@@ -274,9 +287,14 @@ constexpr Entry kEntries[] = {
     {"color:purple", QT_TRANSLATE_NOOP("Blueprint", "Purple")},
 
     {"page:main", QT_TRANSLATE_NOOP("Blueprint", "Main")},
+    {"page:events", QT_TRANSLATE_NOOP("Blueprint", "Event Graph")},
+    {"page:function", QT_TRANSLATE_NOOP("Blueprint", "Function")},
+    {"page:machine", QT_TRANSLATE_NOOP("Blueprint", "State Machine")},
+    {"page:state", QT_TRANSLATE_NOOP("Blueprint", "State")},
     {"page:library", QT_TRANSLATE_NOOP("Blueprint", "Function Library")},
     {"problem:syntax",
      QT_TRANSLATE_NOOP("Blueprint", "Line %1 of the code has a syntax error: %2. Fix it to draw the blueprint.")},
+    {"problem:unknown", QT_TRANSLATE_NOOP("Blueprint", "This version does not know this node")},
 
     {"reason:secondExec", QT_TRANSLATE_NOOP("Blueprint", "A block can follow only one place; to do it in several "
                                                          "places, collapse it into a function and call that")},
@@ -340,6 +358,33 @@ constexpr Entry kEntries[] = {
     {"reason:defaultFirst", QT_TRANSLATE_NOOP("Blueprint", "The default action always comes first in its event")},
     {"reason:cases",
      QT_TRANSLATE_NOOP("Blueprint", "List as many cases as the block has, separated by commas")},
+    {"reason:self", QT_TRANSLATE_NOOP("Blueprint", "A pin cannot connect to itself")},
+    {"reason:alreadyConnected", QT_TRANSLATE_NOOP("Blueprint", "Those two pins are already connected")},
+    {"reason:kind", QT_TRANSLATE_NOOP("Blueprint", "A value pin cannot connect to an execution pin")},
+    {"reason:unknownNode", QT_TRANSLATE_NOOP("Blueprint", "This version does not know this node")},
+    {"reason:valueConnected", QT_TRANSLATE_NOOP("Blueprint", "Disconnect the wire from this pin first")},
+    {"reason:noEntry", QT_TRANSLATE_NOOP("Blueprint", "That block is no longer in the list")},
+    {"reason:fixedBlock", QT_TRANSLATE_NOOP("Blueprint", "This block is fixed; it cannot be added or removed")},
+    {"reason:entryFixed", QT_TRANSLATE_NOOP("Blueprint", "The entry block cannot be deleted")},
+    {"reason:eventHere", QT_TRANSLATE_NOOP("Blueprint", "Events work only in an event graph")},
+    {"reason:wrongPage", QT_TRANSLATE_NOOP("Blueprint", "That block works only in another graph")},
+    {"reason:insertShape",
+     QT_TRANSLATE_NOOP("Blueprint", "Only a block with one execution input and one execution output can go on a wire")},
+    {"reason:clipboard", QT_TRANSLATE_NOOP("Blueprint", "The clipboard does not hold blueprint blocks")},
+    {"reason:promoteNoThen",
+     QT_TRANSLATE_NOOP("Blueprint", "Only a pin of a block that moves on can become a variable")},
+    {"reason:count", QT_TRANSLATE_NOOP("Blueprint", "The count must be from %1 to %2")},
+    {"reason:caseTwice", QT_TRANSLATE_NOOP("Blueprint", "“%1” is in the list twice")},
+    {"reason:caseNumber", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a whole number")},
+    {"reason:optionUsed", QT_TRANSLATE_NOOP("Blueprint", "“%1” is still used in %2 places")},
+    {"reason:optionOrder",
+     QT_TRANSLATE_NOOP("Blueprint", "Keep the options in their order; rename or add them instead")},
+    {"reason:stateName", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a usable name")},
+    {"reason:stateTaken", QT_TRANSLATE_NOOP("Blueprint", "There is already a state named “%1”")},
+    {"reason:transitionExists",
+     QT_TRANSLATE_NOOP("Blueprint", "A transition between these states already exists")},
+    {"reason:pureBreakpoint",
+     QT_TRANSLATE_NOOP("Blueprint", "A pure block never stops: put the breakpoint on the block that uses it")},
 
     {"name:function", QT_TRANSLATE_NOOP("Blueprint", "newFunction")},
     {"name:state", QT_TRANSLATE_NOOP("Blueprint", "newState")},
@@ -775,7 +820,7 @@ constexpr Entry kEntries[] = {
     {"variable:single", QT_TRANSLATE_NOOP("Blueprint", "One")},
     {"variable:list", QT_TRANSLATE_NOOP("Blueprint", "List")},
     {"variable:dict", QT_TRANSLATE_NOOP("Blueprint", "By name")},
-    {"variable:set", QT_TRANSLATE_NOOP("Blueprint", "Set")},
+    {"variable:set", QT_TRANSLATE_NOOP3("Blueprint", "Set", "collection")},
     {"variable:keyText", QT_TRANSLATE_NOOP("Blueprint", "Text")},
     {"variable:keyNumber", QT_TRANSLATE_NOOP("Blueprint", "Number")},
     {"variable:save", QT_TRANSLATE_NOOP("Blueprint", "Save")},
@@ -816,6 +861,9 @@ constexpr Entry kEntries[] = {
     {"pin:other", QT_TRANSLATE_NOOP("Blueprint", "Otherwise")},
     {"reason:noOption", QT_TRANSLATE_NOOP("Blueprint", "Pick an option of “%1”")},
     {"type:struct", QT_TRANSLATE_NOOP("Blueprint", "Structure")},
+    {"type:function", QT_TRANSLATE_NOOP("Blueprint", "Function")},
+    {"type:machine", QT_TRANSLATE_NOOP("Blueprint", "State Machine")},
+    {"type:state", QT_TRANSLATE_NOOP("Blueprint", "State")},
     {"type:enum", QT_TRANSLATE_NOOP("Blueprint", "Enum")},
     {"type:object", QT_TRANSLATE_NOOP("Blueprint", "Object")},
     {"def:struct", QT_TRANSLATE_NOOP("Blueprint", "Structure")},
@@ -873,6 +921,8 @@ constexpr Entry kEntries[] = {
     {"section:machines", QT_TRANSLATE_NOOP("Blueprint", "State Machines")},
     {"section:dispatchers", QT_TRANSLATE_NOOP("Blueprint", "Event Dispatchers")},
     {"section:blueprints", QT_TRANSLATE_NOOP("Blueprint", "Blueprints")},
+    {"section:graphs", QT_TRANSLATE_NOOP("Blueprint", "Graphs")},
+    {"section:code", QT_TRANSLATE_NOOP("Blueprint", "Code")},
     {"section:files", QT_TRANSLATE_NOOP("Blueprint", "Files")},
     {"section:components", QT_TRANSLATE_NOOP("Blueprint", "Components")},
     {"section:types", QT_TRANSLATE_NOOP("Blueprint", "Types")},
@@ -893,7 +943,6 @@ constexpr Entry kEntries[] = {
     {"node:tunnelExit", QT_TRANSLATE_NOOP("Blueprint", "Tunnel Exit")},
     {"type:macro", QT_TRANSLATE_NOOP("Blueprint", "Macro")},
     {"type:collapsed", QT_TRANSLATE_NOOP("Blueprint", "Collapsed Graph")},
-    {"type:exec", QT_TRANSLATE_NOOP("Blueprint", "Exec")},
     {"name:macro", QT_TRANSLATE_NOOP("Blueprint", "newMacro")},
     {"name:collapsed", QT_TRANSLATE_NOOP("Blueprint", "collapsed")},
     {"name:exec", QT_TRANSLATE_NOOP("Blueprint", "Exec")},
@@ -914,6 +963,8 @@ constexpr Entry kEntries[] = {
      QT_TRANSLATE_NOOP("Blueprint", "Put the breakpoint inside the macro or the collapsed graph")},
 
     {"badge:function", QT_TRANSLATE_NOOP("Blueprint", "Function")},
+    {"badge:dispatcher", QT_TRANSLATE_NOOP("Blueprint", "Dispatcher")},
+    {"badge:start", QT_TRANSLATE_NOOP("Blueprint", "Start")},
     {"badge:event", QT_TRANSLATE_NOOP("Blueprint", "Event")},
     {"badge:pure", QT_TRANSLATE_NOOP("Blueprint", "Pure")},
     {"badge:latent", QT_TRANSLATE_NOOP("Blueprint", "Waits")},
@@ -929,17 +980,16 @@ constexpr Entry kEntries[] = {
 
     {"node:event.load", QT_TRANSLATE_NOOP("Blueprint", "On Blueprint Loaded")},
     {"node:event.key", QT_TRANSLATE_NOOP("Blueprint", "Key Event")},
-    {"node:event.control", QT_TRANSLATE_NOOP("Blueprint", "Component Event")},
+    {"node:controlEvent", QT_TRANSLATE_NOOP("Blueprint", "Component Event")},
     {"node:event.api", QT_TRANSLATE_NOOP("Blueprint", "API Event")},
-    {"node:event.custom", QT_TRANSLATE_NOOP("Blueprint", "Custom Event")},
+    {"node:customEvent", QT_TRANSLATE_NOOP("Blueprint", "Custom Event")},
     {"node:event.task", QT_TRANSLATE_NOOP("Blueprint", "On Task Started")},
     {"node:event.ready", QT_TRANSLATE_NOOP("Blueprint", "On Component Ready")},
     {"node:event.override", QT_TRANSLATE_NOOP("Blueprint", "Override Event")},
     {"node:default.action", QT_TRANSLATE_NOOP("Blueprint", "Default Action")},
-    {"node:function.entry", QT_TRANSLATE_NOOP("Blueprint", "Function Entry")},
     {"node:function.return", QT_TRANSLATE_NOOP("Blueprint", "Return")},
-    {"node:machine.state", QT_TRANSLATE_NOOP("Blueprint", "State")},
-    {"node:state.entry", QT_TRANSLATE_NOOP("Blueprint", "State Entry")},
+    {"node:state", QT_TRANSLATE_NOOP("Blueprint", "State")},
+    {"node:stateEntry", QT_TRANSLATE_NOOP("Blueprint", "State Entry")},
     {"node:state.goto", QT_TRANSLATE_NOOP("Blueprint", "Go to State")},
     {"node:state.finish", QT_TRANSLATE_NOOP("Blueprint", "Exit State Machine")},
     {"node:flow.branch", QT_TRANSLATE_NOOP("Blueprint", "Branch")},
@@ -955,13 +1005,13 @@ constexpr Entry kEntries[] = {
     {"node:flow.multiGate", QT_TRANSLATE_NOOP("Blueprint", "MultiGate")},
     {"node:flow.switch", QT_TRANSLATE_NOOP("Blueprint", "Switch on Value")},
     {"node:flow.delay", QT_TRANSLATE_NOOP("Blueprint", "Delay")},
-    {"node:flow.retriggerableDelay", QT_TRANSLATE_NOOP("Blueprint", "Retriggerable Delay")},
-    {"node:flow.stop", QT_TRANSLATE_NOOP("Blueprint", "Stop")},
+    {"node:retriggerableDelay", QT_TRANSLATE_NOOP("Blueprint", "Retriggerable Delay")},
+    {"node:stop", QT_TRANSLATE_NOOP("Blueprint", "Stop")},
     {"node:flow.machine", QT_TRANSLATE_NOOP("Blueprint", "State Machine")},
     {"node:var.get", QT_TRANSLATE_NOOP("Blueprint", "Get %1")},
     {"node:var.set", QT_TRANSLATE_NOOP("Blueprint", "Set %1")},
     {"node:convert", QT_TRANSLATE_NOOP("Blueprint", "Convert")},
-    {"node:math.expression", QT_TRANSLATE_NOOP("Blueprint", "Math Expression")},
+    {"node:expression", QT_TRANSLATE_NOOP("Blueprint", "Expression")},
     {"node:struct.make", QT_TRANSLATE_NOOP("Blueprint", "Make %1")},
     {"node:struct.break", QT_TRANSLATE_NOOP("Blueprint", "Break %1")},
     {"node:enum.value", QT_TRANSLATE_NOOP("Blueprint", "Enum Value")},
@@ -975,11 +1025,11 @@ constexpr Entry kEntries[] = {
     {"node:call.function", QT_TRANSLATE_NOOP("Blueprint", "Call %1")},
     {"node:call.library", QT_TRANSLATE_NOOP("Blueprint", "%1")},
     {"node:call.blueprint", QT_TRANSLATE_NOOP("Blueprint", "%1")},
-    {"node:call.event", QT_TRANSLATE_NOOP("Blueprint", "Call %1")},
+    {"node:callEvent", QT_TRANSLATE_NOOP("Blueprint", "Call %1")},
     {"node:dispatcher.call", QT_TRANSLATE_NOOP("Blueprint", "Call %1")},
     {"node:dispatcher.bind", QT_TRANSLATE_NOOP("Blueprint", "Bind %1")},
     {"node:dispatcher.unbind", QT_TRANSLATE_NOOP("Blueprint", "Unbind %1")},
-    {"node:dispatcher.unbindAll", QT_TRANSLATE_NOOP("Blueprint", "Unbind All")},
+    {"node:unbindAll", QT_TRANSLATE_NOOP("Blueprint", "Unbind All Events from %1")},
     {"node:unknown", QT_TRANSLATE_NOOP("Blueprint", "Unknown Node")},
     {"node:unknownVersion", QT_TRANSLATE_NOOP("Blueprint", "This version does not know this node")},
     {"node:select", QT_TRANSLATE_NOOP("Blueprint", "Select")},
@@ -1010,17 +1060,20 @@ constexpr Entry kEntries[] = {
     {"pin:state", QT_TRANSLATE_NOOP("Blueprint", "State")},
     {"pin:start", QT_TRANSLATE_NOOP("Blueprint", "Start")},
     {"pin:delegate", QT_TRANSLATE_NOOP("Blueprint", "Delegate")},
-    {"pin:whenTrue", QT_TRANSLATE_NOOP("Blueprint", "If true")},
-    {"pin:whenFalse", QT_TRANSLATE_NOOP("Blueprint", "If false")},
+    {"pin:event", QT_TRANSLATE_NOOP("Blueprint", "Event")},
+    {"pin:ifTrue", QT_TRANSLATE_NOOP("Blueprint", "If true")},
+    {"pin:ifFalse", QT_TRANSLATE_NOOP("Blueprint", "If false")},
 
     {"notice:replaced", QT_TRANSLATE_NOOP("Blueprint", "The old wire was replaced")},
-    {"notice:converted", QT_TRANSLATE_NOOP("Blueprint", "The types differ (%1 → %2), so a Convert node was inserted")},
+    {"notice:convert", QT_TRANSLATE_NOOP("Blueprint", "The types differ (%1 → %2), so a %3 node was inserted")},
+    {"notice:entryKept",
+     QT_TRANSLATE_NOOP("Blueprint", "The entry block stays; the rest of the selection was removed")},
     {"reason:typeMismatch", QT_TRANSLATE_NOOP("Blueprint", "Types differ: %1 cannot connect to %2")},
     {"reason:runaway", QT_TRANSLATE_NOOP("Blueprint", "This looks like an endless loop: stopped at “%1”")},
 
     {"section:bookmarks", QT_TRANSLATE_NOOP("Blueprint", "Bookmarks")},
     {"ref:get", QT_TRANSLATE_NOOP("Blueprint", "Get")},
-    {"ref:set", QT_TRANSLATE_NOOP("Blueprint", "Set")},
+    {"ref:set", QT_TRANSLATE_NOOP3("Blueprint", "Set", "setting a value")},
     {"ref:call", QT_TRANSLATE_NOOP("Blueprint", "Call")},
     {"ref:create", QT_TRANSLATE_NOOP("Blueprint", "Create event")},
     {"ref:bind", QT_TRANSLATE_NOOP("Blueprint", "Bind")},
@@ -1051,7 +1104,7 @@ constexpr Entry kEntries[] = {
     {"diag:impureInPure", QT_TRANSLATE_NOOP("Blueprint", "A pure function cannot contain “%1”")},
     {"diag:breakOutsideLoop", QT_TRANSLATE_NOOP("Blueprint", "Break is not inside a loop")},
     {"diag:taskOnly", QT_TRANSLATE_NOOP("Blueprint", "This block only works in a task")},
-    {"diag:defaultAction", QT_TRANSLATE_NOOP("Blueprint", "Default Action must come right after its event")},
+    {"diag:defaultActionNotFirst", QT_TRANSLATE_NOOP("Blueprint", "Default Action must come right after its event")},
     {"diag:keyVariable",
      QT_TRANSLATE_NOOP("Blueprint", "This event takes its key from a variable, and that variable is not a variable of "
                                     "type Key")},
@@ -1061,8 +1114,21 @@ constexpr Entry kEntries[] = {
     {"diag:functionEntry", QT_TRANSLATE_NOOP("Blueprint", "A function needs exactly one Function Entry")},
     {"diag:timelineHere", QT_TRANSLATE_NOOP("Blueprint", "A timeline works only in an event graph")},
     {"diag:timelineNameTwice", QT_TRANSLATE_NOOP("Blueprint", "Another timeline is already called “%1”")},
+    {"diag:noControl", QT_TRANSLATE_NOOP("Blueprint", "Choose the component this block works on")},
+    {"diag:missingExternal", QT_TRANSLATE_NOOP("Blueprint", "“%1” does not exist")},
+    {"diag:missingMachine", QT_TRANSLATE_NOOP("Blueprint", "The state machine “%1” does not exist")},
+    {"diag:missingOption", QT_TRANSLATE_NOOP("Blueprint", "The option “%1” does not exist")},
+    {"diag:missingState", QT_TRANSLATE_NOOP("Blueprint", "The state “%1” does not exist")},
+    {"diag:missingPin", QT_TRANSLATE_NOOP("Blueprint", "This wire is attached to a pin that does not exist")},
+    {"diag:badWire", QT_TRANSLATE_NOOP("Blueprint", "This wire joins pins that do not fit")},
+    {"diag:entryCount", QT_TRANSLATE_NOOP("Blueprint", "This graph needs exactly one entry block; it has %1")},
 
     {"name:eventGraph", QT_TRANSLATE_NOOP("Blueprint", "Event Graph")},
+    {"name:customEvent", QT_TRANSLATE_NOOP("Blueprint", "NewEvent")},
+    {"name:machine", QT_TRANSLATE_NOOP("Blueprint", "StateMachine")},
+    {"name:graph", QT_TRANSLATE_NOOP("Blueprint", "NewGraph")},
+    {"name:dispatcher", QT_TRANSLATE_NOOP("Blueprint", "newEvent")},
+    {"title:comment", QT_TRANSLATE_NOOP("Blueprint", "Comment")},
     {"name:newFunction", QT_TRANSLATE_NOOP("Blueprint", "New Function")},
     {"name:newEvent", QT_TRANSLATE_NOOP("Blueprint", "New Event")},
     {"name:newMachine", QT_TRANSLATE_NOOP("Blueprint", "State Machine")},
@@ -1082,11 +1148,11 @@ constexpr Entry kEntries[] = {
     {"node:implements", QT_TRANSLATE_NOOP("Blueprint", "Implements %1")},
     {"pin:target", QT_TRANSLATE_NOOP("Blueprint", "Target")},
     {"group:interfaces", QT_TRANSLATE_NOOP("Blueprint", "Blueprint interfaces")},
-    {"badge:interface", QT_TRANSLATE_NOOP("Blueprint", "Interface")},
+    {"badge:interface", QT_TRANSLATE_NOOP3("Blueprint", "Interface", "blueprint interface")},
     {"badge:interfaceMissing", QT_TRANSLATE_NOOP("Blueprint", "Missing")},
     {"type:interfaceFunction", QT_TRANSLATE_NOOP("Blueprint", "Interface function")},
     {"type:implementation", QT_TRANSLATE_NOOP("Blueprint", "Interface implementation")},
-    {"detail:interface", QT_TRANSLATE_NOOP("Blueprint", "Interface")},
+    {"detail:interface", QT_TRANSLATE_NOOP3("Blueprint", "Interface", "blueprint interface")},
     {"detail:signature", QT_TRANSLATE_NOOP("Blueprint", "Name and types")},
     {"reason:missingInterface", QT_TRANSLATE_NOOP("Blueprint", "Cannot find the blueprint interface “%1”")},
     {"reason:interfaceKind",
@@ -1111,14 +1177,22 @@ constexpr Entry kEntries[] = {
      QT_TRANSLATE_NOOP("Blueprint", "The blueprint interface “%1” no longer has “%2”; this function is now private")},
 };
 
-const std::map<std::string_view, const char*, std::less<>>& table()
+struct Tables {
+    std::map<std::string_view, const char*, std::less<>> text;
+    std::map<std::string_view, const char*, std::less<>> hint;
+};
+
+const Tables& tables()
 {
-    static const std::map<std::string_view, const char*, std::less<>> made = [] {
-        std::map<std::string_view, const char*, std::less<>> entries;
+    static const Tables made = [] {
+        Tables entries;
         for (const Entry& entry : kEntries) {
-            entries.emplace(entry.key, entry.text);
+            entries.text.emplace(entry.key, entry.text);
+            if (entry.hint != nullptr) {
+                entries.hint.emplace(entry.key, entry.hint);
+            }
         }
-        addFamilyLabels(entries);
+        addFamilyLabels(entries.text, entries.hint);
         return entries;
     }();
     return made;
@@ -1128,15 +1202,21 @@ const std::map<std::string_view, const char*, std::less<>>& table()
 
 const char* BlueprintLabels::source(std::string_view key) noexcept
 {
-    const auto& entries = table();
+    const auto& entries = tables().text;
     const auto found = entries.find(key);
     return found == entries.end() ? nullptr : found->second;
 }
 
 std::string BlueprintLabels::text(std::string_view key) const
 {
-    const char* english = source(key);
-    return english == nullptr ? std::string() : QCoreApplication::translate(kContext, english).toStdString();
+    const Tables& entries = tables();
+    const auto found = entries.text.find(key);
+    if (found == entries.text.end()) {
+        return {};
+    }
+    const auto hint = entries.hint.find(key);
+    const char* disambiguation = hint == entries.hint.end() ? nullptr : hint->second;
+    return QCoreApplication::translate(kContext, found->second, disambiguation).toStdString();
 }
 
 std::string BlueprintLabels::english(std::string_view key) const
