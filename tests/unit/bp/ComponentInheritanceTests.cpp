@@ -48,7 +48,7 @@ TEST_CASE("R10: a block that reads a property puts the value on its value pin")
         gs::bp::compile(asset, *context, {.module = std::string("controls/holdF.gsbp")});
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
-    CHECK(result.javascript.find("return { value: __v };") != std::string::npos);
+    CHECK(result.javascript.find("return { \"value\": __v };") != std::string::npos);
     CHECK(result.javascript.find(")[\"value\"]") != std::string::npos);
 }
 
