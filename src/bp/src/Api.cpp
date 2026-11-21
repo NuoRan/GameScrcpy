@@ -752,8 +752,11 @@ TypeRef Api::resolve(const TypeRef& type) const
     if (type == nullptr || type->kind != TypeNode::Kind::Name) {
         return type;
     }
-    if (const auto cached = m_resolved.find(type.get()); cached != m_resolved.end()) {
-        return cached->second.second;
+    {
+        const std::scoped_lock lock(m_resolvedLock);
+        if (const auto cached = m_resolved.find(type.get()); cached != m_resolved.end()) {
+            return cached->second.second;
+        }
     }
     TypeRef current = type;
     for (int depth = 0; depth < 16 && current != nullptr && current->kind == TypeNode::Kind::Name; ++depth) {
@@ -765,6 +768,7 @@ TypeRef Api::resolve(const TypeRef& type) const
                                                 : substitute(found->second.definition, found->second.params,
                                                              current->items);
     }
+    const std::scoped_lock lock(m_resolvedLock);
     m_resolved.emplace(type.get(), std::pair{type, current});
     return current;
 }

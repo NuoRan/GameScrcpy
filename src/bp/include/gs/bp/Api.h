@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -103,6 +104,7 @@ public:
     [[nodiscard]] const ApiMember* find(std::string_view label) const;
 
 private:
+    mutable std::mutex m_resolvedLock;
     mutable std::map<const TypeNode*, std::pair<TypeRef, TypeRef>> m_resolved;
 };
 

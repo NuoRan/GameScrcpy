@@ -8,12 +8,14 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -1032,4 +1034,44 @@ TEST_CASE("R10: a touch block from the picker starts in the point form")
 
     CHECK(joinIds(specOfNode(context, "call.api", nlohmann::json{{"member", "touch.tap"}}).inputs)
           == "exec,x,y,durationMs");
+}
+
+TEST_CASE("R10: one API model answers type questions from several threads at once")
+{
+    const auto describe = [](const gs::bp::NodeSpec& spec) {
+        std::string text;
+        for (const gs::bp::PinSpec& pin : spec.outputs) {
+            text += pin.id + ":" + pin.type + ",";
+        }
+        return text;
+    };
+    const std::vector<std::string> members{"vision.readText", "net.fetch", "device.info", "res.path", "vision.find",
+                                           "every"};
+    const gs::bp::Context warm = baseContext();
+    std::vector<std::string> expected;
+    for (const std::string& member : members) {
+        expected.push_back(describe(specOfNode(warm, "call.api", nlohmann::json{{"member", member}})));
+    }
+    gs::bp::Context cold = baseContext();
+    cold.api = gs::bp::loadApi(bp_test::readFile(std::filesystem::path(GS_SDK_DIR) / "api-report.json"),
+                               bp_test::readFile(std::filesystem::path(GS_SDK_DIR) / "types" / "gamescrcpy.d.ts"));
+    std::atomic<int> mismatches{0};
+    std::vector<std::thread> threads;
+    for (int worker = 0; worker < 8; ++worker) {
+        threads.emplace_back([&] {
+            for (int round = 0; round < 20; ++round) {
+                for (std::size_t index = 0; index < members.size(); ++index) {
+                    const gs::bp::NodeSpec spec =
+                        specOfNode(cold, "call.api", nlohmann::json{{"member", members[index]}});
+                    if (describe(spec) != expected[index]) {
+                        ++mismatches;
+                    }
+                }
+            }
+        });
+    }
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+    CHECK(mismatches.load() == 0);
 }
