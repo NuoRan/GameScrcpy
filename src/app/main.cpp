@@ -49,6 +49,7 @@
 #include "QtConversions.h"
 #include "SettingsCatalog.h"
 #include "ShortcutDispatcher.h"
+#include "SmokeQml.h"
 #include "SpeechEngines.h"
 #include "VisionEngines.h"
 #include "WirelessController.h"
@@ -56,10 +57,12 @@
 #include <gs/adb/AdbClient.h>
 #include <gs/base/BuildInfo.h>
 #include <gs/base/Log.h>
+#include <gs/bp/Blueprint.h>
 #include <gs/hardware/FakeBackend.h>
 #include <gs/input/Profile.h>
 #include <gs/media/FfmpegLog.h>
 #include <gs/media/FrameSnapshot.h>
+#include <gs/platform/AtomicFile.h>
 #include <gs/platform/CrashHandler.h>
 #include <gs/platform/RunningMarker.h>
 #include <gs/platform/Speech.h>
@@ -87,11 +90,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <atomic>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -174,6 +178,12 @@ private:
     static inline QtMessageHandler s_previous = nullptr;
 };
 
+std::string_view viewOf(const QByteArray& bytes)
+{
+    return bytes.isEmpty() ? std::string_view()
+                           : std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+}
+
 class SmokeWatch
 {
 public:
@@ -182,14 +192,71 @@ public:
     SmokeWatch(const SmokeWatch&) = delete;
     SmokeWatch& operator=(const SmokeWatch&) = delete;
 
-    [[nodiscard]] static int problems() noexcept { return s_problems.load(); }
+    [[nodiscard]] static int problems() noexcept
+    {
+        const std::lock_guard lock(s_mutex);
+        return static_cast<int>(s_problems.size());
+    }
+
+    static void report()
+    {
+        std::vector<Problem> problems;
+        {
+            const std::lock_guard lock(s_mutex);
+            problems = s_problems;
+        }
+        if (problems.empty()) {
+            return;
+        }
+        std::fputs("smoke test: QML warnings:\n", stderr);
+        std::string previous;
+        for (const Problem& problem : problems) {
+            std::string line = problem.describe();
+            if (line == previous) {
+                continue;
+            }
+            previous = std::move(line);
+            std::fprintf(stderr, "  %s\n", previous.c_str());
+        }
+        std::fprintf(stderr, "smoke test: %zu QML warning(s)\n", problems.size());
+    }
 
 private:
+    struct Problem {
+        QString file;
+        int line = 0;
+        QString category;
+        QString text;
+
+        [[nodiscard]] std::string describe() const
+        {
+            QString where = file.isEmpty() ? QStringLiteral("(QML)") : file;
+            if (line > 0) {
+                where += u":%1"_s.arg(line);
+            }
+            where += u": "_s;
+            where += text;
+            if (!category.isEmpty()) {
+                where += u" ["_s;
+                where += category;
+                where += u"]"_s;
+            }
+            return where.toStdString();
+        }
+    };
+
     static void handle(QtMsgType type, const QMessageLogContext& context, const QString& message)
     {
-        if (type != QtDebugMsg && type != QtInfoMsg &&
-            (message.contains(u"qrc:/"_s) || message.contains(u"QML"_s) || message.contains(u" not created"_s))) {
-            s_problems.fetch_add(1);
+        const QByteArray file = context.file != nullptr ? QByteArray(context.file) : QByteArray();
+        const QByteArray category = context.category != nullptr ? QByteArray(context.category) : QByteArray();
+        const QByteArray text = message.toUtf8();
+        if (smokeReportsProblem({.type = type,
+                                 .category = viewOf(category),
+                                 .file = viewOf(file),
+                                 .text = viewOf(text)})) {
+            const std::lock_guard lock(s_mutex);
+            s_problems.push_back({.file = QString::fromUtf8(file), .line = context.line,
+                                  .category = QString::fromUtf8(category), .text = message});
         }
         if (s_previous != nullptr) {
             s_previous(type, context, message);
@@ -197,7 +264,8 @@ private:
     }
 
     static inline QtMessageHandler s_previous = nullptr;
-    static inline std::atomic<int> s_problems{0};
+    static inline std::mutex s_mutex;
+    static inline std::vector<Problem> s_problems;
 };
 
 void applyDefaultFont()
@@ -210,6 +278,29 @@ void applyDefaultFont()
     const QStringList chinese{u"Microsoft YaHei UI"_s, u"Microsoft YaHei"_s};
     QFontDatabase::setApplicationFallbackFontFamilies(QChar::Script_Han, chinese);
     QFontDatabase::setApplicationFallbackFontFamilies(QChar::Script_Common, chinese);
+}
+
+void prepareSmokeLogic(const std::filesystem::path& data)
+{
+    const std::filesystem::path folder = data / "profiles" / "smoke-logic";
+    std::error_code error;
+    std::filesystem::create_directories(folder, error);
+    if (error) {
+        qWarning("the smoke profile folder is not created: %s", error.message().c_str());
+        return;
+    }
+    gs::input::Profile profile;
+    profile.meta.name = "Smoke logic";
+    if (const std::error_code written = gs::platform::writeFileAtomically(folder / "profile.json",
+                                                                         gs::input::saveProfile(profile))) {
+        qWarning("the smoke profile is not created: %s", written.message().c_str());
+        return;
+    }
+    const gs::bp::Asset asset = gs::bp::Blueprint::starter(gs::bp::AssetKind::Profile, gs::bp::Context{});
+    if (const std::error_code written = gs::platform::writeFileAtomically(folder / "logic.gsbp",
+                                                                         gs::bp::writeAsset(asset))) {
+        qWarning("the smoke logic is not created: %s", written.message().c_str());
+    }
 }
 
 void logExtensions(const gs::app::ExtensionHost& host)
@@ -360,7 +451,8 @@ int main(int argc, char* argv[])
     parser.addHelpOption();
     parser.addVersionOption();
     const QCommandLineOption smokeTest(u"smoke-test"_s,
-                                       u"Exit once the first frame is on screen: status 0, or 1 after QML warnings."_s);
+                                       u"Open the logic window too and exit once the first frame is on screen: "
+                                       u"status 0 without QML warnings, or 1 after them."_s);
     parser.addOption(smokeTest);
     const QCommandLineOption gallery(u"gallery"_s, u"Show the component gallery instead of the main window."_s);
     parser.addOption(gallery);
@@ -438,6 +530,10 @@ int main(int argc, char* argv[])
     gs::app::LanguagePacks languagePacks(settings);
     gs::app::HelpLibrary help(settings);
     gs::app::ProfileLibrary profiles(data / "profiles");
+    if (parser.isSet(smokeTest)) {
+        prepareSmokeLogic(data);
+        profiles.reload();
+    }
     gs::app::TaskLibrary tasks(data / "tasks");
     tasks.setExamplesFolder((QCoreApplication::applicationDirPath() + u"/tasks"_s).toStdWString());
     gs::app::InputReadGrants inputGrants(data / "input-read.json");
@@ -801,7 +897,22 @@ int main(int argc, char* argv[])
     }
 
     if (parser.isSet(smokeTest)) {
-        for (const QString& name : {u"LogicWindow"_s, u"VisionWorkbenchWindow"_s, u"GridOverlay"_s}) {
+        if (const QString problem = devices.openLogic(u"smoke-logic"_s); !problem.isEmpty()) {
+            qWarning("the logic window is not created: %s", qUtf8Printable(problem));
+        } else {
+            const auto benchShown = [] {
+                for (QWindow* top : QGuiApplication::topLevelWindows()) {
+                    if (top->property("bench").value<QObject*>() != nullptr) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (!benchShown()) {
+                qWarning("the logic window is not created: the workbench did not make a window");
+            }
+        }
+        for (const QString& name : {u"VisionWorkbenchWindow"_s, u"GridOverlay"_s}) {
             const QQmlComponent component(&engine, u"GameScrcpy.App"_s, name);
             if (component.isError()) {
                 qWarning("%s not created: %s", qUtf8Printable(name), qUtf8Printable(component.errorString()));
@@ -811,6 +922,7 @@ int main(int argc, char* argv[])
                            ? nullptr
                            : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
         if (window == nullptr) {
+            SmokeWatch::report();
             return EXIT_FAILURE;
         }
         QObject::connect(window, &QQuickWindow::frameSwapped, &app,
@@ -818,7 +930,11 @@ int main(int argc, char* argv[])
                          Qt::QueuedConnection);
     }
 
-    const int code = QGuiApplication::exec();
+    int code = QGuiApplication::exec();
+    if (smokeWatch && SmokeWatch::problems() > 0 && code == EXIT_SUCCESS) {
+        code = EXIT_FAILURE;
+    }
+    SmokeWatch::report();
     qInfo("GameScrcpy exits with code %d", code);
     return code;
 }

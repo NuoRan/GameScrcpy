@@ -437,6 +437,8 @@ qt_add_qml_module(GameScrcpy
         ShortcutDispatcher.h
         ShortcutModel.cpp
         ShortcutModel.h
+        SmokeQml.cpp
+        SmokeQml.h
         SpeechEngines.cpp
         SpeechEngines.h
         ThemeTokens.h

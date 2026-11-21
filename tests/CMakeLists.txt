@@ -529,6 +529,7 @@ if(GS_BUILD_APP)
             unit/app/SettingsSearchTests.cpp
             unit/app/SettingsTests.cpp
             unit/app/SettingVariantTests.cpp
+            unit/app/SmokeQmlTests.cpp
             unit/app/SpeechEnginesTests.cpp
             unit/app/StatusProblemTests.cpp
             unit/app/SyncGroupsTests.cpp
@@ -804,6 +805,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/SettingVariant.h"
             "${PROJECT_SOURCE_DIR}/src/app/ShortcutModel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ShortcutModel.h"
+            "${PROJECT_SOURCE_DIR}/src/app/SmokeQml.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/SmokeQml.h"
             "${PROJECT_SOURCE_DIR}/src/app/SpeechEngines.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/SpeechEngines.h"
             "${PROJECT_SOURCE_DIR}/src/app/SyncGroups.cpp"
