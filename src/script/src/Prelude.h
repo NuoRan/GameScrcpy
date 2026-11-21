@@ -5971,6 +5971,17 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         return from <= to ? [from, to] : [to, from];
     };
     bpExtra.math = freeze({
+        add: (...values) => values.reduce((total, value) => total + bpMathNumber(value), 0),
+        subtract: (left, right) => bpMathNumber(left) - bpMathNumber(right),
+        multiply: (...values) => values.reduce((total, value) => total * bpMathNumber(value), 1),
+        divide: (left, right, integers) => {
+            const dividend = bpMathNumber(left);
+            const divisor = bpMathNumber(right);
+            if (integers === true) {
+                return divisor === 0 ? 0 : Math.trunc(dividend / divisor);
+            }
+            return dividend / divisor;
+        },
         trunc: (value) => Math.trunc(bpMathNumber(value)),
         round: (value) => Math.round(bpMathNumber(value)),
         floor: (value) => Math.floor(bpMathNumber(value)),

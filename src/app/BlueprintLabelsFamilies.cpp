@@ -264,6 +264,10 @@ constexpr FamilyLabel kFlow[] = {
 };
 
 constexpr FamilyLabel kMath[] = {
+    {"node:math.add", QT_TRANSLATE_NOOP("Blueprint", "Add")},
+    {"node:math.subtract", QT_TRANSLATE_NOOP("Blueprint", "Subtract")},
+    {"node:math.multiply", QT_TRANSLATE_NOOP("Blueprint", "Multiply")},
+    {"node:math.divide", QT_TRANSLATE_NOOP("Blueprint", "Divide")},
     {"node:math.truncate", QT_TRANSLATE_NOOP("Blueprint", "Truncate")},
     {"node:math.round", QT_TRANSLATE_NOOP("Blueprint", "Round")},
     {"node:math.floor", QT_TRANSLATE_NOOP("Blueprint", "Floor")},

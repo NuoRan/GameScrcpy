@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdint>
 #include <iterator>
 #include <set>
 #include <string>
@@ -84,6 +85,10 @@ const std::vector<BlockDef>& blocks()
          {{"value", "pin:value", "Value", "float"}}, "float"},
         {"math.log", "log", "node:math.log", "Log", "number natural logarithm log ln",
          {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.subtract", "subtract", "node:math.subtract", "Subtract", "number minus subtract difference - 减",
+         {{"a", "pin:a", "A", "any"}, {"b", "pin:b", "B", "any"}}, "any", true},
+        {"math.divide", "divide", "node:math.divide", "Divide", "number divide quotient / 除",
+         {{"a", "pin:a", "A", "any"}, {"b", "pin:b", "B", "any"}}, "any", true},
         {"math.modulo", "modulo", "node:math.modulo", "Modulo", "number remainder modulo mod",
          {{"a", "pin:a", "A", "any"}, {"b", "pin:b", "B", "any"}}, "any", true},
         {"math.intDivide", "intDivide", "node:math.intDivide", "Integer Divide", "number divide integer division",
@@ -102,6 +107,36 @@ const std::vector<BlockDef>& blocks()
 constexpr std::string_view kInputIds[] = {"a", "b", "c", "d", "e", "f", "g", "h"};
 constexpr std::string_view kInputLabels[] = {"A", "B", "C", "D", "E", "F", "G", "H"};
 
+struct CountedDef {
+    std::string_view type;
+    std::string_view fn;
+    std::string_view titleKey;
+    std::string_view titleEnglish;
+    std::string_view keywords;
+};
+
+const std::vector<CountedDef>& countedBlocks()
+{
+    static const std::vector<CountedDef> all{
+        {"math.min", "min", "node:math.min", "Min", "number smallest minimum min"},
+        {"math.max", "max", "node:math.max", "Max", "number largest maximum max"},
+        {"math.add", "add", "node:math.add", "Add", "number plus add sum + 加"},
+        {"math.multiply", "multiply", "node:math.multiply", "Multiply", "number times multiply product * 乘"},
+    };
+    return all;
+}
+
+const CountedDef* countedOf(std::string_view type)
+{
+    const std::vector<CountedDef>& all = countedBlocks();
+    for (const CountedDef& block : all) {
+        if (block.type == type) {
+            return &block;
+        }
+    }
+    return nullptr;
+}
+
 const BlockDef* blockOf(std::string_view type)
 {
     const std::vector<BlockDef>& all = blocks();
@@ -111,6 +146,82 @@ const BlockDef* blockOf(std::string_view type)
         }
     }
     return nullptr;
+}
+
+enum class MathNumber : std::uint8_t { Unknown, Integer, Float };
+
+MathNumber pinNumber(const Asset& asset, const Graph& graph, const Node& node, std::string_view pin,
+                     const Context& context)
+{
+    if (const Wire* wire = wireTo(graph, node.id, pin)) {
+        const Node* source = findNode(graph, wire->from.node);
+        if (source == nullptr) {
+            return MathNumber::Unknown;
+        }
+        const std::string type = resolvedType(asset, graph, *source, wire->from.pin, context);
+        if (type == "int") {
+            return MathNumber::Integer;
+        }
+        return type == "float" ? MathNumber::Float : MathNumber::Unknown;
+    }
+    if (node.values.is_object()) {
+        const auto found = node.values.find(std::string(pin));
+        if (found != node.values.end() && found->is_number()) {
+            return found->is_number_float() ? MathNumber::Float : MathNumber::Integer;
+        }
+    }
+    return MathNumber::Unknown;
+}
+
+struct NumberKinds {
+    bool integer = false;
+    bool fractional = false;
+
+    void add(MathNumber kind)
+    {
+        integer = integer || kind == MathNumber::Integer;
+        fractional = fractional || kind == MathNumber::Float;
+    }
+
+    [[nodiscard]] std::string type() const
+    {
+        if (fractional) {
+            return "float";
+        }
+        return integer ? "int" : "any";
+    }
+};
+
+bool mathValueGiven(const Graph& graph, const Node& node, std::string_view pin)
+{
+    if (wireTo(graph, node.id, pin) != nullptr) {
+        return true;
+    }
+    if (!node.values.is_object()) {
+        return false;
+    }
+    const auto found = node.values.find(std::string(pin));
+    return found != node.values.end() && !found->is_null();
+}
+
+NumberKinds countedKinds(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
+                         int count)
+{
+    NumberKinds kinds;
+    for (int index = 0; index < count; ++index) {
+        kinds.add(pinNumber(asset, graph, node, kInputIds[static_cast<std::size_t>(index)], context));
+    }
+    return kinds;
+}
+
+NumberKinds blockKinds(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
+                       const BlockDef& block)
+{
+    NumberKinds kinds;
+    for (const PinDef& def : block.inputs) {
+        kinds.add(pinNumber(asset, graph, node, def.id, context));
+    }
+    return kinds;
 }
 
 PinSpec mathInput(const PinDef& def, bool numeric, const Asset& asset, const Context& context)
@@ -125,29 +236,34 @@ PinSpec mathInput(const PinDef& def, bool numeric, const Asset& asset, const Con
     return pin;
 }
 
-PinSpec mathOutput(std::string_view type, bool numeric, const Asset& asset, const Context& context)
+PinSpec mathOutput(std::string_view type, const Asset& asset, const Context& context)
 {
-    PinSpec pin = dataPinOf("result", nodeText(context, "pin:result", "Result"), std::string(type), false, asset,
-                            context);
-    if (numeric) {
+    return dataPinOf("result", nodeText(context, "pin:result", "Result"), std::string(type), false, asset, context);
+}
+
+PinSpec mathResult(const Asset& asset, const Graph& graph, const Node& node, NumberKinds kinds,
+                   const Context& context)
+{
+    const std::string type = kinds.type();
+    PinSpec pin = dataPinOf("result", nodeText(context, "pin:result", "Result"), type, false, asset, context);
+    if (type == "any") {
         pin.group = "value";
     }
     return pin;
 }
 
-bool mathSpec(const Asset& asset, const Graph&, const Node& node, const Context& context, NodeSpec& spec)
+bool mathSpec(const Asset& asset, const Graph& graph, const Node& node, const Context& context, NodeSpec& spec)
 {
-    const bool range = node.type == "math.min" || node.type == "math.max";
-    const BlockDef* block = range ? nullptr : blockOf(node.type);
-    if (block == nullptr && !range) {
+    const CountedDef* countedBlock = countedOf(node.type);
+    const BlockDef* block = countedBlock != nullptr ? nullptr : blockOf(node.type);
+    if (countedBlock == nullptr && block == nullptr) {
         return false;
     }
     spec.tone = Tone::Pure;
     spec.icon = kMathIcon;
     spec.pure = true;
-    if (range) {
-        const bool smallest = node.type == "math.min";
-        spec.title = nodeText(context, smallest ? "node:math.min" : "node:math.max", smallest ? "Min" : "Max");
+    if (countedBlock != nullptr) {
+        spec.title = nodeText(context, countedBlock->titleKey, countedBlock->titleEnglish);
         const int count = std::clamp(intData(node, "count", 2), 2, 8);
         for (int index = 0; index < count; ++index) {
             const auto at = static_cast<std::size_t>(index);
@@ -159,14 +275,23 @@ bool mathSpec(const Asset& asset, const Graph&, const Node& node, const Context&
             pin.defaultValue = 0;
             spec.inputs.push_back(std::move(pin));
         }
-        spec.outputs.push_back(mathOutput("any", true, asset, context));
+        spec.outputs.push_back(
+            mathResult(asset, graph, node, countedKinds(asset, graph, node, context, count), context));
         return true;
     }
     spec.title = nodeText(context, block->titleKey, block->titleEnglish);
     for (const PinDef& def : block->inputs) {
         spec.inputs.push_back(mathInput(def, block->numeric, asset, context));
     }
-    spec.outputs.push_back(mathOutput(block->outputType, block->numeric, asset, context));
+    if (block->numeric) {
+        if (node.type == "math.divide" && spec.inputs.size() == 2) {
+            spec.inputs[1].defaultValue = 1;
+        }
+        spec.outputs.push_back(mathResult(asset, graph, node, blockKinds(asset, graph, node, context, *block),
+                                          context));
+        return true;
+    }
+    spec.outputs.push_back(mathOutput(block->outputType, asset, context));
     return true;
 }
 
@@ -182,21 +307,40 @@ void mathCatalog(const Asset&, const Graph&, const Context&, std::vector<FamilyE
         entry.keywords = std::move(keywords);
         entries.push_back(std::move(entry));
     };
+    for (const std::string_view id : {"math.add", "math.subtract", "math.multiply", "math.divide"}) {
+        if (const CountedDef* block = countedOf(id)) {
+            add(std::string(id), nlohmann::json{{"count", 2}}, std::string(block->titleEnglish),
+                std::string(block->keywords));
+            continue;
+        }
+        if (const BlockDef* block = blockOf(id)) {
+            add(std::string(id), nlohmann::json::object(), std::string(block->titleEnglish),
+                std::string(block->keywords));
+        }
+    }
     for (const BlockDef& block : blocks()) {
+        if (block.type == "math.subtract" || block.type == "math.divide") {
+            continue;
+        }
         nlohmann::json data = nlohmann::json::object();
         if (block.type == "math.mapRange") {
             data["clamped"] = true;
         }
         add(std::string(block.type), std::move(data), std::string(block.titleEnglish), std::string(block.keywords));
     }
-    add("math.min", nlohmann::json{{"count", 2}}, "Min", "number smallest minimum min");
-    add("math.max", nlohmann::json{{"count", 2}}, "Max", "number largest maximum max");
+    for (const CountedDef& block : countedBlocks()) {
+        if (block.type == "math.add" || block.type == "math.multiply") {
+            continue;
+        }
+        add(std::string(block.type), nlohmann::json{{"count", 2}}, std::string(block.titleEnglish),
+            std::string(block.keywords));
+    }
 }
 
 void mathFields(const Asset&, const Graph&, const Node& node, const Context& context, nlohmann::ordered_json& fields,
                 FamilyNames& named)
 {
-    if (node.type == "math.min" || node.type == "math.max") {
+    if (countedOf(node.type) != nullptr) {
         named.insert("count");
         nlohmann::ordered_json count = detailField("count", nodeText(context, "param:count", "Count"), "number",
                                                    intData(node, "count", 2));
@@ -215,7 +359,7 @@ void mathFields(const Asset&, const Graph&, const Node& node, const Context& con
 FamilyEdit mathEdit(Asset&, Graph& graph, Node& node, const std::string& field, const nlohmann::json& value,
                     const Context&)
 {
-    if ((node.type == "math.min" || node.type == "math.max") && field == "count") {
+    if (countedOf(node.type) != nullptr && field == "count") {
         int count = 2;
         if (value.is_number()) {
             count = static_cast<int>(value.get<double>());
@@ -257,24 +401,38 @@ FamilyEdit mathEdit(Asset&, Graph& graph, Node& node, const std::string& field, 
 bool mathPure(Build& b, const Graph& graph, const Node& node)
 {
     const std::string& type = node.type;
-    const bool range = type == "math.min" || type == "math.max";
-    const BlockDef* block = range ? nullptr : blockOf(type);
-    if (block == nullptr && !range) {
-        return false;
-    }
-    std::string args;
-    if (range) {
+    if (const CountedDef* countedBlock = countedOf(type)) {
         const int count = std::clamp(intData(node, "count", 2), 2, 8);
+        std::string args;
         for (int index = 0; index < count; ++index) {
             if (!args.empty()) {
                 args += ", ";
             }
             args += inExpr(b, graph, node, kInputIds[static_cast<std::size_t>(index)]);
         }
-        put(b, "return { result: __bp.math." + std::string(type == "math.min" ? "min" : "max") + "(" + args
-                + ") };");
+        put(b, "return { result: __bp.math." + std::string(countedBlock->fn) + "(" + args + ") };");
         return true;
     }
+    if (type == "math.subtract") {
+        put(b, "return { result: __bp.math.subtract(" + inExpr(b, graph, node, "a") + ", "
+                + inExpr(b, graph, node, "b") + ") };");
+        return true;
+    }
+    if (type == "math.divide") {
+        const std::string left = inExpr(b, graph, node, "a");
+        const std::string right = mathValueGiven(graph, node, "b") ? inExpr(b, graph, node, "b") : std::string("1");
+        NumberKinds kinds;
+        kinds.add(pinNumber(b.asset, graph, node, "a", b.context));
+        kinds.add(pinNumber(b.asset, graph, node, "b", b.context));
+        const std::string integers = kinds.type() == "int" ? "true" : "false";
+        put(b, "return { result: __bp.math.divide(" + left + ", " + right + ", " + integers + ") };");
+        return true;
+    }
+    const BlockDef* block = blockOf(type);
+    if (block == nullptr) {
+        return false;
+    }
+    std::string args;
     for (const PinDef& def : block->inputs) {
         if (!args.empty()) {
             args += ", ";

@@ -173,6 +173,7 @@ TEST_CASE("R10: every math block has the pins and the result type of the contrac
         {"math.acos", "value", "float"},          {"math.atan", "value", "float"},
         {"math.atan2", "y,x", "float"},           {"math.exp", "value", "float"},
         {"math.log", "value", "float"},           {"math.modulo", "a,b", "any"},
+        {"math.subtract", "a,b", "any"},          {"math.divide", "a,b", "any"},
         {"math.intDivide", "a,b", "int"},         {"math.randomIntInRange", "min,max", "int"},
         {"math.randomFloatInRange", "min,max", "float"}, {"math.randomBool", "", "bool"},
     };
@@ -316,6 +317,84 @@ TEST_CASE("R10: min and max take their input count from the details")
     CHECK(spec.outputs[0].type == "any");
 }
 
+TEST_CASE("R10: add and multiply take their input count too and drop the wires of a smaller count")
+{
+    const NodeSpec add = specOfNode("math.add");
+    CHECK(add.title == "Add");
+    CHECK(joinIds(add.inputs) == "a,b");
+    CHECK(joinIds(specOfNode("math.add", Json{{"count", 4}}).inputs) == "a,b,c,d");
+    CHECK(joinIds(specOfNode("math.multiply", Json{{"count", 99}}).inputs) == "a,b,c,d,e,f,g,h");
+    CHECK(joinIds(specOfNode("math.multiply", Json{{"count", 1}}).inputs) == "a,b");
+    REQUIRE(add.outputs.size() == 1);
+    CHECK(add.outputs[0].type == "any");
+    for (const PinSpec& pin : add.inputs) {
+        CHECK(pin.optional);
+        CHECK(pin.defaultValue == 0);
+        CHECK(pin.group == "value");
+    }
+
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "math.add", Json{{"count", 4}}));
+    nodes.push_back(node("n2", "var.get", Json{{"variable", "v1"}}));
+    Json wires = Json::array();
+    wires.push_back(wire("n2", "value", "n1", "d"));
+    wires.push_back(wire("n2", "value", "n1", "b"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), std::move(wires)));
+    const Blueprint blueprint = blueprintOf(asset);
+    const Outcome shrunk = blueprint.editDetail("g1", "n1", "count", 2);
+    REQUIRE_MESSAGE(shrunk.ok(), shrunk.reason);
+    CHECK(shrunk.asset->graphs.front().nodes[0].data["count"] == 2);
+    REQUIRE(shrunk.asset->graphs.front().wires.size() == 1);
+    CHECK(shrunk.asset->graphs.front().wires.front().to.pin == "b");
+    const Blueprint afterShrink = Blueprint(shrunk.asset, makeContext());
+    const Outcome grown = afterShrink.editDetail("g1", "n1", "count", 3);
+    REQUIRE_MESSAGE(grown.ok(), grown.reason);
+    CHECK(joinIds(specIn(*grown.asset, "n1").inputs) == "a,b,c");
+}
+
+TEST_CASE("R10: add, subtract, multiply and divide follow the numbers that are wired")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "var.get", Json{{"variable", "v1"}}));
+    nodes.push_back(node("n2", "var.get", Json{{"variable", "v2"}}));
+    nodes.push_back(node("n3", "math.add"));
+    nodes.push_back(node("n4", "math.subtract"));
+    nodes.push_back(node("n5", "math.multiply"));
+    nodes.push_back(node("n6", "math.divide"));
+    nodes.push_back(node("n7", "math.add"));
+    nodes.push_back(node("n8", "math.divide"));
+    Json wires = Json::array();
+    wires.push_back(wire("n1", "value", "n3", "a"));
+    wires.push_back(wire("n1", "value", "n4", "a"));
+    wires.push_back(wire("n1", "value", "n5", "a"));
+    wires.push_back(wire("n1", "value", "n6", "a"));
+    wires.push_back(wire("n1", "value", "n7", "a"));
+    wires.push_back(wire("n2", "value", "n7", "b"));
+    wires.push_back(wire("n1", "value", "n8", "a"));
+    wires.push_back(wire("n2", "value", "n8", "b"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), std::move(wires)));
+    const std::shared_ptr<Context> context = makeContext();
+    const Graph& graph = asset.graphs.front();
+    for (const char* id : {"n3", "n4", "n5", "n6"}) {
+        CHECK(resolvedType(asset, graph, *findNode(graph, id), "result", *context) == "int");
+    }
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n7"), "result", *context) == "float");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n8"), "result", *context) == "float");
+    const NodeSpec mixed = specIn(asset, "n7");
+    REQUIRE(mixed.outputs.size() == 1);
+    CHECK(mixed.outputs[0].group.empty());
+
+    const NodeSpec divide = specOfNode("math.divide");
+    const PinSpec* divisor = pinOf(divide.inputs, "b");
+    REQUIRE(divisor != nullptr);
+    CHECK(divisor->optional);
+    CHECK(divisor->type == "any");
+    CHECK(divisor->defaultValue == 1);
+    const PinSpec* dividend = pinOf(divide.inputs, "a");
+    REQUIRE(dividend != nullptr);
+    CHECK(dividend->defaultValue == 0);
+}
+
 TEST_CASE("R10: the picker offers the math blocks and hides the API entries they replace")
 {
     const Asset asset = assetOf(fileJson(Json::array(), Json::array()));
@@ -325,11 +404,12 @@ TEST_CASE("R10: the picker offers the math blocks and hides the API entries they
     for (const CatalogEntry& entry : entries) {
         ids.insert(entry.id);
     }
-    for (const char* id : {"math.truncate", "math.round", "math.floor", "math.ceil", "math.clamp", "math.lerp",
-                           "math.mapRange", "math.sign", "math.abs", "math.min", "math.max", "math.power",
-                           "math.sqrt", "math.sin", "math.cos", "math.tan", "math.asin", "math.acos", "math.atan",
-                           "math.atan2", "math.exp", "math.log", "math.modulo", "math.intDivide",
-                           "math.randomIntInRange", "math.randomFloatInRange", "math.randomBool"}) {
+    for (const char* id : {"math.add", "math.subtract", "math.multiply", "math.divide", "math.truncate",
+                           "math.round", "math.floor", "math.ceil", "math.clamp", "math.lerp", "math.mapRange",
+                           "math.sign", "math.abs", "math.min", "math.max", "math.power", "math.sqrt", "math.sin",
+                           "math.cos", "math.tan", "math.asin", "math.acos", "math.atan", "math.atan2", "math.exp",
+                           "math.log", "math.modulo", "math.intDivide", "math.randomIntInRange",
+                           "math.randomFloatInRange", "math.randomBool"}) {
         CHECK_MESSAGE(ids.contains(id), id);
     }
     CHECK_FALSE(ids.contains("call.api:math.round"));
@@ -337,6 +417,18 @@ TEST_CASE("R10: the picker offers the math blocks and hides the API entries they
     CHECK_FALSE(ids.contains("call.api:math.randomInt"));
     CHECK(ids.contains("call.api:math.random"));
     CHECK(ids.contains("call.api:math.angle"));
+    const std::vector<CatalogEntry> plus = catalog(asset, asset.graphs.front(), *context, "", "", "+");
+    bool foundAdd = false;
+    for (const CatalogEntry& entry : plus) {
+        foundAdd = foundAdd || entry.id == "math.add";
+    }
+    CHECK(foundAdd);
+    const std::vector<CatalogEntry> chinese = catalog(asset, asset.graphs.front(), *context, "", "", "除");
+    bool foundDivide = false;
+    for (const CatalogEntry& entry : chinese) {
+        foundDivide = foundDivide || entry.id == "math.divide";
+    }
+    CHECK(foundDivide);
     for (const CatalogEntry& entry : entries) {
         if (entry.id == "math.round") {
             CHECK(entry.group == "math");
@@ -422,6 +514,12 @@ TEST_CASE("R10: the compiled math blocks call the runtime helpers")
     nodes.push_back(node("n6", "math.atan2"));
     nodes.push_back(node("n7", "math.modulo"));
     nodes.push_back(node("n8", "math.truncate", Json::object(), Json{{"value", -2.7}}));
+    nodes.push_back(node("n9", "math.add", Json{{"count", 2}}, Json{{"a", 1}, {"b", 2}}));
+    nodes.push_back(node("n10", "math.subtract", Json::object(), Json{{"a", 5}, {"b", 2}}));
+    nodes.push_back(node("n11", "math.multiply", Json{{"count", 2}}, Json{{"a", 3}, {"b", 4}}));
+    nodes.push_back(node("n12", "math.divide", Json::object(), Json{{"a", 7}, {"b", 2}}));
+    nodes.push_back(node("n13", "math.divide", Json::object(), Json{{"a", 7}, {"b", 2.5}}));
+    nodes.push_back(node("n14", "math.divide", Json::object(), Json{{"a", 9}}));
     const CompileResult result = compileOf(fileJson(std::move(nodes), Json::array()));
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
@@ -433,6 +531,12 @@ TEST_CASE("R10: the compiled math blocks call the runtime helpers")
     CHECK(result.javascript.find("__bp.math.randomBool()") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.atan2(0, 0)") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.modulo(null, null)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.add(1, 2)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.subtract(5, 2)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.multiply(3, 4)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.divide(7, 2, true)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.divide(7, 2.5, false)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.divide(9, 1, true)") != std::string::npos);
 }
 
 TEST_CASE("R10: an expression with a comparison inside brackets gives a bool")

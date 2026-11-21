@@ -202,10 +202,13 @@ TEST_CASE("R10: tap in turn keeps its key and two places and keeps the next plac
     CHECK(nodeCountOfType(asset, "flow.switch") == 1);
     CHECK(nodeCountOfType(asset, "math.modulo") == 1);
     CHECK(nodeCountOfType(asset, "math.truncate") == 1);
+    CHECK(nodeCountOfType(asset, "math.add") == 1);
+    CHECK(nodeCountOfType(asset, "math.expression") == 0);
     CHECK(nodeCountOfType(asset, "convert") == 0);
     CHECK(hasWire(asset, "n7", "value", "n6", "a"));
     CHECK(hasWire(asset, "n6", "result", "n5", "value"));
     CHECK(hasWire(asset, "n5", "result", "n4", "value"));
+    CHECK(hasWire(asset, "n7", "value", "n16", "a"));
     CHECK(hasWire(asset, "n4", "c0", "n8", "exec"));
     CHECK(hasWire(asset, "n8", "then", "n15", "exec"));
     CHECK(hasWire(asset, "n14", "then", "n15", "exec"));

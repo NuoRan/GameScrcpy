@@ -228,13 +228,15 @@
         },
         {
           "id": "n16",
-          "type": "math.expression",
+          "type": "math.add",
           "x": 1180,
           "y": 700,
           "data": {
-            "expression": "next + 1"
+            "count": 2
           },
-          "values": {},
+          "values": {
+            "b": 1
+          },
           "comment": ""
         }
       ],
@@ -436,7 +438,7 @@
           ],
           "to": [
             "n16",
-            "next"
+            "a"
           ]
         },
         {

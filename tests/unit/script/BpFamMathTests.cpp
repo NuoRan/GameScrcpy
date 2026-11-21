@@ -430,3 +430,32 @@ run();
     CHECK(sawTrue);
     CHECK(sawFalse);
 }
+
+TEST_CASE("R10: the arithmetic blocks add, subtract, multiply and divide in a run")
+{
+    const std::vector<std::string> parts = runSamples({
+        {"math.add", "int", Json{{"count", 2}}, Json{{"a", 2}, {"b", 3}}},
+        {"math.add", "int", Json{{"count", 3}}, Json{{"a", 1}, {"b", 2}, {"c", 3}}},
+        {"math.subtract", "int", Json::object(), Json{{"a", 2}, {"b", 5}}},
+        {"math.multiply", "float", Json::object(), Json{{"a", 4}, {"b", 2.5}}},
+        {"math.multiply", "int", Json::object(), Json{{"a", 4}}},
+        {"math.divide", "int", Json::object(), Json{{"a", 7}, {"b", 2}}},
+        {"math.divide", "int", Json::object(), Json{{"a", -7}, {"b", 2}}},
+        {"math.divide", "float", Json::object(), Json{{"a", 7}, {"b", 2.5}}},
+        {"math.divide", "int", Json::object(), Json{{"a", 5}, {"b", 0}}},
+        {"math.divide", "float", Json::object(), Json{{"a", 1.5}, {"b", 0.0}}},
+        {"math.divide", "int", Json::object(), Json{{"a", 9}}},
+    });
+    REQUIRE(parts.size() == 11);
+    CHECK(parts[0] == "5");
+    CHECK(parts[1] == "6");
+    CHECK(parts[2] == "-3");
+    CHECK(parts[3] == "10");
+    CHECK(parts[4] == "0");
+    CHECK(parts[5] == "3");
+    CHECK(parts[6] == "-3");
+    CHECK(parts[7] == "2.8");
+    CHECK(parts[8] == "0");
+    CHECK(parts[9] == "Infinity");
+    CHECK(parts[10] == "9");
+}
