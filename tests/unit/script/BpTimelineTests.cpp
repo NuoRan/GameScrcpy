@@ -124,7 +124,8 @@ public:
     [[nodiscard]] bool failed() const
     {
         for (const Report& report : m_reports) {
-            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
+                || report.kind == ReportKind::UnhandledRejection) {
                 MESSAGE(report.message);
                 return true;
             }
@@ -136,7 +137,8 @@ public:
     {
         std::string text;
         for (const Report& report : m_reports) {
-            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
+                || report.kind == ReportKind::UnhandledRejection) {
                 text += report.message;
                 text += ' ';
             }
@@ -434,7 +436,7 @@ const run = async () => {
     await sleep(400);
     const second = new Kind({ id: "b" }, {});
     await sleep(300);
-    log.info(first.__bpv1.toFixed(2) + "|" + second.__bpv1.toFixed(2));
+    log.info(first.__bpvv1.toFixed(2) + "|" + second.__bpvv1.toFixed(2));
 };
 run();
 )js";

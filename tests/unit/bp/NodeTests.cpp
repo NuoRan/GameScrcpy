@@ -903,27 +903,27 @@ TEST_CASE("R10: an API result gives one output per readable property of its type
     const gs::bp::Context context = baseContext();
     const gs::bp::NodeSpec readText =
         specOfNode(context, "call.api", nlohmann::json{{"member", "vision.readText"}});
-    CHECK(joinIds(readText.outputs) == "then,result,text,lines,language");
+    REQUIRE(joinIds(readText.outputs) == "then,result,text,lines,language");
     CHECK(readText.outputs[2].type == "text");
-    CHECK(readText.outputs[3].type == "list<any>");
+    CHECK(readText.outputs[3].type == "list<region>");
     CHECK(readText.outputs[4].type == "text");
 
     const gs::bp::NodeSpec fetch = specOfNode(context, "call.api", nlohmann::json{{"member", "net.fetch"}});
-    CHECK(joinIds(fetch.outputs) == "then,result,status,url,headers,text,bytes");
+    REQUIRE(joinIds(fetch.outputs) == "then,result,status,url,headers,text,bytes");
     CHECK(fetch.outputs[2].type == "float");
     CHECK(fetch.outputs[3].type == "text");
     CHECK(fetch.outputs[5].type == "text");
 
     const gs::bp::NodeSpec info = specOfNode(context, "call.api", nlohmann::json{{"member", "device.info"}});
     CHECK(info.pure);
-    CHECK(joinIds(info.outputs) == "result,model,android,width,height,rotation");
+    REQUIRE(joinIds(info.outputs) == "result,model,android,width,height,rotation");
     CHECK(info.outputs[1].type == "text");
     CHECK(info.outputs[2].type == "float");
 
     const gs::bp::NodeSpec path = specOfNode(context, "call.api", nlohmann::json{{"member", "res.path"}});
-    CHECK(joinIds(path.outputs) == "result,points,durationMs");
+    REQUIRE(joinIds(path.outputs) == "result,points,durationMs");
     CHECK(path.outputs[1].type == "list<point>");
-    CHECK(path.outputs[2].type == "float");
+    CHECK(path.outputs[2].type == "duration");
 }
 
 TEST_CASE("R10: res.point and res.path take the name of a point and of a path")

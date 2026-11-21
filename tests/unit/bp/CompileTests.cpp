@@ -843,6 +843,6 @@ TEST_CASE("R10: a component key event reads its key variable from the instance")
     const gs::bp::CompileResult result = compileOf(file, "component.gsbp");
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
-    CHECK(result.javascript.find("if (this.__bpv1 !== \"\"") != std::string::npos);
-    CHECK(result.javascript.find("globalThis.keys[this.__bpv1].onPress(") != std::string::npos);
+    CHECK(result.javascript.find("if (this.__bpvv1 !== \"\"") != std::string::npos);
+    CHECK(result.javascript.find("globalThis.keys[this.__bpvv1].onPress(") != std::string::npos);
 }

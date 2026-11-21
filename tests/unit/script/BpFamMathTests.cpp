@@ -241,7 +241,7 @@ std::string entryFor(std::size_t count)
         if (index > 1) {
             text += ", ";
         }
-        text += "one.__bpv" + std::to_string(index);
+        text += "one.__bpvv" + std::to_string(index);
     }
     text += "].join(\"|\"));\n};\nrun();\n";
     return text;
@@ -383,8 +383,8 @@ const run = async () => {
     const rows = [];
     for (let index = 0; index < 40; index += 1) {
         const one = new Kind({ id: "k" + index }, {});
-        await null;
-        rows.push(one.__bpv1 + "," + one.__bpv2 + "," + one.__bpv3);
+        await sleep(1);
+        rows.push(one.__bpvv1 + "," + one.__bpvv2 + "," + one.__bpvv3);
     }
     log.info(rows.join("|"));
 };
