@@ -1132,6 +1132,7 @@ constexpr Entry kEntries[] = {
     {"name:machine", QT_TRANSLATE_NOOP("Blueprint", "StateMachine")},
     {"name:graph", QT_TRANSLATE_NOOP("Blueprint", "NewGraph")},
     {"name:dispatcher", QT_TRANSLATE_NOOP("Blueprint", "newEventDispatcher")},
+    {"name:track", QT_TRANSLATE_NOOP("Blueprint", "Track")},
     {"title:comment", QT_TRANSLATE_NOOP("Blueprint", "Comment")},
     {"name:newFunction", QT_TRANSLATE_NOOP("Blueprint", "New Function")},
     {"name:newEvent", QT_TRANSLATE_NOOP("Blueprint", "New Event")},

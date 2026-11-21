@@ -416,7 +416,8 @@ void Builder::flows()
         keys.push_back(nlohmann::json{{"t", 0}, {"v", 0}, {"interp", "linear"}});
         keys.push_back(nlohmann::json{{"t", 1}, {"v", 1}, {"interp", "linear"}});
         nlohmann::json tracks = nlohmann::json::array();
-        tracks.push_back(nlohmann::json{{"id", "k1"}, {"name", "Track"}, {"kind", "float"}, {"keys", keys}});
+        tracks.push_back(
+            nlohmann::json{{"id", "k1"}, {"name", text(c, "name:track", "Track")}, {"kind", "float"}, {"keys", keys}});
         add("flow.timeline", "flow",
             made("flow.timeline", {{"name", detail::nextTimelineName(a)}, {"length", 1}, {"loop", false},
                                    {"autoPlay", false}, {"tracks", tracks}}),

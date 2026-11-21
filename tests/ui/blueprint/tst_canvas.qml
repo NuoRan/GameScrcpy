@@ -282,15 +282,16 @@ Item {
         function test_hoveringAPinShowsItsNameItsTypeAndWhatTheMemberDoes() {
             canvas.describePin = (node, pin) => ({ type: "Position", description: "Where it was found" })
             const pin = pinItem("find", "pos", true)
+            verify(findChild(pin, "bpPinTip_find_pos") === null)
             mouseMove(pin, pin.width / 2, pin.height / 2)
+            tryVerify(() => findChild(pin, "bpPinTip_find_pos") !== null)
             const tip = findChild(pin, "bpPinTip_find_pos")
-            verify(tip !== null)
             tryVerify(() => tip.visible)
             compare(tip.text, "位置")
             compare(tip.detail, "Position\nWhere it was found")
             canvas.describePin = null
             mouseMove(canvas, 5, 5)
-            tryVerify(() => !tip.visible)
+            tryVerify(() => findChild(pin, "bpPinTip_find_pos") === null)
         }
 
         function test_hoveringAnIncompatiblePinShowsTheReason() {

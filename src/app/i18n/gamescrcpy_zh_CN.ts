@@ -4936,6 +4936,10 @@
         <translation>新事件分派器</translation>
     </message>
     <message>
+        <source>Track</source>
+        <translation>轨道</translation>
+    </message>
+    <message>
         <source>Implements %1</source>
         <translation>实现了 %1</translation>
     </message>

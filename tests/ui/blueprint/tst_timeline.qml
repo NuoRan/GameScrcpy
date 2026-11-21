@@ -88,7 +88,7 @@ Item {
         function test_clickingTheRulerMovesThePlayheadAndOffersANewKey() {
             load()
             const ruler = findChild(editor, "bpTimelineRuler")
-            mouseClick(ruler, ruler.width / 4, ruler.height / 2)
+            mouseClick(ruler, editor.timeX(0.5), ruler.height / 2)
             fuzzyCompare(editor.playhead, 0.5, 0.02)
             const add = findChild(editor, "bpTimelineAddKey")
             tryVerify(() => add.visible)
@@ -114,7 +114,7 @@ Item {
         function test_anEventKeyHasNoValue() {
             load()
             const body = laneBody(1)
-            mouseDoubleClickSequence(body, body.width * 0.75, body.height / 2)
+            mouseDoubleClickSequence(body, editor.timeX(1.5), body.height / 2)
             const keys = fake.lastValue[1].keys
             compare(keys.length, 2)
             fuzzyCompare(keys[1].t, 1.5, 0.02)
@@ -128,10 +128,11 @@ Item {
             const key = findChild(editor, "bpTimelineKey_0_1")
             verify(key !== null)
             const from = key.mapToItem(body, key.width / 2, key.height / 2)
+            const to = editor.timeX(1.5)
             mousePress(body, from.x, from.y)
-            mouseMove(body, from.x + body.width / 8, from.y)
-            mouseMove(body, from.x + body.width / 4, from.y)
-            mouseRelease(body, from.x + body.width / 4, from.y)
+            mouseMove(body, (from.x + to) / 2, from.y)
+            mouseMove(body, to, from.y)
+            mouseRelease(body, to, from.y)
             const keys = fake.lastValue[0].keys
             fuzzyCompare(keys[1].t, 1.5, 0.02)
             fuzzyCompare(keys[1].v.x, 0.5, 0.000001)

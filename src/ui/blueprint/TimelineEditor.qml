@@ -30,9 +30,11 @@ FocusScope {
     readonly property string title: String(spec.name ?? "")
     readonly property string summary: qsTr("Timeline · %1 s · %n track(s)", "", tracks.length).arg(number(length))
     readonly property real laneWidth: Math.max(1, frame.width - Theme.size.timelineHead - Theme.size.stroke)
+    readonly property real edge: Theme.space.md
+    readonly property real span: Math.max(1, laneWidth - 2 * edge)
     readonly property real step: {
         for (const candidate of [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 30, 60]) {
-            if (candidate / length * laneWidth >= Theme.size.timelineTick)
+            if (candidate / length * span >= Theme.size.timelineTick)
                 return candidate
         }
         return length
@@ -83,11 +85,11 @@ FocusScope {
     }
 
     function timeX(at: real): real {
-        return Math.max(0, Math.min(1, at / length)) * laneWidth
+        return edge + Math.max(0, Math.min(1, at / length)) * span
     }
 
     function xTime(x: real): real {
-        return Math.round(Math.max(0, Math.min(length, x / laneWidth * length)) * 100) / 100
+        return Math.round(Math.max(0, Math.min(length, (x - edge) / span * length)) * 100) / 100
     }
 
     function tone(kind: string): color {
@@ -385,9 +387,7 @@ FocusScope {
                         }
 
                         Text {
-                            x: tick.index === 0 ? Theme.space.xs
-                               : tick.index === editor.ticks.length - 1 && tick.modelData >= editor.length - 0.000001
-                                 ? -implicitWidth - Theme.space.xs : -implicitWidth / 2
+                            x: -implicitWidth / 2
                             y: Theme.space.xxs
                             textFormat: Text.PlainText
                             text: editor.number(tick.modelData)
@@ -455,9 +455,9 @@ FocusScope {
 
                             function curve(axis: string): var {
                                 const made = []
-                                const steps = Math.max(2, Math.round(editor.laneWidth / Theme.space.xs))
+                                const steps = Math.max(2, Math.round(editor.span / Theme.space.xs))
                                 for (let index = 0; index <= steps; ++index)
-                                    made.push(Qt.point(editor.laneWidth * index / steps,
+                                    made.push(Qt.point(editor.timeX(editor.length * index / steps),
                                                        lane.level(editor.sample(lane.list, editor.length * index / steps,
                                                                                 axis))))
                                 return made

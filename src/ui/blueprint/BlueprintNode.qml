@@ -477,25 +477,32 @@ Item {
                     onReleased: mouse => node.pinReleased(compactArea.mapToItem(null, mouse.x, mouse.y))
                 }
 
-                Tooltip {
-                    readonly property var hint: {
-                        const ask = node.hintOf
-                        if (typeof ask !== "function" || !compactArea.containsMouse)
-                            return ({})
-                        const asked = ask(node.key, node.compactPin.name ?? "")
-                        return asked !== null && asked !== undefined ? asked : ({})
-                    }
+                Loader {
+                    readonly property string tipText: (node.compactPin.label ?? "") !== "" ? node.compactPin.label
+                                                                                           : (node.info.title ?? "")
 
-                    objectName: "bpPinTip_" + node.key + "_" + (node.compactPin.name ?? "")
-                    parent: compactArea
-                    visible: compactArea.containsMouse && text !== ""
-                    text: (node.compactPin.label ?? "") !== "" ? node.compactPin.label : (node.info.title ?? "")
-                    detail: {
-                        const kind = String(hint.type ?? "")
-                        const note = String(hint.description ?? "")
-                        if (kind === "")
-                            return note
-                        return note === "" ? kind : kind + "\n" + note
+                    active: compactArea.containsMouse && tipText !== ""
+
+                    sourceComponent: Tooltip {
+                        readonly property var hint: {
+                            const ask = node.hintOf
+                            if (typeof ask !== "function")
+                                return ({})
+                            const asked = ask(node.key, node.compactPin.name ?? "")
+                            return asked !== null && asked !== undefined ? asked : ({})
+                        }
+
+                        objectName: "bpPinTip_" + node.key + "_" + (node.compactPin.name ?? "")
+                        parent: compactArea
+                        visible: true
+                        text: (node.compactPin.label ?? "") !== "" ? node.compactPin.label : (node.info.title ?? "")
+                        detail: {
+                            const kind = String(hint.type ?? "")
+                            const note = String(hint.description ?? "")
+                            if (kind === "")
+                                return note
+                            return note === "" ? kind : kind + "\n" + note
+                        }
                     }
                 }
             }

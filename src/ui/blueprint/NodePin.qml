@@ -135,27 +135,29 @@ Item {
             onReleased: mouse => side.handleReleased(handleArea.mapToItem(null, mouse.x, mouse.y))
         }
 
-        Tooltip {
-            id: pinTip
+        Loader {
+            active: handleArea.containsMouse && side.title !== ""
 
-            readonly property var hint: {
-                const ask = side.describe
-                if (typeof ask !== "function" || !handleArea.containsMouse)
-                    return ({})
-                const asked = ask(side.nodeKey, side.pin.name ?? "")
-                return asked !== null && asked !== undefined ? asked : ({})
-            }
+            sourceComponent: Tooltip {
+                readonly property var hint: {
+                    const ask = side.describe
+                    if (typeof ask !== "function")
+                        return ({})
+                    const asked = ask(side.nodeKey, side.pin.name ?? "")
+                    return asked !== null && asked !== undefined ? asked : ({})
+                }
 
-            objectName: "bpPinTip_" + side.nodeKey + "_" + (side.pin.name ?? "")
-            parent: handle
-            visible: handleArea.containsMouse && text !== ""
-            text: side.title
-            detail: {
-                const kind = String(hint.type ?? "")
-                const note = String(hint.description ?? "")
-                if (kind === "")
-                    return note
-                return note === "" ? kind : kind + "\n" + note
+                objectName: "bpPinTip_" + side.nodeKey + "_" + (side.pin.name ?? "")
+                parent: handle
+                visible: true
+                text: side.title
+                detail: {
+                    const kind = String(hint.type ?? "")
+                    const note = String(hint.description ?? "")
+                    if (kind === "")
+                        return note
+                    return note === "" ? kind : kind + "\n" + note
+                }
             }
         }
     }
