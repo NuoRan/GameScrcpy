@@ -34,6 +34,18 @@ Window {
         onActivated: root.bench.saveAll()
     }
 
+    Shortcut {
+        sequences: [StandardKey.Undo]
+        enabled: logic.canUndo
+        onActivated: logic.undo()
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Redo]
+        enabled: logic.canRedo
+        onActivated: logic.redo()
+    }
+
     WindowChrome {
         id: chrome
 

@@ -1126,3 +1126,36 @@ TEST_CASE("R10: saving over the file a profile came from keeps its unknown and o
     CHECK(fresh == "{\n  \"format\": \"gamescrcpy.profile\",\n  \"version\": 3\n}\n");
     CHECK(saveProfile(Profile{}, "not json") == fresh);
 }
+
+TEST_CASE("R10: clearing a field a profile came with clears it in the file too")
+{
+    const std::string source = R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"aa","app":"com.demo.shooter","author":"me"},
+        "screen":{"scaleMode":"shortSide","safeArea":"respect"},
+        "controls":[{"id":"fire","type":"hold","inputs":{"press":"Mouse.Left"},"note":"kept"}]})";
+    const LoadResult loaded = loadProfile(source);
+    REQUIRE(loaded.ok());
+
+    Profile unlinked = loaded.profile;
+    unlinked.meta.app.clear();
+    const std::string cleared = saveProfile(unlinked, source);
+    const LoadResult again = loadProfile(cleared);
+    REQUIRE(again.ok());
+    CHECK(again.profile.meta.app.empty());
+    CHECK(cleared.find("\"app\": \"\"") != std::string::npos);
+    CHECK(cleared.find("\"author\": \"me\"") != std::string::npos);
+
+    Profile quiet = loaded.profile;
+    auto* hold = std::get_if<HoldControl>(&quiet.controls.front().kind);
+    REQUIRE(hold != nullptr);
+    hold->press.reset();
+    const std::string withoutKeys = saveProfile(quiet, source);
+    const LoadResult silent = loadProfile(withoutKeys);
+    REQUIRE(silent.ok());
+    const auto* silentHold = std::get_if<HoldControl>(&silent.profile.controls.front().kind);
+    REQUIRE(silentHold != nullptr);
+    CHECK_FALSE(silentHold->press.has_value());
+    CHECK(withoutKeys.find("\"inputs\"") == std::string::npos);
+    CHECK(withoutKeys.find("\"note\": \"kept\"") != std::string::npos);
+    CHECK(withoutKeys.find("\"safeArea\": \"respect\"") != std::string::npos);
+}

@@ -1101,25 +1101,44 @@ Json writeObject(const T& value)
     return full;
 }
 
-void keepMembers(Json& written, const Json& base, const Json& everything)
+void keepMembers(Json& written, const Json& base, const Json& everything,
+                 const std::set<std::string>* cleared = nullptr)
 {
     for (auto it = base.begin(); it != base.end(); ++it) {
         if (written.contains(it.key())) {
             continue;
         }
-        const Json* known = nullptr;
-        if (everything.is_object()) {
-            const auto at = everything.find(it.key());
-            if (at != everything.end()) {
-                known = &*at;
-            }
+        const auto known = everything.find(it.key());
+        if (known != everything.end()) {
+            written[it.key()] = *known;
+            continue;
         }
-        written[it.key()] = known != nullptr ? *known : it.value();
+        if (cleared != nullptr && cleared->contains(it.key())) {
+            continue;
+        }
+        written[it.key()] = it.value();
+    }
+}
+
+void keepGroup(Json& written, const Json& base, const char* name, const Json& everything)
+{
+    const auto from = base.find(name);
+    if (from == base.end() || !from->is_object()) {
+        return;
+    }
+    Json child = Json::object();
+    if (const auto to = written.find(name); to != written.end() && to->is_object()) {
+        child = *to;
+    }
+    keepMembers(child, *from, everything);
+    if (!child.empty()) {
+        written[name] = std::move(child);
     }
 }
 
 template <typename Full>
-void keepListMembers(Json& written, const Json& base, const char* name, Full fullOf, std::size_t count)
+void keepListMembers(Json& written, const Json& base, const char* name, Full fullOf, std::size_t count,
+                     const std::set<std::string>* cleared = nullptr)
 {
     const auto from = base.find(name);
     if (from == base.end() || !from->is_array()) {
@@ -1143,39 +1162,31 @@ void keepListMembers(Json& written, const Json& base, const char* name, Full ful
         if (target >= written.size() || target >= count) {
             continue;
         }
-        keepMembers(written[target], old, fullOf(target));
+        keepMembers(written[target], old, fullOf(target), cleared);
     }
+}
+
+bool knownRootKey(std::string_view key) noexcept
+{
+    return key == "format" || key == "version" || key == "meta" || key == "screen" || key == "gamepad" ||
+           key == "controls" || key == "vars";
 }
 
 void keepUnchanged(Json& written, const Profile& profile, const Json& base)
 {
-    const Json everything = writeEverything(profile);
-    for (const char* group : {"meta", "screen"}) {
-        const auto from = base.find(group);
-        if (from == base.end() || !from->is_object()) {
-            continue;
-        }
-        Json child = Json::object();
-        if (const auto to = written.find(group); to != written.end() && to->is_object()) {
-            child = *to;
-        }
-        keepMembers(child, *from, everything.contains(group) ? everything.at(group) : Json::object());
-        if (!child.empty()) {
-            written[group] = std::move(child);
-        }
-    }
+    keepGroup(written, base, "meta", writeEverything(profile.meta));
+    keepGroup(written, base, "screen", writeEverything(profile.screen));
     for (auto it = base.begin(); it != base.end(); ++it) {
-        const std::string& key = it.key();
-        if (written.contains(key) || key == "meta" || key == "screen" || key == "controls" || key == "vars") {
+        if (written.contains(it.key()) || knownRootKey(it.key())) {
             continue;
         }
-        const auto known = everything.find(key);
-        written[key] = known != everything.end() ? *known : it.value();
+        written[it.key()] = it.value();
     }
     if (const auto controls = written.find("controls"); controls != written.end() && controls->is_array()) {
+        static const std::set<std::string> cleared{"component", "inputs", "props", "parent", "child"};
         keepListMembers(*controls, base, "controls",
                         [&profile](std::size_t index) { return writeEverything(profile.controls[index]); },
-                        profile.controls.size());
+                        profile.controls.size(), &cleared);
     }
     if (base.contains("vars") && !written.contains("vars")) {
         written["vars"] = Json::array();
