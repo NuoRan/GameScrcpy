@@ -522,23 +522,29 @@ T.Popup {
                     objectName: row.kind === "item" ? "bpPickerStar_" + (row.item.id ?? "") : ""
                     visible: row.kind === "item"
                     anchors.right: parent.right
-                    anchors.rightMargin: Theme.space.sm
+                    anchors.rightMargin: Theme.space.xs
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.size.iconSmall + Theme.space.xs
+                    width: Theme.size.controlSmall
                     height: width
+                    opacity: row.favorite || row.current || area.containsMouse || starArea.containsMouse ? 1 : 0
 
                     Accessible.role: Accessible.Button
                     Accessible.name: row.favorite ? qsTr("Remove %1 from favorites").arg(row.title)
                                                   : qsTr("Add %1 to favorites").arg(row.title)
 
-                    Text {
+                    StateLayer {
+                        anchors.fill: parent
+                        radius: Theme.radius.sm
+                        hovered: starArea.containsMouse
+                        pressed: starArea.pressed
+                    }
+
+                    Icon {
                         anchors.centerIn: parent
-                        textFormat: Text.PlainText
-                        text: row.favorite ? "\u2605" : "\u2606"
+                        name: "star"
+                        size: Theme.size.iconSmall
                         color: row.favorite ? Theme.colors.accentText
-                                            : starArea.containsMouse ? Theme.colors.textPrimary
-                                                                     : Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.label.size
+                                            : starArea.containsMouse ? Theme.colors.textPrimary : Theme.colors.textTertiary
                     }
 
                     MouseArea {

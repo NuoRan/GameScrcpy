@@ -32,6 +32,7 @@ T.MenuItem {
 
     contentItem: Item {
         implicitWidth: row.implicitWidth + (control.shortcut !== "" ? Theme.space.xxl + keys.implicitWidth : 0)
+                       + (control.subMenu !== null ? Theme.space.xxl + Theme.size.iconSmall : 0)
         implicitHeight: row.implicitHeight
 
         Row {
@@ -76,12 +77,22 @@ T.MenuItem {
             }
         }
 
+        Icon {
+            objectName: "subMenuArrow"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: control.subMenu !== null
+            name: "chevron-right"
+            size: Theme.size.iconSmall
+            color: control.enabled ? Theme.colors.textTertiary : Theme.colors.textDisabled
+        }
+
         Text {
             id: keys
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: control.shortcut !== ""
+            visible: control.shortcut !== "" && control.subMenu === null
             textFormat: Text.PlainText
             text: control.shortcut
             color: Theme.colors.textTertiary

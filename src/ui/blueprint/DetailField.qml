@@ -356,28 +356,29 @@ Column {
             width: field.width
             implicitHeight: jsonFrame.height + (field.errorText !== "" ? jsonMessage.implicitHeight + Theme.space.xs : 0)
 
-            Rectangle {
+            FieldFrame {
                 id: jsonFrame
 
                 width: parent.width
                 height: Theme.size.bpListRow * 3
-                radius: Theme.radius.sm
-                color: Theme.colors.bgSunken
-                border.width: Theme.size.stroke
-                border.color: field.errorText !== "" ? Theme.colors.danger
-                              : area.activeFocus ? Theme.colors.accent : Theme.colors.strokeDefault
-                clip: true
+                focused: area.activeFocus
+                error: field.errorText !== ""
+                hovered: jsonHover.hovered
+
+                HoverHandler {
+                    id: jsonHover
+                }
 
                 Flickable {
                     id: jsonScroller
 
                     anchors.fill: parent
                     anchors.margins: Theme.size.stroke
+                    clip: true
                     contentWidth: width
                     contentHeight: Math.max(height, area.implicitHeight + 2 * Theme.space.xs)
                     boundsBehavior: Flickable.StopAtBounds
                     flickableDirection: Flickable.VerticalFlick
-                    clip: true
 
                     T.TextArea {
                         id: area

@@ -13,6 +13,7 @@ T.Popup {
     property string typeName: ""
     property string problem: ""
     property var info: ({})
+    property int openField: -1
 
     readonly property string kind: info.kind ?? ""
     readonly property var bases: info.bases ?? []
@@ -27,6 +28,7 @@ T.Popup {
     function showType(name: string) {
         typeName = name
         problem = ""
+        openField = -1
         refresh()
         open()
     }
@@ -205,89 +207,183 @@ T.Popup {
 
             Column {
                 width: parent.width
-                spacing: Theme.space.xs
+                spacing: Theme.space.xxs
                 visible: editor.kind === "struct"
 
                 Repeater {
-                    model: editor.fields
+                    model: editor.fields.length
 
-                    delegate: Column {
+                    delegate: Item {
                         id: fieldRow
 
-                        required property var modelData
                         required property int index
+                        readonly property var modelData: editor.fields[index] ?? ({})
+                        readonly property string fieldName: String(modelData.name ?? "")
+                        readonly property string fieldBase: String(modelData.base ?? "any")
+                        readonly property string fieldContainer: String(modelData.container ?? "")
+                        readonly property bool open: editor.openField === index
 
-                        readonly property string fieldBase: String(fieldRow.modelData.base ?? "any")
-                        readonly property string fieldContainer: String(fieldRow.modelData.container ?? "")
-
-                        objectName: "bpTypeField_" + fieldRow.index
+                        objectName: "bpTypeField_" + index
                         width: content.width
-                        spacing: Theme.space.xxs
+                        height: fieldHead.height + (open ? fieldMore.height + Theme.space.sm : 0)
 
                         Row {
-                            width: parent.width
+                            id: fieldHead
+
+                            width: fieldRow.width
+                            height: Theme.size.control
                             spacing: Theme.space.xs
+
+                            Button {
+                                id: fieldExpand
+
+                                objectName: "bpTypeFieldExpand_" + fieldRow.index
+                                anchors.verticalCenter: parent.verticalCenter
+                                small: true
+                                tone: "ghost"
+                                iconName: "chevron-right"
+                                rotation: fieldRow.open ? 90 : 0
+                                description: fieldRow.open ? qsTr("Hide the details of “%1”").arg(fieldRow.fieldName)
+                                                           : qsTr("Show the details of “%1”").arg(fieldRow.fieldName)
+                                Accessible.name: description
+                                onClicked: editor.openField = fieldRow.open ? -1 : fieldRow.index
+                            }
 
                             TextField {
                                 id: fieldName
 
-                                width: parent.width - optionalField.width - removeField.width - 2 * parent.spacing
-                                text: fieldRow.modelData.name ?? ""
+                                objectName: "bpTypeFieldName_" + fieldRow.index
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: fieldHead.width - fieldExpand.width - fieldType.width - removeField.width
+                                       - 3 * fieldHead.spacing
+                                bare: true
+                                dense: true
+                                mono: true
+                                text: fieldRow.fieldName
                                 Accessible.name: qsTr("Field name")
-                                onEditingFinished: editor.edit("field." + fieldRow.modelData.name + ".name",
-                                                               fieldName.text)
+                                onEditingFinished: {
+                                    if (text !== fieldRow.fieldName)
+                                        editor.edit("field." + fieldRow.fieldName + ".name", text)
+                                }
                             }
-
-                            Switch {
-                                id: optionalField
-
-                                anchors.verticalCenter: parent.verticalCenter
-                                checked: fieldRow.modelData.optional === true
-                                Accessible.name: qsTr("Optional")
-                                onToggled: editor.edit("field." + fieldRow.modelData.name + ".optional", checked)
-                            }
-
-                            Button {
-                                id: removeField
-
-                                anchors.verticalCenter: parent.verticalCenter
-                                tone: "ghost"
-                                small: true
-                                iconName: "trash-2"
-                                description: qsTr("Remove “%1”").arg(fieldRow.modelData.name ?? "")
-                                onClicked: editor.edit("removeField." + fieldRow.modelData.name, "")
-                            }
-                        }
-
-                        Row {
-                            width: parent.width
-                            spacing: Theme.space.xs
 
                             Select {
+                                id: fieldType
+
                                 objectName: "bpTypeFieldType_" + fieldRow.index
-                                width: (parent.width - parent.spacing) * 0.5
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.size.numberFieldWide
+                                leftPadding: Theme.space.sm + Theme.size.bpMemberMark + Theme.space.sm
                                 model: editor.typeChoices()
                                 textRole: "text"
                                 currentIndex: editor.indexOfChoices(editor.typeChoices(), fieldRow.fieldBase)
-                                Accessible.name: editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase)
+                                displayText: fieldRow.fieldContainer === ""
+                                             ? editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase)
+                                             : qsTr("%1 · %2").arg(editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase))
+                                                              .arg(editor.textOfChoices(editor.containerChoices(),
+                                                                                        fieldRow.fieldContainer))
+                                Accessible.name: displayText
                                 Accessible.description: qsTr("Field type")
                                 onActivated: index => editor.setFieldType(fieldRow.modelData,
                                                                           String(editor.typeChoices()[index].value
                                                                                  ?? "any"),
                                                                           fieldRow.fieldContainer)
+
+                                Rectangle {
+                                    x: Theme.space.sm
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.size.bpMemberMark
+                                    height: width
+                                    radius: width / 2
+                                    color: BlueprintLook.pin(BlueprintLook.typeTone(fieldRow.fieldBase,
+                                                                                    fieldRow.fieldContainer))
+                                }
                             }
 
-                            Select {
-                                objectName: "bpTypeFieldContainer_" + fieldRow.index
-                                width: (parent.width - parent.spacing) * 0.5
-                                model: editor.containerChoices()
-                                textRole: "text"
-                                currentIndex: editor.indexOfChoices(editor.containerChoices(), fieldRow.fieldContainer)
-                                Accessible.name: editor.textOfChoices(editor.containerChoices(), fieldRow.fieldContainer)
-                                Accessible.description: qsTr("One or many")
-                                onActivated: index => editor.setFieldType(fieldRow.modelData, fieldRow.fieldBase,
-                                                                          String(editor.containerChoices()[index].value
-                                                                                 ?? ""))
+                            Button {
+                                id: removeField
+
+                                objectName: "bpTypeFieldRemove_" + fieldRow.index
+                                anchors.verticalCenter: parent.verticalCenter
+                                tone: "ghost"
+                                small: true
+                                iconName: "trash-2"
+                                description: qsTr("Remove “%1”").arg(fieldRow.fieldName)
+                                Accessible.name: description
+                                onClicked: editor.edit("removeField." + fieldRow.fieldName, "")
+                            }
+                        }
+
+                        Item {
+                            id: fieldMore
+
+                            x: fieldName.x
+                            y: fieldHead.height + Theme.space.xxs
+                            width: fieldRow.width - x - removeField.width - fieldHead.spacing
+                            height: fieldList.implicitHeight
+                            visible: fieldRow.open
+
+                            Rectangle {
+                                width: Theme.size.focusRing
+                                height: parent.height
+                                color: Theme.colors.strokeDefault
+                            }
+
+                            Column {
+                                id: fieldList
+
+                                x: Theme.space.md
+                                width: fieldMore.width - x
+                                spacing: Theme.space.sm
+
+                                Column {
+                                    width: fieldList.width
+                                    visible: editor.containerChoices().length > 1
+                                    spacing: Theme.space.xs
+
+                                    Text {
+                                        textFormat: Text.PlainText
+                                        text: qsTr("Container")
+                                        color: Theme.colors.textSecondary
+                                        font.pixelSize: Theme.type.caption.size
+                                    }
+
+                                    SegmentedControl {
+                                        objectName: "bpTypeFieldContainer_" + fieldRow.index
+                                        width: fieldList.width
+                                        model: editor.containerChoices().map(choice => String(choice.text ?? choice.value ?? ""))
+                                        currentIndex: Math.max(0, editor.indexOfChoices(editor.containerChoices(),
+                                                                                        fieldRow.fieldContainer))
+                                        Accessible.name: editor.textOfChoices(editor.containerChoices(),
+                                                                              fieldRow.fieldContainer)
+                                        Accessible.description: qsTr("Container")
+                                        onActivated: index => editor.setFieldType(
+                                                         fieldRow.modelData, fieldRow.fieldBase,
+                                                         String(editor.containerChoices()[index].value ?? ""))
+                                    }
+                                }
+
+                                Item {
+                                    width: fieldList.width
+                                    height: Theme.size.control
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
+                                        text: qsTr("Optional")
+                                        color: Theme.colors.textSecondary
+                                        font.pixelSize: Theme.type.caption.size
+                                    }
+
+                                    Switch {
+                                        objectName: "bpTypeFieldOptional_" + fieldRow.index
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        checked: fieldRow.modelData.optional === true
+                                        Accessible.name: qsTr("Optional")
+                                        onToggled: editor.edit("field." + fieldRow.fieldName + ".optional", checked)
+                                    }
+                                }
                             }
                         }
                     }

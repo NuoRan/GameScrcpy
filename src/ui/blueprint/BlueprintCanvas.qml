@@ -2157,6 +2157,57 @@ FocusScope {
     }
 
     Menu {
+        id: alignMenu
+
+        objectName: "bpMenuAlignment"
+        title: qsTr("Alignment")
+
+        MenuItem {
+            objectName: "bpMenuAlignLeft"
+            iconName: "align-start-vertical"
+            text: qsTr("Align left")
+            shortcut: "Shift+A"
+            onTriggered: internal.alignSelected("left")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignRight"
+            iconName: "align-end-vertical"
+            text: qsTr("Align right")
+            shortcut: "Shift+D"
+            onTriggered: internal.alignSelected("right")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignTop"
+            iconName: "align-start-horizontal"
+            text: qsTr("Align top")
+            shortcut: "Shift+W"
+            onTriggered: internal.alignSelected("top")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignBottom"
+            iconName: "align-end-horizontal"
+            text: qsTr("Align bottom")
+            shortcut: "Shift+S"
+            onTriggered: internal.alignSelected("bottom")
+        }
+        MenuSeparator {}
+        MenuItem {
+            objectName: "bpMenuDistributeH"
+            iconName: "align-horizontal-distribute-center"
+            text: qsTr("Distribute horizontally")
+            shortcut: "Shift+Alt+H"
+            onTriggered: internal.alignSelected("distributeH")
+        }
+        MenuItem {
+            objectName: "bpMenuDistributeV"
+            iconName: "align-vertical-distribute-center"
+            text: qsTr("Distribute vertically")
+            shortcut: "Shift+Alt+V"
+            onTriggered: internal.alignSelected("distributeV")
+        }
+    }
+
+    Menu {
         id: nodeMenu
 
         property string target: ""
@@ -2168,6 +2219,26 @@ FocusScope {
 
         objectName: "bpNodeMenu"
         onClosed: internal.restoreFocus()
+        onAboutToShow: {
+            const shown = nodeMenu.indexOfMenu(alignMenu) >= 0
+            if (nodeMenu.several && !shown) {
+                let at = 0
+                while (at < nodeMenu.count && nodeMenu.itemAt(at).objectName !== "bpMenuStraighten")
+                    ++at
+                nodeMenu.insertMenu(Math.min(at + 1, nodeMenu.count), alignMenu)
+            } else if (!nodeMenu.several && shown) {
+                nodeMenu.takeMenu(nodeMenu.indexOfMenu(alignMenu))
+            }
+        }
+
+        function indexOfMenu(menu: var): int {
+            for (let at = 0; at < nodeMenu.count; ++at) {
+                const item = nodeMenu.itemAt(at)
+                if (item !== null && item.subMenu === menu)
+                    return at
+            }
+            return -1
+        }
 
         MenuItem {
             objectName: "bpMenuDelete"
@@ -2195,7 +2266,7 @@ FocusScope {
             onTriggered: canvas.copyRequested((canvas.selection ?? []).slice())
         }
         MenuSeparator {
-            visible: nodeMenu.several
+            visible: internal.canStraighten() || nodeMenu.several
             height: visible ? implicitHeight : 0
         }
         MenuItem {
@@ -2206,60 +2277,6 @@ FocusScope {
             text: qsTr("Straighten the connection")
             shortcut: "Q"
             onTriggered: internal.straighten()
-        }
-        MenuItem {
-            objectName: "bpMenuAlignLeft"
-            visible: nodeMenu.several
-            height: visible ? implicitHeight : 0
-            iconName: "align-start-vertical"
-            text: qsTr("Align left")
-            shortcut: "Shift+A"
-            onTriggered: internal.alignSelected("left")
-        }
-        MenuItem {
-            objectName: "bpMenuAlignRight"
-            visible: nodeMenu.several
-            height: visible ? implicitHeight : 0
-            iconName: "align-end-vertical"
-            text: qsTr("Align right")
-            shortcut: "Shift+D"
-            onTriggered: internal.alignSelected("right")
-        }
-        MenuItem {
-            objectName: "bpMenuAlignTop"
-            visible: nodeMenu.several
-            height: visible ? implicitHeight : 0
-            iconName: "align-start-horizontal"
-            text: qsTr("Align top")
-            shortcut: "Shift+W"
-            onTriggered: internal.alignSelected("top")
-        }
-        MenuItem {
-            objectName: "bpMenuAlignBottom"
-            visible: nodeMenu.several
-            height: visible ? implicitHeight : 0
-            iconName: "align-end-horizontal"
-            text: qsTr("Align bottom")
-            shortcut: "Shift+S"
-            onTriggered: internal.alignSelected("bottom")
-        }
-        MenuItem {
-            objectName: "bpMenuDistributeH"
-            visible: nodeMenu.several
-            height: visible ? implicitHeight : 0
-            iconName: "align-horizontal-distribute-center"
-            text: qsTr("Distribute horizontally")
-            shortcut: "Shift+Alt+H"
-            onTriggered: internal.alignSelected("distributeH")
-        }
-        MenuItem {
-            objectName: "bpMenuDistributeV"
-            visible: nodeMenu.several
-            height: visible ? implicitHeight : 0
-            iconName: "align-vertical-distribute-center"
-            text: qsTr("Distribute vertically")
-            shortcut: "Shift+Alt+V"
-            onTriggered: internal.alignSelected("distributeV")
         }
         MenuItem {
             objectName: "bpMenuFindReferences"
