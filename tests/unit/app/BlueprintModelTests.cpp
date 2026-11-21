@@ -389,10 +389,17 @@ TEST_CASE("R10 BP-APP-106 a node the version does not know is an error that name
     CHECK(model.errorCount() >= 1);
     CHECK_FALSE(model.results().isEmpty());
     bool named = false;
+    bool titled = false;
     for (const QVariant& value : model.results()) {
-        named = named || value.toMap().value(QStringLiteral("node")).toString() == QStringLiteral("n2");
+        const QVariantMap row = value.toMap();
+        if (row.value(QStringLiteral("node")).toString() != QStringLiteral("n2")) {
+            continue;
+        }
+        named = true;
+        titled = row.value(QStringLiteral("pageTitle")).toString() == QStringLiteral("Event Graph");
     }
     CHECK(named);
+    CHECK(titled);
 }
 
 TEST_CASE("R10 BP-APP-107 find lists what matches and focusing a node switches to its page")
@@ -947,4 +954,91 @@ TEST_CASE("R10 BP-APP-170 a json value typed into the panel reaches the file and
     CHECK(problem.contains(QStringLiteral("threshold")));
     CHECK(text.text() == before);
     CHECK(text.edits() == 1);
+}
+
+TEST_CASE("R10 BP-APP-171 a view change reaches the model, the state file and the next bookmark")
+{
+    const Application application;
+    QTemporaryDir profile;
+    QTemporaryDir data;
+    REQUIRE(profile.isValid());
+    REQUIRE(data.isValid());
+    const DataFolder guard(data.path());
+    FakeBench bench(profile.path());
+    QString bookmarkId;
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        QVariantMap seen;
+        int notices = 0;
+        QObject::connect(&model, &BlueprintModel::viewStateChanged, [&model, &seen, &notices] {
+            ++notices;
+            seen = model.viewState();
+        });
+        model.setView(31.5, -12, 0.68);
+        CHECK(notices == 1);
+        CHECK(seen.value(QStringLiteral("x")).toDouble() == doctest::Approx(31.5));
+        CHECK(seen.value(QStringLiteral("y")).toDouble() == doctest::Approx(-12));
+        CHECK(seen.value(QStringLiteral("zoom")).toDouble() == doctest::Approx(0.68));
+
+        model.setBookmark(4);
+        REQUIRE(model.bookmarks().size() == 1);
+        const QVariantMap bookmark = model.bookmarks().at(0).toMap();
+        CHECK(bookmark.value(QStringLiteral("x")).toDouble() == doctest::Approx(31.5));
+        CHECK(bookmark.value(QStringLiteral("y")).toDouble() == doctest::Approx(-12));
+        CHECK(bookmark.value(QStringLiteral("zoom")).toDouble() == doctest::Approx(0.68));
+        bookmarkId = bookmark.value(QStringLiteral("id")).toString();
+        REQUIRE_FALSE(bookmarkId.isEmpty());
+
+        const QString other = pageWith(model, 1);
+        REQUIRE_FALSE(other.isEmpty());
+        CHECK(model.page() == other);
+        CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(1.0));
+        notices = 0;
+        CHECK(model.jumpBookmark(4));
+        CHECK(notices == 1);
+        CHECK(seen.value(QStringLiteral("x")).toDouble() == doctest::Approx(31.5));
+        CHECK(seen.value(QStringLiteral("zoom")).toDouble() == doctest::Approx(0.68));
+        CHECK(model.page() != other);
+    }
+    {
+        FakeText text(kBlueprint);
+        BlueprintModel model;
+        model.setBench(&bench);
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        CHECK(model.viewState().value(QStringLiteral("x")).toDouble() == doctest::Approx(31.5));
+        CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(0.68));
+        REQUIRE(model.bookmarks().size() == 1);
+        CHECK(model.jumpBookmarkId(bookmarkId));
+        CHECK(model.viewState().value(QStringLiteral("y")).toDouble() == doctest::Approx(-12));
+    }
+}
+
+TEST_CASE("R10 BP-APP-172 a bookmark takes the view the canvas reports with it")
+{
+    const Application application;
+    QTemporaryDir profile;
+    QTemporaryDir data;
+    REQUIRE(profile.isValid());
+    REQUIRE(data.isValid());
+    const DataFolder guard(data.path());
+    FakeBench bench(profile.path());
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setBookmarkAt(6, 12.5, -8, 0.5);
+    REQUIRE(model.bookmarks().size() == 1);
+    const QVariantMap bookmark = model.bookmarks().at(0).toMap();
+    CHECK(bookmark.value(QStringLiteral("number")).toInt() == 6);
+    CHECK(bookmark.value(QStringLiteral("x")).toDouble() == doctest::Approx(12.5));
+    CHECK(bookmark.value(QStringLiteral("y")).toDouble() == doctest::Approx(-8));
+    CHECK(bookmark.value(QStringLiteral("zoom")).toDouble() == doctest::Approx(0.5));
+    CHECK(model.viewState().value(QStringLiteral("x")).toDouble() == doctest::Approx(12.5));
+    CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(0.5));
 }

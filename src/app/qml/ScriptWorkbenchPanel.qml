@@ -10,8 +10,15 @@ Item {
     id: panel
 
     required property ScriptWorkbench bench
+    property bool blueprintMode: false
+    property var blueprintProblems: []
+
+    readonly property var problemRows: panel.blueprintMode ? (panel.blueprintProblems ?? [])
+                                                           : (panel.bench.problems ?? [])
+    readonly property int problemCount: (panel.problemRows ?? []).length
 
     signal jumped(string path, int line, int column)
+    signal blueprintProblemChosen(string page, string node)
 
     function colorOf(level: string): color {
         if (level === "error")
@@ -27,8 +34,8 @@ Item {
         objectName: "panelTabs"
         x: Theme.space.lg
         y: Theme.space.xs
-        model: [qsTr("Console"), panel.bench.problems.length > 0
-                                 ? { text: qsTr("Problems"), count: panel.bench.problems.length } : qsTr("Problems"),
+        model: [qsTr("Console"), panel.problemCount > 0
+                                 ? { text: qsTr("Problems"), count: panel.problemCount } : qsTr("Problems"),
                 (panel.bench.references.count ?? 0) > 0
                 ? { text: qsTr("References"), count: panel.bench.references.count } : qsTr("References")]
     }
@@ -50,7 +57,7 @@ Item {
         Text {
             objectName: "checking"
             anchors.verticalCenter: parent.verticalCenter
-            visible: tabs.currentIndex === 1 && panel.bench.checking
+            visible: tabs.currentIndex === 1 && !panel.blueprintMode && panel.bench.checking
             textFormat: Text.PlainText
             text: qsTr("Checking…")
             color: Theme.colors.textTertiary
@@ -197,11 +204,11 @@ Item {
         visible: tabs.currentIndex === 1
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: panel.bench.problems
+        model: panel.problemRows
 
         header: Text {
             width: problemsView.width
-            visible: panel.bench.checkNotice !== "" && panel.bench.problems.length > 0
+            visible: !panel.blueprintMode && panel.bench.checkNotice !== "" && panel.problemCount > 0
             height: visible ? implicitHeight : 0
             leftPadding: Theme.space.lg
             rightPadding: Theme.space.lg
@@ -218,12 +225,36 @@ Item {
             id: problem
 
             required property var modelData
-            readonly property bool reachable: modelData.inside === true && modelData.file !== ""
+            readonly property string label: {
+                if (!panel.blueprintMode)
+                    return String(problem.modelData.message ?? "")
+                const text = String(problem.modelData.text ?? "")
+                return text !== "" ? text : String(problem.modelData.title ?? "")
+            }
+            readonly property string detail: {
+                let parts = [problem.modelData.place, problem.modelData.code]
+                if (panel.blueprintMode)
+                    parts = [problem.modelData.title, problem.modelData.pageTitle]
+                return parts.map(part => String(part ?? "")).filter(part => part !== "").join(" \u00B7 ")
+            }
+            readonly property bool reachable: {
+                if (panel.blueprintMode) {
+                    return String(problem.modelData.node ?? "") !== ""
+                           || String(problem.modelData.page ?? "") !== ""
+                }
+                return problem.modelData.inside === true && problem.modelData.file !== ""
+            }
 
             objectName: "problemRow"
             width: ListView.view.width
             height: Theme.size.listItem
             color: problemHover.hovered && problem.reachable ? Theme.colors.stateHover : "transparent"
+
+            Accessible.role: Accessible.ListItem
+            Accessible.name: {
+                const parts = [problem.label, problem.detail]
+                return parts.filter(part => part !== "").join(" \u00B7 ")
+            }
 
             HoverHandler {
                 id: problemHover
@@ -233,7 +264,14 @@ Item {
 
             TapHandler {
                 enabled: problem.reachable
-                onTapped: panel.jumped(problem.modelData.file, problem.modelData.line, problem.modelData.column)
+                onTapped: {
+                    if (panel.blueprintMode) {
+                        panel.blueprintProblemChosen(String(problem.modelData.page ?? ""),
+                                                     String(problem.modelData.node ?? ""))
+                    } else {
+                        panel.jumped(problem.modelData.file, problem.modelData.line, problem.modelData.column)
+                    }
+                }
             }
 
             Icon {
@@ -253,7 +291,7 @@ Item {
                 anchors.rightMargin: Theme.space.md
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: problem.modelData.message
+                text: problem.label
                 elide: Text.ElideRight
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.label.size
@@ -266,7 +304,7 @@ Item {
                 anchors.rightMargin: Theme.space.lg
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: [problem.modelData.place, problem.modelData.code].filter(part => part !== "").join(" · ")
+                text: problem.detail
                 color: Theme.colors.textTertiary
                 font.family: Theme.type.monoFamily
                 font.pixelSize: Theme.type.caption.size
@@ -278,15 +316,20 @@ Item {
         objectName: "problemsEmpty"
         anchors.centerIn: problemsView
         width: Math.min(problemsView.width - 2 * Theme.space.xxl, implicitWidth)
-        visible: problemsView.visible && panel.bench.problems.length === 0
+        visible: problemsView.visible && panel.problemCount === 0
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        text: panel.bench.checkNotice !== "" ? panel.bench.checkNotice
+        text: panel.blueprintMode ? qsTr("No problems")
+              : panel.bench.checkNotice !== "" ? panel.bench.checkNotice
               : !panel.bench.hasLogic ? qsTr("Add logic to check it")
               : panel.bench.checking ? qsTr("Checking…") : qsTr("No problems")
-        color: panel.bench.checkNotice !== "" ? Theme.colors.warningText : Theme.colors.textTertiary
+        color: !panel.blueprintMode && panel.bench.checkNotice !== "" ? Theme.colors.warningText
+                                                                     : Theme.colors.textTertiary
         font.pixelSize: Theme.type.label.size
+
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 
     ListView {
@@ -344,6 +387,12 @@ Item {
             width: ListView.view.width
             height: Theme.size.listItem
             color: referenceHover.hovered ? Theme.colors.stateHover : "transparent"
+
+            Accessible.role: Accessible.ListItem
+            Accessible.name: {
+                const parts = [String(reference.modelData.place ?? ""), String(reference.modelData.text ?? "")]
+                return parts.filter(part => part !== "").join(" \u00B7 ")
+            }
 
             HoverHandler {
                 id: referenceHover

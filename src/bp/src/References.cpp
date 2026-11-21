@@ -366,6 +366,15 @@ bool readFile(const std::filesystem::path& path, std::string& out)
     return true;
 }
 
+bool fileText(const std::filesystem::path& folder, const std::string& file, const OpenTexts& open, std::string& out)
+{
+    if (const auto found = open.find(file); found != open.end()) {
+        out = found->second;
+        return true;
+    }
+    return readFile(folder / file, out);
+}
+
 std::vector<std::string> folderFiles(const std::filesystem::path& folder)
 {
     std::vector<std::string> files;
@@ -540,7 +549,7 @@ Ordered Blueprint::references(std::string_view what) const
 }
 
 Ordered referencesInFolder(const std::filesystem::path& folder, std::string_view origin, std::string_view what,
-                            std::shared_ptr<const Api> api, const Labels* labels)
+                            std::shared_ptr<const Api> api, const Labels* labels, const OpenTexts& open)
 {
     Ordered list = Ordered::array();
     if (what.empty()) {
@@ -554,13 +563,21 @@ Ordered referencesInFolder(const std::filesystem::path& folder, std::string_view
     const std::string rest(what.substr(colon + 1));
     const bool local = head == "var" || head == "function" || head == "event" || head == "dispatcher"
                     || head == "struct" || head == "enum";
-    const std::vector<std::string> files = folderFiles(folder);
+    std::vector<std::string> files = folderFiles(folder);
+    for (const auto& entry : open) {
+        if (!std::string_view(entry.first).ends_with(kExtension)) {
+            continue;
+        }
+        if (std::ranges::find(files, entry.first) == files.end()) {
+            files.push_back(entry.first);
+        }
+    }
     for (const std::string& file : files) {
         if (local && (origin.empty() || file != origin)) {
             continue;
         }
         std::string text;
-        if (!readFile(folder / file, text)) {
+        if (!fileText(folder, file, open, text)) {
             continue;
         }
         ReadResult read = readAsset(text);
@@ -579,7 +596,7 @@ Ordered referencesInFolder(const std::filesystem::path& folder, std::string_view
         return list;
     }
     std::string originText;
-    if (!readFile(folder / std::string(origin), originText)) {
+    if (!fileText(folder, std::string(origin), open, originText)) {
         return list;
     }
     const ReadResult originRead = readAsset(originText);
@@ -596,7 +613,7 @@ Ordered referencesInFolder(const std::filesystem::path& folder, std::string_view
             continue;
         }
         std::string text;
-        if (!readFile(folder / file, text)) {
+        if (!fileText(folder, file, open, text)) {
             continue;
         }
         ReadResult read = readAsset(text);

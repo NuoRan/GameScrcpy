@@ -21,6 +21,7 @@ FocusScope {
     property var pinValues: ({})
     property var reached: []
     property var viewState: ({ x: 0, y: 0, zoom: 1 })
+    readonly property var currentView: ({ x: view.x, y: view.y, zoom: view.zoom })
     property bool snap: false
     property bool minimap: false
     property var keyName: null
@@ -112,6 +113,10 @@ FocusScope {
     function showToast(message: string) {
         if (message !== "")
             canvasToast.show(message, "warn")
+    }
+
+    function applyView(x: real, y: real, zoom: real) {
+        internal.adopt(x, y, zoom)
     }
 
     function fit() {
@@ -394,14 +399,21 @@ FocusScope {
                 canvas.measured(changed)
         }
 
+        function adopt(x: real, y: real, zoom: real) {
+            viewMotion.stop()
+            view.zoom = Math.max(canvas.minimumZoom, Math.min(canvas.maximumZoom, zoom))
+            view.x = x
+            view.y = y
+            echo = true
+            canvas.viewState = { x: view.x, y: view.y, zoom: view.zoom }
+            echo = false
+        }
+
         function adoptView() {
             if (echo)
                 return
             const state = canvas.viewState ?? {}
-            viewMotion.stop()
-            view.zoom = Math.max(canvas.minimumZoom, Math.min(canvas.maximumZoom, state.zoom ?? 1))
-            view.x = state.x ?? 0
-            view.y = state.y ?? 0
+            adopt(state.x ?? 0, state.y ?? 0, state.zoom ?? 1)
         }
 
         function commitView() {

@@ -427,3 +427,56 @@ TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
 
     std::filesystem::remove_all(folder, ignored);
 }
+
+TEST_CASE("R10: references in a folder read the open text of a blueprint that is not saved")
+{
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs_bp_reference_open_tests";
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+    std::filesystem::create_directories(folder);
+    writeFile(folder / "logic.gsbp", R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "graphs": [ { "id": "g1", "kind": "event", "name": "", "nodes": [], "wires": [] } ]
+})json");
+
+    CHECK(referencesInFolder(folder, "logic.gsbp", "api:touch.tap", bp_test::api(), &bp_test::labels()).empty());
+
+    OpenTexts open;
+    open.emplace("logic.gsbp", R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "call.api", "x": 40, "y": 40, "data": { "member": "touch.tap" } }
+    ], "wires": [] }
+  ]
+})json");
+    const nlohmann::ordered_json edited =
+        referencesInFolder(folder, "logic.gsbp", "api:touch.tap", bp_test::api(), &bp_test::labels(), open);
+    REQUIRE(edited.size() == 1);
+    CHECK(edited[0]["file"] == "logic.gsbp");
+    CHECK(edited[0]["node"] == "n1");
+
+    open.emplace("controls/fresh.gsbp", R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "control",
+  "control": "fresh",
+  "graphs": [
+    { "id": "g2", "kind": "event", "name": "", "nodes": [
+        { "id": "n2", "type": "call.api", "x": 40, "y": 40, "data": { "member": "touch.tap" } }
+    ], "wires": [] }
+  ]
+})json");
+    const nlohmann::ordered_json both =
+        referencesInFolder(folder, "", "api:touch.tap", bp_test::api(), &bp_test::labels(), open);
+    REQUIRE(both.size() == 2);
+    CHECK(both[0]["file"] == "logic.gsbp");
+    CHECK(both[1]["file"] == "controls/fresh.gsbp");
+    CHECK(both[1]["node"] == "n2");
+
+    std::filesystem::remove_all(folder, ignored);
+}

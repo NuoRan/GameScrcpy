@@ -54,6 +54,9 @@ Item {
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.label.size
                 font.weight: Font.DemiBold
+
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
         }
 
@@ -105,11 +108,22 @@ Item {
             id: line
 
             required property var modelData
+            readonly property string where: {
+                if (!panel.profile)
+                    return String(line.modelData.pageTitle ?? "")
+                return String(line.modelData.fileName ?? "") + " \u00B7 " + String(line.modelData.pageTitle ?? "")
+            }
 
             objectName: "blueprintReferenceRow"
             width: ListView.view.width
             height: Theme.size.listItem
             color: lineHover.hovered ? Theme.colors.stateHover : "transparent"
+
+            Accessible.role: Accessible.ListItem
+            Accessible.name: {
+                const parts = [line.where, String(line.modelData.title ?? ""), String(line.modelData.detail ?? "")]
+                return parts.filter(part => part !== "").join(" \u00B7 ")
+            }
 
             HoverHandler {
                 id: lineHover
@@ -130,9 +144,7 @@ Item {
                 width: Math.min(implicitWidth, line.width / 3)
                 textFormat: Text.PlainText
                 elide: Text.ElideMiddle
-                text: panel.profile
-                      ? String(line.modelData.fileName ?? "") + " \u00B7 " + String(line.modelData.pageTitle ?? "")
-                      : String(line.modelData.pageTitle ?? "")
+                text: line.where
                 color: line.modelData.here === true ? Theme.colors.textTertiary : Theme.colors.textSecondary
                 font.family: Theme.type.monoFamily
                 font.pixelSize: Theme.type.caption.size
@@ -177,5 +189,8 @@ Item {
                             : qsTr("Nothing in this blueprint uses %1").arg(panel.name)
         color: Theme.colors.textTertiary
         font.pixelSize: Theme.type.label.size
+
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 }

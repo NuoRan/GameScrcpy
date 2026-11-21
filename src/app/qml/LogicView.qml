@@ -225,6 +225,12 @@ Item {
         bookmarkDialog.open()
     }
 
+    function setBookmark(number: int) {
+        const state = blueprintCanvas.currentView ?? ({})
+        blueprintModel.setBookmarkAt(number, Number(state.x ?? 0), Number(state.y ?? 0),
+                                     Number(state.zoom ?? 1))
+    }
+
     function openTimeline(node: string) {
         view.timelineKey = node
         timelinePopup.open()
@@ -524,6 +530,67 @@ Item {
         function onFocusRequested(key: string) {
             blueprintCanvas.revealNode(key)
         }
+
+        function onViewStateChanged() {
+            if (blueprintCanvas === null)
+                return
+            const state = blueprintModel.viewState ?? {}
+            blueprintCanvas.applyView(Number(state.x ?? 0), Number(state.y ?? 0), Number(state.zoom ?? 1))
+        }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+1"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(1)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+2"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(2)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+3"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(3)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+4"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(4)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+5"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(5)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+6"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(6)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+7"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(7)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+8"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(8)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+9"
+        enabled: view.blueprint
+        onActivated: view.setBookmark(9)
     }
 
     Rectangle {
@@ -678,7 +745,16 @@ Item {
                 anchors.fill: parent
                 visible: !view.blueprint || blueprintModel.blueprintReferences.open !== true
                 bench: view.bench
+                blueprintMode: view.blueprint
+                blueprintProblems: blueprintModel.results
                 onJumped: (path, line, column) => view.jump(path, line, column)
+                onBlueprintProblemChosen: (page, node) => {
+                    if (node !== "") {
+                        blueprintModel.focusNode(node)
+                    } else if (page !== "") {
+                        blueprintModel.page = page
+                    }
+                }
             },
             BlueprintReferences {
                 id: blueprintReferences
@@ -957,7 +1033,7 @@ Item {
             onFindRequested: view.openFind()
             onFindReferencesRequested: whats => view.findReferences((whats ?? []).length > 0 ? String(whats[0]) : "",
                                                                   false)
-            onBookmarkSetRequested: number => blueprintModel.setBookmark(number)
+            onBookmarkSetRequested: number => view.setBookmark(number)
             onBookmarkJumpRequested: number => {
                 if (!blueprintModel.jumpBookmark(number))
                     blueprintCanvas.showToast(qsTr("There is no bookmark on %1").arg(number))

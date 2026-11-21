@@ -261,6 +261,20 @@ BlueprintModel::FileState& BlueprintModel::fileState()
     return m_personal[utf8(fileKey())];
 }
 
+BlueprintModel::PageView BlueprintModel::currentPageView() const
+{
+    if (const FileState* state = savedState(); state != nullptr && !m_page.isEmpty()) {
+        if (const auto found = state->views.find(utf8(m_page)); found != state->views.end()) {
+            return found->second;
+        }
+    }
+    PageView view;
+    view.x = m_viewState.value(QStringLiteral("x")).toDouble();
+    view.y = m_viewState.value(QStringLiteral("y")).toDouble();
+    view.zoom = m_viewState.value(QStringLiteral("zoom"), 1.0).toDouble();
+    return view;
+}
+
 void BlueprintModel::loadPersonalState()
 {
     if (m_personalLoaded) {
@@ -389,6 +403,18 @@ void BlueprintModel::savePersonalState()
     if (const std::error_code failed = platform::writeFileAtomically(file, root.dump(2) + "\n"); failed) {
         qWarning("blueprint editor state %s could not be saved: %s", file.string().c_str(), failed.message().c_str());
     }
+}
+
+void BlueprintModel::schedulePersonalSave()
+{
+    if (m_stateSaveQueued) {
+        return;
+    }
+    m_stateSaveQueued = true;
+    QTimer::singleShot(0, this, [this] {
+        m_stateSaveQueued = false;
+        savePersonalState();
+    });
 }
 
 void BlueprintModel::setBench(QObject* bench)
@@ -716,6 +742,7 @@ void BlueprintModel::publish()
 {
     syncEditor();
     m_ready = m_bp != nullptr;
+    const QVariantMap beforeView = m_viewState;
     if (m_bp == nullptr) {
         m_pages.clear();
         m_crumbs.clear();
@@ -730,6 +757,9 @@ void BlueprintModel::publish()
         m_errorCount = 0;
         m_warningCount = 0;
         emit graphChanged();
+        if (m_viewState != beforeView) {
+            emit viewStateChanged();
+        }
         publishDetails();
         return;
     }
@@ -788,6 +818,9 @@ void BlueprintModel::publish()
                                   {QStringLiteral("y"), view.y},
                                   {QStringLiteral("zoom"), view.zoom}};
     }
+    if (m_viewState != beforeView) {
+        emit viewStateChanged();
+    }
     publishDiff(page);
     m_graphText = QString::fromUtf8(QJsonDocument::fromVariant(m_graph).toJson(QJsonDocument::Compact));
     std::set<QString> present;
@@ -815,6 +848,11 @@ void BlueprintModel::publish()
         }
     }
     m_results = variantOf(m_bp->results()).toList();
+    for (QVariant& value : m_results) {
+        QVariantMap row = value.toMap();
+        row.insert(QStringLiteral("pageTitle"), referenceTitle(utf8(row.value(QStringLiteral("page")).toString())));
+        value = row;
+    }
     m_compileState = m_errorCount > 0   ? QStringLiteral("errors")
                      : m_warningCount > 0 ? QStringLiteral("warnings")
                                           : QStringLiteral("ok");
@@ -1152,7 +1190,15 @@ void BlueprintModel::setView(double x, double y, double zoom)
         return;
     }
     view = PageView{x, y, zoom};
-    publish();
+    const QVariantMap before = m_viewState;
+    m_view.view = nlohmann::json{{"x", x}, {"y", y}, {"zoom", zoom}};
+    m_viewState = QVariantMap{{QStringLiteral("x"), x},
+                              {QStringLiteral("y"), y},
+                              {QStringLiteral("zoom"), zoom}};
+    if (m_viewState != before) {
+        emit viewStateChanged();
+    }
+    schedulePersonalSave();
 }
 
 QString BlueprintModel::open(const QString& node)
@@ -1522,8 +1568,19 @@ void BlueprintModel::publishReferences()
         const QString current = documentPath();
         if (m_referenceProfile) {
             const QString root = folder().isEmpty() ? documentFolder() : folder();
+            bp::OpenTexts open;
+            QVariantMap texts;
+            if (m_bench != nullptr
+                && QMetaObject::invokeMethod(m_bench, "openScriptTexts", Qt::DirectConnection,
+                                             Q_RETURN_ARG(QVariantMap, texts))) {
+                for (auto entry = texts.cbegin(); entry != texts.cend(); ++entry) {
+                    if (entry.key().endsWith(QStringLiteral(".gsbp"))) {
+                        open.emplace(utf8(entry.key()), utf8(entry.value().toString()));
+                    }
+                }
+            }
             const nlohmann::ordered_json list = bp::referencesInFolder(
-                toPath(root), utf8(documentPath()), m_referenceWhat, m_api, &m_labels);
+                toPath(root), utf8(documentPath()), m_referenceWhat, m_api, &m_labels, open);
             for (const nlohmann::ordered_json& row : list) {
                 const QString file = qs(row.value("file", std::string()));
                 QVariantMap entry;
@@ -1647,13 +1704,27 @@ nlohmann::ordered_json BlueprintModel::bookmarkSection() const
 
 void BlueprintModel::setBookmark(int number)
 {
+    placeBookmark(number, currentPageView());
+}
+
+void BlueprintModel::setBookmarkAt(int number, double x, double y, double zoom)
+{
+    if (number < 1 || number > 9 || m_bp == nullptr || m_page.isEmpty() || fileKey().isEmpty()) {
+        return;
+    }
+    setView(x, y, zoom);
+    placeBookmark(number, currentPageView());
+}
+
+void BlueprintModel::placeBookmark(int number, const PageView& view)
+{
     if (number < 1 || number > 9 || m_bp == nullptr || m_page.isEmpty() || fileKey().isEmpty()) {
         return;
     }
     const std::string page = utf8(m_page);
-    const double x = m_viewState.value(QStringLiteral("x")).toDouble();
-    const double y = m_viewState.value(QStringLiteral("y")).toDouble();
-    const double zoom = m_viewState.value(QStringLiteral("zoom"), 1.0).toDouble();
+    const double x = view.x;
+    const double y = view.y;
+    const double zoom = view.zoom;
     FileState& state = fileState();
     for (Bookmark& bookmark : state.bookmarks) {
         if (bookmark.number != number) {
@@ -1737,6 +1808,7 @@ bool BlueprintModel::applyBookmark(const Bookmark& bookmark)
     } else {
         publish();
     }
+    schedulePersonalSave();
     return true;
 }
 
@@ -1755,9 +1827,10 @@ QString BlueprintModel::addBookmark(const QString& name)
                                             static_cast<int>(state.bookmarks.size()) + 1))
                         : utf8(typed);
     bookmark.page = utf8(m_page);
-    bookmark.x = m_viewState.value(QStringLiteral("x")).toDouble();
-    bookmark.y = m_viewState.value(QStringLiteral("y")).toDouble();
-    bookmark.zoom = m_viewState.value(QStringLiteral("zoom"), 1.0).toDouble();
+    const PageView current = currentPageView();
+    bookmark.x = current.x;
+    bookmark.y = current.y;
+    bookmark.zoom = current.zoom;
     state.bookmarks.push_back(std::move(bookmark));
     savePersonalState();
     publish();

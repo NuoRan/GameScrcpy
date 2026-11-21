@@ -69,7 +69,7 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QVariantList crumbs READ crumbs NOTIFY graphChanged FINAL)
     Q_PROPERTY(QString graphText READ graphText NOTIFY graphChanged FINAL)
     Q_PROPERTY(QString sidebarText READ sidebarText NOTIFY graphChanged FINAL)
-    Q_PROPERTY(QVariantMap viewState READ viewState NOTIFY graphChanged FINAL)
+    Q_PROPERTY(QVariantMap viewState READ viewState NOTIFY viewStateChanged FINAL)
     Q_PROPERTY(QStringList selection READ selection WRITE setSelection NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QVariantMap details READ details NOTIFY detailsChanged FINAL)
     Q_PROPERTY(QVariantMap variableEditor READ variableEditor NOTIFY variableEditorChanged FINAL)
@@ -187,6 +187,7 @@ public:
     Q_INVOKABLE void setReferenceScope(bool profile);
     Q_INVOKABLE void closeReferences();
     Q_INVOKABLE void setBookmark(int number);
+    Q_INVOKABLE void setBookmarkAt(int number, double x, double y, double zoom);
     Q_INVOKABLE bool jumpBookmark(int number);
     Q_INVOKABLE bool jumpBookmarkId(const QString& id);
     Q_INVOKABLE QString addBookmark(const QString& name);
@@ -209,6 +210,7 @@ signals:
     void benchChanged();
     void documentChanged();
     void graphChanged();
+    void viewStateChanged();
     void pageChanged();
     void selectionChanged();
     void detailsChanged();
@@ -288,10 +290,13 @@ private:
     [[nodiscard]] QVariantMap variableForm(QVariantMap spec) const;
     [[nodiscard]] const FileState* savedState() const;
     [[nodiscard]] FileState& fileState();
+    [[nodiscard]] PageView currentPageView() const;
     void loadPersonalState();
     void savePersonalState();
+    void schedulePersonalSave();
     [[nodiscard]] nlohmann::ordered_json bookmarkSection() const;
     [[nodiscard]] std::string freshBookmarkId() const;
+    void placeBookmark(int number, const PageView& view);
     [[nodiscard]] bool applyBookmark(const Bookmark& bookmark);
     void publishReferences();
     [[nodiscard]] QString referenceTitle(const std::string& page) const;
@@ -306,6 +311,7 @@ private:
     gs::bp::Sizes m_measured;
     std::map<std::string, FileState, std::less<>> m_personal;
     bool m_personalLoaded = false;
+    bool m_stateSaveQueued = false;
     QString m_parsedText;
     bool m_parseQueued = false;
     bool m_applying = false;
