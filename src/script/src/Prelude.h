@@ -5487,7 +5487,156 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
 )js",
     R"js(    bpExtra.text = freeze({});
 )js",
-    R"js(    bpExtra.collections = freeze({});
+    R"js(    const bpColList = (value) => (Array.isArray(value) ? value : []);
+    const bpColMap = (value) => (value instanceof Map ? value : new Map());
+    const bpColSet = (value) => (value instanceof Set ? value : new Set());
+    const bpColIndex = (value) => (typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : -1);
+    bpExtra.collections = freeze({
+        listAt: (list, index) => {
+            const items = bpColList(list);
+            const at = bpColIndex(index);
+            return at >= 0 && at < items.length ? { valid: true, value: items[at] } : { valid: false };
+        },
+        listSet: (list, index, value) => {
+            const items = bpColList(list);
+            const at = bpColIndex(index);
+            if (at >= 0 && at < items.length) {
+                items[at] = value;
+            }
+        },
+        listInsert: (list, index, value) => {
+            const items = bpColList(list);
+            const at = Math.max(0, Math.min(items.length, bpColIndex(index)));
+            items.splice(at, 0, value);
+        },
+        listRemoveAt: (list, index) => {
+            const items = bpColList(list);
+            const at = bpColIndex(index);
+            if (at >= 0 && at < items.length) {
+                items.splice(at, 1);
+            }
+        },
+        listRemoveItem: (list, value) => {
+            const items = bpColList(list);
+            const at = items.indexOf(value);
+            if (at < 0) {
+                return false;
+            }
+            items.splice(at, 1);
+            return true;
+        },
+        listClear: (list) => {
+            bpColList(list).length = 0;
+        },
+        listAppend: (list, source) => {
+            const items = bpColList(list);
+            const more = bpColList(source);
+            for (let at = 0; at < more.length; at += 1) {
+                items.push(more[at]);
+            }
+        },
+        listReverse: (list) => {
+            bpColList(list).reverse();
+        },
+        listShuffle: (list) => {
+            const items = bpColList(list);
+            for (let at = items.length - 1; at > 0; at -= 1) {
+                const pick = Math.floor(Math.random() * (at + 1));
+                const swap = items[at];
+                items[at] = items[pick];
+                items[pick] = swap;
+            }
+        },
+        listAdd: (list, value) => {
+            bpColList(list).push(value);
+        },
+        listAddUnique: (list, value) => {
+            const items = bpColList(list);
+            if (items.indexOf(value) < 0) {
+                items.push(value);
+            }
+        },
+        listLength: (list) => bpColList(list).length,
+        listLastIndex: (list) => bpColList(list).length - 1,
+        listIndexOf: (list, value) => bpColList(list).indexOf(value),
+        listContains: (list, value) => bpColList(list).includes(value),
+        listIsValidIndex: (list, index) => {
+            const items = bpColList(list);
+            const at = bpColIndex(index);
+            return at >= 0 && at < items.length;
+        },
+        listMost: (list, wantMax) => {
+            const items = bpColList(list);
+            let best = 0;
+            let at = -1;
+            for (let index = 0; index < items.length; index += 1) {
+                const value = items[index];
+                if (typeof value !== "number" || !Number.isFinite(value)) {
+                    continue;
+                }
+                if (at < 0 || (wantMax === true ? value > best : value < best)) {
+                    best = value;
+                    at = index;
+                }
+            }
+            return { value: at < 0 ? 0 : best, index: at };
+        },
+        listSlice: (list, start, count) => {
+            const items = bpColList(list);
+            const from = Math.max(0, Math.min(items.length, bpColIndex(start)));
+            const many = Math.max(0, bpColIndex(count));
+            return items.slice(from, from + many);
+        },
+        mapSet: (map, key, value) => {
+            bpColMap(map).set(key, value);
+        },
+        mapRemove: (map, key) => bpColMap(map).delete(key),
+        mapFind: (map, key) => {
+            const found = bpColMap(map);
+            return found.has(key) ? { found: true, value: found.get(key) } : { found: false };
+        },
+        mapContains: (map, key) => bpColMap(map).has(key),
+        mapKeys: (map) => Array.from(bpColMap(map).keys()),
+        mapValues: (map) => Array.from(bpColMap(map).values()),
+        mapLength: (map) => bpColMap(map).size,
+        mapClear: (map) => {
+            bpColMap(map).clear();
+        },
+        setAdd: (set, value) => {
+            bpColSet(set).add(value);
+        },
+        setRemove: (set, value) => bpColSet(set).delete(value),
+        setContains: (set, value) => bpColSet(set).has(value),
+        setUnion: (first, second) => {
+            const made = new Set(bpColSet(first));
+            for (const value of bpColSet(second)) {
+                made.add(value);
+            }
+            return made;
+        },
+        setIntersection: (first, second) => {
+            const other = bpColSet(second);
+            const made = new Set();
+            for (const value of bpColSet(first)) {
+                if (other.has(value)) {
+                    made.add(value);
+                }
+            }
+            return made;
+        },
+        setDifference: (first, second) => {
+            const other = bpColSet(second);
+            const made = new Set();
+            for (const value of bpColSet(first)) {
+                if (!other.has(value)) {
+                    made.add(value);
+                }
+            }
+            return made;
+        },
+        setToArray: (set) => Array.from(bpColSet(set)),
+        setLength: (set) => bpColSet(set).size,
+    });
 )js",
     R"js(    bpExtra.points = freeze({});
 )js",

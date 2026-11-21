@@ -1781,10 +1781,13 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
     if (c.api == nullptr) {
         return false;
     }
-    const bool pure = member.property
-                   || (!awaitable(member.returns) && !isName(member.returns, "void")
-                       && (!isName(member.returns, "boolean") || member.owner == "list" || member.owner == "dict"
-                           || member.owner == "set" || member.owner == "text" || member.label == "doN"));
+    const bool removing = member.label == "list.remove" || member.label == "dict.remove"
+                       || member.label == "set.remove";
+    const bool pure = !removing
+                   && (member.property
+                       || (!awaitable(member.returns) && !isName(member.returns, "void")
+                           && (!isName(member.returns, "boolean") || member.owner == "list" || member.owner == "dict"
+                               || member.owner == "set" || member.owner == "text" || member.label == "doN")));
     if (member.property) {
         s.tone = Tone::Pure;
         s.icon = groupIcon(member.owner);
