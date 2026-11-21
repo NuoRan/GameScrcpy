@@ -156,6 +156,23 @@
     </message>
 </context>
 <context>
+    <name>BlueprintReferences</name>
+    <message numerus="yes">
+        <source>%n block(s) match %1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n reference(s) to %1</source>
+        <translation type="unfinished">
+            <numerusform>%n reference to %1</numerusform>
+            <numerusform>%n references to %1</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BlueprintStatusChip</name>
     <message numerus="yes">
         <source>%n error(s)</source>
@@ -405,6 +422,16 @@
         <translation>
             <numerusform>%n key selected</numerusform>
             <numerusform>%n keys selected</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>LogicView</name>
+    <message numerus="yes">
+        <source>Removed in this draft: %n block(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
 </context>

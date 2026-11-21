@@ -3067,7 +3067,7 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
         } else if (kind == "enum") {
             base = defaultName(context, kind, "NewEnum");
         } else if (kind == "dispatcher") {
-            base = defaultName(context, kind, "newEvent");
+            base = defaultName(context, kind, "newEventDispatcher");
         } else if (kind == "function") {
             base = defaultName(context, kind, "newFunction");
         } else if (kind == "event") {

@@ -819,7 +819,7 @@ void Maker::controlEvent()
         shape = control->type;
         name = control->name.empty() ? control->id : control->name;
     }
-    s.title = say("node:controlEvent", "On Component Event");
+    s.title = say("node:controlEvent", "Component Event");
     s.subtitle = own ? "this" : id;
     execOut("then");
     const ApiMember* handler = c.api != nullptr ? c.api->member(shape, event) : nullptr;
