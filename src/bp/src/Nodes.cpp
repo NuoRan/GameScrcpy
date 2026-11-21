@@ -1856,7 +1856,9 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
     }
     const TypeRef returned = withoutEmpty(awaited(member.returns));
     if (returned != nullptr && !isName(returned, "void")) {
-        const std::string resultType = pinTypeOf(a, c, returned, "", nullptr);
+        const std::string resultType = isEventMember(*c.api, member)
+                                           ? subscriptionTypeOf(c, &member)
+                                           : pinTypeOf(a, c, returned, "", nullptr);
         dataOut("result", pinLabel("pin:result", "Result"), resultType);
         resultProperties(member, returned);
     }

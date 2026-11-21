@@ -957,22 +957,23 @@ TEST_CASE("R10: a function parameter of an API member is a delegate input")
 {
     const gs::bp::Context context = baseContext();
     const gs::bp::NodeSpec wait = specOfNode(context, "call.api", nlohmann::json{{"member", "waitUntil"}});
-    CHECK(joinIds(wait.inputs) == "exec,condition,options");
+    REQUIRE(joinIds(wait.inputs) == "exec,condition,options");
     CHECK(wait.inputs[1].type == "object:Delegate");
     CHECK_FALSE(wait.inputs[1].optional);
     CHECK(wait.inputs[1].editor.empty());
 
     const gs::bp::NodeSpec listen = specOfNode(context, "call.api", nlohmann::json{{"member", "net.listen"}});
-    CHECK(joinIds(listen.inputs) == "exec,port,handler,options");
+    REQUIRE(joinIds(listen.inputs) == "exec,port,handler,options");
     CHECK(listen.inputs[2].type == "object:Delegate");
 
     const gs::bp::NodeSpec every = specOfNode(context, "call.api", nlohmann::json{{"member", "every"}});
-    CHECK(joinIds(every.inputs) == "intervalMs,handler,options");
+    REQUIRE(joinIds(every.inputs) == "intervalMs,handler,options");
     CHECK(every.inputs[1].type == "object:Delegate");
 
     const gs::bp::NodeSpec tool = specOfNode(context, "call.api", nlohmann::json{{"member", "mcp.tool"}});
-    CHECK(joinIds(tool.inputs) == "exec,name,spec,handler");
-    CHECK(tool.inputs[3].type == "object:Delegate");
+    REQUIRE(joinIds(tool.inputs) == "name,spec,handler");
+    CHECK(tool.pure);
+    CHECK(tool.inputs[2].type == "object:Delegate");
 }
 
 TEST_CASE("R10: a call that gives a subscription keeps it on the result pin")
@@ -988,6 +989,15 @@ TEST_CASE("R10: a call that gives a subscription keeps it on the result pin")
     REQUIRE_FALSE(watch.outputs.empty());
     CHECK(watch.outputs.back().id == "result");
     CHECK(watch.outputs.back().type == "object:Subscription");
+
+    const gs::bp::NodeSpec server = specOfNode(context, "call.api", nlohmann::json{{"member", "net.listen"}});
+    REQUIRE_FALSE(server.outputs.empty());
+    CHECK(server.outputs.back().id == "result");
+    CHECK(server.outputs.back().type == "object:NetServer");
+
+    const gs::bp::NodeSpec tool = specOfNode(context, "call.api", nlohmann::json{{"member", "mcp.tool"}});
+    REQUIRE_FALSE(tool.outputs.empty());
+    CHECK(tool.outputs.back().type == "object:Subscription");
 }
 
 TEST_CASE("R10: a touch block from the picker starts in the point form")
