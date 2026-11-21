@@ -250,7 +250,7 @@ private:
         const QByteArray file = context.file != nullptr ? QByteArray(context.file) : QByteArray();
         const QByteArray category = context.category != nullptr ? QByteArray(context.category) : QByteArray();
         const QByteArray text = message.toUtf8();
-        if (smokeReportsProblem({.type = type,
+        if (gs::app::smokeReportsProblem({.type = type,
                                  .category = viewOf(category),
                                  .file = viewOf(file),
                                  .text = viewOf(text)})) {

@@ -387,6 +387,7 @@ TEST_CASE("R10: an implementing control registers its interface functions under 
     CHECK(result.javascript.find("takeDamage: (...__a) => {") != std::string::npos);
     CHECK(result.javascript.find("const __f = __bp.frame(") != std::string::npos);
     CHECK(result.javascript.find(", __bpInst);") != std::string::npos);
+}
 
 TEST_CASE("R10 WF: an interface function with an output is a signature and has no problems")
 {
