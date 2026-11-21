@@ -120,6 +120,8 @@ public:
 
     [[nodiscard]] Microseconds now() const noexcept { return m_clock.now(); }
 
+    [[nodiscard]] const std::vector<std::string>& toasts() const noexcept { return m_services->toasts(); }
+
     [[nodiscard]] std::vector<std::string> logs() const
     {
         std::vector<std::string> lines;

@@ -951,8 +951,8 @@ TEST_CASE("R10: a blueprint interface call runs the implementation of the target
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
                                bpw("n2", "p2", "n3", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
-    INFO("control module: " + modules["controls/holdF.gsbp"]);
-    INFO("logic module: " + modules["logic.gsbp"]);
+    INFO("control module: " << modules["controls/holdF.gsbp"]);
+    INFO("logic module: " << modules["logic.gsbp"]);
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"},
                          {.id = "tapG", .name = "Pick", .type = "Tap", .enabled = true, .props = "{}"}});
@@ -1012,8 +1012,8 @@ TEST_CASE("R10: a waiting implementation is awaited before the path goes on")
                                logNode("n7", "after")}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n7", "exec")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
-    INFO("control module: " + modules["controls/holdF.gsbp"]);
-    INFO("logic module: " + modules["logic.gsbp"]);
+    INFO("control module: " << modules["controls/holdF.gsbp"]);
+    INFO("logic module: " << modules["logic.gsbp"]);
     Harness harness;
     harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = true, .props = "{}"}});
     harness.loadModules(modules, "logic.gsbp", {"controls/holdF.gsbp"});
@@ -1088,8 +1088,8 @@ TEST_CASE("R10: two controls of one blueprint component keep their own implement
                                bpw("n3", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
                                bpw("n2", "p2", "n3", "message"), bpw("n4", "p2", "n5", "message")}))}));
     modules["logic.gsbp"] = compiledModule(logic, *interfaceContext("logic.gsbp"), "logic.gsbp");
-    INFO("component module: " + modules["@component/mine/myComp/component.gsbp"]);
-    INFO("logic module: " + modules["logic.gsbp"]);
+    INFO("component module: " << modules["@component/mine/myComp/component.gsbp"]);
+    INFO("logic module: " << modules["logic.gsbp"]);
     Harness harness;
     harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
                           .props = "{\"component\":\"mine/myComp\",\"props\":{\"factor\":3}}"},

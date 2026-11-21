@@ -350,6 +350,7 @@ std::string nodeMatch(const Graph& graph, const Node& node, const Context& conte
         }
         return node.type == "set.api" ? "set" : "event";
     }
+    }
     return {};
 }
 
