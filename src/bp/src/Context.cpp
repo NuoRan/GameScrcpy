@@ -195,6 +195,25 @@ bool closesBracket(std::string_view text) noexcept
     return text == ")" || text == "]" || text == "}";
 }
 
+std::string returnTypeOf(std::string_view text)
+{
+    std::string type(text);
+    constexpr std::string_view kPromise = "Promise<";
+    if (type.starts_with(kPromise) && type.ends_with(">")) {
+        type = type.substr(kPromise.size(), type.size() - kPromise.size() - 1);
+    }
+    if (type == "number") {
+        return "float";
+    }
+    if (type == "string") {
+        return "text";
+    }
+    if (type == "boolean") {
+        return "bool";
+    }
+    return "any";
+}
+
 }
 
 std::vector<External> codeLibraryFunctions(std::string_view typescript)
@@ -306,10 +325,25 @@ std::vector<External> codeLibraryFunctions(std::string_view typescript)
                         entry.signature.inputs.push_back(std::move(input));
                         ++order;
                     }
+                    std::string returned;
+                    if (close + 1 < tokens.size() && tokens[close + 1].text == ":") {
+                        for (std::size_t scan = close + 2; scan < tokens.size(); ++scan) {
+                            const std::string_view piece = tokens[scan].text;
+                            if (piece == "{" || piece == "=>" || piece == ";") {
+                                break;
+                            }
+                            if (piece == "|" || piece == "&") {
+                                returned.clear();
+                                break;
+                            }
+                            returned += piece;
+                        }
+                    }
+                    const std::string mapped = returned.empty() ? std::string("any") : returnTypeOf(returned);
                     Param result;
                     result.id = "result";
                     result.name = "result";
-                    result.type = "any";
+                    result.type = mapped;
                     entry.signature.outputs.push_back(std::move(result));
                     found.push_back(std::move(entry));
                     index = close < tokens.size() ? close + 1 : tokens.size();

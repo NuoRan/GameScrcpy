@@ -60,7 +60,7 @@ const char* kAsset = R"json({
         { "id": "e2", "type": "function.entry", "x": 40, "y": 200, "data": {}, "values": {}, "comment": "" },
         { "id": "r2", "type": "function.return", "x": 320, "y": 200, "data": {}, "values": {}, "comment": "" }
       ],
-      "wires": [ { "from": [ "e2", "then" ], "to": [ "r2", "exec" ] } ] }
+      "wires": [] }
   ]
 })json";
 
@@ -200,7 +200,8 @@ std::string textsOf(const gs::bp::CompileResult& result)
 {
     std::string text;
     for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
-        text += diagnostic.code + " " + diagnostic.text + "; ";
+        text += diagnostic.code + " at " + diagnostic.graph + "/" + diagnostic.node + "/" + diagnostic.pin + ": "
+              + diagnostic.text + "; ";
     }
     return text;
 }

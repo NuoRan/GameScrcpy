@@ -283,15 +283,17 @@ TEST_CASE("R10: a delegate of a function waits for the function before the dispa
 {
     nlohmann::json function = bpg("f1", "function",
                                   nlohmann::json::array({bpn("e1", "function.entry"),
-                                                         bpn("d1", "flow.delay", nlohmann::json::object(),
-                                                             {{"duration", 40}}),
-                                                         bpn("l1", "call.api", {{"member", "ui.toast"}}),
+                                                         toastNode("l0"),
+                                                         bpn("w1", "flow.waitUntil", nlohmann::json::object(),
+                                                             {{"condition", true}}),
+                                                         toastNode("l1", "late"),
                                                          bpn("r1", "function.return",
                                                              nlohmann::json::object(), {{"p2", true}})}),
-                                  nlohmann::json::array({bpw("e1", "then", "d1", "exec"),
-                                                         bpw("d1", "then", "l1", "exec"),
+                                  nlohmann::json::array({bpw("e1", "then", "l0", "exec"),
+                                                         bpw("l0", "then", "w1", "exec"),
+                                                         bpw("w1", "then", "l1", "exec"),
                                                          bpw("l1", "then", "r1", "exec"),
-                                                         bpw("e1", "p1", "l1", "message")}),
+                                                         bpw("e1", "p1", "l0", "message")}),
                                   {{"name", "slow"},
                                    {"inputs", {{{"id", "p1"}, {"name", "n"}, {"type", "int"}}}},
                                    {"outputs", {{{"id", "p2"}, {"name", "done"}, {"type", "bool"}}}},
@@ -312,7 +314,7 @@ TEST_CASE("R10: a delegate of a function waits for the function before the dispa
     harness.load(compiled(file));
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.toasts()) == "5|after");
+    CHECK(joined(harness.toasts()) == "5|late|after");
 }
 
 TEST_CASE("R10: a delegate of a library function imports the library and runs it with the arguments")

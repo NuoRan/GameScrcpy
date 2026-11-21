@@ -571,10 +571,12 @@ TEST_CASE("R10: the code library lists exported functions with their signatures"
                              "/** Waits a while. */\n"
                              "export async function waitSome(ms: number, tag?: string) { await sleep(ms); }\n"
                              "\n"
+                             "export async function count(): Promise<number> { return 1; }\n"
+                             "\n"
                              "function hidden(value: number) { return value; }\n"
                              "export const notAFunction = 1;\n";
     const std::vector<gs::bp::External> functions = gs::bp::codeLibraryFunctions(text);
-    REQUIRE(functions.size() == 2);
+    REQUIRE(functions.size() == 3);
     CHECK(functions[0].file == "library.ts");
     CHECK(functions[0].name == "add");
     CHECK(functions[0].kind == gs::bp::ExternalKind::Function);
@@ -582,7 +584,7 @@ TEST_CASE("R10: the code library lists exported functions with their signatures"
     CHECK_FALSE(functions[0].signature.inputs[0].extra.contains("optional"));
     CHECK(functions[0].signature.inputs[1].extra["optional"] == true);
     CHECK(functions[0].signature.outputs.front().id == "result");
-    CHECK(functions[0].signature.outputs.front().type == "any");
+    CHECK(functions[0].signature.outputs.front().type == "float");
     CHECK(functions[0].signature.description == "Adds two numbers");
     CHECK(functions[0].signature.category == "Math");
     CHECK_FALSE(functions[0].signature.latent);
@@ -592,6 +594,10 @@ TEST_CASE("R10: the code library lists exported functions with their signatures"
     CHECK(functions[1].signature.latent);
     CHECK(functions[1].signature.description == "Waits a while");
     CHECK(functions[1].signature.category.empty());
+    CHECK(functions[1].signature.outputs.front().type == "any");
+    CHECK(functions[2].name == "count");
+    CHECK(functions[2].signature.outputs.front().type == "float");
+    CHECK(functions[2].signature.latent);
     CHECK(gs::bp::codeLibraryFunctions("export enum Mode { A, B }").empty());
 }
 
