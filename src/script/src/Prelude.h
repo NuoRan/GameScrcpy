@@ -5483,7 +5483,114 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         },
     });
 )js",
-    R"js(    bpExtra.compare = freeze({});
+    R"js(    const bpComparePoint = (value) => value !== null && typeof value === "object"
+        && typeof value.x === "number" && typeof value.y === "number";
+    const bpCompareRegion = (value) => bpComparePoint(value) && typeof value.width === "number"
+        && typeof value.height === "number";
+    const bpCompareField = (value, key, fallback) => value !== null && typeof value === "object"
+        && typeof value[key] === "number" ? value[key] : fallback;
+    const bpCompareText = (value) => (typeof value === "string" ? value : bpTextOf(value));
+    const bpCompareNumber = (value) => {
+        if (typeof value === "number") {
+            return Number.isFinite(value) ? value : 0;
+        }
+        if (typeof value === "boolean") {
+            return value ? 1 : 0;
+        }
+        if (typeof value === "string" && value.trim() !== "") {
+            const made = Number(value);
+            return Number.isFinite(made) ? made : 0;
+        }
+        return 0;
+    };
+    const bpCompareSame = (left, right, ignoreCase) => {
+        if (bpCompareRegion(left) || bpCompareRegion(right)) {
+            return bpCompareField(left, "x", 0) === bpCompareField(right, "x", 0)
+                && bpCompareField(left, "y", 0) === bpCompareField(right, "y", 0)
+                && bpCompareField(left, "width", 1) === bpCompareField(right, "width", 1)
+                && bpCompareField(left, "height", 1) === bpCompareField(right, "height", 1);
+        }
+        if (bpComparePoint(left) || bpComparePoint(right)) {
+            return bpCompareField(left, "x", 0.5) === bpCompareField(right, "x", 0.5)
+                && bpCompareField(left, "y", 0.5) === bpCompareField(right, "y", 0.5);
+        }
+        if (left === right) {
+            return true;
+        }
+        if (typeof left === "string" && typeof right === "string") {
+            return ignoreCase === true && left.toLowerCase() === right.toLowerCase();
+        }
+        return false;
+    };
+    const bpCompareOrder = (left, right, ignoreCase) => {
+        if (bpComparePoint(left) || bpComparePoint(right)) {
+            return null;
+        }
+        if (typeof left === "number" || typeof right === "number") {
+            const one = bpCompareNumber(left);
+            const two = bpCompareNumber(right);
+            return one < two ? -1 : one > two ? 1 : 0;
+        }
+        if (typeof left === "string" || typeof right === "string") {
+            let one = bpCompareText(left);
+            let two = bpCompareText(right);
+            if (ignoreCase === true) {
+                one = one.toLowerCase();
+                two = two.toLowerCase();
+            }
+            const order = one.localeCompare(two);
+            return order < 0 ? -1 : order > 0 ? 1 : 0;
+        }
+        const one = left === true ? 1 : 0;
+        const two = right === true ? 1 : 0;
+        return one < two ? -1 : one > two ? 1 : 0;
+    };
+    const bpCompareSelect = (index, keys, values, fallback) => {
+        const list = Array.isArray(values) ? values : [];
+        if (typeof index === "number" && Number.isFinite(index)) {
+            const at = Math.trunc(index);
+            return at >= 0 && at < list.length ? list[at] : fallback;
+        }
+        const names = Array.isArray(keys) ? keys : [];
+        const wanted = bpCompareText(index);
+        for (let at = 0; at < names.length; at += 1) {
+            if (bpCompareText(names[at]) === wanted) {
+                return at < list.length ? list[at] : fallback;
+            }
+        }
+        return fallback;
+    };
+    bpExtra.compare = freeze({
+        equal: (left, right, ignoreCase) => bpCompareSame(left, right, ignoreCase),
+        notEqual: (left, right, ignoreCase) => !bpCompareSame(left, right, ignoreCase),
+        less: (left, right, ignoreCase) => bpCompareOrder(left, right, ignoreCase) === -1,
+        lessEqual: (left, right, ignoreCase) => {
+            const order = bpCompareOrder(left, right, ignoreCase);
+            return order !== null && order <= 0;
+        },
+        greater: (left, right, ignoreCase) => bpCompareOrder(left, right, ignoreCase) === 1,
+        greaterEqual: (left, right, ignoreCase) => {
+            const order = bpCompareOrder(left, right, ignoreCase);
+            return order !== null && order >= 0;
+        },
+        nearlyEqual: (left, right, tolerance) => Math.abs(bpCompareNumber(left) - bpCompareNumber(right))
+            <= Math.abs(bpCompareNumber(tolerance)),
+        inRange: (value, low, high, includeMin, includeMax) => {
+            const at = bpCompareNumber(value);
+            const bottom = bpCompareNumber(low);
+            const top = bpCompareNumber(high);
+            const above = includeMin === false ? at > bottom : at >= bottom;
+            const below = includeMax === false ? at < top : at <= top;
+            return above && below;
+        },
+        and: (...values) => values.every((value) => Boolean(value)),
+        or: (...values) => values.some((value) => Boolean(value)),
+        not: (value) => !Boolean(value),
+        xor: (left, right) => Boolean(left) !== Boolean(right),
+        nand: (...values) => !values.every((value) => Boolean(value)),
+        nor: (...values) => !values.some((value) => Boolean(value)),
+        select: (index, keys, values, fallback) => bpCompareSelect(index, keys, values, fallback),
+    });
 )js",
     R"js(    const bpTextString = (value) => (value === null || value === undefined ? "" : String(value));
     const bpTextCount = (value, most) => Math.min(most, Math.max(0, Math.trunc(Number(value) || 0)));
