@@ -1850,654 +1850,654 @@
     </message>
     <message>
         <source>Objects</source>
-        <translation type="unfinished">对象</translation>
+        <translation>对象</translation>
     </message>
     <message>
         <source>Self only exists inside a component or control blueprint</source>
-        <translation type="unfinished"></translation>
+        <translation>自身只能在组件蓝图或控件蓝图里用</translation>
     </message>
     <message>
         <source>Choose the object type this block works on</source>
-        <translation type="unfinished"></translation>
+        <translation>选择这个方块处理的对象类型</translation>
     </message>
     <message>
         <source>“%1” is not a value that can be read</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是能读取的值</translation>
     </message>
     <message>
         <source>“%1” cannot be changed</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不能改</translation>
     </message>
     <message>
         <source>“%1” is a value, not a function</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”是值，不是函数</translation>
     </message>
     <message>
         <source>“%1” is not an event</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是事件</translation>
     </message>
     <message>
         <source>“%1” is a function, not a value</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”是函数，不是值</translation>
     </message>
     <message>
         <source>Make JSON</source>
-        <translation type="unfinished"></translation>
+        <translation>转成 JSON</translation>
     </message>
     <message>
         <source>Set Members in %1</source>
-        <translation type="unfinished"></translation>
+        <translation>设置 %1 的成员</translation>
     </message>
     <message>
         <source>Choose a type</source>
-        <translation type="unfinished"></translation>
+        <translation>选择类型</translation>
     </message>
     <message>
         <source>“%1” is not a data shape of the script API</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是脚本 API 的数据结构</translation>
     </message>
     <message>
         <source>Choose the type this block works with</source>
-        <translation type="unfinished"></translation>
+        <translation>选择这个方块使用的类型</translation>
     </message>
     <message>
         <source>Is Valid</source>
-        <translation type="unfinished"></translation>
+        <translation>是否有效</translation>
     </message>
     <message>
         <source>Is Valid Branch</source>
-        <translation type="unfinished"></translation>
+        <translation>是否有效分支</translation>
     </message>
     <message>
         <source>Value or Fallback</source>
-        <translation type="unfinished"></translation>
+        <translation>取值或默认值</translation>
     </message>
     <message>
         <source>Valid</source>
-        <translation type="unfinished"></translation>
+        <translation>有效</translation>
     </message>
     <message>
         <source>Is Not Valid</source>
-        <translation type="unfinished"></translation>
+        <translation>无效</translation>
     </message>
     <message>
         <source>Fallback</source>
-        <translation type="unfinished"></translation>
+        <translation>备用值</translation>
     </message>
     <message>
         <source>The value and the fallback are of different types</source>
-        <translation type="unfinished"></translation>
+        <translation>值和备用值的类型不同</translation>
     </message>
     <message>
         <source>Timers</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器</translation>
     </message>
     <message>
         <source>Set Timer by Event</source>
-        <translation type="unfinished"></translation>
+        <translation>按事件设置定时器</translation>
     </message>
     <message>
         <source>Clear and Invalidate Timer by Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>按句柄清除并作废定时器</translation>
     </message>
     <message>
         <source>Pause Timer by Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>按句柄暂停定时器</translation>
     </message>
     <message>
         <source>Unpause Timer by Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>按句柄继续定时器</translation>
     </message>
     <message>
         <source>Is Timer Active by Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器是否在运行</translation>
     </message>
     <message>
         <source>Is Timer Paused by Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器是否暂停</translation>
     </message>
     <message>
         <source>Is Timer Valid Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器句柄是否有效</translation>
     </message>
     <message>
         <source>Get Timer Remaining Time by Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器剩余时间</translation>
     </message>
     <message>
         <source>Get Timer Elapsed Time by Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器已用时间</translation>
     </message>
     <message>
         <source>Timer Handle</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器句柄</translation>
     </message>
     <message>
         <source>Looping</source>
-        <translation type="unfinished"></translation>
+        <translation>循环</translation>
     </message>
     <message>
         <source>Initial Delay</source>
-        <translation type="unfinished"></translation>
+        <translation>首次延迟</translation>
     </message>
     <message>
         <source>Remaining</source>
-        <translation type="unfinished"></translation>
+        <translation>剩余</translation>
     </message>
     <message>
         <source>Elapsed</source>
-        <translation type="unfinished"></translation>
+        <translation>已用</translation>
     </message>
     <message>
         <source>A timer needs a time above 0 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>定时器的时间必须大于 0 秒</translation>
     </message>
     <message>
         <source>Create Event %1</source>
-        <translation type="unfinished"></translation>
+        <translation>创建事件 %1</translation>
     </message>
     <message>
         <source>Function or event</source>
-        <translation type="unfinished"></translation>
+        <translation>函数或事件</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished"></translation>
+        <translation>无</translation>
     </message>
     <message>
         <source>Choose the function or custom event the delegate calls</source>
-        <translation type="unfinished"></translation>
+        <translation>选择委托调用的函数或自定义事件</translation>
     </message>
     <message>
         <source>“%1” does not exist any more, or this blueprint cannot see it</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”已经不在了，或者这份蓝图看不到它</translation>
     </message>
     <message>
         <source>Compare</source>
-        <translation type="unfinished">匹配方式</translation>
+        <translation>匹配方式</translation>
     </message>
     <message>
         <source>Equal</source>
-        <translation type="unfinished"></translation>
+        <translation>等于</translation>
     </message>
     <message>
         <source>Not Equal</source>
-        <translation type="unfinished"></translation>
+        <translation>不等于</translation>
     </message>
     <message>
         <source>Less Than</source>
-        <translation type="unfinished"></translation>
+        <translation>小于</translation>
     </message>
     <message>
         <source>Less or Equal</source>
-        <translation type="unfinished"></translation>
+        <translation>小于或等于</translation>
     </message>
     <message>
         <source>Greater Than</source>
-        <translation type="unfinished"></translation>
+        <translation>大于</translation>
     </message>
     <message>
         <source>Greater or Equal</source>
-        <translation type="unfinished"></translation>
+        <translation>大于或等于</translation>
     </message>
     <message>
         <source>Nearly Equal</source>
-        <translation type="unfinished"></translation>
+        <translation>约等于</translation>
     </message>
     <message>
         <source>In Range</source>
-        <translation type="unfinished"></translation>
+        <translation>在范围内</translation>
     </message>
     <message>
         <source>AND</source>
-        <translation type="unfinished"></translation>
+        <translation>与</translation>
     </message>
     <message>
         <source>OR</source>
-        <translation type="unfinished"></translation>
+        <translation>或</translation>
     </message>
     <message>
         <source>NOT</source>
-        <translation type="unfinished"></translation>
+        <translation>非</translation>
     </message>
     <message>
         <source>XOR</source>
-        <translation type="unfinished"></translation>
+        <translation>异或</translation>
     </message>
     <message>
         <source>NAND</source>
-        <translation type="unfinished"></translation>
+        <translation>与非</translation>
     </message>
     <message>
         <source>NOR</source>
-        <translation type="unfinished"></translation>
+        <translation>或非</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">选择 %1</translation>
+        <translation>选择 %1</translation>
     </message>
     <message>
         <source>C</source>
-        <translation type="unfinished"></translation>
+        <translation>C</translation>
     </message>
     <message>
         <source>D</source>
-        <translation type="unfinished"></translation>
+        <translation>D</translation>
     </message>
     <message>
         <source>E</source>
-        <translation type="unfinished"></translation>
+        <translation>E</translation>
     </message>
     <message>
         <source>F</source>
-        <translation type="unfinished"></translation>
+        <translation>F</translation>
     </message>
     <message>
         <source>G</source>
-        <translation type="unfinished"></translation>
+        <translation>G</translation>
     </message>
     <message>
         <source>H</source>
-        <translation type="unfinished">高</translation>
+        <translation>H</translation>
     </message>
     <message>
         <source>Ignore case</source>
-        <translation type="unfinished"></translation>
+        <translation>不区分大小写</translation>
     </message>
     <message>
         <source>Include the minimum</source>
-        <translation type="unfinished"></translation>
+        <translation>包含最小值</translation>
     </message>
     <message>
         <source>Include the maximum</source>
-        <translation type="unfinished"></translation>
+        <translation>包含最大值</translation>
     </message>
     <message>
         <source>The texts it chooses between, separated by commas. Spaces around a comma are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>在这些文字里挑一个，用逗号分开；逗号两边的空格会被忽略。</translation>
     </message>
     <message>
         <source>Int</source>
-        <translation type="unfinished"></translation>
+        <translation>整数</translation>
     </message>
     <message>
         <source>That value does not fit here</source>
-        <translation type="unfinished"></translation>
+        <translation>这个值放不进这里</translation>
     </message>
     <message>
         <source>Pick a count from %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>个数要在 %1 到 %2 之间</translation>
     </message>
     <message>
         <source>Points, regions and colors can only be compared for equality</source>
-        <translation type="unfinished"></translation>
+        <translation>点位、区域和颜色只能比较是否相等</translation>
     </message>
     <message>
         <source>Append</source>
-        <translation type="unfinished"></translation>
+        <translation>拼接</translation>
     </message>
     <message>
         <source>Left</source>
-        <translation type="unfinished"></translation>
+        <translation>左边</translation>
     </message>
     <message>
         <source>Right</source>
-        <translation type="unfinished"></translation>
+        <translation>右边</translation>
     </message>
     <message>
         <source>Mid</source>
-        <translation type="unfinished"></translation>
+        <translation>中间</translation>
     </message>
     <message>
         <source>Starts With</source>
-        <translation type="unfinished"></translation>
+        <translation>开头是</translation>
     </message>
     <message>
         <source>Ends With</source>
-        <translation type="unfinished"></translation>
+        <translation>结尾是</translation>
     </message>
     <message>
         <source>Contains</source>
-        <translation type="unfinished"></translation>
+        <translation>包含</translation>
     </message>
     <message>
         <source>To Int</source>
-        <translation type="unfinished"></translation>
+        <translation>转成整数</translation>
     </message>
     <message>
         <source>To Float</source>
-        <translation type="unfinished"></translation>
+        <translation>转成小数</translation>
     </message>
     <message>
         <source>Digits Only</source>
-        <translation type="unfinished"></translation>
+        <translation>只留数字</translation>
     </message>
     <message>
         <source>Pad Left</source>
-        <translation type="unfinished"></translation>
+        <translation>左边补齐</translation>
     </message>
     <message>
         <source>Repeat</source>
-        <translation type="unfinished"></translation>
+        <translation>重复</translation>
     </message>
     <message>
         <source>Print String</source>
-        <translation type="unfinished"></translation>
+        <translation>打印文字</translation>
     </message>
     <message>
         <source>Width</source>
-        <translation type="unfinished">宽</translation>
+        <translation>宽</translation>
     </message>
     <message>
         <source>Fill</source>
-        <translation type="unfinished"></translation>
+        <translation>填充</translation>
     </message>
     <message>
         <source>To Screen</source>
-        <translation type="unfinished"></translation>
+        <translation>显示在画面上</translation>
     </message>
     <message>
         <source>To Log</source>
-        <translation type="unfinished"></translation>
+        <translation>写进日志</translation>
     </message>
     <message>
         <source>The count must be a whole number from %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>个数必须是 %1 到 %2 之间的整数</translation>
     </message>
     <message>
         <source>This setting must be on or off</source>
-        <translation type="unfinished"></translation>
+        <translation>这个设置只能是开或关</translation>
     </message>
     <message>
         <source>This print shows nothing; turn on the screen or the log</source>
-        <translation type="unfinished"></translation>
+        <translation>这样打印什么都看不到：把画面或日志打开</translation>
     </message>
     <message>
         <source>Make Array</source>
-        <translation type="unfinished"></translation>
+        <translation>创建列表</translation>
     </message>
     <message>
         <source>Get (a copy)</source>
-        <translation type="unfinished"></translation>
+        <translation>取一项（复制）</translation>
     </message>
     <message>
         <source>Set Array Element</source>
-        <translation type="unfinished"></translation>
+        <translation>设置列表项</translation>
     </message>
     <message>
         <source>Length</source>
-        <translation type="unfinished"></translation>
+        <translation>长度</translation>
     </message>
     <message>
         <source>Last Index</source>
-        <translation type="unfinished"></translation>
+        <translation>最后下标</translation>
     </message>
     <message>
         <source>Is Valid Index</source>
-        <translation type="unfinished"></translation>
+        <translation>下标是否有效</translation>
     </message>
     <message>
         <source>Find Index</source>
-        <translation type="unfinished"></translation>
+        <translation>查找下标</translation>
     </message>
     <message>
         <source>Add</source>
         <comment>collection</comment>
-        <translation type="unfinished"></translation>
+        <translation>添加</translation>
     </message>
     <message>
         <source>Add Unique</source>
-        <translation type="unfinished"></translation>
+        <translation>添加（不重复）</translation>
     </message>
     <message>
         <source>Insert</source>
-        <translation type="unfinished"></translation>
+        <translation>插入</translation>
     </message>
     <message>
         <source>Remove Index</source>
-        <translation type="unfinished"></translation>
+        <translation>移除下标</translation>
     </message>
     <message>
         <source>Remove Item</source>
-        <translation type="unfinished"></translation>
+        <translation>移除元素</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">清除</translation>
+        <translation>清空</translation>
     </message>
     <message>
         <source>Append Array</source>
-        <translation type="unfinished"></translation>
+        <translation>接上另一个列表</translation>
     </message>
     <message>
         <source>Reverse</source>
         <comment>list</comment>
-        <translation type="unfinished"></translation>
+        <translation>反转</translation>
     </message>
     <message>
         <source>Shuffle</source>
-        <translation type="unfinished"></translation>
+        <translation>打乱</translation>
     </message>
     <message>
         <source>Max of Array</source>
-        <translation type="unfinished"></translation>
+        <translation>列表最大值</translation>
     </message>
     <message>
         <source>Min of Array</source>
-        <translation type="unfinished"></translation>
+        <translation>列表最小值</translation>
     </message>
     <message>
         <source>Slice</source>
-        <translation type="unfinished"></translation>
+        <translation>截取一段</translation>
     </message>
     <message>
         <source>Make Map</source>
-        <translation type="unfinished"></translation>
+        <translation>创建字典</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished"></translation>
+        <translation>移除</translation>
     </message>
     <message>
         <source>Find</source>
-        <translation type="unfinished"></translation>
+        <translation>查找</translation>
     </message>
     <message>
         <source>Keys</source>
-        <translation type="unfinished"></translation>
+        <translation>全部键</translation>
     </message>
     <message>
         <source>Values</source>
-        <translation type="unfinished"></translation>
+        <translation>全部值</translation>
     </message>
     <message>
         <source>Length</source>
         <comment>collection size</comment>
-        <translation type="unfinished"></translation>
+        <translation>大小</translation>
     </message>
     <message>
         <source>Union</source>
-        <translation type="unfinished"></translation>
+        <translation>并集</translation>
     </message>
     <message>
         <source>Intersection</source>
-        <translation type="unfinished"></translation>
+        <translation>交集</translation>
     </message>
     <message>
         <source>Difference</source>
-        <translation type="unfinished"></translation>
+        <translation>差集</translation>
     </message>
     <message>
         <source>To Array</source>
-        <translation type="unfinished"></translation>
+        <translation>转成列表</translation>
     </message>
     <message>
         <source>Map</source>
-        <translation type="unfinished">地图</translation>
+        <translation>字典</translation>
     </message>
     <message>
         <source>Removed</source>
-        <translation type="unfinished"></translation>
+        <translation>已移除</translation>
     </message>
     <message>
         <source>Source</source>
-        <translation type="unfinished"></translation>
+        <translation>来源</translation>
     </message>
     <message>
         <source>Items</source>
-        <translation type="unfinished"></translation>
+        <translation>元素</translation>
     </message>
     <message>
         <source>That value must be a number</source>
-        <translation type="unfinished"></translation>
+        <translation>这个值必须是数字</translation>
     </message>
     <message>
         <source>The index must be 0 or more</source>
-        <translation type="unfinished"></translation>
+        <translation>下标必须大于或等于 0</translation>
     </message>
     <message>
         <source>Points and regions</source>
-        <translation type="unfinished"></translation>
+        <translation>点位与区域</translation>
     </message>
     <message>
         <source>Break Point</source>
-        <translation type="unfinished"></translation>
+        <translation>拆开点位</translation>
     </message>
     <message>
         <source>Add Points</source>
-        <translation type="unfinished"></translation>
+        <translation>点位相加</translation>
     </message>
     <message>
         <source>Subtract Points</source>
-        <translation type="unfinished"></translation>
+        <translation>点位相减</translation>
     </message>
     <message>
         <source>Scale Point</source>
-        <translation type="unfinished"></translation>
+        <translation>缩放点位</translation>
     </message>
     <message>
         <source>Lerp Points</source>
-        <translation type="unfinished"></translation>
+        <translation>点位插值</translation>
     </message>
     <message>
         <source>Distance between Points</source>
-        <translation type="unfinished"></translation>
+        <translation>两点距离</translation>
     </message>
     <message>
         <source>Offset Point</source>
-        <translation type="unfinished"></translation>
+        <translation>偏移点位</translation>
     </message>
     <message>
         <source>Make Region</source>
-        <translation type="unfinished"></translation>
+        <translation>创建区域</translation>
     </message>
     <message>
         <source>Region from Corners</source>
-        <translation type="unfinished"></translation>
+        <translation>用两个角创建区域</translation>
     </message>
     <message>
         <source>Break Region</source>
-        <translation type="unfinished"></translation>
+        <translation>拆开区域</translation>
     </message>
     <message>
         <source>Region Center</source>
-        <translation type="unfinished"></translation>
+        <translation>区域中心</translation>
     </message>
     <message>
         <source>Region Size</source>
-        <translation type="unfinished"></translation>
+        <translation>区域大小</translation>
     </message>
     <message>
         <source>Region Contains</source>
-        <translation type="unfinished"></translation>
+        <translation>区域是否包含</translation>
     </message>
     <message>
         <source>Expand Region</source>
-        <translation type="unfinished"></translation>
+        <translation>扩大区域</translation>
     </message>
     <message>
         <source>Intersect Regions</source>
-        <translation type="unfinished"></translation>
+        <translation>区域相交</translation>
     </message>
     <message>
         <source>X</source>
-        <translation type="unfinished">X</translation>
+        <translation>X</translation>
     </message>
     <message>
         <source>Y</source>
-        <translation type="unfinished">Y</translation>
+        <translation>Y</translation>
     </message>
     <message>
         <source>Height</source>
-        <translation type="unfinished">高</translation>
+        <translation>高</translation>
     </message>
     <message>
         <source>Point</source>
-        <translation type="unfinished">点位</translation>
+        <translation>点位</translation>
     </message>
     <message>
         <source>Factor</source>
-        <translation type="unfinished"></translation>
+        <translation>系数</translation>
     </message>
     <message>
         <source>Alpha</source>
-        <translation type="unfinished"></translation>
+        <translation>透明度</translation>
     </message>
     <message>
         <source>Distance</source>
-        <translation type="unfinished"></translation>
+        <translation>距离</translation>
     </message>
     <message>
         <source>X offset</source>
-        <translation type="unfinished"></translation>
+        <translation>X 偏移</translation>
     </message>
     <message>
         <source>Y offset</source>
-        <translation type="unfinished"></translation>
+        <translation>Y 偏移</translation>
     </message>
     <message>
         <source>By</source>
-        <translation type="unfinished"></translation>
+        <translation>向外扩多少</translation>
     </message>
     <message>
         <source>Overlaps</source>
-        <translation type="unfinished"></translation>
+        <translation>是否交叠</translation>
     </message>
     <message>
         <source>Delay Until Next Frame</source>
-        <translation type="unfinished"></translation>
+        <translation>延迟到下一帧</translation>
     </message>
     <message>
         <source>Fail</source>
-        <translation type="unfinished"></translation>
+        <translation>失败</translation>
     </message>
     <message>
         <source>For Each Loop (Reverse)</source>
-        <translation type="unfinished"></translation>
+        <translation>反向遍历</translation>
     </message>
     <message>
         <source>For Each Map</source>
-        <translation type="unfinished"></translation>
+        <translation>遍历字典</translation>
     </message>
     <message>
         <source>For Each Enum</source>
-        <translation type="unfinished"></translation>
+        <translation>遍历枚举</translation>
     </message>
     <message>
         <source>Timeout</source>
-        <translation type="unfinished"></translation>
+        <translation>超时</translation>
     </message>
     <message>
         <source>Choose the enum to loop over</source>
-        <translation type="unfinished"></translation>
+        <translation>选择要遍历的枚举</translation>
     </message>
     <message>
         <source>The enum “%1” does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>枚举“%1”不存在</translation>
     </message>
     <message>
         <source>Choose an enum</source>
-        <translation type="unfinished"></translation>
+        <translation>选择枚举</translation>
     </message>
     <message>
         <source>Add</source>
@@ -2505,111 +2505,111 @@
     </message>
     <message>
         <source>Truncate</source>
-        <translation type="unfinished"></translation>
+        <translation>截断</translation>
     </message>
     <message>
         <source>Map Range</source>
-        <translation type="unfinished"></translation>
+        <translation>映射范围</translation>
     </message>
     <message>
         <source>Sign</source>
-        <translation type="unfinished"></translation>
+        <translation>符号</translation>
     </message>
     <message>
         <source>Abs</source>
-        <translation type="unfinished"></translation>
+        <translation>绝对值</translation>
     </message>
     <message>
         <source>Sqrt</source>
-        <translation type="unfinished"></translation>
+        <translation>平方根</translation>
     </message>
     <message>
         <source>Sin (Degrees)</source>
-        <translation type="unfinished"></translation>
+        <translation>正弦（角度）</translation>
     </message>
     <message>
         <source>Cos (Degrees)</source>
-        <translation type="unfinished"></translation>
+        <translation>余弦（角度）</translation>
     </message>
     <message>
         <source>Tan (Degrees)</source>
-        <translation type="unfinished"></translation>
+        <translation>正切（角度）</translation>
     </message>
     <message>
         <source>Asin (Degrees)</source>
-        <translation type="unfinished"></translation>
+        <translation>反正弦（角度）</translation>
     </message>
     <message>
         <source>Acos (Degrees)</source>
-        <translation type="unfinished"></translation>
+        <translation>反余弦（角度）</translation>
     </message>
     <message>
         <source>Atan (Degrees)</source>
-        <translation type="unfinished"></translation>
+        <translation>反正切（角度）</translation>
     </message>
     <message>
         <source>Atan2 (Degrees)</source>
-        <translation type="unfinished"></translation>
+        <translation>双参数反正切（角度）</translation>
     </message>
     <message>
         <source>Exp</source>
-        <translation type="unfinished"></translation>
+        <translation>指数</translation>
     </message>
     <message>
         <source>Loge</source>
-        <translation type="unfinished"></translation>
+        <translation>自然对数</translation>
     </message>
     <message>
         <source>Modulo</source>
-        <translation type="unfinished"></translation>
+        <translation>取模</translation>
     </message>
     <message>
         <source>Integer Divide</source>
-        <translation type="unfinished"></translation>
+        <translation>整数除法</translation>
     </message>
     <message>
         <source>Random Integer in Range</source>
-        <translation type="unfinished"></translation>
+        <translation>范围内随机整数</translation>
     </message>
     <message>
         <source>Random Float in Range</source>
-        <translation type="unfinished"></translation>
+        <translation>范围内随机小数</translation>
     </message>
     <message>
         <source>Random Bool</source>
-        <translation type="unfinished"></translation>
+        <translation>随机真假</translation>
     </message>
     <message>
         <source>Clamped</source>
-        <translation type="unfinished"></translation>
+        <translation>限制在范围内</translation>
     </message>
     <message>
         <source>In Min</source>
-        <translation type="unfinished"></translation>
+        <translation>输入下限</translation>
     </message>
     <message>
         <source>In Max</source>
-        <translation type="unfinished"></translation>
+        <translation>输入上限</translation>
     </message>
     <message>
         <source>Out Min</source>
-        <translation type="unfinished"></translation>
+        <translation>输出下限</translation>
     </message>
     <message>
         <source>Out Max</source>
-        <translation type="unfinished"></translation>
+        <translation>输出上限</translation>
     </message>
     <message>
         <source>Base</source>
-        <translation type="unfinished"></translation>
+        <translation>底数</translation>
     </message>
     <message>
         <source>Exponent</source>
-        <translation type="unfinished"></translation>
+        <translation>指数</translation>
     </message>
     <message>
         <source>Degrees</source>
-        <translation type="unfinished"></translation>
+        <translation>角度</translation>
     </message>
     <message>
         <source>Subtract</source>
@@ -3269,11 +3269,11 @@
     </message>
     <message>
         <source>Set Task Progress</source>
-        <translation type="unfinished"></translation>
+        <translation>设置任务进度</translation>
     </message>
     <message>
         <source>Subscription</source>
-        <translation type="unfinished"></translation>
+        <translation>订阅</translation>
     </message>
     <message>
         <source>Failed</source>
@@ -3301,48 +3301,48 @@
     </message>
     <message>
         <source>Timeline</source>
-        <translation type="unfinished">时间线</translation>
+        <translation>时间轴</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>播放</translation>
     </message>
     <message>
         <source>Play from Start</source>
-        <translation type="unfinished"></translation>
+        <translation>从头播放</translation>
     </message>
     <message>
         <source>Reverse</source>
         <comment>timeline</comment>
-        <translation type="unfinished"></translation>
+        <translation>反向</translation>
     </message>
     <message>
         <source>Reverse from End</source>
-        <translation type="unfinished"></translation>
+        <translation>从末尾反向</translation>
     </message>
     <message>
         <source>Set New Time</source>
-        <translation type="unfinished"></translation>
+        <translation>设置时间</translation>
     </message>
     <message>
         <source>New Time</source>
-        <translation type="unfinished"></translation>
+        <translation>新时间</translation>
     </message>
     <message>
         <source>Update</source>
-        <translation type="unfinished">更新</translation>
+        <translation>更新</translation>
     </message>
     <message>
         <source>Finished</source>
-        <translation type="unfinished"></translation>
+        <translation>完成</translation>
     </message>
     <message>
         <source>Time</source>
-        <translation type="unfinished">时间</translation>
+        <translation>时间</translation>
     </message>
     <message>
         <source>Direction</source>
-        <translation type="unfinished"></translation>
+        <translation>方向</translation>
     </message>
     <message>
         <source>Library</source>
@@ -3351,12 +3351,12 @@
     <message>
         <source>Add</source>
         <comment>addition</comment>
-        <translation type="unfinished"></translation>
+        <translation>加</translation>
     </message>
     <message>
         <source>Set</source>
         <comment>collection</comment>
-        <translation type="unfinished"></translation>
+        <translation>集合</translation>
     </message>
     <message>
         <source>Function Library</source>
@@ -3364,188 +3364,188 @@
     </message>
     <message>
         <source>Written as JSON: { &quot;threshold&quot;: 0.8 }, [1, 2] or &quot;text&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>照 JSON 写：{ &quot;threshold&quot;: 0.8 }、[1, 2] 或 &quot;text&quot;</translation>
     </message>
     <message>
         <source>Key from a variable</source>
-        <translation type="unfinished"></translation>
+        <translation>按键来自变量</translation>
     </message>
     <message>
         <source>The key above</source>
-        <translation type="unfinished"></translation>
+        <translation>上面填的键</translation>
     </message>
     <message>
         <source>Choose a variable of type Key</source>
-        <translation type="unfinished"></translation>
+        <translation>选择类型为按键的变量</translation>
     </message>
     <message>
         <source>Setting</source>
-        <translation type="unfinished"></translation>
+        <translation>设置项</translation>
     </message>
     <message>
         <source>Length</source>
         <comment>timeline</comment>
-        <translation type="unfinished"></translation>
+        <translation>时长</translation>
     </message>
     <message>
         <source>Loop</source>
-        <translation type="unfinished"></translation>
+        <translation>循环</translation>
     </message>
     <message>
         <source>Play when the blueprint loads</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图加载时播放</translation>
     </message>
     <message>
         <source>Edit timeline</source>
-        <translation type="unfinished"></translation>
+        <translation>编辑时间轴</translation>
     </message>
     <message>
         <source>This Component</source>
-        <translation type="unfinished"></translation>
+        <translation>本组件</translation>
     </message>
     <message>
         <source>Expression</source>
-        <translation type="unfinished"></translation>
+        <translation>表达式</translation>
     </message>
     <message>
         <source>No arguments</source>
-        <translation type="unfinished"></translation>
+        <translation>没有参数</translation>
     </message>
     <message>
         <source>Overload</source>
-        <translation type="unfinished"></translation>
+        <translation>重载</translation>
     </message>
     <message>
         <source>Start closed</source>
-        <translation type="unfinished"></translation>
+        <translation>初始关闭</translation>
     </message>
     <message>
         <source>Start index</source>
-        <translation type="unfinished"></translation>
+        <translation>起始下标</translation>
     </message>
     <message>
         <source>Select on</source>
-        <translation type="unfinished"></translation>
+        <translation>按什么挑</translation>
     </message>
     <message>
         <source>This block only works in a task</source>
-        <translation type="unfinished"></translation>
+        <translation>这个方块只能用在任务里</translation>
     </message>
     <message>
         <source>A timeline cannot be collapsed into a function</source>
-        <translation type="unfinished"></translation>
+        <translation>时间轴不能折叠成函数</translation>
     </message>
     <message>
         <source>There is no conversion from %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>没有从 %1 到 %2 的转换</translation>
     </message>
     <message>
         <source>Connect a value to the Convert block before choosing what it makes</source>
-        <translation type="unfinished"></translation>
+        <translation>先给“转换”方块接一个值，再选要转成什么</translation>
     </message>
     <message>
         <source>That is not a value this pin takes</source>
-        <translation type="unfinished"></translation>
+        <translation>这个引脚不接受这个值</translation>
     </message>
     <message>
         <source>“%1” does not take this value</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不接受这个值</translation>
     </message>
     <message>
         <source>A timeline works only in an event graph</source>
-        <translation type="unfinished"></translation>
+        <translation>时间轴只能用在事件图表里</translation>
     </message>
     <message>
         <source>The timeline&apos;s settings cannot be read</source>
-        <translation type="unfinished"></translation>
+        <translation>读不到时间轴的设置</translation>
     </message>
     <message>
         <source>A timeline needs a name</source>
-        <translation type="unfinished"></translation>
+        <translation>时间轴要有名字</translation>
     </message>
     <message>
         <source>Another timeline is already called “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>已经有一个时间轴叫“%1”了</translation>
     </message>
     <message>
         <source>The timeline&apos;s length must be more than 0 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>时间轴的时长必须大于 0 秒</translation>
     </message>
     <message>
         <source>There is a key at %1 s, past the new length %2 s</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 秒处有关键点，超出了新的时长 %2 秒</translation>
     </message>
     <message>
         <source>“%1” must be on or off</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”只能是开或关</translation>
     </message>
     <message>
         <source>The tracks of the timeline cannot be read</source>
-        <translation type="unfinished"></translation>
+        <translation>读不到时间轴的轨道</translation>
     </message>
     <message>
         <source>A track of the timeline cannot be read</source>
-        <translation type="unfinished"></translation>
+        <translation>有一条轨道读不到</translation>
     </message>
     <message>
         <source>A track needs an id like k1</source>
-        <translation type="unfinished"></translation>
+        <translation>轨道要有一个像 k1 这样的 id</translation>
     </message>
     <message>
         <source>“%1” is not a track id</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是轨道 id</translation>
     </message>
     <message>
         <source>Two tracks have the id “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>有两条轨道的 id 都是“%1”</translation>
     </message>
     <message>
         <source>A track name must be text</source>
-        <translation type="unfinished"></translation>
+        <translation>轨道名字必须是文字</translation>
     </message>
     <message>
         <source>The track “%1” has an unknown kind “%2”</source>
-        <translation type="unfinished"></translation>
+        <translation>轨道“%1”的类型“%2”不认识</translation>
     </message>
     <message>
         <source>A timeline can have at most %1 tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>一个时间轴最多有 %1 条轨道</translation>
     </message>
     <message>
         <source>The keys of “%1” cannot be read</source>
-        <translation type="unfinished"></translation>
+        <translation>读不到“%1”的关键点</translation>
     </message>
     <message>
         <source>A track can have at most %1 keys</source>
-        <translation type="unfinished"></translation>
+        <translation>一条轨道最多有 %1 个关键点</translation>
     </message>
     <message>
         <source>A key of “%1” cannot be read</source>
-        <translation type="unfinished"></translation>
+        <translation>读不到“%1”的一个关键点</translation>
     </message>
     <message>
         <source>The key at %1 s is outside 0 to %2 s</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 秒处的关键点不在 0 到 %2 秒之间</translation>
     </message>
     <message>
         <source>The keys of “%1” are not in time order</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”的关键点没有按时间排好</translation>
     </message>
     <message>
         <source>“%1” is not an interpolation this version knows</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是这个版本认识的插值方式</translation>
     </message>
     <message>
         <source>The key at %1 s of “%2” needs a value</source>
-        <translation type="unfinished"></translation>
+        <translation>“%2”在 %1 秒处的关键点要有值</translation>
     </message>
     <message>
         <source>The key at %1 s of “%2” needs x and y</source>
-        <translation type="unfinished"></translation>
+        <translation>“%2”在 %1 秒处的关键点要有 x 和 y</translation>
     </message>
     <message>
         <source>An event key cannot have a value</source>
-        <translation type="unfinished"></translation>
+        <translation>事件关键点不能有值</translation>
     </message>
     <message>
         <source>The default action always comes first in its event</source>
@@ -3553,91 +3553,91 @@
     </message>
     <message>
         <source>A pin cannot connect to itself</source>
-        <translation type="unfinished"></translation>
+        <translation>引脚不能连到自己</translation>
     </message>
     <message>
         <source>Those two pins are already connected</source>
-        <translation type="unfinished"></translation>
+        <translation>这两个引脚已经连上了</translation>
     </message>
     <message>
         <source>A value pin cannot connect to an execution pin</source>
-        <translation type="unfinished"></translation>
+        <translation>值引脚不能连到执行引脚</translation>
     </message>
     <message>
         <source>Disconnect the wire from this pin first</source>
-        <translation type="unfinished"></translation>
+        <translation>先把这根线从这个引脚上断开</translation>
     </message>
     <message>
         <source>That block is no longer in the list</source>
-        <translation type="unfinished"></translation>
+        <translation>那个方块已经不在列表里了</translation>
     </message>
     <message>
         <source>This block is fixed; it cannot be added or removed</source>
-        <translation type="unfinished"></translation>
+        <translation>这个方块是固定的，不能加也不能删</translation>
     </message>
     <message>
         <source>The entry block cannot be deleted</source>
-        <translation type="unfinished"></translation>
+        <translation>入口方块不能删除</translation>
     </message>
     <message>
         <source>Events work only in an event graph</source>
-        <translation type="unfinished"></translation>
+        <translation>事件只能用在事件图表里</translation>
     </message>
     <message>
         <source>That block works only in another graph</source>
-        <translation type="unfinished"></translation>
+        <translation>那个方块只能用在别的图表里</translation>
     </message>
     <message>
         <source>Only a block with one execution input and one execution output can go on a wire</source>
-        <translation type="unfinished"></translation>
+        <translation>只有一个执行输入和一个执行输出的方块才能放到线上</translation>
     </message>
     <message>
         <source>The clipboard does not hold blueprint blocks</source>
-        <translation type="unfinished"></translation>
+        <translation>剪贴板里没有蓝图方块</translation>
     </message>
     <message>
         <source>Only a pin of a block that moves on can become a variable</source>
-        <translation type="unfinished"></translation>
+        <translation>只有会继续往下走的方块的引脚才能变成变量</translation>
     </message>
     <message>
         <source>The count must be from %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>个数要在 %1 到 %2 之间</translation>
     </message>
     <message>
         <source>“%1” is in the list twice</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”在列表里出现了两次</translation>
     </message>
     <message>
         <source>“%1” is not a whole number</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是整数</translation>
     </message>
     <message>
         <source>“%1” is still used in %2 places</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”还在 %2 个地方用着</translation>
     </message>
     <message>
         <source>Keep the options in their order; rename or add them instead</source>
-        <translation type="unfinished"></translation>
+        <translation>选项要保持原来的顺序；要改就改名，要加就新增</translation>
     </message>
     <message>
         <source>There is already a state named “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>已经有叫“%1”的状态了</translation>
     </message>
     <message>
         <source>A transition between these states already exists</source>
-        <translation type="unfinished"></translation>
+        <translation>这两个状态之间已经有转移了</translation>
     </message>
     <message>
         <source>A pure block never stops: put the breakpoint on the block that uses it</source>
-        <translation type="unfinished"></translation>
+        <translation>纯函数方块不会停下来：把断点打在使用它的方块上</translation>
     </message>
     <message>
         <source>Phrases</source>
-        <translation type="unfinished"></translation>
+        <translation>短语</translation>
     </message>
     <message>
         <source>Port</source>
-        <translation type="unfinished"></translation>
+        <translation>端口</translation>
     </message>
     <message>
         <source>Delay One Frame</source>
@@ -3653,11 +3653,11 @@
     </message>
     <message>
         <source>On Speech Heard</source>
-        <translation type="unfinished"></translation>
+        <translation>听到语音时</translation>
     </message>
     <message>
         <source>On Network Request</source>
-        <translation type="unfinished"></translation>
+        <translation>收到网络请求时</translation>
     </message>
     <message>
         <source>Wait Until</source>
@@ -4133,11 +4133,11 @@
     </message>
     <message>
         <source>Min</source>
-        <translation>取最小值</translation>
+        <translation>最小值</translation>
     </message>
     <message>
         <source>Max</source>
-        <translation>取最大值</translation>
+        <translation>最大值</translation>
     </message>
     <message>
         <source>Add to List</source>
@@ -4781,11 +4781,11 @@
     </message>
     <message>
         <source>On Menu Item Picked</source>
-        <translation type="unfinished"></translation>
+        <translation>选中菜单项时</translation>
     </message>
     <message>
         <source>Menu event</source>
-        <translation type="unfinished"></translation>
+        <translation>菜单事件</translation>
     </message>
     <message>
         <source>Is Down</source>
@@ -4893,19 +4893,19 @@
     </message>
     <message>
         <source>NewParam</source>
-        <translation type="unfinished"></translation>
+        <translation>新参数</translation>
     </message>
     <message>
         <source>Exec</source>
-        <translation type="unfinished"></translation>
+        <translation>执行</translation>
     </message>
     <message>
         <source>“%1” is not a value of this type</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是这个类型的值</translation>
     </message>
     <message>
         <source>“%1” is not an option of “%2”</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”不是“%2”的选项</translation>
     </message>
     <message>
         <source>State Machines</source>
@@ -4921,7 +4921,7 @@
     </message>
     <message>
         <source>Graphs</source>
-        <translation type="unfinished"></translation>
+        <translation>图</translation>
     </message>
     <message>
         <source>Files</source>
@@ -4933,88 +4933,88 @@
     </message>
     <message>
         <source>newEventDispatcher</source>
-        <translation type="unfinished"></translation>
+        <translation>新事件分派器</translation>
     </message>
     <message>
         <source>Implements %1</source>
-        <translation type="unfinished"></translation>
+        <translation>实现了 %1</translation>
     </message>
     <message>
         <source>Target</source>
-        <translation type="unfinished"></translation>
+        <translation>目标</translation>
     </message>
     <message>
         <source>Blueprint interfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图接口</translation>
     </message>
     <message>
         <source>Interface</source>
         <comment>blueprint interface</comment>
-        <translation type="unfinished">界面</translation>
+        <translation>接口</translation>
     </message>
     <message>
         <source>Missing</source>
-        <translation type="unfinished"></translation>
+        <translation>找不到</translation>
     </message>
     <message>
         <source>Interface function</source>
-        <translation type="unfinished"></translation>
+        <translation>接口函数</translation>
     </message>
     <message>
         <source>Interface implementation</source>
-        <translation type="unfinished"></translation>
+        <translation>接口实现</translation>
     </message>
     <message>
         <source>Name and types</source>
-        <translation type="unfinished"></translation>
+        <translation>名称与类型</translation>
     </message>
     <message>
         <source>Cannot find the blueprint interface “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>找不到蓝图接口“%1”</translation>
     </message>
     <message>
         <source>Only a component blueprint or a control blueprint can implement a blueprint interface</source>
-        <translation type="unfinished"></translation>
+        <translation>只有组件蓝图或控件蓝图才能实现蓝图接口</translation>
     </message>
     <message>
         <source>This blueprint already implements “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>这份蓝图已经实现了“%1”</translation>
     </message>
     <message>
         <source>This function implements the interface “%1”; its name and signature follow the interface. Change them in the interface file.</source>
-        <translation type="unfinished"></translation>
+        <translation>这个函数实现的是接口“%1”，名字和签名跟着接口走；要改就到接口文件里改。</translation>
     </message>
     <message>
         <source>An interface function has only its entry and its return; it cannot hold other blocks</source>
-        <translation type="unfinished"></translation>
+        <translation>接口函数里只有入口和返回，不能放别的方块</translation>
     </message>
     <message>
         <source>A blueprint interface can hold only functions with an entry and a return</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图接口里只能放带入口和返回的函数</translation>
     </message>
     <message>
         <source>Only a component blueprint or a control blueprint can implement blueprint interfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>只有组件蓝图或控件蓝图才能实现蓝图接口</translation>
     </message>
     <message>
         <source>The blueprint interface “%1” does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图接口“%1”不存在</translation>
     </message>
     <message>
         <source>“%2” of the blueprint interface “%1” is implemented twice</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图接口“%1”的“%2”被实现了两次</translation>
     </message>
     <message>
         <source>The blueprint interface “%1” no longer has “%2”; this function is now private</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图接口“%1”已经没有“%2”了，这个函数现在是私有的</translation>
     </message>
     <message>
         <source>%1 reference(s) in the pasted blocks are not in this blueprint; they are marked as missing</source>
-        <translation type="unfinished"></translation>
+        <translation>贴进来的方块里有 %1 处引用不在这份蓝图里，已经标成找不到</translation>
     </message>
     <message>
         <source>Hide Unconnected Pins</source>
-        <translation type="unfinished"></translation>
+        <translation>隐藏没接线的引脚</translation>
     </message>
     <message>
         <source>Local Variables</source>
@@ -5150,99 +5150,99 @@
     </message>
     <message>
         <source>Macros</source>
-        <translation type="unfinished"></translation>
+        <translation>宏</translation>
     </message>
     <message>
         <source>Macro</source>
-        <translation type="unfinished"></translation>
+        <translation>宏</translation>
     </message>
     <message>
         <source>Collapsed Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠图</translation>
     </message>
     <message>
         <source>Macro Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>宏入口</translation>
     </message>
     <message>
         <source>Macro Exit</source>
-        <translation type="unfinished"></translation>
+        <translation>宏出口</translation>
     </message>
     <message>
         <source>Tunnel Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠入口</translation>
     </message>
     <message>
         <source>Tunnel Exit</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠出口</translation>
     </message>
     <message>
         <source>newMacro</source>
-        <translation type="unfinished"></translation>
+        <translation>新宏</translation>
     </message>
     <message>
         <source>collapsed</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠图</translation>
     </message>
     <message>
         <source>Completed</source>
-        <translation type="unfinished"></translation>
+        <translation>完成</translation>
     </message>
     <message>
         <source>Choose a value</source>
-        <translation type="unfinished"></translation>
+        <translation>选择一个值</translation>
     </message>
     <message>
         <source>A macro needs at least one execution input and one execution output</source>
-        <translation type="unfinished"></translation>
+        <translation>宏至少要有一个执行输入和一个执行输出</translation>
     </message>
     <message>
         <source>Only blocks in one line can be collapsed: the selection needs one place to start</source>
-        <translation type="unfinished"></translation>
+        <translation>只能折叠连成一串的方块：选中的方块要有一个起点</translation>
     </message>
     <message>
         <source>Blocks of a state machine cannot be collapsed into a graph or a macro</source>
-        <translation type="unfinished"></translation>
+        <translation>状态机里的方块不能折叠成图表或宏</translation>
     </message>
     <message>
         <source>Only a collapsed graph can be expanded</source>
-        <translation type="unfinished"></translation>
+        <translation>只有折叠图能展开</translation>
     </message>
     <message>
         <source>A collapsed graph cannot be copied; expand it first</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠图不能复制，先展开</translation>
     </message>
     <message>
         <source>A macro or a collapsed graph cannot hold events</source>
-        <translation type="unfinished"></translation>
+        <translation>宏或折叠图里不能放事件</translation>
     </message>
     <message>
         <source>“%1” uses itself, directly or through another macro</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1”直接或通过别的宏用到了自己</translation>
     </message>
     <message>
         <source>The macro “%1” does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>宏“%1”不存在</translation>
     </message>
     <message>
         <source>The collapsed graph “%1” does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠图“%1”不存在</translation>
     </message>
     <message>
         <source>Put the breakpoint inside the macro or the collapsed graph</source>
-        <translation type="unfinished"></translation>
+        <translation>把断点打在宏或折叠图里面</translation>
     </message>
     <message>
         <source>Dispatcher</source>
-        <translation type="unfinished"></translation>
+        <translation>分派器</translation>
     </message>
     <message>
         <source>Retriggerable Delay</source>
-        <translation type="unfinished"></translation>
+        <translation>可重触发延迟</translation>
     </message>
     <message>
         <source>Unbind All Events from %1</source>
-        <translation type="unfinished"></translation>
+        <translation>从 %1 解绑全部事件</translation>
     </message>
     <message>
         <source>Select</source>
@@ -5410,112 +5410,112 @@
     </message>
     <message>
         <source>The types differ (%1 → %2), so a %3 node was inserted</source>
-        <translation type="unfinished"></translation>
+        <translation>两边的类型不同（%1 → %2），所以插进了一个 %3 方块</translation>
     </message>
     <message>
         <source>The entry block stays; the rest of the selection was removed</source>
-        <translation type="unfinished"></translation>
+        <translation>入口方块留下了，选中的其他方块都删掉了</translation>
     </message>
     <message>
         <source>Bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>书签</translation>
     </message>
     <message>
         <source>Get</source>
-        <translation type="unfinished"></translation>
+        <translation>获取</translation>
     </message>
     <message>
         <source>Set</source>
         <comment>setting a value</comment>
-        <translation type="unfinished"></translation>
+        <translation>设置</translation>
     </message>
     <message>
         <source>Call</source>
-        <translation type="unfinished"></translation>
+        <translation>调用</translation>
     </message>
     <message>
         <source>Create event</source>
-        <translation type="unfinished"></translation>
+        <translation>创建事件</translation>
     </message>
     <message>
         <source>Bind</source>
-        <translation type="unfinished"></translation>
+        <translation>绑定</translation>
     </message>
     <message>
         <source>Unbind</source>
-        <translation type="unfinished"></translation>
+        <translation>解绑</translation>
     </message>
     <message>
         <source>Unbind all</source>
-        <translation type="unfinished"></translation>
+        <translation>解绑全部</translation>
     </message>
     <message>
         <source>Parameter</source>
-        <translation type="unfinished">参数</translation>
+        <translation>参数</translation>
     </message>
     <message>
         <source>Field</source>
-        <translation type="unfinished"></translation>
+        <translation>字段</translation>
     </message>
     <message>
         <source>Make</source>
-        <translation type="unfinished"></translation>
+        <translation>构建</translation>
     </message>
     <message>
         <source>Bookmark %1</source>
-        <translation type="unfinished"></translation>
+        <translation>书签 %1</translation>
     </message>
     <message>
         <source>This page no longer exists</source>
-        <translation type="unfinished"></translation>
+        <translation>这一页已经不在了</translation>
     </message>
     <message>
         <source>This event takes its key from a variable, and that variable is not a variable of type Key</source>
-        <translation type="unfinished"></translation>
+        <translation>这个事件的按键来自变量，而那个变量不是类型为按键的变量</translation>
     </message>
     <message>
         <source>Choose the component this block works on</source>
-        <translation type="unfinished"></translation>
+        <translation>选择这个方块处理的组件</translation>
     </message>
     <message>
         <source>The state machine “%1” does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>状态机“%1”不存在</translation>
     </message>
     <message>
         <source>The option “%1” does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>选项“%1”不存在</translation>
     </message>
     <message>
         <source>The state “%1” does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>状态“%1”不存在</translation>
     </message>
     <message>
         <source>This wire is attached to a pin that does not exist</source>
-        <translation type="unfinished"></translation>
+        <translation>这根线接在一个不存在的引脚上</translation>
     </message>
     <message>
         <source>This wire joins pins that do not fit</source>
-        <translation type="unfinished"></translation>
+        <translation>这根线两端的引脚对不上</translation>
     </message>
     <message>
         <source>This graph needs exactly one entry block; it has %1</source>
-        <translation type="unfinished"></translation>
+        <translation>这个图表要有且只有一个入口方块，现在有 %1 个</translation>
     </message>
     <message>
         <source>NewEvent</source>
-        <translation type="unfinished"></translation>
+        <translation>新事件</translation>
     </message>
     <message>
         <source>StateMachine</source>
-        <translation type="unfinished"></translation>
+        <translation>状态机</translation>
     </message>
     <message>
         <source>NewGraph</source>
-        <translation type="unfinished"></translation>
+        <translation>新图表</translation>
     </message>
     <message>
         <source>Comment</source>
-        <translation type="unfinished"></translation>
+        <translation>注释</translation>
     </message>
     <message>
         <source>New Function</source>
@@ -6026,35 +6026,35 @@
     </message>
     <message>
         <source>Straighten the connection</source>
-        <translation type="unfinished"></translation>
+        <translation>拉直连线</translation>
     </message>
     <message>
         <source>Align left</source>
-        <translation type="unfinished">左对齐</translation>
+        <translation>左对齐</translation>
     </message>
     <message>
         <source>Align right</source>
-        <translation type="unfinished">右对齐</translation>
+        <translation>右对齐</translation>
     </message>
     <message>
         <source>Align top</source>
-        <translation type="unfinished">顶端对齐</translation>
+        <translation>顶端对齐</translation>
     </message>
     <message>
         <source>Align bottom</source>
-        <translation type="unfinished">底端对齐</translation>
+        <translation>底端对齐</translation>
     </message>
     <message>
         <source>Distribute horizontally</source>
-        <translation type="unfinished"></translation>
+        <translation>水平均匀分布</translation>
     </message>
     <message>
         <source>Distribute vertically</source>
-        <translation type="unfinished"></translation>
+        <translation>垂直均匀分布</translation>
     </message>
     <message>
         <source>Find references</source>
-        <translation type="unfinished">查找引用</translation>
+        <translation>查找引用</translation>
     </message>
     <message>
         <source>Collapse into a function</source>
@@ -6062,15 +6062,15 @@
     </message>
     <message>
         <source>Collapse into a collapsed graph</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠成折叠图</translation>
     </message>
     <message>
         <source>Collapse into a macro</source>
-        <translation type="unfinished"></translation>
+        <translation>折叠成宏</translation>
     </message>
     <message>
         <source>Expand the collapsed graph</source>
-        <translation type="unfinished"></translation>
+        <translation>展开折叠图</translation>
     </message>
     <message>
         <source>Set a breakpoint</source>
@@ -6166,42 +6166,42 @@
     </message>
     <message>
         <source>Stop watching this value</source>
-        <translation type="unfinished"></translation>
+        <translation>停止监视这个值</translation>
     </message>
     <message>
         <source>Watch this value</source>
-        <translation type="unfinished"></translation>
+        <translation>监视这个值</translation>
     </message>
 </context>
 <context>
     <name>BlueprintDebugLists</name>
     <message>
         <source>Breakpoints and watched values</source>
-        <translation type="unfinished"></translation>
+        <translation>断点与监视的值</translation>
     </message>
     <message>
         <source>Breakpoints</source>
-        <translation type="unfinished"></translation>
+        <translation>断点</translation>
     </message>
     <message>
         <source>Remove all</source>
-        <translation type="unfinished"></translation>
+        <translation>全部移除</translation>
     </message>
     <message>
         <source>No breakpoints</source>
-        <translation type="unfinished"></translation>
+        <translation>没有断点</translation>
     </message>
     <message>
         <source>Watches</source>
-        <translation type="unfinished"></translation>
+        <translation>监视</translation>
     </message>
     <message>
         <source>Stop watching</source>
-        <translation type="unfinished"></translation>
+        <translation>停止监视</translation>
     </message>
     <message>
         <source>Watch a pin from its right-click menu</source>
-        <translation type="unfinished"></translation>
+        <translation>在引脚的右键菜单里监视</translation>
     </message>
 </context>
 <context>
@@ -6223,11 +6223,11 @@
     </message>
     <message>
         <source>All blueprints</source>
-        <translation type="unfinished"></translation>
+        <translation>全部蓝图</translation>
     </message>
     <message>
         <source>Find in all blueprints</source>
-        <translation type="unfinished"></translation>
+        <translation>在所有蓝图里查找</translation>
     </message>
     <message>
         <source>Close</source>
@@ -6343,7 +6343,7 @@
     <name>BlueprintPicker</name>
     <message>
         <source>Favorites</source>
-        <translation type="unfinished"></translation>
+        <translation>收藏</translation>
     </message>
     <message>
         <source>Components</source>
@@ -6359,11 +6359,11 @@
     </message>
     <message>
         <source>Remove %1 from favorites</source>
-        <translation type="unfinished"></translation>
+        <translation>把 %1 移出收藏</translation>
     </message>
     <message>
         <source>Add %1 to favorites</source>
-        <translation type="unfinished"></translation>
+        <translation>把 %1 加进收藏</translation>
     </message>
     <message>
         <source>No blocks match “%1”</source>
@@ -6382,59 +6382,59 @@
     <name>BlueprintReferences</name>
     <message>
         <source>Find in all blueprints</source>
-        <translation type="unfinished"></translation>
+        <translation>在所有蓝图里查找</translation>
     </message>
     <message numerus="yes">
         <source>%n block(s) match %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 个方块匹配 %1</numerusform>
         </translation>
     </message>
     <message>
         <source>No block matches %1</source>
-        <translation type="unfinished"></translation>
+        <translation>没有方块匹配 %1</translation>
     </message>
     <message numerus="yes">
         <source>%n reference(s) to %1</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n 处用到 %1</numerusform>
         </translation>
     </message>
     <message>
         <source>No references to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>没有地方用到 %1</translation>
     </message>
     <message>
         <source>This blueprint</source>
-        <translation type="unfinished"></translation>
+        <translation>这份蓝图</translation>
     </message>
     <message>
         <source>All blueprints of this profile</source>
-        <translation type="unfinished"></translation>
+        <translation>这个方案的全部蓝图</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">关闭</translation>
+        <translation>关闭</translation>
     </message>
     <message>
         <source>Find a title, a note or a name in every blueprint</source>
-        <translation type="unfinished"></translation>
+        <translation>在每份蓝图里找标题、备注或名字</translation>
     </message>
     <message>
         <source>Type to find a block in every blueprint of this profile</source>
-        <translation type="unfinished"></translation>
+        <translation>输入文字，在这个方案的所有蓝图里找方块</translation>
     </message>
     <message>
         <source>Nothing in this profile matches %1</source>
-        <translation type="unfinished"></translation>
+        <translation>这个方案里没有匹配 %1 的东西</translation>
     </message>
     <message>
         <source>Nothing in this profile uses %1</source>
-        <translation type="unfinished"></translation>
+        <translation>这个方案里没有地方用到 %1</translation>
     </message>
     <message>
         <source>Nothing in this blueprint uses %1</source>
-        <translation type="unfinished"></translation>
+        <translation>这份蓝图里没有地方用到 %1</translation>
     </message>
 </context>
 <context>
@@ -6484,7 +6484,7 @@
     </message>
     <message>
         <source>Blueprint interface</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图接口</translation>
     </message>
     <message>
         <source>Add to “%1”</source>
@@ -7728,7 +7728,7 @@
     <name>DetailField</name>
     <message>
         <source>This is not valid JSON</source>
-        <translation type="unfinished"></translation>
+        <translation>这不是有效的 JSON</translation>
     </message>
     <message>
         <source>Default · %1</source>
@@ -11539,7 +11539,7 @@
     </message>
     <message>
         <source>This component is built in. Drag it onto the picture, or make a component of your own to change how it works.</source>
-        <translation type="unfinished"></translation>
+        <translation>这个组件是内置的。把它拖到画面上就能用；要改它的行为，就做一个自己的组件。</translation>
     </message>
     <message>
         <source>Copy to my components</source>
@@ -12077,7 +12077,7 @@
     </message>
     <message>
         <source>Every blueprint interface is already implemented</source>
-        <translation type="unfinished"></translation>
+        <translation>所有蓝图接口都已经实现了</translation>
     </message>
     <message>
         <source>New blueprint</source>
@@ -12085,12 +12085,12 @@
     </message>
     <message>
         <source>There is no bookmark on %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 上没有书签</translation>
     </message>
     <message numerus="yes">
         <source>Removed in this draft: %n block(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>这份草稿删掉了 %n 个方块</numerusform>
         </translation>
     </message>
     <message>
@@ -12127,87 +12127,87 @@
     </message>
     <message>
         <source>Edit…</source>
-        <translation type="unfinished"></translation>
+        <translation>编辑…</translation>
     </message>
     <message>
         <source>Rename…</source>
-        <translation type="unfinished">重命名…</translation>
+        <translation>重命名…</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">删除</translation>
+        <translation>删除</translation>
     </message>
     <message>
         <source>Find references</source>
-        <translation type="unfinished">查找引用</translation>
+        <translation>查找引用</translation>
     </message>
     <message>
         <source>Find references in all blueprints</source>
-        <translation type="unfinished"></translation>
+        <translation>在整个方案里查找引用</translation>
     </message>
     <message>
         <source>Jump to it</source>
-        <translation type="unfinished"></translation>
+        <translation>跳过去</translation>
     </message>
     <message>
         <source>Delete the bookmark</source>
-        <translation type="unfinished"></translation>
+        <translation>删除书签</translation>
     </message>
     <message>
         <source>Stop implementing the interface</source>
-        <translation type="unfinished"></translation>
+        <translation>不再实现这个接口</translation>
     </message>
     <message>
         <source>Add a bookmark</source>
-        <translation type="unfinished"></translation>
+        <translation>添加书签</translation>
     </message>
     <message>
         <source>Rename the bookmark</source>
-        <translation type="unfinished"></translation>
+        <translation>给书签改名</translation>
     </message>
     <message>
         <source>Bookmarks are yours only. They point at a place in a graph and are not saved in the blueprint file.</source>
-        <translation type="unfinished"></translation>
+        <translation>书签只有你自己看得到。它们指向图表里的位置，不会存进蓝图文件。</translation>
     </message>
     <message>
         <source>Name</source>
-        <translation type="unfinished">名称</translation>
+        <translation>名称</translation>
     </message>
     <message>
         <source>Bookmark name</source>
-        <translation type="unfinished"></translation>
+        <translation>书签名字</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">重命名</translation>
+        <translation>重命名</translation>
     </message>
     <message>
         <source>New blueprint interface</source>
-        <translation type="unfinished"></translation>
+        <translation>新建蓝图接口</translation>
     </message>
     <message>
         <source>Create</source>
-        <translation type="unfinished">创建</translation>
+        <translation>创建</translation>
     </message>
     <message>
         <source>A blueprint interface lists functions that components can implement. It is saved as a file in the interfaces folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图接口列出一组函数，组件可以实现它们。它存成 interfaces 文件夹里的一个文件。</translation>
     </message>
     <message>
         <source>Implement a blueprint interface</source>
-        <translation type="unfinished"></translation>
+        <translation>实现蓝图接口</translation>
     </message>
     <message>
         <source>Implement</source>
-        <translation type="unfinished"></translation>
+        <translation>实现</translation>
     </message>
     <message>
         <source>A function is added for every function of the interface; its signature follows the interface.</source>
-        <translation type="unfinished"></translation>
+        <translation>接口里的每个函数都会加一个对应的函数，签名跟着接口走。</translation>
     </message>
     <message>
         <source>Interface</source>
-        <translation type="unfinished">界面</translation>
+        <translation>接口</translation>
     </message>
     <message>
         <source>The logic view</source>
@@ -13622,63 +13622,63 @@
     <name>ParamEditor</name>
     <message>
         <source>Exec</source>
-        <translation type="unfinished"></translation>
+        <translation>执行</translation>
     </message>
     <message>
         <source>Add an input</source>
-        <translation type="unfinished"></translation>
+        <translation>添加输入</translation>
     </message>
     <message>
         <source>Add an output</source>
-        <translation type="unfinished"></translation>
+        <translation>添加输出</translation>
     </message>
     <message>
         <source>Add a local variable</source>
-        <translation type="unfinished"></translation>
+        <translation>添加局部变量</translation>
     </message>
     <message>
         <source>Add a parameter</source>
-        <translation type="unfinished"></translation>
+        <translation>添加参数</translation>
     </message>
     <message>
         <source>0.5, 0.5</source>
-        <translation type="unfinished"></translation>
+        <translation>0.5, 0.5</translation>
     </message>
     <message>
         <source>0, 0, 1, 1</source>
-        <translation type="unfinished"></translation>
+        <translation>0, 0, 1, 1</translation>
     </message>
     <message>
         <source>Name</source>
-        <translation type="unfinished">名称</translation>
+        <translation>名称</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">上移</translation>
+        <translation>上移</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">下移</translation>
+        <translation>下移</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
-        <translation type="unfinished">去掉“%1”</translation>
+        <translation>去掉“%1”</translation>
     </message>
     <message>
         <source>Type</source>
-        <translation type="unfinished">类型</translation>
+        <translation>类型</translation>
     </message>
     <message>
         <source>One or many</source>
-        <translation type="unfinished">单个还是多个</translation>
+        <translation>单个还是多个</translation>
     </message>
     <message>
         <source>Default value</source>
-        <translation type="unfinished"></translation>
+        <translation>默认值</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">ms</translation>
+        <translation>ms</translation>
     </message>
 </context>
 <context>
@@ -13925,7 +13925,7 @@
     </message>
     <message>
         <source>This is not valid JSON</source>
-        <translation type="unfinished"></translation>
+        <translation>这不是有效的 JSON</translation>
     </message>
     <message>
         <source>Pick on the picture</source>
@@ -19856,7 +19856,7 @@
     </message>
     <message>
         <source>the profile folder has no logic.ts, logic.js or logic.gsbp</source>
-        <translation type="unfinished"></translation>
+        <translation>方案文件夹里没有 logic.ts、logic.js 或 logic.gsbp</translation>
     </message>
     <message>
         <source>the project has no src/main.ts or src/main.js</source>
@@ -20052,51 +20052,51 @@
     </message>
     <message>
         <source>This box makes code files; choose a blueprint entry of this menu for a blueprint</source>
-        <translation type="unfinished"></translation>
+        <translation>这个框建的是代码文件；要建蓝图，就选这个菜单里的蓝图项</translation>
     </message>
     <message>
         <source>Type only the new name; the file stays in its folder</source>
-        <translation type="unfinished"></translation>
+        <translation>只输入新名字，文件留在原来的文件夹里</translation>
     </message>
     <message>
         <source>Keep .gsbp for blueprints and another extension for code, text and pictures</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图保留 .gsbp，代码、文字和图片用别的扩展名</translation>
     </message>
     <message>
         <source>Task blueprint</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图任务</translation>
     </message>
     <message>
         <source>Component blueprint</source>
-        <translation type="unfinished"></translation>
+        <translation>组件蓝图</translation>
     </message>
     <message>
         <source>Profile blueprint</source>
-        <translation type="unfinished"></translation>
+        <translation>方案蓝图</translation>
     </message>
     <message>
         <source>Blueprint library</source>
-        <translation type="unfinished"></translation>
+        <translation>蓝图函数库</translation>
     </message>
     <message>
         <source>Component blueprint: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>组件蓝图：%1</translation>
     </message>
     <message>
         <source>Code file…</source>
-        <translation type="unfinished"></translation>
+        <translation>代码文件…</translation>
     </message>
     <message>
         <source>A TypeScript file</source>
-        <translation type="unfinished"></translation>
+        <translation>一个 TypeScript 文件</translation>
     </message>
     <message>
         <source>File…</source>
-        <translation type="unfinished"></translation>
+        <translation>文件…</translation>
     </message>
     <message>
         <source>Any name and extension</source>
-        <translation type="unfinished"></translation>
+        <translation>任意名字和扩展名</translation>
     </message>
 </context>
 <context>
@@ -20309,7 +20309,7 @@
     </message>
     <message>
         <source>File name, such as notes.json</source>
-        <translation type="unfinished"></translation>
+        <translation>文件名，例如 notes.json</translation>
     </message>
     <message>
         <source>File name, such as helper.ts</source>
@@ -20321,51 +20321,51 @@
     </message>
     <message>
         <source>Open</source>
-        <translation type="unfinished"></translation>
+        <translation>打开</translation>
     </message>
     <message>
         <source>Rename…</source>
-        <translation type="unfinished">重命名…</translation>
+        <translation>重命名…</translation>
     </message>
     <message>
         <source>Delete…</source>
-        <translation type="unfinished">删除…</translation>
+        <translation>删除…</translation>
     </message>
     <message>
         <source>Show in folder</source>
-        <translation type="unfinished">在文件夹中显示</translation>
+        <translation>在文件夹中显示</translation>
     </message>
     <message>
         <source>Rename file</source>
-        <translation type="unfinished"></translation>
+        <translation>重命名文件</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">取消</translation>
+        <translation>取消</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">重命名</translation>
+        <translation>重命名</translation>
     </message>
     <message>
         <source>The extension stays when the new name has none.</source>
-        <translation type="unfinished"></translation>
+        <translation>新名字没有扩展名时，保留原来的扩展名。</translation>
     </message>
     <message>
         <source>New name</source>
-        <translation type="unfinished"></translation>
+        <translation>新名字</translation>
     </message>
     <message>
         <source>Delete %1?</source>
-        <translation type="unfinished"></translation>
+        <translation>删除 %1？</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">删除</translation>
+        <translation>删除</translation>
     </message>
     <message>
         <source>The file goes to the recycle bin. A file with changes that are not saved is kept.</source>
-        <translation type="unfinished"></translation>
+        <translation>文件会放进回收站。有未保存改动的文件会留着。</translation>
     </message>
 </context>
 <context>
@@ -22545,95 +22545,95 @@
     <name>TimelineEditor</name>
     <message>
         <source>Linear</source>
-        <translation type="unfinished"></translation>
+        <translation>线性</translation>
     </message>
     <message>
         <source>Constant</source>
-        <translation type="unfinished"></translation>
+        <translation>保持不变</translation>
     </message>
     <message>
         <source>Cubic</source>
-        <translation type="unfinished"></translation>
+        <translation>平滑</translation>
     </message>
     <message>
         <source>Event</source>
-        <translation type="unfinished">事件</translation>
+        <translation>事件</translation>
     </message>
     <message>
         <source>Place</source>
-        <translation type="unfinished">位置</translation>
+        <translation>位置</translation>
     </message>
     <message>
         <source>Value</source>
-        <translation type="unfinished"></translation>
+        <translation>数值</translation>
     </message>
     <message>
         <source>Timeline · %1</source>
-        <translation type="unfinished"></translation>
+        <translation>时间轴 · %1</translation>
     </message>
     <message>
         <source>%1 s · %2 track(s) · Events fire on their keys, values follow the curve</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 秒 · %2 条轨道 · 事件在关键点上触发，数值沿着曲线变化</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">关闭</translation>
+        <translation>关闭</translation>
     </message>
     <message>
         <source>Add a track</source>
-        <translation type="unfinished"></translation>
+        <translation>添加轨道</translation>
     </message>
     <message>
         <source>Float</source>
-        <translation type="unfinished"></translation>
+        <translation>数值</translation>
     </message>
     <message>
         <source>Point</source>
-        <translation type="unfinished">点位</translation>
+        <translation>点位</translation>
     </message>
     <message>
         <source>Delete this track and its wires</source>
-        <translation type="unfinished"></translation>
+        <translation>删除这条轨道和它的接线</translation>
     </message>
     <message>
         <source>Name of the track</source>
-        <translation type="unfinished"></translation>
+        <translation>轨道名字</translation>
     </message>
     <message>
         <source>Time (s)</source>
-        <translation type="unfinished"></translation>
+        <translation>时间（秒）</translation>
     </message>
     <message>
         <source>X</source>
-        <translation type="unfinished">X</translation>
+        <translation>X</translation>
     </message>
     <message>
         <source>Y</source>
-        <translation type="unfinished">Y</translation>
+        <translation>Y</translation>
     </message>
     <message>
         <source>Between keys</source>
-        <translation type="unfinished"></translation>
+        <translation>关键点之间</translation>
     </message>
     <message>
         <source>Delete this key</source>
-        <translation type="unfinished"></translation>
+        <translation>删除这个关键点</translation>
     </message>
     <message>
         <source>Add key</source>
-        <translation type="unfinished"></translation>
+        <translation>添加关键点</translation>
     </message>
     <message>
         <source>New keys at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>在 %1 秒处的新关键点</translation>
     </message>
     <message>
         <source>0 s</source>
-        <translation type="unfinished"></translation>
+        <translation>0 秒</translation>
     </message>
     <message>
         <source>%1 s</source>
-        <translation type="unfinished">%1 秒</translation>
+        <translation>%1 秒</translation>
     </message>
 </context>
 <context>
@@ -22735,11 +22735,11 @@
     </message>
     <message>
         <source>Event dispatcher</source>
-        <translation type="unfinished"></translation>
+        <translation>事件分派器</translation>
     </message>
     <message>
         <source>One</source>
-        <translation type="unfinished">单个</translation>
+        <translation>单个</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
@@ -22747,7 +22747,7 @@
     </message>
     <message>
         <source>One or many</source>
-        <translation type="unfinished">单个还是多个</translation>
+        <translation>单个还是多个</translation>
     </message>
     <message>
         <source>Add a field</source>
@@ -26017,7 +26017,7 @@
     </message>
     <message>
         <source>“%1” is not a usable name</source>
-        <translation type="unfinished">“%1”不是能用的名字</translation>
+        <translation>“%1”不是能用的名字</translation>
     </message>
     <message>
         <source>This file cannot be written here</source>
@@ -26025,31 +26025,31 @@
     </message>
     <message>
         <source>%1 is not a file of this profile</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 不是这个方案的文件</translation>
     </message>
     <message>
         <source>profile.json belongs to the profile and cannot be renamed</source>
-        <translation type="unfinished"></translation>
+        <translation>profile.json 属于方案本身，不能改名</translation>
     </message>
     <message>
         <source>Save %1 before renaming it</source>
-        <translation type="unfinished"></translation>
+        <translation>改名前先保存 %1</translation>
     </message>
     <message>
         <source>%1 could not be renamed</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 改不了名</translation>
     </message>
     <message>
         <source>profile.json belongs to the profile and cannot be deleted</source>
-        <translation type="unfinished"></translation>
+        <translation>profile.json 属于方案本身，不能删除</translation>
     </message>
     <message>
         <source>Save or close %1 before deleting it</source>
-        <translation type="unfinished"></translation>
+        <translation>删除前先保存或关闭 %1</translation>
     </message>
     <message>
         <source>%1 could not be deleted</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 删不掉</translation>
     </message>
     <message>
         <source>The logic could not be written</source>
