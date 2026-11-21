@@ -9,6 +9,7 @@
 #include <doctest/doctest.h>
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <memory>
@@ -202,6 +203,24 @@ nlohmann::json toastNode(std::string id)
     return bpn(std::move(id), "call.api", {{"member", "ui.toast"}});
 }
 
+int pointTapOverload()
+{
+    const gs::bp::ApiMember* member = bp_test::api()->find("touch.tap");
+    REQUIRE(member != nullptr);
+    int best = -1;
+    for (std::size_t index = 0; index < member->overloads.size(); ++index) {
+        const std::vector<gs::bp::TypeParam>& params = member->overloads[index];
+        if (params.empty() || !gs::bp::isName(params.front().type, "PicturePoint")) {
+            continue;
+        }
+        if (best < 0 || params.size() < member->overloads[static_cast<std::size_t>(best)].size()) {
+            best = static_cast<int>(index);
+        }
+    }
+    REQUIRE(best >= 0);
+    return best;
+}
+
 }
 
 TEST_CASE("R10: points add up, subtract, scale, lerp, offset and measure distance")
@@ -211,7 +230,7 @@ TEST_CASE("R10: points add up, subtract, scale, lerp, offset and measure distanc
                                bpn("n2", "call.api", {{"member", "input.cursor"}}),
                                bpn("n3", "point.make", nlohmann::json::object(), {{"x", 0.25}, {"y", 0.25}}),
                                bpn("n4", "point.add"),
-                               bpn("n5", "call.api", {{"member", "touch.tap"}, {"overload", 0}},
+                               bpn("n5", "call.api", {{"member", "touch.tap"}, {"overload", pointTapOverload()}},
                                    {{"durationMs", 50}}),
                                bpn("n6", "point.make", nlohmann::json::object(), {{"x", 0.75}, {"y", 0.75}}),
                                bpn("n7", "point.subtract"),
@@ -256,7 +275,7 @@ TEST_CASE("R10: a made region reaches a touch through its center and gives its n
                                bpn("n2", "region.make", nlohmann::json::object(),
                                    {{"x", 0.25}, {"y", 0.25}, {"width", 0.5}, {"height", 0.5}}),
                                bpn("n3", "region.center"),
-                               bpn("n4", "call.api", {{"member", "touch.tap"}, {"overload", 0}},
+                               bpn("n4", "call.api", {{"member", "touch.tap"}, {"overload", pointTapOverload()}},
                                    {{"durationMs", 50}}),
                                bpn("n5", "region.break"),
                                toastNode("n6"),
@@ -420,7 +439,7 @@ TEST_CASE("R10: an empty point counts as the middle of the picture and does not 
                                bpn("n2", "call.api", {{"member", "input.cursor"}}),
                                bpn("n3", "point.make", nlohmann::json::object(), {{"x", 0.5}, {"y", 0.5}}),
                                bpn("n4", "point.add"),
-                               bpn("n5", "call.api", {{"member", "touch.tap"}, {"overload", 0}},
+                               bpn("n5", "call.api", {{"member", "touch.tap"}, {"overload", pointTapOverload()}},
                                    {{"durationMs", 50}})}),
         nlohmann::json::array({bpw("n1", "then", "n5", "exec"), bpw("n2", "result", "n4", "a"),
                                bpw("n3", "point", "n4", "b"), bpw("n4", "point", "n5", "x")}));

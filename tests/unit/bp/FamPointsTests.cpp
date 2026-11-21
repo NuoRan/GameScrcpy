@@ -137,6 +137,11 @@ TEST_CASE("R10: the point and region blocks have the pins of the contract")
         CHECK(spec.title == one.title);
         CHECK(joinIds(spec.inputs) == joinIdsOf(one.inputs));
         CHECK(joinIds(spec.outputs) == joinIdsOf(one.outputs));
+        for (const gs::bp::PinSpec& input : spec.inputs) {
+            INFO(input.id);
+            CHECK_FALSE(input.exec);
+            CHECK(input.optional);
+        }
     }
 }
 

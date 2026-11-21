@@ -13,45 +13,45 @@ constexpr std::string_view kRegionType = "region";
 constexpr std::string_view kNumberType = "float";
 
 [[nodiscard]] PinSpec pinOf(const Asset& asset, const Context& context, std::string id, std::string_view type,
-                            std::string_view english)
+                            std::string_view english, bool optional)
 {
     std::string name = nodeText(context, "pin:" + id, english);
-    return dataPinOf(std::move(id), std::move(name), std::string(type), false, asset, context);
+    return dataPinOf(std::move(id), std::move(name), std::string(type), optional, asset, context);
 }
 
 [[nodiscard]] PinSpec numberIn(const Asset& asset, const Context& context, std::string id, std::string_view name)
 {
-    return pinOf(asset, context, std::move(id), kNumberType, name);
+    return pinOf(asset, context, std::move(id), kNumberType, name, true);
 }
 
 [[nodiscard]] PinSpec pointIn(const Asset& asset, const Context& context, std::string id, std::string_view name)
 {
-    return pinOf(asset, context, std::move(id), kPointType, name);
+    return pinOf(asset, context, std::move(id), kPointType, name, true);
 }
 
 [[nodiscard]] PinSpec regionIn(const Asset& asset, const Context& context, std::string id, std::string_view name)
 {
-    return pinOf(asset, context, std::move(id), kRegionType, name);
+    return pinOf(asset, context, std::move(id), kRegionType, name, true);
 }
 
 [[nodiscard]] PinSpec pointOut(const Asset& asset, const Context& context, std::string id, std::string_view name)
 {
-    return pinOf(asset, context, std::move(id), kPointType, name);
+    return pinOf(asset, context, std::move(id), kPointType, name, false);
 }
 
 [[nodiscard]] PinSpec regionOut(const Asset& asset, const Context& context, std::string id, std::string_view name)
 {
-    return pinOf(asset, context, std::move(id), kRegionType, name);
+    return pinOf(asset, context, std::move(id), kRegionType, name, false);
 }
 
 [[nodiscard]] PinSpec numberOut(const Asset& asset, const Context& context, std::string id, std::string_view name)
 {
-    return pinOf(asset, context, std::move(id), kNumberType, name);
+    return pinOf(asset, context, std::move(id), kNumberType, name, false);
 }
 
 [[nodiscard]] PinSpec boolOut(const Asset& asset, const Context& context, std::string id, std::string_view name)
 {
-    return pinOf(asset, context, std::move(id), "bool", name);
+    return pinOf(asset, context, std::move(id), "bool", name, false);
 }
 
 void pureNode(NodeSpec& spec, const Context& context, std::string_view key, std::string_view english,
