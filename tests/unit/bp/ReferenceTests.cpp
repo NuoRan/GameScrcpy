@@ -480,3 +480,63 @@ TEST_CASE("R10: references in a folder read the open text of a blueprint that is
 
     std::filesystem::remove_all(folder, ignored);
 }
+
+TEST_CASE("R10: references find a create event block by the function or custom event it makes callable")
+{
+    const std::shared_ptr<const Asset> asset = std::make_shared<const Asset>(bp_test::parse(R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "variables": [],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "",
+      "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 40 },
+        { "id": "n2", "type": "event.custom", "x": 40, "y": 140, "data": { "name": "ready", "params": [] } },
+        { "id": "n3", "type": "delegate.create", "x": 240, "y": 40, "data": { "target": "function:f1" } },
+        { "id": "n4", "type": "delegate.create", "x": 240, "y": 140, "data": { "target": "event:n2" } },
+        { "id": "n5", "type": "delegate.create", "x": 240, "y": 240, "data": { "target": "event:ready" } },
+        { "id": "n6", "type": "delegate.create", "x": 240, "y": 340,
+          "data": { "target": "library:library.ts:burst" } },
+        { "id": "n7", "type": "call.function", "x": 440, "y": 40, "data": { "function": "f1" } }
+      ],
+      "wires": [] },
+    { "id": "f1", "kind": "function", "name": "Combo", "public": true,
+      "inputs": [], "outputs": [], "locals": [],
+      "nodes": [ { "id": "n20", "type": "function.entry", "x": 40, "y": 40 } ],
+      "wires": [] }
+  ]
+})json"));
+    const Blueprint bp = document(asset, refsContext());
+
+    const nlohmann::ordered_json functions = bp.references("function:f1");
+    REQUIRE(functions.size() == 2);
+    CHECK(rowOf(functions, "n7", "call") != nullptr);
+    CHECK(rowOf(functions, "n3", "create") != nullptr);
+
+    const nlohmann::ordered_json events = bp.references("event:ready");
+    REQUIRE(events.size() == 2);
+    CHECK(rowOf(events, "n4", "create") != nullptr);
+    CHECK(rowOf(events, "n5", "create") != nullptr);
+    CHECK(bp.references("event:n2").size() == events.size());
+    CHECK(bp.references("library:library.ts:burst").empty());
+
+    const Node* byFunction = findNode(*asset, "n3");
+    REQUIRE(byFunction != nullptr);
+    const std::vector<std::string> functionTargets = referenceTargets(*asset, *byFunction, *refsContext());
+    REQUIRE(functionTargets.size() == 1);
+    CHECK(functionTargets.front() == "function:f1");
+
+    const Node* byEvent = findNode(*asset, "n5");
+    REQUIRE(byEvent != nullptr);
+    const std::vector<std::string> eventTargets = referenceTargets(*asset, *byEvent, *refsContext());
+    REQUIRE(eventTargets.size() == 1);
+    CHECK(eventTargets.front() == "event:ready");
+
+    const Node* byLibrary = findNode(*asset, "n6");
+    REQUIRE(byLibrary != nullptr);
+    CHECK(referenceTargets(*asset, *byLibrary, *refsContext()).empty());
+}

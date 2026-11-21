@@ -1020,6 +1020,7 @@ constexpr Entry kEntries[] = {
     {"ref:get", QT_TRANSLATE_NOOP("Blueprint", "Get")},
     {"ref:set", QT_TRANSLATE_NOOP("Blueprint", "Set")},
     {"ref:call", QT_TRANSLATE_NOOP("Blueprint", "Call")},
+    {"ref:create", QT_TRANSLATE_NOOP("Blueprint", "Create event")},
     {"ref:bind", QT_TRANSLATE_NOOP("Blueprint", "Bind")},
     {"ref:unbind", QT_TRANSLATE_NOOP("Blueprint", "Unbind")},
     {"ref:unbindAll", QT_TRANSLATE_NOOP("Blueprint", "Unbind all")},

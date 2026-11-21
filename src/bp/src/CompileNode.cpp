@@ -518,6 +518,11 @@ Plan planFunction(Build& b, const Graph& graph, const Node& node)
     return plan;
 }
 
+bool codeLibraryFile(std::string_view file)
+{
+    return file.ends_with(".ts") || file.ends_with(".js");
+}
+
 Plan planExternal(Build& b, const Graph& graph, const Node& node)
 {
     Plan plan;
@@ -534,17 +539,27 @@ Plan planExternal(Build& b, const Graph& graph, const Node& node)
         errorAt(b, "bp.missingMember", graph.id, node.id, "", "“{0}” cannot be imported", file);
         return plan;
     }
-    std::string text = found->second + "[" + jsString(name) + "](__bp.child(__f)";
+    std::string text = found->second + "[" + jsString(name) + "](";
+    bool given = false;
     for (const Param& param : external->signature.inputs) {
-        text += ", " + inExpr(b, graph, node, param.id);
+        if (given) {
+            text += ", ";
+        }
+        text += inExpr(b, graph, node, param.id);
+        given = true;
     }
     plan.expression = text + ")";
     plan.latent = true;
-    plan.result = !external->signature.outputs.empty();
-    for (const Param& param : external->signature.outputs) {
-        plan.outputs.push_back(param.id);
-    }
     plan.valid = true;
+    if (external->kind == ExternalKind::Event) {
+        return plan;
+    }
+    plan.result = !external->signature.outputs.empty();
+    if (!codeLibraryFile(file)) {
+        for (const Param& param : external->signature.outputs) {
+            plan.outputs.push_back(param.id);
+        }
+    }
     return plan;
 }
 
@@ -919,11 +934,24 @@ void emitCallResult(Build& b, const Graph& graph, const Node& node, const Plan& 
         put(b, waited + plan.expression + ";");
         return;
     }
+    std::string first = "result";
+    for (const PinSpec& pin : specOfNode(b, graph, node).outputs) {
+        if (!pin.exec) {
+            first = pin.id;
+            break;
+        }
+    }
     put(b, "const __v = " + waited + plan.expression + ";");
-    std::string text = "__f.out[" + id + "] = { result: __v";
+    const bool whole = std::find(plan.outputs.begin(), plan.outputs.end(), first) == plan.outputs.end();
+    std::string text = "__f.out[" + id + "] = {";
+    if (whole) {
+        text += " " + (validName(first) ? first : jsString(first)) + ": __v";
+    }
+    bool any = whole;
     for (const std::string& out : plan.outputs) {
-        text += ", " + jsString(out) + ": __v === null || __v === undefined ? "
+        text += (any ? ", " : " ") + jsString(out) + ": __v === null || __v === undefined ? "
               + defaultOf(b, nodePinType(b, graph, node, out)) + " : __v[" + jsString(out) + "]";
+        any = true;
     }
     put(b, text + " };");
 }

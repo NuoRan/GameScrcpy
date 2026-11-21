@@ -184,6 +184,7 @@ gs_add_unit_test(gs_script_tests
         unit/script/BpFamTimersTests.cpp
         unit/script/BpFamValidTests.cpp
         unit/script/BpImportTests.cpp
+        unit/script/BpLibraryCallTests.cpp
         unit/script/BpTimelineTests.cpp
         unit/script/BpSampleComponentTests.cpp
         unit/script/ExtensionNodeTests.cpp

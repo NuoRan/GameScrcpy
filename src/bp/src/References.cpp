@@ -242,10 +242,19 @@ std::string nodeMatch(const Graph& graph, const Node& node, const Context& conte
         if (node.type == "call.function" && dataText(node.data, "function") == target.id) {
             return "call";
         }
+        if (node.type == "delegate.create" && dataText(node.data, "target") == "function:" + target.id) {
+            return "create";
+        }
         return {};
     case RefKind::Event:
         if (node.type == "call.event" && dataText(node.data, "event") == target.id) {
             return "call";
+        }
+        if (node.type == "delegate.create") {
+            const std::string encoded = dataText(node.data, "target");
+            if (encoded == "event:" + target.id || (!target.name.empty() && encoded == "event:" + target.name)) {
+                return "create";
+            }
         }
         if (node.type == "dispatcher.bind" || node.type == "dispatcher.unbind") {
             for (const Wire& wire : graph.wires) {
@@ -431,6 +440,12 @@ std::vector<std::string> referenceTargets(const Asset& asset, const Node& node, 
         const std::string event = dataText(node.data, "event");
         if (!event.empty()) {
             add("event:" + event);
+        }
+    }
+    if (node.type == "delegate.create") {
+        const std::string target = dataText(node.data, "target");
+        if (target.starts_with("function:") || target.starts_with("event:")) {
+            add(target);
         }
     }
     if (node.type == "event.custom") {
