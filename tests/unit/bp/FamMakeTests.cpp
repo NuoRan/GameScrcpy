@@ -131,6 +131,15 @@ bool hasEntry(const std::vector<gs::bp::CatalogEntry>& entries, std::string_view
     });
 }
 
+nlohmann::json nodeList(std::vector<nlohmann::json> nodes)
+{
+    nlohmann::json list = nlohmann::json::array();
+    for (nlohmann::json& item : nodes) {
+        list.push_back(std::move(item));
+    }
+    return list;
+}
+
 nlohmann::json eventGraph(nlohmann::json nodes, nlohmann::json wires)
 {
     return {{"id", "g1"},
@@ -146,7 +155,7 @@ nlohmann::json wire(std::string from, std::string fromPin, std::string to, std::
     return {{"from", {std::move(from), std::move(fromPin)}}, {"to", {std::move(to), std::move(toPin)}}};
 }
 
-nlohmann::json fileOf(nlohmann::json graphs, nlohmann::json structs = nlohmann::json::array())
+nlohmann::json fileOf(nlohmann::json graph, nlohmann::json structs = nlohmann::json::array())
 {
     return {{"format", "gamescrcpy.blueprint"},
             {"version", 1},
@@ -155,7 +164,7 @@ nlohmann::json fileOf(nlohmann::json graphs, nlohmann::json structs = nlohmann::
             {"structs", std::move(structs)},
             {"enums", nlohmann::json::array()},
             {"dispatchers", nlohmann::json::array()},
-            {"graphs", std::move(graphs)}};
+            {"graphs", nlohmann::json::array({std::move(graph)})}};
 }
 
 gs::bp::CompileResult compileOf(const nlohmann::json& file)
@@ -258,6 +267,8 @@ TEST_CASE("R10: Set Members in Target exposes picked fields as inputs")
     CHECK(spec.title == "Set Members in Target");
     CHECK(joinIds(spec.inputs) == "value,p2");
     CHECK(spec.inputs.front().type == "struct:t1");
+    CHECK(optionalPin(spec.inputs, "p2"));
+    CHECK_FALSE(optionalPin(spec.inputs, "value"));
     CHECK(joinIds(spec.outputs) == "result");
     REQUIRE(spec.outputs.size() == 1);
     CHECK(spec.outputs.front().type == "struct:t1");
@@ -339,11 +350,12 @@ struct Fixture {
                      nlohmann::json structs = nlohmann::json::array())
         : context(std::make_shared<gs::bp::Context>(labelledContext())),
           asset(std::make_shared<const gs::bp::Asset>(bp_test::parse(
-              fileOf(eventGraph(nlohmann::json(std::move(nodes)), nlohmann::json::array()),
+              fileOf(eventGraph(nodeList(std::move(nodes)), nlohmann::json::array()),
                      std::move(structs))
                   .dump()))),
           blueprint(std::make_unique<gs::bp::Blueprint>(asset, context))
     {
+        REQUIRE(gs::bp::findGraph(*asset, "g1") != nullptr);
     }
 
     Fixture(const Fixture&) = delete;
@@ -470,13 +482,17 @@ TEST_CASE("R10: Break FindOptions reads each property and gives the default when
 {
     const nlohmann::json file = fileOf(eventGraph(
         nlohmann::json::array({bpNode("n1", "event.load"),
-                               bpNode("n2", "break.object", {{"type", "FindOptions"}})}),
-        nlohmann::json::array()));
+                               bpNode("n2", "make.object", {{"type", "FindOptions"}}, {{"threshold", 0.7}}),
+                               bpNode("n3", "break.object", {{"type", "FindOptions"}})}),
+        nlohmann::json::array({wire("n2", "value", "n3", "value")})));
     const gs::bp::CompileResult result = compileOf(file);
     REQUIRE(result.ok);
-    CHECK(result.javascript.find("const __s = null;") != std::string::npos);
+    CHECK(result.javascript.find("const __s = __bp.pure(") != std::string::npos);
     CHECK(result.javascript.find("\"threshold\": __s === null || __s === undefined || __s[\"threshold\"] "
                                  "=== undefined ? 0 : __s[\"threshold\"]")
+          != std::string::npos);
+    CHECK(result.javascript.find("\"max\": __s === null || __s === undefined || __s[\"max\"] === undefined ? 0 : "
+                                 "__s[\"max\"]")
           != std::string::npos);
 }
 
@@ -484,9 +500,11 @@ TEST_CASE("R10: Set Members compiles to a copy with the exposed fields replaced"
 {
     const nlohmann::json file = fileOf(
         eventGraph(nlohmann::json::array({bpNode("n1", "event.load"),
-                                          bpNode("n2", "struct.setMembers", {{"struct", "t1"}, {"expose", {"p2"}}},
+                                          bpNode("n2", "struct.make", {{"struct", "t1"}},
+                                               {{"p1", {{"x", 0.2}, {"y", 0.3}}}, {"p2", 1.5}, {"p3", "keep"}}),
+                                          bpNode("n3", "struct.setMembers", {{"struct", "t1"}, {"expose", {"p2"}}},
                                                {{"p2", 2}})}),
-                   nlohmann::json::array()),
+                   nlohmann::json::array({wire("n2", "value", "n3", "value")})),
         nlohmann::json::array({structTarget()}));
     const gs::bp::CompileResult result = compileOf(file);
     REQUIRE(result.ok);

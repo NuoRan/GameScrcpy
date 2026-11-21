@@ -292,7 +292,7 @@ bool membersSpec(const Asset& asset, const Node& node, const Context& context, N
         for (const Param& field : shape->fields) {
             const std::string fieldId = field.id.empty() ? field.name : field.id;
             if (fieldExposed(exposed, fieldId)) {
-                spec.inputs.push_back(shownPin(paramPinOf(asset, context, field, false), node));
+                spec.inputs.push_back(shownPin(paramPinOf(asset, context, field, true), node));
             }
         }
     }
@@ -555,7 +555,7 @@ bool makePure(Build& b, const Graph& graph, const Node& node)
     for (const Param& field : shape->fields) {
         const std::string fieldId = field.id.empty() ? field.name : field.id;
         defaults += jsString(field.name) + ": " + defaultOf(b, field.type) + ", ";
-        if (fieldExposed(exposed, fieldId)) {
+        if (fieldExposed(exposed, fieldId) && valueGiven(graph, node, fieldId)) {
             changes += jsString(field.name) + ": " + inExpr(b, graph, node, fieldId) + ", ";
         }
     }

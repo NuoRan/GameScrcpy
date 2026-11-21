@@ -281,25 +281,29 @@ TEST_CASE("R10: Make JSON turns a dictionary of dictionaries into the plain obje
     CHECK(saved.find("\"saved\":{\"a\":{\"b\":2}}") != std::string::npos);
 }
 
-TEST_CASE("R10: Set Members keeps the fields it did not touch")
+TEST_CASE("R10: Set Members keeps the fields it did not touch, exposed or not")
 {
     const nlohmann::json file = bpfile(
         nlohmann::json::array({bpn("n1", "event.load"),
                                bpn("n2", "struct.make", {{"struct", "t1"}},
                                     {{"p1", {{"x", 0.2}, {"y", 0.3}}}, {"p2", 1.5}, {"p3", "keep"}}),
-                               bpn("n3", "struct.setMembers", {{"struct", "t1"}, {"expose", {"p2"}}}, {{"p2", 9}}),
+                               bpn("n3", "struct.setMembers", {{"struct", "t1"}, {"expose", {"p1", "p2"}}},
+                                    {{"p2", 9}}),
                                bpn("n4", "struct.break", {{"struct", "t1"}}),
                                bpn("n5", "call.api", {{"member", "ui.toast"}}),
-                               bpn("n6", "call.api", {{"member", "ui.toast"}})}),
+                               bpn("n6", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n7", "call.api", {{"member", "ui.toast"}})}),
         nlohmann::json::array({bpw("n1", "then", "n5", "exec"), bpw("n5", "then", "n6", "exec"),
-                               bpw("n2", "value", "n3", "value"), bpw("n3", "result", "n4", "value"),
-                               bpw("n4", "p3", "n5", "message"), bpw("n4", "p2", "n6", "message")}),
+                               bpw("n6", "then", "n7", "exec"), bpw("n2", "value", "n3", "value"),
+                               bpw("n3", "result", "n4", "value"), bpw("n4", "p3", "n5", "message"),
+                               bpw("n4", "p2", "n6", "message"), bpw("n4", "p1", "n7", "message")}),
         nlohmann::json::array(), structTargets());
     Harness harness;
     harness.load(compiled(file));
     harness.settle();
     CHECK_FALSE(harness.failed());
-    REQUIRE(harness.services().toasts.size() == 2);
+    REQUIRE(harness.services().toasts.size() == 3);
     CHECK(harness.services().toasts.front() == "keep");
-    CHECK(harness.services().toasts.back() == "9");
+    CHECK(harness.services().toasts[1] == "9");
+    CHECK(harness.services().toasts.back() == "0.2, 0.3");
 }
