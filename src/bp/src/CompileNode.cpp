@@ -1057,7 +1057,7 @@ std::string literalOf(Build& b, std::string_view text, const nlohmann::json& val
     case Base::Any:
         return jsonLiteral(value);
     case Base::Object:
-        return "null";
+        return value.is_object() || value.is_array() ? jsonLiteral(value) : "null";
     }
     return "null";
 }

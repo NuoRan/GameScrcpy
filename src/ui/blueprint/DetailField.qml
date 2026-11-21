@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
@@ -16,6 +17,9 @@ Column {
     readonly property bool action: kind === "action"
     readonly property var choices: spec.choices ?? []
     readonly property bool unset: spec.isDefault === true
+    property string problem: ""
+    property string jsonError: ""
+    readonly property string errorText: jsonError !== "" ? jsonError : problem
 
     signal edited(var value)
     signal activated()
@@ -38,6 +42,30 @@ Column {
 
     function wholeStep(step: var): bool {
         return typeof step === "number" && step >= 1 && Number.isInteger(step)
+    }
+
+    function jsonText(): string {
+        const value = field.spec.value
+        if (value === undefined || value === null)
+            return ""
+        return JSON.stringify(value, null, 2)
+    }
+
+    function commitJson(text) {
+        const typed = String(text ?? "").trim()
+        field.jsonError = ""
+        if (typed === "") {
+            field.edited(null)
+            return
+        }
+        let parsed
+        try {
+            parsed = JSON.parse(typed)
+        } catch (fault) {
+            field.jsonError = qsTr("This is not valid JSON")
+            return
+        }
+        field.edited(parsed)
     }
 
     function nameOf(capture: var): string {
@@ -109,6 +137,8 @@ Column {
                 return sliderEditor
             case "text":
                 return textEditor
+            case "json":
+                return jsonEditor
             case "list":
                 return listView
             case "params":
@@ -315,6 +345,79 @@ Column {
         ParamEditor {
             spec: field.spec
             onEdited: value => field.edited(value)
+        }
+    }
+
+    Component {
+        id: jsonEditor
+
+        Item {
+            width: field.width
+            implicitHeight: jsonFrame.height + (field.errorText !== "" ? jsonMessage.implicitHeight + Theme.space.xs : 0)
+
+            Rectangle {
+                id: jsonFrame
+
+                width: parent.width
+                height: Theme.size.bpListRow * 3
+                radius: Theme.radius.sm
+                color: Theme.colors.bgSunken
+                border.width: Theme.size.stroke
+                border.color: field.errorText !== "" ? Theme.colors.danger
+                              : area.activeFocus ? Theme.colors.accent : Theme.colors.strokeDefault
+                clip: true
+
+                Flickable {
+                    id: jsonScroller
+
+                    anchors.fill: parent
+                    anchors.margins: Theme.size.stroke
+                    contentWidth: width
+                    contentHeight: Math.max(height, area.implicitHeight + 2 * Theme.space.xs)
+                    boundsBehavior: Flickable.StopAtBounds
+                    flickableDirection: Flickable.VerticalFlick
+                    clip: true
+
+                    T.TextArea {
+                        id: area
+
+                        objectName: "bpFieldJsonText_" + field.name
+                        x: Theme.space.xs
+                        y: Theme.space.xs
+                        width: jsonScroller.width - 2 * Theme.space.xs
+                        height: Math.max(implicitHeight, jsonScroller.height - 2 * Theme.space.xs)
+                        text: field.jsonText()
+                        color: Theme.colors.textPrimary
+                        placeholderText: field.unset ? qsTr("Default") : ""
+                        placeholderTextColor: Theme.colors.textTertiary
+                        selectionColor: Theme.colors.accentLine
+                        selectedTextColor: Theme.colors.textPrimary
+                        wrapMode: Text.Wrap
+                        selectByMouse: true
+                        font.family: Theme.type.monoFamily
+                        font.pixelSize: Theme.type.caption.size
+                        Accessible.name: field.spec.label ?? ""
+                        onActiveFocusChanged: {
+                            if (!activeFocus)
+                                field.commitJson(area.text)
+                        }
+                    }
+                }
+            }
+
+            Text {
+                id: jsonMessage
+
+                objectName: "bpFieldJsonError_" + field.name
+                y: jsonFrame.height + Theme.space.xs
+                width: parent.width
+                visible: field.errorText !== ""
+                textFormat: Text.PlainText
+                text: field.errorText
+                color: Theme.colors.dangerText
+                font.pixelSize: Theme.type.caption.size
+                wrapMode: Text.Wrap
+            }
         }
     }
 

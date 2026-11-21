@@ -897,3 +897,54 @@ TEST_CASE("R10 BP-APP-160 a component blueprint implements a profile interface a
     CHECK(pageKeys(model).size() == 1);
     CHECK_FALSE(model.sidebarText().contains(QStringLiteral("Damageable")));
 }
+
+TEST_CASE("R10 BP-APP-170 a json value typed into the panel reaches the file and a wrong one is refused")
+{
+    const Application application;
+    const QString withFind = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"call.api","x":40,"y":60,"data":{"member":"vision.find"},"values":{"image":"pickup"},"comment":""}],"wires":[],"comments":[]}]})json");
+    FakeText text(withFind);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.setSelection({QStringLiteral("n1")});
+
+    QVariantMap options;
+    for (const QVariant& group : model.details().value(QStringLiteral("groups")).toList()) {
+        for (const QVariant& field : group.toMap().value(QStringLiteral("fields")).toList()) {
+            const QVariantMap spec = field.toMap();
+            if (spec.value(QStringLiteral("name")).toString() == QStringLiteral("options")) {
+                options = spec;
+            }
+        }
+    }
+    REQUIRE_FALSE(options.isEmpty());
+    CHECK(options.value(QStringLiteral("kind")).toString() == QStringLiteral("json"));
+    CHECK(options.value(QStringLiteral("type")).toString() == QStringLiteral("object:FindOptions"));
+    CHECK(options.value(QStringLiteral("isDefault")).toBool());
+
+    CHECK(model.editDetail(QStringLiteral("options"), QVariantMap{{QStringLiteral("threshold"), 0.8}}).isEmpty());
+    CHECK(text.edits() == 1);
+    CHECK(text.text().contains(QStringLiteral("threshold")));
+
+    QVariantMap written;
+    for (const QVariant& group : model.details().value(QStringLiteral("groups")).toList()) {
+        for (const QVariant& field : group.toMap().value(QStringLiteral("fields")).toList()) {
+            if (field.toMap().value(QStringLiteral("name")).toString() == QStringLiteral("options")) {
+                written = field.toMap();
+            }
+        }
+    }
+    CHECK_FALSE(written.isEmpty());
+    CHECK(written.value(QStringLiteral("isDefault")).toBool() == false);
+    CHECK(written.value(QStringLiteral("value")).toMap().value(QStringLiteral("threshold")).toDouble()
+          == doctest::Approx(0.8));
+
+    const QString before = text.text();
+    const QString problem = model.editDetail(QStringLiteral("options"),
+                                             QVariantMap{{QStringLiteral("threshold"), QStringLiteral("high")}});
+    CHECK_FALSE(problem.isEmpty());
+    CHECK(problem.contains(QStringLiteral("threshold")));
+    CHECK(text.text() == before);
+    CHECK(text.edits() == 1);
+}

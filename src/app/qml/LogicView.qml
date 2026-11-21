@@ -589,7 +589,12 @@ Item {
                 anchors.fill: parent
                 visible: blueprintDetails.shown
                 details: blueprintModel.details
-                onFieldEdited: (name, value) => view.report(blueprintModel.editDetail(name, value))
+                onFieldEdited: (name, value) => {
+                    const problem = blueprintModel.editDetail(name, value)
+                    blueprintDetails.problemField = problem === "" ? "" : name
+                    blueprintDetails.problemText = problem
+                    view.report(problem)
+                }
                 onActionTriggered: name => view.runDetailAction(name)
             },
             Item {

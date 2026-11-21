@@ -1430,6 +1430,138 @@ TEST_CASE("R10: a placed component's setting is a choice in the details and can 
     CHECK_FALSE(dataOf(*cleared.asset, "n1").contains("prop"));
 }
 
+TEST_CASE("R10: an object pin is a json field that the model checks against the API")
+{
+    Fixture fixture(R"json({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "structs": [ { "id": "t1", "name": "Target", "fields": [
+      { "id": "p1", "name": "where", "type": "point", "default": { "x": 0.5, "y": 0.5 } },
+      { "id": "p2", "name": "title", "type": "text", "default": "" } ] } ],
+  "enums": [], "dispatchers": [],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "call.api", "x": 40, "y": 60,
+          "data": { "member": "vision.find" }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "struct.break", "x": 40, "y": 200,
+          "data": { "struct": "t1" }, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})json");
+    const Json details = fixture.blueprint->details("g1", "n1");
+    const Json* options = detailField(details, "options");
+    REQUIRE(options != nullptr);
+    CHECK((*options)["kind"] == "json");
+    CHECK((*options)["type"] == "object:FindOptions");
 
+    const gs::bp::Outcome set = fixture.blueprint->editDetail("g1", "n1", "options",
+                                                              nlohmann::json{{"threshold", 0.8}});
+    REQUIRE_MESSAGE(set.ok(), set.reason);
+    CHECK(valuesOf(*set.asset, "n1")["options"]["threshold"] == 0.8);
+    fixture.adopt(set);
 
+    const Json shown = fixture.blueprint->details("g1", "n1");
+    const Json* kept = detailField(shown, "options");
+    REQUIRE(kept != nullptr);
+    CHECK((*kept)["value"]["threshold"] == 0.8);
+    CHECK((*kept)["isDefault"] == false);
 
+    const gs::bp::Outcome wrongNumber = fixture.blueprint->editDetail("g1", "n1", "options",
+                                                                      nlohmann::json{{"threshold", "high"}});
+    CHECK_FALSE(wrongNumber.ok());
+    CHECK(wrongNumber.reason.find("threshold") != std::string::npos);
+
+    const gs::bp::Outcome unknownKey = fixture.blueprint->editDetail("g1", "n1", "options",
+                                                                     nlohmann::json{{"nonsense", 1}});
+    CHECK_FALSE(unknownKey.ok());
+    CHECK(unknownKey.reason.find("nonsense") != std::string::npos);
+
+    const gs::bp::Outcome notAnObject = fixture.blueprint->editDetail("g1", "n1", "options",
+                                                                      nlohmann::json::array({1, 2}));
+    CHECK_FALSE(notAnObject.ok());
+
+    const gs::bp::Outcome cleared = fixture.blueprint->editDetail("g1", "n1", "options", nullptr);
+    REQUIRE(cleared.ok());
+    CHECK(!valuesOf(*cleared.asset, "n1").contains("options"));
+}
+
+TEST_CASE("R10: a struct pin is a json field that keeps the fields of the struct")
+{
+    Fixture fixture(R"json({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "structs": [ { "id": "t1", "name": "Target", "fields": [
+      { "id": "p1", "name": "where", "type": "point", "default": { "x": 0.5, "y": 0.5 } },
+      { "id": "p2", "name": "title", "type": "text", "default": "" } ] } ],
+  "enums": [], "dispatchers": [],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n4", "type": "struct.break", "x": 40, "y": 60,
+          "data": { "struct": "t1" }, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})json");
+    const Json details = fixture.blueprint->details("g1", "n4");
+    const Json* value = detailField(details, "value");
+    REQUIRE(value != nullptr);
+    CHECK((*value)["kind"] == "json");
+    CHECK((*value)["type"] == "struct:t1");
+    CHECK((*value)["value"]["where"]["x"] == 0.5);
+
+    const gs::bp::Outcome set = fixture.blueprint->editDetail(
+        "g1", "n4", "value",
+        nlohmann::json{{"where", nlohmann::json{{"x", 0.1}, {"y", 0.2}}}, {"title", "door"}});
+    REQUIRE_MESSAGE(set.ok(), set.reason);
+    CHECK(valuesOf(*set.asset, "n4")["value"]["title"] == "door");
+    fixture.adopt(set);
+
+    const gs::bp::Outcome unknown = fixture.blueprint->editDetail("g1", "n4", "value", nlohmann::json{{"nope", 1}});
+    CHECK_FALSE(unknown.ok());
+    CHECK(unknown.reason.find("nope") != std::string::npos);
+
+    const gs::bp::Outcome badPoint = fixture.blueprint->editDetail(
+        "g1", "n4", "value",
+        nlohmann::json{{"where", nlohmann::json{{"x", "left"}, {"y", 0.2}}}, {"title", "door"}});
+    CHECK_FALSE(badPoint.ok());
+    CHECK(badPoint.reason.find("where.x") != std::string::npos);
+}
+
+TEST_CASE("R10: a list of points is a json field checked element by element")
+{
+    Fixture fixture(R"json({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [], "structs": [], "enums": [], "dispatchers": [],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n2", "type": "call.function", "x": 40, "y": 60,
+          "data": { "function": "f1" }, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] },
+    { "id": "f1", "kind": "function", "name": "Combo", "public": false, "pure": false, "category": "",
+      "description": "",
+      "inputs": [ { "id": "p1", "name": "spots", "type": "list<point>", "default": [] } ],
+      "outputs": [], "locals": [],
+      "nodes": [ { "id": "n3", "type": "function.entry", "x": 40, "y": 60, "data": {}, "values": {},
+                   "comment": "" } ],
+      "wires": [], "comments": [] }
+  ]
+})json");
+    const Json details = fixture.blueprint->details("g1", "n2");
+    const Json* spots = detailField(details, "p1");
+    REQUIRE(spots != nullptr);
+    CHECK((*spots)["kind"] == "json");
+    CHECK((*spots)["type"] == "list<point>");
+
+    const gs::bp::Outcome set = fixture.blueprint->editDetail(
+        "g1", "n2", "p1",
+        nlohmann::json::array({nlohmann::json{{"x", 0.1}, {"y", 0.2}}, nlohmann::json{{"x", 0.3}, {"y", 0.4}}}));
+    REQUIRE_MESSAGE(set.ok(), set.reason);
+    CHECK(valuesOf(*set.asset, "n2")["p1"].size() == 2);
+    fixture.adopt(set);
+
+    const gs::bp::Outcome bad = fixture.blueprint->editDetail(
+        "g1", "n2", "p1",
+        nlohmann::json::array({nlohmann::json{{"x", 0.1}, {"y", 0.2}}, nlohmann::json{{"x", "left"}, {"y", 0.4}}}));
+    CHECK_FALSE(bad.ok());
+    CHECK(bad.reason.find("[1].x") != std::string::npos);
+
+    const gs::bp::Outcome notAList = fixture.blueprint->editDetail("g1", "n2", "p1", nlohmann::json{{"x", 0.1}});
+    CHECK_FALSE(notAList.ok());
+}

@@ -4,6 +4,7 @@ add_library(gs_bp STATIC
     include/gs/bp/Blueprint.h
     include/gs/bp/Compile.h
     include/gs/bp/Context.h
+    include/gs/bp/Literals.h
     include/gs/bp/Nodes.h
     include/gs/bp/References.h
     include/gs/bp/Rules.h
@@ -31,6 +32,7 @@ add_library(gs_bp STATIC
     src/Families.cpp
     src/Families.h
     src/Interface.cpp
+    src/Literals.cpp
     src/Macro.cpp
     src/MacroShared.h
     src/Members.cpp

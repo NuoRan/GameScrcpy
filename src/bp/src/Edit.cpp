@@ -2,6 +2,7 @@
 
 #include "TimelineShared.h"
 
+#include "gs/bp/Literals.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
 
@@ -376,7 +377,7 @@ bool fitsType(const Asset& asset, const Type& type, const Json& value, int depth
         return std::ranges::find(definition->options, option) != definition->options.end();
     }
     case Base::Object:
-        return false;
+        return value.is_object();
     case Base::Any:
         return true;
     }
@@ -594,8 +595,13 @@ Outcome Blueprint::setValue(std::string_view node, std::string_view pin, const n
     }
     const bool empty = value.is_null()
                     || (value.is_string() && value.get<std::string>().empty() && found->editor != "text");
-    if (!empty && !fitsPin(asset(), *found, value)) {
-        return refused(context(), "reason:badValue");
+    if (!empty) {
+        if (const std::string problem = literalProblem(asset(), context(), found->type, value); !problem.empty()) {
+            return refuse(problem);
+        }
+        if (!fitsPin(asset(), *found, value)) {
+            return refused(context(), "reason:badValue");
+        }
     }
     Asset next = asset();
     Graph* canvas = findGraph(next, owner->id);

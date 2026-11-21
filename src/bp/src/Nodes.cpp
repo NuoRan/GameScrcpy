@@ -141,7 +141,7 @@ void decorate(PinSpec& pin, const Asset& asset, const Context& context)
 {
     const std::optional<Type> parsed = parseType(pin.type);
     if (!parsed || parsed->container != Container::None) {
-        pin.editor.clear();
+        pin.editor = "json";
         return;
     }
     pin.editor = baseEditor(parsed->base);
@@ -188,9 +188,11 @@ void decorate(PinSpec& pin, const Asset& asset, const Context& context)
     case Base::Text:
     case Base::Color:
     case Base::Key:
+        break;
     case Base::Struct:
     case Base::Object:
     case Base::Any:
+        pin.editor = "json";
         break;
     }
 }
@@ -1794,7 +1796,7 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
         if (param.name == "options") {
             PinSpec made = dataPin(param.name, paramLabel(member.label, param.name), optionTypeOf(param.type), true, a,
                                    c);
-            made.editor.clear();
+            made.editor = "json";
             applyValue(made);
             in(std::move(made));
             continue;
@@ -1809,7 +1811,7 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
         }
         if (param.rest) {
             PinSpec made = dataPin(param.name, paramLabel(member.label, param.name), "list<any>", true, a, c);
-            made.editor.clear();
+            made.editor = "json";
             applyValue(made);
             in(std::move(made));
             continue;

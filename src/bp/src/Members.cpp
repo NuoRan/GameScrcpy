@@ -4,6 +4,7 @@
 #include "TimelineShared.h"
 
 #include "gs/bp/Api.h"
+#include "gs/bp/Literals.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
 
@@ -212,8 +213,11 @@ std::string editorKindOf(const PinSpec& pin)
         return pin.editor;
     }
     const std::optional<Type> type = parseType(pin.type);
-    if (!type.has_value() || type->container != Container::None) {
+    if (!type.has_value()) {
         return "readonly";
+    }
+    if (type->container != Container::None) {
+        return "json";
     }
     switch (type->base) {
     case Base::Bool:
@@ -230,9 +234,17 @@ std::string editorKindOf(const PinSpec& pin)
     case Base::Component:
     case Base::Enum:
         return "choice";
-    default:
+    case Base::Struct:
+    case Base::Object:
+    case Base::Any:
+        return "json";
+    case Base::Point:
+    case Base::Region:
+    case Base::Image:
+    case Base::Color:
         return "readonly";
     }
+    return "readonly";
 }
 
 double holdMsOf(const Node& node)
@@ -520,7 +532,7 @@ Json countField(const Context& context, const Node& node)
     return count;
 }
 
-Json valueFieldOf(const Node& node, const PinSpec& pin)
+Json valueFieldOf(const Node& node, const PinSpec& pin, const Context& context)
 {
     Json value = pin.defaultValue;
     bool given = false;
@@ -533,6 +545,10 @@ Json valueFieldOf(const Node& node, const PinSpec& pin)
     }
     const std::string kind = editorKindOf(pin);
     Json made = field(pin.id, pin.label.empty() ? pin.id : pin.label, kind, value);
+    if (kind == "json") {
+        made["type"] = pin.type;
+        made["info"] = say(context, "detail:jsonValue");
+    }
     if (kind == "toggle" && !value.is_boolean()) {
         made["value"] = boolMember(node.values, pin.id, false);
     }
@@ -858,7 +874,7 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
             continue;
         }
         named.insert(pin.id);
-        fields.push_back(valueFieldOf(node, pin));
+        fields.push_back(valueFieldOf(node, pin, context));
     }
     return fields;
 }
@@ -1930,9 +1946,12 @@ FieldResult editNodeField(Asset& asset, Graph& graph, std::string_view nodeId, c
         }
         if (value.is_null()) {
             node->values.erase(name);
-        } else {
-            node->values[name] = value;
+            return handled();
         }
+        if (const std::string problem = literalProblem(asset, context, pin.type, value); !problem.empty()) {
+            return failed(problem);
+        }
+        node->values[name] = value;
         return handled();
     }
     return FieldResult{};

@@ -9,10 +9,17 @@ Item {
 
     property var details: ({})
     property var keyName: null
+    property string problemField: ""
+    property string problemText: ""
     readonly property bool empty: (details?.title ?? "") === "" && (details?.groups ?? []).length === 0
 
     signal fieldEdited(string name, var value)
     signal actionTriggered(string name)
+
+    onDetailsChanged: {
+        panel.problemField = ""
+        panel.problemText = ""
+    }
 
     objectName: "bpDetails"
     implicitWidth: Theme.size.workbenchSidebar
@@ -157,6 +164,8 @@ Item {
                                 width: fieldColumn.width
                                 spec: fieldItem.modelData
                                 keyName: panel.keyName
+                                problem: panel.problemField === (fieldItem.spec.name ?? "")
+                                         ? panel.problemText : ""
                                 onEdited: value => panel.fieldEdited(fieldItem.spec.name ?? "", value)
                                 onActivated: panel.actionTriggered(fieldItem.spec.name ?? "")
                             }

@@ -1199,3 +1199,28 @@ TEST_CASE("R10: a value from another event connects and stays wired")
     CHECK(linked.notice.empty());
     CHECK(hasWire(*linked.asset, "g1", "n3", "result", "n4", "value"));
 }
+
+TEST_CASE("R10: setValue writes a json object and refuses what its type does not take")
+{
+    const Asset start = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "call.api", "x": 40, "y": 60,
+          "data": { "member": "vision.find" }, "values": { "image": "pickup" }, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})");
+    Session current = session(start);
+    const Outcome written = current.blueprint.setValue("n1", "options", nlohmann::json{{"threshold", 0.8}});
+    REQUIRE_MESSAGE(written.ok(), written.reason);
+    CHECK(findNode(*written.asset, "n1")->values["options"]["threshold"] == 0.8);
+
+    const Outcome wrongNumber = current.blueprint.setValue("n1", "options", nlohmann::json{{"threshold", "high"}});
+    CHECK_FALSE(wrongNumber.ok());
+    CHECK(wrongNumber.asset == nullptr);
+    CHECK(wrongNumber.reason.find("threshold") != std::string::npos);
+
+    CHECK_FALSE(current.blueprint.setValue("n1", "options", "high").ok());
+    CHECK_FALSE(current.blueprint.setValue("n1", "options", nlohmann::json::array({0.8})).ok());
+}

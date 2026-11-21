@@ -223,6 +223,8 @@ constexpr Entry kEntries[] = {
 
     {"details:keyEvent", QT_TRANSLATE_NOOP("Blueprint", "Key event")},
     {"detail:key", QT_TRANSLATE_NOOP("Blueprint", "Key")},
+    {"detail:jsonValue",
+     QT_TRANSLATE_NOOP("Blueprint", "Written as JSON: { \"threshold\": 0.8 }, [1, 2] or \"text\"")},
     {"detail:when", QT_TRANSLATE_NOOP("Blueprint", "When it counts")},
     {"detail:holdFor", QT_TRANSLATE_NOOP("Blueprint", "Hold for")},
     {"detail:interval", QT_TRANSLATE_NOOP("Blueprint", "Every")},
@@ -300,6 +302,8 @@ constexpr Entry kEntries[] = {
     {"reason:badConvert", QT_TRANSLATE_NOOP("Blueprint", "There is no conversion from %1 to %2")},
     {"reason:convertNeedsValue",
      QT_TRANSLATE_NOOP("Blueprint", "Connect a value to the Convert block before choosing what it makes")},
+    {"reason:badValue", QT_TRANSLATE_NOOP("Blueprint", "That is not a value this pin takes")},
+    {"reason:badValueAt", QT_TRANSLATE_NOOP("Blueprint", "“%1” does not take this value")},
     {"reason:timelineHere", QT_TRANSLATE_NOOP("Blueprint", "A timeline works only in an event graph")},
     {"reason:timelineData", QT_TRANSLATE_NOOP("Blueprint", "The timeline's settings cannot be read")},
     {"reason:timelineName", QT_TRANSLATE_NOOP("Blueprint", "A timeline needs a name")},

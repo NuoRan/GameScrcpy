@@ -637,5 +637,48 @@ Item {
             wait(0)
             verify(findChild(details, "bpParamUp_inputs_0").enabled === false)
         }
+
+        function test_aJsonFieldTakesJsonAndSaysWhatIsWrong() {
+            const field = (name, label, kind, value, unset, extra) => Object.assign({
+                name: name, label: label, kind: kind, value: value, caption: "", info: "", unit: "",
+                choices: [], items: [], entries: []
+            }, unset ? { isDefault: true } : {}, extra ?? {})
+            details.details = {
+                icon: "", tone: "", title: "vision.find", subtitle: "", code: "", codeLine: 0,
+                groups: [{ title: "", fields: [
+                    field("options", "选项", "json", { threshold: 0.8 }, true, { type: "object:FindOptions" })
+                ] }]
+            }
+            wait(0)
+            const box = findChild(details, "bpField_options")
+            verify(box !== null)
+            const area = findChild(details, "bpFieldJsonText_options")
+            verify(area !== null)
+            verify(area.text.indexOf("0.8") >= 0)
+            compare(findChild(details, "bpFieldJsonError_options").visible, false)
+
+            box.commitJson('{"threshold": 0.5}')
+            compare(edits.count, 1)
+            compare(argsOf(edits, 0)[0], "options")
+            compare(argsOf(edits, 0)[1].threshold, 0.5)
+
+            box.commitJson("{oops")
+            compare(edits.count, 1)
+            const error = findChild(details, "bpFieldJsonError_options")
+            verify(error.visible)
+            verify(error.text !== "")
+
+            box.commitJson("")
+            compare(edits.count, 2)
+            compare(argsOf(edits, 1)[1], null)
+
+            details.problemField = "options"
+            details.problemText = "“threshold” does not take this value"
+            verify(error.visible)
+            compare(error.text, "“threshold” does not take this value")
+            details.problemField = ""
+            details.problemText = ""
+            verify(!error.visible)
+        }
     }
 }

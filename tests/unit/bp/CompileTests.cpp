@@ -706,4 +706,44 @@ TEST_CASE("R10: another blueprint reads a component's setting through its prop")
     CHECK_FALSE(missing.ok);
 }
 
+TEST_CASE("R10: a json value typed into a pin compiles to the literal it describes")
+{
+    const nlohmann::json find = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"),
+                               node("n2", "call.api", {{"member", "vision.find"}},
+                                    {{"image", "pickup"}, {"options", {{"threshold", 0.8}, {"max", 2}}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult found = compileOf(find);
+    INFO((found.diagnostics.empty() ? std::string() : found.diagnostics.front().text));
+    REQUIRE(found.ok);
+    CHECK(found.javascript.find("{\"max\":2,\"threshold\":0.8}") != std::string::npos);
 
+    nlohmann::json function = {{"id", "f1"},
+                               {"kind", "function"},
+                               {"name", "Spread"},
+                               {"public", false},
+                               {"pure", false},
+                               {"category", ""},
+                               {"description", ""},
+                               {"inputs", {{{"id", "p1"}, {"name", "spots"}, {"type", "list<point>"}}}},
+                               {"outputs", nlohmann::json::array()},
+                               {"locals", nlohmann::json::array()},
+                               {"nodes", nlohmann::json::array({node("n3", "function.entry"),
+                                                                node("n4", "function.return")})},
+                               {"wires", nlohmann::json::array({wire("n3", "then", "n4", "exec")})},
+                               {"comments", nlohmann::json::array()}};
+    const nlohmann::json spread = fileOf(nlohmann::json::array(
+        {eventGraph("g1",
+                    nlohmann::json::array({node("n1", "event.load"),
+                                           node("n2", "call.function", {{"function", "f1"}},
+                                                {{"p1", nlohmann::json::array({nlohmann::json{{"x", 0.1}, {"y", 0.2}},
+                                                                               nlohmann::json{{"x", 0.3},
+                                                                                              {"y", 0.4}}})}})}),
+                    nlohmann::json::array({wire("n1", "then", "n2", "exec")})),
+         function}));
+    const gs::bp::CompileResult spreadCompiled = compileOf(spread);
+    INFO((spreadCompiled.diagnostics.empty() ? std::string() : spreadCompiled.diagnostics.front().text));
+    REQUIRE(spreadCompiled.ok);
+    CHECK(spreadCompiled.javascript.find("[{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.4 }]") != std::string::npos);
+}

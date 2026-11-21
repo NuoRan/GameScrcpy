@@ -15,13 +15,18 @@ Item {
     property bool typing: false
     property bool capturing: false
     property int pending: 0
+    property bool invalid: false
+    property string typedText: ""
     readonly property string kind: pin.editor ?? ""
     readonly property bool editing: typing || capturing
     readonly property bool picks: kind === "point" || kind === "region" || kind === "image"
     readonly property bool typed: kind === "number" || kind === "duration" || kind === "text" || kind === "code"
+                                 || kind === "json"
     readonly property string shown: {
         if (capturing)
             return qsTr("Press a key…")
+        if (invalid)
+            return typedText
         if ((pin.value ?? "") !== "")
             return pin.value
         if (kind === "toggle")
@@ -51,11 +56,16 @@ Item {
     function startTyping() {
         if (readOnly)
             return
+        const carried = invalid ? typedText : ""
+        invalid = false
         let start = ""
         if (kind === "number")
             start = typeof pin.raw === "number" ? String(pin.raw) : ""
         else if (kind === "duration")
             start = typeof pin.raw === "number" ? String(pin.raw / 1000) : ""
+        else if (kind === "json")
+            start = carried !== "" ? carried
+                                   : pin.raw === null || pin.raw === undefined ? "" : JSON.stringify(pin.raw)
         else
             start = typeof pin.raw === "string" ? pin.raw : (pin.value ?? "")
         input.text = start
@@ -79,9 +89,26 @@ Item {
                     if (value >= low && value <= high && value !== pin.raw)
                         committed(value)
                 }
+            } else if (kind === "json") {
+                const typed = text.trim()
+                if (typed === "") {
+                    if (pin.raw !== null && pin.raw !== undefined)
+                        committed(null)
+                } else {
+                    try {
+                        committed(JSON.parse(typed))
+                    } catch (fault) {
+                        invalid = true
+                        typedText = text
+                        hintShown(qsTr("This is not valid JSON"), chip.mapToItem(null, 0, chip.height))
+                    }
+                }
             } else if (text !== (pin.raw ?? "")) {
                 committed(text)
             }
+        } else {
+            invalid = false
+            typedText = ""
         }
         finished()
     }
@@ -208,7 +235,8 @@ Item {
             radius: Theme.radius.xs
             color: Theme.colors.bpChip
             border.width: Theme.size.stroke
-            border.color: editor.editing ? Theme.colors.accent
+            border.color: editor.invalid ? Theme.colors.danger
+                                         : editor.editing ? Theme.colors.accent
                                          : chipArea.containsMouse && !editor.readOnly ? Theme.colors.strokeStrong
                                                                                       : Theme.colors.strokeDefault
 
