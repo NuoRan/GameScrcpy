@@ -635,7 +635,7 @@ TEST_CASE("R10: a component blueprint reads its own setting through its prop")
             "g1",
             nlohmann::json::array({node("n1", "event.ready"), prop,
                                    node("n3", "call.api", {{"member", "ui.toast"}})}),
-            nlohmann::json::array({wire("n1", "then", "n3", "exec"), wire("n2", "value", "n3", "message")})}),
+            nlohmann::json::array({wire("n1", "then", "n3", "exec"), wire("n2", "value", "n3", "message")}))}),
         variables);
     const gs::bp::Asset asset = bp_test::parse(file.dump());
     const std::shared_ptr<gs::bp::Context> context = bp_test::context("component.gsbp");
