@@ -845,7 +845,8 @@ private:
             return {"Math.random()", false};
         }
         for (const std::string_view plain : {"abs", "min", "max", "floor", "ceil", "round", "sqrt", "sin", "cos",
-                                             "tan", "atan2", "pow"}) {
+                                             "tan", "atan2", "pow", "exp", "log", "sign", "trunc", "asin", "acos",
+                                             "atan"}) {
             if (name == plain && !args.empty()) {
                 std::string text = "Math." + name + "(";
                 for (std::size_t i = 0; i < args.size(); ++i) {

@@ -1,1 +1,444 @@
+#include "Fixture.h"
+
+#include <gs/bp/Blueprint.h>
+#include <gs/bp/Compile.h>
+#include <gs/bp/Nodes.h>
+#include <gs/bp/Rules.h>
+#include <gs/bp/Types.h>
+
 #include <doctest/doctest.h>
+
+#include <string>
+#include <string_view>
+#include <set>
+#include <utility>
+#include <vector>
+
+using namespace gs::bp;
+using namespace bp_test;
+
+namespace {
+
+using Json = nlohmann::json;
+
+nlohmann::json node(std::string id, std::string type, nlohmann::json data = nlohmann::json::object(),
+                    nlohmann::json values = nlohmann::json::object())
+{
+    return {{"id", std::move(id)},   {"type", std::move(type)}, {"x", 0},   {"y", 0},
+            {"data", std::move(data)}, {"values", std::move(values)}, {"comment", ""}};
+}
+
+nlohmann::json wire(std::string from, std::string fromPin, std::string to, std::string toPin)
+{
+    return {{"from", {std::move(from), std::move(fromPin)}}, {"to", {std::move(to), std::move(toPin)}}};
+}
+
+nlohmann::json fileJson(nlohmann::json nodes, nlohmann::json wires)
+{
+    Json variables = Json::array();
+    variables.push_back(Json{{"id", "v1"}, {"name", "Count"}, {"type", "int"}, {"default", 0}});
+    variables.push_back(Json{{"id", "v2"}, {"name", "Ratio"}, {"type", "float"}, {"default", 0.5}});
+    Json graph = {{"id", "g1"},       {"kind", "event"}, {"name", "Graph"}, {"nodes", std::move(nodes)},
+                  {"wires", std::move(wires)}, {"comments", Json::array()}};
+    return {{"format", "gamescrcpy.blueprint"},
+            {"version", 1},
+            {"kind", "profile"},
+            {"variables", std::move(variables)},
+            {"structs", Json::array()},
+            {"enums", Json::array()},
+            {"dispatchers", Json::array()},
+            {"graphs", Json::array({std::move(graph)})}};
+}
+
+KeyLabels& labelsWithTexts()
+{
+    static KeyLabels made = [] {
+        KeyLabels labels;
+        labels.texts["node:math.truncate"] = "Truncate";
+        labels.texts["node:math.round"] = "Round";
+        labels.texts["node:math.floor"] = "Floor";
+        labels.texts["node:math.ceil"] = "Ceil";
+        labels.texts["node:math.clamp"] = "Clamp";
+        labels.texts["node:math.lerp"] = "Lerp";
+        labels.texts["node:math.mapRange"] = "Map Range";
+        labels.texts["node:math.min"] = "Min";
+        labels.texts["node:math.max"] = "Max";
+        labels.texts["node:math.abs"] = "Abs";
+        labels.texts["node:math.power"] = "Power";
+        labels.texts["node:math.sign"] = "Sign";
+        labels.texts["node:math.sin"] = "Sin (Degrees)";
+        labels.texts["node:math.randomInt"] = "Random Integer in Range";
+        labels.texts["node:math.randomBool"] = "Random Bool";
+        labels.texts["pin:value"] = "Value";
+        labels.texts["pin:result"] = "Result";
+        labels.texts["pin:min"] = "Min";
+        labels.texts["pin:max"] = "Max";
+        labels.texts["pin:inMin"] = "In Min";
+        labels.texts["pin:degrees"] = "Degrees";
+        labels.texts["pin:a"] = "A";
+        labels.texts["pin:c"] = "C";
+        labels.texts["detail:clamped"] = "Clamped";
+        labels.texts["param:count"] = "Count";
+        return labels;
+    }();
+    return made;
+}
+
+std::shared_ptr<Context> makeContext()
+{
+    std::shared_ptr<Context> made = bp_test::context();
+    made->labels = &labelsWithTexts();
+    return made;
+}
+
+Asset assetOf(const nlohmann::json& file)
+{
+    return bp_test::parse(file.dump());
+}
+
+NodeSpec specOfNode(const std::string& type, nlohmann::json data = nlohmann::json::object())
+{
+    nlohmann::json nodes = nlohmann::json::array();
+    nodes.push_back(node("n1", type, std::move(data)));
+    const Asset asset = assetOf(fileJson(std::move(nodes), nlohmann::json::array()));
+    const Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const Node* found = gs::bp::findNode(*graph, "n1");
+    REQUIRE(found != nullptr);
+    return gs::bp::specOf(asset, *graph, *found, *makeContext());
+}
+
+std::string joinIds(const std::vector<PinSpec>& pins)
+{
+    std::string text;
+    for (const PinSpec& pin : pins) {
+        if (!text.empty()) {
+            text += ",";
+        }
+        text += pin.id;
+    }
+    return text;
+}
+
+const PinSpec* pinOf(const std::vector<PinSpec>& pins, std::string_view id)
+{
+    for (const PinSpec& pin : pins) {
+        if (pin.id == id) {
+            return &pin;
+        }
+    }
+    return nullptr;
+}
+
+Blueprint blueprintOf(const Asset& asset)
+{
+    return Blueprint(std::make_shared<const Asset>(asset), makeContext());
+}
+
+gs::bp::CompileResult compileOf(const nlohmann::json& file)
+{
+    return gs::bp::compile(assetOf(file), *makeContext(),
+                           gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+}
+
+NodeSpec specIn(const Asset& asset, std::string_view nodeId)
+{
+    const Graph& graph = asset.graphs.front();
+    const Node* found = findNode(graph, nodeId);
+    if (found == nullptr) {
+        return {};
+    }
+    return specOf(asset, graph, *found, *makeContext());
+}
+
+}
+
+TEST_CASE("R10: every math block has the pins and the result type of the contract")
+{
+    struct Case {
+        std::string_view type;
+        std::string inputs;
+        std::string result;
+    };
+    const std::vector<Case> cases{
+        {"math.truncate", "value", "int"},        {"math.round", "value", "int"},
+        {"math.floor", "value", "int"},           {"math.ceil", "value", "int"},
+        {"math.clamp", "value,min,max", "any"},   {"math.lerp", "a,b,alpha", "float"},
+        {"math.mapRange", "value,inMin,inMax,outMin,outMax", "float"},
+        {"math.sign", "value", "any"},            {"math.abs", "value", "any"},
+        {"math.power", "base,exponent", "float"}, {"math.sqrt", "value", "float"},
+        {"math.sin", "degrees", "float"},         {"math.cos", "degrees", "float"},
+        {"math.tan", "degrees", "float"},         {"math.asin", "value", "float"},
+        {"math.acos", "value", "float"},          {"math.atan", "value", "float"},
+        {"math.atan2", "y,x", "float"},           {"math.exp", "value", "float"},
+        {"math.log", "value", "float"},           {"math.modulo", "a,b", "any"},
+        {"math.intDivide", "a,b", "int"},         {"math.randomIntInRange", "min,max", "int"},
+        {"math.randomFloatInRange", "min,max", "float"}, {"math.randomBool", "", "bool"},
+    };
+    for (const Case& item : cases) {
+        CAPTURE(item.type);
+        const NodeSpec spec = specOfNode(std::string(item.type));
+        CHECK(spec.known);
+        CHECK(spec.pure);
+        CHECK(spec.tone == Tone::Pure);
+        CHECK_FALSE(spec.latent);
+        CHECK(joinIds(spec.inputs) == item.inputs);
+        REQUIRE(spec.outputs.size() == 1);
+        CHECK(spec.outputs[0].id == "result");
+        CHECK(spec.outputs[0].type == item.result);
+        for (const PinSpec& pin : spec.inputs) {
+            CHECK_FALSE(pin.exec);
+        }
+    }
+}
+
+TEST_CASE("R10: math block titles and pin labels come from the labels")
+{
+    const NodeSpec round = specOfNode("math.round");
+    CHECK(round.title == "Round");
+    const PinSpec* value = pinOf(round.inputs, "value");
+    REQUIRE(value != nullptr);
+    CHECK(value->label == "Value");
+    CHECK(value->type == "float");
+    REQUIRE(round.outputs.size() == 1);
+    CHECK(round.outputs[0].label == "Result");
+
+    const NodeSpec range = specOfNode("math.mapRange");
+    CHECK(range.title == "Map Range");
+    const PinSpec* inMin = pinOf(range.inputs, "inMin");
+    REQUIRE(inMin != nullptr);
+    CHECK(inMin->label == "In Min");
+
+    const NodeSpec sine = specOfNode("math.sin");
+    CHECK(sine.title == "Sin (Degrees)");
+    const PinSpec* degrees = pinOf(sine.inputs, "degrees");
+    REQUIRE(degrees != nullptr);
+    CHECK(degrees->label == "Degrees");
+    CHECK(degrees->type == "float");
+
+    const NodeSpec smallest = specOfNode("math.min");
+    CHECK(smallest.title == "Min");
+    const PinSpec* first = pinOf(smallest.inputs, "a");
+    REQUIRE(first != nullptr);
+    CHECK(first->label == "A");
+
+    const NodeSpec clamp = specOfNode("math.clamp");
+    const PinSpec* clamped = pinOf(clamp.inputs, "value");
+    REQUIRE(clamped != nullptr);
+    CHECK(clamped->type == "any");
+    CHECK(clamped->editor == "number");
+    CHECK(clamped->group == "value");
+}
+
+TEST_CASE("R10: a rounding block feeds an int pin without a conversion")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "math.round"));
+    nodes.push_back(node("n2", "flow.switch", Json{{"on", "int"}, {"cases", Json::array({1, 2})}}));
+    nodes.push_back(node("n3", "math.intDivide"));
+    nodes.push_back(node("n4", "math.randomIntInRange"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), Json::array()));
+    const Context& context = *makeContext();
+    const Graph& graph = asset.graphs.front();
+    for (const std::string id : {"n1", "n3", "n4"}) {
+        const Connection plain =
+            checkConnection(asset, graph, context, PinRef{id, "result"}, PinRef{"n2", "value"});
+        CHECK(plain.join == Join::Plain);
+        CHECK(plain.fromType == "int");
+        CHECK(plain.toType == "int");
+    }
+}
+
+TEST_CASE("R10: a numeric block follows the type that is wired")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "var.get", Json{{"variable", "v1"}}));
+    nodes.push_back(node("n2", "math.clamp"));
+    nodes.push_back(node("n3", "var.get", Json{{"variable", "v2"}}));
+    nodes.push_back(node("n4", "math.clamp"));
+    nodes.push_back(node("n5", "math.min", Json{{"count", 3}}));
+    nodes.push_back(node("n6", "math.abs"));
+    Json wires = Json::array();
+    wires.push_back(wire("n1", "value", "n2", "value"));
+    wires.push_back(wire("n3", "value", "n4", "value"));
+    wires.push_back(wire("n1", "value", "n5", "a"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), std::move(wires)));
+    const Context& context = *makeContext();
+    const Graph& graph = asset.graphs.front();
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n2"), "result", context) == "int");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n4"), "result", context) == "float");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n5"), "result", context) == "int");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n6"), "result", context) == "any");
+    const NodeSpec uncovered = specIn(asset, "n6");
+    REQUIRE(uncovered.outputs.size() == 1);
+    CHECK(uncovered.outputs[0].group == "value");
+    const NodeSpec covered = specIn(asset, "n2");
+    for (const PinSpec& pin : covered.inputs) {
+        CHECK(pin.group == "value");
+    }
+}
+
+TEST_CASE("R10: min and max take their input count from the details")
+{
+    CHECK(joinIds(specOfNode("math.min").inputs) == "a,b");
+    CHECK(joinIds(specOfNode("math.min", Json{{"count", 4}}).inputs) == "a,b,c,d");
+    CHECK(joinIds(specOfNode("math.max", Json{{"count", 99}}).inputs) == "a,b,c,d,e,f,g,h");
+    CHECK(joinIds(specOfNode("math.max", Json{{"count", 1}}).inputs) == "a,b");
+    const NodeSpec spec = specOfNode("math.min", Json{{"count", 3}});
+    REQUIRE(spec.inputs.size() == 3);
+    CHECK(spec.inputs[2].id == "c");
+    CHECK(spec.inputs[2].label == "C");
+    CHECK(spec.inputs[2].type == "any");
+    CHECK(spec.inputs[2].editor == "number");
+    REQUIRE(spec.outputs.size() == 1);
+    CHECK(spec.outputs[0].type == "any");
+}
+
+TEST_CASE("R10: the picker offers the math blocks and hides the API entries they replace")
+{
+    const Asset asset = assetOf(fileJson(Json::array(), Json::array()));
+    const Context& context = *makeContext();
+    const std::vector<CatalogEntry> entries = catalog(asset, asset.graphs.front(), context, "", "", "");
+    std::set<std::string> ids;
+    for (const CatalogEntry& entry : entries) {
+        ids.insert(entry.id);
+    }
+    for (const char* id : {"math.truncate", "math.round", "math.floor", "math.ceil", "math.clamp", "math.lerp",
+                           "math.mapRange", "math.sign", "math.abs", "math.min", "math.max", "math.power",
+                           "math.sqrt", "math.sin", "math.cos", "math.tan", "math.asin", "math.acos", "math.atan",
+                           "math.atan2", "math.exp", "math.log", "math.modulo", "math.intDivide",
+                           "math.randomIntInRange", "math.randomFloatInRange", "math.randomBool"}) {
+        CHECK_MESSAGE(ids.contains(id), id);
+    }
+    CHECK_FALSE(ids.contains("call.api:math.round"));
+    CHECK_FALSE(ids.contains("call.api:math.clamp"));
+    CHECK_FALSE(ids.contains("call.api:math.randomInt"));
+    CHECK(ids.contains("call.api:math.random"));
+    CHECK(ids.contains("call.api:math.distance"));
+    for (const CatalogEntry& entry : entries) {
+        if (entry.id == "math.round") {
+            CHECK(entry.group == "math");
+            CHECK(entry.title == "Round");
+            CHECK(entry.node.type == "math.round");
+            CHECK_FALSE(entry.latent);
+        }
+        if (entry.id == "math.mapRange") {
+            CHECK(entry.node.data["clamped"] == true);
+        }
+        if (entry.id == "math.min") {
+            CHECK(entry.node.data["count"] == 2);
+        }
+    }
+}
+
+TEST_CASE("R10: map range shows its Clamped toggle and min shows its count")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "math.mapRange"));
+    nodes.push_back(node("n2", "math.min", Json{{"count", 4}}));
+    nodes.push_back(node("n3", "var.get", Json{{"variable", "v1"}}));
+    Json wires = Json::array();
+    wires.push_back(wire("n3", "value", "n2", "d"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), std::move(wires)));
+    const Blueprint blueprint = blueprintOf(asset);
+    const auto findField = [](const nlohmann::ordered_json& details,
+                              std::string_view name) -> const nlohmann::ordered_json* {
+        if (!details.contains("groups")) {
+            return nullptr;
+        }
+        for (const nlohmann::ordered_json& group : details["groups"]) {
+            for (const nlohmann::ordered_json& item : group["fields"]) {
+                if (item.value("name", std::string()) == name) {
+                    return &item;
+                }
+            }
+        }
+        return nullptr;
+    };
+    const nlohmann::ordered_json range = blueprint.details("g1", "n1");
+    const nlohmann::ordered_json* clamped = findField(range, "clamped");
+    REQUIRE(clamped != nullptr);
+    CHECK((*clamped)["kind"] == "toggle");
+    CHECK((*clamped)["value"] == true);
+    CHECK((*clamped)["label"] == "Clamped");
+    const nlohmann::ordered_json* inMin = findField(range, "inMin");
+    REQUIRE(inMin != nullptr);
+    CHECK((*inMin)["kind"] == "number");
+
+    const nlohmann::ordered_json smallest = blueprint.details("g1", "n2");
+    const nlohmann::ordered_json* count = findField(smallest, "count");
+    REQUIRE(count != nullptr);
+    CHECK((*count)["kind"] == "number");
+    CHECK((*count)["value"] == 4);
+
+    const Outcome turned = blueprint.editDetail("g1", "n1", "clamped", false);
+    REQUIRE_MESSAGE(turned.ok(), turned.reason);
+    CHECK(turned.asset->graphs.front().nodes[0].data["clamped"] == false);
+    const Blueprint afterClamp = Blueprint(turned.asset, makeContext());
+    const Outcome shrunk = afterClamp.editDetail("g1", "n2", "count", 2);
+    REQUIRE_MESSAGE(shrunk.ok(), shrunk.reason);
+    CHECK(shrunk.asset->graphs.front().nodes[1].data["count"] == 2);
+    CHECK(joinIds(specIn(*shrunk.asset, "n2").inputs) == "a,b");
+    CHECK(shrunk.asset->graphs.front().wires.empty());
+    const Blueprint afterShrink = Blueprint(shrunk.asset, makeContext());
+    const Outcome grown = afterShrink.editDetail("g1", "n2", "count", 99);
+    REQUIRE_MESSAGE(grown.ok(), grown.reason);
+    CHECK(grown.asset->graphs.front().nodes[1].data["count"] == 8);
+    CHECK(joinIds(specIn(*grown.asset, "n2").inputs) == "a,b,c,d,e,f,g,h");
+}
+
+TEST_CASE("R10: the compiled math blocks call the runtime helpers")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "event.load"));
+    nodes.push_back(node("n2", "math.round", Json::object(), Json{{"value", 1.6}}));
+    nodes.push_back(node("n3", "math.mapRange", Json{{"clamped", true}}, Json{{"value", 0.5}}));
+    nodes.push_back(node("n4", "math.min", Json{{"count", 3}}));
+    nodes.push_back(node("n5", "math.randomBool"));
+    nodes.push_back(node("n6", "math.atan2"));
+    nodes.push_back(node("n7", "math.modulo"));
+    nodes.push_back(node("n8", "math.truncate", Json::object(), Json{{"value", -2.7}}));
+    const CompileResult result = compileOf(fileJson(std::move(nodes), Json::array()));
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__bp.math.round(1.6)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.truncate") == std::string::npos);
+    CHECK(result.javascript.find("__bp.math.trunc(-2.7)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.mapRange(0.5, 0, 0, 0, 0, true)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.min(null, null, null)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.randomBool()") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.atan2(0, 0)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.modulo(null, null)") != std::string::npos);
+}
+
+TEST_CASE("R10: an expression with a comparison inside brackets gives a bool")
+{
+    const NodeSpec plain = specOfNode("math.expression", Json{{"expression", "a > b"}});
+    REQUIRE(plain.outputs.size() == 1);
+    CHECK(plain.outputs[0].type == "bool");
+    const NodeSpec bracketed = specOfNode("math.expression", Json{{"expression", "(a > b)"}});
+    CHECK(bracketed.outputs[0].type == "bool");
+    const NodeSpec nested = specOfNode("math.expression", Json{{"expression", "(max(a, b) >= 0.5)"}});
+    CHECK(nested.outputs[0].type == "bool");
+    const NodeSpec equality = specOfNode("math.expression", Json{{"expression", "(a + 1) == b"}});
+    CHECK(equality.outputs[0].type == "bool");
+    const NodeSpec arithmetic = specOfNode("math.expression", Json{{"expression", "(a + b) * 2"}});
+    CHECK(arithmetic.outputs[0].type == "float");
+}
+
+TEST_CASE("R10: the expression understands exp, log, sign, trunc, asin, acos and atan")
+{
+    for (const std::string& expression : {"exp(a)", "log(a)", "sign(a)", "trunc(a)", "asin(a)", "acos(a)", "atan(a)"}) {
+        CAPTURE(expression);
+        const NodeSpec spec = specOfNode("math.expression", Json{{"expression", expression}});
+        CHECK(spec.known);
+        REQUIRE(spec.inputs.size() == 1);
+        CHECK(spec.inputs[0].id == "a");
+        const CompileResult result = compileOf(
+            fileJson(Json::array({node("n1", "math.expression", Json{{"expression", expression}})}), Json::array()));
+        INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+        REQUIRE(result.ok);
+        const std::string name = expression.substr(0, expression.size() - 3);
+        CHECK(result.javascript.find("Math." + name + "(") != std::string::npos);
+    }
+}

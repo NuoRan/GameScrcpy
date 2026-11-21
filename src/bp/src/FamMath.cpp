@@ -1,10 +1,314 @@
 #include "Families.h"
 
+#include <algorithm>
+#include <charconv>
+#include <iterator>
+#include <set>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
 namespace gs::bp::detail {
+
+namespace {
+
+constexpr std::string_view kMathIcon = "sliders-horizontal";
+
+struct PinDef {
+    std::string_view id;
+    std::string_view labelKey;
+    std::string_view labelEnglish;
+    std::string_view type;
+};
+
+struct BlockDef {
+    std::string_view type;
+    std::string_view fn;
+    std::string_view titleKey;
+    std::string_view titleEnglish;
+    std::string_view keywords;
+    std::vector<PinDef> inputs;
+    std::string_view outputType;
+    bool numeric = false;
+};
+
+const std::vector<BlockDef>& blocks()
+{
+    static const std::vector<BlockDef> all{
+        {"math.truncate", "trunc", "node:math.truncate", "Truncate", "number whole integer truncate cut",
+         {{"value", "pin:value", "Value", "float"}}, "int"},
+        {"math.round", "round", "node:math.round", "Round", "number nearest whole round integer",
+         {{"value", "pin:value", "Value", "float"}}, "int"},
+        {"math.floor", "floor", "node:math.floor", "Floor", "number down whole floor integer",
+         {{"value", "pin:value", "Value", "float"}}, "int"},
+        {"math.ceil", "ceil", "node:math.ceil", "Ceil", "number up whole ceil integer",
+         {{"value", "pin:value", "Value", "float"}}, "int"},
+        {"math.clamp", "clamp", "node:math.clamp", "Clamp", "number limit range clamp between",
+         {{"value", "pin:value", "Value", "any"}, {"min", "pin:min", "Min", "any"}, {"max", "pin:max", "Max", "any"}},
+         "any", true},
+        {"math.lerp", "lerp", "node:math.lerp", "Lerp", "number blend interpolate between alpha",
+         {{"a", "pin:a", "A", "float"}, {"b", "pin:b", "B", "float"}, {"alpha", "pin:alpha", "Alpha", "float"}},
+         "float"},
+        {"math.mapRange", "mapRange", "node:math.mapRange", "Map Range", "number map range remap scale",
+         {{"value", "pin:value", "Value", "float"},
+          {"inMin", "pin:inMin", "In Min", "float"},
+          {"inMax", "pin:inMax", "In Max", "float"},
+          {"outMin", "pin:outMin", "Out Min", "float"},
+          {"outMax", "pin:outMax", "Out Max", "float"}},
+         "float"},
+        {"math.sign", "sign", "node:math.sign", "Sign", "number sign positive negative zero",
+         {{"value", "pin:value", "Value", "any"}}, "any", true},
+        {"math.abs", "abs", "node:math.abs", "Abs", "number absolute positive abs",
+         {{"value", "pin:value", "Value", "any"}}, "any", true},
+        {"math.power", "power", "node:math.power", "Power", "number power exponent pow",
+         {{"base", "pin:base", "Base", "float"}, {"exponent", "pin:exponent", "Exponent", "float"}}, "float"},
+        {"math.sqrt", "sqrt", "node:math.sqrt", "Sqrt", "number square root sqrt",
+         {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.sin", "sin", "node:math.sin", "Sin (Degrees)", "number sine sin angle degrees trigonometry",
+         {{"degrees", "pin:degrees", "Degrees", "float"}}, "float"},
+        {"math.cos", "cos", "node:math.cos", "Cos (Degrees)", "number cosine cos angle degrees trigonometry",
+         {{"degrees", "pin:degrees", "Degrees", "float"}}, "float"},
+        {"math.tan", "tan", "node:math.tan", "Tan (Degrees)", "number tangent tan angle degrees trigonometry",
+         {{"degrees", "pin:degrees", "Degrees", "float"}}, "float"},
+        {"math.asin", "asin", "node:math.asin", "Asin (Degrees)", "number arc sine asin angle degrees",
+         {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.acos", "acos", "node:math.acos", "Acos (Degrees)", "number arc cosine acos angle degrees",
+         {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.atan", "atan", "node:math.atan", "Atan (Degrees)", "number arc tangent atan angle degrees",
+         {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.atan2", "atan2", "node:math.atan2", "Atan2 (Degrees)", "number arc tangent atan2 angle degrees",
+         {{"y", "pin:y", "Y", "float"}, {"x", "pin:x", "X", "float"}}, "float"},
+        {"math.exp", "exp", "node:math.exp", "Exp", "number exponential exp e",
+         {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.log", "log", "node:math.log", "Log", "number natural logarithm log ln",
+         {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.modulo", "modulo", "node:math.modulo", "Modulo", "number remainder modulo mod",
+         {{"a", "pin:a", "A", "any"}, {"b", "pin:b", "B", "any"}}, "any", true},
+        {"math.intDivide", "intDivide", "node:math.intDivide", "Integer Divide", "number divide integer division",
+         {{"a", "pin:a", "A", "int"}, {"b", "pin:b", "B", "int"}}, "int"},
+        {"math.randomIntInRange", "randomInt", "node:math.randomInt", "Random Integer in Range",
+         "number random integer range dice", {{"min", "pin:min", "Min", "int"}, {"max", "pin:max", "Max", "int"}},
+         "int"},
+        {"math.randomFloatInRange", "randomFloat", "node:math.randomFloat", "Random Float in Range",
+         "number random float range", {{"min", "pin:min", "Min", "float"}, {"max", "pin:max", "Max", "float"}},
+         "float"},
+        {"math.randomBool", "randomBool", "node:math.randomBool", "Random Bool", "random bool chance coin", {}, "bool"},
+    };
+    return all;
+}
+
+constexpr std::string_view kInputIds[] = {"a", "b", "c", "d", "e", "f", "g", "h"};
+constexpr std::string_view kInputLabels[] = {"A", "B", "C", "D", "E", "F", "G", "H"};
+
+const BlockDef* blockOf(std::string_view type)
+{
+    const std::vector<BlockDef>& all = blocks();
+    for (const BlockDef& block : all) {
+        if (block.type == type) {
+            return &block;
+        }
+    }
+    return nullptr;
+}
+
+PinSpec mathInput(const PinDef& def, bool numeric, const Asset& asset, const Context& context)
+{
+    PinSpec pin = dataPinOf(std::string(def.id), nodeText(context, def.labelKey, def.labelEnglish),
+                            std::string(def.type), false, asset, context);
+    if (numeric) {
+        pin.group = "value";
+        pin.editor = "number";
+    }
+    return pin;
+}
+
+PinSpec mathOutput(std::string_view type, bool numeric, const Asset& asset, const Context& context)
+{
+    PinSpec pin = dataPinOf("result", nodeText(context, "pin:result", "Result"), std::string(type), false, asset,
+                            context);
+    if (numeric) {
+        pin.group = "value";
+    }
+    return pin;
+}
+
+bool mathSpec(const Asset& asset, const Graph&, const Node& node, const Context& context, NodeSpec& spec)
+{
+    const bool range = node.type == "math.min" || node.type == "math.max";
+    const BlockDef* block = range ? nullptr : blockOf(node.type);
+    if (block == nullptr && !range) {
+        return false;
+    }
+    spec.tone = Tone::Pure;
+    spec.icon = kMathIcon;
+    spec.pure = true;
+    if (range) {
+        const bool smallest = node.type == "math.min";
+        spec.title = nodeText(context, smallest ? "node:math.min" : "node:math.max", smallest ? "Min" : "Max");
+        const int count = std::clamp(intData(node, "count", 2), 2, 8);
+        for (int index = 0; index < count; ++index) {
+            const auto at = static_cast<std::size_t>(index);
+            const std::string id(kInputIds[at]);
+            PinSpec pin = dataPinOf(id, nodeText(context, "pin:" + id, std::string(kInputLabels[at])), "any", false,
+                                    asset, context);
+            pin.group = "value";
+            pin.editor = "number";
+            spec.inputs.push_back(std::move(pin));
+        }
+        spec.outputs.push_back(mathOutput("any", true, asset, context));
+        return true;
+    }
+    spec.title = nodeText(context, block->titleKey, block->titleEnglish);
+    for (const PinDef& def : block->inputs) {
+        spec.inputs.push_back(mathInput(def, block->numeric, asset, context));
+    }
+    spec.outputs.push_back(mathOutput(block->outputType, block->numeric, asset, context));
+    return true;
+}
+
+void mathCatalog(const Asset&, const Graph&, const Context&, std::vector<FamilyEntry>& entries)
+{
+    const auto add = [&entries](std::string type, nlohmann::json data, std::string english, std::string keywords) {
+        FamilyEntry entry;
+        entry.group = "math";
+        entry.node.type = type;
+        entry.node.data = std::move(data);
+        entry.id = std::move(type);
+        entry.english = std::move(english);
+        entry.keywords = std::move(keywords);
+        entries.push_back(std::move(entry));
+    };
+    for (const BlockDef& block : blocks()) {
+        nlohmann::json data = nlohmann::json::object();
+        if (block.type == "math.mapRange") {
+            data["clamped"] = true;
+        }
+        add(std::string(block.type), std::move(data), std::string(block.titleEnglish), std::string(block.keywords));
+    }
+    add("math.min", nlohmann::json{{"count", 2}}, "Min", "number smallest minimum min");
+    add("math.max", nlohmann::json{{"count", 2}}, "Max", "number largest maximum max");
+}
+
+void mathFields(const Asset&, const Graph&, const Node& node, const Context& context, nlohmann::ordered_json& fields,
+                FamilyNames& named)
+{
+    if (node.type == "math.min" || node.type == "math.max") {
+        named.insert("count");
+        nlohmann::ordered_json count = detailField("count", nodeText(context, "param:count", "Count"), "number",
+                                                   intData(node, "count", 2));
+        count["min"] = 2;
+        count["max"] = 8;
+        count["step"] = 1;
+        fields.push_back(std::move(count));
+    }
+    if (node.type == "math.mapRange") {
+        named.insert("clamped");
+        fields.push_back(detailField("clamped", nodeText(context, "detail:clamped", "Clamped"), "toggle",
+                                     boolData(node, "clamped", true)));
+    }
+}
+
+FamilyEdit mathEdit(Asset&, Graph&, Node& node, const std::string& field, const nlohmann::json& value, const Context&)
+{
+    if ((node.type == "math.min" || node.type == "math.max") && field == "count") {
+        int count = 2;
+        if (value.is_number()) {
+            count = static_cast<int>(value.get<double>());
+        } else if (value.is_string()) {
+            const std::string text = value.get<std::string>();
+            const auto parsed = std::from_chars(text.data(), text.data() + text.size(), count);
+            if (parsed.ec != std::errc() || parsed.ptr != text.data() + text.size()) {
+                count = 2;
+            }
+        }
+        const int kept = std::clamp(count, 2, 8);
+        node.data["count"] = kept;
+        std::set<std::string, std::less<>> pins;
+        for (int index = 0; index < kept; ++index) {
+            pins.insert(std::string(kInputIds[static_cast<std::size_t>(index)]));
+        }
+        const std::string id = node.id;
+        std::erase_if(graph.wires, [&id, &pins](const Wire& wire) {
+            return wire.to.node == id && !pins.contains(wire.to.pin);
+        });
+        if (node.values.is_object()) {
+            for (auto entry = node.values.begin(); entry != node.values.end();) {
+                if (pins.contains(entry.key())) {
+                    ++entry;
+                } else {
+                    entry = node.values.erase(entry);
+                }
+            }
+        }
+        return FamilyEdit{true, {}};
+    }
+    if (node.type == "math.mapRange" && field == "clamped") {
+        node.data["clamped"] = value.is_boolean() && value.get<bool>();
+        return FamilyEdit{true, {}};
+    }
+    return {};
+}
+
+bool mathPure(Build& b, const Graph& graph, const Node& node)
+{
+    const std::string& type = node.type;
+    const bool range = type == "math.min" || type == "math.max";
+    const BlockDef* block = range ? nullptr : blockOf(type);
+    if (block == nullptr && !range) {
+        return false;
+    }
+    std::string args;
+    if (range) {
+        const int count = std::clamp(intData(node, "count", 2), 2, 8);
+        for (int index = 0; index < count; ++index) {
+            if (!args.empty()) {
+                args += ", ";
+            }
+            args += inExpr(b, graph, node, kInputIds[static_cast<std::size_t>(index)]);
+        }
+        put(b, "return { result: __bp.math." + std::string(type == "math.min" ? "min" : "max") + "(" + args
+                + ") };");
+        return true;
+    }
+    for (const PinDef& def : block->inputs) {
+        if (!args.empty()) {
+            args += ", ";
+        }
+        args += inExpr(b, graph, node, def.id);
+    }
+    if (type == "math.mapRange") {
+        if (!args.empty()) {
+            args += ", ";
+        }
+        args += boolData(node, "clamped", true) ? "true" : "false";
+    }
+    put(b, "return { result: __bp.math." + std::string(block->fn) + "(" + args + ") };");
+    return true;
+}
+
+bool mathHidesApi(std::string_view member)
+{
+    constexpr std::string_view kReplaced[] = {"math.clamp", "math.lerp",     "math.round", "math.floor", "math.ceil",
+                                              "math.abs",   "math.min",      "math.max",   "math.randomInt"};
+    return std::find(std::begin(kReplaced), std::end(kReplaced), member) != std::end(kReplaced);
+}
+
+}
 
 const Family& mathFamily()
 {
-    static const Family family{};
+    static const Family family{
+        .spec = mathSpec,
+        .catalog = mathCatalog,
+        .fields = mathFields,
+        .edit = mathEdit,
+        .pure = mathPure,
+        .exec = nullptr,
+        .hidesApi = mathHidesApi,
+        .check = nullptr,
+    };
     return family;
 }
 

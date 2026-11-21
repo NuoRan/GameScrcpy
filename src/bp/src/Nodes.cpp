@@ -361,7 +361,8 @@ bool identifierPart(char c) noexcept
 std::vector<std::string> expressionNames(std::string_view expression)
 {
     constexpr std::string_view kFunctions[] = {"abs",  "min",   "max", "floor", "ceil",  "round",  "sqrt", "pow",
-                                               "clamp", "lerp", "sin", "cos",   "tan",   "atan2",  "random"};
+                                               "clamp", "lerp", "sin", "cos",   "tan",   "atan2",  "random",
+                                               "exp",   "log",  "sign", "trunc", "asin", "acos",   "atan"};
     std::vector<std::string> names;
     std::size_t at = 0;
     while (at < expression.size()) {
@@ -396,20 +397,8 @@ std::vector<std::string> expressionNames(std::string_view expression)
 
 bool expressionCompares(std::string_view expression)
 {
-    int depth = 0;
     for (std::size_t at = 0; at < expression.size(); ++at) {
         const char c = expression[at];
-        if (c == '(') {
-            ++depth;
-            continue;
-        }
-        if (c == ')') {
-            depth = std::max(0, depth - 1);
-            continue;
-        }
-        if (depth != 0) {
-            continue;
-        }
         const std::string_view rest = expression.substr(at);
         if (rest.starts_with("==") || rest.starts_with("!=") || rest.starts_with("<=") || rest.starts_with(">=")
             || rest.starts_with("&&") || rest.starts_with("||") || c == '<' || c == '>' || c == '!') {

@@ -5738,7 +5738,82 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
 )js",
     R"js(    bpExtra.flow = freeze({});
 )js",
-    R"js(    bpExtra.math = freeze({});
+    R"js(    const bpMathNumber = (value) => {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : 0;
+    };
+    const bpMathAngle = Math.PI / 180;
+    const bpMathRange = (low, high) => {
+        const from = bpMathNumber(low);
+        const to = bpMathNumber(high);
+        return from <= to ? [from, to] : [to, from];
+    };
+    bpExtra.math = freeze({
+        trunc: (value) => Math.trunc(bpMathNumber(value)),
+        round: (value) => Math.round(bpMathNumber(value)),
+        floor: (value) => Math.floor(bpMathNumber(value)),
+        ceil: (value) => Math.ceil(bpMathNumber(value)),
+        clamp: (value, low, high) => {
+            const number = bpMathNumber(value);
+            const min = bpMathNumber(low);
+            const max = bpMathNumber(high);
+            return number < min ? min : (number < max ? number : max);
+        },
+        lerp: (from, to, alpha) =>
+            bpMathNumber(from) + (bpMathNumber(to) - bpMathNumber(from)) * bpMathNumber(alpha),
+        mapRange: (value, inMin, inMax, outMin, outMax, clamped) => {
+            const first = bpMathNumber(inMin);
+            const last = bpMathNumber(inMax);
+            let ratio = last === first ? 0 : (bpMathNumber(value) - first) / (last - first);
+            if (clamped === true) {
+                ratio = ratio < 0 ? 0 : (ratio > 1 ? 1 : ratio);
+            }
+            return bpMathNumber(outMin) + (bpMathNumber(outMax) - bpMathNumber(outMin)) * ratio;
+        },
+        sign: (value) => {
+            const number = bpMathNumber(value);
+            return number > 0 ? 1 : (number < 0 ? -1 : 0);
+        },
+        abs: (value) => Math.abs(bpMathNumber(value)),
+        min: (...values) => Math.min(...values.map(bpMathNumber)),
+        max: (...values) => Math.max(...values.map(bpMathNumber)),
+        power: (base, exponent) => Math.pow(bpMathNumber(base), bpMathNumber(exponent)),
+        sqrt: (value) => Math.sqrt(bpMathNumber(value)),
+        sin: (degrees) => Math.sin(bpMathNumber(degrees) * bpMathAngle),
+        cos: (degrees) => Math.cos(bpMathNumber(degrees) * bpMathAngle),
+        tan: (degrees) => Math.tan(bpMathNumber(degrees) * bpMathAngle),
+        asin: (value) => {
+            const number = bpMathNumber(value);
+            return Math.asin(number < -1 ? -1 : (number > 1 ? 1 : number)) / bpMathAngle;
+        },
+        acos: (value) => {
+            const number = bpMathNumber(value);
+            return Math.acos(number < -1 ? -1 : (number > 1 ? 1 : number)) / bpMathAngle;
+        },
+        atan: (value) => Math.atan(bpMathNumber(value)) / bpMathAngle,
+        atan2: (y, x) => Math.atan2(bpMathNumber(y), bpMathNumber(x)) / bpMathAngle,
+        exp: (value) => Math.exp(bpMathNumber(value)),
+        log: (value) => Math.log(bpMathNumber(value)),
+        modulo: (left, right) => {
+            const divisor = bpMathNumber(right);
+            return divisor === 0 ? 0 : bpMathNumber(left) % divisor;
+        },
+        intDivide: (left, right) => {
+            const divisor = bpMathNumber(right);
+            return divisor === 0 ? 0 : Math.trunc(bpMathNumber(left) / divisor);
+        },
+        randomInt: (low, high) => {
+            const [from, to] = bpMathRange(low, high);
+            const first = Math.ceil(from);
+            const last = Math.floor(to);
+            return first + Math.floor(Math.random() * (last - first + 1));
+        },
+        randomFloat: (low, high) => {
+            const [from, to] = bpMathRange(low, high);
+            return from + Math.random() * (to - from);
+        },
+        randomBool: () => Math.random() < 0.5,
+    });
 )js",
     R"js(    const bpTimelineValue = (track, at) => {
         const keys = Array.isArray(track.keys) ? track.keys : [];
