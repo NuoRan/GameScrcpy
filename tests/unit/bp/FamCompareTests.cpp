@@ -64,7 +64,8 @@ const char* kAsset = R"json({
         { "from": [ "n9", "result" ], "to": [ "n4", "b" ] },
         { "from": [ "n11", "value" ], "to": [ "n10", "a" ] },
         { "from": [ "n12", "value" ], "to": [ "n10", "b" ] },
-        { "from": [ "n8", "c0" ], "to": [ "n14", "a" ] }
+        { "from": [ "n2", "value" ], "to": [ "n8", "c0" ] },
+        { "from": [ "n3", "value" ], "to": [ "n14", "a" ] }
       ],
       "comments": [] }
   ]
@@ -157,14 +158,6 @@ const Json* detailFieldOf(const Json& details, std::string_view name)
         }
     }
     return nullptr;
-}
-
-bool hasWireFrom(const gs::bp::Graph& graph, std::string_view node, std::string_view pin, std::string_view toNode,
-                 std::string_view toPin)
-{
-    return std::any_of(graph.wires.begin(), graph.wires.end(), [&](const gs::bp::Wire& wire) {
-        return wire.from.node == node && wire.from.pin == pin && wire.to.node == toNode && wire.to.pin == toPin;
-    });
 }
 
 bool hasWireInto(const gs::bp::Graph& graph, std::string_view node, std::string_view pin)
@@ -357,14 +350,18 @@ TEST_CASE("R10: a comparison shows ignore case and the edit reaches the block")
     CHECK((*ignore)["value"] == true);
     const Json* one = detailFieldOf(details, "a");
     REQUIRE(one != nullptr);
-    CHECK((*one)["kind"] == "readonly");
+    CHECK((*one)["kind"] == "json");
 
     gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n1", "ignoreCase", false);
+    REQUIRE(outcome.ok());
+    fixture.adopt(outcome);
+    outcome = fixture.blueprint->editDetail("g1", "n1", "b", "hello");
     REQUIRE(outcome.ok());
     fixture.adopt(outcome);
     const gs::bp::Node* node = gs::bp::findNode(fixture.blueprint->asset(), "n1");
     REQUIRE(node != nullptr);
     CHECK(node->data["ignoreCase"] == false);
+    CHECK(node->values["b"] == "hello");
     CHECK_FALSE(fixture.blueprint->editDetail("g1", "n1", "ignoreCase", "yes").ok());
 }
 
@@ -390,15 +387,15 @@ TEST_CASE("R10: changing the cases of a text select moves its wires with the tex
     fixture.adopt(outcome);
     const gs::bp::Graph* sheet = gs::bp::findGraph(fixture.blueprint->asset(), "g1");
     REQUIRE(sheet != nullptr);
-    CHECK(hasWireFrom(*sheet, "n8", "c1", "n14", "a"));
-    CHECK_FALSE(hasWireFrom(*sheet, "n8", "c0", "n14", "a"));
+    CHECK(hasWireInto(*sheet, "n8", "c1"));
+    CHECK_FALSE(hasWireInto(*sheet, "n8", "c0"));
 
     outcome = fixture.blueprint->editDetail("g1", "n8", "cases", "hard");
     REQUIRE(outcome.ok());
     fixture.adopt(outcome);
     sheet = gs::bp::findGraph(fixture.blueprint->asset(), "g1");
     REQUIRE(sheet != nullptr);
-    CHECK_FALSE(hasWireInto(*sheet, "n14", "a"));
+    CHECK_FALSE(hasWireInto(*sheet, "n8", "c1"));
     CHECK(!fixture.blueprint->editDetail("g1", "n8", "cases", "hard, hard").ok());
 }
 
@@ -419,10 +416,10 @@ TEST_CASE("R10: a point can only be compared for equality")
 TEST_CASE("R10: a point and a number cannot be compared")
 {
     Fixture fixture;
-    const gs::bp::Outcome refused = fixture.blueprint->connect("n11", "value", "n1", "b");
+    const gs::bp::Outcome refused = fixture.blueprint->connect("n11", "value", "n14", "b");
     CHECK_FALSE(refused.ok());
     CHECK_FALSE(refused.reason.empty());
-    const gs::bp::Outcome accepted = fixture.blueprint->connect("n2", "value", "n1", "b");
+    const gs::bp::Outcome accepted = fixture.blueprint->connect("n3", "value", "n14", "b");
     CHECK(accepted.ok());
 }
 

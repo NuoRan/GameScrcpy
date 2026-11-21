@@ -222,22 +222,22 @@ void remapOptionWires(Graph& graph, const std::string& nodeId, const std::vector
                       const std::vector<std::string>& after)
 {
     for (Wire& wire : graph.wires) {
-        if (wire.from.node != nodeId || !wire.from.pin.starts_with('c')) {
+        if (wire.to.node != nodeId || !wire.to.pin.starts_with('c')) {
             continue;
         }
-        const std::string digits = wire.from.pin.substr(1);
+        const std::string digits = wire.to.pin.substr(1);
         if (digits.empty() || digits.size() > 6 || digits.find_first_not_of("0123456789") != std::string::npos) {
             continue;
         }
         const std::size_t index = static_cast<std::size_t>(std::stoul(digits));
         if (index >= before.size()) {
-            wire.from.pin.clear();
+            wire.to.pin.clear();
             continue;
         }
         const auto found = std::find(after.begin(), after.end(), before[index]);
-        wire.from.pin = found == after.end() ? std::string() : "c" + std::to_string(found - after.begin());
+        wire.to.pin = found == after.end() ? std::string() : "c" + std::to_string(found - after.begin());
     }
-    std::erase_if(graph.wires, [](const Wire& wire) { return wire.from.pin.empty(); });
+    std::erase_if(graph.wires, [](const Wire& wire) { return wire.to.pin.empty(); });
 }
 
 bool compareSpec(const Asset& asset, const Graph&, const Node& node, const Context& context, NodeSpec& spec)
