@@ -1,888 +1,966 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 import GameScrcpy.Theme
-import GameScrcpy.Controls
 import GameScrcpy.Icons
+import GameScrcpy.Controls
 
-Item {
+FocusScope {
     id: editor
 
     property string nodeKey: ""
     property var model: null
-    property string problem: ""
     property var spec: ({})
+    property string problem: ""
     property int trackIndex: -1
     property int selectedKey: -1
-    property real playhead: -1
+    property real playhead: 0
+    property int renaming: -1
 
     readonly property var tracks: spec.tracks ?? []
-    readonly property var current: trackIndex >= 0 && trackIndex < tracks.length ? tracks[trackIndex] : null
-    readonly property bool hasTrack: current !== null
-    readonly property bool valueTrack: hasTrack && ((current.kind ?? "float") === "float"
-                                                    || (current.kind ?? "float") === "point")
-    readonly property bool pointTrack: hasTrack && (current.kind ?? "float") === "point"
-    readonly property real length: Number(spec.length ?? 1) > 0 ? Number(spec.length) : 1
-    readonly property var currentKeys: hasTrack ? (current.keys ?? []) : []
-    readonly property var interpChoices: [
+    readonly property real length: Number(spec.length ?? 0) > 0 ? Number(spec.length) : 1
+    readonly property var track: trackIndex >= 0 && trackIndex < tracks.length ? tracks[trackIndex] : null
+    readonly property string kind: track !== null ? String(track.kind ?? "float") : ""
+    readonly property var keys: track !== null ? (track.keys ?? []) : []
+    readonly property int focusKey: selectedKey >= 0 && selectedKey < keys.length
+                                    ? selectedKey
+                                    : keys.findIndex(key => Math.abs(Number(key.t ?? 0) - playhead) < 0.0005)
+    readonly property var key: focusKey >= 0 && focusKey < keys.length ? keys[focusKey] : null
+    readonly property string title: String(spec.name ?? "")
+    readonly property string summary: qsTr("Timeline · %1 s · %n track(s)", "", tracks.length).arg(number(length))
+    readonly property real laneWidth: Math.max(1, frame.width - Theme.size.timelineHead - Theme.size.stroke)
+    readonly property real step: {
+        for (const candidate of [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 30, 60]) {
+            if (candidate / length * laneWidth >= Theme.size.timelineTick)
+                return candidate
+        }
+        return length
+    }
+    readonly property var ticks: {
+        const list = []
+        for (let index = 0; index * step <= length + 0.000001; ++index)
+            list.push(Math.round(index * step * 1000) / 1000)
+        return list
+    }
+    readonly property var interpolations: [
         { value: "linear", text: qsTr("Linear") },
         { value: "constant", text: qsTr("Constant") },
-        { value: "cubic", text: qsTr("Cubic") }
+        { value: "cubic", text: qsTr("Smooth") }
     ]
 
-    signal closed()
-
     objectName: "bpTimelineEditor"
-    implicitWidth: Theme.size.guideWidth
-    implicitHeight: Theme.size.guideHeight
+    implicitWidth: Theme.size.timelineSheet - 2 * Theme.space.xxl
+    implicitHeight: column.implicitHeight
+
+    Component.onCompleted: reload()
+    onModelChanged: reload()
+    onNodeKeyChanged: {
+        problem = ""
+        trackIndex = -1
+        selectedKey = -1
+        playhead = 0
+        renaming = -1
+        reload()
+    }
+
+    Keys.onDeletePressed: {
+        if (key !== null)
+            removeKey(focusKey)
+    }
+
+    function number(value: real): string {
+        return String(Math.round(value * 100) / 100)
+    }
 
     function reload() {
-        if (editor.nodeKey === "" || editor.model === null) {
-            editor.spec = ({})
-            editor.trackIndex = -1
-            return
+        spec = model !== null && nodeKey !== "" ? model.timeline(nodeKey) : ({})
+        if (trackIndex >= tracks.length || (trackIndex < 0 && tracks.length > 0))
+            trackIndex = tracks.length > 0 ? 0 : -1
+        if (selectedKey >= keys.length)
+            selectedKey = -1
+        playhead = Math.min(playhead, length)
+    }
+
+    function timeX(at: real): real {
+        return Math.max(0, Math.min(1, at / length)) * laneWidth
+    }
+
+    function xTime(x: real): real {
+        return Math.round(Math.max(0, Math.min(length, x / laneWidth * length)) * 100) / 100
+    }
+
+    function tone(kind: string): color {
+        return BlueprintLook.pin(kind === "event" ? "exec" : kind === "point" ? "point" : "number")
+    }
+
+    function kindIcon(kind: string): string {
+        return kind === "event" ? "zap" : kind === "point" ? "move" : "activity"
+    }
+
+    function valueOf(key: var, axis: string): real {
+        if (axis === "")
+            return Number(key.v ?? 0)
+        return Number((key.v ?? ({}))[axis] ?? 0.5)
+    }
+
+    function sample(list: var, at: real, axis: string): real {
+        if (list.length === 0)
+            return axis === "" ? 0 : 0.5
+        if (at <= Number(list[0].t ?? 0))
+            return valueOf(list[0], axis)
+        for (let index = 1; index < list.length; ++index) {
+            const right = list[index]
+            if (at > Number(right.t ?? 0))
+                continue
+            const left = list[index - 1]
+            const from = Number(left.t ?? 0)
+            const span = Number(right.t ?? 0) - from
+            const interp = String(left.interp ?? "linear")
+            let unit = span > 0 ? (at - from) / span : 1
+            if (interp === "constant")
+                unit = 0
+            else if (interp === "cubic")
+                unit = unit * unit * (3 - 2 * unit)
+            return valueOf(left, axis) + (valueOf(right, axis) - valueOf(left, axis)) * unit
         }
-        editor.spec = editor.model.timeline(editor.nodeKey)
-        const count = editor.tracks.length
-        if (count === 0)
-            editor.trackIndex = -1
-        else if (editor.trackIndex < 0 || editor.trackIndex >= count)
-            editor.trackIndex = 0
-        if (editor.selectedKey >= editor.currentKeys.length)
-            editor.selectedKey = -1
-        if (editor.playhead > editor.length)
-            editor.playhead = editor.length
+        return valueOf(list[list.length - 1], axis)
     }
 
-    onNodeKeyChanged: {
-        editor.problem = ""
-        editor.trackIndex = 0
-        editor.selectedKey = -1
-        editor.playhead = -1
-        editor.reload()
+    function rangeOf(track: var): var {
+        const values = String(track.kind ?? "float") === "float" ? (track.keys ?? []).map(key => Number(key.v ?? 0)) : []
+        if (values.length === 0)
+            return { low: 0, high: 1 }
+        let low = Math.min(...values)
+        let high = Math.max(...values)
+        if (high - low < 0.000001) {
+            low -= 0.5
+            high += 0.5
+        }
+        return { low: low, high: high }
     }
 
-    Component.onCompleted: editor.reload()
-
-    onModelChanged: {
-        editor.problem = ""
-        editor.reload()
+    function copy(): var {
+        return tracks.map(each => Object.assign({}, each, {
+            keys: (each.keys ?? []).map(key => {
+                const made = Object.assign({}, key)
+                if (typeof key.v === "object" && key.v !== null)
+                    made.v = Object.assign({}, key.v)
+                return made
+            })
+        }))
     }
 
-    function trackCopy(): var {
-        return editor.tracks.map(function (track) { return Object.assign({}, track) })
-    }
-
-    function keysOf(track: var): var {
-        return (track.keys ?? []).map(function (key) { return Object.assign({}, key) })
-    }
-
-    function applyTracks(list: var): bool {
-        if (editor.model === null)
+    function apply(list: var): bool {
+        if (model === null)
             return false
-        const said = editor.model.editTimeline(editor.nodeKey, "tracks", list)
-        editor.problem = said
-        if (said === "") {
-            editor.reload()
-            return true
-        }
-        return false
+        problem = model.editTimeline(nodeKey, "tracks", list)
+        if (problem !== "")
+            return false
+        reload()
+        return true
     }
 
-    function nextTrackId(): string {
-        let most = 0
-        for (const track of editor.tracks) {
-            const id = String(track.id ?? "")
-            if (id.length > 1 && id[0] === "k") {
-                const number = Number(id.substring(1))
-                if (Number.isInteger(number) && number > most)
-                    most = number
-            }
-        }
-        return "k" + (most + 1)
-    }
-
-    function defaultKeys(kind: string): var {
-        if (kind === "event")
-            return [{ t: 0, interp: "linear" }]
-        if (kind === "point")
-            return [{ t: 0, v: { x: 0.5, y: 0.5 }, interp: "linear" },
-                    { t: editor.length, v: { x: 0.5, y: 0.5 }, interp: "linear" }]
-        return [{ t: 0, v: 0, interp: "linear" }, { t: editor.length, v: 1, interp: "linear" }]
+    function pick(lane: int, keyIndex: int, at: real) {
+        trackIndex = lane
+        selectedKey = keyIndex
+        playhead = at
+        renaming = -1
+        editor.forceActiveFocus()
     }
 
     function addTrack(kind: string) {
-        const list = editor.trackCopy()
-        list.push({ id: editor.nextTrackId(),
-                    name: kind === "event" ? qsTr("Event") : kind === "point" ? qsTr("Place") : qsTr("Value"),
-                    kind: kind, keys: editor.defaultKeys(kind) })
-        if (editor.applyTracks(list)) {
-            editor.trackIndex = list.length - 1
-            editor.selectedKey = -1
+        const list = copy()
+        const used = list.map(each => String(each.id ?? ""))
+        let number = 1
+        while (used.indexOf("k" + number) >= 0)
+            ++number
+        const base = kind === "event" ? qsTr("Event") : kind === "point" ? qsTr("Place") : qsTr("Value")
+        const names = list.map(each => String(each.name ?? ""))
+        let name = base
+        for (let count = 2; names.indexOf(name) >= 0; ++count)
+            name = base + " " + count
+        const made = { id: "k" + number, name: name, kind: kind, keys: [] }
+        if (kind === "float")
+            made.keys = [{ t: 0, v: 0, interp: "linear" }, { t: length, v: 1, interp: "linear" }]
+        else if (kind === "point")
+            made.keys = [{ t: 0, v: { x: 0.5, y: 0.5 }, interp: "linear" },
+                         { t: length, v: { x: 0.5, y: 0.5 }, interp: "linear" }]
+        list.push(made)
+        if (apply(list)) {
+            trackIndex = list.length - 1
+            selectedKey = -1
         }
     }
 
     function removeTrack(index: int) {
-        const list = editor.trackCopy()
+        const list = copy()
         list.splice(index, 1)
-        if (editor.applyTracks(list))
-            editor.trackIndex = list.length === 0 ? -1 : Math.min(index, list.length - 1)
-    }
-
-    function renameTrack(text: string) {
-        if (!editor.hasTrack)
-            return
-        const list = editor.trackCopy()
-        list[editor.trackIndex].name = text
-        editor.applyTracks(list)
-    }
-
-    function changeTrack(index: int) {
-        editor.trackIndex = index
-        editor.selectedKey = -1
-    }
-
-    function keyValue(key: var): real {
-        const value = key.v ?? 0
-        if (typeof value === "object")
-            return Number(value.x ?? 0)
-        return Number(value)
-    }
-
-    function keyPoint(key: var, axis: string): real {
-        const point = key.v ?? ({})
-        return Number(axis === "y" ? (point.y ?? 0) : (point.x ?? 0))
-    }
-
-    function newKeyTime(): real {
-        const keys = editor.currentKeys
-        let target = editor.playhead
-        if (target >= 0) {
-            const taken = keys.some(function (key) {
-                return Math.abs(Number(key.t ?? 0) - target) < 0.000001
-            })
-            if (!taken)
-                return target
+        if (apply(list)) {
+            trackIndex = Math.min(index, tracks.length - 1)
+            selectedKey = -1
         }
-        let last = 0
-        for (const key of keys)
-            last = Math.max(last, Number(key.t ?? 0))
-        let at = Math.min(editor.length, last + 0.05)
-        while (at > 0 && keys.some(function (key) { return Math.abs(Number(key.t ?? 0) - at) < 0.000001 }))
-            at = Math.max(0, at - 0.05)
-        return at
     }
 
-    function setPlayhead(at: real) {
-        const keys = editor.currentKeys
-        editor.playhead = Math.min(editor.length, Math.max(0, at))
-        editor.selectedKey = -1
-        const near = keys.findIndex(function (key) {
-            return Math.abs(Number(key.t ?? 0) - editor.playhead) < 0.000001
-        })
-        if (near >= 0)
-            editor.selectedKey = near
-    }
-
-    function addKey() {
-        if (!editor.hasTrack)
+    function renameTrack(index: int, name: string) {
+        renaming = -1
+        const list = copy()
+        if (index < 0 || index >= list.length || name.trim() === "" || name === String(list[index].name ?? ""))
             return
-        const list = editor.trackCopy()
-        const keys = editor.keysOf(list[editor.trackIndex])
-        const at = Math.min(editor.length, Math.max(0, editor.newKeyTime()))
-        let entry = { t: at, interp: "linear" }
-        if (editor.valueTrack) {
-            const kind = list[editor.trackIndex].kind
-            let previous = null
-            for (const key of keys) {
-                if (Number(key.t ?? 0) <= at)
-                    previous = key
-            }
-            if (kind === "point") {
-                const point = previous !== null ? (previous.v ?? ({ x: 0.5, y: 0.5 })) : { x: 0.5, y: 0.5 }
-                entry.v = { x: Number(point.x ?? 0.5), y: Number(point.y ?? 0.5) }
-            } else {
-                entry.v = previous !== null ? editor.keyValue(previous) : 0
-            }
-            entry.interp = previous !== null ? (previous.interp ?? "linear") : "linear"
+        list[index].name = name.trim()
+        apply(list)
+    }
+
+    function placeKey(list: var, lane: int, made: var) {
+        const keysOf = list[lane].keys
+        keysOf.push(made)
+        keysOf.sort((left, right) => Number(left.t ?? 0) - Number(right.t ?? 0))
+        if (apply(list)) {
+            trackIndex = lane
+            selectedKey = (tracks[lane].keys ?? []).findIndex(key => Math.abs(Number(key.t ?? 0) - made.t) < 0.0005)
+            playhead = made.t
         }
-        keys.push(entry)
-        keys.sort(function (left, right) { return Number(left.t ?? 0) - Number(right.t ?? 0) })
-        list[editor.trackIndex].keys = keys
-        if (editor.applyTracks(list))
-            editor.selectedKey = -1
+    }
+
+    function addKeyAt(lane: int, at: real) {
+        const list = copy()
+        if (lane < 0 || lane >= list.length)
+            return
+        const keysOf = list[lane].keys
+        const taken = keysOf.findIndex(key => Math.abs(Number(key.t ?? 0) - at) < 0.0005)
+        if (taken >= 0) {
+            pick(lane, taken, at)
+            return
+        }
+        const kindOf = String(list[lane].kind ?? "float")
+        const made = { t: at }
+        if (kindOf !== "event") {
+            const before = keysOf.filter(key => Number(key.t ?? 0) <= at)
+            made.interp = before.length > 0 ? String(before[before.length - 1].interp ?? "linear") : "linear"
+            made.v = kindOf === "point"
+                     ? { x: Math.round(sample(keysOf, at, "x") * 1000) / 1000,
+                         y: Math.round(sample(keysOf, at, "y") * 1000) / 1000 }
+                     : Math.round(sample(keysOf, at, "") * 1000) / 1000
+        }
+        placeKey(list, lane, made)
     }
 
     function removeKey(index: int) {
-        if (!editor.hasTrack)
+        const list = copy()
+        if (trackIndex < 0 || index < 0 || index >= list[trackIndex].keys.length)
             return
-        const list = editor.trackCopy()
-        const keys = editor.keysOf(list[editor.trackIndex])
-        keys.splice(index, 1)
-        list[editor.trackIndex].keys = keys
-        if (editor.applyTracks(list))
-            editor.selectedKey = -1
+        list[trackIndex].keys.splice(index, 1)
+        if (apply(list))
+            selectedKey = -1
     }
 
-    function setKeyTime(index: int, at: real) {
-        if (!editor.hasTrack)
-            return
-        const list = editor.trackCopy()
-        const keys = editor.keysOf(list[editor.trackIndex])
-        if (index < 0 || index >= keys.length)
-            return
-        keys[index].t = Math.min(editor.length, Math.max(0, at))
-        keys.sort(function (left, right) { return Number(left.t ?? 0) - Number(right.t ?? 0) })
-        list[editor.trackIndex].keys = keys
-        editor.applyTracks(list)
+    function moveKey(lane: int, index: int, at: real, value: var) {
+        const list = copy()
+        const keysOf = list[lane].keys
+        const moved = keysOf.splice(index, 1)[0]
+        moved.t = Math.round(Math.max(0, Math.min(length, at)) * 100) / 100
+        if (value !== undefined)
+            moved.v = value
+        placeKey(list, lane, moved)
     }
 
-    function setKeyValue(index: int, value: real) {
-        if (!editor.hasTrack)
+    function changeKey(changes: var) {
+        if (key === null)
             return
-        const list = editor.trackCopy()
-        const keys = editor.keysOf(list[editor.trackIndex])
-        if (index < 0 || index >= keys.length)
-            return
-        if (list[editor.trackIndex].kind === "point") {
-            const point = Object.assign({ x: 0.5, y: 0.5 }, keys[index].v ?? ({}))
-            point.x = value
-            keys[index].v = point
-        } else {
-            keys[index].v = value
-        }
-        list[editor.trackIndex].keys = keys
-        editor.applyTracks(list)
-    }
-
-    function setKeyPoint(index: int, axis: string, value: real) {
-        if (!editor.hasTrack)
-            return
-        const list = editor.trackCopy()
-        const keys = editor.keysOf(list[editor.trackIndex])
-        if (index < 0 || index >= keys.length)
-            return
-        const point = Object.assign({ x: 0.5, y: 0.5 }, keys[index].v ?? ({}))
-        if (axis === "y")
-            point.y = value
-        else
-            point.x = value
-        keys[index].v = point
-        list[editor.trackIndex].keys = keys
-        editor.applyTracks(list)
-    }
-
-    function setKeyInterp(index: int, interp: string) {
-        if (!editor.hasTrack)
-            return
-        const list = editor.trackCopy()
-        const keys = editor.keysOf(list[editor.trackIndex])
-        if (index < 0 || index >= keys.length)
-            return
-        keys[index].interp = interp
-        list[editor.trackIndex].keys = keys
-        editor.applyTracks(list)
-    }
-
-    function interpIndex(key: var): int {
-        const interp = key !== null && key !== undefined ? (key.interp ?? "linear") : "linear"
-        for (let index = 0; index < editor.interpChoices.length; ++index) {
-            if (editor.interpChoices[index].value === interp)
-                return index
-        }
-        return 0
-    }
-
-    function sampleFloat(track: var, at: real): real {
-        return editor.sampleAt(track, at, "")
-    }
-
-    function pointAt(track: var, at: real): var {
-        return { x: editor.sampleAt(track, at, "x"), y: editor.sampleAt(track, at, "y") }
-    }
-
-    function sampleAt(track: var, at: real, axis: string): real {
-        const keys = (track.keys ?? []).slice()
-        keys.sort(function (left, right) { return Number(left.t ?? 0) - Number(right.t ?? 0) })
-        if (keys.length === 0)
-            return axis === "" ? 0 : 0.5
-        const valueOf = function (key) {
-            if (axis === "")
-                return Number(key.v ?? 0)
-            const point = key.v ?? ({})
-            return Number(axis === "y" ? (point.y ?? 0.5) : (point.x ?? 0.5))
-        }
-        if (at <= Number(keys[0].t ?? 0))
-            return valueOf(keys[0])
-        const last = keys[keys.length - 1]
-        if (at >= Number(last.t ?? 0))
-            return valueOf(last)
-        let index = 1
-        while (index < keys.length && Number(keys[index].t ?? 0) <= at) {
-            index += 1
-        }
-        const right = keys[index]
-        const left = keys[index - 1]
-        const span = Number(right.t ?? 0) - Number(left.t ?? 0)
-        let unit = span > 0 ? (at - Number(left.t ?? 0)) / span : 1
-        if ((left.interp ?? "linear") === "constant")
-            unit = 0
-        else if ((left.interp ?? "linear") === "cubic")
-            unit = unit * unit * (3 - 2 * unit)
-        return valueOf(left) + (valueOf(right) - valueOf(left)) * unit
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.radius.lg
-        color: Theme.colors.bgElevated
-        border.width: Theme.size.stroke
-        border.color: Theme.colors.strokeDefault
+        const list = copy()
+        const keysOf = list[trackIndex].keys
+        const changed = keysOf.splice(focusKey, 1)[0]
+        Object.assign(changed, changes)
+        placeKey(list, trackIndex, changed)
     }
 
     Column {
-        id: page
+        id: column
 
-        x: Theme.space.lg
-        y: Theme.space.lg
-        width: parent.width - 2 * Theme.space.lg
-        height: parent.height - 2 * Theme.space.lg
+        width: editor.width
         spacing: Theme.space.md
 
-        Row {
-            id: head
+        Item {
+            width: column.width
+            height: Theme.size.control
 
-            width: page.width
-            spacing: Theme.space.md
+            Button {
+                id: addTrackButton
 
-            Column {
-                width: parent.width - closeButton.width - parent.spacing
-                spacing: Theme.space.xxs
+                objectName: "bpTimelineAddTrack"
+                anchors.verticalCenter: parent.verticalCenter
+                small: true
+                iconName: "plus"
+                text: qsTr("Add track")
+                onClicked: trackMenu.popup(addTrackButton, 0, addTrackButton.height)
 
-                Text {
-                    objectName: "bpTimelineTitle"
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("Timeline · %1").arg(editor.spec.name ?? "")
-                    elide: Text.ElideRight
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.heading.size
-                    font.weight: Theme.type.heading.weight
+                Menu {
+                    id: trackMenu
+
+                    objectName: "bpTimelineTrackMenu"
+
+                    MenuItem {
+                        objectName: "bpTimelineAddFloat"
+                        iconName: "activity"
+                        text: qsTr("Value track")
+                        onTriggered: editor.addTrack("float")
+                    }
+
+                    MenuItem {
+                        objectName: "bpTimelineAddPoint"
+                        iconName: "move"
+                        text: qsTr("Place track")
+                        onTriggered: editor.addTrack("point")
+                    }
+
+                    MenuItem {
+                        objectName: "bpTimelineAddEvent"
+                        iconName: "zap"
+                        text: qsTr("Event track")
+                        onTriggered: editor.addTrack("event")
+                    }
+                }
+            }
+
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.xs
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "timer"
+                    size: Theme.size.iconSmall
+                    color: Theme.colors.textTertiary
                 }
 
                 Text {
-                    width: parent.width
+                    objectName: "bpTimelinePlayhead"
+                    anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
-                    text: qsTr("%1 s · %2 track(s) · Events fire on their keys, values follow the curve")
-                              .arg(editor.length).arg(editor.tracks.length)
-                    elide: Text.ElideRight
-                    color: Theme.colors.textTertiary
+                    text: qsTr("%1 s").arg(editor.number(editor.playhead))
+                    color: Theme.colors.textSecondary
+                    font.family: Theme.type.monoFamily
                     font.pixelSize: Theme.type.caption.size
                 }
             }
-
-            Button {
-                id: closeButton
-
-                objectName: "bpTimelineClose"
-                anchors.verticalCenter: parent.verticalCenter
-                tone: "ghost"
-                text: qsTr("Close")
-                onClicked: editor.closed()
-            }
         }
 
-        Row {
-            id: addRow
+        Rectangle {
+            id: frame
 
-            width: page.width
-            spacing: Theme.space.sm
+            width: column.width
+            height: Theme.size.timelineRuler + Theme.size.timelineLane * 5
+            radius: Theme.radius.md
+            color: Theme.colors.bgSunken
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.strokeSubtle
+            clip: true
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("Add a track")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
+            Item {
+                id: ruler
+
+                objectName: "bpTimelineRuler"
+                x: Theme.size.timelineHead + Theme.size.stroke
+                width: editor.laneWidth
+                height: Theme.size.timelineRuler
+
+                Repeater {
+                    model: editor.ticks
+
+                    delegate: Item {
+                        id: tick
+
+                        required property real modelData
+                        required property int index
+
+                        x: editor.timeX(modelData)
+                        height: ruler.height
+
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: Theme.size.stroke
+                            height: Theme.space.xs
+                            color: Theme.colors.strokeStrong
+                        }
+
+                        Text {
+                            x: tick.index === 0 ? Theme.space.xs
+                               : tick.index === editor.ticks.length - 1 && tick.modelData >= editor.length - 0.000001
+                                 ? -implicitWidth - Theme.space.xs : -implicitWidth / 2
+                            y: Theme.space.xxs
+                            textFormat: Text.PlainText
+                            text: editor.number(tick.modelData)
+                            color: Theme.colors.textTertiary
+                            font.family: Theme.type.monoFamily
+                            font.pixelSize: Theme.type.micro.size
+                        }
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.SizeHorCursor
+                    onPressed: mouse => editor.pick(editor.trackIndex, -1, editor.xTime(mouse.x))
+                    onPositionChanged: mouse => {
+                        if (pressed)
+                            editor.playhead = editor.xTime(mouse.x)
+                    }
+                }
             }
-
-            Button {
-                objectName: "bpTimelineAddFloat"
-                small: true
-                text: qsTr("Float")
-                onClicked: editor.addTrack("float")
-            }
-
-            Button {
-                objectName: "bpTimelineAddPoint"
-                small: true
-                text: qsTr("Point")
-                onClicked: editor.addTrack("point")
-            }
-
-            Button {
-                objectName: "bpTimelineAddEvent"
-                small: true
-                text: qsTr("Event")
-                onClicked: editor.addTrack("event")
-            }
-        }
-
-        Row {
-            id: body
-
-            width: page.width
-            height: page.height - head.height - addRow.height - problemText.height - 3 * page.spacing
-            spacing: Theme.space.lg
 
             Rectangle {
-                id: trackBox
+                y: Theme.size.timelineRuler
+                width: frame.width
+                height: Theme.size.stroke
+                color: Theme.colors.strokeSubtle
+            }
 
-                width: Theme.size.bpNodeWidth
-                height: body.height
-                radius: Theme.radius.md
-                color: Theme.colors.bgSunken
-                border.width: Theme.size.stroke
-                border.color: Theme.colors.strokeSubtle
+            Flickable {
+                id: lanes
+
+                y: Theme.size.timelineRuler + Theme.size.stroke
+                width: frame.width
+                height: frame.height - y
+                contentHeight: laneColumn.height
+                boundsBehavior: Flickable.StopAtBounds
                 clip: true
 
-                Flickable {
-                    anchors.fill: parent
-                    anchors.margins: Theme.space.xs
-                    contentHeight: trackColumn.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-                    clip: true
+                Column {
+                    id: laneColumn
 
-                    Column {
-                        id: trackColumn
+                    width: lanes.width
 
-                        width: parent.width
+                    Repeater {
+                        model: editor.tracks.length
 
-                        Repeater {
-                            model: editor.tracks
+                        delegate: Item {
+                            id: lane
 
-                            delegate: Rectangle {
-                                id: trackRow
+                            required property int index
+                            readonly property var modelData: editor.tracks[index] ?? ({})
 
-                                required property var modelData
-                                required property int index
+                            readonly property string kind: String(modelData.kind ?? "float")
+                            readonly property var list: modelData.keys ?? []
+                            readonly property bool chosen: editor.trackIndex === index
+                            readonly property var range: editor.rangeOf(modelData)
+                            readonly property color tone: editor.tone(kind)
+                            readonly property real inset: Theme.space.sm
+                            readonly property string name: String(modelData.name ?? "") !== "" ? String(modelData.name)
+                                                                                               : String(modelData.id ?? "")
 
-                                width: trackColumn.width
-                                height: Theme.size.bpItem
-                                radius: Theme.radius.xs
-                                color: editor.trackIndex === trackRow.index ? Theme.colors.accentSubtle
-                                                                            : "transparent"
+                            function level(value: real): real {
+                                return inset + (1 - (value - range.low) / (range.high - range.low)) * (height - 2 * inset)
+                            }
+
+                            function curve(axis: string): var {
+                                const made = []
+                                const steps = Math.max(2, Math.round(editor.laneWidth / Theme.space.xs))
+                                for (let index = 0; index <= steps; ++index)
+                                    made.push(Qt.point(editor.laneWidth * index / steps,
+                                                       lane.level(editor.sample(lane.list, editor.length * index / steps,
+                                                                                axis))))
+                                return made
+                            }
+
+                            objectName: "bpTimelineLane_" + index
+                            width: laneColumn.width
+                            height: Theme.size.timelineLane
+
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: qsTr("%1 · %n key(s)", "", list.length).arg(name)
+                            Accessible.selected: chosen
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: lane.chosen ? Theme.colors.stateSelected : "transparent"
+                            }
+
+                            Rectangle {
+                                width: Theme.size.focusRing
+                                height: parent.height
+                                visible: lane.chosen
+                                color: Theme.colors.accent
+                            }
+
+                            Item {
+                                id: head
+
+                                width: Theme.size.timelineHead
+                                height: lane.height
 
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: editor.changeTrack(trackRow.index)
+                                    onPressed: editor.pick(lane.index, -1, editor.playhead)
                                 }
 
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.space.xs
-                                    anchors.rightMargin: Theme.space.xs
-                                    spacing: Theme.space.xs
+                                Icon {
+                                    id: kindMark
 
-                                    Icon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        name: (trackRow.modelData.kind ?? "float") === "event" ? "zap"
-                                              : (trackRow.modelData.kind ?? "float") === "point" ? "move" : "activity"
-                                        size: Theme.size.iconSmall
-                                        color: Theme.colors.textTertiary
-                                    }
+                                    x: Theme.space.md
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: editor.kindIcon(lane.kind)
+                                    size: Theme.size.iconSmall
+                                    color: lane.tone
+                                }
+
+                                Column {
+                                    x: kindMark.x + kindMark.width + Theme.space.sm
+                                    width: laneMore.x - x - Theme.space.xs
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Theme.space.xxs
 
                                     Text {
-                                        width: parent.width - Theme.size.iconSmall - deleteTrack.width - 2 * parent.spacing
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width
+                                        visible: editor.renaming !== lane.index
                                         textFormat: Text.PlainText
-                                        text: (trackRow.modelData.name ?? "") !== "" ? trackRow.modelData.name
-                                                                                     : (trackRow.modelData.id ?? "")
+                                        text: lane.name
                                         elide: Text.ElideRight
                                         color: Theme.colors.textPrimary
                                         font.pixelSize: Theme.type.label.size
+                                        font.weight: Font.Medium
                                     }
 
-                                    Button {
-                                        id: deleteTrack
+                                    TextField {
+                                        id: renameField
 
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        iconName: "trash-2"
-                                        tone: "ghost"
-                                        small: true
-                                        toolTip: qsTr("Delete this track and its wires")
-                                        onClicked: editor.removeTrack(trackRow.index)
+                                        objectName: "bpTimelineTrackName_" + lane.index
+                                        width: parent.width
+                                        visible: editor.renaming === lane.index
+                                        dense: true
+                                        text: lane.name
+                                        Accessible.name: qsTr("Track name")
+                                        onVisibleChanged: {
+                                            if (visible) {
+                                                text = lane.name
+                                                forceActiveFocus()
+                                                selectAll()
+                                            }
+                                        }
+                                        onAccepted: editor.renameTrack(lane.index, text)
+                                        onActiveFocusChanged: {
+                                            if (!activeFocus && visible)
+                                                editor.renameTrack(lane.index, text)
+                                        }
+                                        Keys.onEscapePressed: editor.renaming = -1
+                                    }
+
+                                    Text {
+                                        textFormat: Text.PlainText
+                                        text: qsTr("%n key(s)", "", lane.list.length)
+                                        color: Theme.colors.textTertiary
+                                        font.pixelSize: Theme.type.caption.size
+                                    }
+                                }
+
+                                Button {
+                                    id: laneMore
+
+                                    objectName: "bpTimelineTrackMore_" + lane.index
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.space.sm
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    small: true
+                                    tone: "ghost"
+                                    iconName: "ellipsis"
+                                    description: qsTr("More for “%1”").arg(lane.name)
+                                    Accessible.name: description
+                                    onClicked: laneMenu.popup(laneMore, 0, laneMore.height)
+
+                                    Menu {
+                                        id: laneMenu
+
+                                        objectName: "bpTimelineTrackMenu_" + lane.index
+
+                                        MenuItem {
+                                            objectName: "bpTimelineRenameTrack"
+                                            iconName: "pencil"
+                                            text: qsTr("Rename")
+                                            onTriggered: {
+                                                editor.pick(lane.index, -1, editor.playhead)
+                                                editor.renaming = lane.index
+                                            }
+                                        }
+
+                                        MenuSeparator {}
+
+                                        MenuItem {
+                                            objectName: "bpTimelineRemoveTrack"
+                                            iconName: "trash-2"
+                                            text: qsTr("Delete track")
+                                            danger: true
+                                            onTriggered: editor.removeTrack(lane.index)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                x: Theme.size.timelineHead
+                                width: Theme.size.stroke
+                                height: lane.height
+                                color: Theme.colors.strokeSubtle
+                            }
+
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: lane.width
+                                height: Theme.size.stroke
+                                color: Theme.colors.strokeSubtle
+                            }
+
+                            Item {
+                                id: body
+
+                                objectName: "bpTimelineLaneBody_" + lane.index
+                                x: Theme.size.timelineHead + Theme.size.stroke
+                                width: editor.laneWidth
+                                height: lane.height
+
+                                Repeater {
+                                    model: editor.ticks
+
+                                    delegate: Rectangle {
+                                        required property real modelData
+
+                                        x: editor.timeX(modelData)
+                                        width: Theme.size.stroke
+                                        height: body.height
+                                        color: Theme.colors.strokeSubtle
+                                    }
+                                }
+
+                                Rectangle {
+                                    y: body.height / 2
+                                    width: body.width
+                                    height: Theme.size.stroke
+                                    visible: lane.kind === "event"
+                                    color: Theme.colors.strokeDefault
+                                }
+
+                                Shape {
+                                    anchors.fill: parent
+                                    visible: lane.kind !== "event"
+                                    preferredRendererType: Shape.CurveRenderer
+
+                                    ShapePath {
+                                        strokeColor: lane.tone
+                                        strokeWidth: Theme.size.bpTransition
+                                        fillColor: "transparent"
+                                        joinStyle: ShapePath.RoundJoin
+                                        capStyle: ShapePath.RoundCap
+
+                                        PathPolyline {
+                                            path: lane.kind === "event" ? [] : lane.curve(lane.kind === "point" ? "x" : "")
+                                        }
+                                    }
+
+                                    ShapePath {
+                                        strokeColor: Theme.colors.infoText
+                                        strokeWidth: Theme.size.bpTransition
+                                        fillColor: "transparent"
+                                        joinStyle: ShapePath.RoundJoin
+                                        capStyle: ShapePath.RoundCap
+
+                                        PathPolyline {
+                                            path: lane.kind === "point" ? lane.curve("y") : []
+                                        }
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onPressed: mouse => editor.pick(lane.index, -1, editor.xTime(mouse.x))
+                                    onPositionChanged: mouse => {
+                                        if (pressed)
+                                            editor.playhead = editor.xTime(mouse.x)
+                                    }
+                                    onDoubleClicked: mouse => editor.addKeyAt(lane.index, editor.xTime(mouse.x))
+                                }
+
+                                Repeater {
+                                    model: lane.list.length
+
+                                    delegate: Item {
+                                        id: mark
+
+                                        required property int index
+                                        readonly property var modelData: lane.list[index] ?? ({})
+
+                                        readonly property real at: Number(modelData.t ?? 0)
+                                        readonly property bool chosen: lane.chosen && editor.focusKey === index
+                                        readonly property real valueX: lane.kind === "point"
+                                                                       ? editor.valueOf(modelData, "x")
+                                                                       : editor.valueOf(modelData, "")
+                                        property real dragAt: -1
+                                        property real dragValue: NaN
+
+                                        objectName: "bpTimelineKey_" + lane.index + "_" + index
+                                        x: editor.timeX(dragAt >= 0 ? dragAt : at) - width / 2
+                                        y: (lane.kind === "event" ? body.height / 2
+                                            : lane.level(isNaN(dragValue) ? valueX : dragValue)) - height / 2
+                                        width: Theme.size.timelineKey + Theme.space.sm
+                                        height: width
+                                        z: chosen ? 2 : 1
+
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: qsTr("Key at %1 s").arg(editor.number(at))
+
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: Theme.size.timelineKey / Math.SQRT2
+                                            height: width
+                                            rotation: 45
+                                            antialiasing: true
+                                            color: mark.chosen ? Theme.colors.accent : lane.tone
+                                            border.width: Theme.size.stroke
+                                            border.color: Theme.colors.bgBase
+                                        }
+
+                                        Rectangle {
+                                            x: (parent.width - width) / 2
+                                            y: lane.level(editor.valueOf(mark.modelData, "y")) - mark.y - height / 2
+                                            width: Theme.size.bpMemberMark
+                                            height: width
+                                            radius: width / 2
+                                            visible: lane.kind === "point"
+                                            color: mark.chosen ? Theme.colors.accent : Theme.colors.infoText
+                                            border.width: Theme.size.stroke
+                                            border.color: Theme.colors.bgBase
+                                        }
+
+                                        MouseArea {
+                                            property point origin
+                                            property bool moved: false
+
+                                            anchors.fill: parent
+                                            cursorShape: lane.kind === "float" ? Qt.SizeAllCursor : Qt.SizeHorCursor
+                                            onPressed: mouse => {
+                                                origin = mapToItem(body, mouse.x, mouse.y)
+                                                moved = false
+                                                editor.pick(lane.index, mark.index, mark.at)
+                                            }
+                                            onPositionChanged: mouse => {
+                                                const now = mapToItem(body, mouse.x, mouse.y)
+                                                if (!moved && Math.abs(now.x - origin.x) < Theme.space.xs
+                                                        && Math.abs(now.y - origin.y) < Theme.space.xs)
+                                                    return
+                                                moved = true
+                                                mark.dragAt = editor.xTime(now.x)
+                                                editor.playhead = mark.dragAt
+                                                if (lane.kind === "float") {
+                                                    const unit = 1 - (now.y - lane.inset) / (lane.height - 2 * lane.inset)
+                                                    const value = lane.range.low + unit * (lane.range.high - lane.range.low)
+                                                    mark.dragValue = Math.round(value * 100) / 100
+                                                }
+                                            }
+                                            onReleased: {
+                                                if (moved)
+                                                    editor.moveKey(lane.index, mark.index, mark.dragAt,
+                                                                   isNaN(mark.dragValue) ? undefined : mark.dragValue)
+                                                mark.dragAt = -1
+                                                mark.dragValue = NaN
+                                            }
+                                            onCanceled: {
+                                                mark.dragAt = -1
+                                                mark.dragValue = NaN
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                }
+            }
+
+            Rectangle {
+                id: playheadLine
+
+                x: Math.round(Theme.size.timelineHead + Theme.size.stroke + editor.timeX(editor.playhead))
+                y: Theme.size.timelineRuler - Theme.size.bpArrow
+                width: Theme.size.stroke
+                height: frame.height - y
+                visible: editor.tracks.length > 0
+                color: Theme.colors.accent
+            }
+
+            Shape {
+                x: playheadLine.x - Theme.size.bpArrow / 2
+                y: Theme.size.timelineRuler - Theme.size.bpArrow
+                width: Theme.size.bpArrow
+                height: Theme.size.bpArrow
+                visible: playheadLine.visible
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: Theme.colors.accent
+
+                    startX: 0
+                    startY: 0
+
+                    PathLine { x: Theme.size.bpArrow; y: 0 }
+                    PathLine { x: Theme.size.bpArrow / 2; y: Theme.size.bpArrow }
+                    PathLine { x: 0; y: 0 }
                 }
             }
 
             Column {
-                id: keys
+                objectName: "bpTimelineEmpty"
+                anchors.centerIn: lanes
+                visible: editor.tracks.length === 0
+                spacing: Theme.space.md
 
-                width: body.width - trackBox.width - body.spacing
-                height: body.height
-                spacing: Theme.space.sm
-
-                Column {
-                    id: nameBox
-
-                    width: parent.width
-                    spacing: Theme.space.xxs
-
-                    Text {
-                        textFormat: Text.PlainText
-                        text: qsTr("Name of the track")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                    }
-
-                    TextField {
-                        id: trackName
-
-                        objectName: "bpTimelineTrackName"
-                        width: parent.width
-                        enabled: editor.hasTrack
-                        text: editor.current !== null ? (editor.current.name ?? "") : ""
-                        placeholderText: editor.current !== null ? String(editor.current.id ?? "") : ""
-                        onEditingFinished: editor.renameTrack(trackName.text)
-                    }
-                }
-
-                Row {
-                    id: columnNames
-
-                    width: parent.width
-                    spacing: Theme.space.xs
-
-                    Text {
-                        width: Theme.size.numberField
-                        textFormat: Text.PlainText
-                        text: qsTr("Time (s)")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                    }
-
-                    Text {
-                        width: editor.pointTrack ? Theme.size.numberField : Theme.size.numberField * 2
-                        visible: editor.valueTrack
-                        textFormat: Text.PlainText
-                        text: editor.pointTrack ? qsTr("X") : qsTr("Value")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                    }
-
-                    Text {
-                        width: Theme.size.numberField
-                        visible: editor.pointTrack
-                        textFormat: Text.PlainText
-                        text: qsTr("Y")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                    }
-
-                    Text {
-                        width: Theme.size.numberField * 2
-                        visible: editor.valueTrack
-                        textFormat: Text.PlainText
-                        text: qsTr("Between keys")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                    }
-                }
-
-                Item {
-                    width: parent.width
-                    height: keys.height - nameBox.height - columnNames.height - addKey.height - curveBox.height
-                            - footerRow.height - 5 * keys.spacing
-
-                    Flickable {
-                        anchors.fill: parent
-                        contentHeight: keyColumn.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        clip: true
-
-                        Column {
-                            id: keyColumn
-
-                            width: parent.width
-
-                            Repeater {
-                                model: editor.currentKeys
-
-                                delegate: Rectangle {
-                                    id: keyRow
-
-                                    required property var modelData
-                                    required property int index
-
-                                    width: keyColumn.width
-                                    height: Theme.size.bpKvRow
-                                    radius: Theme.radius.xs
-                                    color: editor.selectedKey === keyRow.index ? Theme.colors.accentSubtle
-                                                                               : "transparent"
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        onClicked: editor.selectedKey = keyRow.index
-                                    }
-
-                                    Row {
-                                        anchors.fill: parent
-                                        spacing: Theme.space.xs
-
-                                        NumberField {
-                                            objectName: "bpTimelineKeyTime"
-                                            width: Theme.size.numberField
-                                            value: Number(keyRow.modelData.t ?? 0)
-                                            numbers: NumberScale {
-                                                minimum: 0
-                                                maximum: editor.length
-                                                step: 0.05
-                                                decimals: 2
-                                                exact: true
-                                            }
-                                            onSubmitted: number => editor.setKeyTime(keyRow.index, number)
-                                        }
-
-                                        NumberField {
-                                            objectName: editor.pointTrack ? "bpTimelineKeyX" : "bpTimelineKeyValue"
-                                            width: editor.pointTrack ? Theme.size.numberField
-                                                                     : Theme.size.numberField * 2
-                                            visible: editor.valueTrack
-                                            value: editor.keyValue(keyRow.modelData)
-                                            numbers: NumberScale {
-                                                minimum: editor.pointTrack ? 0 : -100000
-                                                maximum: editor.pointTrack ? 1 : 100000
-                                                step: editor.pointTrack ? 0.01 : 0.1
-                                                decimals: 2
-                                                exact: true
-                                            }
-                                            onSubmitted: number => editor.setKeyValue(keyRow.index, number)
-                                        }
-
-                                        NumberField {
-                                            objectName: "bpTimelineKeyY"
-                                            width: Theme.size.numberField
-                                            visible: editor.pointTrack
-                                            value: editor.keyPoint(keyRow.modelData, "y")
-                                            numbers: NumberScale {
-                                                minimum: 0
-                                                maximum: 1
-                                                step: 0.01
-                                                decimals: 2
-                                                exact: true
-                                            }
-                                            onSubmitted: number => editor.setKeyPoint(keyRow.index, "y", number)
-                                        }
-
-                                        Select {
-                                            width: Theme.size.numberField * 2
-                                            visible: editor.valueTrack
-                                            model: editor.interpChoices
-                                            textRole: "text"
-                                            currentIndex: editor.interpIndex(keyRow.modelData)
-                                            onActivated: index => editor.setKeyInterp(keyRow.index,
-                                                                                      editor.interpChoices[index].value)
-                                        }
-
-                                        Button {
-                                            iconName: "trash-2"
-                                            tone: "ghost"
-                                            small: true
-                                            toolTip: qsTr("Delete this key")
-                                            onClicked: editor.removeKey(keyRow.index)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
+                    text: qsTr("No tracks yet")
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.caption.size
                 }
 
                 Button {
-                    id: addKey
+                    id: firstTrack
 
-                    objectName: "bpTimelineAddKey"
-                    enabled: editor.hasTrack
+                    anchors.horizontalCenter: parent.horizontalCenter
                     small: true
-                    text: qsTr("Add key")
-                    onClicked: editor.addKey()
-                }
-
-                Rectangle {
-                    id: curveBox
-
-                    width: parent.width
-                    height: Theme.size.extensionChart
-                    radius: Theme.radius.md
-                    color: Theme.colors.bgSunken
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeSubtle
-                    clip: true
-
-                    Canvas {
-                        id: curve
-
-                        anchors.fill: parent
-                        anchors.margins: Theme.space.sm
-
-                        onPaint: {
-                            const ctx = getContext("2d")
-                            ctx.clearRect(0, 0, width, height)
-                            ctx.strokeStyle = Theme.colors.strokeSubtle
-                            ctx.lineWidth = Theme.size.stroke
-                            for (let line = 0; line <= 4; ++line) {
-                                const y = height * line / 4
-                                ctx.beginPath()
-                                ctx.moveTo(0, y)
-                                ctx.lineTo(width, y)
-                                ctx.stroke()
-                            }
-                            const track = editor.current
-                            if (track === null)
-                                return
-                            const points = (track.kind ?? "float") === "point"
-                            const draw = (axis, color) => {
-                                ctx.beginPath()
-                                for (let step = 0; step <= 48; ++step) {
-                                    const at = editor.length * step / 48
-                                    const value = points ? editor.pointAt(track, at)[axis]
-                                                         : editor.sampleFloat(track, at)
-                                    const x = width * step / 48
-                                    const y = height - height * Math.min(1, Math.max(0, value))
-                                    if (step === 0)
-                                        ctx.moveTo(x, y)
-                                    else
-                                        ctx.lineTo(x, y)
-                                }
-                                ctx.strokeStyle = color
-                                ctx.lineWidth = Theme.size.bpTransition
-                                ctx.stroke()
-                            }
-                            if (points) {
-                                draw("x", Theme.colors.accent)
-                                draw("y", Theme.colors.infoText)
-                            } else {
-                                draw("", Theme.colors.accent)
-                            }
-                            ctx.fillStyle = Theme.colors.accent
-                            for (const key of (track.keys ?? [])) {
-                                const at = Number(key.t ?? 0)
-                                const value = points ? editor.pointAt(track, at).x : editor.sampleFloat(track, at)
-                                const x = width * Math.min(1, Math.max(0, at / editor.length))
-                                const y = height - height * Math.min(1, Math.max(0, value))
-                                ctx.beginPath()
-                                ctx.arc(x, y, Theme.size.bpFlowDot / 2, 0, Math.PI * 2)
-                                ctx.fill()
-                            }
-                            if (editor.playhead >= 0) {
-                                const x = width * Math.min(1, Math.max(0, editor.playhead / editor.length))
-                                ctx.strokeStyle = Theme.colors.accentEdge
-                                ctx.lineWidth = Theme.size.stroke
-                                ctx.beginPath()
-                                ctx.moveTo(x, 0)
-                                ctx.lineTo(x, height)
-                                ctx.stroke()
-                            }
-                        }
-
-                        Connections {
-                            target: editor
-
-                            function onSpecChanged() { curve.requestPaint() }
-                            function onTrackIndexChanged() { curve.requestPaint() }
-                            function onPlayheadChanged() { curve.requestPaint() }
-                        }
-                    }
-
-                    MouseArea {
-                        objectName: "bpTimelineCurveArea"
-                        x: curve.x
-                        y: curve.y
-                        width: curve.width
-                        height: curve.height
-                        enabled: editor.hasTrack
-                        cursorShape: Qt.CrossCursor
-                        onClicked: mouse => editor.setPlayhead(mouse.x / curve.width * editor.length)
-                    }
-
-                    Text {
-                        objectName: "bpTimelinePlayhead"
-
-                        anchors.right: parent.right
-                        anchors.rightMargin: Theme.space.sm
-                        anchors.top: parent.top
-                        anchors.topMargin: Theme.space.xxs
-                        visible: editor.playhead >= 0
-                        textFormat: Text.PlainText
-                        text: qsTr("New keys at %1 s").arg(Number(editor.playhead.toFixed(2)))
-                        color: Theme.colors.accentText
-                        font.pixelSize: Theme.type.micro.size
-                    }
-
-                    Text {
-                        x: Theme.space.sm
-                        y: parent.height - height - Theme.space.xxs
-                        visible: editor.pointTrack
-                        textFormat: Text.PlainText
-                        text: qsTr("X")
-                        color: Theme.colors.accent
-                        font.pixelSize: Theme.type.micro.size
-                    }
-
-                    Text {
-                        x: Theme.space.sm + Theme.size.bpFlowDot * 2
-                        y: parent.height - height - Theme.space.xxs
-                        visible: editor.pointTrack
-                        textFormat: Text.PlainText
-                        text: qsTr("Y")
-                        color: Theme.colors.infoText
-                        font.pixelSize: Theme.type.micro.size
-                    }
-                }
-
-                Row {
-                    id: footerRow
-
-                    width: parent.width
-                    spacing: Theme.space.md
-
-                    Text {
-                        width: parent.width - Theme.size.numberField
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: qsTr("0 s")
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                    }
-
-                    Text {
-                        width: Theme.size.numberField
-                        anchors.verticalCenter: parent.verticalCenter
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                        text: qsTr("%1 s").arg(editor.length)
-                        color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                    }
+                    iconName: "plus"
+                    text: qsTr("Add track")
+                    onClicked: trackMenu.popup(firstTrack, 0, firstTrack.height)
                 }
             }
         }
 
-        Text {
-            id: problemText
+        Item {
+            width: column.width
+            height: Theme.size.control
 
-            width: page.width
-            visible: editor.problem !== ""
-            textFormat: Text.PlainText
-            text: editor.problem
-            wrapMode: Text.Wrap
-            color: Theme.colors.dangerText
-            font.pixelSize: Theme.type.caption.size
+            Row {
+                id: inspector
+
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.sm
+                visible: editor.key !== null
+
+                NumberField {
+                    objectName: "bpTimelineKeyTime"
+                    width: Theme.size.numberFieldWide
+                    prefix: qsTr("Time")
+                    unit: qsTr("s")
+                    showsMessage: false
+                    value: editor.key !== null ? Number(editor.key.t ?? 0) : 0
+                    numbers: NumberScale {
+                        minimum: 0
+                        maximum: editor.length
+                        step: 0.05
+                        decimals: 2
+                        exact: true
+                    }
+                    Accessible.name: qsTr("Time")
+                    onSubmitted: number => editor.changeKey({ t: number })
+                }
+
+                NumberField {
+                    objectName: "bpTimelineKeyValue"
+                    width: Theme.size.numberFieldWide
+                    visible: editor.kind === "float"
+                    prefix: qsTr("Value")
+                    showsMessage: false
+                    value: editor.key !== null && editor.kind === "float" ? Number(editor.key.v ?? 0) : 0
+                    numbers: NumberScale {
+                        minimum: -1000000
+                        maximum: 1000000
+                        step: 0.1
+                        decimals: 2
+                        exact: true
+                    }
+                    Accessible.name: qsTr("Value")
+                    onSubmitted: number => editor.changeKey({ v: number })
+                }
+
+                NumberField {
+                    objectName: "bpTimelineKeyX"
+                    width: Theme.size.numberField
+                    visible: editor.kind === "point"
+                    prefix: qsTr("X")
+                    showsMessage: false
+                    value: editor.key !== null && editor.kind === "point" ? editor.valueOf(editor.key, "x") : 0
+                    numbers: NumberScale {
+                        minimum: 0
+                        maximum: 1
+                        step: 0.01
+                        decimals: 3
+                        exact: true
+                    }
+                    Accessible.name: qsTr("X")
+                    onSubmitted: number => editor.changeKey({ v: { x: number, y: editor.valueOf(editor.key, "y") } })
+                }
+
+                NumberField {
+                    objectName: "bpTimelineKeyY"
+                    width: Theme.size.numberField
+                    visible: editor.kind === "point"
+                    prefix: qsTr("Y")
+                    showsMessage: false
+                    value: editor.key !== null && editor.kind === "point" ? editor.valueOf(editor.key, "y") : 0
+                    numbers: NumberScale {
+                        minimum: 0
+                        maximum: 1
+                        step: 0.01
+                        decimals: 3
+                        exact: true
+                    }
+                    Accessible.name: qsTr("Y")
+                    onSubmitted: number => editor.changeKey({ v: { x: editor.valueOf(editor.key, "x"), y: number } })
+                }
+
+                SegmentedControl {
+                    objectName: "bpTimelineKeyInterp"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: editor.kind !== "event"
+                    model: editor.interpolations.map(choice => choice.text)
+                    currentIndex: Math.max(0, editor.interpolations.findIndex(
+                                               choice => choice.value === String(editor.key?.interp ?? "linear")))
+                    Accessible.name: qsTr("Between keys")
+                    onActivated: index => editor.changeKey({ interp: editor.interpolations[index].value })
+                }
+
+                Button {
+                    objectName: "bpTimelineKeyDelete"
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    tone: "ghost"
+                    iconName: "trash-2"
+                    description: qsTr("Delete this key")
+                    Accessible.name: description
+                    onClicked: editor.removeKey(editor.focusKey)
+                }
+            }
+
+            Button {
+                objectName: "bpTimelineAddKey"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: editor.track !== null && editor.key === null
+                small: true
+                iconName: "plus"
+                text: qsTr("Add a key at %1 s").arg(editor.number(editor.playhead))
+                onClicked: editor.addKeyAt(editor.trackIndex, editor.playhead)
+            }
+
+            Text {
+                objectName: "bpTimelineProblem"
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, parent.width - inspector.width - Theme.space.lg)
+                visible: editor.problem !== ""
+                textFormat: Text.PlainText
+                text: editor.problem
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignRight
+                color: Theme.colors.dangerText
+                font.pixelSize: Theme.type.caption.size
+            }
         }
     }
 }

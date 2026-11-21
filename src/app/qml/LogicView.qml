@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -251,7 +252,7 @@ Item {
 
     function openTimeline(node: string) {
         view.timelineKey = node
-        timelinePopup.open()
+        timelineSheet.open()
     }
 
     function runDetailAction(name: string) {
@@ -1656,26 +1657,22 @@ Item {
         onClosed: blueprintModel.closeVariable()
     }
 
-    T.Popup {
-        id: timelinePopup
+    SettingsSheet {
+        id: timelineSheet
 
         objectName: "bpTimelinePopup"
-        parent: T.Overlay.overlay
-        anchors.centerIn: parent
-        implicitWidth: timelineEditor.implicitWidth + leftPadding + rightPadding
-        implicitHeight: timelineEditor.implicitHeight + topPadding + bottomPadding
-        modal: true
-        focus: true
-        closePolicy: T.Popup.CloseOnEscape
-        padding: Theme.space.lg
-        background: PopupSurface {}
+        implicitWidth: Theme.size.timelineSheet
+        iconName: "timer"
+        tone: "azure"
+        title: timelineEditor.title
+        subtitle: timelineEditor.summary
 
-        contentItem: TimelineEditor {
+        TimelineEditor {
             id: timelineEditor
 
+            Layout.fillWidth: true
             nodeKey: view.timelineKey
             model: blueprintModel
-            onClosed: timelinePopup.close()
         }
 
         onClosed: view.timelineKey = ""

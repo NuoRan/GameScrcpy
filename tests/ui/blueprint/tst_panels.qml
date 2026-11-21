@@ -742,25 +742,64 @@ Item {
             compare(rows[0].name, "次数")
 
             wait(0)
-            const moveUp = findChild(details, "bpParamUp_inputs_1")
-            verify(moveUp !== null)
-            verify(moveUp.enabled)
-            mouseClick(moveUp, moveUp.width / 2, moveUp.height / 2)
+            const more = findChild(details, "bpParamMore_inputs_1")
+            verify(more !== null)
+            mouseClick(more, more.width / 2, more.height / 2)
+            const menu = findChild(findChild(details, "bpParam_inputs_1"), "bpParamMenu_inputs_1")
+            tryVerify(() => menu.opened)
+            waitForPolish(menu.contentItem)
+            mouseClick(findChild(menu.contentItem, "bpParamMoveUp"))
             compare(edits.count, 4)
             rows = argsOf(edits, 3)[1]
             compare(rows[0].name, "目标")
             compare(rows[1].name, "次数")
 
             wait(0)
-            const removeFirst = findChild(details, "bpParamDelete_inputs_0")
-            verify(removeFirst !== null)
-            mouseClick(removeFirst, removeFirst.width / 2, removeFirst.height / 2)
+            const firstMore = findChild(details, "bpParamMore_inputs_0")
+            mouseClick(firstMore, firstMore.width / 2, firstMore.height / 2)
+            const firstMenu = findChild(findChild(details, "bpParam_inputs_0"), "bpParamMenu_inputs_0")
+            tryVerify(() => firstMenu.opened)
+            waitForPolish(firstMenu.contentItem)
+            verify(!findChild(firstMenu.contentItem, "bpParamMoveUp").enabled)
+            mouseClick(findChild(firstMenu.contentItem, "bpParamRemove"))
             compare(edits.count, 5)
             rows = argsOf(edits, 4)[1]
             compare(rows.length, 3)
             compare(rows[0].name, "次数")
+        }
+
+        function test_aParameterRowOpensToItsContainerAndDefault() {
+            details.details = {
+                icon: "", tone: "", title: "连招", subtitle: "函数", code: "", codeLine: 0,
+                groups: [{ title: "", fields: [{
+                    name: "outputs", label: "输出", kind: "params", caption: "", info: "", unit: "",
+                    choices: [], items: [], entries: [],
+                    value: [{ id: "p1", name: "开火", type: "bool", base: "bool", container: "" },
+                            { id: "p2", name: "次数", type: "int", base: "int", container: "", "default": 3 }],
+                    types: [{ value: "bool", text: "开关" }, { value: "int", text: "整数" }],
+                    containers: [{ value: "", text: "一个" }, { value: "list", text: "列表" }],
+                    defaults: true, allowExec: false, newName: "NewParam"
+                }] }]
+            }
             wait(0)
-            verify(findChild(details, "bpParamUp_inputs_0").enabled === false)
+            compare(findChild(details, "bpParamType_outputs_1").displayText, "整数")
+            verify(!findChild(details, "bpParamDefault_outputs_1").visible)
+            const expand = findChild(details, "bpParamExpand_outputs_1")
+            mouseClick(expand, expand.width / 2, expand.height / 2)
+            tryVerify(() => findChild(details, "bpParamDefault_outputs_1").visible)
+            compare(findChild(details, "bpParamDefault_outputs_1").text, "3")
+            verify(!findChild(details, "bpParamDefaultSwitch_outputs_1").visible)
+            const container = findChild(details, "bpParamContainer_outputs_1")
+            verify(container.visible)
+            container.activated(1)
+            const rows = argsOf(edits, edits.count - 1)[1]
+            compare(rows[1].container, "list")
+            compare(rows[1].type, "list<int>")
+            verify(rows[1]["default"] === undefined)
+            const first = findChild(details, "bpParamExpand_outputs_0")
+            mouseClick(first, first.width / 2, first.height / 2)
+            tryVerify(() => findChild(details, "bpParamDefaultSwitch_outputs_0").visible)
+            verify(!findChild(details, "bpParamDefault_outputs_1").visible)
         }
 
         function test_aJsonFieldTakesJsonAndSaysWhatIsWrong() {

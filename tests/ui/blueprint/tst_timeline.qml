@@ -12,19 +12,19 @@ Item {
     QtObject {
         id: fake
 
-        property string node: ""
         property var spec: ({})
         property string lastField: ""
         property var lastValue: null
+        property int edits: 0
 
         function timeline(key) {
-            fake.node = key
             return fake.spec
         }
 
         function editTimeline(key, field, value) {
             fake.lastField = field
             fake.lastValue = value
+            fake.edits += 1
             if (field === "tracks")
                 fake.spec = Object.assign({}, fake.spec, { tracks: value })
             return ""
@@ -34,8 +34,7 @@ Item {
     TimelineEditor {
         id: editor
 
-        width: Theme.size.guideWidth
-        height: Theme.size.guideHeight
+        width: Theme.size.timelineSheet - 2 * Theme.space.xxl
         model: fake
     }
 
@@ -43,65 +42,149 @@ Item {
         name: "TimelineEditor"
         when: windowShown
 
-        function resetTrack() {
+        function load() {
             fake.lastField = ""
             fake.lastValue = null
+            fake.edits = 0
             fake.spec = ({
                 name: "Swipe",
                 length: 2,
-                loop: false,
-                autoPlay: false,
                 tracks: [
                     { id: "k1", name: "Place", kind: "point",
                       keys: [{ t: 0, v: { x: 0.33, y: 0.75 }, interp: "linear" },
-                             { t: 1, v: { x: 0.5, y: 0.5 }, interp: "linear" }] }
+                             { t: 1, v: { x: 0.5, y: 0.5 }, interp: "linear" }] },
+                    { id: "k2", name: "Fire", kind: "event", keys: [{ t: 0.5 }] }
                 ]
             })
             editor.nodeKey = ""
             editor.nodeKey = "n2"
-            editor.trackIndex = 0
+            wait(0)
         }
 
-        function test_pointKeysShowTheirXAndY() {
-            resetTrack()
-            const x = findChild(editor, "bpTimelineKeyX")
-            verify(x !== null)
-            compare(x.text, "0.33")
-            const y = findChild(editor, "bpTimelineKeyY")
-            verify(y !== null)
-            compare(y.text, "0.75")
+        function laneBody(index) {
+            const body = findChild(editor, "bpTimelineLaneBody_" + index)
+            verify(body !== null)
+            return body
+        }
+
+        function test_theSummaryNamesTheLengthAndTheTracks() {
+            load()
+            compare(editor.title, "Swipe")
+            compare(editor.summary, "Timeline · 2 s · 2 track(s)")
+        }
+
+        function test_aPointKeyUnderThePlayheadShowsItsTimeXAndY() {
+            load()
+            compare(editor.trackIndex, 0)
+            compare(editor.playhead, 0)
+            tryVerify(() => findChild(editor, "bpTimelineKeyX").visible)
+            compare(findChild(editor, "bpTimelineKeyX").text, "0.33")
+            compare(findChild(editor, "bpTimelineKeyY").text, "0.75")
             compare(findChild(editor, "bpTimelineKeyTime").text, "0")
+            verify(!findChild(editor, "bpTimelineKeyValue").visible)
+            verify(!findChild(editor, "bpTimelineAddKey").visible)
         }
 
-        function test_addKeyUsesTheChosenTime() {
-            resetTrack()
+        function test_clickingTheRulerMovesThePlayheadAndOffersANewKey() {
+            load()
+            const ruler = findChild(editor, "bpTimelineRuler")
+            mouseClick(ruler, ruler.width / 4, ruler.height / 2)
+            fuzzyCompare(editor.playhead, 0.5, 0.02)
+            const add = findChild(editor, "bpTimelineAddKey")
+            tryVerify(() => add.visible)
+            verify(add.text.indexOf("0.5") >= 0)
+            compare(findChild(editor, "bpTimelinePlayhead").text, "0.5 s")
+        }
+
+        function test_aNewKeyGoesWhereThePlayheadIsAndKeepsTheCurve() {
+            load()
             editor.playhead = 0.5
-            editor.addKey()
+            wait(0)
+            const add = findChild(editor, "bpTimelineAddKey")
+            mouseClick(add, add.width / 2, add.height / 2)
             compare(fake.lastField, "tracks")
             const keys = fake.lastValue[0].keys
             compare(keys.length, 3)
             fuzzyCompare(keys[1].t, 0.5, 0.000001)
+            fuzzyCompare(keys[1].v.x, 0.415, 0.001)
+            fuzzyCompare(keys[1].v.y, 0.625, 0.001)
+            compare(editor.focusKey, 1)
         }
 
-        function test_addKeyWithoutAChosenTimeGoesAfterTheLastKey() {
-            resetTrack()
-            editor.playhead = -1
-            editor.addKey()
+        function test_anEventKeyHasNoValue() {
+            load()
+            const body = laneBody(1)
+            mouseDoubleClickSequence(body, body.width * 0.75, body.height / 2)
+            const keys = fake.lastValue[1].keys
+            compare(keys.length, 2)
+            fuzzyCompare(keys[1].t, 1.5, 0.02)
+            verify(keys[1].v === undefined)
+            verify(!findChild(editor, "bpTimelineKeyInterp").visible)
+        }
+
+        function test_draggingAKeyMovesItInTime() {
+            load()
+            const body = laneBody(0)
+            const key = findChild(editor, "bpTimelineKey_0_1")
+            verify(key !== null)
+            const from = key.mapToItem(body, key.width / 2, key.height / 2)
+            mousePress(body, from.x, from.y)
+            mouseMove(body, from.x + body.width / 8, from.y)
+            mouseMove(body, from.x + body.width / 4, from.y)
+            mouseRelease(body, from.x + body.width / 4, from.y)
             const keys = fake.lastValue[0].keys
-            compare(keys.length, 3)
-            fuzzyCompare(keys[2].t, 1.05, 0.000001)
+            fuzzyCompare(keys[1].t, 1.5, 0.02)
+            fuzzyCompare(keys[1].v.x, 0.5, 0.000001)
         }
 
-        function test_clickingTheCurveChoosesTheTime() {
-            resetTrack()
-            const area = findChild(editor, "bpTimelineCurveArea")
-            verify(area !== null)
-            compare(findChild(editor, "bpTimelinePlayhead").visible, false)
-            mouseClick(area, area.width / 4, area.height / 2)
-            fuzzyCompare(editor.playhead, 0.5, 0.02)
-            const label = findChild(editor, "bpTimelinePlayhead")
-            verify(label.visible)
-            verify(label.text !== "")
+        function test_deleteRemovesTheChosenKey() {
+            load()
+            const key = findChild(editor, "bpTimelineKey_0_1")
+            mouseClick(key, key.width / 2, key.height / 2)
+            compare(editor.focusKey, 1)
+            keyClick(Qt.Key_Delete)
+            compare(fake.lastValue[0].keys.length, 1)
+        }
+
+        function test_theTrackMenuAddsATrackOfTheChosenKind() {
+            load()
+            const add = findChild(editor, "bpTimelineAddTrack")
+            mouseClick(add, add.width / 2, add.height / 2)
+            const menu = findChild(editor, "bpTimelineTrackMenu")
+            tryVerify(() => menu.opened)
+            waitForPolish(menu.contentItem)
+            mouseClick(findChild(menu.contentItem, "bpTimelineAddFloat"))
+            const tracks = fake.lastValue
+            compare(tracks.length, 3)
+            compare(tracks[2].kind, "float")
+            compare(tracks[2].id, "k3")
+            compare(tracks[2].keys.length, 2)
+            compare(editor.trackIndex, 2)
+        }
+
+        function test_aTrackIsRenamedFromItsMenu() {
+            load()
+            const more = findChild(editor, "bpTimelineTrackMore_1")
+            mouseClick(more, more.width / 2, more.height / 2)
+            const menu = findChild(findChild(editor, "bpTimelineLane_1"), "bpTimelineTrackMenu_1")
+            tryVerify(() => menu.opened)
+            waitForPolish(menu.contentItem)
+            mouseClick(findChild(menu.contentItem, "bpTimelineRenameTrack"))
+            const field = findChild(editor, "bpTimelineTrackName_1")
+            tryVerify(() => field.visible && field.activeFocus)
+            field.text = "Shoot"
+            keyClick(Qt.Key_Return)
+            compare(fake.lastValue[1].name, "Shoot")
+            compare(editor.renaming, -1)
+        }
+
+        function test_withoutTracksTheEditorOffersOne() {
+            fake.spec = ({ name: "Empty", length: 1, tracks: [] })
+            editor.nodeKey = ""
+            editor.nodeKey = "n3"
+            wait(0)
+            verify(findChild(editor, "bpTimelineEmpty").visible)
+            verify(!findChild(editor, "bpTimelineAddKey").visible)
         }
     }
 }

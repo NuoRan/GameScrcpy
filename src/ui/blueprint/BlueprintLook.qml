@@ -44,6 +44,30 @@ QtObject {
         }
     }
 
+    function typeTone(base: string, container: string): string {
+        if (base === "exec")
+            return "exec"
+        if (container !== "")
+            return "list"
+        switch (base) {
+        case "int":
+        case "float":
+            return "number"
+        case "bool":
+        case "text":
+        case "point":
+        case "region":
+        case "image":
+        case "color":
+        case "key":
+        case "duration":
+        case "component":
+            return base
+        default:
+            return "any"
+        }
+    }
+
     function pin(type: string): color {
         switch (type) {
         case "exec":
