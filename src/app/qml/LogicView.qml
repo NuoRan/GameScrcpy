@@ -225,12 +225,103 @@ Item {
         return key
     }
 
+    function fillMenu(menu: var, actions: var) {
+        while (menu.count > 0) {
+            const old = menu.takeItem(0)
+            if (old)
+                old.destroy()
+        }
+        for (const action of actions) {
+            if (action.separator === true) {
+                menu.addItem(menuSeparatorMaker.createObject(menu))
+                continue
+            }
+            const made = menuItemMaker.createObject(menu, {
+                objectName: action.name ?? "",
+                text: action.text,
+                iconName: action.icon ?? "",
+                shortcut: action.shortcut ?? "",
+                danger: action.danger === true,
+                enabled: action.enabled !== false
+            })
+            if (typeof action.run === "function")
+                made.triggered.connect(action.run)
+            menu.addItem(made)
+        }
+    }
+
+    function isMember(key: string): bool {
+        return ["variable:", "local:", "event:", "fn:", "macro:", "def:", "dispatcher:"].some(lead => key.startsWith(lead))
+    }
+
+    function canRename(item: var): bool {
+        const key = String(item.item ?? "")
+        return key.startsWith("bookmark:") || view.isMember(view.memberKeyOf(String(item.section ?? ""), key))
+    }
+
+    function renameItem(item: var, name: string) {
+        const key = String(item.item ?? "")
+        if (key.startsWith("bookmark:")) {
+            view.report(blueprintModel.renameBookmark(key.substring(9), name))
+            return
+        }
+        const member = view.memberKeyOf(String(item.section ?? ""), key)
+        if (view.isMember(member))
+            view.report(blueprintModel.renameMember(member, name))
+    }
+
+    function sidebarActions(item: var): var {
+        const section = String(item.section ?? "")
+        const key = String(item.item ?? "")
+        if (key.startsWith("bookmark:")) {
+            const id = key.substring(9)
+            return [
+                { name: "bpMenuJumpBookmark", text: qsTr("Go to the bookmark"), icon: "navigation",
+                  run: () => blueprintModel.jumpBookmarkId(id) },
+                { name: "bpMenuRenameBookmark", text: qsTr("Rename"), icon: "type", shortcut: "F2",
+                  run: () => sidebarMenu.renameAfter = item },
+                { separator: true },
+                { name: "bpMenuDeleteBookmark", text: qsTr("Delete"), icon: "trash-2", shortcut: "Del", danger: true,
+                  run: () => blueprintModel.deleteBookmark(id) }
+            ]
+        }
+        const list = []
+        const member = view.memberKeyOf(section, key)
+        if (view.isMember(member)) {
+            const graph = member.startsWith("fn:") || member.startsWith("macro:")
+            const event = member.startsWith("event:")
+            list.push({ name: "bpMenuEditMember", text: graph ? qsTr("Open") : event ? qsTr("Go to") : qsTr("Edit…"),
+                        icon: graph ? "workflow" : event ? "navigation" : "pencil",
+                        run: () => blueprintSidebar.activate({ item: key, section: section }) })
+            list.push({ name: "bpMenuRenameMember", text: qsTr("Rename"), icon: "type", shortcut: "F2",
+                        run: () => sidebarMenu.renameAfter = item })
+            list.push({ name: "bpMenuDeleteMember", text: qsTr("Delete"), icon: "trash-2", shortcut: "Del", danger: true,
+                        run: () => view.report(blueprintModel.deleteMember(member)) })
+        }
+        const what = view.referenceWhat(section, key)
+        if (what !== "") {
+            if (list.length > 0)
+                list.push({ separator: true })
+            list.push({ name: "bpMenuFindReferencesItem", text: qsTr("Find references"), icon: "search",
+                        run: () => view.findReferences(what, false) })
+            list.push({ name: "bpMenuFindReferencesProfile", text: qsTr("Find references in all blueprints"),
+                        icon: "layers", run: () => view.findReferences(what, true) })
+        }
+        if (key.startsWith("interface:")) {
+            if (list.length > 0)
+                list.push({ separator: true })
+            list.push({ name: "bpMenuRemoveInterface", text: qsTr("Stop implementing the interface"), icon: "unlink",
+                        danger: true, run: () => view.report(blueprintModel.removeInterface(key.substring(10))) })
+        }
+        return list
+    }
+
     function showItemMenu(item: var, at: point) {
-        sidebarMenu.section = String(item.section ?? "")
-        sidebarMenu.itemKey = String(item.item ?? "")
-        sidebarMenu.itemTitle = String(item.title ?? "")
-        sidebarMenu.memberKey = view.memberKeyOf(sidebarMenu.section, sidebarMenu.itemKey)
-        sidebarMenu.what = view.referenceWhat(sidebarMenu.section, sidebarMenu.itemKey)
+        const actions = view.sidebarActions(item)
+        if (actions.length === 0)
+            return
+        blueprintSidebar.currentItem = item
+        view.fillMenu(sidebarMenu, actions)
         sidebarMenu.popup(at.x, at.y)
     }
 
@@ -238,10 +329,21 @@ Item {
         return key.startsWith("bookmark:") ? key.substring(9) : ""
     }
 
-    function editBookmark(id: string, name: string) {
-        bookmarkDialog.editing = id
-        bookmarkDialog.name = name
-        bookmarkDialog.open()
+    function addBookmark() {
+        const problem = blueprintModel.addBookmark("")
+        if (problem !== "") {
+            view.report(problem)
+            return
+        }
+        Qt.callLater(() => {
+            const section = (view.sidebarData ?? []).find(entry => String(entry.key ?? "") === "bookmarks")
+            const items = section !== undefined ? (section.items ?? []) : []
+            if (items.length === 0)
+                return
+            const last = items[items.length - 1]
+            blueprintSidebar.startRename({ section: "bookmarks", item: String(last.key ?? ""), member: "",
+                                           title: String(last.title ?? "") })
+        })
     }
 
     function setBookmark(number: int) {
@@ -293,14 +395,22 @@ Item {
     }
 
     function chooseInterface() {
-        const all = blueprintModel.interfaces()
-        const free = all.filter(entry => entry.implemented !== true)
-        if (free.length === 0) {
-            toast.show(qsTr("Every blueprint interface is already implemented"), "info")
-            return
-        }
-        interfacePicker.choices = free
-        interfacePicker.open()
+        const free = blueprintModel.interfaces().filter(entry => entry.implemented !== true)
+        const actions = free.map(entry => ({
+            name: "bpImplement_" + entry.name,
+            text: String(entry.name),
+            icon: "layers",
+            shortcut: qsTr("%n function(s)", "", Number(entry.functions ?? 0)),
+            run: () => view.report(blueprintModel.addInterface(String(entry.name)))
+        }))
+        if (actions.length === 0)
+            actions.push({ name: "bpImplementNone", text: qsTr("Every blueprint interface is already implemented"),
+                           enabled: false })
+        actions.push({ separator: true })
+        actions.push({ name: "bpNewInterfaceItem", text: qsTr("New blueprint interface…"), icon: "plus",
+                       run: () => interfaceDialog.open() })
+        view.fillMenu(interfaceMenu, actions)
+        interfaceMenu.popup()
     }
 
     function sendBreakpoints() {
@@ -423,26 +533,6 @@ Item {
             blueprintModel.page = key
     }
 
-    function editSidebarItem() {
-        if (sidebarMenu.itemKey === "")
-            return
-        blueprintSidebar.activate({ item: sidebarMenu.itemKey, section: sidebarMenu.section })
-    }
-
-    function renameSidebarItem() {
-        if (sidebarMenu.memberKey === "")
-            return
-        renameDialog.memberKey = sidebarMenu.memberKey
-        renameDialog.original = sidebarMenu.itemTitle
-        renameDialog.open()
-    }
-
-    function deleteSidebarItem() {
-        if (sidebarMenu.memberKey === "")
-            return
-        view.report(blueprintModel.deleteMember(sidebarMenu.memberKey))
-    }
-
     function openLibrary(page: string) {
         const index = view.bench.openLibrary()
         if (index < 0)
@@ -459,7 +549,7 @@ Item {
         if (section === "library")
             view.makeNew("library")
         else if (section === "bookmarks")
-            view.editBookmark("", "")
+            view.addBookmark()
         else if (section === "interfaces")
             view.chooseInterface()
     }
@@ -675,9 +765,15 @@ Item {
                 model: blueprintModel
                 onItemActivated: item => view.activateItem(item)
                 onItemContextRequested: (item, at) => view.showItemMenu(item, at)
-                onDeleteRequested: item => view.report(blueprintModel.deleteMember(
-                                                          view.memberKeyOf(String(item.section ?? ""),
-                                                                           String(item.item ?? ""))))
+                canRename: item => view.canRename(item)
+                onRenameRequested: (item, name) => view.renameItem(item, name)
+                onDeleteRequested: item => {
+                    const key = String(item.item ?? "")
+                    if (key.startsWith("bookmark:"))
+                        blueprintModel.deleteBookmark(key.substring(9))
+                    else
+                        view.report(blueprintModel.deleteMember(view.memberKeyOf(String(item.section ?? ""), key)))
+                }
                 onAddClicked: section => view.addTo(section)
                 onNewRequested: kind => view.makeNew(kind)
             }
@@ -1140,53 +1236,22 @@ Item {
                     : qsTr("Pick “Replace with another component…” or “Delete block” on each block with a warning mark.")
         }
 
-        Rectangle {
-            objectName: "logicDraftRemoved"
+        InlineAlert {
+            readonly property var names: blueprintModel.diffRemoved.map(entry => String(entry.title ?? "") !== ""
+                                                                                  ? String(entry.title)
+                                                                                  : String(entry.key ?? ""))
 
-            visible: view.preview !== null && view.blueprint && view.blueprintDocument !== null
-                     && blueprintModel.diffRemoved.length > 0
+            objectName: "logicDraftRemoved"
+            visible: view.preview !== null && view.blueprint && view.blueprintDocument !== null && names.length > 0
             anchors.left: parent.left
             anchors.bottom: timelineBar.top
             anchors.margins: Theme.space.md
             width: Math.min(Theme.size.dialogWidth, parent.width - 2 * Theme.space.md)
-            height: removedColumn.implicitHeight + 2 * Theme.space.sm
-            radius: Theme.radius.md
-            color: Theme.colors.dangerSubtle
-            border.width: Theme.size.stroke
-            border.color: Theme.colors.dangerLine
-
-            Column {
-                id: removedColumn
-
-                x: Theme.space.sm
-                y: Theme.space.sm
-                width: parent.width - 2 * Theme.space.sm
-                spacing: Theme.space.xxs
-
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("Removed in this draft: %n block(s)", "", blueprintModel.diffRemoved.length)
-                    color: Theme.colors.dangerText
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: Font.DemiBold
-                }
-
-                Repeater {
-                    model: blueprintModel.diffRemoved
-
-                    delegate: Text {
-                        required property var modelData
-
-                        width: parent.width
-                        textFormat: Text.PlainText
-                        text: (modelData.title ?? "") !== "" ? modelData.title : modelData.key
-                        elide: Text.ElideRight
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                    }
-                }
-            }
+            tone: "bad"
+            title: qsTr("Removed in this draft: %n block(s)", "", names.length)
+            detail: names.length > 6
+                    ? names.slice(0, 5).join("\n") + "\n" + qsTr("and %n more", "", names.length - 5)
+                    : names.join("\n")
         }
 
         DebugBar {
@@ -1361,187 +1426,35 @@ Item {
     Menu {
         id: sidebarMenu
 
+        property var renameAfter: null
+
         objectName: "bpSidebarMenu"
         parent: T.Overlay.overlay
-        property string section: ""
-        property string itemKey: ""
-        property string itemTitle: ""
-        property string memberKey: ""
-        property string what: ""
-        readonly property bool memberRow: {
-            const key = String(sidebarMenu.memberKey)
-            return key.startsWith("variable:") || key.startsWith("local:") || key.startsWith("event:")
-                || key.startsWith("fn:") || key.startsWith("macro:") || key.startsWith("def:")
-                || key.startsWith("dispatcher:")
-        }
-
-        MenuItem {
-            objectName: "bpMenuEditMember"
-            visible: sidebarMenu.memberRow
-            height: visible ? implicitHeight : 0
-            iconName: "square"
-            text: qsTr("Edit…")
-            onTriggered: view.editSidebarItem()
-        }
-        MenuItem {
-            objectName: "bpMenuRenameMember"
-            visible: sidebarMenu.memberRow
-            height: visible ? implicitHeight : 0
-            iconName: "type"
-            text: qsTr("Rename…")
-            onTriggered: view.renameSidebarItem()
-        }
-        MenuItem {
-            objectName: "bpMenuDeleteMember"
-            visible: sidebarMenu.memberRow
-            height: visible ? implicitHeight : 0
-            iconName: "trash-2"
-            text: qsTr("Delete")
-            danger: true
-            onTriggered: view.deleteSidebarItem()
-        }
-        MenuSeparator {
-            visible: sidebarMenu.memberRow
-            height: visible ? implicitHeight : 0
-        }
-
-        MenuItem {
-            objectName: "bpMenuFindReferencesItem"
-            visible: sidebarMenu.what !== ""
-            height: visible ? implicitHeight : 0
-            iconName: "link"
-            text: qsTr("Find references")
-            onTriggered: view.findReferences(sidebarMenu.what, false)
-        }
-        MenuItem {
-            objectName: "bpMenuFindReferencesProfile"
-            visible: sidebarMenu.what !== ""
-            height: visible ? implicitHeight : 0
-            iconName: "search"
-            text: qsTr("Find references in all blueprints")
-            onTriggered: view.findReferences(sidebarMenu.what, true)
-        }
-        MenuSeparator {
-            visible: sidebarMenu.itemKey.startsWith("bookmark:")
-            height: visible ? implicitHeight : 0
-        }
-        MenuItem {
-            objectName: "bpMenuJumpBookmark"
-            visible: sidebarMenu.itemKey.startsWith("bookmark:")
-            height: visible ? implicitHeight : 0
-            iconName: "pin"
-            text: qsTr("Jump to it")
-            onTriggered: blueprintModel.jumpBookmarkId(view.bookmarkId(sidebarMenu.itemKey))
-        }
-        MenuItem {
-            objectName: "bpMenuRenameBookmark"
-            visible: sidebarMenu.itemKey.startsWith("bookmark:")
-            height: visible ? implicitHeight : 0
-            iconName: "pencil"
-            text: qsTr("Rename…")
-            onTriggered: view.editBookmark(view.bookmarkId(sidebarMenu.itemKey), sidebarMenu.itemTitle)
-        }
-        MenuItem {
-            objectName: "bpMenuDeleteBookmark"
-            visible: sidebarMenu.itemKey.startsWith("bookmark:")
-            height: visible ? implicitHeight : 0
-            iconName: "trash-2"
-            text: qsTr("Delete the bookmark")
-            danger: true
-            onTriggered: blueprintModel.deleteBookmark(view.bookmarkId(sidebarMenu.itemKey))
-        }
-        MenuSeparator {
-            visible: sidebarMenu.itemKey.startsWith("interface:")
-            height: visible ? implicitHeight : 0
-        }
-        MenuItem {
-            objectName: "bpMenuRemoveInterface"
-            visible: sidebarMenu.itemKey.startsWith("interface:")
-            height: visible ? implicitHeight : 0
-            iconName: "trash-2"
-            text: qsTr("Stop implementing the interface")
-            danger: true
-            onTriggered: view.report(blueprintModel.removeInterface(sidebarMenu.itemKey.substring(10)))
+        onClosed: {
+            const item = sidebarMenu.renameAfter
+            sidebarMenu.renameAfter = null
+            if (item !== null)
+                Qt.callLater(() => blueprintSidebar.startRename(item))
         }
     }
 
-    Dialog {
-        id: bookmarkDialog
+    Menu {
+        id: interfaceMenu
 
-        objectName: "bookmarkDialog"
-        property string editing: ""
-        property string name: ""
-        title: bookmarkDialog.editing === "" ? qsTr("Add a bookmark") : qsTr("Rename the bookmark")
-        acceptText: qsTr("Save")
-        rejectText: qsTr("Cancel")
-        onAccepted: {
-            if (bookmarkDialog.editing === "")
-                blueprintModel.addBookmark(bookmarkField.text)
-            else
-                blueprintModel.renameBookmark(bookmarkDialog.editing, bookmarkField.text)
-        }
-        onOpened: {
-            bookmarkField.text = bookmarkDialog.name
-            bookmarkField.forceActiveFocus()
-        }
-        onClosed: bookmarkDialog.editing = ""
-
-        Column {
-            width: parent.width
-            spacing: Theme.space.md
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("Bookmarks are yours only. They point at a place in a graph and are not saved in the "
-                           + "blueprint file.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-            }
-
-            TextField {
-                id: bookmarkField
-
-                objectName: "bookmarkName"
-                width: parent.width
-                placeholderText: qsTr("Name")
-                Accessible.name: qsTr("Bookmark name")
-                onAccepted: bookmarkDialog.accept()
-            }
-        }
+        objectName: "bpInterfaceMenu"
+        parent: T.Overlay.overlay
     }
 
-    Dialog {
-        id: renameDialog
+    Component {
+        id: menuItemMaker
 
-        objectName: "bpRenameDialog"
-        property string memberKey: ""
-        property string original: ""
-        title: qsTr("Rename")
-        acceptText: qsTr("Save")
-        rejectText: qsTr("Cancel")
-        onAccepted: view.report(blueprintModel.renameMember(renameDialog.memberKey, renameField.text))
-        onOpened: {
-            renameField.text = renameDialog.original
-            renameField.forceActiveFocus()
-        }
-        onClosed: renameDialog.memberKey = ""
+        MenuItem {}
+    }
 
-        Column {
-            width: parent.width
-            spacing: Theme.space.md
+    Component {
+        id: menuSeparatorMaker
 
-            TextField {
-                id: renameField
-
-                objectName: "bpRenameField"
-                width: parent.width
-                placeholderText: qsTr("Name")
-                Accessible.name: qsTr("Name")
-                onAccepted: renameDialog.accept()
-            }
-        }
+        MenuSeparator {}
     }
 
     Dialog {
@@ -1551,75 +1464,22 @@ Item {
         title: qsTr("New blueprint interface")
         acceptText: qsTr("Create")
         rejectText: qsTr("Cancel")
+        onOpened: interfaceField.forceActiveFocus()
         onClosed: interfaceField.text = ""
-
         onAccepted: {
-            const index = view.bench.newInterface(interfaceField.text)
+            const index = view.bench.newInterface(interfaceField.text.trim())
             if (index >= 0)
                 view.bench.current = index
         }
 
-        Column {
+        TextField {
+            id: interfaceField
+
+            objectName: "newInterfaceName"
             width: parent.width
-            spacing: Theme.space.md
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("A blueprint interface lists functions that components can implement. It is saved as a file in the interfaces folder.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-            }
-
-            TextField {
-                id: interfaceField
-
-                objectName: "newInterfaceName"
-                width: parent.width
-                placeholderText: qsTr("Name")
-            }
-        }
-    }
-
-    Dialog {
-        id: interfacePicker
-
-        objectName: "addInterfaceDialog"
-        property var choices: []
-        title: qsTr("Implement a blueprint interface")
-        acceptText: qsTr("Implement")
-        rejectText: qsTr("Cancel")
-        onClosed: interfacePicker.choices = []
-
-        onAccepted: {
-            if (interfaceChoice.currentIndex >= 0 && interfaceChoice.currentIndex < interfacePicker.choices.length)
-                view.report(blueprintModel.addInterface(interfacePicker.choices[interfaceChoice.currentIndex].name))
-        }
-
-        Column {
-            width: parent.width
-            spacing: Theme.space.md
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("A function is added for every function of the interface; its signature follows the interface.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-            }
-
-            Select {
-                id: interfaceChoice
-
-                objectName: "addInterfaceChoice"
-                width: parent.width
-                Accessible.name: interfaceChoice.currentIndex >= 0 ? interfaceChoice.currentText : qsTr("Interface")
-                Accessible.description: qsTr("Interface")
-                model: interfacePicker.choices.map(entry => entry.name)
-                currentIndex: interfacePicker.choices.length > 0 ? 0 : -1
-            }
+            placeholderText: qsTr("Name, such as Damageable")
+            Accessible.name: qsTr("Name")
+            onAccepted: interfaceDialog.accept()
         }
     }
 

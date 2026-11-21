@@ -13,6 +13,8 @@ Item {
     property bool adding: false
     property string addingKind: "code"
     property var entries: []
+    property string renaming: ""
+    property string renameProblem: ""
 
     signal opened(string path)
 
@@ -73,11 +75,30 @@ Item {
     }
 
     function startRename(path: string, label: string) {
-        renameFileDialog.start(path, label)
+        tree.renameProblem = ""
+        tree.renaming = path
+    }
+
+    function finishRename(path: string, current: string, typed: string) {
+        if (tree.renaming !== path)
+            return
+        const name = typed.trim()
+        if (name === "" || name === current) {
+            tree.renaming = ""
+            return
+        }
+        const problem = tree.bench.renameFile(path, name)
+        if (problem !== "") {
+            tree.renameProblem = problem
+            return
+        }
+        tree.renaming = ""
     }
 
     function startDeleting(path: string, label: string) {
-        deleteFileDialog.start(path, label)
+        deleteFileDialog.path = path
+        deleteFileDialog.label = label
+        deleteFileDialog.open()
     }
 
     function finishAdding() {
@@ -176,10 +197,12 @@ Item {
 
             required property var modelData
             readonly property bool current: !modelData.folder && modelData.path === tree.bench.currentPath
+            readonly property bool renamingHere: tree.renaming !== "" && tree.renaming === modelData.path
 
             objectName: "fileRow"
             width: ListView.view.width
-            height: Theme.size.listItem
+            height: renamingHere ? Math.max(Theme.size.listItem, renameField.height + Theme.space.sm)
+                                 : Theme.size.listItem
             color: row.current ? Theme.colors.stateSelected : rowHover.hovered ? Theme.colors.stateHover : "transparent"
 
             Accessible.role: row.modelData.folder ? Accessible.TreeItem : Accessible.ListItem
@@ -232,11 +255,40 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, parent.width - 2 * (Theme.size.iconSmall + parent.spacing))
+                    visible: !row.renamingHere
                     textFormat: Text.PlainText
                     text: row.modelData.name
                     elide: Text.ElideRight
                     color: row.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
                     font.pixelSize: Theme.type.label.size
+                }
+
+                TextField {
+                    id: renameField
+
+                    objectName: "renameFileName"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - 2 * (Theme.size.iconSmall + parent.spacing))
+                    visible: row.renamingHere
+                    dense: true
+                    mono: true
+                    errorText: row.renamingHere ? tree.renameProblem : ""
+                    Accessible.name: qsTr("New name")
+                    onVisibleChanged: {
+                        if (!visible)
+                            return
+                        text = row.modelData.name
+                        forceActiveFocus()
+                        const dot = text.lastIndexOf(".")
+                        select(0, dot > 0 ? dot : text.length)
+                    }
+                    onTextEdited: tree.renameProblem = ""
+                    onAccepted: tree.finishRename(row.modelData.path, row.modelData.name, text)
+                    onActiveFocusChanged: {
+                        if (!activeFocus && row.renamingHere && tree.renameProblem === "")
+                            tree.finishRename(row.modelData.path, row.modelData.name, text)
+                    }
+                    Keys.onEscapePressed: tree.renaming = ""
                 }
             }
         }
@@ -301,6 +353,14 @@ Item {
         property string path: ""
         property string label: ""
         property string kindIcon: "type"
+        property bool renameAfter: false
+
+        onClosed: {
+            if (!fileMenu.renameAfter)
+                return
+            fileMenu.renameAfter = false
+            Qt.callLater(tree.startRename, fileMenu.path, fileMenu.label)
+        }
 
         MenuItem {
             objectName: "fileMenuOpen"
@@ -312,8 +372,9 @@ Item {
         MenuItem {
             objectName: "fileMenuRename"
             iconName: "pencil"
-            text: qsTr("Rename…")
-            onTriggered: tree.startRename(fileMenu.path, fileMenu.label)
+            text: qsTr("Rename")
+            shortcut: "F2"
+            onTriggered: fileMenu.renameAfter = true
         }
 
         MenuItem {
@@ -335,168 +396,29 @@ Item {
     }
 
     Dialog {
-        id: renameFileDialog
-
-        objectName: "renameFileDialog"
-
-        property string path: ""
-        property string current: ""
-        property string problem: ""
-        readonly property bool ready: renameFileField.text.trim() !== ""
-                                               && renameFileField.text.trim() !== renameFileDialog.current
-
-        function start(filePath: string, label: string) {
-            renameFileDialog.path = filePath
-            renameFileDialog.current = label
-            renameFileDialog.problem = ""
-            renameFileField.text = label
-            renameFileDialog.open()
-            renameFileField.selectAll()
-            renameFileField.forceActiveFocus()
-        }
-
-        function submit() {
-            if (!renameFileDialog.ready)
-                return
-            const problem = tree.bench.renameFile(renameFileDialog.path, renameFileField.text)
-            if (problem !== "") {
-                renameFileDialog.problem = problem
-                return
-            }
-            renameFileDialog.close()
-        }
-
-        title: qsTr("Rename file")
-
-        footer: Item {
-            implicitHeight: renameButtons.implicitHeight + 2 * Theme.space.xl
-
-            Row {
-                id: renameButtons
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xxl
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
-
-                Button {
-                    objectName: "renameFileCancel"
-                    text: qsTr("Cancel")
-                    onClicked: renameFileDialog.reject()
-                }
-
-                Button {
-                    objectName: "renameFileAccept"
-                    tone: "primary"
-                    text: qsTr("Rename")
-                    enabled: renameFileDialog.ready
-                    onClicked: renameFileDialog.submit()
-                }
-            }
-        }
-
-        Column {
-            width: renameFileDialog.availableWidth
-            spacing: Theme.space.md
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("The extension stays when the new name has none.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.caption.size
-            }
-
-            TextField {
-                id: renameFileField
-
-                objectName: "renameFileName"
-                width: parent.width
-                selectByMouse: true
-                errorText: renameFileDialog.problem
-                Accessible.name: qsTr("New name")
-                onTextEdited: renameFileDialog.problem = ""
-                onAccepted: renameFileDialog.submit()
-            }
-        }
-    }
-
-    Dialog {
         id: deleteFileDialog
-
-        objectName: "deleteFileDialog"
 
         property string path: ""
         property string label: ""
-        property string problem: ""
 
-        function start(filePath: string, shown: string) {
-            deleteFileDialog.path = filePath
-            deleteFileDialog.label = shown
-            deleteFileDialog.problem = ""
-            deleteFileDialog.open()
-        }
-
-        function submit() {
-            const problem = tree.bench.deleteFile(deleteFileDialog.path)
-            if (problem !== "") {
-                deleteFileDialog.problem = problem
-                return
-            }
-            deleteFileDialog.close()
-        }
-
+        objectName: "deleteFileDialog"
         title: qsTr("Delete %1?").arg(deleteFileDialog.label)
-
-        footer: Item {
-            implicitHeight: deleteButtons.implicitHeight + 2 * Theme.space.xl
-
-            Row {
-                id: deleteButtons
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.space.xxl
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.sm
-
-                Button {
-                    objectName: "deleteFileCancel"
-                    text: qsTr("Cancel")
-                    onClicked: deleteFileDialog.reject()
-                }
-
-                Button {
-                    objectName: "deleteFileAccept"
-                    tone: "danger"
-                    text: qsTr("Delete")
-                    onClicked: deleteFileDialog.submit()
-                }
-            }
+        acceptText: qsTr("Delete")
+        rejectText: qsTr("Cancel")
+        danger: true
+        onAccepted: {
+            const problem = tree.bench.deleteFile(deleteFileDialog.path)
+            if (problem !== "")
+                tree.bench.notify(problem, "bad")
         }
 
-        Column {
-            width: deleteFileDialog.availableWidth
-            spacing: Theme.space.md
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("The file goes to the recycle bin. A file with changes that are not saved is kept.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-            }
-
-            Text {
-                width: parent.width
-                visible: deleteFileDialog.problem !== ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: deleteFileDialog.problem
-                color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.caption.size
-            }
+        Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: qsTr("It goes to the recycle bin.")
+            color: Theme.colors.textSecondary
+            font.pixelSize: Theme.type.body.size
         }
     }
 }

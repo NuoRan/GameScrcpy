@@ -17,17 +17,44 @@ Item {
     property var collapsed: ({})
     property var expanded: ({})
     property var currentItem: null
+    property var canRename: null
+    property string renaming: ""
     readonly property string dragKey: "application/x-gamescrcpy-blueprint"
 
     signal itemActivated(var item)
     signal itemContextRequested(var item, point at)
     signal deleteRequested(var item)
+    signal renameRequested(var item, string name)
     signal addClicked(string section)
     signal newRequested(string kind)
 
     Keys.onDeletePressed: {
         if (sidebar.currentItem !== null)
             sidebar.deleteRequested(sidebar.currentItem)
+    }
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_F2 && sidebar.currentItem !== null) {
+            sidebar.startRename(sidebar.currentItem)
+            event.accepted = true
+        }
+    }
+
+    function startRename(item: var) {
+        const ask = sidebar.canRename
+        if (typeof ask === "function" && !ask(item))
+            return
+        sidebar.currentItem = item
+        sidebar.renaming = String(item.section ?? "") + "/" + String(item.item ?? "")
+    }
+
+    function finishRename(item: var, name: string) {
+        if (sidebar.renaming === "")
+            return
+        sidebar.renaming = ""
+        const typed = name.trim()
+        if (typed !== "" && typed !== String(item.title ?? ""))
+            sidebar.renameRequested(item, typed)
+        sidebar.forceActiveFocus()
     }
 
     function sectionOf(key: string): var {
@@ -470,17 +497,27 @@ Item {
                             }
 
                             Item {
+                                id: itemRow
+
+                                readonly property bool chosen: sidebar.currentItem !== null
+                                                               && String(sidebar.currentItem.section ?? "") === section.key
+                                                               && String(sidebar.currentItem.item ?? "") === entry.key
+                                                               && String(sidebar.currentItem.member ?? "") === ""
+                                readonly property bool renamingHere: sidebar.renaming === section.key + "/" + entry.key
+
                                 objectName: "bpItem_" + section.key + "_" + entry.key
                                 width: parent.width
                                 height: Theme.size.bpItem
 
                                 Accessible.role: Accessible.TreeItem
                                 Accessible.name: entry.modelData.title ?? ""
+                                Accessible.selected: chosen
 
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: Theme.radius.sm
-                                    color: itemGrip.containsMouse ? Theme.colors.stateHover : "transparent"
+                                    color: itemRow.chosen ? Theme.colors.stateSelected
+                                           : itemGrip.containsMouse ? Theme.colors.stateHover : "transparent"
                                 }
 
                                 Grip {
@@ -562,18 +599,48 @@ Item {
                                         }
                                     }
 
+                                    TextField {
+                                        id: renameField
+
+                                        objectName: "bpRename_" + section.key + "_" + entry.key
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - x
+                                        height: Theme.size.bpItem - Theme.space.xxs
+                                        visible: itemRow.renamingHere
+                                        dense: true
+                                        font.pixelSize: Theme.type.caption.size
+                                        Accessible.name: qsTr("New name")
+                                        onVisibleChanged: {
+                                            if (!visible)
+                                                return
+                                            text = entry.modelData.title ?? ""
+                                            forceActiveFocus()
+                                            selectAll()
+                                        }
+                                        onAccepted: sidebar.finishRename(itemGrip.payload, text)
+                                        onActiveFocusChanged: {
+                                            if (!activeFocus && itemRow.renamingHere)
+                                                sidebar.finishRename(itemGrip.payload, text)
+                                        }
+                                        Keys.onEscapePressed: {
+                                            sidebar.renaming = ""
+                                            sidebar.forceActiveFocus()
+                                        }
+                                    }
+
                                     Text {
                                         id: itemTitle
 
                                         anchors.verticalCenter: parent.verticalCenter
+                                        visible: !itemRow.renamingHere
                                         width: Math.min(implicitWidth, parent.width - x - (itemBadge.visible
                                                         ? itemBadge.implicitWidth + parent.spacing : 0))
                                         textFormat: Text.PlainText
                                         text: entry.modelData.title ?? ""
                                         elide: Text.ElideRight
                                         color: entry.modelData.disabled === true ? Theme.colors.textDisabled
-                                               : itemGrip.containsMouse ? Theme.colors.textPrimary
-                                                                        : Theme.colors.textSecondary
+                                               : itemGrip.containsMouse || itemRow.chosen ? Theme.colors.textPrimary
+                                                                                          : Theme.colors.textSecondary
                                         font.pixelSize: Theme.type.caption.size
                                     }
                                 }
@@ -584,7 +651,7 @@ Item {
                                     anchors.right: parent.right
                                     anchors.rightMargin: Theme.space.sm
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: text !== ""
+                                    visible: text !== "" && !itemRow.renamingHere
                                     textFormat: Text.PlainText
                                     text: entry.modelData.badge ?? ""
                                     color: Theme.colors.textTertiary

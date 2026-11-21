@@ -266,6 +266,34 @@ Item {
             compare(adds.signalArguments[0][0], "vars")
         }
 
+        function test_aSidebarRowIsRenamedInPlace() {
+            const item = { section: "controls", item: "control:fire", member: "", title: "Fire" }
+            const renamed = []
+            const listen = (what, name) => renamed.push([what.item, name])
+            sidebar.renameRequested.connect(listen)
+            sidebar.startRename(item)
+            const field = findChild(sidebar, "bpRename_controls_control:fire")
+            verify(field !== null)
+            tryVerify(() => field.visible && field.activeFocus)
+            verify(field.text !== "")
+            field.selectAll()
+            keyClick(Qt.Key_S)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !field.visible)
+            compare(renamed.length, 1)
+            compare(renamed[0], ["control:fire", "s"])
+            sidebar.startRename(item)
+            tryVerify(() => field.visible && field.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !field.visible)
+            compare(renamed.length, 1)
+            sidebar.canRename = what => false
+            sidebar.startRename(item)
+            compare(sidebar.renaming, "")
+            sidebar.canRename = null
+            sidebar.renameRequested.disconnect(listen)
+        }
+
         function test_membersShowAndActivate() {
             verify(findChild(sidebar, "bpMember_controls_control:aim_held") === null)
             sidebar.collapsed = { graphs: true, functions: true, vars: true, events: true, dispatchers: true,
