@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <string>
@@ -143,43 +144,6 @@ bool boolMember(const nlohmann::json& object, std::string_view key, bool fallbac
         return fallback;
     }
     return found->get<bool>();
-}
-
-std::string legacyKindName(const Type& type)
-{
-    switch (type.base) {
-    case Base::Bool:
-        return "toggle";
-    case Base::Int:
-        return "integer";
-    case Base::Float:
-        return "decimal";
-    case Base::Text:
-        return "text";
-    case Base::Point:
-        return "point";
-    case Base::Region:
-        return "region";
-    case Base::Image:
-        return "image";
-    case Base::Color:
-        return "color";
-    case Base::Key:
-        return "key";
-    case Base::Duration:
-        return "duration";
-    case Base::Component:
-        return "component";
-    case Base::Any:
-        return "any";
-    case Base::Struct:
-        return "struct";
-    case Base::Enum:
-        return "enum";
-    case Base::Object:
-        return "class";
-    }
-    return "any";
 }
 
 std::string containerName(const Type& type)
@@ -1230,6 +1194,17 @@ std::string nextId(const Asset& asset, char prefix, std::set<std::string, std::l
 bool defaultFromText(const Asset& asset, std::string_view type, std::string_view text, const Context& context,
                      nlohmann::json& value, std::string& reason);
 
+void normalizeIntegerDefault(std::string_view type, nlohmann::json& value)
+{
+    const std::optional<Type> parsed = parseType(type);
+    if (!parsed.has_value() || parsed->container != Container::None || parsed->base != Base::Int) {
+        return;
+    }
+    if (value.is_number()) {
+        value = static_cast<long long>(std::llround(value.get<double>()));
+    }
+}
+
 bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std::vector<Param>& existing,
                      const Context& context, std::vector<Param>& result, std::string& reason, bool allowExec = false)
 {
@@ -1303,6 +1278,7 @@ bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std:
             param.defaultValue = old != nullptr && old->type == param.type ? old->defaultValue
                                                                           : defaultValue(asset, param.type);
         }
+        normalizeIntegerDefault(param.type, param.defaultValue);
         result.push_back(std::move(param));
     }
     return true;
@@ -2203,6 +2179,7 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
             } else {
                 variable.defaultValue = defaultValue(next, variable.type);
             }
+            normalizeIntegerDefault(variable.type, variable.defaultValue);
             locals.push_back(std::move(variable));
         }
         std::size_t missing = 0;
@@ -2313,14 +2290,16 @@ bool defaultOfSpec(const Asset& asset, const std::string& type, const nlohmann::
         } else if (legacy != spec.end()) {
             if (legacy->is_string() && !textual) {
                 const std::string text = legacy->get<std::string>();
-                if (!text.empty()) {
-                    const nlohmann::json parsedText = nlohmann::json::parse(text, nullptr, false);
-                    if (parsedText.is_discarded()) {
-                        reason = say(context, "reason:variableValue");
-                        return false;
-                    }
-                    value = parsedText;
+                if (text.empty()) {
+                    result = defaultValue(asset, type);
+                    return true;
                 }
+                const nlohmann::json parsedText = nlohmann::json::parse(text, nullptr, false);
+                if (parsedText.is_discarded()) {
+                    reason = say(context, "reason:variableValue");
+                    return false;
+                }
+                value = parsedText;
             } else {
                 value = *legacy;
             }
@@ -2569,17 +2548,46 @@ bool acceptsEditable(AssetKind kind) noexcept
     return kind == AssetKind::Component || kind == AssetKind::Task;
 }
 
+std::string editorTextOf(const nlohmann::json& value)
+{
+    if (value.is_null()) {
+        return {};
+    }
+    if (value.is_string()) {
+        return value.get<std::string>();
+    }
+    if (value.is_boolean()) {
+        return value.get<bool>() ? "true" : "false";
+    }
+    if (value.is_number_integer()) {
+        return std::to_string(value.get<long long>());
+    }
+    if (value.is_number_unsigned()) {
+        return std::to_string(value.get<unsigned long long>());
+    }
+    if (value.is_number_float()) {
+        const double number = value.get<double>();
+        if (std::floor(number) == number && std::fabs(number) < 1e15) {
+            return std::to_string(static_cast<long long>(number));
+        }
+        char buffer[32];
+        std::snprintf(buffer, sizeof buffer, "%.6g", number);
+        return buffer;
+    }
+    return value.dump();
+}
+
 Json variableJson(const Asset& asset, const Variable& variable, bool local, std::string_view page)
 {
     const std::optional<Type> parsed = parseType(variable.type);
     Json made = Json::object();
     made["key"] = variable.id;
     made["name"] = variable.name;
-    made["kind"] = parsed.has_value() ? legacyKindName(*parsed) : "any";
+    made["kind"] = parsed.has_value() ? formatType(elementOf(*parsed)) : "any";
     made["type"] = variable.type;
     made["container"] = parsed.has_value() ? containerName(*parsed) : "";
     made["keyKind"] = "text";
-    made["value"] = variable.defaultValue;
+    made["value"] = editorTextOf(variable.defaultValue);
     made["default"] = variable.defaultValue;
     made["category"] = variable.category;
     made["description"] = variable.description;
@@ -2615,11 +2623,11 @@ Json Blueprint::newVariable(std::string_view page) const
     Json made = Json::object();
     made["key"] = "";
     made["name"] = "";
-    made["kind"] = "toggle";
+    made["kind"] = "bool";
     made["type"] = "bool";
     made["container"] = "";
     made["keyKind"] = "text";
-    made["value"] = false;
+    made["value"] = "false";
     made["default"] = false;
     made["category"] = "";
     made["description"] = "";
@@ -2962,6 +2970,8 @@ Json Blueprint::typeInfo(std::string_view name) const
     made["pure"] = false;
     made["category"] = "";
     made["description"] = "";
+    made["types"] = typeChoices(*m_asset, *m_context, false);
+    made["containers"] = containerChoices(*m_context);
     if (const StructDef* def = structOf(*m_asset, name)) {
         made["name"] = def->name;
         made["id"] = def->id;
@@ -2972,6 +2982,13 @@ Json Blueprint::typeInfo(std::string_view name) const
             entry["id"] = field.id;
             entry["name"] = field.name;
             entry["type"] = field.type;
+            if (const std::optional<Type> parsed = parseType(field.type)) {
+                entry["base"] = formatType(elementOf(*parsed));
+                entry["container"] = containerName(*parsed);
+            } else {
+                entry["base"] = "any";
+                entry["container"] = "";
+            }
             entry["default"] = field.defaultValue;
             entry["optional"] = false;
             fields.push_back(std::move(entry));
@@ -3520,7 +3537,10 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 return changed(std::move(next), id);
             }
             if (property == "type") {
-                param->type = parseType(text).has_value() ? text : std::string("any");
+                if (!parseType(text).has_value()) {
+                    return refuse(fill(say(context, "reason:typeName"), {text}));
+                }
+                param->type = text;
                 return changed(std::move(next), id);
             }
             if (property == "default") {

@@ -16,12 +16,19 @@ Item {
     property string tone: ""
     property var collapsed: ({})
     property var expanded: ({})
+    property var currentItem: null
     readonly property string dragKey: "application/x-gamescrcpy-blueprint"
 
     signal itemActivated(var item)
     signal itemContextRequested(var item, point at)
+    signal deleteRequested(var item)
     signal addClicked(string section)
     signal newRequested(string kind)
+
+    Keys.onDeletePressed: {
+        if (sidebar.currentItem !== null)
+            sidebar.deleteRequested(sidebar.currentItem)
+    }
 
     function sectionOf(key: string): var {
         for (const candidate of sidebar.sections ?? []) {
@@ -41,17 +48,6 @@ Item {
         const next = Object.assign({}, expanded)
         next[key] = !(expanded[key] === true)
         expanded = next
-    }
-
-    function typeNameList(): var {
-        const list = []
-        for (const section of sections ?? []) {
-            if (section.key !== "structs" && section.key !== "enums" && section.key !== "classes")
-                continue
-            for (const item of section.items ?? [])
-                list.push(String(item.title ?? ""))
-        }
-        return list
     }
 
     function activate(payload: var) {
@@ -220,6 +216,9 @@ Item {
                 grip.dragging = false
                 grip.dragEnded(true)
             } else {
+                sidebar.currentItem = { section: grip.payload.section, item: grip.payload.item,
+                                        member: grip.payload.member }
+                sidebar.forceActiveFocus(Qt.MouseFocusReason)
                 grip.activated({ section: grip.payload.section, item: grip.payload.item,
                                  member: grip.payload.member })
             }
@@ -350,6 +349,9 @@ Item {
 
                         Accessible.role: Accessible.Button
                         Accessible.name: section.modelData.title ?? ""
+                        Accessible.checkable: true
+                        Accessible.checked: !section.closed
+                        Accessible.onPressAction: sidebar.toggleSection(section.key)
 
                         MouseArea {
                             id: sectionArea
@@ -623,7 +625,12 @@ Item {
                                         onDragStarted: (payload, scene) => sidebar.startDrag(payload, scene)
                                         onDragMoved: scene => sidebar.moveDrag(scene)
                                         onDragEnded: drop => sidebar.endDrag(drop)
-                                        onActivated: payload => sidebar.activate(payload)
+                                        onActivated: payload => {
+                                            sidebar.currentItem = { section: payload.section, item: payload.item,
+                                                                    member: payload.member }
+                                            sidebar.forceActiveFocus(Qt.MouseFocusReason)
+                                            sidebar.activate(payload)
+                                        }
                                     }
 
                                     Rectangle {
@@ -690,7 +697,6 @@ Item {
         id: typeEditor
 
         model: sidebar.model
-        typeNames: sidebar.typeNameList()
     }
 
     Rectangle {

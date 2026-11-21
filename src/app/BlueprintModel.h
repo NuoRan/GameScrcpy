@@ -166,6 +166,8 @@ public:
     Q_INVOKABLE void closeVariable();
     Q_INVOKABLE QString saveVariable(const QVariantMap& spec);
     Q_INVOKABLE QString removeVariable(const QString& key);
+    Q_INVOKABLE QString renameMember(const QString& key, const QString& name);
+    Q_INVOKABLE QString deleteMember(const QString& key);
     Q_INVOKABLE QString promoteToVariable(const QString& node, const QString& pin);
     Q_INVOKABLE QVariantMap addType(const QString& kind, const QString& name);
     Q_INVOKABLE QString editType(const QString& name, const QString& field, const QVariant& value);

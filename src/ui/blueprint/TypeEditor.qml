@@ -10,7 +10,6 @@ T.Popup {
     id: editor
 
     property var model: null
-    property var typeNames: []
     property string typeName: ""
     property string problem: ""
     property var info: ({})
@@ -53,13 +52,43 @@ T.Popup {
     }
 
     function typeChoices(): var {
-        const plain = ["number", "boolean", "string", "PicturePoint", "Region", "ColorName", "TemplateName", "InputName"]
-        const list = []
-        for (const name of plain)
-            list.push({ value: name, text: name })
-        for (const name of editor.typeNames)
-            list.push({ value: name, text: name })
-        return list
+        const list = editor.info.types ?? []
+        return list.length > 0 ? list : [{ value: "any", text: "any" }]
+    }
+
+    function containerChoices(): var {
+        const list = editor.info.containers ?? []
+        return list.length > 0 ? list : [{ value: "", text: qsTr("One") }]
+    }
+
+    function fieldTypeOf(base: string, container: string): string {
+        if (container === "list")
+            return "list<" + base + ">"
+        if (container === "set")
+            return "set<" + base + ">"
+        if (container === "dict")
+            return "dict<text," + base + ">"
+        return base
+    }
+
+    function setFieldType(row: var, base: string, container: string) {
+        editor.edit("field." + row.name + ".type", editor.fieldTypeOf(base, container))
+    }
+
+    function textOfChoices(list: var, wanted: string): string {
+        for (let index = 0; index < list.length; ++index) {
+            if (String(list[index].value ?? "") === wanted)
+                return list[index].text ?? wanted
+        }
+        return wanted
+    }
+
+    function indexOfChoices(list: var, wanted: string): int {
+        for (let index = 0; index < list.length; ++index) {
+            if (String(list[index].value ?? "") === wanted)
+                return index
+        }
+        return -1
     }
 
     function baseChoices(): var {
@@ -182,57 +211,84 @@ T.Popup {
                 Repeater {
                     model: editor.fields
 
-                    delegate: Row {
+                    delegate: Column {
                         id: fieldRow
 
                         required property var modelData
                         required property int index
 
+                        readonly property string fieldBase: String(fieldRow.modelData.base ?? "any")
+                        readonly property string fieldContainer: String(fieldRow.modelData.container ?? "")
+
                         objectName: "bpTypeField_" + fieldRow.index
                         width: content.width
-                        spacing: Theme.space.xs
+                        spacing: Theme.space.xxs
 
-                        TextField {
-                            id: fieldName
+                        Row {
+                            width: parent.width
+                            spacing: Theme.space.xs
 
-                            width: (parent.width - 2 * parent.spacing - removeField.width) * 0.34
-                            text: fieldRow.modelData.name ?? ""
-                            Accessible.name: qsTr("Field name")
-                            onEditingFinished: editor.edit("field." + fieldRow.modelData.name + ".name", fieldName.text)
-                        }
+                            TextField {
+                                id: fieldName
 
-                        Select {
-                            width: (parent.width - 2 * parent.spacing - removeField.width) * 0.46
-                            model: editor.typeChoices()
-                            textRole: "text"
-                            currentIndex: {
-                                const choices = editor.typeChoices()
-                                for (let index = 0; index < choices.length; ++index) {
-                                    if (choices[index].value === (fieldRow.modelData.type ?? ""))
-                                        return index
-                                }
-                                return -1
+                                width: parent.width - optionalField.width - removeField.width - 2 * parent.spacing
+                                text: fieldRow.modelData.name ?? ""
+                                Accessible.name: qsTr("Field name")
+                                onEditingFinished: editor.edit("field." + fieldRow.modelData.name + ".name",
+                                                               fieldName.text)
                             }
-                            Accessible.name: qsTr("Field type")
-                            onActivated: index => editor.edit("field." + fieldRow.modelData.name + ".type",
-                                                              editor.typeChoices()[index].value)
+
+                            Switch {
+                                id: optionalField
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: fieldRow.modelData.optional === true
+                                Accessible.name: qsTr("Optional")
+                                onToggled: editor.edit("field." + fieldRow.modelData.name + ".optional", checked)
+                            }
+
+                            Button {
+                                id: removeField
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                tone: "ghost"
+                                small: true
+                                iconName: "trash-2"
+                                description: qsTr("Remove “%1”").arg(fieldRow.modelData.name ?? "")
+                                onClicked: editor.edit("removeField." + fieldRow.modelData.name, "")
+                            }
                         }
 
-                        Switch {
-                            width: (parent.width - 2 * parent.spacing - removeField.width) * 0.2
-                            checked: fieldRow.modelData.optional === true
-                            Accessible.name: qsTr("Optional")
-                            onToggled: editor.edit("field." + fieldRow.modelData.name + ".optional", checked)
-                        }
+                        Row {
+                            width: parent.width
+                            spacing: Theme.space.xs
 
-                        Button {
-                            id: removeField
+                            Select {
+                                objectName: "bpTypeFieldType_" + fieldRow.index
+                                width: (parent.width - parent.spacing) * 0.5
+                                model: editor.typeChoices()
+                                textRole: "text"
+                                currentIndex: editor.indexOfChoices(editor.typeChoices(), fieldRow.fieldBase)
+                                Accessible.name: editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase)
+                                Accessible.description: qsTr("Field type")
+                                onActivated: index => editor.setFieldType(fieldRow.modelData,
+                                                                          String(editor.typeChoices()[index].value
+                                                                                 ?? "any"),
+                                                                          fieldRow.fieldContainer)
+                            }
 
-                            tone: "ghost"
-                            small: true
-                            iconName: "trash-2"
-                            description: qsTr("Remove “%1”").arg(fieldRow.modelData.name ?? "")
-                            onClicked: editor.edit("removeField." + fieldRow.modelData.name, "")
+                            Select {
+                                objectName: "bpTypeFieldContainer_" + fieldRow.index
+                                width: (parent.width - parent.spacing) * 0.5
+                                model: editor.containerChoices()
+                                textRole: "text"
+                                currentIndex: editor.indexOfChoices(editor.containerChoices(), fieldRow.fieldContainer)
+                                Accessible.name: editor.textOfChoices(editor.containerChoices(), fieldRow.fieldContainer)
+                                Accessible.description: qsTr("One or many")
+                                onActivated: index => editor.setFieldType(fieldRow.modelData, fieldRow.fieldBase,
+                                                                          String(editor.containerChoices()[index].value
+                                                                                 ?? ""))
+                            }
                         }
                     }
                 }

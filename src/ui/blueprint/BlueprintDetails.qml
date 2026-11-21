@@ -28,6 +28,8 @@ Item {
     Accessible.role: Accessible.Pane
     Accessible.name: details?.title ?? ""
 
+    readonly property bool scrollable: !empty && scroller.contentHeight > scroller.height + 1
+
     Text {
         anchors.centerIn: parent
         width: parent.width - 2 * Theme.space.xl
@@ -134,6 +136,7 @@ Item {
                     }
 
                     Text {
+                        objectName: "bpDetailsGroup_" + group.index
                         x: Theme.space.lg
                         width: parent.width - 2 * x
                         visible: (group.modelData.title ?? "") !== ""
@@ -144,6 +147,9 @@ Item {
                         color: Theme.colors.textTertiary
                         font.pixelSize: Theme.type.micro.size
                         font.weight: Theme.type.micro.weight
+
+                        Accessible.role: Accessible.Heading
+                        Accessible.name: text
                     }
 
                     Column {
@@ -179,5 +185,21 @@ Item {
                 }
             }
         }
+    }
+
+    Rectangle {
+        id: scrollBar
+
+        objectName: "bpDetailsScroll"
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.space.xxs
+        width: Theme.space.xxs + Theme.space.xxs
+        radius: width / 2
+        color: Theme.colors.textTertiary
+        visible: panel.scrollable
+        height: Math.max(Theme.space.xl, scroller.height * scroller.height / Math.max(1, scroller.contentHeight))
+        y: scroller.y + (scroller.height - height)
+           * (scroller.contentY / Math.max(1, scroller.contentHeight - scroller.height))
+        opacity: Theme.fadedOpacity
     }
 }

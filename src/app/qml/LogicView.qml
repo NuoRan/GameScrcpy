@@ -198,19 +198,30 @@ Item {
             return "var:" + key.substring(key.indexOf(":") + 1)
         if (key.startsWith("var:"))
             return "var:" + key.substring(4)
+        if (key.startsWith("event:")) {
+            const targets = blueprintModel.referenceTargets(key.substring(6))
+            return targets.length > 0 ? String(targets[0]) : ""
+        }
         if (section === "functions")
             return "function:" + key
-        if (key.startsWith("event:") || key.startsWith("dispatcher:") || key.startsWith("control:"))
+        if (key.startsWith("dispatcher:") || key.startsWith("control:"))
             return key
         if (key.startsWith("def:"))
             return (section === "enums" ? "enum:" : "struct:") + key.substring(4)
         return ""
     }
 
+    function memberKeyOf(section: string, key: string): string {
+        if (section === "functions" && key.indexOf(":") < 0)
+            return "fn:" + key
+        return key
+    }
+
     function showItemMenu(item: var, at: point) {
         sidebarMenu.section = String(item.section ?? "")
         sidebarMenu.itemKey = String(item.item ?? "")
         sidebarMenu.itemTitle = String(item.title ?? "")
+        sidebarMenu.memberKey = view.memberKeyOf(sidebarMenu.section, sidebarMenu.itemKey)
         sidebarMenu.what = view.referenceWhat(sidebarMenu.section, sidebarMenu.itemKey)
         sidebarMenu.popup(at.x, at.y)
     }
@@ -376,7 +387,8 @@ Item {
 
     function activateItem(item: var) {
         const key = item.item ?? ""
-        if ((item.section ?? "") === "interfaces") {
+        const section = item.section ?? ""
+        if (section === "interfaces") {
             if ((item.member ?? "") !== "")
                 blueprintModel.page = String(item.member)
             return
@@ -386,7 +398,7 @@ Item {
         else if (key.startsWith("bookmark:"))
             blueprintModel.jumpBookmarkId(key.substring(9))
         else if (key.startsWith("fn:"))
-            blueprintModel.page = key
+            blueprintModel.page = key.substring(3)
         else if (key.startsWith("macro:"))
             blueprintModel.page = key.substring(6)
         else if (key.startsWith("lib:"))
@@ -395,8 +407,32 @@ Item {
             const index = view.bench.open(key.substring(5))
             if (index >= 0)
                 view.bench.current = index
-        } else if (key.startsWith("variable:") || key.startsWith("local:") || key.startsWith("field:"))
-            blueprintModel.editVariable(key)
+        } else if (key.startsWith("event:"))
+            blueprintModel.focusNode(key.substring(6))
+        else if (key.startsWith("variable:") || key.startsWith("local:"))
+            blueprintModel.editVariable(key.substring(key.indexOf(":") + 1))
+        else if (section === "functions" || section === "graphs")
+            blueprintModel.page = key
+    }
+
+    function editSidebarItem() {
+        if (sidebarMenu.itemKey === "")
+            return
+        blueprintSidebar.activate({ item: sidebarMenu.itemKey, section: sidebarMenu.section })
+    }
+
+    function renameSidebarItem() {
+        if (sidebarMenu.memberKey === "")
+            return
+        renameDialog.memberKey = sidebarMenu.memberKey
+        renameDialog.original = sidebarMenu.itemTitle
+        renameDialog.open()
+    }
+
+    function deleteSidebarItem() {
+        if (sidebarMenu.memberKey === "")
+            return
+        view.report(blueprintModel.deleteMember(sidebarMenu.memberKey))
     }
 
     function openLibrary(page: string) {
@@ -631,6 +667,9 @@ Item {
                 model: blueprintModel
                 onItemActivated: item => view.activateItem(item)
                 onItemContextRequested: (item, at) => view.showItemMenu(item, at)
+                onDeleteRequested: item => view.report(blueprintModel.deleteMember(
+                                                          view.memberKeyOf(String(item.section ?? ""),
+                                                                           String(item.item ?? ""))))
                 onAddClicked: section => view.addTo(section)
                 onNewRequested: kind => view.makeNew(kind)
             }
@@ -1286,7 +1325,44 @@ Item {
         property string section: ""
         property string itemKey: ""
         property string itemTitle: ""
+        property string memberKey: ""
         property string what: ""
+        readonly property bool memberRow: {
+            const key = String(sidebarMenu.memberKey)
+            return key.startsWith("variable:") || key.startsWith("local:") || key.startsWith("event:")
+                || key.startsWith("fn:") || key.startsWith("macro:") || key.startsWith("def:")
+                || key.startsWith("dispatcher:")
+        }
+
+        MenuItem {
+            objectName: "bpMenuEditMember"
+            visible: sidebarMenu.memberRow
+            height: visible ? implicitHeight : 0
+            iconName: "square"
+            text: qsTr("Edit…")
+            onTriggered: view.editSidebarItem()
+        }
+        MenuItem {
+            objectName: "bpMenuRenameMember"
+            visible: sidebarMenu.memberRow
+            height: visible ? implicitHeight : 0
+            iconName: "type"
+            text: qsTr("Rename…")
+            onTriggered: view.renameSidebarItem()
+        }
+        MenuItem {
+            objectName: "bpMenuDeleteMember"
+            visible: sidebarMenu.memberRow
+            height: visible ? implicitHeight : 0
+            iconName: "trash-2"
+            text: qsTr("Delete")
+            danger: true
+            onTriggered: view.deleteSidebarItem()
+        }
+        MenuSeparator {
+            visible: sidebarMenu.memberRow
+            height: visible ? implicitHeight : 0
+        }
 
         MenuItem {
             objectName: "bpMenuFindReferencesItem"
@@ -1391,6 +1467,38 @@ Item {
                 placeholderText: qsTr("Name")
                 Accessible.name: qsTr("Bookmark name")
                 onAccepted: bookmarkDialog.accept()
+            }
+        }
+    }
+
+    Dialog {
+        id: renameDialog
+
+        objectName: "bpRenameDialog"
+        property string memberKey: ""
+        property string original: ""
+        title: qsTr("Rename")
+        acceptText: qsTr("Save")
+        rejectText: qsTr("Cancel")
+        onAccepted: view.report(blueprintModel.renameMember(renameDialog.memberKey, renameField.text))
+        onOpened: {
+            renameField.text = renameDialog.original
+            renameField.forceActiveFocus()
+        }
+        onClosed: renameDialog.memberKey = ""
+
+        Column {
+            width: parent.width
+            spacing: Theme.space.md
+
+            TextField {
+                id: renameField
+
+                objectName: "bpRenameField"
+                width: parent.width
+                placeholderText: qsTr("Name")
+                Accessible.name: qsTr("Name")
+                onAccepted: renameDialog.accept()
             }
         }
     }

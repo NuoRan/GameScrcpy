@@ -79,6 +79,13 @@ Item {
         spec: ({})
     }
 
+    TypeEditor {
+        id: typeEditorProbe
+
+        objectName: "bpTypeEditorProbe"
+        model: null
+    }
+
     BlueprintSidebar {
         id: modelSidebar
 
@@ -293,6 +300,48 @@ Item {
             compare(findChild(details, "bpJumpToCode"), null)
         }
 
+        function test_theDetailsPanelShowsAScrollBarAndNamesItsGroups() {
+            details.details = {
+                icon: "", tone: "", title: "连招", subtitle: "", code: "", codeLine: 0,
+                groups: [{ title: "Inputs", fields: [] }]
+            }
+            const bar = findChild(details, "bpDetailsScroll")
+            verify(bar !== null)
+            verify(!bar.visible)
+            const heading = findChild(details, "bpDetailsGroup_0")
+            verify(heading !== null)
+            compare(heading.text, "Inputs")
+            compare(heading.Accessible.name, "Inputs")
+            const fields = []
+            for (let index = 0; index < 40; ++index) {
+                fields.push({ name: "f" + index, label: "F" + index, kind: "text", value: "", caption: "",
+                              info: "", unit: "", choices: [], items: [], entries: [] })
+            }
+            details.details = {
+                icon: "", tone: "", title: "连招", subtitle: "", code: "", codeLine: 0,
+                groups: [{ title: "Inputs", fields: fields }]
+            }
+            tryVerify(() => bar.visible)
+            verify(bar.height > 0)
+            verify(bar.height < details.height)
+        }
+
+        function test_theParameterButtonsSayWhichListTheyAddTo() {
+            const add = (name, label) => ({ name: name, label: label, kind: "params", caption: "", info: "", unit: "",
+                                            choices: [], items: [], entries: [],
+                                            value: [], types: [{ value: "bool", text: "开关" }],
+                                            containers: [{ value: "", text: "一个" }],
+                                            defaults: true, allowExec: false, newName: "NewParam" })
+            details.details = {
+                icon: "", tone: "", title: "连招", subtitle: "", code: "", codeLine: 0,
+                groups: [{ title: "", fields: [add("inputs", "输入"), add("outputs", "输出"), add("locals", "局部")] }]
+            }
+            compare(findChild(details, "bpParamAdd_inputs").text, "Add an input")
+            compare(findChild(details, "bpParamAdd_outputs").text, "Add an output")
+            compare(findChild(details, "bpParamAdd_locals").text, "Add a local variable")
+            compare(findChild(details, "bpParamAdd_inputs").Accessible.name, "Add an input")
+        }
+
         function test_fieldExplanationsWaitForTheQuestionMark() {
             details.details = mock.details
             const enabled = findChild(details, "bpFieldInfo_enabled")
@@ -425,7 +474,7 @@ Item {
             const note = findChild(variableEditor, "bpVarEditableNote")
             verify(note !== null)
             verify(note.visible)
-            variableEditor.kind = "integer"
+            variableEditor.kind = "int"
             verify(!note.visible)
         }
 
@@ -452,6 +501,54 @@ Item {
             compare(spec.container, "list")
             compare(spec.category, "战斗")
             compare(spec.description, "要去的地方")
+        }
+
+        function test_typeEditorTakesItsTypeListFromTheModel() {
+            typeEditorProbe.info = {
+                types: [{ value: "bool", text: "开关" }, { value: "point", text: "位置" }],
+                containers: [{ value: "", text: "一个" }, { value: "list", text: "列表" }]
+            }
+            compare(typeEditorProbe.typeChoices().length, 2)
+            compare(typeEditorProbe.typeChoices()[0].text, "开关")
+            compare(typeEditorProbe.containerChoices()[1].text, "列表")
+            compare(typeEditorProbe.fieldTypeOf("point", "list"), "list<point>")
+            compare(typeEditorProbe.fieldTypeOf("bool", ""), "bool")
+            compare(typeEditorProbe.indexOfChoices(typeEditorProbe.containerChoices(), "list"), 1)
+            typeEditorProbe.info = {}
+            compare(typeEditorProbe.typeChoices()[0].value, "any")
+            compare(typeEditorProbe.containerChoices()[0].value, "")
+        }
+
+        function test_variableEditorSendsTheChosenTypeAndValue() {
+            variableEditor.spec = {
+                key: "", name: "", kind: "bool", type: "bool", container: "single", keyKind: "text",
+                value: "false", category: "", description: "", keep: false, editable: false, constant: false,
+                scope: "file", pageTitle: "主页", canBeEditable: false,
+                types: [{ value: "bool", text: "开关" }, { value: "int", text: "整数" }],
+                containers: [{ value: "single", text: "一个" }, { value: "list", text: "列表" }],
+                keyKinds: [{ value: "text", text: "文字" }]
+            }
+            compare(findChild(variableEditor, "bpVarValue").text, "false")
+            variableEditor.kind = "int"
+            variableEditor.resetValue()
+            compare(findChild(variableEditor, "bpVarValue").text, "0")
+            variableEditor.value = "3"
+            let spec = variableEditor.payload()
+            compare(spec.kind, "int")
+            compare(spec.type, "int")
+            compare(spec.value, "3")
+            verify(spec.default === undefined)
+            variableEditor.container = "list"
+            variableEditor.resetValue()
+            compare(findChild(variableEditor, "bpVarValue").text, "[]")
+            variableEditor.value = "[4, 5]"
+            spec = variableEditor.payload()
+            compare(spec.container, "list")
+            compare(spec.type, "list<int>")
+            compare(spec.value, "[4, 5]")
+            variableEditor.value = variableEditor.loadedValue
+            spec = variableEditor.payload()
+            verify(spec.value === undefined)
         }
 
         function test_aVariableDragCarriesWhereToPlaceIt() {
@@ -592,8 +689,8 @@ Item {
             compare(rows[0].id, "p1")
             compare(rows[1].name, "名字")
             compare(rows[2].name, "NewParam")
-            compare(rows[2].type, "float")
-            compare(rows[2].base, "float")
+            compare(rows[2].type, "bool")
+            compare(rows[2].base, "bool")
 
             const secondAdd = findChild(details, "bpParamAdd_inputs")
             verify(secondAdd !== null)

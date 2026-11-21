@@ -15,6 +15,7 @@ Item {
     property string container: "single"
     property string keyKind: "text"
     property string value: ""
+    property string loadedValue: ""
     property string category: ""
     property string description: ""
     property bool keep: false
@@ -28,7 +29,7 @@ Item {
     readonly property bool many: container === "list" || container === "dict" || container === "set"
     readonly property bool byName: container === "dict"
     readonly property bool canBeEditable: spec.canBeEditable === true
-    readonly property bool kindEditable: kind === "toggle" || kind === "integer" || kind === "decimal"
+    readonly property bool kindEditable: kind === "bool" || kind === "int" || kind === "float"
                                          || kind === "duration" || kind === "text" || kind === "point"
                                          || kind === "key" || kind === "component" || kind === "image"
 
@@ -56,13 +57,63 @@ Item {
         return wanted
     }
 
+    function hasType(wanted: string): bool {
+        for (let index = 0; index < editor.types.length; ++index) {
+            if (String(editor.types[index].value ?? "") === wanted)
+                return true
+        }
+        return false
+    }
+
+    function typeOf(base: string, container: string): string {
+        if (container === "list")
+            return "list<" + base + ">"
+        if (container === "set")
+            return "set<" + base + ">"
+        if (container === "dict")
+            return "dict<text," + base + ">"
+        return base
+    }
+
+    function defaultTextOf(base: string, container: string): string {
+        if (container === "list" || container === "set")
+            return "[]"
+        if (container === "dict")
+            return "{}"
+        switch (base) {
+        case "bool":
+            return "false"
+        case "int":
+        case "float":
+        case "duration":
+            return "0"
+        case "point":
+            return "{ \"x\": 0.5, \"y\": 0.5 }"
+        case "region":
+            return "{ \"x\": 0, \"y\": 0, \"width\": 1, \"height\": 1 }"
+        case "color":
+            return "#000000"
+        default:
+            return ""
+        }
+    }
+
+    function resetValue() {
+        editor.value = editor.defaultTextOf(editor.kind, editor.container === "single" ? "" : editor.container)
+        editor.loadedValue = editor.value
+    }
+
     function load(next: var) {
         const source = next ?? ({})
         name = source.name ?? ""
-        kind = (source.kind ?? "") !== "" ? source.kind : "integer"
+        const givenKind = String(source.kind ?? "")
+        const givenType = String(source.type ?? "")
+        kind = editor.hasType(givenKind) ? givenKind
+             : editor.hasType(givenType) ? givenType : "bool"
         container = (source.container ?? "") !== "" ? source.container : "single"
         keyKind = (source.keyKind ?? "") !== "" ? source.keyKind : "text"
-        value = source.value ?? ""
+        value = source.value === undefined || source.value === null ? "" : String(source.value)
+        loadedValue = value
         category = source.category ?? ""
         description = source.description ?? ""
         keep = source.keep === true
@@ -71,18 +122,23 @@ Item {
     }
 
     function payload(): var {
-        return Object.assign({}, spec, {
+        const made = Object.assign({}, spec, {
             name: name,
             kind: kind,
             container: container === "single" ? "" : container,
             keyKind: keyKind,
-            value: value,
             category: category,
             description: description,
             keep: keep,
             editable: editable && canBeEditable && kindEditable,
             constant: constant
         })
+        delete made.default
+        delete made.value
+        made.type = editor.typeOf(editor.kind, editor.container === "single" ? "" : editor.container)
+        if (editor.value !== editor.loadedValue)
+            made.value = editor.value
+        return made
     }
 
     onSpecChanged: load(spec)
@@ -163,8 +219,14 @@ Item {
                     model: editor.types
                     textRole: "text"
                     currentIndex: editor.indexOf(editor.types, editor.kind)
+                    Accessible.name: editor.textOf(editor.types, editor.kind)
+                    Accessible.description: qsTr("Type")
                     onActivated: index => {
-                        editor.kind = editor.types[index].value
+                        const next = String(editor.types[index].value ?? "any")
+                        if (next !== editor.kind) {
+                            editor.kind = next
+                            editor.resetValue()
+                        }
                         kindSelect.currentIndex = Qt.binding(() => editor.indexOf(editor.types, editor.kind))
                     }
                 }
@@ -189,8 +251,14 @@ Item {
                     model: editor.containers
                     textRole: "text"
                     currentIndex: editor.indexOf(editor.containers, editor.container)
+                    Accessible.name: editor.textOf(editor.containers, editor.container)
+                    Accessible.description: qsTr("One or many")
                     onActivated: index => {
-                        editor.container = editor.containers[index].value
+                        const next = String(editor.containers[index].value ?? "single")
+                        if (next !== editor.container) {
+                            editor.container = next
+                            editor.resetValue()
+                        }
                         containerSelect.currentIndex = Qt.binding(() => editor.indexOf(editor.containers, editor.container))
                     }
                 }
@@ -217,6 +285,8 @@ Item {
                 model: editor.keyKinds
                 textRole: "text"
                 currentIndex: editor.indexOf(editor.keyKinds, editor.keyKind)
+                Accessible.name: editor.textOf(editor.keyKinds, editor.keyKind)
+                Accessible.description: qsTr("Keys are")
                 onActivated: index => {
                     editor.keyKind = editor.keyKinds[index].value
                     keySelect.currentIndex = Qt.binding(() => editor.indexOf(editor.keyKinds, editor.keyKind))

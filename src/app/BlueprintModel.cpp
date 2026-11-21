@@ -869,7 +869,9 @@ void BlueprintModel::publishDetails()
     bool owned = m_bp != nullptr && m_selection.size() == 1;
     if (m_bp != nullptr && m_selection.isEmpty() && !m_page.isEmpty()) {
         for (const bp::Graph& graph : m_bp->asset().graphs) {
-            if (graph.kind == bp::GraphKind::Function && qs(graph.id) == m_page) {
+            if ((graph.kind == bp::GraphKind::Function || graph.kind == bp::GraphKind::Macro
+                 || graph.kind == bp::GraphKind::Collapsed)
+                && qs(graph.id) == m_page) {
                 owned = true;
             }
         }
@@ -1365,6 +1367,65 @@ QString BlueprintModel::removeVariable(const QString& key)
         emit variableEditorChanged();
     }
     return problem;
+}
+
+namespace {
+
+std::string memberIdOf(const QString& key)
+{
+    const qsizetype colon = key.indexOf(u':');
+    return utf8(colon >= 0 ? key.mid(colon + 1) : key);
+}
+
+}
+
+QString BlueprintModel::renameMember(const QString& key, const QString& name)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    if (edited == nullptr) {
+        return {};
+    }
+    const QString given = name.trimmed();
+    if (key.startsWith(u"variable:") || key.startsWith(u"local:")) {
+        nlohmann::json spec = nlohmann::json::object();
+        spec["name"] = utf8(given);
+        return apply(edited->saveVariable(utf8(m_page), memberIdOf(key), spec));
+    }
+    if (key.startsWith(u"event:")) {
+        const QString page = qs(edited->pageOf(memberIdOf(key)));
+        if (page.isEmpty()) {
+            return {};
+        }
+        return apply(edited->editDetail(utf8(page), memberIdOf(key), "name", utf8(given)));
+    }
+    if (key.startsWith(u"fn:") || key.startsWith(u"macro:") || key.startsWith(u"def:")
+        || key.startsWith(u"dispatcher:")) {
+        return apply(edited->editType(memberIdOf(key), "name", utf8(given)));
+    }
+    return {};
+}
+
+QString BlueprintModel::deleteMember(const QString& key)
+{
+    gs::bp::Blueprint* edited = blueprint();
+    if (edited == nullptr) {
+        return {};
+    }
+    if (key.startsWith(u"variable:") || key.startsWith(u"local:")) {
+        return apply(edited->deleteVariable(utf8(m_page), memberIdOf(key)));
+    }
+    if (key.startsWith(u"event:")) {
+        const QString page = qs(edited->pageOf(memberIdOf(key)));
+        if (page.isEmpty()) {
+            return {};
+        }
+        return apply(edited->remove(utf8(page), {memberIdOf(key)}));
+    }
+    if (key.startsWith(u"fn:") || key.startsWith(u"macro:") || key.startsWith(u"def:")
+        || key.startsWith(u"dispatcher:")) {
+        return apply(edited->editType(memberIdOf(key), "delete"));
+    }
+    return {};
 }
 
 QString BlueprintModel::promoteToVariable(const QString& node, const QString& pin)

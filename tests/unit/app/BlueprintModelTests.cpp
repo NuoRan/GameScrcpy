@@ -1042,3 +1042,140 @@ TEST_CASE("R10 BP-APP-172 a bookmark takes the view the canvas reports with it")
     CHECK(model.viewState().value(QStringLiteral("x")).toDouble() == doctest::Approx(12.5));
     CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(0.5));
 }
+
+namespace {
+
+const QString kMemberBlueprint = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[{"id":"v1","name":"holding","type":"bool","default":false,"category":"","description":"","keep":false,"editable":false,"public":false},{"id":"v2","name":"spare","type":"int","default":0,"category":"","description":"","keep":false,"editable":false,"public":false}],"structs":[{"id":"t1","name":"Target","fields":[{"id":"p1","name":"where","type":"point","default":{"x":0.5,"y":0.5}}]}],"enums":[{"id":"t2","name":"Mode","options":["idle","fight"]}],"dispatchers":[{"id":"d1","name":"changed","params":[],"public":true}],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n2","type":"event.custom","x":40,"y":200,"data":{"name":"fired","params":[],"public":false},"values":{},"comment":""},{"id":"n3","type":"var.get","x":300,"y":60,"data":{"variable":"v1"},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"f1","kind":"function","name":"Combo","public":true,"pure":false,"category":"","description":"","inputs":[],"outputs":[],"locals":[],"nodes":[{"id":"n10","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n11","type":"function.return","x":360,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"x1","kind":"macro","name":"Burst","inputs":[{"id":"p7","name":"Exec","type":"exec"}],"outputs":[{"id":"p8","name":"Completed","type":"exec"}],"nodes":[{"id":"n20","type":"macro.entry","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n21","type":"macro.exit","x":420,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"c1","kind":"collapsed","name":"Part","owner":"n2","nodes":[{"id":"n30","type":"tunnel.entry","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n31","type":"tunnel.exit","x":360,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
+}
+
+TEST_CASE("R10 BP-APP-120 the sidebar's members are renamed and deleted through the model")
+{
+    const Application application;
+    FakeText text(kMemberBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    CHECK(model.renameMember(QStringLiteral("variable:v1"), QStringLiteral("hero")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"hero\"")));
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(text.text() == kMemberBlueprint);
+
+    CHECK(model.renameMember(QStringLiteral("event:n2"), QStringLiteral("fired2")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"fired2\"")));
+    CHECK(model.renameMember(QStringLiteral("fn:f1"), QStringLiteral("Chain")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"Chain\"")));
+    CHECK(model.renameMember(QStringLiteral("macro:x1"), QStringLiteral("Burst2")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"Burst2\"")));
+    CHECK(model.renameMember(QStringLiteral("def:t1"), QStringLiteral("Mark")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"Mark\"")));
+    CHECK(model.renameMember(QStringLiteral("dispatcher:d1"), QStringLiteral("changed2")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"changed2\"")));
+    CHECK_FALSE(model.renameMember(QStringLiteral("variable:v1"), QStringLiteral("not a name")).isEmpty());
+    CHECK_FALSE(model.renameMember(QStringLiteral("def:t1"), QStringLiteral("Mode")).isEmpty());
+
+    CHECK_FALSE(model.deleteMember(QStringLiteral("variable:v1")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"holding\"")));
+    CHECK(model.deleteMember(QStringLiteral("variable:v2")).isEmpty());
+    CHECK_FALSE(text.text().contains(QStringLiteral("\"name\": \"spare\"")));
+    CHECK(model.deleteMember(QStringLiteral("event:n2")).isEmpty());
+    CHECK_FALSE(text.text().contains(QStringLiteral("\"type\": \"event.custom\"")));
+    CHECK(model.deleteMember(QStringLiteral("fn:f1")).isEmpty());
+    CHECK_FALSE(text.text().contains(QStringLiteral("\"name\": \"Chain\"")));
+    CHECK(model.deleteMember(QStringLiteral("macro:x1")).isEmpty());
+    CHECK_FALSE(text.text().contains(QStringLiteral("\"name\": \"Burst2\"")));
+    CHECK(model.deleteMember(QStringLiteral("def:t1")).isEmpty());
+    CHECK_FALSE(text.text().contains(QStringLiteral("\"name\": \"Mark\"")));
+    CHECK(model.deleteMember(QStringLiteral("dispatcher:d1")).isEmpty());
+    CHECK_FALSE(text.text().contains(QStringLiteral("\"name\": \"changed2\"")));
+    CHECK_FALSE(model.deleteMember(QStringLiteral("def:t9")).isEmpty());
+
+    CHECK(model.sidebarText().contains(QStringLiteral("variable:")));
+    CHECK_FALSE(model.sidebarText().contains(QStringLiteral("variable:v2")));
+}
+
+TEST_CASE("R10 BP-APP-122 the variables section keeps a new variable through page changes and a cleared selection")
+{
+    const Application application;
+    FakeText text(kMemberBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    model.newVariable();
+    REQUIRE(model.variableEditor().value(QStringLiteral("kind")).toString() == QStringLiteral("bool"));
+    QVariantMap spec = model.variableEditor();
+    spec.insert(QStringLiteral("name"), QStringLiteral("score"));
+    spec.insert(QStringLiteral("kind"), QStringLiteral("int"));
+    spec.insert(QStringLiteral("type"), QStringLiteral("int"));
+    spec.insert(QStringLiteral("value"), QStringLiteral("3"));
+    CHECK(model.saveVariable(spec).isEmpty());
+    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
+
+    model.setSelection({});
+    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
+    model.setPage(QStringLiteral("f1"));
+    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
+    model.setPage(QStringLiteral("g1"));
+    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
+    CHECK(model.sidebarText().contains(QStringLiteral("variable:v3")));
+}
+
+TEST_CASE("R10 BP-APP-121 a macro page shows its signature and a collapsed page its name")
+{
+    const Application application;
+    FakeText text(kMemberBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(model.page() == QStringLiteral("g1"));
+
+    model.setPage(QStringLiteral("x1"));
+    CHECK(model.page() == QStringLiteral("x1"));
+    CHECK(model.selection().isEmpty());
+    CHECK(model.details().value(QStringLiteral("title")).toString() == QStringLiteral("Burst"));
+    const QVariantMap inputs = detailFieldOf(model, QStringLiteral("inputs"));
+    REQUIRE_FALSE(inputs.isEmpty());
+    CHECK(inputs.value(QStringLiteral("kind")).toString() == QStringLiteral("params"));
+    CHECK(inputs.value(QStringLiteral("allowExec")).toBool());
+    CHECK(inputs.value(QStringLiteral("value")).toList().size() == 1);
+    CHECK_FALSE(detailFieldOf(model, QStringLiteral("outputs")).isEmpty());
+    CHECK_FALSE(detailFieldOf(model, QStringLiteral("name")).isEmpty());
+
+    model.setPage(QStringLiteral("c1"));
+    CHECK(model.page() == QStringLiteral("c1"));
+    CHECK(model.details().value(QStringLiteral("title")).toString() == QStringLiteral("Part"));
+    CHECK_FALSE(detailFieldOf(model, QStringLiteral("name")).isEmpty());
+}
+
+TEST_CASE("R10 BP-APP-123 the variable editor's type list names every type, the picture one included")
+{
+    const Application application;
+    FakeText text(kMemberBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    model.newVariable();
+    const QVariantList types = model.variableEditor().value(QStringLiteral("types")).toList();
+    REQUIRE(types.size() == 12);
+    QStringList values;
+    QString imageText;
+    for (const QVariant& entry : types) {
+        const QVariantMap choice = entry.toMap();
+        const QString value = choice.value(QStringLiteral("value")).toString();
+        const QString shown = choice.value(QStringLiteral("text")).toString();
+        CHECK_FALSE(value.isEmpty());
+        CHECK_FALSE(shown.isEmpty());
+        values.push_back(value);
+        if (value == QStringLiteral("image")) {
+            imageText = shown;
+        }
+    }
+    CHECK(values.contains(QStringLiteral("bool")));
+    CHECK(values.contains(QStringLiteral("int")));
+    CHECK(values.contains(QStringLiteral("image")));
+    CHECK(imageText == QStringLiteral("Image"));
+}

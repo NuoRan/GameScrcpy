@@ -744,9 +744,9 @@ TEST_CASE("R10: a variable shows its type, default, scope and flags")
     CHECK(variable["key"] == "v1");
     CHECK(variable["name"] == "aiming");
     CHECK(variable["type"] == "bool");
-    CHECK(variable["kind"] == "toggle");
+    CHECK(variable["kind"] == "bool");
     CHECK(variable["container"] == "");
-    CHECK(variable["value"] == false);
+    CHECK(variable["value"] == "false");
     CHECK(variable["default"] == false);
     CHECK(variable["keep"] == false);
     CHECK(variable["public"] == false);
@@ -755,8 +755,13 @@ TEST_CASE("R10: a variable shows its type, default, scope and flags")
 
     const Json mode = fixture.blueprint->variable("g1", "v3");
     CHECK(mode["type"] == "enum:t2");
-    CHECK(mode["kind"] == "enum");
+    CHECK(mode["kind"] == "enum:t2");
     CHECK(mode["default"] == "fight");
+    CHECK(mode["value"] == "fight");
+
+    const Json spot = fixture.blueprint->variable("g1", "v5");
+    CHECK(spot["kind"] == "struct:t1");
+    CHECK(spot["value"].is_string());
 
     const Json local = fixture.blueprint->variable("f1", "v4");
     CHECK(local["scope"] == "local");
@@ -836,6 +841,66 @@ TEST_CASE("R10: variables are created, changed and removed")
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findVariable(*outcome.asset, id) == nullptr);
     CHECK(!fixture.blueprint->deleteVariable("g1", "v99").ok());
+}
+
+TEST_CASE("R10: a variable made from the editor's spec keeps the type and value it was given")
+{
+    Fixture fixture;
+    nlohmann::json spec = {{"key", ""},
+                           {"name", "shots"},
+                           {"kind", "int"},
+                           {"type", "int"},
+                           {"container", ""},
+                           {"keyKind", "text"},
+                           {"value", "3"},
+                           {"category", ""},
+                           {"description", ""},
+                           {"keep", false},
+                           {"editable", false},
+                           {"constant", false},
+                           {"scope", "file"}};
+    gs::bp::Outcome outcome = fixture.blueprint->createVariable("g1", spec);
+    REQUIRE(outcome.ok());
+    const std::string id = outcome.key;
+    const gs::bp::Variable* made = gs::bp::findVariable(*outcome.asset, id);
+    REQUIRE(made != nullptr);
+    CHECK(made->type == "int");
+    CHECK(made->defaultValue == 3);
+    CHECK(made->defaultValue.is_number_integer());
+
+    fixture.adopt(outcome);
+    const Json form = fixture.blueprint->variable("g1", id);
+    CHECK(form["type"] == "int");
+    CHECK(form["kind"] == "int");
+    CHECK(form["value"] == "3");
+    CHECK(form["container"] == "");
+
+    Json changed = form;
+    changed.erase("default");
+    changed["kind"] = "bool";
+    changed["type"] = "bool";
+    changed["value"] = "true";
+    outcome = fixture.blueprint->saveVariable("g1", id, changed);
+    REQUIRE(outcome.ok());
+    const gs::bp::Variable* edited = gs::bp::findVariable(*outcome.asset, id);
+    REQUIRE(edited != nullptr);
+    CHECK(edited->type == "bool");
+    CHECK(edited->defaultValue == true);
+
+    outcome = fixture.blueprint->createVariable("g1", {{"name", "blank"}, {"type", "int"}, {"value", ""}});
+    REQUIRE(outcome.ok());
+    const gs::bp::Variable* blank = gs::bp::findVariable(*outcome.asset, outcome.key);
+    REQUIRE(blank != nullptr);
+    CHECK(blank->type == "int");
+    CHECK(blank->defaultValue == 0);
+
+    outcome = fixture.blueprint->createVariable("g1", {{"name", "spots"}, {"kind", "point"}, {"container", "list"},
+                                                       {"value", "[{ \"x\": 0.5, \"y\": 0.5 }]"}});
+    REQUIRE(outcome.ok());
+    const gs::bp::Variable* spots = gs::bp::findVariable(*outcome.asset, outcome.key);
+    REQUIRE(spots != nullptr);
+    CHECK(spots->type == "list<point>");
+    CHECK(spots->defaultValue.is_array());
 }
 
 TEST_CASE("R10: a read-only blueprint refuses every member edit")
@@ -996,6 +1061,45 @@ TEST_CASE("R10: a structure's fields are added, renamed and removed")
     outcome = fixture.blueprint->editType("Target", "name", "Spot");
     REQUIRE(outcome.ok());
     CHECK(gs::bp::findStruct(*outcome.asset, "t1")->name == "Spot");
+}
+
+TEST_CASE("R10: a structure's field types take the names the type list offers and the info carries them")
+{
+    Fixture fixture;
+    const Json info = fixture.blueprint->typeInfo("Target");
+    REQUIRE(info["kind"] == "struct");
+    REQUIRE(info["fields"].size() == 2);
+    CHECK(info["fields"][0]["base"] == "point");
+    CHECK(info["fields"][0]["container"] == "");
+    CHECK(info["fields"][1]["base"] == "text");
+    REQUIRE(info["types"].is_array());
+    bool boolChoice = false;
+    bool pointChoice = false;
+    for (const Json& choice : info["types"]) {
+        boolChoice = boolChoice || choice["value"] == "bool";
+        pointChoice = pointChoice || choice["value"] == "point";
+        CHECK_FALSE(choice["text"].get<std::string>().empty());
+    }
+    CHECK(boolChoice);
+    CHECK(pointChoice);
+    CHECK(info["containers"].size() == 4);
+
+    gs::bp::Outcome outcome = fixture.blueprint->editType("Target", "field.p1.type", "bool");
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findStruct(*outcome.asset, "t1")->fields[0].type == "bool");
+    fixture.adopt(outcome);
+    CHECK(fixture.blueprint->typeInfo("Target")["fields"][0]["base"] == "bool");
+
+    outcome = fixture.blueprint->editType("Target", "field.p1.type", "list<point>");
+    REQUIRE(outcome.ok());
+    const gs::bp::StructDef* def = gs::bp::findStruct(*outcome.asset, "t1");
+    REQUIRE(def != nullptr);
+    CHECK(def->fields[0].type == "list<point>");
+    fixture.adopt(outcome);
+    CHECK(fixture.blueprint->typeInfo("Target")["fields"][0]["base"] == "point");
+    CHECK(fixture.blueprint->typeInfo("Target")["fields"][0]["container"] == "list");
+    CHECK(!fixture.blueprint->editType("Target", "field.p1.type", "boolean").ok());
+    CHECK(fixture.blueprint->typeInfo("Target")["fields"][0]["base"] == "point");
 }
 
 TEST_CASE("R10: two new structure fields get different names and no duplicate-name error")
@@ -1214,6 +1318,40 @@ TEST_CASE("R10: renaming, reordering and dropping parameter rows keeps or prunes
     CHECK(function->inputs.empty());
     CHECK(!hasWire(*function, "n20", "p4", "n22", "a"));
     CHECK(!valuesOf(*dropped.asset, "n12").contains("p4"));
+}
+
+TEST_CASE("R10: a whole-number parameter default is written as a whole number")
+{
+    Fixture fixture;
+    nlohmann::json rows = nlohmann::json::array();
+    rows.push_back(nlohmann::json{{"id", "p4"}, {"name", "times"}, {"type", "int"}, {"default", 2.0}});
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("f1", "", "inputs", rows);
+    REQUIRE(outcome.ok());
+    const gs::bp::Graph* function = gs::bp::findGraph(*outcome.asset, "f1");
+    REQUIRE(function != nullptr);
+    REQUIRE(function->inputs.size() == 1);
+    CHECK(function->inputs[0].defaultValue.is_number_integer());
+    CHECK(function->inputs[0].defaultValue == 2);
+    fixture.adopt(outcome);
+
+    nlohmann::json locals = nlohmann::json::array();
+    locals.push_back(nlohmann::json{{"id", "v4"}, {"name", "played"}, {"type", "int"}, {"default", 5.0}});
+    outcome = fixture.blueprint->editDetail("f1", "", "locals", locals);
+    REQUIRE(outcome.ok());
+    function = gs::bp::findGraph(*outcome.asset, "f1");
+    REQUIRE(function != nullptr);
+    REQUIRE(function->locals.size() == 1);
+    CHECK(function->locals[0].defaultValue.is_number_integer());
+    CHECK(function->locals[0].defaultValue == 5);
+
+    nlohmann::json floats = nlohmann::json::array();
+    floats.push_back(nlohmann::json{{"id", "p4"}, {"name", "times"}, {"type", "float"}, {"default", 2.5}});
+    outcome = fixture.blueprint->editDetail("f1", "", "inputs", floats);
+    REQUIRE(outcome.ok());
+    function = gs::bp::findGraph(*outcome.asset, "f1");
+    REQUIRE(function != nullptr);
+    CHECK(function->inputs[0].defaultValue.is_number_float());
+    CHECK(function->inputs[0].defaultValue == 2.5);
 }
 
 TEST_CASE("R10: a parameter row takes a typed default from its text and refuses what does not fit")

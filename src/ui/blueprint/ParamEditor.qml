@@ -70,6 +70,27 @@ Column {
         return -1
     }
 
+    function textOf(list: var, wanted: string): string {
+        for (let index = 0; index < list.length; ++index) {
+            if (String(list[index].value ?? "") === wanted)
+                return list[index].text ?? wanted
+        }
+        return wanted
+    }
+
+    function addText(): string {
+        switch (editor.fieldName) {
+        case "inputs":
+            return qsTr("Add an input")
+        case "outputs":
+            return qsTr("Add an output")
+        case "locals":
+            return qsTr("Add a local variable")
+        default:
+            return qsTr("Add a parameter")
+        }
+    }
+
     function defaultTextOf(row: var): string {
         const value = row.default
         if (value === undefined || value === null)
@@ -138,7 +159,7 @@ Column {
 
     function addRow() {
         const next = rows.map(row => Object.assign({}, row))
-        next.push({ id: "", name: freshName(), type: "float", base: "float", container: "" })
+        next.push({ id: "", name: freshName(), type: "bool", base: "bool", container: "" })
         rows = next
         editor.edited(next)
     }
@@ -267,7 +288,8 @@ Column {
                         model: editor.types
                         textRole: "text"
                         currentIndex: editor.indexIn(editor.types, card.base)
-                        Accessible.name: qsTr("Type")
+                        Accessible.name: editor.textOf(editor.types, card.base)
+                        Accessible.description: qsTr("Type")
                         onActivated: index => editor.changeType(card.index, String(editor.types[index].value ?? "any"))
                     }
 
@@ -278,7 +300,8 @@ Column {
                         model: editor.containers
                         textRole: "text"
                         currentIndex: editor.indexIn(editor.containers, card.container)
-                        Accessible.name: qsTr("One or many")
+                        Accessible.name: editor.textOf(editor.containers, card.container)
+                        Accessible.description: qsTr("One or many")
                         onActivated: index => editor.changeContainer(card.index,
                                                                      String(editor.containers[index].value ?? ""))
                     }
@@ -335,7 +358,8 @@ Column {
         small: true
         tone: "ghost"
         iconName: "plus"
-        text: qsTr("Add a parameter")
+        text: editor.addText()
+        Accessible.name: text
         onClicked: editor.addRow()
     }
 }
