@@ -48,12 +48,27 @@ public:
     void saveStore(std::string_view, std::string_view) override {}
     void toast(std::string_view text) override { m_toasts.emplace_back(text); }
 
+    void find(std::uint64_t request, const gs::script::FindQuery&) override { m_finds.push_back(request); }
+
+    bool claimKey(std::string_view name) override { return !name.empty(); }
+
+    [[nodiscard]] std::optional<std::uint64_t> takeFind()
+    {
+        if (m_finds.empty()) {
+            return std::nullopt;
+        }
+        const std::uint64_t first = m_finds.front();
+        m_finds.erase(m_finds.begin());
+        return first;
+    }
+
     [[nodiscard]] const std::vector<std::string>& toasts() const noexcept { return m_toasts; }
 
     std::vector<ControlInfo> listed;
 
 private:
     std::vector<std::string> m_toasts;
+    std::vector<std::uint64_t> m_finds;
 };
 
 std::string joined(const std::vector<std::string>& lines)
@@ -128,6 +143,15 @@ public:
     void write(std::string_view name, std::string_view text) const { m_folder.write(name, text); }
 
     void frame() { m_engine.frame(); }
+
+    void answer(std::uint64_t request, std::string_view json) { m_engine.answer(request, std::string(json)); }
+
+    void press(std::string_view name, bool down)
+    {
+        m_engine.event("key", std::string(name), down ? "true" : "false");
+    }
+
+    [[nodiscard]] std::optional<std::uint64_t> takeFind() { return m_services->takeFind(); }
 
     void runTimers()
     {
@@ -1693,5 +1717,115 @@ TEST_CASE("R10: a blueprint reads a placed component's setting and gets its valu
     CHECK(joined(harness.toasts()) == "7");
 }
 
+TEST_CASE("R10: a vision.watch event loads and fires with its appear handler")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.api", {{"member", "vision.watch"}},
+                                   {{"image", "res/chest.png"}}),
+                               bpn("n2", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n1", "score", "n2", "message")}))}));
+    const std::string javascript = compiled(file);
+    CHECK(javascript.find("__bp.subscribe(__bpInst, \"n1\", () => globalThis.vision.watch(") != std::string::npos);
+    CHECK(javascript.find("globalThis.vision.watch(\"res/chest.png\",") != std::string::npos);
+    CHECK(javascript.find(", undefined, { again: \"parallel\" }));") != std::string::npos);
+    Harness harness;
+    harness.load(javascript);
+    CHECK_FALSE(harness.failed());
+    const std::optional<std::uint64_t> look = harness.takeFind();
+    REQUIRE(look.has_value());
+    harness.answer(*look, R"({"x":0.25,"y":0.25,"width":0.3,"height":0.1,"score":0.95})");
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "0.95");
+}
 
+TEST_CASE("R10: a vision.watch event with no onGone handler stays quiet while the picture is absent")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.api", {{"member", "vision.watch"}},
+                                   {{"image", "res/chest.png"}}),
+                               bpn("n2", "call.api", {{"member", "log.info"}}, {{"values", {"appeared"}}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    CHECK_FALSE(harness.failed());
+    const std::optional<std::uint64_t> first = harness.takeFind();
+    REQUIRE(first.has_value());
+    harness.answer(*first, "null");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.logs().empty());
+}
 
+TEST_CASE("R10: a registration keeps its handle on the blueprint, and a promise handle when it settles")
+{
+    Harness harness;
+    harness.load(R"js(
+const first = __bp.inst();
+const frame = __bp.frame("", first);
+const handle = { dispose() {} };
+__bp.subscribe(first, "n1", () => handle);
+__bp.subscribe(first, "n2", () => Promise.resolve(handle));
+log.info(String(__bp.out(frame, "n1", "subscription", null) === handle));
+log.info(String(__bp.out(frame, "n2", "subscription", null) === null));
+Promise.resolve().then(() => log.info(String(__bp.out(frame, "n2", "subscription", null) === handle)));
+)js");
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "true|true|true");
+}
+
+TEST_CASE("R10: a key event whose key is empty registers nothing and does not throw")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.key", {{"key", ""}, {"trigger", "onPress"}}),
+                               logNode("n2", "pressed")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+    const std::string javascript = compiled(file);
+    CHECK(javascript.find("if (\"\" !== \"\"") != std::string::npos);
+    Harness harness;
+    harness.load(javascript);
+    CHECK_FALSE(harness.failed());
+    harness.press("F", true);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.logs().empty());
+}
+
+TEST_CASE("R10: a key event takes its key from a key variable")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.key", {{"key", ""}, {"keyVariable", "v1"}, {"trigger", "onPress"}}),
+                               logNode("n2", "pressed")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+    file["variables"] = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "fireKey"}, {"type", "key"}, {"default", "F"}}});
+    const std::string javascript = compiled(file);
+    CHECK(javascript.find("if (fireKey !== \"\"") != std::string::npos);
+    CHECK(javascript.find("globalThis.keys[fireKey].onPress(") != std::string::npos);
+    Harness harness;
+    harness.load(javascript);
+    CHECK_FALSE(harness.failed());
+    harness.press("KeyF", true);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "pressed");
+    harness.press("KeyG", true);
+    harness.runTimers();
+    CHECK(joined(harness.logs()) == "pressed");
+}
+
+TEST_CASE("R10: a key variable that is empty registers nothing")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.key", {{"key", ""}, {"keyVariable", "v1"}, {"trigger", "onPress"}}),
+                               logNode("n2", "pressed")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+    file["variables"] = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "fireKey"}, {"type", "key"}, {"default", ""}}});
+    Harness harness;
+    harness.load(compiled(file));
+    CHECK_FALSE(harness.failed());
+    harness.press("F", true);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.logs().empty());
+}

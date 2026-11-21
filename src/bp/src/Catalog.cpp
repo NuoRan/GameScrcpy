@@ -376,6 +376,12 @@ void Builder::events()
                     text(c, member.label, member.label), "event " + member.label);
             }
         }
+        Node menu = made("event.api", {{"member", "ui.menu.on"}});
+        menu.values["type"] = "select";
+        add("event.api:ui.menu.on", "events", std::move(menu), text(c, "ui.menu.on", "ui.menu.on"),
+            "event menu item picked");
+        add("event.api:globals.onChange", "events", made("event.api", {{"member", "globals.onChange"}}),
+            text(c, "Globals.onChange", "globals.onChange"), "event global value changed");
     }
     for (const ProfileVariable& variable : c.vars) {
         const std::string name = variable.name.empty() ? variable.id : variable.name;

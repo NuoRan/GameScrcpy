@@ -234,6 +234,7 @@ using detail::say;
 using detail::textData;
 using detail::titleOf;
 using detail::wireFrom;
+using detail::wireTo;
 
 std::string lower(std::string text)
 {
@@ -321,31 +322,53 @@ void emitLoad(Build& b, const Graph& graph, const Node& node)
     --b.depth;
 }
 
+std::string joinArgs(const std::vector<std::string>& args)
+{
+    std::string text;
+    for (const std::string& arg : args) {
+        if (!text.empty()) {
+            text += ", ";
+        }
+        text += arg;
+    }
+    return text;
+}
+
+bool pinGiven(const Graph& graph, const Node& node, std::string_view pin)
+{
+    return wireTo(graph, node.id, pin) != nullptr
+        || (node.values.is_object() && node.values.contains(std::string(pin)));
+}
+
 void emitApiEvent(Build& b, const Graph& graph, const Node& node)
 {
     const std::string label = textData(node, "member");
     bool handled = false;
     std::string callee;
-    std::string lead;
+    std::vector<std::string> head;
+    std::vector<std::string> tail;
     if (label.starts_with("vars.") && label.ends_with(".onChange")) {
         const std::string id = label.substr(5, label.size() - 5 - 9);
         callee = "globalThis.vars[" + jsString(id) + "].onChange";
         handled = true;
-    } else if (label.starts_with("globals.") && label.ends_with(".onChange")) {
+    } else if (label.starts_with("globals.") && label.ends_with(".onChange") && label.size() > 17U) {
         const std::string name = label.substr(8, label.size() - 8 - 9);
         callee = "globalThis.globals.onChange";
-        lead = jsString(name) + ", ";
+        head.push_back(jsString(name));
         handled = true;
     }
-    if (!handled) {
+    if (handled) {
+        tail.push_back("{ again: \"parallel\" }");
+    } else {
         const Api* api = b.context.api.get();
-        const ApiMember* member = api == nullptr || label.empty() ? nullptr : api->find(label);
+        const ApiMember* member = api == nullptr || label.empty() ? nullptr : eventMemberOf(*api, label);
         if (member == nullptr) {
             errorAt(b, "bp.missingMember", graph.id, node.id, "",
                     "Cannot find “%1”", label);
             return;
         }
-        if (!member->owner.empty()) {
+        const bool extra = api->find(label) == nullptr;
+        if (!member->owner.empty() && !extra) {
             if (api->space(member->owner) == nullptr) {
                 errorAt(b, "bp.needReceiver", graph.id, node.id, "",
                         "“{0}” belongs to an object, and a blueprint cannot hold that object yet", member->label);
@@ -353,18 +376,27 @@ void emitApiEvent(Build& b, const Graph& graph, const Node& node)
             }
             callee = "globalThis." + member->owner + "." + member->name;
         } else {
-            callee = "globalThis." + member->name;
+            callee = "globalThis." + label;
         }
         bool handler = false;
         for (const TypeParam& param : member->params) {
             if (isFunctionType(*api, param.type)) {
-                handler = true;
+                if (handler) {
+                    tail.push_back("undefined");
+                } else {
+                    handler = true;
+                }
                 continue;
             }
             if (param.name == "options") {
+                (handler ? tail : head).push_back("{ again: \"parallel\" }");
                 continue;
             }
-            lead += detail::inExpr(b, graph, node, param.name) + ", ";
+            if (!pinGiven(graph, node, param.name) && param.optional) {
+                (handler ? tail : head).push_back("undefined");
+                continue;
+            }
+            (handler ? tail : head).push_back(detail::inExpr(b, graph, node, param.name));
         }
         if (!handler) {
             errorAt(b, "bp.unknownEvent", graph.id, node.id, "",
@@ -372,9 +404,13 @@ void emitApiEvent(Build& b, const Graph& graph, const Node& node)
             return;
         }
     }
-    put(b, callee + "(" + lead);
+    const std::string lead = joinArgs(head);
+    const std::string after = joinArgs(tail);
+    const std::string inst = b.instance ? "this.__bpInst" : "__bpInst";
+    put(b, "__bp.subscribe(" + inst + ", " + jsString(node.id) + ", () => " + callee + "("
+            + (lead.empty() ? std::string() : lead + ", "));
     ++b.depth;
-    emitHandler(b, graph, node, "__x", ", { again: \"parallel\" });");
+    emitHandler(b, graph, node, "__x", (after.empty() ? std::string() : ", " + after) + "));");
     --b.depth;
 }
 
@@ -382,6 +418,19 @@ void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
 {
     const std::string key = textData(node, "key", "F");
     const std::string trigger = lower(textData(node, "trigger", "press"));
+    const std::string variable = textData(node, "keyVariable");
+    std::string keyExpr;
+    if (variable.empty()) {
+        keyExpr = jsString(key);
+    } else {
+        const Variable* found = findVariable(b.asset, variable, nullptr);
+        if (found == nullptr || !validName(found->name)) {
+            errorAt(b, "bp.missingVariable", graph.id, node.id, "", "This variable no longer exists");
+            keyExpr = "\"\"";
+        } else {
+            keyExpr = b.instance ? "this.__bpv" + found->id : found->name;
+        }
+    }
     std::string method = "onPress";
     std::string lead;
     if (trigger == "press" || trigger == "down" || trigger == "onpress") {
@@ -406,10 +455,14 @@ void emitKeyEvent(Build& b, const Graph& graph, const Node& node)
         errorAt(b, "bp.badTrigger", graph.id, node.id, "",
                 "This version does not know the key event “%1”", trigger);
     }
-    put(b, "globalThis.keys[" + jsString(key) + "]." + method + "(" + lead);
+    put(b, "if (" + keyExpr + " !== \"\" && " + keyExpr + " !== null && " + keyExpr + " !== undefined) {");
+    ++b.depth;
+    put(b, "globalThis.keys[" + keyExpr + "]." + method + "(" + lead);
     ++b.depth;
     emitHandler(b, graph, node, "__x", ", { again: \"parallel\" });");
     --b.depth;
+    --b.depth;
+    put(b, "}");
 }
 
 void emitControlEvent(Build& b, const Graph& graph, const Node& node)

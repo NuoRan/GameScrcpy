@@ -630,6 +630,16 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
     if (type == "event.key") {
         named.insert("key");
         fields.push_back(field("key", say(context, "detail:key"), "key", textMember(node.data, "key")));
+        named.insert("keyVariable");
+        Json source = field("keyVariable", say(context, "detail:keyVariable"), "choice",
+                            textMember(node.data, "keyVariable"));
+        source["choices"].push_back(choiceOf("", say(context, "detail:keyTyped")));
+        for (const Variable& each : asset.variables) {
+            if (each.type == "key") {
+                source["choices"].push_back(choiceOf(each.id, each.name));
+            }
+        }
+        fields.push_back(std::move(source));
         named.insert("trigger");
         Json when = field("trigger", say(context, "detail:when"), "choice", textMember(node.data, "trigger", "onTap"));
         for (const std::string_view method : {"onPress", "onRelease", "whileHeld", "onTap", "onLongPress",
@@ -1425,6 +1435,18 @@ FieldResult editEventField(Asset& asset, Graph& graph, std::string_view nodeId, 
     if (type == "event.key") {
         if (name == "key") {
             node->data["key"] = text();
+            return handled();
+        }
+        if (name == "keyVariable") {
+            if (text().empty()) {
+                node->data.erase("keyVariable");
+                return handled();
+            }
+            const Variable* found = findVariable(asset, text(), nullptr);
+            if (found == nullptr || found->type != "key") {
+                return failed(say(context, "reason:keyVariable"));
+            }
+            node->data["keyVariable"] = text();
             return handled();
         }
         if (name == "trigger") {

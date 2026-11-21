@@ -248,6 +248,42 @@ TEST_CASE("R10: key event edits change the key and the hold time")
     CHECK(dataOf(*outcome.asset, "n2")["holdMs"] == 10000);
 }
 
+TEST_CASE("R10: a key event can take its key from a key variable")
+{
+    const char* asset = R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "variables": [
+        { "id": "v1", "name": "fireKey", "type": "key", "default": "F" },
+        { "id": "v2", "name": "label", "type": "text", "default": "" }
+      ],
+      "graphs": [ { "id": "g1", "kind": "event", "name": "Events",
+        "nodes": [ { "id": "n1", "type": "event.key", "x": 40, "y": 60,
+                     "data": { "key": "F", "trigger": "onPress" }, "values": {}, "comment": "" } ],
+        "wires": [], "comments": [] } ]
+    })json";
+    Fixture fixture(asset);
+    const Json details = fixture.blueprint->details("g1", "n1");
+    const Json* source = detailField(details, "keyVariable");
+    REQUIRE(source != nullptr);
+    CHECK((*source)["kind"] == "choice");
+    CHECK((*source)["value"] == "");
+    REQUIRE((*source)["choices"].size() == 2);
+    CHECK((*source)["choices"][0]["value"] == "");
+    CHECK((*source)["choices"][1]["value"] == "v1");
+    CHECK((*source)["choices"][1]["text"] == "fireKey");
+
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n1", "keyVariable", "v1");
+    REQUIRE(outcome.ok());
+    CHECK(dataOf(*outcome.asset, "n1")["keyVariable"] == "v1");
+
+    gs::bp::Outcome wrong = fixture.blueprint->editDetail("g1", "n1", "keyVariable", "v2");
+    CHECK_FALSE(wrong.ok());
+
+    outcome = fixture.blueprint->editDetail("g1", "n1", "keyVariable", "");
+    REQUIRE(outcome.ok());
+    CHECK_FALSE(dataOf(*outcome.asset, "n1").contains("keyVariable"));
+}
+
 TEST_CASE("R10: a control event can press as usual and run the logic after it")
 {
     Fixture fixture;

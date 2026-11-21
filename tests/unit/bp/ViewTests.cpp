@@ -217,6 +217,16 @@ const nlohmann::ordered_json* itemOf(const nlohmann::ordered_json& section, std:
     return nullptr;
 }
 
+const nlohmann::ordered_json* catalogEntry(const nlohmann::ordered_json& list, std::string_view id)
+{
+    for (const nlohmann::ordered_json& entry : list) {
+        if (entry["id"].get<std::string>() == id) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
 bool hasRow(const nlohmann::ordered_json& rows, std::string_view node, std::string_view text)
 {
     for (const nlohmann::ordered_json& row : rows) {
@@ -538,6 +548,35 @@ TEST_CASE("R10: blueprint catalog lists entries for a dragged pin")
         CHECK(entry.contains("controlTitle"));
     }
     CHECK(bp.catalog("nope", "", "", "").empty());
+}
+
+TEST_CASE("R10: the picker offers members that take a handler and return a promise handle as events")
+{
+    const Blueprint bp = document(canvasAsset(), viewContext());
+    const nlohmann::ordered_json list = bp.catalog("g1", "", "", "");
+    const nlohmann::ordered_json* speech = catalogEntry(list, "event.api:speech.listen");
+    REQUIRE(speech != nullptr);
+    CHECK((*speech)["groupTitle"] == "events");
+    CHECK((*speech)["api"] == "speech.listen");
+    const nlohmann::ordered_json* net = catalogEntry(list, "event.api:net.listen");
+    REQUIRE(net != nullptr);
+    CHECK((*net)["api"] == "net.listen");
+    CHECK(catalogEntry(list, "call.api:speech.listen") == nullptr);
+    CHECK(catalogEntry(list, "call.api:net.listen") == nullptr);
+    CHECK(catalogEntry(list, "call.api:waitUntil") != nullptr);
+}
+
+TEST_CASE("R10: the picker offers the menu event and the global change event")
+{
+    const Blueprint bp = document(canvasAsset(), viewContext());
+    const nlohmann::ordered_json list = bp.catalog("g1", "", "", "");
+    const nlohmann::ordered_json* menu = catalogEntry(list, "event.api:ui.menu.on");
+    REQUIRE(menu != nullptr);
+    CHECK((*menu)["api"] == "ui.menu.on");
+    CHECK((*menu)["groupTitle"] == "events");
+    const nlohmann::ordered_json* global = catalogEntry(list, "event.api:globals.onChange");
+    REQUIRE(global != nullptr);
+    CHECK((*global)["api"] == "globals.onChange");
 }
 
 TEST_CASE("R10: blueprint results list diagnostics")

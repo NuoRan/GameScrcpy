@@ -518,7 +518,10 @@ namespace {
     if (member.starts_with("keys.")) {
         return true;
     }
-    return context.api->find(member) != nullptr;
+    if (eventMemberOf(*context.api, member) != nullptr) {
+        return true;
+    }
+    return member.starts_with("globals.") && member.ends_with(".onChange") && member.size() > 17U;
 }
 
 [[nodiscard]] bool assetHasMember(const Asset& asset, std::string_view name)
@@ -595,6 +598,18 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
             missing("bp.missingExternal", say.text("diag:noChoice"));
         } else if (!memberExists(context, shape, member)) {
             missing("bp.missingExternal", say.fill("diag:missingExternal", member));
+        }
+        return;
+    }
+    if (type == "event.key") {
+        const std::string variable = textField(data, "keyVariable");
+        if (!variable.empty()) {
+            const Variable* found = findVariable(asset, variable, nullptr);
+            if (found == nullptr) {
+                missing("bp.missingVariable", say.fill("diag:missingVariable", variable));
+            } else if (found->type != "key") {
+                missing("bp.missingVariable", say.text("diag:keyVariable"));
+            }
         }
         return;
     }

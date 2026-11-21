@@ -301,6 +301,7 @@ bool bodyLatent(const Asset& asset, const Graph& graph, std::string_view loop, c
 bool latentGraph(const Asset& asset, const Graph& graph, const Context& context, int depth);
 std::string pinTypeOf(const Asset& asset, const Context& context, const TypeRef& type, const std::string& name,
                       std::vector<Choice>* choices);
+std::string subscriptionTypeOf(const Context& context, const ApiMember* member);
 
 std::vector<Param> paramsOf(const nlohmann::json& data)
 {
@@ -709,7 +710,7 @@ void Maker::payload(const ApiMember& member)
             continue;
         }
         for (const TypeProp& prop : propsOf(*c.api, function->params.front().type)) {
-            if (prop.name == "signal" || prop.name == "[]") {
+            if (prop.name == "signal" || prop.name == "[]" || prop.method) {
                 continue;
             }
             std::vector<Choice> choices;
@@ -780,7 +781,18 @@ void Maker::keyEvent()
     const std::string key = dataText(n, "key", "F");
     const std::string trigger = dataText(n, "trigger", "onPress");
     s.title = say("node:keyEvent", "Key Event");
-    s.subtitle = keyName(key) + " · " + triggerText(trigger);
+    const std::string variable = dataText(n, "keyVariable");
+    std::string keyText = keyName(key);
+    if (!variable.empty()) {
+        const Variable* found = findVariable(a, variable, nullptr);
+        if (found != nullptr && validName(found->name)) {
+            keyText = found->name;
+        } else {
+            keyText = variable;
+            s.problem = unknownTarget(variable);
+        }
+    }
+    s.subtitle = keyText + " · " + triggerText(trigger);
     const std::string badge = text(c, std::string("badge:Key.") + trigger, "");
     if (!badge.empty()) {
         s.badge = badge.find("%1") != std::string::npos
@@ -858,13 +870,14 @@ void Maker::apiEvent()
         s.title = say("Variable.onChange", "On Value Changed");
         s.subtitle = name;
         execOut("then");
+        dataOut("subscription", pinLabel("pin:subscription", "Subscription"), "object:Subscription");
         dataOut("value", pinLabel("pin:value", "Value"), type);
         if (found == c.vars.end()) {
             s.problem = unknownTarget(id);
         }
         return;
     }
-    const ApiMember* handler = c.api != nullptr ? c.api->find(path) : nullptr;
+    const ApiMember* handler = c.api != nullptr ? eventMemberOf(*c.api, path) : nullptr;
     if (handler == nullptr) {
         s.title = path;
         s.problem = unknownTarget(path);
@@ -873,7 +886,14 @@ void Maker::apiEvent()
     }
     s.title = memberTitle(*handler);
     s.icon = handler->owner.empty() ? "timer" : groupIcon(handler->owner);
+    if (path == "globals.onChange") {
+        const std::string name = n.values.is_object() && n.values.contains("name") && n.values["name"].is_string()
+                                     ? n.values["name"].get<std::string>()
+                                     : std::string();
+        s.subtitle = name.empty() ? path : name;
+    }
     execOut("then");
+    dataOut("subscription", pinLabel("pin:subscription", "Subscription"), subscriptionTypeOf(c, handler));
     for (const TypeParam& param : handler->params) {
         if (c.api != nullptr && isFunctionType(*c.api, param.type)) {
             continue;
@@ -1704,6 +1724,19 @@ std::string pinTypeOf(const Asset& asset, const Context& context, const TypeRef&
         return "any";
     }
     return "any";
+}
+
+std::string subscriptionTypeOf(const Context& context, const ApiMember* member)
+{
+    if (member == nullptr || context.api == nullptr) {
+        return "object:Subscription";
+    }
+    const TypeRef handle = awaited(member->returns);
+    if (handle == nullptr || handle->kind != TypeNode::Kind::Name || !context.api->interfaces.contains(handle->name)
+        || context.api->derives(handle->name, "Component")) {
+        return "object:Subscription";
+    }
+    return "object:" + handle->name;
 }
 
 bool Maker::rerouteExec() const

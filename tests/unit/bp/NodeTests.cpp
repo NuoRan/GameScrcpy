@@ -122,7 +122,7 @@ TEST_CASE("R10: every built-in node has the pins of the contract")
         {"event.load", nullptr, {}, {"then"}, "g1"},
         {"event.key", nlohmann::json{{"key", "F"}, {"trigger", "onTap"}}, {}, {"then", "key", "heldMs"}, "g1"},
         {"event.control", nlohmann::json{{"control", "holdF"}, {"event", "onPress"}}, {}, {"then", "control"}, "g1"},
-        {"event.api", nlohmann::json{{"member", "every"}}, {"intervalMs"}, {"then"}, "g1"},
+        {"event.api", nlohmann::json{{"member", "every"}}, {"intervalMs"}, {"then", "subscription"}, "g1"},
         {"event.custom", nlohmann::json{{"name", "x"}, {"params", nlohmann::json::array()}}, {},
          {"then", "delegate"}, "g1"},
         {"event.task", nullptr, {}, {"then"}, "g1"},
@@ -268,11 +268,59 @@ TEST_CASE("R10: keys, controls and events hand over their payload")
 
     const gs::bp::NodeSpec watch = specOfNode(context, "event.api", nlohmann::json{{"member", "vision.watch"}});
     CHECK(joinIds(watch.inputs) == "image");
-    CHECK(joinIds(watch.outputs) == "then,x,y,width,height,score");
+    CHECK(joinIds(watch.outputs) == "then,subscription,x,y,width,height,score");
+    CHECK(watch.outputs[1].type == "object:Subscription");
 
     const gs::bp::NodeSpec gone =
         specOfNode(context, "event.control", nlohmann::json{{"control", "nope"}, {"event", "onPress"}});
     CHECK_FALSE(gone.problem.empty());
+}
+
+TEST_CASE("R10: a member that takes a handler and returns a promise handle is an event")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::Api& api = *context.api;
+    const gs::bp::ApiMember* speech = api.find("speech.listen");
+    REQUIRE(speech != nullptr);
+    CHECK(gs::bp::isEventMember(api, *speech));
+    const gs::bp::ApiMember* net = api.find("net.listen");
+    REQUIRE(net != nullptr);
+    CHECK(gs::bp::isEventMember(api, *net));
+    const gs::bp::ApiMember* until = api.find("waitUntil");
+    REQUIRE(until != nullptr);
+    CHECK_FALSE(gs::bp::isEventMember(api, *until));
+    const gs::bp::ApiMember* retry = api.find("retry");
+    REQUIRE(retry != nullptr);
+    CHECK_FALSE(gs::bp::isEventMember(api, *retry));
+    const gs::bp::ApiMember* bind = api.member("Component", "bind");
+    REQUIRE(bind != nullptr);
+    CHECK_FALSE(gs::bp::isEventMember(api, *bind));
+
+    const gs::bp::NodeSpec listen = specOfNode(context, "event.api", nlohmann::json{{"member", "speech.listen"}});
+    CHECK(joinIds(listen.inputs) == "phrases");
+    CHECK(joinIds(listen.outputs) == "then,subscription,phrase,text,confidence");
+    CHECK(listen.outputs[1].type == "object:SpeechListener");
+
+    const gs::bp::NodeSpec server = specOfNode(context, "event.api", nlohmann::json{{"member", "net.listen"}});
+    CHECK(joinIds(server.inputs) == "port");
+    CHECK(joinIds(server.outputs) == "then,subscription,method,path,query,headers,text,bytes");
+    CHECK(server.outputs[1].type == "object:NetServer");
+}
+
+TEST_CASE("R10: the menu and global change events the API report misses have pins")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec menu = specOfNode(context, "event.api", nlohmann::json{{"member", "ui.menu.on"}});
+    CHECK(menu.problem.empty());
+    CHECK(joinIds(menu.inputs) == "type");
+    CHECK(joinIds(menu.outputs) == "then,subscription,id,value");
+    CHECK(menu.inputs[0].type == "text");
+
+    const gs::bp::NodeSpec global = specOfNode(context, "event.api", nlohmann::json{{"member", "globals.onChange"}});
+    CHECK(global.problem.empty());
+    CHECK(joinIds(global.inputs) == "name");
+    CHECK(joinIds(global.outputs) == "then,subscription,name,value");
+    CHECK(global.title != "globals.onChange");
 }
 
 TEST_CASE("R10: a latent body makes its loop latent")

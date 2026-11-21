@@ -116,6 +116,7 @@ private:
 [[nodiscard]] const TypeNode* functionType(const Api& api, const TypeRef& type);
 [[nodiscard]] std::vector<TypeProp> propsOf(const Api& api, const TypeRef& type);
 [[nodiscard]] bool isEventMember(const Api& api, const ApiMember& member);
+[[nodiscard]] const ApiMember* eventMemberOf(const Api& api, std::string_view label);
 [[nodiscard]] std::string typeText(const TypeRef& type);
 
 }

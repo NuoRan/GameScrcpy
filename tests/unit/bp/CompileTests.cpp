@@ -747,3 +747,102 @@ TEST_CASE("R10: a json value typed into a pin compiles to the literal it describ
     REQUIRE(spreadCompiled.ok);
     CHECK(spreadCompiled.javascript.find("[{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.4 }]") != std::string::npos);
 }
+
+TEST_CASE("R10: an API event puts its handler where the member declares it")
+{
+    const nlohmann::json watch = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.api", {{"member", "vision.watch"}},
+                                    {{"image", "res/chest.png"}}),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"seen"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult result = compileOf(watch);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__bp.subscribe(__bpInst, \"n1\", () => globalThis.vision.watch(")
+          != std::string::npos);
+    CHECK(result.javascript.find("globalThis.vision.watch(\"res/chest.png\",") != std::string::npos);
+    CHECK(result.javascript.find(", undefined, { again: \"parallel\" }));") != std::string::npos);
+
+    const nlohmann::json every = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.api", {{"member", "every"}}, {{"intervalMs", 100}}),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"tick"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult ticks = compileOf(every);
+    INFO((ticks.diagnostics.empty() ? std::string() : ticks.diagnostics.front().text));
+    REQUIRE(ticks.ok);
+    CHECK(ticks.javascript.find("globalThis.every(100,") != std::string::npos);
+    CHECK(ticks.javascript.find("async (__x) => {") != std::string::npos);
+    CHECK(ticks.javascript.find(", { again: \"parallel\" }));") != std::string::npos);
+    CHECK(ticks.javascript.find("undefined, { again") == std::string::npos);
+
+    const nlohmann::json change = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.api", {{"member", "globals.afk.onChange"}}),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"afk"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult named = compileOf(change);
+    INFO((named.diagnostics.empty() ? std::string() : named.diagnostics.front().text));
+    REQUIRE(named.ok);
+    CHECK(named.javascript.find("globalThis.globals.onChange(\"afk\",") != std::string::npos);
+}
+
+TEST_CASE("R10: a member that registers a handler and returns a promise compiles as an event")
+{
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.api", {{"member", "speech.listen"}},
+                                    {{"phrases", nlohmann::json::array({"open", "close"})}}),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"heard"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__bp.subscribe(__bpInst, \"n1\", () => globalThis.speech.listen([\"open\", \"close\"],")
+          != std::string::npos);
+    CHECK(result.javascript.find(", { again: \"parallel\" }));") != std::string::npos);
+}
+
+TEST_CASE("R10: the menu event and the global change event compile")
+{
+    const nlohmann::json menu = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.api", {{"member", "ui.menu.on"}}, {{"type", "select"}}),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"picked"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult picked = compileOf(menu);
+    INFO((picked.diagnostics.empty() ? std::string() : picked.diagnostics.front().text));
+    REQUIRE(picked.ok);
+    CHECK(picked.javascript.find("globalThis.ui.menu.on(\"select\",") != std::string::npos);
+
+    const nlohmann::json change = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.api", {{"member", "globals.onChange"}}, {{"name", "afk"}}),
+                               node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"changed"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult globals = compileOf(change);
+    INFO((globals.diagnostics.empty() ? std::string() : globals.diagnostics.front().text));
+    REQUIRE(globals.ok);
+    CHECK(globals.javascript.find("globalThis.globals.onChange(\"afk\",") != std::string::npos);
+    CHECK(globals.javascript.find(", { again: \"parallel\" }));") != std::string::npos);
+}
+
+TEST_CASE("R10: a component key event reads its key variable from the instance")
+{
+    nlohmann::json file = fileOf(
+        nlohmann::json::array({eventGraph(
+            "g1",
+            nlohmann::json::array({node("n1", "event.key", {{"key", ""}, {"keyVariable", "v1"},
+                                                           {"trigger", "onPress"}}),
+                                   node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"pressed"}}})}),
+            nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}),
+        "component", nlohmann::json::array({{{"id", "v1"}, {"name", "fireKey"}, {"type", "key"}, {"default", "F"}}}));
+    file["component"] = {{"name", "Keys"}, {"description", ""}, {"icon", "keyboard"}, {"category", ""},
+                         {"base", "builtin:none"}};
+    const gs::bp::CompileResult result = compileOf(file, "component.gsbp");
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("if (this.__bpv1 !== \"\"") != std::string::npos);
+    CHECK(result.javascript.find("globalThis.keys[this.__bpv1].onPress(") != std::string::npos);
+}

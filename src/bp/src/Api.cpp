@@ -884,9 +884,79 @@ std::vector<TypeProp> propsOf(const Api& api, const TypeRef& type)
     return props;
 }
 
+namespace {
+
+bool isHandleType(const Api& api, const TypeRef& type)
+{
+    const TypeRef handle = awaited(withoutEmpty(type));
+    if (handle == nullptr || handle->kind != TypeNode::Kind::Name) {
+        return false;
+    }
+    if (handle->name == "Subscription") {
+        return true;
+    }
+    const auto found = api.interfaces.find(handle->name);
+    if (found == api.interfaces.end()) {
+        return false;
+    }
+    return std::ranges::any_of(found->second.members, [](const ApiMember& member) {
+        return member.method && (member.name == "close" || member.name == "dispose");
+    });
+}
+
+const ApiMember& menuOnMember()
+{
+    static const ApiMember made = [] {
+        ApiMember member;
+        member.owner = "ui.menu";
+        member.name = "on";
+        member.label = "ui.menu.on";
+        member.params = {
+            TypeParam{.name = "type", .type = parseTypeText("\"select\"")},
+            TypeParam{.name = "handler", .type = parseTypeText("(event: UiEvent) => void | Promise<void>")},
+            TypeParam{.name = "options", .type = parseTypeText("ListenOptions"), .optional = true}};
+        member.returns = parseTypeText("Subscription");
+        return member;
+    }();
+    return made;
+}
+
+const ApiMember& globalChangeMember()
+{
+    static const ApiMember made = [] {
+        ApiMember member;
+        member.owner = "globals";
+        member.name = "onChange";
+        member.label = "Globals.onChange";
+        member.params = {
+            TypeParam{.name = "name", .type = parseTypeText("string")},
+            TypeParam{.name = "handler", .type = parseTypeText("(event: GlobalChange) => void | Promise<void>")},
+            TypeParam{.name = "options", .type = parseTypeText("ListenOptions"), .optional = true}};
+        member.returns = parseTypeText("Subscription");
+        return member;
+    }();
+    return made;
+}
+
+}
+
+const ApiMember* eventMemberOf(const Api& api, std::string_view label)
+{
+    if (const ApiMember* found = api.find(label)) {
+        return found;
+    }
+    if (label == "ui.menu.on") {
+        return &menuOnMember();
+    }
+    if (label == "globals.onChange") {
+        return &globalChangeMember();
+    }
+    return nullptr;
+}
+
 bool isEventMember(const Api& api, const ApiMember& member)
 {
-    if (member.property || member.construct || !isName(member.returns, "Subscription")) {
+    if (member.property || member.construct || !isHandleType(api, member.returns)) {
         return false;
     }
     return std::ranges::any_of(member.params, [&api](const TypeParam& param) { return isFunctionType(api, param.type); });

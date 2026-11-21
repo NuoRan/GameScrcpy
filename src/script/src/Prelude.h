@@ -4854,6 +4854,30 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         const made = f.out[node];
         return made === undefined ? undefined : made[pin];
     };
+    const bpSubscribe = (inst, id, make) => {
+        const store = inst !== null && typeof inst === "object" ? inst : bpInst();
+        const keep = (handle) => {
+            store.out[id] = { subscription: handle === undefined ? null : handle };
+        };
+        let made;
+        try {
+            made = make();
+        } catch (error) {
+            keep(null);
+            throw error;
+        }
+        if (made === null || (typeof made !== "object" && typeof made !== "function")
+            || typeof made.then !== "function") {
+            keep(made);
+            return made;
+        }
+        keep(null);
+        const settled = made.then(keep);
+        if (typeof made.catch === "function") {
+            made.catch(() => {});
+        }
+        return settled;
+    };
     const bpPure = (f, e, id, make) => {
         const found = e.get(id);
         if (found !== undefined) {
@@ -5527,6 +5551,7 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
             done: bpDone,
             out: bpOut,
             raw: bpRaw,
+            subscribe: bpSubscribe,
             pure: bpPure,
             memo: () => new Map(),
             sequence: bpSequence,
