@@ -365,6 +365,14 @@ Item {
         view.openTimeline(blueprintModel.selection[0])
     }
 
+    function goToNode(node: string) {
+        blueprintModel.focusNode(node)
+        Qt.callLater(() => {
+            if (blueprintCanvas !== null)
+                blueprintCanvas.forceActiveFocus(Qt.OtherFocusReason)
+        })
+    }
+
     function openFind() {
         view.finding = true
         Qt.callLater(findBar.focusField)
@@ -766,6 +774,13 @@ Item {
                 onItemActivated: item => view.activateItem(item)
                 onItemContextRequested: (item, at) => view.showItemMenu(item, at)
                 canRename: item => view.canRename(item)
+                blueprintFiles: () => view.bench.newFileMenu().filter(entry => entry.kind === "blueprint"
+                                                                              && entry.id !== "library")
+                onBlueprintFileChosen: path => {
+                    const index = view.bench.newBlueprintFile(path)
+                    if (index >= 0)
+                        view.bench.current = index
+                }
                 onRenameRequested: (item, name) => view.renameItem(item, name)
                 onDeleteRequested: item => {
                     const key = String(item.item ?? "")
@@ -1315,7 +1330,7 @@ Item {
     BlueprintResults {
         id: compileResults
 
-        onNodeChosen: node => blueprintModel.focusNode(node)
+        onNodeChosen: node => view.goToNode(node)
     }
 
     BlueprintFindBar {
@@ -1328,7 +1343,7 @@ Item {
         visible: view.finding
         z: 2
         search: query => blueprintModel.find(query)
-        onNodeChosen: node => blueprintModel.focusNode(node)
+        onNodeChosen: node => view.goToNode(node)
         onAllRequested: {
             view.closeFind()
             view.openProfileFind()

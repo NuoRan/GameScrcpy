@@ -41,6 +41,9 @@ Item {
     implicitWidth: Theme.size.dialogWidth
     implicitHeight: column.implicitHeight + 2 * Theme.space.lg
 
+    Accessible.role: Accessible.Dialog
+    Accessible.name: editor.creating ? qsTr("New variable") : qsTr("Variable")
+
     function indexOf(list: var, wanted: string): int {
         for (let index = 0; index < list.length; ++index) {
             if ((list[index].value ?? "") === wanted)
@@ -189,6 +192,7 @@ Item {
                 id: nameField
 
                 objectName: "bpVarName"
+                Accessible.name: qsTr("Name")
                 width: parent.width
                 mono: true
                 text: editor.name
@@ -323,6 +327,7 @@ Item {
                 id: valueField
 
                 objectName: "bpVarValue"
+                Accessible.name: qsTr("Initial value")
                 width: parent.width
                 mono: true
                 text: editor.value
@@ -347,6 +352,7 @@ Item {
                 id: categoryField
 
                 objectName: "bpVarCategory"
+                Accessible.name: qsTr("Category")
                 width: parent.width
                 text: editor.category
                 placeholderText: qsTr("Battle")
@@ -370,6 +376,7 @@ Item {
                 id: descriptionField
 
                 objectName: "bpVarDescription"
+                Accessible.name: qsTr("Description")
                 width: parent.width
                 text: editor.description
                 placeholderText: qsTr("Health of the hero")

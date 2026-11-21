@@ -707,14 +707,40 @@ Item {
         }
 
         function test_theSidebarCanStartANewFile() {
+            modelSidebar.blueprintFiles = () => [{ id: "control:fire", kind: "blueprint", path: "controls/fire.gsbp",
+                                                   title: "组件蓝图：开火", detail: "controls/fire.gsbp",
+                                                   icon: "pointer" }]
+            const chosen = []
+            const listen = path => chosen.push(path)
+            modelSidebar.blueprintFileChosen.connect(listen)
             mouseClick(findChild(modelSidebar, "bpNew"))
             const menu = findChild(modelSidebar, "bpNewMenu")
             verify(menu !== null)
-            tryVerify(() => menu.opened)
+            tryVerify(() => menu.opened, 5000, "menu opened")
             waitForPolish(menu.contentItem)
-            mouseClick(findChild(menu.contentItem, "bpNewBlueprint"))
+            const blueprints = findChild(modelSidebar, "bpNewBlueprintMenu")
+            verify(blueprints !== null)
+            const opener = menu.itemAt(0)
+            verify(opener.subMenu === blueprints)
+            mouseClick(opener, opener.width / 2, opener.height / 2)
+            tryVerify(() => blueprints.opened, 5000, "submenu opened")
+            waitForPolish(blueprints.contentItem)
+            mouseClick(findChild(blueprints.contentItem, "bpNewBlueprint_control:fire"))
+            compare(chosen, ["controls/fire.gsbp"])
+            modelSidebar.blueprintFileChosen.disconnect(listen)
+            tryVerify(() => !menu.visible && !blueprints.visible, 5000, "menus gone")
+            modelSidebar.blueprintFiles = null
+        }
+
+        function test_theSidebarNewMenuMakesALibrary() {
+            const menu = findChild(modelSidebar, "bpNewMenu")
+            mouseClick(findChild(modelSidebar, "bpNew"))
+            tryVerify(() => menu.opened, 5000, "menu opened")
+            waitForPolish(menu.contentItem)
+            mouseClick(findChild(menu.contentItem, "bpNewLibrary"))
             compare(newFiles.count, 1)
-            compare(newFiles.signalArguments[0][0], "profile")
+            compare(newFiles.signalArguments[0][0], "library")
+            tryVerify(() => !menu.visible, 5000, "menu gone")
         }
 
         function test_functionInputsAreAddedRenamedAndRemovedAsRows() {

@@ -343,6 +343,7 @@ T.Popup {
 
                 Accessible.role: heading ? Accessible.Heading : Accessible.ListItem
                 Accessible.name: row.title
+                Accessible.selected: row.current
 
                 Text {
                     visible: row.heading
@@ -531,6 +532,14 @@ T.Popup {
                     Accessible.role: Accessible.Button
                     Accessible.name: row.favorite ? qsTr("Remove %1 from favorites").arg(row.title)
                                                   : qsTr("Add %1 to favorites").arg(row.title)
+                    Accessible.checkable: true
+                    Accessible.checked: row.favorite
+                    Accessible.onPressAction: star.toggle()
+
+                    function toggle() {
+                        picker.favoriteToggled(String(row.item.id ?? ""))
+                        search.forceActiveFocus(Qt.OtherFocusReason)
+                    }
 
                     StateLayer {
                         anchors.fill: parent
@@ -553,7 +562,7 @@ T.Popup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: picker.favoriteToggled(String(row.item.id ?? ""))
+                        onClicked: star.toggle()
                     }
                 }
             }

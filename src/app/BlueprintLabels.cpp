@@ -380,7 +380,7 @@ constexpr Entry kEntries[] = {
     {"reason:count", QT_TRANSLATE_NOOP("Blueprint", "The count must be from %1 to %2")},
     {"reason:caseTwice", QT_TRANSLATE_NOOP("Blueprint", "“%1” is in the list twice")},
     {"reason:caseNumber", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a whole number")},
-    {"reason:optionUsed", QT_TRANSLATE_NOOP("Blueprint", "“%1” is still used in %2 places")},
+    {"reason:optionUsed", QT_TRANSLATE_NOOP("Blueprint", "“%1” is still used by %2 block(s)")},
     {"reason:optionOrder",
      QT_TRANSLATE_NOOP("Blueprint", "Keep the options in their order; rename or add them instead")},
     {"reason:stateName", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a usable name")},
@@ -920,7 +920,7 @@ constexpr Entry kEntries[] = {
     {"type:exec", QT_TRANSLATE_NOOP("Blueprint", "Exec")},
     {"reason:paramDefault", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a value of this type")},
     {"reason:paramOption", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not an option of “%2”")},
-    {"reason:variableUsed", QT_TRANSLATE_NOOP("Blueprint", "“%1” is still used in %2 places")},
+    {"reason:variableUsed", QT_TRANSLATE_NOOP("Blueprint", "“%1” is still used by %2 block(s)")},
 
     {"section:machines", QT_TRANSLATE_NOOP("Blueprint", "State Machines")},
     {"section:dispatchers", QT_TRANSLATE_NOOP("Blueprint", "Event Dispatchers")},
@@ -1144,7 +1144,7 @@ constexpr Entry kEntries[] = {
 
     {"variable:type:bool", QT_TRANSLATE_NOOP("Blueprint", "Switch")},
     {"variable:type:int", QT_TRANSLATE_NOOP("Blueprint", "Whole number")},
-    {"variable:type:float", QT_TRANSLATE_NOOP("Blueprint", "Number")},
+    {"variable:type:float", QT_TRANSLATE_NOOP("Blueprint", "Decimal number")},
     {"variable:type:any", QT_TRANSLATE_NOOP("Blueprint", "Any")},
     {"variable:type:struct", QT_TRANSLATE_NOOP("Blueprint", "Structure")},
     {"variable:type:enum", QT_TRANSLATE_NOOP("Blueprint", "Enum")},

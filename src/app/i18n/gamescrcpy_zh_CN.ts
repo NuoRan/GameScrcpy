@@ -3176,6 +3176,10 @@
         <translation>这两个引脚接不上</translation>
     </message>
     <message>
+        <source>“%1” is still used by %2 block(s)</source>
+        <translation>“%1”还被 %2 个方块用着</translation>
+    </message>
+    <message>
         <source>newFunction</source>
         <translation>新函数</translation>
     </message>
@@ -3610,10 +3614,6 @@
     <message>
         <source>“%1” is not a whole number</source>
         <translation>“%1”不是整数</translation>
-    </message>
-    <message>
-        <source>“%1” is still used in %2 places</source>
-        <translation>“%1”还在 %2 个地方用着</translation>
     </message>
     <message>
         <source>Keep the options in their order; rename or add them instead</source>
@@ -6497,12 +6497,12 @@
         <translation>新建文件</translation>
     </message>
     <message>
-        <source>Blueprint</source>
-        <translation>蓝图</translation>
+        <source>Every blueprint here already exists</source>
+        <translation>这里的蓝图都已经有了</translation>
     </message>
     <message>
-        <source>Recommended</source>
-        <translation>推荐</translation>
+        <source>Blueprint</source>
+        <translation>蓝图</translation>
     </message>
     <message>
         <source>Code</source>
@@ -22994,6 +22994,10 @@
     <message>
         <source>Written as code, such as 0, &quot;text&quot;, [] or { x: 0.5, y: 0.5 }</source>
         <translation>照代码写，例如 0、&quot;abc&quot;、[] 或 { x: 0.5, y: 0.5 }</translation>
+    </message>
+    <message>
+        <source>Initial value</source>
+        <translation>初始值</translation>
     </message>
     <message>
         <source>Category</source>

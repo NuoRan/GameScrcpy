@@ -19,6 +19,8 @@ Item {
     property var currentItem: null
     property var canRename: null
     property string renaming: ""
+    property var blueprintFiles: null
+    property var newBlueprints: []
     readonly property string dragKey: "application/x-gamescrcpy-blueprint"
 
     signal itemActivated(var item)
@@ -27,6 +29,7 @@ Item {
     signal renameRequested(var item, string name)
     signal addClicked(string section)
     signal newRequested(string kind)
+    signal blueprintFileChosen(string path)
 
     Keys.onDeletePressed: {
         if (sidebar.currentItem !== null)
@@ -300,6 +303,12 @@ Item {
         text: qsTr("New")
         Accessible.name: qsTr("Create a file")
         onClicked: {
+            const ask = sidebar.blueprintFiles
+            const found = typeof ask === "function" ? (ask() ?? []) : []
+            sidebar.newBlueprints = found.length > 0
+                                    ? found
+                                    : [{ id: "none", title: qsTr("Every blueprint here already exists"), detail: "",
+                                         icon: "", path: "" }]
             const at = newButton.mapToItem(sidebar, 0, newButton.height)
             newMenu.popup(at.x, at.y)
         }
@@ -310,19 +319,29 @@ Item {
 
         objectName: "bpNewMenu"
 
-        MenuItem {
-            objectName: "bpNewBlueprint"
-            iconName: "workflow"
-            text: qsTr("Blueprint")
-            description: qsTr("Recommended")
-            onTriggered: sidebar.newRequested("profile")
-        }
+        Menu {
+            id: blueprintMenu
 
-        MenuItem {
-            objectName: "bpNewCode"
-            iconName: "code-xml"
-            text: qsTr("Code")
-            onTriggered: sidebar.newRequested("code")
+            objectName: "bpNewBlueprintMenu"
+            title: qsTr("Blueprint")
+
+            Instantiator {
+                model: sidebar.newBlueprints
+
+                delegate: MenuItem {
+                    required property var modelData
+
+                    objectName: "bpNewBlueprint_" + String(modelData.id ?? "")
+                    iconName: String(modelData.icon ?? "")
+                    text: String(modelData.title ?? "")
+                    description: String(modelData.detail ?? "")
+                    enabled: String(modelData.path ?? "") !== ""
+                    onTriggered: sidebar.blueprintFileChosen(String(modelData.path ?? ""))
+                }
+
+                onObjectAdded: (index, object) => blueprintMenu.insertItem(index, object)
+                onObjectRemoved: (index, object) => blueprintMenu.removeItem(object)
+            }
         }
 
         MenuItem {
@@ -337,6 +356,15 @@ Item {
             iconName: "plug"
             text: qsTr("Blueprint interface")
             onTriggered: sidebar.newRequested("interface")
+        }
+
+        MenuSeparator {}
+
+        MenuItem {
+            objectName: "bpNewCode"
+            iconName: "code-xml"
+            text: qsTr("Code")
+            onTriggered: sidebar.newRequested("code")
         }
     }
 

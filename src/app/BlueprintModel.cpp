@@ -300,6 +300,9 @@ void BlueprintModel::loadPersonalState()
                 m_favorites.push_back(name);
             }
         }
+        if (!m_favorites.isEmpty()) {
+            emit favoritesChanged();
+        }
     }
     const auto files = root.find("files");
     if (files == root.end() || !files->is_object()) {

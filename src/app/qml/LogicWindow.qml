@@ -18,8 +18,9 @@ Window {
     minimumWidth: 960
     minimumHeight: 600
     visible: false
-    title: root.bench.component !== "" ? qsTr("%1 — Component").arg(root.bench.name)
-                                        : qsTr("%1 — Logic").arg(root.bench.name)
+    title: (root.bench.dirtyCount > 0 ? "*" : "")
+           + (root.bench.component !== "" ? qsTr("%1 — Component").arg(root.bench.name)
+                                          : qsTr("%1 — Logic").arg(root.bench.name))
     color: Theme.colors.bgBase
 
     onClosing: close => {

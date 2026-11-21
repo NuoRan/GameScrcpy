@@ -1414,10 +1414,14 @@ TEST_CASE("R10 BP-APP-176 a favorite block is remembered in the personal state a
     {
         FakeText text(kBlueprint);
         BlueprintModel model;
+        int announced = 0;
+        QObject::connect(&model, &BlueprintModel::favoritesChanged, [&announced] { ++announced; });
         model.setBench(&bench);
         model.setDocument(&text);
         REQUIRE(model.ready());
         CHECK(model.isFavorite(QStringLiteral("flow.delay")));
+        CHECK(model.favoriteBlocks() == QStringList{QStringLiteral("flow.delay")});
+        CHECK(announced >= 1);
         model.toggleFavorite(QStringLiteral("flow.delay"));
         CHECK_FALSE(model.isFavorite(QStringLiteral("flow.delay")));
     }
