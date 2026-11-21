@@ -647,7 +647,7 @@ QString ComponentLibrary::add(const QString& name, const QString& base, const QS
         blueprint ? blueprintStarter(gs::bp::AssetKind::Component, pathText(folder), entryFile, baseRef) : code;
     if (platform::writeFileAtomically(folder / toPath(entryFile), contents.toStdString()) ||
         (!blueprint && platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig())) ||
-        !writeInfo(folder, entry)) {
+        !writeInfo(folder, entry) || (blueprint && !writeBlueprintInfo(folder, entry))) {
         std::filesystem::remove_all(folder, error);
         return {};
     }
@@ -754,6 +754,9 @@ bool ComponentLibrary::setInfo(const QString& ref, const QString& key, const QSt
         return false;
     }
     if (!writeInfo(toPath(entry.folder), entry)) {
+        return false;
+    }
+    if (entry.blueprint && !writeBlueprintInfo(toPath(entry.folder), entry)) {
         return false;
     }
     reload();
@@ -912,6 +915,24 @@ bool ComponentLibrary::writeInfo(const std::filesystem::path& folder, const Comp
                            {QStringLiteral("category"), entry.category}};
     return !platform::writeFileAtomically(folder / kInfoFile,
                                           QJsonDocument(info).toJson(QJsonDocument::Indented).toStdString());
+}
+
+bool ComponentLibrary::writeBlueprintInfo(const std::filesystem::path& folder, const ComponentEntry& entry) const
+{
+    const std::filesystem::path file = folder / toPath(blueprintEntryName());
+    const QString text = readText(file);
+    if (text.isEmpty()) {
+        return false;
+    }
+    bp::ReadResult read = bp::readAsset(text.toStdString());
+    if (!read.asset) {
+        return false;
+    }
+    read.asset->component.name = entry.name.toStdString();
+    read.asset->component.description = entry.description.toStdString();
+    read.asset->component.icon = entry.icon.toStdString();
+    read.asset->component.category = entry.category.toStdString();
+    return !platform::writeFileAtomically(file, bp::writeAsset(*read.asset));
 }
 
 QString ComponentLibrary::freeFolder(const QString& wanted) const

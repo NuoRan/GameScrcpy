@@ -124,6 +124,7 @@ public:
     [[nodiscard]] QSize pictureSize() const;
     [[nodiscard]] QSize pictureChrome() const noexcept;
     void setKeptOnClose(bool kept) noexcept { m_keptOnClose = kept; }
+    void setClosingForQuit(bool closing) noexcept { m_closingForQuit = closing; }
     void setTypingFollowsPhone(bool on);
     void setCompanionQr(const QVariantMap& qr);
     void setExtensionNotice(const QString& notice);
@@ -265,6 +266,7 @@ private:
     std::shared_ptr<render::FrameSlot> m_frames;
     bool m_videoLent = false;
     bool m_keptOnClose = false;
+    bool m_closingForQuit = false;
     bool m_typingFollowsPhone = false;
     QVariantMap m_companionQr;
     QVariantList m_hintItems;

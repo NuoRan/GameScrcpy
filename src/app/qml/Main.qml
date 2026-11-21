@@ -28,6 +28,10 @@ Window {
     }
 
     onClosing: close => {
+        if (DeviceManager.quitting) {
+            close.accepted = true
+            return
+        }
         const action = DeviceManager.mainWindowCloseAction()
         close.accepted = false
         if (action === "ask") {

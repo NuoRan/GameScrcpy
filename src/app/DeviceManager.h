@@ -154,6 +154,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
     Q_PROPERTY(int backgroundRevision READ backgroundRevision NOTIFY backgroundsChanged FINAL)
     Q_PROPERTY(int linkRevision READ linkRevision NOTIFY linkRevisionChanged FINAL)
+    Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged FINAL)
 
 public:
     enum Role {
@@ -342,6 +343,7 @@ public:
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
     Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
+    [[nodiscard]] bool quitting() const noexcept { return m_quitting; }
 
     [[nodiscard]] DeviceBatch* batch() const noexcept { return m_batch; }
     Q_INVOKABLE QVariantList syncCandidates(const QString& master) const;
@@ -411,6 +413,7 @@ signals:
     void backgroundsChanged();
     void extensionStopped(const QString& name);
     void linkRevisionChanged();
+    void quittingChanged();
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
 
 private:
@@ -891,6 +894,7 @@ private:
     std::vector<ScheduledStart> m_scheduledStarts;
     QTimer m_scheduleWait;
     bool m_trayNoticeShown = false;
+    bool m_quitting = false;
     std::unique_ptr<UsbPhoneWatcher> m_usb;
     std::map<std::string, platform::UsbDriver> m_usbDrivers;
     Recordings* m_recordings = nullptr;

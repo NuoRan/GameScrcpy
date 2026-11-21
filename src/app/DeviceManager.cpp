@@ -4924,7 +4924,8 @@ std::vector<platform::TrayMenuItem> DeviceManager::trayMenu()
         case TrayCommandKind::Quit:
             addExtensions();
             separate(items);
-            items.push_back({.text = tr("Quit GameScrcpy").toStdWString(), .chosen = [] { QCoreApplication::quit(); }});
+            items.push_back({.text = tr("Quit GameScrcpy").toStdWString(),
+                             .chosen = [this] { quitFromMainWindow(); }});
             break;
         }
     }
@@ -4978,8 +4979,34 @@ bool DeviceManager::keepRunningInTray()
 
 void DeviceManager::quitFromMainWindow()
 {
+    if (m_quitting) {
+        return;
+    }
+    m_quitting = true;
+    emit quittingChanged();
+    const bool quitOnLastWindow = QGuiApplication::quitOnLastWindowClosed();
+    QGuiApplication::setQuitOnLastWindowClosed(true);
+    for (const Row& row : m_rows) {
+        if (row.mirror != nullptr) {
+            row.mirror->setClosingForQuit(true);
+        }
+    }
     qInfo("main window closed: quitting");
     QCoreApplication::quit();
+    const bool waits = std::ranges::any_of(QGuiApplication::topLevelWindows(),
+                                           [](const QWindow* window) { return window->isVisible(); });
+    if (!waits) {
+        return;
+    }
+    qInfo("quitting waits for the windows that ask about their changes first");
+    m_quitting = false;
+    emit quittingChanged();
+    QGuiApplication::setQuitOnLastWindowClosed(quitOnLastWindow);
+    for (const Row& row : m_rows) {
+        if (row.mirror != nullptr) {
+            row.mirror->setClosingForQuit(false);
+        }
+    }
 }
 
 bool DeviceManager::rememberCloseChoice(const QString& choice)

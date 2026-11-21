@@ -689,6 +689,8 @@ struct LoadResult {
 
 [[nodiscard]] std::string saveProfile(const Profile& profile);
 
+[[nodiscard]] std::string saveProfile(const Profile& profile, std::string_view previous);
+
 [[nodiscard]] std::string controlSettings(const Control& control);
 
 [[nodiscard]] std::string upgradeProfile(std::string_view json, std::vector<Diagnostic>* notes = nullptr);

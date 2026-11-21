@@ -83,6 +83,7 @@ enum class FileNameMode : std::uint8_t { Code, Any };
 [[nodiscard]] LogicWrite writeStarterLogic(const QString& folder, const QStringList& controlIds);
 [[nodiscard]] QString checkedFileName(const QString& typed, QString& problem,
                                       FileNameMode mode = FileNameMode::Code);
+[[nodiscard]] QString renamedFilePath(QStringView path, const QString& typed, QString& problem);
 
 struct NewFileEntry {
     QString id;

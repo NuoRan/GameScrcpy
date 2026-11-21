@@ -790,7 +790,10 @@ bool ProfileLibrary::setApp(const QString& id, const QString& package)
     }
     input::Profile linked = *entry->profile;
     linked.meta.app = package.toStdString();
-    const std::string saved = input::saveProfile(linked);
+    const auto current = m_contents.find(id);
+    const std::string saved = current != m_contents.end()
+                                  ? input::saveProfile(linked, bytesOf(current->second))
+                                  : input::saveProfile(linked);
     if (!write(entry->path, saved)) {
         return false;
     }
@@ -811,7 +814,11 @@ bool ProfileLibrary::rename(const QString& id, const QString& name)
     }
     input::Profile renamed = *entry->profile;
     renamed.meta.name = title.toStdString();
-    if (!write(entry->path, input::saveProfile(renamed))) {
+    const auto current = m_contents.find(id);
+    const std::string saved = current != m_contents.end()
+                                  ? input::saveProfile(renamed, bytesOf(current->second))
+                                  : input::saveProfile(renamed);
+    if (!write(entry->path, saved)) {
         return false;
     }
     reload();
@@ -828,7 +835,10 @@ bool ProfileLibrary::save(const QString& id, const input::Profile& profile)
     if (entry->readOnly()) {
         return savePatch(*entry, profile);
     }
-    if (!write(entry->path, input::saveProfile(profile))) {
+    const auto current = m_contents.find(id);
+    const std::string saved = current != m_contents.end() ? input::saveProfile(profile, bytesOf(current->second))
+                                                         : input::saveProfile(profile);
+    if (!write(entry->path, saved)) {
         return false;
     }
     reload();
@@ -970,8 +980,9 @@ void ProfileLibrary::adoptComponents(const std::filesystem::path& folder)
     if (!file.open(QIODevice::ReadOnly)) {
         return;
     }
-    input::LoadResult loaded = input::loadProfile(bytesOf(file.read(kMostProfileBytes + 1)));
+    const QByteArray bytes = file.read(kMostProfileBytes + 1);
     file.close();
+    const input::LoadResult loaded = input::loadProfile(bytesOf(bytes));
     if (!loaded.ok()) {
         return;
     }
@@ -985,7 +996,7 @@ void ProfileLibrary::adoptComponents(const std::filesystem::path& folder)
         }
     }
     if (changed) {
-        static_cast<void>(write(folder / "profile.json", input::saveProfile(loaded.profile)));
+        static_cast<void>(write(folder / "profile.json", input::saveProfile(loaded.profile, bytesOf(bytes))));
     }
 }
 

@@ -1375,7 +1375,7 @@ bool MirrorWindow::event(QEvent* event)
             return true;
         }
         emit closedByUser();
-        if (m_keptOnClose) {
+        if (m_keptOnClose && !m_closingForQuit) {
             event->ignore();
             hide();
             return true;

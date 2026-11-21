@@ -101,6 +101,7 @@ signals:
 private:
     void scan(const std::filesystem::path& directory, bool example, std::vector<ComponentEntry>& into) const;
     bool writeInfo(const std::filesystem::path& folder, const ComponentEntry& entry) const;
+    bool writeBlueprintInfo(const std::filesystem::path& folder, const ComponentEntry& entry) const;
     QString freeFolder(const QString& wanted) const;
     QString freeName(const QString& wanted) const;
     void refreshLists();

@@ -1089,3 +1089,40 @@ TEST_CASE("upgradeProfile turns a version 2 text into version 3 and leaves anyth
     CHECK(upgradeProfile("{") == "{");
     CHECK(upgradeProfile(R"({"format":"other","version":2})") == R"({"format":"other","version":2})");
 }
+
+TEST_CASE("R10: saving over the file a profile came from keeps its unknown and optional fields")
+{
+    const std::string source = R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"aa","app":"com.demo.shooter","author":"me"},
+        "screen":{"scaleMode":"shortSide"},
+        "vars":[],
+        "controls":[{"id":"fire","type":"hold","inputs":{"press":"Mouse.Left"},"note":"kept"}],
+        "future":{"pictures":["a.png"]}})";
+    const LoadResult loaded = loadProfile(source);
+    REQUIRE(loaded.ok());
+
+    Profile changed = loaded.profile;
+    changed.meta.app = "com.example.other";
+    const std::string saved = saveProfile(changed, source);
+    const LoadResult again = loadProfile(saved);
+    REQUIRE(again.ok());
+    CHECK(again.profile == changed);
+    CHECK(again.profile.meta.app == "com.example.other");
+    CHECK(saved.find("\"vars\": []") != std::string::npos);
+    CHECK(saved.find("\"author\": \"me\"") != std::string::npos);
+    CHECK(saved.find("\"pictures\"") != std::string::npos);
+    CHECK(saved.find("\"note\": \"kept\"") != std::string::npos);
+
+    Profile withBag = loaded.profile;
+    withBag.vars.push_back(Variable{.id = "bag", .name = "Bag", .initial = true});
+    const std::string added = saveProfile(withBag, source);
+    const LoadResult withVar = loadProfile(added);
+    REQUIRE(withVar.ok());
+    CHECK(withVar.profile.vars.size() == 1);
+    CHECK(added.find("\"author\": \"me\"") != std::string::npos);
+    CHECK(added.find("\"note\": \"kept\"") != std::string::npos);
+
+    const std::string fresh = saveProfile(Profile{});
+    CHECK(fresh == "{\n  \"format\": \"gamescrcpy.profile\",\n  \"version\": 3\n}\n");
+    CHECK(saveProfile(Profile{}, "not json") == fresh);
+}

@@ -901,12 +901,11 @@ TEST_CASE("R10: a typed name keeps the extension it has; only a bare name become
     CHECK(checkedFileName(QStringLiteral("lib\\Tools"), problem) == QStringLiteral("lib/Tools.ts"));
     CHECK(checkedFileName(QStringLiteral("data.json"), problem) == QStringLiteral("data.json"));
     CHECK(checkedFileName(QStringLiteral("shared.mts"), problem) == QStringLiteral("shared.mts"));
-    CHECK(checkedFileName(QStringLiteral("logic.gsbp"), problem) == QStringLiteral("logic.gsbp"));
-    CHECK(blueprintPath(checkedFileName(QStringLiteral("logic.gsbp"), problem)));
 
     CHECK(checkedFileName(QStringLiteral("notes"), problem, FileNameMode::Any) == QStringLiteral("notes"));
     CHECK(checkedFileName(QStringLiteral("data.json"), problem, FileNameMode::Any) == QStringLiteral("data.json"));
     CHECK(checkedFileName(QStringLiteral("lib/Tools"), problem, FileNameMode::Any) == QStringLiteral("lib/Tools"));
+    CHECK(checkedFileName(QStringLiteral("logic.gsbp"), problem, FileNameMode::Any) == QStringLiteral("logic.gsbp"));
 
     for (const char* refused : {"", "   ", "/abs", "../outside", "lib//x", "a:b", "what?", "dot.", ".hidden",
                                 "types/x", "node_modules/x"}) {
@@ -934,7 +933,8 @@ TEST_CASE("R10: a name typed into the file field makes the file its extension sa
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
     QString problem;
-    const QString blueprint = checkedFileName(QStringLiteral("logic.gsbp"), problem);
+    const QString blueprint = checkedFileName(QStringLiteral("logic.gsbp"), problem, FileNameMode::Any);
+    CHECK(blueprint == QStringLiteral("logic.gsbp"));
     CHECK(writeNewFile(dir.path(), blueprint,
                        blueprintStarter(blueprintKindOfPath(blueprint, false, false), dir.path(), blueprint)) ==
           NewFileWrite::Written);
@@ -952,4 +952,43 @@ TEST_CASE("R10: a name typed into the file field makes the file its extension sa
     CHECK(data == QStringLiteral("data.json"));
     CHECK(writeNewFile(dir.path(), data, {}) == NewFileWrite::Written);
     CHECK(QFileInfo::exists(dir.filePath(QStringLiteral("data.json"))));
+}
+
+TEST_CASE("R10: the code file box refuses a .gsbp name instead of making a blueprint")
+{
+    QString problem;
+    CHECK(checkedFileName(QStringLiteral("logic2.gsbp"), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
+    problem.clear();
+    CHECK(checkedFileName(QStringLiteral("Library.GSBP"), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
+    problem.clear();
+    CHECK(checkedFileName(QStringLiteral("notes"), problem) == QStringLiteral("notes.ts"));
+    CHECK(problem.isEmpty());
+    CHECK(checkedFileName(QStringLiteral("notes.gsbp.txt"), problem) == QStringLiteral("notes.gsbp.txt"));
+}
+
+TEST_CASE("R10: a file is renamed in its folder and keeps its extension")
+{
+    QString problem;
+    CHECK(renamedFilePath(u"helper.ts", QStringLiteral("tools"), problem) == QStringLiteral("tools.ts"));
+    CHECK(problem.isEmpty());
+    CHECK(renamedFilePath(u"controls/fire.gsbp", QStringLiteral("jump"), problem) ==
+          QStringLiteral("controls/jump.gsbp"));
+    CHECK(problem.isEmpty());
+    CHECK(renamedFilePath(u"data.json", QStringLiteral("  data2.json "), problem) == QStringLiteral("data2.json"));
+    CHECK(renamedFilePath(u"notes.txt", QStringLiteral("a/b"), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
+    problem.clear();
+    CHECK(renamedFilePath(u"helper.ts", QStringLiteral("helper.gsbp"), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
+    problem.clear();
+    CHECK(renamedFilePath(u"library.gsbp", QStringLiteral("tools.ts"), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
+    problem.clear();
+    CHECK(renamedFilePath(u"helper.ts", QStringLiteral(".hidden"), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
+    problem.clear();
+    CHECK(renamedFilePath(u"helper.ts", QStringLiteral("   "), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
 }

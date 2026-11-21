@@ -299,6 +299,9 @@ public:
     Q_INVOKABLE QVariantList newFileMenu() const;
     Q_INVOKABLE int newBlueprintFile(const QString& path);
     Q_INVOKABLE QString newFile(const QString& name, const QString& mode);
+    Q_INVOKABLE QString renameFile(const QString& path, const QString& name);
+    Q_INVOKABLE QString deleteFile(const QString& path);
+    Q_INVOKABLE void revealFile(const QString& path) const;
     Q_INVOKABLE bool addLogic();
     Q_INVOKABLE int openLogicEntry();
     Q_INVOKABLE QVariantMap snippetFor(const QString& id) const;

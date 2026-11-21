@@ -65,6 +65,21 @@ Item {
         nameField.forceActiveFocus()
     }
 
+    function openFileMenu(entry: var, x: real, y: real) {
+        fileMenu.path = entry.path
+        fileMenu.label = entry.name
+        fileMenu.kindIcon = tree.iconOf(entry)
+        fileMenu.popup(x, y)
+    }
+
+    function startRename(path: string, label: string) {
+        renameFileDialog.start(path, label)
+    }
+
+    function startDeleting(path: string, label: string) {
+        deleteFileDialog.start(path, label)
+    }
+
     function finishAdding() {
         const problem = tree.bench.newFile(nameField.text, tree.addingKind)
         if (problem !== "") {
@@ -183,6 +198,17 @@ Item {
                 }
             }
 
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: eventPoint => {
+                    const at = row.mapToItem(tree, eventPoint.position.x, eventPoint.position.y)
+                    if (row.modelData.folder)
+                        tree.openNewMenuAt(at.x, at.y)
+                    else
+                        tree.openFileMenu(row.modelData, at.x, at.y)
+                }
+            }
+
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: Theme.space.sm + row.modelData.depth * Theme.space.lg
@@ -264,6 +290,213 @@ Item {
 
             onObjectAdded: (index, object) => newMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => newMenu.removeItem(object)
+        }
+    }
+
+    Menu {
+        id: fileMenu
+
+        objectName: "fileMenu"
+
+        property string path: ""
+        property string label: ""
+        property string kindIcon: "type"
+
+        MenuItem {
+            objectName: "fileMenuOpen"
+            iconName: fileMenu.kindIcon
+            text: qsTr("Open")
+            onTriggered: tree.opened(fileMenu.path)
+        }
+
+        MenuItem {
+            objectName: "fileMenuRename"
+            iconName: "pencil"
+            text: qsTr("Rename…")
+            onTriggered: tree.startRename(fileMenu.path, fileMenu.label)
+        }
+
+        MenuItem {
+            objectName: "fileMenuDelete"
+            iconName: "trash-2"
+            text: qsTr("Delete…")
+            onTriggered: tree.startDeleting(fileMenu.path, fileMenu.label)
+        }
+
+        MenuSeparator {
+        }
+
+        MenuItem {
+            objectName: "fileMenuReveal"
+            iconName: "folder-open"
+            text: qsTr("Show in folder")
+            onTriggered: tree.bench.revealFile(fileMenu.path)
+        }
+    }
+
+    Dialog {
+        id: renameFileDialog
+
+        objectName: "renameFileDialog"
+
+        property string path: ""
+        property string current: ""
+        property string problem: ""
+        readonly property bool ready: renameFileField.text.trim() !== ""
+                                               && renameFileField.text.trim() !== renameFileDialog.current
+
+        function start(filePath: string, label: string) {
+            renameFileDialog.path = filePath
+            renameFileDialog.current = label
+            renameFileDialog.problem = ""
+            renameFileField.text = label
+            renameFileDialog.open()
+            renameFileField.selectAll()
+            renameFileField.forceActiveFocus()
+        }
+
+        function submit() {
+            if (!renameFileDialog.ready)
+                return
+            const problem = tree.bench.renameFile(renameFileDialog.path, renameFileField.text)
+            if (problem !== "") {
+                renameFileDialog.problem = problem
+                return
+            }
+            renameFileDialog.close()
+        }
+
+        title: qsTr("Rename file")
+
+        footer: Item {
+            implicitHeight: renameButtons.implicitHeight + 2 * Theme.space.xl
+
+            Row {
+                id: renameButtons
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space.xxl
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.sm
+
+                Button {
+                    objectName: "renameFileCancel"
+                    text: qsTr("Cancel")
+                    onClicked: renameFileDialog.reject()
+                }
+
+                Button {
+                    objectName: "renameFileAccept"
+                    tone: "primary"
+                    text: qsTr("Rename")
+                    enabled: renameFileDialog.ready
+                    onClicked: renameFileDialog.submit()
+                }
+            }
+        }
+
+        Column {
+            width: renameFileDialog.availableWidth
+            spacing: Theme.space.md
+
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("The extension stays when the new name has none.")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.caption.size
+            }
+
+            TextField {
+                id: renameFileField
+
+                objectName: "renameFileName"
+                width: parent.width
+                selectByMouse: true
+                errorText: renameFileDialog.problem
+                Accessible.name: qsTr("New name")
+                onTextEdited: renameFileDialog.problem = ""
+                onAccepted: renameFileDialog.submit()
+            }
+        }
+    }
+
+    Dialog {
+        id: deleteFileDialog
+
+        objectName: "deleteFileDialog"
+
+        property string path: ""
+        property string label: ""
+        property string problem: ""
+
+        function start(filePath: string, shown: string) {
+            deleteFileDialog.path = filePath
+            deleteFileDialog.label = shown
+            deleteFileDialog.problem = ""
+            deleteFileDialog.open()
+        }
+
+        function submit() {
+            const problem = tree.bench.deleteFile(deleteFileDialog.path)
+            if (problem !== "") {
+                deleteFileDialog.problem = problem
+                return
+            }
+            deleteFileDialog.close()
+        }
+
+        title: qsTr("Delete %1?").arg(deleteFileDialog.label)
+
+        footer: Item {
+            implicitHeight: deleteButtons.implicitHeight + 2 * Theme.space.xl
+
+            Row {
+                id: deleteButtons
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space.xxl
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.sm
+
+                Button {
+                    objectName: "deleteFileCancel"
+                    text: qsTr("Cancel")
+                    onClicked: deleteFileDialog.reject()
+                }
+
+                Button {
+                    objectName: "deleteFileAccept"
+                    tone: "danger"
+                    text: qsTr("Delete")
+                    onClicked: deleteFileDialog.submit()
+                }
+            }
+        }
+
+        Column {
+            width: deleteFileDialog.availableWidth
+            spacing: Theme.space.md
+
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("The file goes to the recycle bin. A file with changes that are not saved is kept.")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.body.size
+            }
+
+            Text {
+                width: parent.width
+                visible: deleteFileDialog.problem !== ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: deleteFileDialog.problem
+                color: Theme.colors.dangerText
+                font.pixelSize: Theme.type.caption.size
+            }
         }
     }
 }

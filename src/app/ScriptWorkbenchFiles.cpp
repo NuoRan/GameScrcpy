@@ -397,6 +397,11 @@ QString checkedFileName(const QString& typed, QString& problem, FileNameMode mod
         return {};
     }
     if (mode == FileNameMode::Code) {
+        if (name.endsWith(QStringLiteral(".gsbp"), Qt::CaseInsensitive)) {
+            problem = translated(QT_TRANSLATE_NOOP(
+                "ScriptWorkbenchFiles", "This box makes code files; choose a blueprint entry of this menu for a blueprint"));
+            return {};
+        }
         const qsizetype dot = name.lastIndexOf(u'.');
         const qsizetype slash = name.lastIndexOf(u'/');
         if (dot <= slash + 1) {
@@ -405,6 +410,40 @@ QString checkedFileName(const QString& typed, QString& problem, FileNameMode mod
     }
     problem.clear();
     return name;
+}
+
+QString renamedFilePath(QStringView path, const QString& typed, QString& problem)
+{
+    const qsizetype slash = path.lastIndexOf(u'/');
+    const QString folder = slash < 0 ? QString() : path.first(slash + 1).toString();
+    const QString current = path.sliced(slash + 1).toString();
+    QString wanted = typed.trimmed();
+    if (wanted.isEmpty()) {
+        problem = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "Type a name for the file"));
+        return {};
+    }
+    if (wanted.contains(u'/') || wanted.contains(u'\\')) {
+        problem = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                               "Type only the new name; the file stays in its folder"));
+        return {};
+    }
+    if (!wanted.contains(u'.')) {
+        const qsizetype dot = current.lastIndexOf(u'.');
+        if (dot > 0) {
+            wanted += current.mid(dot);
+        }
+    }
+    const QString name = checkedFileName(wanted, problem, FileNameMode::Any);
+    if (name.isEmpty()) {
+        return {};
+    }
+    if (blueprintPath(path) != blueprintPath(name)) {
+        problem = translated(QT_TRANSLATE_NOOP(
+            "ScriptWorkbenchFiles", "Keep .gsbp for blueprints and another extension for code, text and pictures"));
+        return {};
+    }
+    problem.clear();
+    return folder + name;
 }
 
 namespace {

@@ -75,7 +75,7 @@ Window {
                 Text {
                     objectName: "profileName"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, Math.max(0, modeSwitch.x - Theme.space.lg - saveState.width
+                    width: Math.min(implicitWidth, Math.max(0, actions.x - Theme.space.lg - saveState.width
                                                             - titleRow.spacing))
                     textFormat: Text.PlainText
                     text: root.bench.name
@@ -95,23 +95,6 @@ Window {
                                             : root.bench.dirtyCount > 0 ? qsTr("Not saved") : qsTr("Saved")
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
-                }
-            },
-            SegmentedControl {
-                id: modeSwitch
-
-                objectName: "modeSwitch"
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.bench.task === "" && root.bench.component === ""
-                x: Math.max(0, Math.min((parent.width - width) / 2, actions.x - width - Theme.space.lg))
-                model: [{ text: qsTr("Picture"), icon: "image" }, { text: qsTr("Logic"), icon: "workflow" }]
-                currentIndex: 1
-                Accessible.name: qsTr("Edit the picture or the logic")
-                onActivated: index => {
-                    if (index === 0)
-                        toast.show(qsTr("Components are placed on a phone's picture. Mirror a phone and choose this profile on it"),
-                                   "info")
-                    modeSwitch.currentIndex = 1
                 }
             },
             Row {
@@ -273,10 +256,6 @@ Window {
             color: Theme.colors.textSecondary
             font.pixelSize: Theme.type.body.size
         }
-    }
-
-    Toast {
-        id: toast
     }
 
     AiCorner {

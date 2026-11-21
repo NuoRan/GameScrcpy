@@ -1365,6 +1365,86 @@ QString ScriptWorkbench::newFile(const QString& name, const QString& mode)
     return {};
 }
 
+QString ScriptWorkbench::renameFile(const QString& path, const QString& name)
+{
+    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    if (clean.isEmpty() || clean == u".." || clean.startsWith(QStringLiteral("../")) || QDir::isAbsolutePath(clean)) {
+        return tr("%1 is not a file of this profile").arg(path);
+    }
+    if (clean.compare(QStringLiteral("profile.json"), Qt::CaseInsensitive) == 0) {
+        return tr("profile.json belongs to the profile and cannot be renamed");
+    }
+    const QString file = QDir(m_folder).filePath(clean);
+    if (!QFileInfo(file).isFile()) {
+        return tr("%1 is not a file of this profile").arg(clean);
+    }
+    QString problem;
+    const QString target = renamedFilePath(clean, name, problem);
+    if (target.isEmpty()) {
+        return problem;
+    }
+    if (target == clean) {
+        return {};
+    }
+    const QString moved = QDir(m_folder).filePath(target);
+    if (QFileInfo::exists(moved)) {
+        return tr("%1 already exists").arg(target);
+    }
+    const int opened = documentIndex(clean);
+    if (opened >= 0) {
+        if (m_documents.at(opened)->dirty()) {
+            return tr("Save %1 before renaming it").arg(clean);
+        }
+        closeDocument(opened);
+    }
+    if (!QFile::rename(file, moved)) {
+        rescan();
+        return tr("%1 could not be renamed").arg(clean);
+    }
+    rescan();
+    if (opened >= 0) {
+        open(target);
+    }
+    return {};
+}
+
+QString ScriptWorkbench::deleteFile(const QString& path)
+{
+    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    if (clean.isEmpty() || clean == u".." || clean.startsWith(QStringLiteral("../")) || QDir::isAbsolutePath(clean)) {
+        return tr("%1 is not a file of this profile").arg(path);
+    }
+    if (clean.compare(QStringLiteral("profile.json"), Qt::CaseInsensitive) == 0) {
+        return tr("profile.json belongs to the profile and cannot be deleted");
+    }
+    const QString file = QDir(m_folder).filePath(clean);
+    if (!QFileInfo(file).isFile()) {
+        return tr("%1 is not a file of this profile").arg(clean);
+    }
+    const int opened = documentIndex(clean);
+    if (opened >= 0) {
+        if (m_documents.at(opened)->dirty()) {
+            return tr("Save or close %1 before deleting it").arg(clean);
+        }
+        closeDocument(opened);
+    }
+    if (!QFile::moveToTrash(file)) {
+        return tr("%1 could not be deleted").arg(clean);
+    }
+    rescan();
+    return {};
+}
+
+void ScriptWorkbench::revealFile(const QString& path) const
+{
+    const QString file = QDir(m_folder).filePath(QDir::cleanPath(QDir::fromNativeSeparators(path)));
+    if (!QFileInfo::exists(file)) {
+        return;
+    }
+    QProcess::startDetached(QStringLiteral("explorer.exe"),
+                            {QStringLiteral("/select,"), QDir::toNativeSeparators(file)});
+}
+
 bool ScriptWorkbench::addLogic()
 {
     switch (writeStarterLogic(m_folder, m_controlIds)) {

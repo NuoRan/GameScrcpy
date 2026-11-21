@@ -485,6 +485,42 @@ TEST_CASE("a profile is linked to a game in its file and found by the game's pac
     CHECK_FALSE(library.setApp(QStringLiteral("general"), QString(256, QLatin1Char('a'))));
 }
 
+TEST_CASE("R10: linking and saving a profile keeps the fields the editor does not know")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const char* text = R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Kept","app":"com.example.shooter","author":"me"},
+        "screen":{"scaleMode":"shortSide"},
+        "vars":[],
+        "controls":[{"id":"fire","type":"hold","inputs":{"press":"Mouse.Left"},"note":"kept"}],
+        "future":{"pictures":["a.png"]}})";
+    write(dir.filePath(QStringLiteral("kept.json")), text);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    REQUIRE(library.find(QStringLiteral("kept")) != nullptr);
+    CHECK(library.setApp(QStringLiteral("kept"), QStringLiteral("com.example.other")));
+
+    const auto kept = [&dir] {
+        QFile file(dir.filePath(QStringLiteral("kept.json")));
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        return QString::fromUtf8(file.readAll());
+    };
+    CHECK(kept().contains(QStringLiteral("\"author\": \"me\"")));
+    CHECK(kept().contains(QStringLiteral("\"vars\": []")));
+    CHECK(kept().contains(QStringLiteral("\"note\": \"kept\"")));
+    CHECK(kept().contains(QStringLiteral("\"pictures\"")));
+    CHECK(kept().contains(QStringLiteral("com.example.other")));
+
+    const gs::input::Profile edit = loaded(text);
+    REQUIRE(library.save(QStringLiteral("kept"), edit));
+    CHECK(kept().contains(QStringLiteral("\"author\": \"me\"")));
+    CHECK(kept().contains(QStringLiteral("\"vars\": []")));
+    CHECK(kept().contains(QStringLiteral("\"note\": \"kept\"")));
+}
+
 TEST_CASE("the game in front picks the profile chosen for it, then the one linked to it")
 {
     const Application app;

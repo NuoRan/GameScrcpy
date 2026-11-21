@@ -1899,6 +1899,7 @@ Item {
                 objectName: "browse"
                 anchors.fill: parent
                 anchors.topMargin: sideStrip.height
+                anchors.bottomMargin: keymapEditor.toolsRoom
                 visible: keymapEditor.selectedCount === 0 && !keymapEditor.readOnly
 
                 Flickable {

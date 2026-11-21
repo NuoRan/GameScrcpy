@@ -488,6 +488,35 @@ TEST_CASE("R10: a component made with a blueprint is a folder with component.gsb
     CHECK(reread.mine().size() == 3);
 }
 
+TEST_CASE("R10: a new component says its name and icon in its blueprint file too")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    ComponentLibrary library(pathOf(root) / "examples", pathOf(root) / "mine");
+    const QString made = library.add(QStringLiteral("my-sample"), {}, QStringLiteral("blueprint"));
+    REQUIRE_FALSE(made.isEmpty());
+    const ComponentEntry* entry = library.find(made);
+    REQUIRE(entry != nullptr);
+    const QString folder = entry->folder;
+
+    const auto infoOf = [folder](const QString& file) {
+        QFile handle(QDir(folder).filePath(file));
+        REQUIRE(handle.open(QIODevice::ReadOnly));
+        return QJsonDocument::fromJson(handle.readAll()).object();
+    };
+    const QJsonObject info = infoOf(QStringLiteral("component.json"));
+    CHECK(info.value(QStringLiteral("name")).toString() == QStringLiteral("my-sample"));
+    QJsonObject component = infoOf(QStringLiteral("component.gsbp")).value(QStringLiteral("component")).toObject();
+    CHECK(component.value(QStringLiteral("name")).toString() == info.value(QStringLiteral("name")).toString());
+    CHECK(component.value(QStringLiteral("icon")).toString() == info.value(QStringLiteral("icon")).toString());
+
+    CHECK(library.setInfo(made, QStringLiteral("name"), QStringLiteral("Renamed")));
+    CHECK(library.setInfo(made, QStringLiteral("icon"), QStringLiteral("target")));
+    component = infoOf(QStringLiteral("component.gsbp")).value(QStringLiteral("component")).toObject();
+    CHECK(component.value(QStringLiteral("name")).toString() == QStringLiteral("Renamed"));
+    CHECK(component.value(QStringLiteral("icon")).toString() == QStringLiteral("target"));
+}
+
 TEST_CASE("R10: a blueprint component's settings are its editable variables without running anything"){
     QTemporaryDir root;
     REQUIRE(root.isValid());

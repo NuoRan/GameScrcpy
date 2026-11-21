@@ -1062,25 +1062,129 @@ private:
     Json& m_out;
 };
 
+struct WrittenFields {
+    Json fields;
+    std::vector<std::string> required;
+    std::vector<std::string> fromVariant;
+};
+
+template <typename T>
+WrittenFields writeFields(const T& value)
+{
+    WrittenFields written{Json::object(), {}, {}};
+    Writer writer(written.fields);
+    T::visit(writer, value);
+    written.required = std::move(writer.required);
+    written.fromVariant = std::move(writer.fromVariant);
+    return written;
+}
+
+template <typename T>
+Json writeEverything(const T& value)
+{
+    return writeFields(value).fields;
+}
+
 template <typename T>
 Json writeObject(const T& value)
 {
-    Json full = Json::object();
-    Writer writer(full);
-    T::visit(writer, value);
-
-    Json defaults = Json::object();
-    Writer defaultWriter(defaults);
-    const T fresh{};
-    T::visit(defaultWriter, fresh);
+    WrittenFields written = writeFields(value);
+    Json& full = written.fields;
+    const Json defaults = writeEverything(T{});
 
     for (auto it = full.begin(); it != full.end();) {
         const std::string key = it.key();
-        const bool keep = contains(writer.required, key) || contains(writer.fromVariant, key) ||
+        const bool keep = contains(written.required, key) || contains(written.fromVariant, key) ||
                           !defaults.contains(key) || defaults.at(key) != it.value();
         it = keep ? std::next(it) : full.erase(it);
     }
     return full;
+}
+
+void keepMembers(Json& written, const Json& base, const Json& everything)
+{
+    for (auto it = base.begin(); it != base.end(); ++it) {
+        if (written.contains(it.key())) {
+            continue;
+        }
+        const Json* known = nullptr;
+        if (everything.is_object()) {
+            const auto at = everything.find(it.key());
+            if (at != everything.end()) {
+                known = &*at;
+            }
+        }
+        written[it.key()] = known != nullptr ? *known : it.value();
+    }
+}
+
+template <typename Full>
+void keepListMembers(Json& written, const Json& base, const char* name, Full fullOf, std::size_t count)
+{
+    const auto from = base.find(name);
+    if (from == base.end() || !from->is_array()) {
+        return;
+    }
+    for (std::size_t i = 0; i < from->size() && i < written.size(); ++i) {
+        const Json& old = (*from)[i];
+        if (!old.is_object()) {
+            continue;
+        }
+        std::size_t target = i;
+        if (const auto id = old.find("id"); id != old.end() && id->is_string()) {
+            for (std::size_t j = 0; j < written.size(); ++j) {
+                const auto now = written[j].find("id");
+                if (now != written[j].end() && now->is_string() && *now == *id) {
+                    target = j;
+                    break;
+                }
+            }
+        }
+        if (target >= written.size() || target >= count) {
+            continue;
+        }
+        keepMembers(written[target], old, fullOf(target));
+    }
+}
+
+void keepUnchanged(Json& written, const Profile& profile, const Json& base)
+{
+    const Json everything = writeEverything(profile);
+    for (const char* group : {"meta", "screen"}) {
+        const auto from = base.find(group);
+        if (from == base.end() || !from->is_object()) {
+            continue;
+        }
+        Json child = Json::object();
+        if (const auto to = written.find(group); to != written.end() && to->is_object()) {
+            child = *to;
+        }
+        keepMembers(child, *from, everything.contains(group) ? everything.at(group) : Json::object());
+        if (!child.empty()) {
+            written[group] = std::move(child);
+        }
+    }
+    for (auto it = base.begin(); it != base.end(); ++it) {
+        const std::string& key = it.key();
+        if (written.contains(key) || key == "meta" || key == "screen" || key == "controls" || key == "vars") {
+            continue;
+        }
+        const auto known = everything.find(key);
+        written[key] = known != everything.end() ? *known : it.value();
+    }
+    if (const auto controls = written.find("controls"); controls != written.end() && controls->is_array()) {
+        keepListMembers(*controls, base, "controls",
+                        [&profile](std::size_t index) { return writeEverything(profile.controls[index]); },
+                        profile.controls.size());
+    }
+    if (base.contains("vars") && !written.contains("vars")) {
+        written["vars"] = Json::array();
+    }
+    if (const auto vars = written.find("vars"); vars != written.end() && vars->is_array()) {
+        keepListMembers(*vars, base, "vars",
+                        [&profile](std::size_t index) { return writeEverything(profile.vars[index]); },
+                        profile.vars.size());
+    }
 }
 
 class Upgrade
@@ -1902,6 +2006,17 @@ LoadResult loadProfile(std::string_view json)
 std::string saveProfile(const Profile& profile)
 {
     return writeObject(profile).dump(2) + "\n";
+}
+
+std::string saveProfile(const Profile& profile, std::string_view previous)
+{
+    Json written = writeObject(profile);
+    const Json base = Json::parse(previous.begin(), previous.end(), nullptr, false);
+    if (!base.is_object()) {
+        return written.dump(2) + "\n";
+    }
+    keepUnchanged(written, profile, base);
+    return written.dump(2) + "\n";
 }
 
 std::string controlSettings(const Control& control)

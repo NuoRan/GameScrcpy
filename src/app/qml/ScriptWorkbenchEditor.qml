@@ -354,12 +354,17 @@ Item {
                 id: mark
 
                 required property var modelData
-                readonly property rect from: edit.positionToRectangle(modelData.start)
-                readonly property rect to: edit.positionToRectangle(modelData.end)
-                readonly property rect tail: edit.positionToRectangle(modelData.lineEnd)
+                readonly property int limit: Math.max(0, edit.length)
+                readonly property rect from: edit.positionToRectangle(mark.at(modelData.start))
+                readonly property rect to: edit.positionToRectangle(mark.at(modelData.end))
+                readonly property rect tail: edit.positionToRectangle(mark.at(modelData.lineEnd))
                 readonly property real span: Math.max(to.x - from.x, Theme.space.sm)
                 readonly property color tint: modelData.severity === "error" ? Theme.colors.dangerText
                                                                              : Theme.colors.warningText
+
+                function at(position: int): int {
+                    return Math.max(0, Math.min(Number(position), mark.limit))
+                }
 
                 objectName: "problemMark"
                 x: edit.x
