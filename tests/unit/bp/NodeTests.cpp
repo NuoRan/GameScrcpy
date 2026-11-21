@@ -209,9 +209,11 @@ TEST_CASE("R10: the pins of API members carry the types and the defaults of the 
     CHECK(find.inputs[1].type == "image");
     CHECK(find.inputs[2].type == "object:FindOptions");
     CHECK(find.inputs[2].optional);
-    REQUIRE(find.outputs.size() == 2);
+    REQUIRE(find.outputs.size() == 7);
     CHECK(find.outputs[1].id == "result");
     CHECK(find.outputs[1].type == "point");
+    CHECK(joinIds(find.outputs) == "then,result,x,y,width,height,score");
+    CHECK(find.outputs[2].type == "float");
     CHECK(find.title != "vision.find");
 
     const gs::bp::NodeSpec swipe = specOfNode(context, "call.api", nlohmann::json{{"member", "touch.swipe"}});
@@ -846,4 +848,124 @@ TEST_CASE("R10: a parallel or race block of an older file is an unknown block")
     const std::vector<gs::bp::CatalogEntry> listed = gs::bp::catalog(asset, *graph, context, "", "", "");
     CHECK_FALSE(hasEntry(listed, "flow.parallel"));
     CHECK_FALSE(hasEntry(listed, "flow.race"));
+}
+
+TEST_CASE("R10: an API result gives one output per readable property of its type")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec readText =
+        specOfNode(context, "call.api", nlohmann::json{{"member", "vision.readText"}});
+    CHECK(joinIds(readText.outputs) == "then,result,text,lines,language");
+    CHECK(readText.outputs[2].type == "text");
+    CHECK(readText.outputs[3].type == "list<any>");
+    CHECK(readText.outputs[4].type == "text");
+
+    const gs::bp::NodeSpec fetch = specOfNode(context, "call.api", nlohmann::json{{"member", "net.fetch"}});
+    CHECK(joinIds(fetch.outputs) == "then,result,status,url,headers,text,bytes");
+    CHECK(fetch.outputs[2].type == "float");
+    CHECK(fetch.outputs[3].type == "text");
+    CHECK(fetch.outputs[5].type == "text");
+
+    const gs::bp::NodeSpec info = specOfNode(context, "call.api", nlohmann::json{{"member", "device.info"}});
+    CHECK(info.pure);
+    CHECK(joinIds(info.outputs) == "result,model,android,width,height,rotation");
+    CHECK(info.outputs[1].type == "text");
+    CHECK(info.outputs[2].type == "float");
+
+    const gs::bp::NodeSpec path = specOfNode(context, "call.api", nlohmann::json{{"member", "res.path"}});
+    CHECK(joinIds(path.outputs) == "result,points,durationMs");
+    CHECK(path.outputs[1].type == "list<point>");
+    CHECK(path.outputs[2].type == "float");
+}
+
+TEST_CASE("R10: res.point and res.path take the name of a point and of a path")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec point = specOfNode(context, "call.api", nlohmann::json{{"member", "res.point"}});
+    REQUIRE(point.inputs.size() == 1);
+    CHECK(point.inputs[0].id == "name");
+    CHECK(point.inputs[0].type == "text");
+    CHECK(point.inputs[0].editor == "choice");
+    REQUIRE(point.inputs[0].choices.size() == 1);
+    CHECK(point.inputs[0].choices[0].value == "door");
+    CHECK(joinIds(point.outputs) == "result,x,y");
+    CHECK(point.outputs[0].type == "point");
+    CHECK(point.outputs[1].type == "float");
+
+    const gs::bp::NodeSpec path = specOfNode(context, "call.api", nlohmann::json{{"member", "res.path"}});
+    REQUIRE(path.inputs.size() == 1);
+    CHECK(path.inputs[0].id == "name");
+    CHECK(path.inputs[0].type == "text");
+    CHECK(path.inputs[0].editor == "text");
+}
+
+TEST_CASE("R10: a function parameter of an API member is a delegate input")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec wait = specOfNode(context, "call.api", nlohmann::json{{"member", "waitUntil"}});
+    CHECK(joinIds(wait.inputs) == "exec,condition,options");
+    CHECK(wait.inputs[1].type == "object:Delegate");
+    CHECK_FALSE(wait.inputs[1].optional);
+    CHECK(wait.inputs[1].editor.empty());
+
+    const gs::bp::NodeSpec listen = specOfNode(context, "call.api", nlohmann::json{{"member", "net.listen"}});
+    CHECK(joinIds(listen.inputs) == "exec,port,handler,options");
+    CHECK(listen.inputs[2].type == "object:Delegate");
+
+    const gs::bp::NodeSpec every = specOfNode(context, "call.api", nlohmann::json{{"member", "every"}});
+    CHECK(joinIds(every.inputs) == "intervalMs,handler,options");
+    CHECK(every.inputs[1].type == "object:Delegate");
+
+    const gs::bp::NodeSpec tool = specOfNode(context, "call.api", nlohmann::json{{"member", "mcp.tool"}});
+    CHECK(joinIds(tool.inputs) == "exec,name,spec,handler");
+    CHECK(tool.inputs[3].type == "object:Delegate");
+}
+
+TEST_CASE("R10: a call that gives a subscription keeps it on the result pin")
+{
+    const gs::bp::Context context = baseContext();
+    const gs::bp::NodeSpec every = specOfNode(context, "call.api", nlohmann::json{{"member", "every"}});
+    REQUIRE(every.outputs.size() == 1);
+    CHECK(every.outputs[0].id == "result");
+    CHECK(every.outputs[0].type == "object:Subscription");
+
+    const gs::bp::NodeSpec watch =
+        specOfNode(context, "call.api", nlohmann::json{{"member", "vision.onChange"}});
+    REQUIRE_FALSE(watch.outputs.empty());
+    CHECK(watch.outputs.back().id == "result");
+    CHECK(watch.outputs.back().type == "object:Subscription");
+}
+
+TEST_CASE("R10: a touch block from the picker starts in the point form")
+{
+    const gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+
+    const std::optional<gs::bp::CatalogEntry> tap = gs::bp::catalogEntry(asset, *graph, context, "call.api:touch.tap");
+    REQUIRE(tap.has_value());
+    REQUIRE(tap->node.data.contains("overload"));
+    CHECK(tap->node.data["overload"] == 1);
+    const gs::bp::NodeSpec tapSpec = gs::bp::specOf(asset, *graph, tap->node, context);
+    CHECK(joinIds(tapSpec.inputs) == "exec,x,durationMs");
+    CHECK(tapSpec.inputs[1].type == "point");
+    CHECK(tapSpec.inputs[2].type == "duration");
+
+    const std::optional<gs::bp::CatalogEntry> press =
+        gs::bp::catalogEntry(asset, *graph, context, "call.api:touch.longPress");
+    REQUIRE(press.has_value());
+    CHECK(press->node.data["overload"] == 1);
+    CHECK(joinIds(gs::bp::specOf(asset, *graph, press->node, context).inputs) == "exec,x,durationMs");
+
+    const std::optional<gs::bp::CatalogEntry> swipe =
+        gs::bp::catalogEntry(asset, *graph, context, "call.api:touch.swipe");
+    REQUIRE(swipe.has_value());
+    CHECK(swipe->node.data["overload"] == 1);
+    const gs::bp::NodeSpec swipeSpec = gs::bp::specOf(asset, *graph, swipe->node, context);
+    CHECK(joinIds(swipeSpec.inputs) == "exec,from,to,durationMs");
+    CHECK(swipeSpec.inputs[1].type == "point");
+    CHECK(swipeSpec.inputs[2].type == "point");
+
+    CHECK(joinIds(specOfNode(context, "call.api", nlohmann::json{{"member", "touch.tap"}}).inputs)
+          == "exec,x,y,durationMs");
 }

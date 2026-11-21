@@ -185,6 +185,28 @@ Node made(std::string type, nlohmann::json data)
     return node;
 }
 
+void applyStartOverload(Node& node, const ApiMember& member)
+{
+    if (member.owner != "touch" || (member.name != "tap" && member.name != "longPress" && member.name != "swipe")) {
+        return;
+    }
+    std::size_t best = 0;
+    bool found = false;
+    for (std::size_t index = 0; index < member.overloads.size(); ++index) {
+        const std::vector<TypeParam>& params = member.overloads[index];
+        if (params.empty() || !isName(params[0].type, "PicturePoint")) {
+            continue;
+        }
+        if (!found || params.size() < member.overloads[best].size()) {
+            best = index;
+            found = true;
+        }
+    }
+    if (found) {
+        node.data["overload"] = static_cast<int>(best);
+    }
+}
+
 }
 namespace {
 
@@ -424,6 +446,7 @@ void Builder::api()
             continue;
         }
         Node node = made("call.api", {{"member", member.label}});
+        applyStartOverload(node, member);
         add("call.api:" + member.label, groupOf({}, member.name), std::move(node), member.label,
             "call " + member.label);
     }
@@ -436,6 +459,7 @@ void Builder::api()
                 continue;
             }
             Node node = made("call.api", {{"member", member.label}});
+            applyStartOverload(node, member);
             add("call.api:" + member.label, groupOf(space.name, member.name), std::move(node), member.label,
                 "call " + member.label);
         }

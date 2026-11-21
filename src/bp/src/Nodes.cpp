@@ -626,6 +626,7 @@ private:
     }
 
     void payload(const ApiMember& member);
+    void resultProperties(const ApiMember& member, const TypeRef& returned);
 
     void defaultAction();
     void keyEvent();
@@ -678,6 +679,44 @@ void Maker::payload(const ApiMember& member)
                 made.editor = "choice";
             }
             out(std::move(made));
+        }
+    }
+}
+
+void Maker::resultProperties(const ApiMember& member, const TypeRef& returned)
+{
+    if (c.api == nullptr || returned == nullptr) {
+        return;
+    }
+    const auto known = [this](std::string_view id) {
+        return std::any_of(s.outputs.begin(), s.outputs.end(),
+                           [id](const PinSpec& pin) { return pin.id == id; });
+    };
+    const auto add = [this, &member, &known](const std::string& name, const TypeRef& type) {
+        if (name.empty() || name == "[]" || name == "signal" || known(name)) {
+            return;
+        }
+        std::vector<Choice> choices;
+        PinSpec made =
+            dataPin(name, paramLabel(member.label, name), pinTypeOf(a, c, type, name, &choices), false, a, c);
+        if (!choices.empty()) {
+            made.choices = std::move(choices);
+            made.editor = "choice";
+        }
+        out(std::move(made));
+    };
+    const std::string resultType = pinTypeOf(a, c, returned, "", nullptr);
+    if (resultType.starts_with("object:")) {
+        const std::string shape = resultType.substr(std::string("object:").size());
+        for (const ApiMember* prop : c.api->members(shape)) {
+            if (prop->property && prop->readonly) {
+                add(prop->name, prop->type);
+            }
+        }
+    }
+    for (const TypeProp& prop : propsOf(*c.api, returned)) {
+        if (!prop.method) {
+            add(prop.name, prop.type);
         }
     }
 }
@@ -1501,6 +1540,17 @@ std::string pinTypeOf(const Asset& asset, const Context& context, const TypeRef&
         if (label == "InputName") {
             return "key";
         }
+        if (label == "PointName") {
+            if (choices != nullptr) {
+                for (const std::string& point : context.points) {
+                    choices->push_back({point, point});
+                }
+            }
+            return "text";
+        }
+        if (label == "PathName") {
+            return "text";
+        }
         if (label == "PicturePoint" || label == "Found" || label == "Point") {
             return "point";
         }
@@ -1711,8 +1761,10 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
             continue;
         }
         if (isFunctionType(*c.api, param.type)) {
-            PinSpec made = dataPin(param.name, paramLabel(member.label, param.name), "any", true, a, c);
+            PinSpec made =
+                dataPin(param.name, paramLabel(member.label, param.name), "object:Delegate", param.optional, a, c);
             made.editor.clear();
+            applyValue(made);
             in(std::move(made));
             continue;
         }
@@ -1737,25 +1789,10 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
         execOut("then");
     }
     const TypeRef returned = withoutEmpty(awaited(member.returns));
-    if (returned != nullptr && !isName(returned, "void") && !isName(member.returns, "Subscription")) {
+    if (returned != nullptr && !isName(returned, "void")) {
         const std::string resultType = pinTypeOf(a, c, returned, "", nullptr);
         dataOut("result", pinLabel("pin:result", "Result"), resultType);
-        if (resultType.starts_with("object:")) {
-            const std::string shape = resultType.substr(std::string("object:").size());
-            for (const ApiMember* prop : c.api->members(shape)) {
-                if (!prop->property || !prop->readonly) {
-                    continue;
-                }
-                std::vector<Choice> choices;
-                PinSpec made = dataPin(prop->name, paramLabel(member.label, prop->name),
-                                       pinTypeOf(a, c, prop->type, prop->name, &choices), false, a, c);
-                if (!choices.empty()) {
-                    made.choices = std::move(choices);
-                    made.editor = "choice";
-                }
-                out(std::move(made));
-            }
-        }
+        resultProperties(member, returned);
     }
     return true;
 }

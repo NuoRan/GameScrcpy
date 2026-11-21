@@ -1430,3 +1430,58 @@ TEST_CASE("R10: text becomes a float and a Convert block turns a float into an i
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.toasts()) == "2.5|0|2|-2");
 }
+
+TEST_CASE("R10: a property read block gives the value the component has")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "get.control", {{"control", "holdF"}, {"member", "enabled"}}),
+                               bpn("n3", "flow.branch"),
+                               logNode("n4", "on"),
+                               logNode("n5", "off")}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "value", "n3", "condition"),
+                               bpw("n3", "true", "n4", "exec"), bpw("n3", "false", "n5", "exec")}))}));
+    Harness harness;
+    harness.setControls({{"holdF", "Fire", "Hold", true, "{}"}});
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "on");
+}
+
+TEST_CASE("R10: a result object gives its properties to the graph")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.api", {{"member", "device.info"}}),
+                               bpn("n3", "convert", {{"from", "float"}, {"to", "text"}}),
+                               bpn("n4", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n5", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n4", "exec"), bpw("n4", "then", "n5", "exec"),
+                               bpw("n2", "model", "n4", "message"), bpw("n2", "width", "n3", "value"),
+                               bpw("n3", "result", "n5", "message")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "Pixel|1080");
+}
+
+TEST_CASE("R10: a custom event used as a handler of an API call runs where the API calls it")
+{
+    const nlohmann::json custom = bpn("n2", "event.custom",
+                                      {{"name", "work"}, {"public", false}, {"params", nlohmann::json::array()}});
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               custom,
+                               bpn("n3", "call.api", {{"member", "retry"}}, {{"times", 0}}),
+                               logNode("n4", "after"),
+                               logNode("n5", "work")}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n3", "then", "n4", "exec"),
+                               bpw("n2", "delegate", "n3", "action"), bpw("n2", "then", "n5", "exec")}))}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "work|after");
+}

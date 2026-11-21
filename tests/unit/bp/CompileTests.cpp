@@ -1,12 +1,14 @@
 #include "Fixture.h"
 
 #include <gs/bp/Compile.h>
+#include <gs/bp/Nodes.h>
 
 #include <doctest/doctest.h>
 
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -410,4 +412,130 @@ TEST_CASE("R10: a component's timeline and key paths and a task start keep the i
     REQUIRE(task.ok);
     CHECK(task.javascript.find("const __f0 = __bp.frame(") != std::string::npos);
     CHECK(task.javascript.find(", __bpInst);") != std::string::npos);
+}
+
+TEST_CASE("R10: a property read block puts the value on its value pin")
+{
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"),
+                               node("n2", "get.control", {{"control", "holdF"}, {"member", "enabled"}}),
+                               node("n3", "flow.branch")}),
+        nlohmann::json::array({wire("n1", "then", "n3", "exec"), wire("n2", "value", "n3", "condition")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("return { \"value\": __v };") != std::string::npos);
+    CHECK(result.javascript.find("__v[\"value\"]") == std::string::npos);
+}
+
+TEST_CASE("R10: an API result's properties are read from the object it returned")
+{
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"),
+                               node("n2", "call.api", {{"member", "vision.find"}}, {{"image", "pickup"}}),
+                               node("n3", "call.api", {{"member", "device.info"}}),
+                               node("n4", "call.api", {{"member", "log.info"}}, {{"values", {"found"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n4", "exec")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__f.out[\"n2\"] = { result: __v") != std::string::npos);
+    CHECK(result.javascript.find("__v[\"score\"]") != std::string::npos);
+    CHECK(result.javascript.find("__v[\"width\"]") != std::string::npos);
+    CHECK(result.javascript.find("return { \"result\": __v") != std::string::npos);
+    CHECK(result.javascript.find("__v[\"model\"]") != std::string::npos);
+}
+
+TEST_CASE("R10: a named point goes straight into a tap")
+{
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"),
+                               node("n2", "call.api", {{"member", "res.point"}}, {{"name", "door"}}),
+                               node("n3", "call.api", {{"member", "touch.tap"}})}),
+        nlohmann::json::array({wire("n1", "then", "n3", "exec"), wire("n2", "result", "n3", "x")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.res.point(\"door\")") != std::string::npos);
+    CHECK(result.javascript.find("globalThis.touch.tap(__bp.pure(__f, __e, \"n2\", __bpPn2)[\"result\"])")
+          != std::string::npos);
+}
+
+TEST_CASE("R10: a delegate parameter is wrapped with callable")
+{
+    const nlohmann::json custom = node("n2", "event.custom",
+                                       {{"name", "work"}, {"public", false}, {"params", nlohmann::json::array()}});
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"),
+                               custom,
+                               node("n3", "call.api", {{"member", "retry"}}, {{"times", 0}}),
+                               node("n4", "call.api", {{"member", "log.info"}}, {{"values", {"after"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n3", "exec"), wire("n3", "then", "n4", "exec"),
+                               wire("n2", "delegate", "n3", "action")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.retry(0, __bp.callable(__bpEn2))") != std::string::npos);
+}
+
+TEST_CASE("R10: a handler that was not wired is reported as a missing input")
+{
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"),
+                               node("n2", "call.api", {{"member", "waitUntil"}}),
+                               node("n3", "call.api", {{"member", "log.info"}}, {{"values", {"after"}}})}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n2", "then", "n3", "exec")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    CHECK_FALSE(result.ok);
+    bool required = false;
+    for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+        required = required || (diagnostic.code == "bp.requiredPin" && diagnostic.pin == "condition");
+    }
+    CHECK(required);
+}
+
+TEST_CASE("R10: a call that gives a subscription keeps it as its result")
+{
+    const nlohmann::json custom = node("n2", "event.custom",
+                                       {{"name", "tick"}, {"public", false}, {"params", nlohmann::json::array()}});
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"),
+                               custom,
+                               node("n3", "call.api", {{"member", "every"}}, {{"intervalMs", 100}})}),
+        nlohmann::json::array({wire("n2", "delegate", "n3", "handler")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.every(100, __bp.callable(__bpEn2))") != std::string::npos);
+    CHECK(result.javascript.find("return { \"result\": __v };") != std::string::npos);
+}
+
+TEST_CASE("R10: a tap placed from the picker compiles to the point form")
+{
+    const nlohmann::json fixture = fileOf(nlohmann::json::array(
+        {eventGraph("g1", nlohmann::json::array({node("n0", "event.load")}), nlohmann::json::array())}));
+    const gs::bp::Asset asset = bp_test::parse(fixture.dump());
+    const gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("logic.gsbp");
+    const std::optional<gs::bp::CatalogEntry> tap =
+        gs::bp::catalogEntry(asset, *graph, *context, "call.api:touch.tap");
+    REQUIRE(tap.has_value());
+
+    nlohmann::json placed = node("n2", "call.api");
+    placed["data"] = tap->node.data;
+    placed["values"] = nlohmann::json::object({{"x", nlohmann::json::object({{"point", "door"}})}});
+    const nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1", nlohmann::json::array({node("n1", "event.load"), placed}),
+        nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.touch.tap(globalThis.res.point(\"door\"))") != std::string::npos);
 }

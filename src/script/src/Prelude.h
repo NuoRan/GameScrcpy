@@ -5045,6 +5045,15 @@ inline constexpr std::array<std::string_view, 35> kPreludeParts{
             return value;
         }
     };
+    const bpCallable = (value) => {
+        if (typeof value === "function") {
+            return value;
+        }
+        if (value !== null && value !== undefined && typeof value.start === "function") {
+            return (...args) => value.start(args);
+        }
+        return undefined;
+    };
     const bpStateOf = (state, id, make) => {
         let entry = state[id];
         if (entry === undefined) {
@@ -5487,6 +5496,7 @@ inline constexpr std::array<std::string_view, 35> kPreludeParts{
             memo: () => new Map(),
             sequence: bpSequence,
             convert: bpConvert,
+            callable: bpCallable,
             default: bpDefault,
             text: bpTextOf,
             doOnce: bpDoOnce,

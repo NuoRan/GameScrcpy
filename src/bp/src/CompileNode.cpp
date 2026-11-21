@@ -271,7 +271,12 @@ std::string argumentList(Build& b, const Graph& graph, const Node& node, const s
     std::vector<std::string> parts;
     for (const TypeParam& param : params) {
         if (isFunctionType(api, param.type)) {
-            parts.emplace_back();
+            const bool wired = wireTo(graph, node.id, param.name) != nullptr || node.values.contains(param.name);
+            if (!wired) {
+                parts.emplace_back();
+                continue;
+            }
+            parts.push_back("__bp.callable(" + inExpr(b, graph, node, param.name) + ")");
             continue;
         }
         const PinSpec* pin = inputPin(spec, param.name);
@@ -349,7 +354,8 @@ std::string callArguments(Build& b, const Graph& graph, const Node& node)
         if (!text.empty()) {
             text += ", ";
         }
-        text += inExpr(b, graph, node, pin.id);
+        const std::string value = inExpr(b, graph, node, pin.id);
+        text += pin.type == "object:Delegate" ? "__bp.callable(" + value + ")" : value;
     }
     return text;
 }
@@ -357,10 +363,16 @@ std::string callArguments(Build& b, const Graph& graph, const Node& node)
 std::vector<std::string> extraOutputs(Build& b, const Graph& graph, const Node& node)
 {
     std::vector<std::string> outputs;
+    bool primary = true;
     for (const PinSpec& pin : specOfNode(b, graph, node).outputs) {
-        if (!pin.exec && pin.id != "result") {
-            outputs.push_back(pin.id);
+        if (pin.exec) {
+            continue;
         }
+        if (primary) {
+            primary = false;
+            continue;
+        }
+        outputs.push_back(pin.id);
     }
     return outputs;
 }
@@ -417,7 +429,6 @@ Plan planProperty(Build& b, const Graph& graph, const Node& node)
     }
     plan.result = true;
     plan.outputs = extraOutputs(b, graph, node);
-    std::erase(plan.outputs, std::string("value"));
     plan.valid = true;
     return plan;
 }
@@ -553,7 +564,6 @@ Plan planOf(Build& b, const Graph& graph, const Node& node)
         plan.expression = controlPath(b, graph, node, textData(node, "member"));
         plan.result = !plan.expression.empty();
         plan.outputs = extraOutputs(b, graph, node);
-        std::erase(plan.outputs, std::string("value"));
         plan.valid = plan.result;
         return plan;
     }
