@@ -716,3 +716,24 @@ TEST_CASE("R10: a collapsed graph needs its tunnel and no events, and its node m
     CHECK(hasCode(list, "bp.missingCollapsed", "n1"));
     CHECK_FALSE(hasCode(list, "bp.entryCount"));
 }
+
+TEST_CASE("R10: a component's public custom event may not hide a member of its component")
+{
+    Json component = document({graph("g1")});
+    component["kind"] = "component";
+    component["component"] = Json{{"name", "Part"}, {"description", ""}, {"icon", "pin"}, {"category", ""},
+                                  {"base", "builtin:none"}};
+    addNode(component["graphs"][0],
+            node("n1", "event.custom", Json{{"name", "props"}, {"public", true}, {"params", Json::array()}}));
+    addNode(component["graphs"][0],
+            node("n2", "event.custom", Json{{"name", "pressed"}, {"public", true}, {"params", Json::array()}}));
+    addNode(component["graphs"][0],
+            node("n3", "event.custom", Json{{"name", "quiet"}, {"public", false}, {"params", Json::array()}}));
+    const gs::bp::Asset made = make(component);
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("component.gsbp");
+    const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(made, *context);
+    CHECK(hasCode(list, "bp.duplicateName", "n1"));
+    CHECK_FALSE(hasCode(list, "bp.duplicateName", "n2"));
+    CHECK_FALSE(hasCode(list, "bp.duplicateName", "n3"));
+}
+

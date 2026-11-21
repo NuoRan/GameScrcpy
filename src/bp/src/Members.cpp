@@ -800,6 +800,57 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
             }
             fields.push_back(std::move(overload));
         }
+    } else if (type == "get.control") {
+        named.insert("prop");
+        Json choices = Json::array();
+        const std::string current = textMember(node.data, "prop");
+        const std::string control = textMember(node.data, "control", context.ownControl);
+        const bool own = control.empty() && asset.kind == AssetKind::Component;
+        if (own) {
+            for (const Variable& variable : asset.variables) {
+                if (!variable.editable || !validName(variable.name)) {
+                    continue;
+                }
+                const std::string kind = detail::settingKindOf(variable.type);
+                if (!detail::readableSetting(kind)) {
+                    continue;
+                }
+                std::string label = variable.name;
+                if (variable.extra.is_object()) {
+                    const auto shown = variable.extra.find("label");
+                    if (shown != variable.extra.end() && shown->is_string() && !shown->get<std::string>().empty()) {
+                        label = shown->get<std::string>();
+                    }
+                }
+                choices.push_back(choiceOf(variable.name, label));
+            }
+        } else {
+            for (const ControlInfo& info : context.controls) {
+                if (info.id != control) {
+                    continue;
+                }
+                for (const ControlSetting& setting : info.settings) {
+                    if (detail::readableSetting(setting.kind)) {
+                        choices.push_back(choiceOf(setting.name, setting.label.empty() ? setting.name
+                                                                                     : setting.label));
+                    }
+                }
+            }
+        }
+        if (!choices.empty() || !current.empty()) {
+            bool found = false;
+            for (const Json& choice : choices) {
+                if (choice.value("value", std::string()) == current) {
+                    found = true;
+                }
+            }
+            if (!found && !current.empty()) {
+                choices.push_back(choiceOf(current, current));
+            }
+            Json prop = field("prop", say(context, "detail:prop"), "choice", current);
+            prop["choices"] = std::move(choices);
+            fields.push_back(std::move(prop));
+        }
     }
     const NodeSpec spec = specOf(asset, graph, node, context);
     for (const PinSpec& pin : spec.inputs) {
@@ -1784,6 +1835,19 @@ FieldResult editDataField(Asset& asset, Graph& graph, std::string_view nodeId, c
         }
         node->data["from"] = from;
         node->data["to"] = given;
+        return handled();
+    }
+    if (type == "get.control" && name == "prop") {
+        const std::string chosen = value.is_string() ? value.get<std::string>() : std::string();
+        if (!node->data.is_object()) {
+            node->data = nlohmann::json::object();
+        }
+        if (chosen.empty()) {
+            node->data.erase("prop");
+        } else {
+            node->data["prop"] = chosen;
+        }
+        prunePins(asset, graph, nodeId, context);
         return handled();
     }
     if (type == "call.api" && name == "overload") {

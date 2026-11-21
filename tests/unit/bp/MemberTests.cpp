@@ -1383,6 +1383,53 @@ TEST_CASE("R10: parameter rows refuse names that cannot be written")
     CHECK(gs::bp::findGraph(*outcome.asset, "f1")->inputs[0].type == "any");
 }
 
+TEST_CASE("R10: a placed component's setting is a choice in the details and can be changed")
+{
+    const char* kPropAsset = R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "variables": [],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "Events",
+      "nodes": [
+        { "id": "n1", "type": "get.control", "x": 40, "y": 60,
+          "data": { "control": "part", "prop": "speed" }, "values": {}, "comment": "" }
+      ],
+      "wires": [], "comments": [] }
+  ]
+})json";
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context();
+    context->controls.push_back({.id = "part",
+                                 .name = "Part",
+                                 .type = "Component",
+                                 .key = {},
+                                 .component = "mine/part",
+                                 .settings = {{.name = "speed", .kind = "number", .label = "Speed"},
+                                              {.name = "loud", .kind = "toggle", .label = "Loud"},
+                                              {.name = "fire", .kind = "key", .label = "Fire"}}});
+    const auto asset = std::make_shared<const gs::bp::Asset>(bp_test::parse(kPropAsset));
+    const gs::bp::Blueprint blueprint(asset, context);
+    const Json details = blueprint.details("g1", "n1");
+    const Json* prop = detailField(details, "prop");
+    REQUIRE(prop != nullptr);
+    CHECK((*prop)["kind"] == "choice");
+    CHECK((*prop)["value"] == "speed");
+    REQUIRE((*prop)["choices"].size() == 2);
+    CHECK((*prop)["choices"][0]["value"] == "speed");
+    CHECK((*prop)["choices"][1]["value"] == "loud");
+    const gs::bp::Outcome outcome = blueprint.editDetail("g1", "n1", "prop", "loud");
+    REQUIRE(outcome.ok());
+    REQUIRE(outcome.asset != nullptr);
+    CHECK(dataOf(*outcome.asset, "n1").value("prop", std::string()) == "loud");
+    const gs::bp::Outcome cleared = gs::bp::Blueprint(outcome.asset, context).editDetail("g1", "n1", "prop", "");
+    REQUIRE(cleared.ok());
+    CHECK_FALSE(dataOf(*cleared.asset, "n1").contains("prop"));
+}
+
 
 
 

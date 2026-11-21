@@ -86,4 +86,12 @@ struct CatalogEntry {
 [[nodiscard]] std::string toneName(Tone tone);
 [[nodiscard]] std::string typeTitle(const Asset& asset, const Context& context, std::string_view type);
 
+namespace detail {
+
+[[nodiscard]] std::string settingKindOf(std::string_view type);
+[[nodiscard]] bool readableSetting(std::string_view kind);
+[[nodiscard]] std::string settingPinType(std::string_view kind);
+
+}
+
 }

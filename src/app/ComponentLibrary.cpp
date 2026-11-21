@@ -565,6 +565,23 @@ std::filesystem::path ComponentLibrary::folderOf(const QString& ref) const
 
 void ComponentLibrary::refineComponentContext(gs::bp::Context& context) const
 {
+    for (gs::bp::ControlInfo& control : context.controls) {
+        if (control.component.empty()) {
+            continue;
+        }
+        const ComponentEntry* entry = find(QString::fromStdString(control.component));
+        if (entry == nullptr) {
+            continue;
+        }
+        control.settings.clear();
+        for (const DeclaredSpec& spec : entry->props) {
+            gs::bp::ControlSetting setting;
+            setting.name = spec.name.toStdString();
+            setting.kind = spec.kind.toStdString();
+            setting.label = spec.label.isEmpty() ? setting.name : spec.label.toStdString();
+            control.settings.push_back(std::move(setting));
+        }
+    }
     if (context.baseRef.empty()) {
         return;
     }

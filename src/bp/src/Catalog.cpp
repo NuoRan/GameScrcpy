@@ -503,6 +503,15 @@ void Builder::controlMembers()
                     control.id + " " + control.name + " " + member->name, "function");
             }
         }
+        for (const ControlSetting& setting : control.settings) {
+            if (!detail::readableSetting(setting.kind)) {
+                continue;
+            }
+            const std::string title = setting.label.empty() ? setting.name : setting.label;
+            add("get.control:prop:" + control.id + ":" + setting.name, "components",
+                made("get.control", {{"control", control.id}, {"prop", setting.name}}), name + " · " + title,
+                control.id + " " + control.name + " " + setting.name, "property");
+        }
     }
 }
 
@@ -535,6 +544,25 @@ void Builder::ownMembers()
             add("set.control:" + path, "components", made("set.control", {{"member", member->name}}),
                 fill(text(c, "node:set", "Set %1"), name + " · " + memberTitle), "this " + member->name, "function");
         }
+    }
+    for (const Variable& variable : a.variables) {
+        if (!variable.editable || !validName(variable.name)) {
+            continue;
+        }
+        const std::string kind = detail::settingKindOf(variable.type);
+        if (!detail::readableSetting(kind)) {
+            continue;
+        }
+        std::string title = variable.name;
+        if (variable.extra.is_object()) {
+            const auto shown = variable.extra.find("label");
+            if (shown != variable.extra.end() && shown->is_string() && !shown->get<std::string>().empty()) {
+                title = shown->get<std::string>();
+            }
+        }
+        add("get.control:prop:@this:" + variable.name, "components",
+            made("get.control", {{"prop", variable.name}}), name + " · " + title, "this " + variable.name,
+            "property");
     }
 }
 

@@ -232,6 +232,45 @@ PinSpec paramPin(const Asset& asset, const Context& context, const Param& param,
 
 }
 
+std::string detail::settingKindOf(std::string_view type)
+{
+    if (type == "bool") {
+        return "toggle";
+    }
+    if (type == "int" || type == "float" || type == "duration" || type == "number") {
+        return "number";
+    }
+    if (type == "point" || type == "position") {
+        return "point";
+    }
+    if (type == "key") {
+        return "key";
+    }
+    if (type == "component") {
+        return "component";
+    }
+    return "text";
+}
+
+bool detail::readableSetting(std::string_view kind)
+{
+    return kind == "number" || kind == "toggle" || kind == "text" || kind == "point";
+}
+
+std::string detail::settingPinType(std::string_view kind)
+{
+    if (kind == "number") {
+        return "float";
+    }
+    if (kind == "toggle") {
+        return "bool";
+    }
+    if (kind == "point") {
+        return "point";
+    }
+    return "text";
+}
+
 std::string detail::nodeText(const Context& context, std::string_view key, std::string_view english)
 {
     return bp::text(context, key, english);
@@ -2032,6 +2071,62 @@ bool Maker::accessors()
     const bool control = type == "get.control" || type == "set.control";
     std::string id = dataText(n, "control", c.ownControl);
     const ControlInfo* owner = control ? controlOf(id) : nullptr;
+    if (type == "get.control") {
+        const std::string prop = dataText(n, "prop");
+        if (!prop.empty()) {
+            const bool own = id.empty() && a.kind == AssetKind::Component;
+            const Variable* declared = nullptr;
+            if (own) {
+                for (const Variable& variable : a.variables) {
+                    if (variable.editable && variable.name == prop) {
+                        declared = &variable;
+                    }
+                }
+            }
+            const ControlSetting* found = nullptr;
+            if (owner != nullptr && !own) {
+                for (const ControlSetting& each : owner->settings) {
+                    if (each.name == prop) {
+                        found = &each;
+                    }
+                }
+            }
+            const std::string kind = declared != nullptr ? detail::settingKindOf(declared->type)
+                                   : found != nullptr    ? found->kind
+                                                         : std::string();
+            std::string label = prop;
+            if (declared != nullptr) {
+                label = declared->name;
+                if (declared->extra.is_object()) {
+                    const auto shown = declared->extra.find("label");
+                    if (shown != declared->extra.end() && shown->is_string()
+                        && !shown->get<std::string>().empty()) {
+                        label = shown->get<std::string>();
+                    }
+                }
+            } else if (found != nullptr && !found->label.empty()) {
+                label = found->label;
+            }
+            const std::string name = owner != nullptr ? (owner->name.empty() ? owner->id : owner->name)
+                                   : own              ? a.component.name
+                                                      : id;
+            s.tone = Tone::Pure;
+            s.icon = "sliders-horizontal";
+            s.pure = true;
+            s.title = name + " · " + label;
+            s.subtitle = own ? "this.props." + prop : "controls." + id + ".props." + prop;
+            dataOut("value", pinLabel("pin:value", "Value"),
+                    detail::readableSetting(kind) ? detail::settingPinType(kind) : std::string("any"));
+            if (declared == nullptr && found == nullptr) {
+                if (owner == nullptr && !own) {
+                    s.problem = missingControl(id);
+                } else if (owner != nullptr && !owner->settings.empty()) {
+                    s.problem = unknownTarget(prop);
+                }
+            }
+            return true;
+        }
+    }
     const std::string shape =
         control ? (owner != nullptr ? owner->type
                                     : (id.empty() && a.kind == AssetKind::Component ? baseShapeOf(c)

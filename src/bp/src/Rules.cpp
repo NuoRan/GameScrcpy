@@ -561,6 +561,35 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
             return;
         }
         const std::string shape = own ? baseShapeOf(context) : controlShape(context, controlId);
+        const std::string prop = textField(data, "prop");
+        if (type == "get.control" && !prop.empty()) {
+            bool found = false;
+            if (own) {
+                for (const Variable& variable : asset.variables) {
+                    if (variable.editable && variable.name == prop) {
+                        found = true;
+                    }
+                }
+            } else {
+                for (const ControlInfo& info : context.controls) {
+                    if (info.id != controlId) {
+                        continue;
+                    }
+                    if (info.settings.empty()) {
+                        found = true;
+                    }
+                    for (const ControlSetting& setting : info.settings) {
+                        if (setting.name == prop) {
+                            found = true;
+                        }
+                    }
+                }
+            }
+            if (!found) {
+                missing("bp.missingMember", say.fill("diag:missingMember", prop));
+            }
+            return;
+        }
         const std::string member = type == "event.control" ? textField(data, "event") : textField(data, "member");
         if (member.empty()) {
             missing("bp.missingExternal", say.text("diag:noChoice"));
@@ -966,6 +995,12 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                         }
                     }
                 }
+            }
+            const std::string exposed = textField(node.data, "name");
+            if (asset.kind == AssetKind::Component && flagField(node.data, "public") && context.api != nullptr
+                && !exposed.empty() && context.api->member(baseShapeOf(context), exposed) != nullptr) {
+                add(out, Severity::Error, "bp.duplicateName", graph.id, node.id, {},
+                    say.fill("diag:duplicateName", exposed));
             }
         }
         if (!nodeSpec.known) {

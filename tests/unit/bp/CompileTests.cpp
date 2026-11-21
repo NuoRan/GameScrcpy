@@ -5,6 +5,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -539,3 +540,170 @@ TEST_CASE("R10: a tap placed from the picker compiles to the point form")
     REQUIRE(result.ok);
     CHECK(result.javascript.find("globalThis.touch.tap(globalThis.res.point(\"door\"))") != std::string::npos);
 }
+
+namespace {
+
+nlohmann::json componentWith(nlohmann::json graphs, nlohmann::json variables = nlohmann::json::array())
+{
+    nlohmann::json file = fileOf(std::move(graphs), "component", std::move(variables));
+    file["component"] = {{"name", "Part"}, {"description", ""}, {"icon", "pin"}, {"category", ""},
+                         {"base", "builtin:none"}};
+    return file;
+}
+
+}
+
+TEST_CASE("R10: a component's public custom event is a field the code can listen to")
+{
+    nlohmann::json custom = node("n4", "event.custom",
+                                 {{"name", "pressed"}, {"public", true}, {"params", nlohmann::json::array()}});
+    const gs::bp::CompileResult result = compileOf(
+        componentWith(nlohmann::json::array({eventGraph(
+            "g1",
+            nlohmann::json::array({node("n1", "event.key", {{"key", "F"}, {"trigger", "onPress"}}), custom,
+                                   node("n5", "call.api", {{"member", "log.info"}}, {{"values", {"inside"}}})}),
+            nlohmann::json::array({wire("n4", "then", "n5", "exec")}))})),
+        "component.gsbp");
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("this.__bpEn4 = __bp.event(") != std::string::npos);
+    CHECK(result.javascript.find("this.__bpEn4 = __bp.publicEvent(this.__bpEn4, \"pressed\");")
+          != std::string::npos);
+    CHECK(result.javascript.find("this[\"pressed\"] = this.__bpEn4;") != std::string::npos);
+}
+
+TEST_CASE("R10: a component's private custom event stays out of the code")
+{
+    nlohmann::json custom = node("n4", "event.custom",
+                                 {{"name", "quiet"}, {"public", false}, {"params", nlohmann::json::array()}});
+    const gs::bp::CompileResult result = compileOf(
+        componentWith(nlohmann::json::array(
+            {eventGraph("g1", nlohmann::json::array({custom}), nlohmann::json::array())})),
+        "component.gsbp");
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("this.__bpEn4 = __bp.event(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.publicEvent") == std::string::npos);
+    CHECK(result.javascript.find("this[\"quiet\"]") == std::string::npos);
+}
+
+TEST_CASE("R10: a component runs what follows On Logic Loaded inside its setup")
+{
+    const gs::bp::CompileResult result = compileOf(
+        componentWith(nlohmann::json::array({eventGraph(
+            "g1",
+            nlohmann::json::array({node("n1", "event.load"),
+                                   node("n2", "call.api", {{"member", "log.info"}}, {{"values", {"hello"}}})}),
+            nlohmann::json::array({wire("n1", "then", "n2", "exec")}))})),
+        "component.gsbp");
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    const std::size_t setup = result.javascript.find("setup() {");
+    const std::size_t load = result.javascript.find("__bp.task(");
+    REQUIRE(setup != std::string::npos);
+    REQUIRE(load != std::string::npos);
+    CHECK(load > setup);
+    CHECK(result.javascript.find("__bp.task(") > setup);
+}
+
+TEST_CASE("R10: a component's settings carry their labels and their limits")
+{
+    nlohmann::json variables = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "gapMs"}, {"type", "float"}, {"default", 80}, {"editable", true},
+          {"label", "Gap"}, {"min", 20}, {"max", 1000}},
+         {{"id", "v2"}, {"name", "hint"}, {"type", "text"}, {"default", "now"}, {"editable", true}}});
+    const gs::bp::CompileResult result = compileOf(
+        componentWith(nlohmann::json::array({eventGraph("g1", nlohmann::json::array({node("n1", "event.ready")}),
+                                                        nlohmann::json::array())}),
+                      variables),
+        "component.gsbp");
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("gapMs: { kind: \"number\", value: 80, label: \"Gap\", min: 20, max: 1000 },")
+          != std::string::npos);
+    CHECK(result.javascript.find("hint: { kind: \"text\", value: \"now\", label: \"hint\" },") != std::string::npos);
+}
+
+TEST_CASE("R10: a component blueprint reads its own setting through its prop")
+{
+    nlohmann::json variables = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "gapMs"}, {"type", "float"}, {"default", 80}, {"editable", true},
+          {"label", "Gap"}}});
+    nlohmann::json prop = node("n2", "get.control", {{"prop", "gapMs"}});
+    const nlohmann::json file = componentWith(
+        nlohmann::json::array({eventGraph(
+            "g1",
+            nlohmann::json::array({node("n1", "event.ready"), prop,
+                                   node("n3", "call.api", {{"member", "ui.toast"}})}),
+            nlohmann::json::array({wire("n1", "then", "n3", "exec"), wire("n2", "value", "n3", "message")})}),
+        variables);
+    const gs::bp::Asset asset = bp_test::parse(file.dump());
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("component.gsbp");
+    const gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const gs::bp::Node* found = gs::bp::findNode(*graph, "n2");
+    REQUIRE(found != nullptr);
+    const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *graph, *found, *context);
+    CHECK(spec.known);
+    CHECK(spec.pure);
+    CHECK(spec.problem.empty());
+    CHECK(spec.title == "Part · Gap");
+    REQUIRE(spec.outputs.size() == 1);
+    CHECK(spec.outputs[0].id == "value");
+    CHECK(spec.outputs[0].type == "float");
+    const gs::bp::CompileResult result = compileOf(file, "component.gsbp");
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__f.self.props[\"gapMs\"]") != std::string::npos);
+    CHECK(result.javascript.find("globalThis.controls[") == std::string::npos);
+}
+
+TEST_CASE("R10: another blueprint reads a component's setting through its prop")
+{
+    nlohmann::json file = fileOf(nlohmann::json::array({eventGraph(
+        "g1",
+        nlohmann::json::array({node("n1", "event.load"), node("n2", "get.control", {{"control", "part"}, {"prop", "speed"}}),
+                               node("n3", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({wire("n1", "then", "n3", "exec"), wire("n2", "value", "n3", "message")}))}));
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("logic.gsbp");
+    context->controls.push_back({.id = "part",
+                                 .name = "Part",
+                                 .type = "Component",
+                                 .key = {},
+                                 .component = "mine/part",
+                                 .settings = {{.name = "speed", .kind = "number", .label = "Speed"},
+                                              {.name = "loud", .kind = "toggle", .label = "Loud"},
+                                              {.name = "fire", .kind = "key", .label = "Fire"}}});
+    const gs::bp::Asset asset = bp_test::parse(file.dump());
+    const gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const gs::bp::Node* found = gs::bp::findNode(*graph, "n2");
+    REQUIRE(found != nullptr);
+    const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *graph, *found, *context);
+    CHECK(spec.known);
+    CHECK(spec.problem.empty());
+    CHECK(spec.title == "Part · Speed");
+    CHECK(spec.subtitle == "controls.part.props.speed");
+    REQUIRE(spec.outputs.size() == 1);
+    CHECK(spec.outputs[0].type == "float");
+    const gs::bp::CompileResult result =
+        gs::bp::compile(asset, *context, gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.controls[\"part\"].props[\"speed\"]") != std::string::npos);
+
+    nlohmann::json unknown = file;
+    unknown["graphs"][0]["nodes"][1]["data"]["prop"] = "gone";
+    const std::vector<gs::bp::Diagnostic> problems =
+        gs::bp::validate(bp_test::parse(unknown.dump()), *context);
+    const auto refused = std::find_if(problems.begin(), problems.end(),
+                                      [](const gs::bp::Diagnostic& each) { return each.code == "bp.missingMember"; });
+    CHECK(refused != problems.end());
+    CHECK(refused->node == "n2");
+    const gs::bp::CompileResult missing =
+        gs::bp::compile(bp_test::parse(unknown.dump()), *context,
+                        gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    CHECK_FALSE(missing.ok);
+}
+
+

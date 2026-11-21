@@ -26,11 +26,19 @@ public:
     [[nodiscard]] virtual std::string keyName(std::string_view key) const = 0;
 };
 
+struct ControlSetting {
+    std::string name;
+    std::string kind;
+    std::string label;
+};
+
 struct ControlInfo {
     std::string id;
     std::string name;
     std::string type;
     std::string key;
+    std::string component;
+    std::vector<ControlSetting> settings;
 };
 
 struct ProfileVariable {

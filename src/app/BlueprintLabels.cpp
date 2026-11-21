@@ -237,6 +237,7 @@ constexpr Entry kEntries[] = {
     {"detail:title", QT_TRANSLATE_NOOP("Blueprint", "Title")},
     {"detail:color", QT_TRANSLATE_NOOP("Blueprint", "Color")},
     {"detail:name", QT_TRANSLATE_NOOP("Blueprint", "Name")},
+    {"detail:prop", QT_TRANSLATE_NOOP("Blueprint", "Setting")},
     {"detail:start", QT_TRANSLATE_NOOP("Blueprint", "Start state")},
     {"detail:enter", QT_TRANSLATE_NOOP("Blueprint", "On entering")},
     {"detail:leave", QT_TRANSLATE_NOOP("Blueprint", "When it leaves")},

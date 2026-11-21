@@ -397,7 +397,8 @@ void readProfile(Context& context, const std::filesystem::path& folder)
         if (!type.empty()) {
             type[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(type[0])));
         }
-        context.controls.push_back({.id = control.id, .name = control.name, .type = type, .key = keys[at]});
+        context.controls.push_back({.id = control.id, .name = control.name, .type = type, .key = keys[at],
+                                    .component = control.component, .settings = {}});
     }
     for (const input::Variable& variable : loaded.profile.vars) {
         const char* kind = std::holds_alternative<bool>(variable.initial)     ? "toggle"

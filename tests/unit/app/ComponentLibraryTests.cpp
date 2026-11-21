@@ -1,6 +1,7 @@
 #include "ComponentLibrary.h"
 #include "Declarations.h"
 
+#include <gs/bp/Context.h>
 #include <gs/script/ApiFiles.h>
 
 #include <doctest/doctest.h>
@@ -17,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -564,4 +566,39 @@ TEST_CASE("R10: copying a blueprint component rewrites its base and a code child
     CHECK(library.find(blueprintChild)->blueprint);
     CHECK(baseOf(*library.find(blueprintChild)) == QStringLiteral("component:") + copy);
     CHECK(library.find(blueprintChild)->parent == copy);
+}
+
+TEST_CASE("R10: a placed component's control information carries the settings of its component")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    writeText(pathOf(root) / "mine" / "aim" / "component.gsbp", R"({"format":"gamescrcpy.blueprint","version":1,
+        "kind":"component",
+        "component":{"name":"Aim","description":"","icon":"target","category":"","base":"builtin:none"},
+        "variables":[{"id":"v1","name":"holdMs","type":"duration","default":150,"category":"","description":"",
+                      "keep":false,"editable":true,"public":false,"label":"Hold time"},
+                     {"id":"v2","name":"loud","type":"bool","default":false,"category":"","description":"",
+                      "keep":false,"editable":true,"public":false},
+                     {"id":"v3","name":"inside","type":"int","default":1,"category":"","description":"",
+                      "keep":false,"editable":false,"public":false}],
+        "graphs":[]})");
+    ComponentLibrary library(pathOf(root) / "examples", pathOf(root) / "mine");
+    const auto context = std::make_shared<gs::bp::Context>();
+    context->controls.push_back({.id = "aim",
+                                 .name = "Aim",
+                                 .type = "Component",
+                                 .key = {},
+                                 .component = "mine/aim",
+                                 .settings = {}});
+    context->controls.push_back({.id = "plain", .name = "Plain", .type = "Tap", .key = "F"});
+    library.refineComponentContext(*context);
+    REQUIRE(context->controls.size() == 2);
+    REQUIRE(context->controls[0].settings.size() == 2);
+    CHECK(context->controls[0].settings[0].name == "holdMs");
+    CHECK(context->controls[0].settings[0].kind == "number");
+    CHECK(context->controls[0].settings[0].label == "Hold time");
+    CHECK(context->controls[0].settings[1].name == "loud");
+    CHECK(context->controls[0].settings[1].kind == "toggle");
+    CHECK(context->controls[0].settings[1].label == "loud");
+    CHECK(context->controls[1].settings.empty());
 }

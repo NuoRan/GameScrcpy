@@ -89,6 +89,14 @@ public:
         m_engine.load(1, source);
     }
 
+    void startTask() { m_engine.start(++m_ids, 1, "default"); }
+
+    void keyEvent(std::string_view name, bool down)
+    {
+        m_engine.event("key", std::string(name), down ? "true" : "false");
+        m_engine.frame();
+    }
+
     void setControls(std::vector<ControlInfo> controls)
     {
         m_services->listed = std::move(controls);
@@ -1485,3 +1493,205 @@ TEST_CASE("R10: a custom event used as a handler of an API call runs where the A
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.logs()) == "work|after");
 }
+
+namespace {
+
+bool said(const std::vector<std::string>& lines, std::string_view text)
+{
+    for (const std::string& line : lines) {
+        if (line == text) {
+            return true;
+        }
+    }
+    return false;
+}
+
+nlohmann::json taskFileOf(nlohmann::json nodes, nlohmann::json wires)
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(std::move(nodes), std::move(wires))}));
+    file["kind"] = "task";
+    return file;
+}
+
+}
+
+TEST_CASE("R10: a task registers its key and timer events and its load path inside its run")
+{
+    const nlohmann::json file = taskFileOf(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "event.key", {{"key", "F"}, {"trigger", "onPress"}}),
+                               bpn("n3", "event.api", {{"member", "every"}}, {{"intervalMs", 100}}),
+                               bpn("n4", "event.task"),
+                               logNode("n5", "loaded"),
+                               logNode("n6", "pressed"),
+                               logNode("n7", "tick"),
+                               logNode("n8", "task")}),
+        nlohmann::json::array({bpw("n1", "then", "n5", "exec"), bpw("n2", "then", "n6", "exec"),
+                               bpw("n3", "then", "n7", "exec"), bpw("n4", "then", "n8", "exec")}));
+    const std::string javascript = compiled(file, "task.gsbp");
+    const std::size_t run = javascript.find("async run(__ctx) {");
+    REQUIRE(run != std::string::npos);
+    const std::size_t keys = javascript.find("globalThis.keys[\"F\"].onPress(");
+    const std::size_t every = javascript.find("globalThis.every(");
+    const std::size_t load = javascript.find("__bp.task(");
+    const std::size_t task = javascript.find("__bpGg1(__f0, __bp.path(__f0), \"n4\", \"\", __ctx);");
+    REQUIRE(keys != std::string::npos);
+    REQUIRE(every != std::string::npos);
+    REQUIRE(load != std::string::npos);
+    REQUIRE(task != std::string::npos);
+    CHECK(keys > run);
+    CHECK(every > run);
+    CHECK(load > run);
+    CHECK(task > load);
+}
+
+TEST_CASE("R10: a task's key event and its one-shot timer fire while the task runs")
+{
+    const nlohmann::json file = taskFileOf(
+        nlohmann::json::array({bpn("n2", "event.key", {{"key", "F"}, {"trigger", "onPress"}}),
+                               bpn("n3", "event.api", {{"member", "after"}}, {{"delayMs", 50}}),
+                               bpn("n4", "event.task"),
+                               logNode("n6", "pressed"),
+                               logNode("n7", "later"),
+                               logNode("n8", "task")}),
+        nlohmann::json::array({bpw("n2", "then", "n6", "exec"), bpw("n3", "then", "n7", "exec"),
+                               bpw("n4", "then", "n8", "exec")}));
+    Harness harness;
+    harness.load(compiled(file, "task.gsbp"));
+    harness.startTask();
+    harness.runTimers();
+    harness.keyEvent("KeyF", true);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(said(harness.logs(), "task"));
+    CHECK(said(harness.logs(), "later"));
+    CHECK(said(harness.logs(), "pressed"));
+}
+
+TEST_CASE("R10: a task runs what follows On Logic Loaded once")
+{
+    const nlohmann::json file = taskFileOf(
+        nlohmann::json::array({bpn("n1", "event.load"), bpn("n4", "event.task"), logNode("n5", "loaded"),
+                               logNode("n8", "task")}),
+        nlohmann::json::array({bpw("n1", "then", "n5", "exec"), bpw("n4", "then", "n8", "exec")}));
+    Harness harness;
+    harness.load(compiled(file, "task.gsbp"));
+    harness.startTask();
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(said(harness.logs(), "loaded"));
+    CHECK(said(harness.logs(), "task"));
+}
+
+namespace {
+
+nlohmann::json componentFile(nlohmann::json graphs)
+{
+    nlohmann::json file = bpfile(std::move(graphs));
+    file["kind"] = "component";
+    file["component"] = {{"name", "Part"}, {"description", ""}, {"icon", "pin"}, {"category", ""},
+                         {"base", "builtin:none"}};
+    return file;
+}
+
+std::size_t timesSaid(const std::vector<std::string>& lines, std::string_view text)
+{
+    std::size_t total = 0;
+    for (const std::string& line : lines) {
+        if (line == text) {
+            ++total;
+        }
+    }
+    return total;
+}
+
+}
+
+TEST_CASE("R10: code hears a component blueprint's public event")
+{
+    nlohmann::json component = componentFile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.key", {{"key", "F"}, {"trigger", "onPress"}}),
+                               bpn("n2", "call.event", {{"event", "n4"}}),
+                               bpn("n4", "event.custom",
+                                   {{"name", "pressed"}, {"public", true}, {"params", nlohmann::json::array()}}),
+                               logNode("n5", "inside")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n4", "then", "n5", "exec")}))}));
+    gs::script::ScriptFiles modules;
+    modules["@component/mine/part/component.gsbp"] = compiled(component, "component.gsbp");
+    modules["logic.gsbp"] = "controls.a.pressed.on(() => log.info(\"heard\"));\nexport {};\n";
+    Harness harness;
+    harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/part\"}"}});
+    harness.loadModules(modules, "logic.gsbp", {},
+                        {gs::script::ComponentModule{.ref = "mine/part", .folder = {}, .entry = "component.gsbp",
+                                                     .placed = true, .children = {}}});
+    harness.frame();
+    harness.runTimers();
+    harness.keyEvent("KeyF", true);
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(said(harness.logs(), "inside"));
+    CHECK(said(harness.logs(), "heard"));
+}
+
+TEST_CASE("R10: a component blueprint runs what follows On Logic Loaded once per instance")
+{
+    nlohmann::json component = componentFile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"), logNode("n2", "loaded")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+    gs::script::ScriptFiles modules;
+    modules["@component/mine/part/component.gsbp"] = compiled(component, "component.gsbp");
+    modules["logic.gsbp"] = "export {};\n";
+    Harness harness;
+    harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/part\"}"},
+                         {.id = "b", .name = "B", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/part\"}"}});
+    harness.loadModules(modules, "logic.gsbp", {},
+                        {gs::script::ComponentModule{.ref = "mine/part", .folder = {}, .entry = "component.gsbp",
+                                                     .placed = true, .children = {}}});
+    harness.frame();
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(timesSaid(harness.logs(), "loaded") == 2);
+}
+
+TEST_CASE("R10: a blueprint reads a placed component's setting and gets its value")
+{
+    nlohmann::json component = componentFile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.ready")}), nlohmann::json::array())}));
+    component["variables"] = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "speed"}, {"type", "float"}, {"default", 7}, {"editable", true}}});
+    gs::script::ScriptFiles modules;
+    modules["@component/mine/part/component.gsbp"] = compiled(component, "component.gsbp");
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "get.control", {{"control", "a"}, {"prop", "speed"}}),
+                               bpn("n3", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "value", "n3", "message")}))}));
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("logic.gsbp");
+    context->controls.push_back({.id = "a",
+                                 .name = "A",
+                                 .type = "Component",
+                                 .key = {},
+                                 .component = "mine/part",
+                                 .settings = {{.name = "speed", .kind = "number", .label = "Speed"}}});
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(file.dump()), *context,
+                        gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    modules["logic.gsbp"] = result.javascript;
+    Harness harness;
+    harness.setControls({{.id = "a", .name = "A", .type = "component", .enabled = true,
+                          .props = "{\"component\":\"mine/part\"}"}});
+    harness.loadModules(modules, "logic.gsbp", {},
+                        {gs::script::ComponentModule{.ref = "mine/part", .folder = {}, .entry = "component.gsbp",
+                                                     .placed = true, .children = {}}});
+    harness.frame();
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "7");
+}
+
+
+

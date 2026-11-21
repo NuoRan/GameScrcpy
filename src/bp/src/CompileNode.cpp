@@ -560,6 +560,29 @@ Plan planOf(Build& b, const Graph& graph, const Node& node)
         return planControl(b, graph, node);
     }
     if (node.type == "get.control") {
+        const std::string prop = textData(node, "prop");
+        if (!prop.empty()) {
+            Plan plan;
+            std::string control = textData(node, "control");
+            if (control.empty()) {
+                control = b.context.ownControl;
+            }
+            std::string holder;
+            if (control.empty()) {
+                if (b.asset.kind != AssetKind::Component) {
+                    errorAt(b, "bp.needControl", graph.id, node.id, "", "This block has no component yet");
+                    return plan;
+                }
+                holder = "__f.self.props";
+            } else {
+                holder = "globalThis.controls[" + jsString(control) + "].props";
+            }
+            plan.expression = holder + "[" + jsString(prop) + "]";
+            plan.result = true;
+            plan.outputs = extraOutputs(b, graph, node);
+            plan.valid = true;
+            return plan;
+        }
         Plan plan;
         plan.expression = controlPath(b, graph, node, textData(node, "member"));
         plan.result = !plan.expression.empty();

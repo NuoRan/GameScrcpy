@@ -8,7 +8,7 @@ namespace gs::script::detail {
 
 inline constexpr std::string_view kPreludeName = "<gs>";
 
-inline constexpr std::array<std::string_view, 35> kPreludeParts{
+inline constexpr std::array<std::string_view, 36> kPreludeParts{
     R"js(((host) => {
     "use strict";
     const defineProperty = Object.defineProperty;
@@ -5473,8 +5473,43 @@ inline constexpr std::array<std::string_view, 35> kPreludeParts{
         const table = bpInterfaceTargets.get(control);
         return table !== undefined && table.has(String(iface));
     };
-    const bpProgress = (text) => {
+)js",
+    R"js(    const bpProgress = (text) => {
         appCall("taskProgress", String(text));
+    };
+    const bpPublicEvent = (event, label) => {
+        const listeners = new Set();
+        const run = (args) => {
+            const list = Array.isArray(args) ? args : [];
+            for (const each of [...listeners]) {
+                react(each, freeze({ value: list[0] }));
+            }
+            return event.start(list);
+        };
+        const fired = (...args) => run(args);
+        defineProperty(fired, "start", {
+            value: (args) => run(args),
+        });
+        defineProperty(fired, "emit", {
+            value: (value) => run([value]),
+        });
+        defineProperty(fired, "on", {
+            value: (handler, options) => {
+                const listener = makeListener(handler, options, typeof label === "string" ? label : "blueprint");
+                listeners.add(listener);
+                const dispose = () => {
+                    if (!listener.active) {
+                        return;
+                    }
+                    listener.active = false;
+                    listeners.delete(listener);
+                    stopAll(listener);
+                };
+                own(dispose);
+                return disposable(dispose);
+            },
+        });
+        return freeze(fired);
     };
     defineProperty(globalThis, "__bp", {
         ...replaceable,
@@ -5507,6 +5542,7 @@ inline constexpr std::array<std::string_view, 35> kPreludeParts{
             gate: bpGate,
             multiGate: bpMultiGate,
             event: bpEvent,
+            publicEvent: bpPublicEvent,
             caller: bpCaller,
             dispatcher: bpDispatcher,
             task: bpTask,

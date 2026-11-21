@@ -750,11 +750,16 @@ void emitConstructor(Build& b)
                 continue;
             }
             const std::string name = detail::eventName(node.id);
+            const std::string shown = textData(node, "name", node.id);
             put(b, "this." + name + " = __bp.event(");
             ++b.depth;
             emitHandler(b, graph, node, "__x", ",");
-            put(b, jsString(textData(node, "name", node.id)) + ");");
+            put(b, jsString(shown) + ");");
             --b.depth;
+            if (boolData(node, "public") && validName(shown)) {
+                put(b, "this." + name + " = __bp.publicEvent(this." + name + ", " + jsString(shown) + ");");
+                put(b, "this[" + jsString(shown) + "] = this." + name + ";");
+            }
         }
     }
     for (const Dispatcher& dispatcher : b.asset.dispatchers) {
@@ -802,8 +807,21 @@ void emitSetup(Build& b)
         }
         return false;
     };
+    bool loads = false;
+    if (b.asset.kind == AssetKind::Component) {
+        for (const Graph& graph : b.asset.graphs) {
+            if (graph.kind != GraphKind::Event) {
+                continue;
+            }
+            for (const Node& node : graph.nodes) {
+                if (node.type == "event.load") {
+                    loads = true;
+                }
+            }
+        }
+    }
     const bool autoplay = autoTimeline(b.asset);
-    if (ready.empty() && !registrations && !autoplay) {
+    if (ready.empty() && !registrations && !autoplay && !loads) {
         return;
     }
     put(b, "setup() {");
@@ -813,6 +831,9 @@ void emitSetup(Build& b)
     }
     if (autoplay) {
         emitTimelineAutoplay(b);
+    }
+    if (loads) {
+        emitLoads(b);
     }
     if (registrations) {
         emitRegistrations(b);
@@ -979,6 +1000,8 @@ void emitTaskClass(Build& b)
             put(b, variable.name + " = this.params[" + jsString(variable.name) + "];");
         }
     }
+    emitRegistrations(b);
+    emitLoads(b);
     std::size_t index = 0;
     for (const Graph& graph : b.asset.graphs) {
         if (graph.kind != GraphKind::Event) {
