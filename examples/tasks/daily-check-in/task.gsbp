@@ -52,42 +52,6 @@
       "label": "Wait for each picture up to (ms)",
       "max": 600000,
       "min": 1000
-    },
-    {
-      "id": "v5",
-      "name": "deadline",
-      "type": "float",
-      "default": 0,
-      "category": "",
-      "description": "",
-      "keep": false,
-      "editable": false,
-      "public": false
-    },
-    {
-      "id": "v6",
-      "name": "place",
-      "type": "point",
-      "default": {
-        "x": 0.5,
-        "y": 0.5
-      },
-      "category": "",
-      "description": "",
-      "keep": false,
-      "editable": false,
-      "public": false
-    },
-    {
-      "id": "v7",
-      "name": "isThere",
-      "type": "bool",
-      "default": false,
-      "category": "",
-      "description": "",
-      "keep": false,
-      "editable": false,
-      "public": false
     }
   ],
   "structs": [],
@@ -103,47 +67,16 @@
           "id": "n1",
           "type": "event.task",
           "x": 40,
-          "y": 60,
+          "y": 80,
           "data": {},
           "values": {},
           "comment": ""
         },
         {
           "id": "n2",
-          "type": "flow.branch",
-          "x": 40,
-          "y": 210,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n3",
-          "type": "math.expression",
-          "x": 320,
-          "y": 210,
-          "data": {
-            "expression": "len > 0"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n4",
-          "type": "call.api",
-          "x": 600,
-          "y": 210,
-          "data": {
-            "member": "text.length"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n5",
           "type": "var.get",
-          "x": 880,
-          "y": 210,
+          "x": 340,
+          "y": 240,
           "data": {
             "variable": "v1"
           },
@@ -151,48 +84,65 @@
           "comment": ""
         },
         {
-          "id": "n6",
-          "type": "call.api",
+          "id": "n3",
+          "type": "compare.notEqual",
           "x": 40,
-          "y": 360,
+          "y": 240,
+          "data": {},
+          "values": {
+            "b": ""
+          },
+          "comment": ""
+        },
+        {
+          "id": "n4",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 400,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n5",
+          "type": "text.append",
+          "x": 340,
+          "y": 560,
           "data": {
-            "member": "log.info"
+            "count": 2
+          },
+          "values": {
+            "s0": "Opening "
+          },
+          "comment": ""
+        },
+        {
+          "id": "n6",
+          "type": "var.get",
+          "x": 700,
+          "y": 560,
+          "data": {
+            "variable": "v1"
           },
           "values": {},
           "comment": ""
         },
         {
           "id": "n7",
-          "type": "call.api",
-          "x": 320,
-          "y": 360,
-          "data": {
-            "member": "text.replace"
-          },
+          "type": "text.print",
+          "x": 340,
+          "y": 720,
+          "data": {},
           "values": {
-            "part": "{0}",
-            "text": "Opening {0}"
+            "toScreen": false
           },
           "comment": ""
         },
         {
           "id": "n8",
           "type": "call.api",
-          "x": 320,
-          "y": 660,
-          "data": {
-            "member": "text.split"
-          },
-          "values": {
-            "separator": "\u0000"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n9",
-          "type": "call.api",
           "x": 40,
-          "y": 510,
+          "y": 560,
           "data": {
             "member": "device.launch"
           },
@@ -200,43 +150,32 @@
           "comment": ""
         },
         {
-          "id": "n10",
-          "type": "var.set",
-          "x": 40,
-          "y": 660,
+          "id": "n9",
+          "type": "var.get",
+          "x": 340,
+          "y": 560,
           "data": {
-            "variable": "v5"
+            "variable": "v1"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n10",
+          "type": "make.object",
+          "x": 40,
+          "y": 880,
+          "data": {
+            "type": "WaitOptions"
           },
           "values": {},
           "comment": ""
         },
         {
           "id": "n11",
-          "type": "math.expression",
-          "x": 320,
-          "y": 660,
-          "data": {
-            "expression": "now + ms"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n12",
-          "type": "call.api",
-          "x": 600,
-          "y": 660,
-          "data": {
-            "member": "time.now"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n13",
           "type": "var.get",
-          "x": 880,
-          "y": 660,
+          "x": 340,
+          "y": 880,
           "data": {
             "variable": "v4"
           },
@@ -244,34 +183,10 @@
           "comment": ""
         },
         {
-          "id": "n14",
-          "type": "var.set",
-          "x": 40,
-          "y": 810,
-          "data": {
-            "variable": "v7"
-          },
-          "values": {
-            "value": false
-          },
-          "comment": ""
-        },
-        {
-          "id": "n15",
-          "type": "call.function",
-          "x": 40,
-          "y": 960,
-          "data": {
-            "function": "g4"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n16",
+          "id": "n12",
           "type": "var.get",
-          "x": 320,
-          "y": 960,
+          "x": 40,
+          "y": 1040,
           "data": {
             "variable": "v2"
           },
@@ -279,41 +194,30 @@
           "comment": ""
         },
         {
-          "id": "n17",
-          "type": "var.get",
-          "x": 600,
-          "y": 960,
+          "id": "n13",
+          "type": "call.api",
+          "x": 40,
+          "y": 1040,
           "data": {
-            "variable": "v5"
+            "member": "vision.waitFor"
           },
           "values": {},
           "comment": ""
         },
         {
-          "id": "n18",
-          "type": "flow.branch",
+          "id": "n14",
+          "type": "valid.branch",
           "x": 40,
-          "y": 1110,
+          "y": 1200,
           "data": {},
           "values": {},
           "comment": ""
         },
         {
-          "id": "n19",
+          "id": "n15",
           "type": "var.get",
-          "x": 320,
-          "y": 1110,
-          "data": {
-            "variable": "v7"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n20",
-          "type": "var.get",
-          "x": 880,
-          "y": 1260,
+          "x": 1280,
+          "y": 1200,
           "data": {
             "variable": "v4"
           },
@@ -321,12 +225,70 @@
           "comment": ""
         },
         {
-          "id": "n21",
+          "id": "n16",
           "type": "math.expression",
-          "x": 600,
-          "y": 1260,
+          "x": 1000,
+          "y": 1200,
           "data": {
             "expression": "ms / 1000"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n17",
+          "type": "text.append",
+          "x": 1000,
+          "y": 1360,
+          "data": {
+            "count": 3
+          },
+          "values": {
+            "s0": "The check-in button did not appear within ",
+            "s2": " s"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n18",
+          "type": "flow.fail",
+          "x": 1000,
+          "y": 1520,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n19",
+          "type": "call.api",
+          "x": 40,
+          "y": 1360,
+          "data": {
+            "member": "touch.tap",
+            "overload": 1
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n20",
+          "type": "text.print",
+          "x": 40,
+          "y": 1520,
+          "data": {},
+          "values": {
+            "text": "Tapped the check-in button",
+            "toScreen": false
+          },
+          "comment": ""
+        },
+        {
+          "id": "n21",
+          "type": "var.get",
+          "x": 40,
+          "y": 1680,
+          "data": {
+            "variable": "v3"
           },
           "values": {},
           "comment": ""
@@ -335,390 +297,237 @@
           "id": "n22",
           "type": "call.api",
           "x": 40,
-          "y": 1260,
+          "y": 1680,
           "data": {
-            "member": "log.error"
+            "member": "vision.waitFor"
           },
           "values": {},
           "comment": ""
         },
         {
           "id": "n23",
-          "type": "call.api",
-          "x": 320,
-          "y": 1260,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "part": "{0}",
-            "text": "The check-in button did not appear within {0} s"
-          },
+          "type": "valid.branch",
+          "x": 40,
+          "y": 1840,
+          "data": {},
+          "values": {},
           "comment": ""
         },
         {
           "id": "n24",
-          "type": "call.api",
-          "x": 320,
-          "y": 1560,
+          "type": "text.append",
+          "x": 1000,
+          "y": 1680,
           "data": {
-            "member": "text.split"
+            "count": 3
           },
           "values": {
-            "separator": "\u0000"
+            "s0": "The check-in button was tapped, but the picture for done did not appear within ",
+            "s2": " s"
           },
           "comment": ""
         },
         {
           "id": "n25",
-          "type": "flow.stop",
-          "x": 40,
-          "y": 1710,
+          "type": "flow.fail",
+          "x": 1000,
+          "y": 1840,
           "data": {},
           "values": {},
           "comment": ""
         },
         {
           "id": "n26",
-          "type": "call.api",
+          "type": "text.print",
           "x": 40,
-          "y": 1860,
-          "data": {
-            "member": "touch.tap"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n27",
-          "type": "var.get",
-          "x": 320,
-          "y": 1860,
-          "data": {
-            "variable": "v6"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n28",
-          "type": "call.api",
-          "x": 40,
-          "y": 2010,
-          "data": {
-            "member": "log.info"
-          },
-          "values": {
-            "values": [
-              "Tapped the check-in button"
-            ]
-          },
-          "comment": ""
-        },
-        {
-          "id": "n29",
-          "type": "var.set",
-          "x": 40,
-          "y": 2160,
-          "data": {
-            "variable": "v5"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n30",
-          "type": "math.expression",
-          "x": 320,
-          "y": 2160,
-          "data": {
-            "expression": "now + ms"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n31",
-          "type": "call.api",
-          "x": 600,
-          "y": 2160,
-          "data": {
-            "member": "time.now"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n32",
-          "type": "var.get",
-          "x": 880,
-          "y": 2160,
-          "data": {
-            "variable": "v4"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n33",
-          "type": "var.set",
-          "x": 40,
-          "y": 2310,
-          "data": {
-            "variable": "v7"
-          },
-          "values": {
-            "value": false
-          },
-          "comment": ""
-        },
-        {
-          "id": "n34",
-          "type": "call.function",
-          "x": 40,
-          "y": 2460,
-          "data": {
-            "function": "g4"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n35",
-          "type": "var.get",
-          "x": 320,
-          "y": 2460,
-          "data": {
-            "variable": "v3"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n36",
-          "type": "var.get",
-          "x": 600,
-          "y": 2460,
-          "data": {
-            "variable": "v5"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n37",
-          "type": "flow.branch",
-          "x": 40,
-          "y": 2610,
+          "y": 2000,
           "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n38",
-          "type": "var.get",
-          "x": 320,
-          "y": 2610,
-          "data": {
-            "variable": "v7"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n39",
-          "type": "call.api",
-          "x": 40,
-          "y": 2760,
-          "data": {
-            "member": "log.info"
-          },
           "values": {
-            "values": [
-              "Checked in"
-            ]
+            "text": "Checked in",
+            "toScreen": false
           },
-          "comment": ""
-        },
-        {
-          "id": "n40",
-          "type": "var.get",
-          "x": 880,
-          "y": 2760,
-          "data": {
-            "variable": "v4"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n41",
-          "type": "math.expression",
-          "x": 600,
-          "y": 2760,
-          "data": {
-            "expression": "ms / 1000"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n42",
-          "type": "call.api",
-          "x": 40,
-          "y": 2910,
-          "data": {
-            "member": "log.error"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n43",
-          "type": "call.api",
-          "x": 320,
-          "y": 2910,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "part": "{0}",
-            "text": "The check-in button was tapped, but the picture for done did not appear within {0} s"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n44",
-          "type": "call.api",
-          "x": 320,
-          "y": 3210,
-          "data": {
-            "member": "text.split"
-          },
-          "values": {
-            "separator": "\u0000"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n45",
-          "type": "flow.stop",
-          "x": 40,
-          "y": 3360,
-          "data": {},
-          "values": {},
           "comment": ""
         }
       ],
       "wires": [
         {
           "from": [
-            "n5",
+            "n2",
             "value"
           ],
           "to": [
-            "n7",
-            "instead"
+            "n3",
+            "a"
           ]
         },
         {
           "from": [
-            "n7",
+            "n3",
             "result"
           ],
           "to": [
-            "n8",
+            "n4",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n6",
+            "value"
+          ],
+          "to": [
+            "n5",
+            "s1"
+          ]
+        },
+        {
+          "from": [
+            "n5",
+            "result"
+          ],
+          "to": [
+            "n7",
             "text"
           ]
         },
         {
           "from": [
-            "n8",
-            "result"
+            "n9",
+            "value"
           ],
           "to": [
-            "n6",
-            "values"
+            "n8",
+            "packageName"
           ]
         },
         {
           "from": [
-            "n20",
+            "n11",
             "value"
           ],
           "to": [
-            "n21",
+            "n10",
+            "timeoutMs"
+          ]
+        },
+        {
+          "from": [
+            "n12",
+            "value"
+          ],
+          "to": [
+            "n13",
+            "image"
+          ]
+        },
+        {
+          "from": [
+            "n10",
+            "value"
+          ],
+          "to": [
+            "n13",
+            "options"
+          ]
+        },
+        {
+          "from": [
+            "n13",
+            "result"
+          ],
+          "to": [
+            "n14",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n15",
+            "value"
+          ],
+          "to": [
+            "n16",
             "ms"
           ]
         },
         {
           "from": [
+            "n16",
+            "result"
+          ],
+          "to": [
+            "n17",
+            "s1"
+          ]
+        },
+        {
+          "from": [
+            "n17",
+            "result"
+          ],
+          "to": [
+            "n18",
+            "message"
+          ]
+        },
+        {
+          "from": [
+            "n13",
+            "result"
+          ],
+          "to": [
+            "n19",
+            "x"
+          ]
+        },
+        {
+          "from": [
             "n21",
-            "result"
-          ],
-          "to": [
-            "n23",
-            "instead"
-          ]
-        },
-        {
-          "from": [
-            "n23",
-            "result"
-          ],
-          "to": [
-            "n24",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n24",
-            "result"
+            "value"
           ],
           "to": [
             "n22",
-            "values"
+            "image"
           ]
         },
         {
           "from": [
-            "n40",
+            "n10",
             "value"
           ],
           "to": [
-            "n41",
-            "ms"
+            "n22",
+            "options"
           ]
         },
         {
           "from": [
-            "n41",
+            "n22",
             "result"
           ],
           "to": [
-            "n43",
-            "instead"
+            "n23",
+            "value"
           ]
         },
         {
           "from": [
-            "n43",
+            "n16",
             "result"
           ],
           "to": [
-            "n44",
-            "text"
+            "n24",
+            "s1"
           ]
         },
         {
           "from": [
-            "n44",
+            "n24",
             "result"
           ],
           "to": [
-            "n42",
-            "values"
+            "n25",
+            "message"
           ]
         },
         {
@@ -727,123 +536,53 @@
             "then"
           ],
           "to": [
-            "n2",
+            "n4",
             "exec"
           ]
         },
         {
           "from": [
-            "n3",
-            "result"
-          ],
-          "to": [
-            "n2",
-            "condition"
-          ]
-        },
-        {
-          "from": [
             "n4",
-            "result"
-          ],
-          "to": [
-            "n3",
-            "len"
-          ]
-        },
-        {
-          "from": [
-            "n5",
-            "value"
-          ],
-          "to": [
-            "n4",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n2",
             "true"
           ],
           "to": [
-            "n6",
+            "n7",
             "exec"
           ]
         },
         {
           "from": [
-            "n6",
+            "n7",
             "then"
           ],
           "to": [
-            "n9",
+            "n8",
             "exec"
           ]
         },
         {
           "from": [
-            "n5",
-            "value"
-          ],
-          "to": [
-            "n9",
-            "packageName"
-          ]
-        },
-        {
-          "from": [
-            "n9",
+            "n8",
             "then"
           ],
           "to": [
-            "n10",
+            "n13",
             "exec"
           ]
         },
         {
           "from": [
-            "n2",
+            "n4",
             "false"
           ],
           "to": [
-            "n10",
+            "n13",
             "exec"
-          ]
-        },
-        {
-          "from": [
-            "n11",
-            "result"
-          ],
-          "to": [
-            "n10",
-            "value"
-          ]
-        },
-        {
-          "from": [
-            "n12",
-            "result"
-          ],
-          "to": [
-            "n11",
-            "now"
           ]
         },
         {
           "from": [
             "n13",
-            "value"
-          ],
-          "to": [
-            "n11",
-            "ms"
-          ]
-        },
-        {
-          "from": [
-            "n10",
             "then"
           ],
           "to": [
@@ -854,57 +593,37 @@
         {
           "from": [
             "n14",
-            "then"
-          ],
-          "to": [
-            "n15",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n16",
-            "value"
-          ],
-          "to": [
-            "n15",
-            "p6"
-          ]
-        },
-        {
-          "from": [
-            "n17",
-            "value"
-          ],
-          "to": [
-            "n15",
-            "p7"
-          ]
-        },
-        {
-          "from": [
-            "n15",
-            "then"
+            "isNotValid"
           ],
           "to": [
             "n18",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n14",
+            "isValid"
+          ],
+          "to": [
+            "n19",
             "exec"
           ]
         },
         {
           "from": [
             "n19",
-            "value"
+            "then"
           ],
           "to": [
-            "n18",
-            "condition"
+            "n20",
+            "exec"
           ]
         },
         {
           "from": [
-            "n18",
-            "false"
+            "n20",
+            "then"
           ],
           "to": [
             "n22",
@@ -915,6 +634,16 @@
           "from": [
             "n22",
             "then"
+          ],
+          "to": [
+            "n23",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n23",
+            "isNotValid"
           ],
           "to": [
             "n25",
@@ -923,161 +652,11 @@
         },
         {
           "from": [
-            "n18",
-            "true"
+            "n23",
+            "isValid"
           ],
           "to": [
             "n26",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n27",
-            "value"
-          ],
-          "to": [
-            "n26",
-            "x"
-          ]
-        },
-        {
-          "from": [
-            "n26",
-            "then"
-          ],
-          "to": [
-            "n28",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n28",
-            "then"
-          ],
-          "to": [
-            "n29",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n30",
-            "result"
-          ],
-          "to": [
-            "n29",
-            "value"
-          ]
-        },
-        {
-          "from": [
-            "n31",
-            "result"
-          ],
-          "to": [
-            "n30",
-            "now"
-          ]
-        },
-        {
-          "from": [
-            "n32",
-            "value"
-          ],
-          "to": [
-            "n30",
-            "ms"
-          ]
-        },
-        {
-          "from": [
-            "n29",
-            "then"
-          ],
-          "to": [
-            "n33",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n33",
-            "then"
-          ],
-          "to": [
-            "n34",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n35",
-            "value"
-          ],
-          "to": [
-            "n34",
-            "p6"
-          ]
-        },
-        {
-          "from": [
-            "n36",
-            "value"
-          ],
-          "to": [
-            "n34",
-            "p7"
-          ]
-        },
-        {
-          "from": [
-            "n34",
-            "then"
-          ],
-          "to": [
-            "n37",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n38",
-            "value"
-          ],
-          "to": [
-            "n37",
-            "condition"
-          ]
-        },
-        {
-          "from": [
-            "n37",
-            "true"
-          ],
-          "to": [
-            "n39",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n37",
-            "false"
-          ],
-          "to": [
-            "n42",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n42",
-            "then"
-          ],
-          "to": [
-            "n45",
             "exec"
           ]
         }
@@ -1086,499 +665,38 @@
         {
           "id": "c1",
           "x": 40,
-          "y": 150,
-          "width": 1240,
-          "height": 500,
-          "title": "Open the app when one is set",
+          "y": 40,
+          "width": 1400,
+          "height": 800,
+          "title": "Open the app when the settings name one",
           "color": "blue"
         },
         {
           "id": "c2",
           "x": 40,
-          "y": 600,
-          "width": 1240,
-          "height": 700,
-          "title": "Tap the button once it shows up",
-          "color": "violet"
+          "y": 860,
+          "width": 900,
+          "height": 440,
+          "title": "Wait for the check-in button",
+          "color": "amber"
         },
         {
           "id": "c3",
           "x": 40,
-          "y": 2250,
-          "width": 1400,
-          "height": 700,
-          "title": "Wait until the done picture shows up",
-          "color": "green"
-        }
-      ]
-    },
-    {
-      "id": "g2",
-      "kind": "function",
-      "name": "hasPlace",
-      "public": false,
-      "pure": true,
-      "inputs": [
-        {
-          "id": "p1",
-          "name": "place",
-          "type": "point"
-        }
-      ],
-      "outputs": [
-        {
-          "id": "p2",
-          "name": "yes",
-          "type": "bool"
-        }
-      ],
-      "locals": [],
-      "nodes": [
-        {
-          "id": "n46",
-          "type": "function.entry",
-          "x": 40,
-          "y": 60,
-          "data": {},
-          "values": {},
-          "comment": ""
+          "y": 1320,
+          "width": 900,
+          "height": 800,
+          "title": "Tap the button, then wait for the done picture and say it is checked in",
+          "color": "amber"
         },
-        {
-          "id": "n47",
-          "type": "convert",
-          "x": 320,
-          "y": 60,
-          "data": {
-            "from": "point",
-            "to": "text"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n48",
-          "type": "call.api",
-          "x": 600,
-          "y": 60,
-          "data": {
-            "member": "text.has"
-          },
-          "values": {
-            "part": ","
-          },
-          "comment": ""
-        },
-        {
-          "id": "n49",
-          "type": "function.return",
-          "x": 880,
-          "y": 60,
-          "data": {},
-          "values": {},
-          "comment": ""
-        }
-      ],
-      "wires": [
-        {
-          "from": [
-            "n46",
-            "p1"
-          ],
-          "to": [
-            "n47",
-            "value"
-          ]
-        },
-        {
-          "from": [
-            "n47",
-            "result"
-          ],
-          "to": [
-            "n48",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n48",
-            "result"
-          ],
-          "to": [
-            "n49",
-            "p2"
-          ]
-        }
-      ],
-      "comments": []
-    },
-    {
-      "id": "g4",
-      "kind": "function",
-      "name": "findPlace",
-      "public": false,
-      "pure": false,
-      "inputs": [
-        {
-          "id": "p6",
-          "name": "picture",
-          "type": "image"
-        },
-        {
-          "id": "p7",
-          "name": "deadline",
-          "type": "float"
-        }
-      ],
-      "outputs": [],
-      "locals": [],
-      "nodes": [
-        {
-          "id": "n50",
-          "type": "function.entry",
-          "x": 40,
-          "y": 60,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n51",
-          "type": "flow.branch",
-          "x": 40,
-          "y": 210,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n52",
-          "type": "math.expression",
-          "x": 320,
-          "y": 210,
-          "data": {
-            "expression": "now < deadline"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n53",
-          "type": "call.api",
-          "x": 600,
-          "y": 210,
-          "data": {
-            "member": "time.now"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n54",
-          "type": "call.api",
-          "x": 40,
-          "y": 360,
-          "data": {
-            "member": "vision.find"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n55",
-          "type": "call.function",
-          "x": 320,
-          "y": 360,
-          "data": {
-            "function": "g2"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n56",
-          "type": "flow.branch",
-          "x": 40,
-          "y": 510,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n57",
-          "type": "var.set",
-          "x": 40,
-          "y": 660,
-          "data": {
-            "variable": "v6"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n58",
-          "type": "var.set",
-          "x": 40,
-          "y": 810,
-          "data": {
-            "variable": "v7"
-          },
-          "values": {
-            "value": true
-          },
-          "comment": ""
-        },
-        {
-          "id": "n59",
-          "type": "function.return",
-          "x": 40,
-          "y": 960,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n60",
-          "type": "call.api",
-          "x": 880,
-          "y": 510,
-          "data": {
-            "member": "nextFrame"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n61",
-          "type": "call.function",
-          "x": 880,
-          "y": 660,
-          "data": {
-            "function": "g4"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n62",
-          "type": "function.return",
-          "x": 880,
-          "y": 810,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n63",
-          "type": "function.return",
-          "x": 320,
-          "y": 360,
-          "data": {},
-          "values": {},
-          "comment": ""
-        }
-      ],
-      "wires": [
-        {
-          "from": [
-            "n50",
-            "then"
-          ],
-          "to": [
-            "n51",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n52",
-            "result"
-          ],
-          "to": [
-            "n51",
-            "condition"
-          ]
-        },
-        {
-          "from": [
-            "n53",
-            "result"
-          ],
-          "to": [
-            "n52",
-            "now"
-          ]
-        },
-        {
-          "from": [
-            "n50",
-            "p7"
-          ],
-          "to": [
-            "n52",
-            "deadline"
-          ]
-        },
-        {
-          "from": [
-            "n51",
-            "true"
-          ],
-          "to": [
-            "n54",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n50",
-            "p6"
-          ],
-          "to": [
-            "n54",
-            "image"
-          ]
-        },
-        {
-          "from": [
-            "n54",
-            "then"
-          ],
-          "to": [
-            "n56",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n54",
-            "result"
-          ],
-          "to": [
-            "n55",
-            "p1"
-          ]
-        },
-        {
-          "from": [
-            "n55",
-            "p2"
-          ],
-          "to": [
-            "n56",
-            "condition"
-          ]
-        },
-        {
-          "from": [
-            "n56",
-            "true"
-          ],
-          "to": [
-            "n57",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n54",
-            "result"
-          ],
-          "to": [
-            "n57",
-            "value"
-          ]
-        },
-        {
-          "from": [
-            "n57",
-            "then"
-          ],
-          "to": [
-            "n58",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n58",
-            "then"
-          ],
-          "to": [
-            "n59",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n56",
-            "false"
-          ],
-          "to": [
-            "n60",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n60",
-            "then"
-          ],
-          "to": [
-            "n61",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n50",
-            "p6"
-          ],
-          "to": [
-            "n61",
-            "p6"
-          ]
-        },
-        {
-          "from": [
-            "n50",
-            "p7"
-          ],
-          "to": [
-            "n61",
-            "p7"
-          ]
-        },
-        {
-          "from": [
-            "n61",
-            "then"
-          ],
-          "to": [
-            "n62",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n51",
-            "false"
-          ],
-          "to": [
-            "n63",
-            "exec"
-          ]
-        }
-      ],
-      "comments": [
         {
           "id": "c4",
-          "x": 40,
-          "y": 150,
-          "width": 1240,
+          "x": 960,
+          "y": 1120,
+          "width": 1200,
           "height": 900,
-          "title": "Look again on every frame until the time is up",
-          "color": "blue"
+          "title": "Fail when a picture never shows",
+          "color": "violet"
         }
       ]
     }
