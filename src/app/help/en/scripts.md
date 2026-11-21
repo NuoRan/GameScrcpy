@@ -1,18 +1,20 @@
-A profile can carry logic: a small program in TypeScript or JavaScript that runs while the profile is in use. Logic can use the profile's keys, tap and swipe on the phone, wait, ask questions in the mirror window and find pictures and colors in the phone's picture. Everything else in GameScrcpy works without it.
+A profile can carry logic: a small program in TypeScript or JavaScript, or a blueprint drawn from blocks, that runs while the profile is in use. Logic can use the profile's keys, tap and swipe on the phone, wait, ask questions in the mirror window and find pictures and colors in the phone's picture. Everything else in GameScrcpy works without it.
+
+Logic comes as two kinds of file: **code** (`.ts`) and **blueprints** (`.gsbp`). Both run; a profile can have one or both. This article covers code; how blueprints are drawn and what each block does is in [Blueprints](help:blueprints).
 
 ## Open the logic
 
 1. **Open the logic view**: while editing a profile (**Edit key mapping** on the mirror window's toolbar), switch the middle of the top bar from **Picture** to **Logic**. You can also choose **Edit logic** under **More** on the mirror window's toolbar, or **Edit logic…** under **More** (…) on the profile's card on the **Profiles** page: when a phone uses the profile, its editor opens; when none does, a window with only the logic opens.
-2. **Add logic**: when the profile has no logic yet, select **Add logic**. GameScrcpy writes `logic.ts` and `tsconfig.json`, using the first key of your profile.
+2. **Add logic**: when the profile has no logic yet, the middle says **This profile has no logic yet**; select **New blueprint** and GameScrcpy writes `logic.gsbp` and places **On Logic Loaded**. To write code instead, choose **Code** under **New** on the left: GameScrcpy writes `logic.ts` and `tsconfig.json`, using the first key of your profile. Having both is fine too.
 
-When the profile is a single `.json` file, GameScrcpy first turns it into a profile folder of the same name, with `profile.json` (the keys) and `logic.ts` (the logic). Profiles that come with an extension cannot have logic of their own; copy one to your profiles first.
+When the profile is a single `.json` file, GameScrcpy first turns it into a profile folder of the same name, with `profile.json` (the keys) and the logic files. Profiles that come with an extension cannot have logic of their own; copy one to your profiles first.
 
 ![The logic view](figure:script-workbench)
 
 | Part | What it is |
 |---|---|
-| :folder-open: Files | On the left: the files of the profile folder; you can add files. |
-| :code-xml: Editor | In the middle: type `touch.` to see its functions, or `controls.` to see the components of the profile; saving checks the logic. **Blueprint / Code** at the top right switches how it is shown (each component has a file of its own, see **The blueprint** below). |
+| :folder-open: Files | On the left: the files of the profile folder; you can add files. While a blueprint is open this becomes **My blueprint**. |
+| :code-xml: Editor | In the middle: with a code file open, type `touch.` to see its functions, or `controls.` to see the components of the profile; saving checks the logic. With a `.gsbp` open this becomes the blueprint canvas, see [Blueprints](help:blueprints). |
 | :play: Run and API | On the right: see whether the logic runs on this phone; **Run** saves the changed files and restarts the logic. **API** searches the whole API with examples. |
 | :terminal: Console and problems | At the bottom: what the logic writes with `log.info` and the like, and its errors; select a problem to go to it. |
 
@@ -77,23 +79,24 @@ Beside `if`, `for` and `while`, the block list has these, each written as plain 
 - **Text** – `text.join`, `text.format` (fills `{0}`, `{1}` and so on), `text.find`, `text.has`, `text.split`, `text.replace`, `text.upper`, `text.lower`, `text.trim`, `text.length`.
 - **Math** – `math.round`, `math.floor`, `math.ceil`, `math.abs`, `math.min` and `math.max`, next to `math.clamp`, `math.lerp`, `math.random` and `math.randomInt`.
 
-## The blueprint
+## Blueprints and code {#blueprints}
 
-**Blueprint** at the top right draws the logic as blocks. The logic is split into files the way Unreal does it: the main page `logic.ts` is like the level blueprint, with the load event, the timers, the variable events and the logic for the whole profile; each component's own logic lives in `controls/<code name>.ts`, like an actor blueprint placed in the level. The files do not see each other's variables: share data through the profile variables (`vars`) or the globals (`globals`), and reach other components through `controls.<code name>` as before. Every function has a page of its own.
+A file is either a blueprint or code:
 
-In **My blueprint** on the left, select a component to open its own file; its tab is titled with the component's name and key (such as `Fire · F`), and **Main page** at the front of the tabs goes back to `logic.ts`. **Use it in logic** in a key's properties opens that key's file too. The file of a tap, hold, long press, turbo, swipe or multi-press component opens with its key events already in place, each starting with a **Default Action** block: the key presses as usual and the blocks after it run next. Delete the default action and the key only runs the logic; put a press block where it should press. Looking does not create a file; the first block you place does. In a component's file, **Tap Screen**, **Long Press Screen**, **Touch Down** and **Swipe Screen** press where the component sits unless you give a place, and the pin says **This Component's Position**. Renaming the code name renames its file; deleting the component with **Delete those blocks too** deletes its file as well. Component events written in `logic.ts` keep working and are drawn on the main page. The blueprint opens where you left it, at the same place and zoom.
+| Code | Blueprint |
+|---|---|
+| `logic.ts` | `logic.gsbp` |
+| `controls/<code name>.ts` | `controls/<code name>.gsbp` |
+| `task.ts` | `task.gsbp` |
+| `library.ts` | `library.gsbp` |
+| `component.ts` in the component library | `component.gsbp` in the component library |
 
-Functions that several files need go in the function library `library.ts`, like a blueprint function library in Unreal. **Function Library** in **My blueprint** lists its functions; its **+** opens the library (a new one if there is none yet; the file is created when you save it with a function in it), and **+** on **Functions** there adds a function, written as `export function`. In the other files these functions are in the block list, marked **Library**, and placing one writes `import { name } from "./library.ts"` at the top of the file for you (`../library.ts` in a component's file); double-click such a block to open that function in the library.
+- **Make one**: choose **Blueprint** or **Code** under **New** next to the left column's title. When the profile has no logic, the big button is **New blueprint**. The file tree's **+** and the key mapping editor can make them too.
+- **Both run**: with `logic.ts` and `logic.gsbp` both present, both receive their events. The files do not see each other's variables: share data through the profile variables (`vars`) or the globals (`globals`), and reach other components through `controls.<code name>`.
+- **A blueprint uses code**: functions `export`ed from `library.ts` are in the blueprint's picker and their blocks are marked **Library**, with their TypeScript parameter and return types; the first line of their JSDoc is the tooltip and `@category` is the group.
+- **Code uses a blueprint**: a blueprint's public functions and custom events can be imported, `import { combo } from "./logic.gsbp";`, with completion and type checking. A public event dispatcher is called directly to fire it.
 
-To put a block between two connected blocks, use any of these:
-
-- **Drag a loose block onto a wire**: while you drag a block that is not connected to anything, the wire under the pointer lights up; let go and the block goes between the two.
-- **Right-click a wire** and choose **Insert a block here…**, then pick a block from the list.
-- **Drag from an exec output that already has a wire** and let go on empty canvas, then pick a block; it goes in between and the wire that was there stays.
-
-The blocks after the insertion point move right to make room, and the whole insertion is one undo step.
-
-Dragging a value from a block that owns branches (such as **Find Image**, an event, **For Each Loop** or **Repeat N Times**) onto a loose block first moves that block into the branch where the value lives, so a **Tap Screen** can use the position a find gave back. Loose code that no longer parses is shown as a code block with the error on it: fix the code in the block.
+The blocks, events, flow, variables and functions of a blueprint are in [Blueprints](help:blueprints); calling between the two is in [Code and blueprints](help:blueprints#code).
 
 ## Wait until the picture changes
 
@@ -122,23 +125,22 @@ The fire key stops working on a boat and comes back after. Whenever a state the 
 
 ## Variables
 
-A variable is a `let` at the top of the file. Write the type, the starting value and, above it, what it is for and which group it belongs to in the list:
+In code, a variable is a `let` at the top of the file. Write the type and the starting value, and say with a comment what it is for:
 
 ```ts title="logic.ts"
-/** Health of the hero. @category Battle */
+/** Health of the hero. */
 let health: number = 100;
 
-/** @category Battle */
 let targets: PicturePoint[] = [];
 ```
 
 - The type is `boolean`, `number`, `string`, `PicturePoint`, `Region`, `HexColor`, `ImagePath`, `InputName`, a component such as `Component`, or a class of your own; a list adds `[]`, a map is `Map<string, number>` and a set `Set<number>`.
-- A whole number and a decimal number are both `number`; write the decimal one with a point (`1.5`), and the editor remembers which it is. A number of milliseconds is a duration when it says `@duration`.
-- `@category` groups the variable in **My blueprint** under that name; the rest of the comment is shown when the pointer rests on it.
-- With `@keep` the starting value is what the last run saved, so the variable carries over to the next run: `let best: number = (store.get("best") as number) ?? 0;`. Setting it from the blueprint writes it back with `store.set`.
+- A whole number and a decimal number are both `number`; write the decimal one with a point (`1.5`). To keep a value between runs, use `store`: `let best: number = (store.get("best") as number) ?? 0;`.
 - In a component class a variable can also be a public property: write it in `static props` (`best: prop.number(0, { label: "Best" })`) and it can be changed in the property panel of every placed component; the field then starts from `this.props.best`.
 
-In the blueprint, **Variables** in **My blueprint** lists them with their type and group. Press **+** there to make one: name, type, one or many, starting value, category and description, and the two switches **Keep it for next time** and **Change it in the property panel**; the code it writes is shown when you save. In a function page the same list has the variables of that function, and **+** declares one at the top of its body.
+Code and blueprints keep separate variables: to share, use the profile variables (`vars`) or the globals (`globals`).
+
+A blueprint's **Variables** section in **My blueprint** lists them with their type and group. Press **+** there to make one: name, type, one / a list / a dictionary / a set, starting value, category and description, and the two switches **Keep it for next time** and **Change it in the property panel**. On a function page the same list holds that function's locals. See [Blueprints](help:blueprints#variables).
 
 - Drag a variable onto the canvas and pick **Get** or **Set**; hold Ctrl while dragging for **Get**, Alt for **Set**. Drop it on a pin to fill that pin.
 - Right-click an input pin and choose **Promote to variable** to make a variable from the value in it and connect it.
@@ -255,27 +257,21 @@ In the logic, `for (const shooter of Fire.all()) shooter.fire();` (or `mapping.a
 
 ## Structures, enums and classes
 
-Besides components, the logic can declare the three things Unreal Blueprints have and the blueprints draw as blocks. All of them are plain TypeScript in the same file, so typing them by hand and making them in the blueprint give the same blocks.
+**Structures** and **enums** are types of a blueprint: **+** on **Structures** and **Enums** in **My blueprint** makes one, and the editor takes its fields or options. See [Blueprints](help:blueprints#structs) for how they are used.
 
-**Structures** group a few typed fields. Click **+** on **Structures** in **My blueprint**; the editor lists the fields, their types and whether a field may be left out (`名字?: string`). The blueprints have **Make** (one input per field, gives the structure) and **Break** (the structure in, one output per field); a field read is written `起点.x`, and making one is `{ x: 0.5, y: 0.5 }`.
+Code uses TypeScript's own forms: a structure is an `interface`, and an enum is a `const` object with a union type next to it (TypeScript's `enum` cannot be stripped). They belong to code only, and blueprints cannot see them.
 
 ```ts
 interface 位置 {
   x: number
   y: number
 }
-```
 
-**Enums** are a fixed set of options. TypeScript's `enum` cannot be stripped, so an enum is a `const` object with a union type next to it; the editor writes both and keeps them the same when you rename it:
-
-```ts
 const 阵营 = { 红: "红", 蓝: "蓝" } as const
 type 阵营 = typeof 阵营[keyof typeof 阵营]
 ```
 
-The blueprints have one block per option (`阵营.红`) and **Switch on** the enum, which has one output per option; compare two values with the usual equality block. A variable or a field whose type is the enum can only be given its options.
-
-**Classes** hold data and functions and are not on the picture. Click **+** on **Classes**; the editor adds variables, functions and dispatchers, marks any of them private, gives the class a constructor or a parent class, and each function gets a page in the blueprint like a component's functions do.
+**Classes** hold data and functions, are not on the picture, and are invisible to blueprints. Write a plain TypeScript class:
 
 ```ts
 class 敌人 {
@@ -296,13 +292,11 @@ class 精英 extends 敌人 {
 }
 ```
 
-`private` is TypeScript's own modifier: it is stripped when the logic runs, so it keeps the code readable and the editor tidy rather than locking the field at run time. A subclass function that overrides its parent's shows **Call parent** in the blueprint (`super.受伤(…)`).
-
-The blueprints have **New** (the constructor's arguments, gives the object), **Cast to** (`对象 instanceof 敌人` with "is" and "is not" outputs), reading and setting a member, calling a method, and **Fire** / **Bind** / **Unbind** for the event dispatchers a class declares (`this.event()`; binding gives a subscription object, unbinding calls its `dispose()`).
+`private` is TypeScript's own modifier: it is stripped when the logic runs, so it keeps the code readable rather than locking the field at run time. A subclass function that overrides its parent's uses plain `super.受伤(…)`.
 
 ## Tasks
 
-A task is logic that runs on its own, such as daily check-ins or farming: it does not change with the profile and keeps going when you switch games; your keys keep working, so you can play by hand while it runs. Select **New task** on the hub's **Tasks** page, and GameScrcpy writes a `task.ts` that runs as it is into the task's folder:
+A task is logic that runs on its own, such as daily check-ins or farming: it does not change with the profile and keeps going when you switch games; your keys keep working, so you can play by hand while it runs. Select **New task** on the hub's **Tasks** page; the menu offers **Blueprint task**, **Code task** and **From an example…**: a blueprint task writes `task.gsbp`, and a code task writes a `task.ts` that runs as it is. A code task looks like this:
 
 ```ts
 export default class Farm extends Task {
@@ -318,11 +312,11 @@ export default class Farm extends Task {
 }
 ```
 
-- The settings declared in `static params` (`param.number`, `param.text`, `param.toggle`) show on the right of the Tasks page; the values you choose are in `this.params`.
+- The settings declared in `static params` (`param.number`, `param.text`, `param.toggle`) show on the right of the Tasks page; the values you choose are in `this.params`. In a blueprint task, a variable with **Change it in the property panel** is a setting.
 - What `this.progress(…)` writes shows on the task's card and in the **Tasks** menu on the mirror window's toolbar.
 - On the Tasks page, tick the phones to run it on; each runs its own copy. **How it starts** can be a time every day or once; at that time it starts on the ticked phones that are mirroring. When it fails, it can run once more.
 - A task can use the components of the profile in use on that phone, such as `controls.pick.tap()`; their live state and key events belong to the profile's logic.
-- **Edit logic** on the Tasks page opens its code; **Run** starts the task again on the chosen phone.
+- **Edit logic** on the Tasks page opens its logic (blueprint or code); **Run** starts the task again on the chosen phone.
 
 ## The vision workbench
 
@@ -350,9 +344,9 @@ To look at a single pixel, `vision.pickColor(point(0.5, 0.1))` gives its color, 
 
 To do something else once a template or a color shows up, write it with these functions.
 
-## Do several things at the same time (blueprint)
+## Doing several things at once
 
-In the blueprint, drag a second wire from an exec output that already has one onto another block's exec input: from then on both runs start together and neither waits for the other. There is no block for this; the code writes it as `await parallel(...)`, one arrow function per wire:
+In code, `await parallel(...)` takes one arrow function per thing and waits for all of them:
 
 ```ts
 await parallel(async () => {
@@ -362,12 +356,12 @@ await parallel(async () => {
 });
 ```
 
-Dragging a third wire from the same output adds another arrow function. Removing one of the wires (select it and delete it, or Alt-click the output to remove them all) removes that arrow function too, and when only one is left the code goes back to plain statements. Dragging from an exec output that has no wire yet still puts the new block right after it.
+A blueprint has no **Parallel** block: to run several paths at once, start them with a **Sequence** (a path that reaches a waiting block is not waited for), or call a custom event from elsewhere, where each call gets a run of its own. See [Blueprints](help:blueprints#flow).
 
 ## Check and run
 
-- Use the profile on a mirrored phone. The logic starts by itself. Saving `logic.ts` reloads it; you do not need to reconnect.
-- If the logic fails, the mirror window shows the error, with the file and the line. The logic view shows it in **Console** too.
+- Use the profile on a mirrored phone. The logic starts by itself. Saving reloads it (code and blueprints alike); you do not need to reconnect.
+- If the logic fails, the mirror window shows the error, with the file and the line; a blueprint error names its block. The logic view shows it in **Console** too.
 - Lines written with `log.info`, `log.warn` and `log.error` also go to GameScrcpy's log file, in the `logs` folder next to the `profiles` folder.
 
 ## The command-line tool
@@ -376,8 +370,8 @@ Dragging a third wire from the same output adds another arrow function. Removing
 
 | Command | What it does |
 |---|---|
-| `.\gs.exe check <folder>` | Checks the logic, until it says "no problems". |
-| `.\gs.exe types <folder>` | Updates the type files after you change `profile.json` or the resources, so an outside editor knows the new keys and names. |
+| `.\gs.exe check <folder>` | Checks the logic (code and blueprints), until it says "no problems". |
+| `.\gs.exe types <folder>` | Updates the type files after you change `profile.json`, the resources or a blueprint, so an outside editor knows the new keys, names and the functions blueprints give. |
 | `.\gs.exe run <folder> --replay <session.json>` | Plays a session file (key presses with their times) and prints what the logic would do. |
 | `.\gs.exe test <folder>` | Runs the tests in the folder's `tests` folder. |
 | `.\gs.exe new <new folder> --profile <profile.json>` | Makes a profile folder with logic from an exported profile. |

@@ -41,7 +41,7 @@ Extensions can bring profiles. They are marked **Read-only**, but you can still 
 
 ## Share a profile
 
-A profile is either a single `.json` file or a profile folder. A profile folder holds `profile.json` with the keys, and can also hold logic (`logic.ts` or `logic.js`) and pictures (see [Getting started with scripts](help:scripts)).
+A profile is either a single `.json` file or a profile folder. A profile folder holds `profile.json` with the keys, and can also hold logic (code in `logic.ts` or `logic.js`, blueprints in `logic.gsbp`) and pictures (see [Getting started with scripts](help:scripts) and [Blueprints](help:blueprints)).
 
 ![A profile folder is exported as one .gsprofile file; send it to a friend, who imports it on the Profiles page.](figure:profile-share)
 

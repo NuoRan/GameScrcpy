@@ -41,7 +41,7 @@
 
 ## 分享方案
 
-方案可以是一个 `.json` 文件，也可以是一个方案文件夹。方案文件夹里有存放键位的 `profile.json`，还可以有逻辑（`logic.ts` 或 `logic.js`）和图片（见[脚本入门](help:scripts)）。
+方案可以是一个 `.json` 文件，也可以是一个方案文件夹。方案文件夹里有存放键位的 `profile.json`，还可以有逻辑（代码 `logic.ts` 或 `logic.js`，蓝图 `logic.gsbp`）和图片（见[脚本入门](help:scripts)与[蓝图](help:blueprints)）。
 
 ![方案文件夹导出成一个 .gsprofile 文件，发给朋友，对方在“方案”页导入就能用。](figure:profile-share)
 

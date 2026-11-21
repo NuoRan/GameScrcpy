@@ -45,7 +45,7 @@ The user interface is available in Simplified Chinese and English, and language 
 
 ### Blueprints and scripts
 
-- **Blueprints are code**: each key has its own file, and its nodes and wires are the same thing as its TypeScript, so you can switch between the two at any time; shared functions live in a function library that every page can call.
+- **Blueprints and code**: a blueprint is a `.gsbp` file of its own, drawn with blocks and wires and compiled into JavaScript when it is saved; code stays TypeScript. Both can live in one profile: a blueprint uses `library.ts` functions as blocks, and code imports a blueprint's public functions and events. Shared functions and macros go in a function library that every blueprint can call.
 - **Vision**: find pictures and colors on the phone's screen, and read text with the OCR built into Windows.
 - **Tasks**: automations that run on a schedule or on demand.
 - **Debugging**: breakpoints, stepping and live values; test against a recording without a phone.

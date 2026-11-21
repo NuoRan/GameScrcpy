@@ -1,6 +1,6 @@
 # 架构概览
 
-> In short: a Qt Quick app on Windows talks to its own Java server on the phone over a binary protocol shared by both sides. Video is decoded on the graphics card and drawn by Qt Quick on the same Direct3D 11 device; input goes through a profile engine and, when a profile has logic, through TypeScript running in QuickJS. All modules except the interface layer are plain C++ without Qt.
+> In short: a Qt Quick app on Windows talks to its own Java server on the phone over a binary protocol shared by both sides. Video is decoded on the graphics card and drawn by Qt Quick on the same Direct3D 11 device; input goes through a profile engine and, when a profile has logic, through TypeScript or blueprints compiled to JavaScript, running in QuickJS. All modules except the interface layer are plain C++ without Qt.
 
 ## 整体
 
@@ -9,7 +9,7 @@ flowchart LR
     subgraph PC["Windows 电脑"]
         UI["界面<br/>Qt Quick（ui、app）"]
         IN["输入<br/>键鼠、手柄 → 方案引擎（input）"]
-        LG["逻辑<br/>蓝图 / TypeScript（bp、codedebug、script）"]
+        LG["逻辑<br/>蓝图（.gsbp）/ TypeScript（bp、codedebug、script）"]
         SS["会话<br/>握手、通道、续连（session）"]
         MD["解码与显示<br/>FFmpeg D3D11VA（media）→ 共享 D3D11 设备（render）"]
         HW["其他触控方式<br/>AOA（libusb）、扩展提供的触控盒"]
@@ -60,7 +60,7 @@ ESP32 触控盒（固件、刷写与板子的协议）在 2.1 改为社区扩展
 | `record` | 录像：录下画面、声音与操作，导出 MP4，回放时提供录下的画面给识图 |
 | `vision` | 识图：模板匹配、找色、积分图与 SIMD 加速 |
 | `tsstrip` | 去掉 TypeScript 的类型标注，让逻辑直接在 QuickJS 里运行 |
-| `bp` | 蓝图：TypeScript 与节点图互相转换，对蓝图的编辑写回代码，两边始终是同一份内容 |
+| `bp` | 蓝图：`.gsbp` 文件的读写、方块目录与校验、把蓝图编译成 JavaScript（命名空间 `gs::bp`）；画布与编辑器用的模型也在这里 |
 | `codedebug` | 代码调试：给 TypeScript 的语句插入调试探测点，供逐行调试用 |
 | `script` | 脚本运行时：QuickJS-ng 引擎（每个会话一个）、接口表、确定性回放、生成类型声明与接口文档 |
 | `scripthost`、`exthost` | 与两个子进程通信的管道协议、沙箱与宿主 |
@@ -82,6 +82,6 @@ ESP32 触控盒（固件、刷写与板子的协议）在 2.1 改为社区扩展
 - **协议两端一致**：协议改动先改 `protocol/SPEC.md`，再改向量生成器 `protocol/tools/gen_vectors.py`，C++ 与 Java 两边的测试都要逐字节通过。
 - **不靠固定延时同步**：产品代码里不 sleep、不用带延时的单发定时器；设备状态来自服务端的消息，而不是解析命令输出。源码规则检查（`tools/check_source_rules.py`）会拦下这两类写法。
 - **线程**：界面、解码、输入与每个会话的逻辑各在自己的线程；按键到触控帧在输入线程上完成，不受界面卡顿影响。
-- **蓝图就是代码**：方案逻辑只存 TypeScript（每个键位一个文件、函数库一个文件），蓝图是它的另一种显示与编辑方式，不另存一份图。
+- **蓝图与代码是两种文件**：方案逻辑可以写成 TypeScript，也可以画成 `.gsbp` 蓝图。蓝图存自己的图（方块、连线、函数、变量），保存后编译成 JavaScript，由现有的脚本引擎运行，不变成代码；代码可以 `import` 蓝图公开的函数与事件，蓝图可以把 `library.ts` 的函数当方块用。代码调试的按行断点由 `codedebug` 在语法树上插探针。
 - **数据位置**：设置、方案与日志在 `%APPDATA%\GameScrcpy`；便携版（程序旁有 `portable.flag`）存在程序旁的 `data` 文件夹。
 - **依赖入库**：第三方依赖固定版本放在 `third_party/`，配置阶段不联网。

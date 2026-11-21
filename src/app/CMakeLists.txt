@@ -516,6 +516,7 @@ qt_add_resources(gs_help_articles "help_articles"
     FILES
         help/index.json
         help/en/aoa-driver.md
+        help/en/blueprints.md
         help/en/capture-card.md
         help/en/companion.md
         help/en/connecting.md
@@ -529,6 +530,7 @@ qt_add_resources(gs_help_articles "help_articles"
         help/en/touch-box.md
         help/en/tours.md
         help/zh_CN/aoa-driver.md
+        help/zh_CN/blueprints.md
         help/zh_CN/capture-card.md
         help/zh_CN/companion.md
         help/zh_CN/connecting.md

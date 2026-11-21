@@ -88,6 +88,16 @@
           "meta": [{ "icon": "flask-conical", "text": { "en": "For players who like to tinker", "zh_CN": "适合喜欢折腾的玩家" } }]
         },
         {
+          "slug": "blueprints",
+          "icon": "workflow",
+          "tile": "rose",
+          "title": { "en": "Blueprints", "zh_CN": "蓝图" },
+          "summary": {
+            "en": "Draw the logic as blocks and wires in a .gsbp file of its own: the canvas, events, flow, variables, functions, macros, timers, timelines and the block families.",
+            "zh_CN": "用方块和连线在自己的 .gsbp 文件里画逻辑：画布、事件、流程、变量、函数、宏、定时器、时间轴，以及各方块家族。"
+          }
+        },
+        {
           "slug": "tours",
           "icon": "navigation",
           "tile": "azure",
