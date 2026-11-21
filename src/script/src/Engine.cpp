@@ -1689,6 +1689,7 @@ void Engine::invoke(Script& script, TaskId id, JSValueConst function, JSValueCon
             JS_FreeValue(ctx, JS_GetException(ctx));
             signal = JS_UNDEFINED;
         }
+        JS_FreeValue(ctx, task->signal);
         task->signal = signal;
     }
     JSValue result = JS_Call(ctx, function, JS_UNDEFINED, 1, &context);

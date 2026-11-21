@@ -91,7 +91,7 @@ public:
 
     void start(std::string_view handler)
     {
-        m_engine.start(1, 1, std::string(handler));
+        m_engine.start(m_ids.fetch_add(1, std::memory_order_relaxed) + 1, 1, std::string(handler));
     }
 
     void runTimers()
