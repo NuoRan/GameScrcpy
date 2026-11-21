@@ -241,6 +241,21 @@ constexpr FamilyLabel kPoints[] = {
 
 constexpr FamilyLabel kFlow[] = {
     {"node:waitUntil", QT_TRANSLATE_NOOP("Blueprint", "Wait Until")},
+    {"node:nextFrame", QT_TRANSLATE_NOOP("Blueprint", "Delay Until Next Frame")},
+    {"node:fail", QT_TRANSLATE_NOOP("Blueprint", "Fail")},
+    {"node:forEachReverse", QT_TRANSLATE_NOOP("Blueprint", "For Each Loop (Reverse)")},
+    {"node:forEachMap", QT_TRANSLATE_NOOP("Blueprint", "For Each Map")},
+    {"node:forEachEnum", QT_TRANSLATE_NOOP("Blueprint", "For Each Enum")},
+    {"pin:interval", QT_TRANSLATE_NOOP("Blueprint", "Interval")},
+    {"pin:timeout", QT_TRANSLATE_NOOP("Blueprint", "Timeout")},
+    {"pin:message", QT_TRANSLATE_NOOP("Blueprint", "Message")},
+    {"pin:key", QT_TRANSLATE_NOOP("Blueprint", "Key")},
+    {"pin:map", QT_TRANSLATE_NOOP("Blueprint", "Map")},
+    {"pin:completed", QT_TRANSLATE_NOOP("Blueprint", "Completed")},
+    {"detail:enum", QT_TRANSLATE_NOOP("Blueprint", "Enum")},
+    {"diag:noEnumChosen", QT_TRANSLATE_NOOP("Blueprint", "Choose the enum to loop over")},
+    {"diag:missingEnum", QT_TRANSLATE_NOOP("Blueprint", "The enum “%1” does not exist")},
+    {"reason:noEnum", QT_TRANSLATE_NOOP("Blueprint", "Choose an enum")},
 };
 
 constexpr FamilyLabel kMath[] = {

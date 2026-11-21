@@ -5913,7 +5913,36 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         },
     });
 )js",
-    R"js(    bpExtra.flow = freeze({});
+    R"js(    bpExtra.flow = freeze({
+        fail: (message) => {
+            const text = bpTextOf(message);
+            throw new Error(text === "" ? "The logic failed" : text);
+        },
+        nextFrame: async (path) => {
+            if (bpStopped(path)) {
+                return;
+            }
+            await globalThis.sleep(16);
+        },
+        waitUntil: async (path, test, interval, timeout) => {
+            const gap = Math.max(1, Math.round(Number(interval) || 0) || 100);
+            const limit = Math.max(0, Math.round(Number(timeout) || 0));
+            const started = now();
+            for (;;) {
+                if (bpStopped(path)) {
+                    return false;
+                }
+                if (test()) {
+                    return false;
+                }
+                if (limit > 0 && now() - started >= limit) {
+                    return true;
+                }
+                const left = limit > 0 ? started + limit - now() : gap;
+                await globalThis.sleep(limit > 0 ? Math.max(1, Math.round(Math.min(gap, left))) : gap);
+            }
+        },
+    });
 )js",
     R"js(    const bpMathNumber = (value) => {
         const number = Number(value);

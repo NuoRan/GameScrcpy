@@ -852,7 +852,7 @@ TEST_CASE("read_blueprint reads a .gsbp blueprint and edit_blueprint adds a bloc
     const McpOutcome read = setup.run(QStringLiteral("read_blueprint"),
                                       {{QStringLiteral("target"), QStringLiteral("profile:blue")},
                                        {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
-                                       {QStringLiteral("catalog"), QStringLiteral("sleep")}});
+                                       {QStringLiteral("catalog"), QStringLiteral("toast")}});
     CAPTURE(textOf(read).toStdString());
     REQUIRE_FALSE(read.failed);
     const QJsonObject starter = objectOf(read);
@@ -872,18 +872,18 @@ TEST_CASE("read_blueprint reads a .gsbp blueprint and edit_blueprint adds a bloc
     }
     CHECK_FALSE(starterError);
     CHECK(starter.value(QStringLiteral("members")).toObject().value(QStringLiteral("functions")).toArray().isEmpty());
-    QString sleep;
+    QString toast;
     for (const QJsonValue& entry : starter.value(QStringLiteral("catalog")).toArray()) {
         const QJsonObject item = entry.toObject();
-        if (item.value(QStringLiteral("call")).toString() == u"sleep") {
-            sleep = item.value(QStringLiteral("id")).toString();
+        if (item.value(QStringLiteral("call")).toString() == u"ui.toast") {
+            toast = item.value(QStringLiteral("id")).toString();
         }
     }
-    REQUIRE_FALSE(sleep.isEmpty());
-    CHECK(sleep == u"call.api:sleep");
+    REQUIRE_FALSE(toast.isEmpty());
+    CHECK(toast == u"call.api:ui.toast");
 
     const QJsonArray operations{
-        QJsonObject{{QStringLiteral("op"), QStringLiteral("add")}, {QStringLiteral("id"), sleep},
+        QJsonObject{{QStringLiteral("op"), QStringLiteral("add")}, {QStringLiteral("id"), toast},
                     {QStringLiteral("x"), 400}, {QStringLiteral("y"), 200}},
         QJsonObject{{QStringLiteral("op"), QStringLiteral("connect")}, {QStringLiteral("from"), event},
                     {QStringLiteral("fromPin"), QStringLiteral("then")}, {QStringLiteral("to"), QStringLiteral("$0")},
@@ -1049,10 +1049,10 @@ TEST_CASE("R10: a refused blueprint operation writes nothing and $0 names the bl
          {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
          {QStringLiteral("operations"),
           QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("add")},
-                                 {QStringLiteral("id"), QStringLiteral("call.api:sleep")}},
+                                 {QStringLiteral("id"), QStringLiteral("flow.delay")}},
                      QJsonObject{{QStringLiteral("op"), QStringLiteral("setValue")},
                                  {QStringLiteral("node"), QStringLiteral("$0")},
-                                 {QStringLiteral("pin"), QStringLiteral("ms")},
+                                 {QStringLiteral("pin"), QStringLiteral("duration")},
                                  {QStringLiteral("value"), 250}},
                      QJsonObject{{QStringLiteral("op"), QStringLiteral("connect")},
                                  {QStringLiteral("from"), QStringLiteral("n1")},
@@ -1084,7 +1084,8 @@ TEST_CASE("R10: a refused blueprint operation writes nothing and $0 names the bl
                                  .value(QStringLiteral("nodes"))
                                  .toArray();
     REQUIRE(nodes.size() == 2);
-    CHECK(nodes.at(1).toObject().value(QStringLiteral("values")).toObject().value(QStringLiteral("ms")).toInt() == 250);
+    CHECK(nodes.at(1).toObject().value(QStringLiteral("values")).toObject().value(QStringLiteral("duration")).toInt()
+          == 250);
 }
 
 TEST_CASE("R10: blueprint variable and type operations write members, and read_blueprint's catalog takes words")
