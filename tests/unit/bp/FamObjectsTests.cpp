@@ -204,6 +204,13 @@ TEST_CASE("R10: object.bind takes a delegate and gives a subscription")
     CHECK(typeOf(panel, "type") == "text");
     CHECK(typeOf(panel, "target") == "object:UiPanel");
 
+    const gs::bp::NodeSpec subscription =
+        specOfType(context, "object.bind", {{"owner", "BleDevice"}, {"event", "subscribe"}});
+    CHECK(subscription.problem.empty());
+    CHECK(subscription.latent);
+    CHECK(pinIds(subscription.inputs) == "exec,target,service,characteristic,options,delegate");
+    CHECK(pinIds(subscription.outputs) == "then,subscription");
+
     const gs::bp::NodeSpec wrong =
         specOfType(context, "object.bind", {{"owner", "Finger"}, {"event", "down"}});
     CHECK_FALSE(wrong.problem.empty());
@@ -247,6 +254,8 @@ TEST_CASE("R10: the picker lists the members of the API objects")
     CHECK(hasEntry(all, "object.get:Component:enabled"));
     CHECK(hasEntry(all, "object.set:Component:enabled"));
     CHECK(hasEntry(all, "object.bind:Component:onPress"));
+    CHECK(hasEntry(all, "object.bind:BleDevice:subscribe"));
+    CHECK_FALSE(hasEntry(all, "object.call:BleDevice:subscribe"));
     CHECK(hasEntry(all, "object.call:ext:call"));
     CHECK(hasEntry(all, "object.call:globals:set"));
     CHECK_FALSE(hasEntry(all, "object.get:CapturedImage:save"));
@@ -311,7 +320,7 @@ TEST_CASE("R10: object blocks that do not match the member are reported")
     add("n1", "object.call", {{"owner", "Finger"}, {"member", "nope"}});
     add("n2", "object.set", {{"owner", "CapturedImage"}, {"member", "width"}});
     add("n3", "object.get", {{"owner", "Finger"}, {"member", "move"}});
-    add("n4", "object.bind", {{"owner", "Finger"}, {"member", "down"}});
+    add("n4", "object.bind", {{"owner", "Finger"}, {"event", "down"}});
     add("n5", "object.call", {{"owner", "Nowhere"}, {"member", "x"}});
     const std::vector<gs::bp::Diagnostic> diagnostics = gs::bp::validate(asset, context);
     CHECK(hasCode(diagnostics, "bp.missingMember"));

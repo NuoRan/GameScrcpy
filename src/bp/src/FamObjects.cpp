@@ -49,7 +49,7 @@ TypeRef namedType(const std::string& name)
 [[nodiscard]] bool returnsSubscription(const Api& api, const TypeRef& returns,
                                        const std::vector<TypeParam>& params)
 {
-    if (!isName(returns, "Subscription")) {
+    if (!isHandleType(api, returns)) {
         return false;
     }
     return std::any_of(params.begin(), params.end(),

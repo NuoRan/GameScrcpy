@@ -884,8 +884,6 @@ std::vector<TypeProp> propsOf(const Api& api, const TypeRef& type)
     return props;
 }
 
-namespace {
-
 bool isHandleType(const Api& api, const TypeRef& type)
 {
     const TypeRef handle = awaited(withoutEmpty(type));
@@ -903,6 +901,8 @@ bool isHandleType(const Api& api, const TypeRef& type)
         return !member.property && (member.name == "close" || member.name == "dispose");
     });
 }
+
+namespace {
 
 const ApiMember& menuOnMember()
 {
