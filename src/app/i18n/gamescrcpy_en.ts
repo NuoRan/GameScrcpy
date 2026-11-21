@@ -159,14 +159,14 @@
     <name>BlueprintReferences</name>
     <message numerus="yes">
         <source>%n block(s) match %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n block matches %1</numerusform>
+            <numerusform>%n blocks match %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n reference(s) to %1</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n reference to %1</numerusform>
             <numerusform>%n references to %1</numerusform>
         </translation>
@@ -429,9 +429,9 @@
     <name>LogicView</name>
     <message numerus="yes">
         <source>Removed in this draft: %n block(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Removed in this draft: %n block</numerusform>
+            <numerusform>Removed in this draft: %n blocks</numerusform>
         </translation>
     </message>
 </context>
