@@ -387,4 +387,104 @@ TEST_CASE("R10: an implementing control registers its interface functions under 
     CHECK(result.javascript.find("takeDamage: (...__a) => {") != std::string::npos);
     CHECK(result.javascript.find("const __f = __bp.frame(") != std::string::npos);
     CHECK(result.javascript.find(", __bpInst);") != std::string::npos);
+
+TEST_CASE("R10 WF: an interface function with an output is a signature and has no problems")
+{
+    const std::vector<Diagnostic> problems = validate(bp_test::parse(kInterfaceFile), *bp_test::context());
+    for (const Diagnostic& item : problems) {
+        CAPTURE(item.code);
+        CAPTURE(item.text);
+        CHECK(item.severity != Severity::Error);
+    }
+}
+
+TEST_CASE("R10 WF: an interface call's target lists the controls that implement the interface")
+{
+    InterfaceFunction take = function("takeDamage", {param("p1", "amount", "float")}, {});
+    take.inputs.front().defaultValue = 0.0;
+    InterfaceInfo info = damageable({take});
+    info.implementers = {"tapG"};
+    const std::shared_ptr<Context> context = std::make_shared<Context>(*bp_test::context("logic.gsbp"));
+    context->interfaces = {info};
+    Asset profile = bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "graphs": [ { "id": "g1", "kind": "event",
+        "nodes": [ { "id": "n1", "type": "call.interface", "data": { "interface": "Damageable", "function": "takeDamage" } } ],
+        "wires": [] } ]
+    })json");
+    const Graph& canvas = profile.graphs.front();
+    const NodeSpec call = specOf(profile, canvas, canvas.nodes[0], *context);
+    REQUIRE(call.inputs.size() == 3);
+    CHECK(call.inputs[1].id == "target");
+    CHECK_FALSE(call.inputs[1].optional);
+    CHECK(call.inputs[1].defaultValue.is_null());
+    REQUIRE(call.inputs[1].choices.size() == 1);
+    CHECK(call.inputs[1].choices.front().value == "tapG");
+}
+
+TEST_CASE("R10 WF: a new interface call names a control that implements the interface")
+{
+    InterfaceInfo info = damageable({function("takeDamage", {}, {})});
+    info.implementers = {"tapG"};
+    const std::shared_ptr<Context> context = std::make_shared<Context>(*bp_test::context("logic.gsbp"));
+    context->interfaces = {info};
+    Asset profile = bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "graphs": [ { "id": "g1", "kind": "event", "nodes": [], "wires": [] } ]
+    })json");
+    Blueprint editor(std::make_shared<const Asset>(profile), context);
+    const Outcome added = editor.add("g1", "call.interface:Damageable:takeDamage", 200, 200, "", "");
+    REQUIRE(added.ok());
+    REQUIRE(added.asset != nullptr);
+    const Graph* canvas = findGraph(*added.asset, "g1");
+    REQUIRE(canvas != nullptr);
+    REQUIRE(canvas->nodes.size() == 1);
+    const Node& node = canvas->nodes.front();
+    REQUIRE(node.values.contains("target"));
+    CHECK(node.values["target"].get<std::string>() == "tapG");
+    const std::vector<Diagnostic> problems = validate(*added.asset, *context);
+    CHECK(std::none_of(problems.begin(), problems.end(), [](const Diagnostic& item) {
+        return item.code == "bp.requiredPin" && item.pin == "target";
+    }));
+}
+
+TEST_CASE("R10 WF: an interface call without an implementing control keeps the target required")
+{
+    const std::shared_ptr<Context> context = std::make_shared<Context>(*bp_test::context("logic.gsbp"));
+    context->interfaces = {damageable({function("takeDamage", {}, {})})};
+    Asset profile = bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "graphs": [ { "id": "g1", "kind": "event",
+        "nodes": [ { "id": "n1", "type": "call.interface", "data": { "interface": "Damageable", "function": "takeDamage" } } ],
+        "wires": [] } ]
+    })json");
+    const NodeSpec call = specOf(profile, profile.graphs.front(), profile.graphs.front().nodes.front(), *context);
+    REQUIRE(call.inputs.size() == 2);
+    CHECK_FALSE(call.inputs[1].optional);
+    CHECK(call.inputs[1].defaultValue.is_null());
+    CHECK(call.inputs[1].choices.size() == context->controls.size());
+    const std::vector<Diagnostic> problems = validate(profile, *context);
+    CHECK(std::any_of(problems.begin(), problems.end(), [](const Diagnostic& item) {
+        return item.code == "bp.requiredPin" && item.pin == "target";
+    }));
+}
+
+TEST_CASE("R10 WF: an interface input with a default is not required at the call")
+{
+    const std::shared_ptr<Context> context = std::make_shared<Context>(*bp_test::context("logic.gsbp"));
+    context->interfaces = {damageable({function("takeDamage", {param("p1", "amount", "float"),
+                                                               param("p2", "bonus", "float")},
+                                                              {})})};
+    context->interfaces.front().functions.front().inputs[0].defaultValue = 0.0;
+    Asset profile = bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "graphs": [ { "id": "g1", "kind": "event",
+        "nodes": [ { "id": "n1", "type": "call.interface", "data": { "interface": "Damageable", "function": "takeDamage" } } ],
+        "wires": [] } ]
+    })json");
+    const NodeSpec call = specOf(profile, profile.graphs.front(), profile.graphs.front().nodes.front(), *context);
+    REQUIRE(call.inputs.size() == 4);
+    CHECK(call.inputs[2].id == "p1");
+    CHECK(call.inputs[2].optional);
+    CHECK_FALSE(call.inputs[3].optional);
 }

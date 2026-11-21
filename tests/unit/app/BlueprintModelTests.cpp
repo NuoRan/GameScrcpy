@@ -693,6 +693,17 @@ TEST_CASE("R10 BP-APP-110 a timeline node gives its settings to the editor and t
     const QVariantList after = model.timeline(QStringLiteral("n2")).value(QStringLiteral("tracks")).toList();
     REQUIRE(after.size() == 1);
     CHECK(after[0].toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Fast"));
+    bool loopNamed = false;
+    for (const QVariant& group : model.details().value(QStringLiteral("groups")).toList()) {
+        for (const QVariant& entry : group.toMap().value(QStringLiteral("fields")).toList()) {
+            const QVariantMap field = entry.toMap();
+            if (field.value(QStringLiteral("name")).toString() == QStringLiteral("loop")) {
+                loopNamed = field.value(QStringLiteral("kind")).toString() == QStringLiteral("toggle")
+                            && field.value(QStringLiteral("label")).toString() == QStringLiteral("Loop");
+            }
+        }
+    }
+    CHECK(loopNamed);
     CHECK_FALSE(model.editTimeline(QStringLiteral("n2"), QStringLiteral("length"), 0).isEmpty());
     CHECK(model.timeline(QStringLiteral("n2")).value(QStringLiteral("name")).toString() == QStringLiteral("Swipe"));
     CHECK(model.timeline(QStringLiteral("missing")).isEmpty());

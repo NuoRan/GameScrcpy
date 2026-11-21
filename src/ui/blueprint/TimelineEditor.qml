@@ -14,6 +14,7 @@ Item {
     property var spec: ({})
     property int trackIndex: -1
     property int selectedKey: -1
+    property real playhead: -1
 
     readonly property var tracks: spec.tracks ?? []
     readonly property var current: trackIndex >= 0 && trackIndex < tracks.length ? tracks[trackIndex] : null
@@ -49,12 +50,15 @@ Item {
             editor.trackIndex = 0
         if (editor.selectedKey >= editor.currentKeys.length)
             editor.selectedKey = -1
+        if (editor.playhead > editor.length)
+            editor.playhead = editor.length
     }
 
     onNodeKeyChanged: {
         editor.problem = ""
         editor.trackIndex = 0
         editor.selectedKey = -1
+        editor.playhead = -1
         editor.reload()
     }
 
@@ -139,7 +143,10 @@ Item {
     }
 
     function keyValue(key: var): real {
-        return Number(key.v ?? 0)
+        const value = key.v ?? 0
+        if (typeof value === "object")
+            return Number(value.x ?? 0)
+        return Number(value)
     }
 
     function keyPoint(key: var, axis: string): real {
@@ -147,16 +154,34 @@ Item {
         return Number(axis === "y" ? (point.y ?? 0) : (point.x ?? 0))
     }
 
-    function freeTime(): real {
+    function newKeyTime(): real {
         const keys = editor.currentKeys
-        let previous = 0
-        for (const key of keys) {
-            const at = Number(key.t ?? 0)
-            if (at - previous > 0.1)
-                return previous + 0.05
-            previous = at
+        let target = editor.playhead
+        if (target >= 0) {
+            const taken = keys.some(function (key) {
+                return Math.abs(Number(key.t ?? 0) - target) < 0.000001
+            })
+            if (!taken)
+                return target
         }
-        return Math.min(editor.length, previous + 0.05)
+        let last = 0
+        for (const key of keys)
+            last = Math.max(last, Number(key.t ?? 0))
+        let at = Math.min(editor.length, last + 0.05)
+        while (at > 0 && keys.some(function (key) { return Math.abs(Number(key.t ?? 0) - at) < 0.000001 }))
+            at = Math.max(0, at - 0.05)
+        return at
+    }
+
+    function setPlayhead(at: real) {
+        const keys = editor.currentKeys
+        editor.playhead = Math.min(editor.length, Math.max(0, at))
+        editor.selectedKey = -1
+        const near = keys.findIndex(function (key) {
+            return Math.abs(Number(key.t ?? 0) - editor.playhead) < 0.000001
+        })
+        if (near >= 0)
+            editor.selectedKey = near
     }
 
     function addKey() {
@@ -164,7 +189,7 @@ Item {
             return
         const list = editor.trackCopy()
         const keys = editor.keysOf(list[editor.trackIndex])
-        const at = Math.min(editor.length, Math.max(0, editor.freeTime()))
+        const at = Math.min(editor.length, Math.max(0, editor.newKeyTime()))
         let entry = { t: at, interp: "linear" }
         if (editor.valueTrack) {
             const kind = list[editor.trackIndex].kind
@@ -610,6 +635,7 @@ Item {
                                         spacing: Theme.space.xs
 
                                         NumberField {
+                                            objectName: "bpTimelineKeyTime"
                                             width: Theme.size.numberField
                                             value: Number(keyRow.modelData.t ?? 0)
                                             numbers: NumberScale {
@@ -623,6 +649,7 @@ Item {
                                         }
 
                                         NumberField {
+                                            objectName: editor.pointTrack ? "bpTimelineKeyX" : "bpTimelineKeyValue"
                                             width: editor.pointTrack ? Theme.size.numberField
                                                                      : Theme.size.numberField * 2
                                             visible: editor.valueTrack
@@ -638,6 +665,7 @@ Item {
                                         }
 
                                         NumberField {
+                                            objectName: "bpTimelineKeyY"
                                             width: Theme.size.numberField
                                             visible: editor.pointTrack
                                             value: editor.keyPoint(keyRow.modelData, "y")
@@ -751,6 +779,15 @@ Item {
                                 ctx.arc(x, y, Theme.size.bpFlowDot / 2, 0, Math.PI * 2)
                                 ctx.fill()
                             }
+                            if (editor.playhead >= 0) {
+                                const x = width * Math.min(1, Math.max(0, editor.playhead / editor.length))
+                                ctx.strokeStyle = Theme.colors.accentEdge
+                                ctx.lineWidth = Theme.size.stroke
+                                ctx.beginPath()
+                                ctx.moveTo(x, 0)
+                                ctx.lineTo(x, height)
+                                ctx.stroke()
+                            }
                         }
 
                         Connections {
@@ -758,7 +795,33 @@ Item {
 
                             function onSpecChanged() { curve.requestPaint() }
                             function onTrackIndexChanged() { curve.requestPaint() }
+                            function onPlayheadChanged() { curve.requestPaint() }
                         }
+                    }
+
+                    MouseArea {
+                        objectName: "bpTimelineCurveArea"
+                        x: curve.x
+                        y: curve.y
+                        width: curve.width
+                        height: curve.height
+                        enabled: editor.hasTrack
+                        cursorShape: Qt.CrossCursor
+                        onClicked: mouse => editor.setPlayhead(mouse.x / curve.width * editor.length)
+                    }
+
+                    Text {
+                        objectName: "bpTimelinePlayhead"
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.space.sm
+                        anchors.top: parent.top
+                        anchors.topMargin: Theme.space.xxs
+                        visible: editor.playhead >= 0
+                        textFormat: Text.PlainText
+                        text: qsTr("New keys at %1 s").arg(Number(editor.playhead.toFixed(2)))
+                        color: Theme.colors.accentText
+                        font.pixelSize: Theme.type.micro.size
                     }
 
                     Text {

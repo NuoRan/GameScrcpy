@@ -630,4 +630,3 @@ TEST_CASE("R10: a placed component's control information carries the settings of
     CHECK(context->controls[0].settings[1].kind == "toggle");
     CHECK(context->controls[0].settings[1].label == "loud");
     CHECK(context->controls[1].settings.empty());
-}

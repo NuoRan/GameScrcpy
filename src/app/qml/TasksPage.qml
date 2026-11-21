@@ -160,6 +160,7 @@ Item {
                 objectName: "newBlankTask"
                 iconName: "workflow"
                 text: qsTr("Blueprint task")
+                Accessible.name: text
                 onTriggered: page.create("blueprint")
             }
 
@@ -167,6 +168,7 @@ Item {
                 objectName: "newCodeTask"
                 iconName: "code-xml"
                 text: qsTr("Code task")
+                Accessible.name: text
                 onTriggered: page.create("code")
             }
 
@@ -174,6 +176,7 @@ Item {
                 objectName: "newTaskFromExample"
                 iconName: "sparkles"
                 text: qsTr("From an example…")
+                Accessible.name: text
                 enabled: TaskLibrary.examples.length > 0
                 onTriggered: exampleDialog.start()
             }

@@ -445,7 +445,7 @@ std::string iconOfType(std::string_view type)
         return "sliders-horizontal";
     }
     if (isContainer(*parsed)) {
-        return "list";
+        return "layers";
     }
     switch (parsed->base) {
     case Base::Bool:

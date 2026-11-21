@@ -326,6 +326,38 @@ Item {
             tryVerify(() => !picker.opened)
         }
 
+        function test_thePickerTakesTheFirstResultWithReturn() {
+            const picker = canvas.picker
+            picker.show(10, 10, 100, 100, "", "", "")
+            tryVerify(() => picker.opened)
+            const search = findChild(picker.contentItem, "bpPickerSearch")
+            tryVerify(() => search.activeFocus)
+            search.text = "fire"
+            compare(picker.items.length, 2)
+            compare(picker.current, 1)
+            keyClick(Qt.Key_Return)
+            compare(additions.count, 1)
+            compare(additions.signalArguments[0][0], "fire.press")
+        }
+
+        function test_thePickerMovesDownBeforeReturn() {
+            const picker = canvas.picker
+            picker.show(10, 10, 100, 100, "", "", "")
+            tryVerify(() => picker.opened)
+            const search = findChild(picker.contentItem, "bpPickerSearch")
+            tryVerify(() => search.activeFocus)
+            search.text = "fire"
+            compare(picker.current, 1)
+            keyClick(Qt.Key_Down)
+            compare(picker.current, 2)
+            keyClick(Qt.Key_Up)
+            compare(picker.current, 1)
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
+            compare(additions.count, 1)
+            compare(additions.signalArguments[0][0], "fire.release")
+        }
+
         function test_altClickDisconnects() {
             const pin = pinItem("branch", "cond", false)
             mouseClick(pin, pin.width / 2, pin.height / 2, Qt.LeftButton, Qt.AltModifier)

@@ -94,4 +94,12 @@ namespace detail {
 
 }
 
+struct InterfaceTargets {
+    std::string fallback;
+    std::vector<std::string> implementers;
+};
+
+[[nodiscard]] InterfaceTargets interfaceTargetsOf(const Asset& asset, const Context& context,
+                                                  std::string_view interfaceName);
+
 }

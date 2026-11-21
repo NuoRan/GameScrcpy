@@ -624,6 +624,9 @@ Item {
                 onDoubleTapped: {
                     if ((tile.modelData.ref ?? "") !== "")
                         keymapEditor.openComponent(tile.modelData.ref)
+                    else if (!tile.fresh)
+                        keymapEditor.notify(qsTr("This component is built in. Drag it onto the picture, or make a "
+                                                 + "component of your own to change how it works."), "info")
                 }
             }
 

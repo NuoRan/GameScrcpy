@@ -1024,7 +1024,7 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             continue;
         }
         for (const PinSpec& pin : nodeSpec.inputs) {
-            if (pin.exec || pin.optional) {
+            if (pin.exec || pin.optional || asset.kind == AssetKind::Interface) {
                 continue;
             }
             if (hasWireInto(graph, node.id, pin.id) || hasValue(node, pin.id)) {

@@ -421,6 +421,27 @@ TEST_CASE("R10: blueprint machine page shows the current state")
     CHECK((*entry)["kind"] == "entry");
 }
 
+TEST_CASE("R10 WF: a container variable shows an icon that the icon set has")
+{
+    const std::shared_ptr<const Asset> asset = std::make_shared<const Asset>(bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "variables": [ { "id": "v1", "name": "spots", "type": "list<point>", "default": [] },
+                     { "id": "v2", "name": "flags", "type": "bool", "default": false } ],
+      "graphs": [ { "id": "g1", "kind": "event", "name": "", "nodes": [], "wires": [], "comments": [] } ]
+    })json"));
+    const Blueprint bp = document(asset, viewContext());
+    const nlohmann::ordered_json bar = bp.sidebar("g1");
+    const nlohmann::ordered_json* vars = sectionOf(bar, "vars");
+    REQUIRE(vars != nullptr);
+    const nlohmann::ordered_json* spots = itemOf(*vars, "variable:v1");
+    REQUIRE(spots != nullptr);
+    CHECK((*spots)["icon"] == "layers");
+    CHECK((*spots)["icon"] != "list");
+    const nlohmann::ordered_json* flags = itemOf(*vars, "variable:v2");
+    REQUIRE(flags != nullptr);
+    CHECK((*flags)["icon"] == "power");
+}
+
 TEST_CASE("R10: blueprint sidebar carries places and actions")
 {
     const Blueprint bp = document(canvasAsset(), viewContext());

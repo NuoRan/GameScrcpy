@@ -1796,7 +1796,7 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
                     }
                 }
                 if (chosen.empty()) {
-                    chosen = b.context.ownControl;
+                    chosen = interfaceTargetsOf(b.asset, b.context, iface).fallback;
                 }
                 call += chosen.empty() ? std::string("null") : "globalThis.controls[" + jsString(chosen) + "]";
             }

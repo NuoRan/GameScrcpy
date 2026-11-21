@@ -1572,8 +1572,10 @@ Item {
             Select {
                 id: interfaceChoice
 
+                objectName: "addInterfaceChoice"
                 width: parent.width
-                Accessible.name: qsTr("Interface")
+                Accessible.name: interfaceChoice.currentIndex >= 0 ? interfaceChoice.currentText : qsTr("Interface")
+                Accessible.description: qsTr("Interface")
                 model: interfacePicker.choices.map(entry => entry.name)
                 currentIndex: interfacePicker.choices.length > 0 ? 0 : -1
             }

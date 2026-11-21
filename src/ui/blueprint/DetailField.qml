@@ -221,7 +221,8 @@ Column {
             displayText: !field.unset ? select.currentText
                                       : select.currentIndex >= 0 ? qsTr("Default · %1").arg(select.currentText)
                                                                  : qsTr("Default")
-            Accessible.name: field.spec.label ?? ""
+            Accessible.name: select.displayText !== "" ? select.displayText : (field.spec.label ?? "")
+            Accessible.description: field.spec.label ?? ""
             onActivated: index => {
                 field.edited(field.choices[index].value)
                 select.currentIndex = Qt.binding(() => field.choiceIndex())

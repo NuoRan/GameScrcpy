@@ -276,4 +276,25 @@ Outcome Blueprint::removeInterface(std::string_view name) const
     return changed(std::move(next));
 }
 
+InterfaceTargets interfaceTargetsOf(const Asset& asset, const Context& context, std::string_view interfaceName)
+{
+    InterfaceTargets made;
+    if (implemented(asset, interfaceName) && !context.ownControl.empty()) {
+        made.implementers.push_back(context.ownControl);
+    }
+    if (const InterfaceInfo* info = findInterface(context, interfaceName); info != nullptr) {
+        for (const std::string& control : info->implementers) {
+            if (std::find(made.implementers.begin(), made.implementers.end(), control) == made.implementers.end()) {
+                made.implementers.push_back(control);
+            }
+        }
+    }
+    if (!context.ownControl.empty()) {
+        made.fallback = context.ownControl;
+    } else if (!made.implementers.empty()) {
+        made.fallback = made.implementers.front();
+    }
+    return made;
+}
+
 }

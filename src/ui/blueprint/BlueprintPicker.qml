@@ -253,7 +253,7 @@ T.Popup {
             placeholderText: qsTr("Search blocks")
             onTextChanged: {
                 picker.openFolder = ""
-                Qt.callLater(picker.refresh)
+                picker.refresh()
             }
             Keys.onUpPressed: picker.step(-1)
             Keys.onDownPressed: picker.step(1)
@@ -287,6 +287,11 @@ T.Popup {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: picker.rows
+
+            Keys.onUpPressed: picker.step(-1)
+            Keys.onDownPressed: picker.step(1)
+            Keys.onReturnPressed: picker.choose(picker.current)
+            Keys.onEnterPressed: picker.choose(picker.current)
 
             delegate: Item {
                 id: row

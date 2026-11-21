@@ -613,6 +613,28 @@ void listInterfaces(Context& context, const std::filesystem::path& folder)
     }
 }
 
+void readInterfaceImplementers(Context& context, const std::vector<LoadedBlueprint>& blueprints)
+{
+    for (const LoadedBlueprint& blueprint : blueprints) {
+        if (blueprint.asset.kind != AssetKind::Control || blueprint.asset.interfaces.empty()) {
+            continue;
+        }
+        const std::string control = ownControlOf(blueprint.file);
+        if (control.empty()) {
+            continue;
+        }
+        for (const std::string& name : blueprint.asset.interfaces) {
+            const auto at = std::find_if(context.interfaces.begin(), context.interfaces.end(),
+                                         [&name](const InterfaceInfo& info) { return info.name == name; });
+            if (at == context.interfaces.end()
+                || std::ranges::find(at->implementers, control) != at->implementers.end()) {
+                continue;
+            }
+            at->implementers.push_back(control);
+        }
+    }
+}
+
 void listFiles(Context& context, const std::filesystem::path& folder)
 {
     constexpr std::string_view kNames[] = {"logic", "library", "task", "component"};
@@ -772,6 +794,7 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     fillLatent(*context, blueprints);
     readMacros(*context, blueprints);
     listInterfaces(*context, folder);
+    readInterfaceImplementers(*context, blueprints);
     listFiles(*context, folder);
     return context;
 }

@@ -78,6 +78,7 @@ struct InterfaceInfo {
     std::string name;
     std::string file;
     std::vector<InterfaceFunction> functions;
+    std::vector<std::string> implementers;
 };
 
 enum class ExternalKind : std::uint8_t { Function, Event };

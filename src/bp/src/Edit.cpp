@@ -699,6 +699,18 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
                                                           return customEventNamed(next, candidate);
                                                       });
     }
+    if (newType == "call.interface") {
+        Node& placed = canvas->nodes.back();
+        const auto target = placed.values.find("target");
+        const bool given = target != placed.values.end() && target->is_string()
+                        && !target->get<std::string>().empty();
+        if (!given) {
+            const std::string fallback = interfaceTargetsOf(next, context(), dataText(placed, "interface")).fallback;
+            if (!fallback.empty()) {
+                placed.values["target"] = fallback;
+            }
+        }
+    }
     if (newType == "flow.machine" && dataText(canvas->nodes.back(), "machine").empty()) {
         const std::string machineId = freshId(next, 'm');
         Graph machine;

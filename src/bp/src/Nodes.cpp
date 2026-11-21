@@ -1915,13 +1915,18 @@ bool Maker::calls()
         }
         s.title = target->name;
         execIn();
+        const InterfaceTargets willing = interfaceTargetsOf(a, c, iface);
         PinSpec pin = dataPin("target", pinLabel("pin:target", "Target"), "component", !c.ownControl.empty(), a, c);
-        if (pin.defaultValue.is_null() && !c.ownControl.empty()) {
+        if (!c.ownControl.empty()) {
             pin.defaultValue = c.ownControl;
+        } else if (!willing.implementers.empty()) {
+            std::erase_if(pin.choices, [&willing](const Choice& choice) {
+                return std::ranges::find(willing.implementers, choice.value) == willing.implementers.end();
+            });
         }
         in(std::move(pin));
         for (const Param& param : target->inputs) {
-            in(paramPin(a, c, param, false));
+            in(paramPin(a, c, param, !param.defaultValue.is_null()));
         }
         execOut("then");
         for (const Param& param : target->outputs) {
