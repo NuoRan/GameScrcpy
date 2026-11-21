@@ -21,10 +21,14 @@ namespace {
 
 constexpr const char* kContext = "Blueprint";
 
-struct Entry {
-    const char* key;
+struct Source {
     const char* text;
     const char* hint = nullptr;
+};
+
+struct Entry {
+    const char* key;
+    Source source;
 };
 
 constexpr Entry kEntries[] = {
@@ -1191,9 +1195,9 @@ const Tables& tables()
     static const Tables made = [] {
         Tables entries;
         for (const Entry& entry : kEntries) {
-            entries.text.emplace(entry.key, entry.text);
-            if (entry.hint != nullptr) {
-                entries.hint.emplace(entry.key, entry.hint);
+            entries.text.emplace(entry.key, entry.source.text);
+            if (entry.source.hint != nullptr) {
+                entries.hint.emplace(entry.key, entry.source.hint);
             }
         }
         addFamilyLabels(entries.text, entries.hint);

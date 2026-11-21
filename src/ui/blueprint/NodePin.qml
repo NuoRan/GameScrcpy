@@ -139,9 +139,10 @@ Item {
             id: pinTip
 
             readonly property var hint: {
-                if (side.describe === null || !handleArea.containsMouse)
+                const ask = side.describe
+                if (typeof ask !== "function" || !handleArea.containsMouse)
                     return ({})
-                const asked = side.describe(side.nodeKey, side.pin.name ?? "")
+                const asked = ask(side.nodeKey, side.pin.name ?? "")
                 return asked !== null && asked !== undefined ? asked : ({})
             }
 

@@ -310,13 +310,11 @@ TEST_CASE("R10: the toggle hold sample keeps a finger down and lifts it on the n
     Harness harness;
     harness.addControl("hold", R"({"component":"examples/toggle-hold","inputs":{"key":"KeyF"},"at":[0.5,0.5]})");
     harness.loadComponent("examples/toggle-hold", sampleFolder("toggle-hold"), R"js(
-export function listen() {
-    controls.hold.pressed.on(() => ui.toast("pressed"));
-    controls.hold.released.on(() => ui.toast("released"));
-}
+controls.hold.pressed.on(() => ui.toast("pressed"));
+controls.hold.released.on(() => ui.toast("released"));
+export {};
 )js");
     CHECK_FALSE(harness.failed());
-    harness.start("listen");
     harness.press("KeyF");
     harness.frame();
     CHECK_FALSE(harness.failed());

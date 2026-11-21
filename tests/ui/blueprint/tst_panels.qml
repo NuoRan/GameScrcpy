@@ -7,7 +7,7 @@ Item {
     id: root
 
     width: 1200
-    height: 1500
+    height: 1800
 
     BlueprintMock {
         id: mock
@@ -124,7 +124,7 @@ Item {
         id: referencesPanel
 
         x: 0
-        y: 1200
+        y: 1500
         width: 600
         height: 280
         visible: true

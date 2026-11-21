@@ -479,9 +479,10 @@ Item {
 
                 Tooltip {
                     readonly property var hint: {
-                        if (node.hintOf === null || !compactArea.containsMouse)
+                        const ask = node.hintOf
+                        if (typeof ask !== "function" || !compactArea.containsMouse)
                             return ({})
-                        const asked = node.hintOf(node.key, node.compactPin.name ?? "")
+                        const asked = ask(node.key, node.compactPin.name ?? "")
                         return asked !== null && asked !== undefined ? asked : ({})
                     }
 

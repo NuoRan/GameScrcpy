@@ -8,10 +8,14 @@ namespace gs::app {
 
 namespace {
 
-struct FamilyLabel {
-    const char* key;
+struct FamilySource {
     const char* text;
     const char* hint = nullptr;
+};
+
+struct FamilyLabel {
+    const char* key;
+    FamilySource source;
 };
 
 constexpr FamilyLabel kObjects[] = {
@@ -315,9 +319,9 @@ void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entri
 {
     const auto put = [&entries, &hints](const auto& list) {
         for (const FamilyLabel& label : list) {
-            entries.emplace(label.key, label.text);
-            if (label.hint != nullptr) {
-                hints.emplace(label.key, label.hint);
+            entries.emplace(label.key, label.source.text);
+            if (label.source.hint != nullptr) {
+                hints.emplace(label.key, label.source.hint);
             }
         }
     };

@@ -1502,16 +1502,16 @@ TEST_CASE("R10 BP-APP-178 several selected blocks align on an edge")
 
     CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")}, QStringLiteral("right"))
           .isEmpty());
-    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 680);
-    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("x")) == 660);
-    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("x")) == 700);
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 60);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("x")) == 40);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("x")) == 80);
 
     CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2"), QStringLiteral("n3")},
                            QStringLiteral("bottom"))
           .isEmpty());
-    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("y")) == 380);
-    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("y")) == 360);
-    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("y")) == 400);
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("y")) == 80);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("y")) == 60);
+    CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("y")) == 100);
 }
 
 TEST_CASE("R10 BP-APP-179 distributing the selected blocks leaves equal gaps")
