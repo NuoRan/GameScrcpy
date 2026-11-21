@@ -156,7 +156,9 @@ TEST_CASE("R10: the flow blocks carry the pins of the contract")
     CHECK_FALSE(wait.inputs[1].optional);
     CHECK(wait.inputs[2].type == "duration");
     CHECK(wait.inputs[2].defaultValue == 100);
+    CHECK(wait.inputs[2].optional);
     CHECK(wait.inputs[3].type == "duration");
+    CHECK(wait.inputs[3].optional);
     CHECK(wait.outputs[1].type == "bool");
 
     const gs::bp::NodeSpec frame = specOfId(asset, *graph, *context, "n2");
@@ -176,6 +178,8 @@ TEST_CASE("R10: the flow blocks carry the pins of the contract")
     CHECK(reverse.latent);
     CHECK(idsOf(reverse.inputs) == "exec,list");
     CHECK(idsOf(reverse.outputs) == "body,item,index,done");
+    REQUIRE(reverse.inputs.size() == 2);
+    CHECK(reverse.inputs[1].optional);
     REQUIRE(reverse.outputs.size() == 4);
     CHECK(reverse.outputs[1].type == "any");
     CHECK(reverse.outputs[2].type == "int");
@@ -189,6 +193,7 @@ TEST_CASE("R10: the flow blocks carry the pins of the contract")
     CHECK(idsOf(map.outputs) == "body,key,value,completed");
     REQUIRE(map.inputs.size() == 2);
     CHECK(map.inputs[1].type == "dict<text,any>");
+    CHECK(map.inputs[1].optional);
     REQUIRE(map.outputs.size() == 4);
     CHECK(map.outputs[1].type == "text");
     CHECK(map.outputs[2].type == "any");
@@ -342,7 +347,8 @@ TEST_CASE("R10: for each enum without a real enum is reported")
 TEST_CASE("R10: the flow blocks compile into their runtime calls")
 {
     const Json nodes = Json::array({nodeJson("n1", "event.load"),
-                                    nodeJson("n2", "flow.waitUntil", Json::object(), {{"interval", 50}, {"timeout", 500}}),
+                                    nodeJson("n2", "flow.waitUntil", Json::object(),
+                                             {{"condition", false}, {"interval", 50}, {"timeout", 500}}),
                                     nodeJson("n3", "flow.nextFrame"),
                                     nodeJson("n4", "flow.forEachReverse"),
                                     nodeJson("n5", "flow.forEachMap"),

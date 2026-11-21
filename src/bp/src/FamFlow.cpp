@@ -91,13 +91,13 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.inputs.push_back(execPinOf("exec", std::string()));
         s.inputs.push_back(dataPinOf("condition", nodeText(context, "pin:condition", "Condition"), "bool", false, asset,
                                      context));
-        PinSpec interval = dataPinOf("interval", nodeText(context, "pin:interval", "Interval"), "duration", false,
+        PinSpec interval = dataPinOf("interval", nodeText(context, "pin:interval", "Interval"), "duration", true,
                                      asset, context);
         interval.defaultValue = 100;
         interval.min = 1;
         interval.step = 10;
         s.inputs.push_back(std::move(interval));
-        PinSpec timeout = dataPinOf("timeout", nodeText(context, "pin:timeout", "Timeout"), "duration", false, asset,
+        PinSpec timeout = dataPinOf("timeout", nodeText(context, "pin:timeout", "Timeout"), "duration", true, asset,
                                     context);
         timeout.min = 0;
         timeout.step = 10;
@@ -130,7 +130,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.icon = "rotate-ccw";
         s.title = nodeText(context, "node:forEachReverse", "For Each Loop (Reverse)");
         s.inputs.push_back(execPinOf("exec", std::string()));
-        s.inputs.push_back(dataPinOf("list", nodeText(context, "pin:list", "List"), "list<any>", false, asset,
+        s.inputs.push_back(dataPinOf("list", nodeText(context, "pin:list", "List"), "list<any>", true, asset,
                                      context));
         s.outputs.push_back(execPinOf("body", nodeText(context, "pin:body", "Body")));
         s.outputs.push_back(dataPinOf("item", nodeText(context, "pin:item", "Item"), "any", false, asset, context));
@@ -144,7 +144,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.icon = "layers";
         s.title = nodeText(context, "node:forEachMap", "For Each Map");
         s.inputs.push_back(execPinOf("exec", std::string()));
-        s.inputs.push_back(dataPinOf("map", nodeText(context, "pin:map", "Map"), "dict<text,any>", false, asset,
+        s.inputs.push_back(dataPinOf("map", nodeText(context, "pin:map", "Map"), "dict<text,any>", true, asset,
                                      context));
         s.outputs.push_back(execPinOf("body", nodeText(context, "pin:body", "Body")));
         s.outputs.push_back(dataPinOf("key", nodeText(context, "pin:key", "Key"), "text", false, asset, context));

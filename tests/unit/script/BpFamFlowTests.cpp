@@ -136,7 +136,6 @@ public:
         for (const Report& report : m_reports) {
             if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
                 || report.kind == ReportKind::UnhandledRejection) {
-                MESSAGE(report.message);
                 return true;
             }
         }
@@ -202,6 +201,11 @@ nlohmann::json logNode(std::string id, std::string text)
     return bpn(id, "call.api", {{"member", "log.info"}}, {{"values", {std::move(text)}}});
 }
 
+nlohmann::json toastNode(std::string id)
+{
+    return bpn(id, "call.api", {{"member", "ui.toast"}});
+}
+
 std::string compiled(const nlohmann::json& file, std::string module = "logic.gsbp")
 {
     const gs::bp::CompileResult result = gs::bp::compile(bp_test::parse(file.dump()), *bp_test::context(module),
@@ -235,7 +239,8 @@ TEST_CASE("R10: wait until reads its condition every round and goes on once it t
                                bpn("n8", "var.set", {{"variable", "v1"}}, {{"value", true}}),
                                bpn("n9", "var.get", {{"variable", "v1"}})}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "o0", "n3", "exec"),
-                               bpw("n3", "then", "n4", "exec"), bpw("n4", "true", "n5", "exec"),
+                               bpw("n3", "then", "n4", "exec"), bpw("n3", "timedOut", "n4", "condition"),
+                               bpw("n4", "true", "n5", "exec"),
                                bpw("n4", "false", "n6", "exec"), bpw("n2", "o1", "n7", "exec"),
                                bpw("n7", "then", "n8", "exec"), bpw("n9", "value", "n3", "condition")}))}));
     file["variables"] = variables;
@@ -321,17 +326,17 @@ TEST_CASE("R10: for each reverse walks a list from the end with its real index")
         nlohmann::json::array({bpn("n1", "event.load"),
                                bpn("n2", "flow.forEachReverse", nlohmann::json::object(),
                                    {{"list", {"A", "B", "C"}}}),
-                               logNode("n3", ""), logNode("n4", ""), logNode("n5", "done"),
-                               bpn("n6", "reroute")}),
+                               toastNode("n3"), toastNode("n4"), logNode("n5", "done")}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "body", "n3", "exec"),
-                               bpw("n2", "item", "n3", "values"), bpw("n3", "then", "n4", "exec"),
-                               bpw("n2", "index", "n6", "in"), bpw("n6", "out", "n4", "values"),
+                               bpw("n2", "item", "n3", "message"), bpw("n3", "then", "n4", "exec"),
+                               bpw("n2", "index", "n4", "message"),
                                bpw("n2", "done", "n5", "exec")}))}));
     Harness harness;
     harness.load(compiled(file));
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "C|2|B|1|A|0|done");
+    CHECK(joined(harness.toasts()) == "C|2|B|1|A|0");
+    CHECK(joined(harness.logs()) == "done");
 }
 
 TEST_CASE("R10: for each map walks a dictionary with its key and value")
@@ -344,14 +349,13 @@ TEST_CASE("R10: for each map walks a dictionary with its key and value")
     nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
         nlohmann::json::array({bpn("n1", "event.load"),
                                bpn("n2", "flow.forEachMap"),
-                               logNode("n3", ""),
-                               logNode("n4", ""),
+                               toastNode("n3"),
+                               toastNode("n4"),
                                logNode("n5", "done"),
-                               bpn("n6", "var.get", {{"variable", "v1"}}),
-                               bpn("n7", "reroute")}),
+                               bpn("n6", "var.get", {{"variable", "v1"}})}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "body", "n3", "exec"),
-                               bpw("n2", "value", "n3", "values"), bpw("n3", "then", "n4", "exec"),
-                               bpw("n2", "key", "n7", "in"), bpw("n7", "out", "n4", "values"),
+                               bpw("n2", "value", "n3", "message"), bpw("n3", "then", "n4", "exec"),
+                               bpw("n2", "key", "n4", "message"),
                                bpw("n2", "completed", "n5", "exec"),
                                bpw("n6", "value", "n2", "map")}))}));
     file["variables"] = variables;
@@ -359,7 +363,8 @@ TEST_CASE("R10: for each map walks a dictionary with its key and value")
     harness.load(compiled(file));
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "one|first|two|second|done");
+    CHECK(joined(harness.toasts()) == "one|first|two|second");
+    CHECK(joined(harness.logs()) == "done");
 }
 
 TEST_CASE("R10: for each enum walks the options of its enum")
@@ -367,16 +372,16 @@ TEST_CASE("R10: for each enum walks the options of its enum")
     nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
         nlohmann::json::array({bpn("n1", "event.load"),
                                bpn("n2", "flow.forEachEnum", {{"enum", "t1"}}),
-                               logNode("n3", ""),
-                               logNode("n4", "done"),
-                               bpn("n5", "reroute")}),
+                               toastNode("n3"),
+                               logNode("n4", "done")}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "body", "n3", "exec"),
-                               bpw("n2", "value", "n5", "in"), bpw("n5", "out", "n3", "values"),
+                               bpw("n2", "value", "n3", "message"),
                                bpw("n2", "completed", "n4", "exec")}))}));
     file["enums"] = nlohmann::json::array({{{"id", "t1"}, {"name", "Style"}, {"options", {"Idle", "Run"}}}});
     Harness harness;
     harness.load(compiled(file));
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "Idle|Run|done");
+    CHECK(joined(harness.toasts()) == "Idle|Run");
+    CHECK(joined(harness.logs()) == "done");
 }
