@@ -71,7 +71,7 @@ bool timerSpec(const Asset& asset, const Graph&, const Node& node, const Context
         time.step = 0.01;
         time.unit = nodeText(context, "unit:s", "s");
         spec.inputs.push_back(std::move(time));
-        PinSpec looping = dataPinOf("looping", nodeText(context, "pin:looping", "Looping"), "bool", false, asset, context);
+        PinSpec looping = dataPinOf("looping", nodeText(context, "pin:looping", "Looping"), "bool", true, asset, context);
         looping.editor = "toggle";
         spec.inputs.push_back(std::move(looping));
         PinSpec initial = dataPinOf("initialDelay", nodeText(context, "pin:initialDelay", "Initial Delay"),

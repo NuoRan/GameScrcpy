@@ -136,7 +136,11 @@ public:
         m_clock.set(until);
     }
 
-    void pressKey(std::string_view name) { m_engine.event("key", std::string(name), "true"); }
+    void pressKey(std::string_view name)
+    {
+        m_engine.event("key", std::string(name), "true");
+        m_engine.event("key", std::string(name), "false");
+    }
 
     [[nodiscard]] std::vector<std::string> toasts() const { return m_services->toasts(); }
     [[nodiscard]] Microseconds now() const noexcept { return m_clock.now(); }
@@ -471,6 +475,7 @@ const char* kComponent = R"json({
       "wires": [
         { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
         { "from": [ "n3", "delegate" ], "to": [ "n2", "event" ] },
+        { "from": [ "n2", "then" ], "to": [ "n4", "exec" ] },
         { "from": [ "n2", "handle" ], "to": [ "n4", "value" ] },
         { "from": [ "n5", "then" ], "to": [ "n6", "exec" ] },
         { "from": [ "n7", "value" ], "to": [ "n6", "handle" ] },
@@ -525,11 +530,11 @@ TEST_CASE("R10: a timer started by one key is cleared by another key")
     Harness harness;
     harness.load(compiled(file));
     CHECK_FALSE(harness.failed());
-    harness.pressKey("F");
+    harness.pressKey("KeyF");
     harness.runFor(Microseconds{350'000});
     CHECK_FALSE(harness.failed());
     CHECK(countOf(harness.toasts(), "t") == 3u);
-    harness.pressKey("G");
+    harness.pressKey("KeyG");
     harness.runFor(Microseconds{1'000'000});
     CHECK_FALSE(harness.failed());
     CHECK(countOf(harness.toasts(), "t") == 3u);

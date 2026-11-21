@@ -144,6 +144,9 @@ TEST_CASE("R10: the timer blocks have their pins")
     const gs::bp::PinSpec* initial = gs::bp::inputPin(set, "initialDelay");
     REQUIRE(initial != nullptr);
     CHECK(initial->optional);
+    const gs::bp::PinSpec* looping = gs::bp::inputPin(set, "looping");
+    REQUIRE(looping != nullptr);
+    CHECK(looping->optional);
     const gs::bp::PinSpec* event = gs::bp::inputPin(set, "event");
     REQUIRE(event != nullptr);
     CHECK_FALSE(event->optional);
