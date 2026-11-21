@@ -1598,7 +1598,16 @@ bool BlueprintModel::redo()
 QVariantList BlueprintModel::find(const QString& query)
 {
     gs::bp::Blueprint* edited = blueprint();
-    return edited != nullptr ? variantOf(edited->find(utf8(query))).toList() : QVariantList();
+    if (edited == nullptr) {
+        return {};
+    }
+    QVariantList rows = variantOf(edited->find(utf8(query))).toList();
+    for (QVariant& value : rows) {
+        QVariantMap row = value.toMap();
+        row.insert(QStringLiteral("pageTitle"), referenceTitle(utf8(row.value(QStringLiteral("page")).toString())));
+        value = row;
+    }
+    return rows;
 }
 
 void BlueprintModel::focusNode(const QString& key)

@@ -10,165 +10,225 @@ T.Popup {
     id: panel
 
     property var results: []
+    property int current: -1
+    property bool keyed: false
+
+    readonly property int errors: results.filter(entry => (entry.severity ?? "") === "error").length
+    readonly property int warnings: results.length - errors
 
     signal nodeChosen(string node)
 
+    function choose(index: int) {
+        if (index < 0 || index >= results.length)
+            return
+        const node = String(results[index].node ?? "")
+        close()
+        if (node !== "")
+            nodeChosen(node)
+    }
+
     objectName: "bpResults"
     width: Theme.size.dialogWidth
-    padding: Theme.space.md
+    padding: 0
     modal: false
     dim: false
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-    implicitHeight: Math.min(Theme.size.bpPickerList + header.height,
-                             header.height + body.implicitHeight + 2 * Theme.space.md)
+    implicitHeight: content.implicitHeight
+
+    onOpened: {
+        keyed = false
+        current = results.length > 0 ? 0 : -1
+    }
 
     background: PopupSurface {}
 
     contentItem: Column {
-        spacing: 0
+        id: content
+
+        focus: true
+
+        Keys.onDownPressed: {
+            panel.keyed = true
+            panel.current = Math.min(panel.results.length - 1, panel.current + 1)
+        }
+        Keys.onUpPressed: {
+            panel.keyed = true
+            panel.current = Math.max(0, panel.current - 1)
+        }
+        Keys.onReturnPressed: panel.choose(panel.current)
+        Keys.onEnterPressed: panel.choose(panel.current)
 
         Item {
-            id: header
+            width: panel.width
+            height: Theme.size.toolbar
 
-            width: Theme.size.dialogWidth - 2 * Theme.space.md
-            height: Theme.size.bpItem
-
-            Text {
-                objectName: "bpResultsTitle"
-                anchors.left: parent.left
+            Row {
+                x: Theme.space.lg
                 anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("Compile results")
-                color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.DemiBold
+                spacing: Theme.space.sm
+
+                Text {
+                    objectName: "bpResultsTitle"
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: qsTr("Compile results")
+                    color: Theme.colors.textPrimary
+                    font.pixelSize: Theme.type.label.size
+                    font.weight: Font.DemiBold
+                }
+
+                Text {
+                    id: counts
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: panel.results.length > 0
+                    textFormat: Text.PlainText
+                    text: panel.errors > 0 && panel.warnings > 0
+                          ? qsTr("%1 · %2").arg(qsTr("%n error(s)", "", panel.errors)).arg(qsTr("%n warning(s)", "", panel.warnings))
+                          : panel.errors > 0 ? qsTr("%n error(s)", "", panel.errors) : qsTr("%n warning(s)", "", panel.warnings)
+                    color: Theme.colors.textTertiary
+                    font.pixelSize: Theme.type.caption.size
+                }
             }
 
             Button {
                 objectName: "bpResultsClose"
                 anchors.right: parent.right
+                anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
-                tone: "ghost"
                 small: true
+                tone: "ghost"
                 iconName: "x"
                 description: qsTr("Close")
                 focusPolicy: Qt.NoFocus
                 onClicked: panel.close()
             }
+        }
 
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: Theme.size.stroke
-                color: Theme.colors.strokeSubtle
+        Rectangle {
+            width: panel.width
+            height: Theme.size.stroke
+            color: Theme.colors.strokeSubtle
+        }
+
+        Row {
+            objectName: "bpResultsEmpty"
+            x: Theme.space.lg
+            height: Theme.size.toolbar
+            visible: panel.results.length === 0
+            spacing: Theme.space.sm
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "circle-check"
+                size: Theme.size.iconSmall
+                color: Theme.colors.successText
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: qsTr("No problems")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.label.size
             }
         }
 
         Flickable {
             id: scroller
 
-            width: header.width
-            height: Math.min(Theme.size.bpPickerList, body.implicitHeight)
-            contentHeight: body.implicitHeight
+            width: panel.width
+            height: Math.min(Theme.size.bpPickerList, list.implicitHeight)
+            visible: panel.results.length > 0
+            contentHeight: list.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
             clip: true
 
             Column {
-                id: body
+                id: list
 
                 width: scroller.width
-
-                Text {
-                    objectName: "bpResultsEmpty"
-                    width: parent.width
-                    topPadding: Theme.space.lg
-                    bottomPadding: Theme.space.lg
-                    visible: (panel.results ?? []).length === 0
-                    textFormat: Text.PlainText
-                    text: qsTr("No problems found.")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size
-                }
+                topPadding: Theme.space.xs
+                bottomPadding: Theme.space.xs
 
                 Repeater {
-                    model: panel.results ?? []
+                    model: panel.results.length
 
                     delegate: Item {
                         id: row
 
-                        required property var modelData
                         required property int index
-                        readonly property bool failed: (modelData.severity ?? "") === "error"
+                        readonly property var entry: panel.results[index] ?? ({})
+                        readonly property bool failed: String(entry.severity ?? "") === "error"
+                        readonly property string place: [String(entry.pageTitle ?? ""), String(entry.title ?? "")]
+                                                        .filter(part => part !== "").join(" · ")
 
                         objectName: "bpResult_" + index
-                        width: body.width
-                        height: Math.max(Theme.size.bpItem * 2, rowText.implicitHeight + 2 * Theme.space.xs)
+                        width: list.width
+                        height: lines.implicitHeight + 2 * Theme.space.sm
 
                         Accessible.role: Accessible.ListItem
-                        Accessible.name: (row.modelData.title ?? "") + " · " + (row.modelData.text ?? "")
+                        Accessible.name: String(entry.text ?? "") + (place !== "" ? " · " + place : "")
 
                         Rectangle {
-                            anchors.fill: parent
+                            x: Theme.space.xs
+                            width: parent.width - 2 * Theme.space.xs
+                            height: parent.height
                             radius: Theme.radius.sm
-                            color: rowArea.containsMouse ? Theme.colors.stateHover : "transparent"
-                        }
-
-                        MouseArea {
-                            id: rowArea
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                const node = row.modelData.node ?? ""
-                                panel.close()
-                                if (node !== "")
-                                    panel.nodeChosen(node)
-                            }
+                            color: panel.keyed && panel.current === row.index ? Theme.colors.accentSubtle
+                                   : area.pressed ? Theme.colors.statePress
+                                   : area.containsMouse ? Theme.colors.stateHover : "transparent"
                         }
 
                         Icon {
-                            id: rowIcon
+                            id: mark
 
-                            x: Theme.space.xs
-                            y: Theme.space.sm + Theme.space.xxs
+                            x: Theme.space.lg
+                            y: Theme.space.sm + (Theme.type.label.lineHeight - height) / 2
                             name: row.failed ? "circle-x" : "triangle-alert"
                             size: Theme.size.iconSmall
                             color: row.failed ? Theme.colors.dangerText : Theme.colors.warningText
                         }
 
                         Column {
-                            id: rowText
+                            id: lines
 
-                            x: rowIcon.x + rowIcon.width + Theme.space.sm
+                            x: mark.x + mark.width + Theme.space.sm
                             y: Theme.space.sm
-                            width: parent.width - x - Theme.space.xs
+                            width: row.width - x - Theme.space.lg
                             spacing: Theme.space.xxs
 
                             Text {
                                 width: parent.width
                                 textFormat: Text.PlainText
-                                text: {
-                                    const title = row.modelData.title ?? ""
-                                    const code = row.modelData.code ?? ""
-                                    return code !== "" && title !== "" ? title + " · " + code : title !== "" ? title : code
-                                }
-                                visible: text !== ""
-                                elide: Text.ElideRight
+                                text: String(row.entry.text ?? "")
+                                wrapMode: Text.Wrap
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.caption.size
-                                font.weight: Font.Medium
+                                font.pixelSize: Theme.type.label.size
+                                lineHeight: Theme.type.label.lineHeight
+                                lineHeightMode: Text.FixedHeight
                             }
 
                             Text {
                                 width: parent.width
+                                visible: row.place !== ""
                                 textFormat: Text.PlainText
-                                text: row.modelData.text ?? ""
-                                wrapMode: Text.Wrap
-                                color: Theme.colors.textSecondary
+                                text: row.place
+                                elide: Text.ElideRight
+                                color: Theme.colors.textTertiary
                                 font.pixelSize: Theme.type.caption.size
                             }
+                        }
+
+                        MouseArea {
+                            id: area
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: panel.choose(row.index)
                         }
                     }
                 }

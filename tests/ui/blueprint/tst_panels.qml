@@ -845,6 +845,60 @@ Item {
             verify(!error.visible)
         }
 
+        function test_theReferencePanelSwitchesScopeAndOpensRowsFromTheKeyboard() {
+            referencesPanel.references = ({ open: true, mode: "", scope: "blueprint", query: "", name: "score",
+                                            count: 2,
+                                            rows: [{ file: "logic.gsbp", fileName: "logic.gsbp", page: "g1",
+                                                     pageTitle: "事件图表", node: "n1", title: "获取变量 score",
+                                                     detail: "Get" },
+                                                   { file: "logic.gsbp", fileName: "logic.gsbp", page: "f1",
+                                                     pageTitle: "加分", node: "n4", title: "设置变量 score",
+                                                     detail: "Set" }] })
+            wait(0)
+            compare(findChild(referencesPanel, "referencesTitle").text, "2 reference(s) to score")
+            verify(!findChild(referencesPanel, "referencesSearch").visible)
+            const scope = findChild(referencesPanel, "referencesScope")
+            verify(scope.visible)
+            compare(scope.currentIndex, 0)
+            const scopes = []
+            const listen = whole => scopes.push(whole)
+            referencesPanel.scopeChosen.connect(listen)
+            scope.activated(1)
+            referencesPanel.scopeChosen.disconnect(listen)
+            compare(scopes, [true])
+            referenceRows.clear()
+            referencesPanel.focusSearch()
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
+            compare(referenceRows.count, 1)
+            compare(argsOf(referenceRows, 0), ["logic.gsbp", "f1", "n4"])
+            referencesPanel.references = ({ open: true, mode: "text", scope: "profile", query: "hold", name: "hold",
+                                            count: 1,
+                                            rows: [{ file: "library.gsbp", fileName: "library.gsbp", page: "g1",
+                                                     pageTitle: "Other Graph", node: "n1", title: "等待",
+                                                     detail: "hold the key", here: false }] })
+            referenceRows.clear()
+            searches.clear()
+        }
+
+        function test_theFindBarOffersEveryBlueprintOfTheProfile() {
+            const field = findChild(findBar, "bpFindField")
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            compare(findChild(findBar, "bpFindCount").text, findBar.results.length + " result(s)")
+            const all = findChild(findBar, "bpFindAll")
+            verify(all.visible)
+            waitForItemPolished(all.parent.parent)
+            const asked = []
+            const listen = () => asked.push(true)
+            findBar.allRequested.connect(listen)
+            mouseClick(all, all.width / 2, all.height / 2)
+            findBar.allRequested.disconnect(listen)
+            compare(asked.length, 1)
+            field.text = ""
+            verify(!all.visible)
+        }
+
         function test_theReferencePanelSearchesEveryFileAndNamesTheFile() {
             wait(0)
             compare(findChild(referencesPanel, "referencesTitle").text, "1 block(s) match hold")

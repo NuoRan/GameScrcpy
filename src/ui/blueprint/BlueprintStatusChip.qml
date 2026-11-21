@@ -1,9 +1,8 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
+import GameScrcpy.Controls
 
 T.AbstractButton {
     id: chip
@@ -14,53 +13,68 @@ T.AbstractButton {
 
     readonly property bool failed: status === "errors"
     readonly property bool warned: status === "warnings"
-    readonly property color mark: failed ? Theme.colors.dangerText
-                                : warned ? Theme.colors.warningText : Theme.colors.successText
-    readonly property color fill: failed ? Theme.colors.dangerSubtle
-                                : warned ? Theme.colors.warningSubtle : Theme.colors.successSubtle
-    readonly property string iconName: failed ? "circle-x" : warned ? "triangle-alert" : "circle-check"
+    readonly property color tone: failed ? Theme.colors.dangerText
+                                         : warned ? Theme.colors.warningText : Theme.colors.successText
+    readonly property string summary: {
+        const errors = qsTr("%n error(s)", "", errorCount)
+        const warnings = qsTr("%n warning(s)", "", warningCount)
+        if (failed)
+            return warningCount > 0 ? qsTr("%1 · %2").arg(errors).arg(warnings) : errors
+        return warned ? warnings : qsTr("Compiled")
+    }
 
-    objectName: "bpCompileChip"
-    leftPadding: Theme.space.sm + Theme.space.xxs
-    rightPadding: Theme.space.sm + Theme.space.xxs
-    implicitHeight: Theme.size.chip
+    objectName: "bpStatusChip"
+    implicitWidth: leftPadding + implicitContentWidth + rightPadding
+    implicitHeight: Theme.size.controlSmall
+    leftPadding: Theme.space.sm
+    rightPadding: Theme.space.sm
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
+
     Accessible.role: Accessible.Button
-    Accessible.name: caption.text
-    Accessible.description: qsTr("Show the compile results")
+    Accessible.name: summary
+    Accessible.description: qsTr("Compile results")
+
+    background: Rectangle {
+        radius: Theme.radius.md
+        color: chip.failed ? Theme.colors.dangerSubtle : chip.warned ? Theme.colors.warningSubtle : "transparent"
+
+        StateLayer {
+            anchors.fill: parent
+            radius: parent.radius
+            hovered: chip.hovered
+            pressed: chip.down
+        }
+
+        FocusRing {
+            visible: chip.visualFocus
+            baseRadius: parent.radius
+        }
+    }
 
     contentItem: Row {
-        id: label
-
         spacing: Theme.space.xs
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
-            name: chip.iconName
+            name: chip.failed ? "circle-x" : chip.warned ? "triangle-alert" : "circle-check"
             size: Theme.size.iconSmall
-            color: chip.mark
+            color: chip.tone
         }
 
         Text {
-            id: caption
-
             objectName: "bpChipText"
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: chip.failed ? qsTr("%n error(s)", "", Math.max(1, chip.errorCount))
-                 : chip.warned ? qsTr("%n warning(s)", "", Math.max(1, chip.warningCount))
-                 : qsTr("Compiled")
-            color: chip.mark
+            text: chip.summary
+            color: chip.failed || chip.warned ? chip.tone : Theme.colors.textSecondary
             font.pixelSize: Theme.type.caption.size
             font.weight: Font.Medium
         }
     }
 
-    background: Rectangle {
-        radius: height / 2
-        color: chip.hovered ? Theme.colors.stateHover : chip.fill
-        border.width: chip.activeFocus ? Theme.size.focusRing : 0
-        border.color: Theme.colors.accentEdge
+    Tooltip {
+        text: qsTr("Compile results")
+        visible: chip.hovered && !chip.down
     }
 }
