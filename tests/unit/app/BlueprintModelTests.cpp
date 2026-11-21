@@ -1105,6 +1105,8 @@ TEST_CASE("R10 BP-APP-122 the variables section keeps a new variable through pag
     model.setDocument(&text);
     REQUIRE(model.ready());
 
+    model.setPage(QStringLiteral("g1"));
+    REQUIRE(model.page() == QStringLiteral("g1"));
     model.newVariable();
     REQUIRE(model.variableEditor().value(QStringLiteral("kind")).toString() == QStringLiteral("bool"));
     QVariantMap spec = model.variableEditor();
@@ -1114,15 +1116,29 @@ TEST_CASE("R10 BP-APP-122 the variables section keeps a new variable through pag
     spec.insert(QStringLiteral("type"), QStringLiteral("int"));
     spec.insert(QStringLiteral("value"), QStringLiteral("3"));
     CHECK(model.saveVariable(spec).isEmpty());
-    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
 
+    const auto scoreKey = [&model]() {
+        const QJsonArray sections = QJsonDocument::fromJson(model.sidebarText().toUtf8()).array();
+        for (const QJsonValue& section : sections) {
+            if (section.toObject().value(QStringLiteral("key")).toString() != QStringLiteral("vars")) {
+                continue;
+            }
+            for (const QJsonValue& item : section.toObject().value(QStringLiteral("items")).toArray()) {
+                if (item.toObject().value(QStringLiteral("title")).toString() == QStringLiteral("score")) {
+                    return item.toObject().value(QStringLiteral("key")).toString();
+                }
+            }
+        }
+        return QString();
+    };
+
+    CHECK(scoreKey() == QStringLiteral("variable:v3"));
     model.setSelection({});
-    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
+    CHECK(scoreKey() == QStringLiteral("variable:v3"));
     model.setPage(QStringLiteral("f1"));
-    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
+    CHECK(scoreKey() == QStringLiteral("variable:v3"));
     model.setPage(QStringLiteral("g1"));
-    CHECK(model.sidebarText().contains(QStringLiteral("\"title\": \"score\"")));
-    CHECK(model.sidebarText().contains(QStringLiteral("variable:v3")));
+    CHECK(scoreKey() == QStringLiteral("variable:v3"));
 }
 
 TEST_CASE("R10 BP-APP-121 a macro page shows its signature and a collapsed page its name")
