@@ -26,8 +26,8 @@
       "editable": true,
       "public": true,
       "label": "Wait between taps (ms)",
-      "min": 0,
-      "max": 600000
+      "max": 600000,
+      "min": 0
     },
     {
       "id": "v3",
@@ -40,8 +40,8 @@
       "editable": true,
       "public": true,
       "label": "Times to go round",
-      "min": 1,
-      "max": 1000
+      "max": 1000,
+      "min": 1
     },
     {
       "id": "v4",
@@ -98,8 +98,8 @@
         {
           "id": "n4",
           "type": "call.api",
-          "x": 600,
-          "y": 210,
+          "x": 40,
+          "y": 360,
           "data": {
             "member": "text.split"
           },
@@ -111,8 +111,8 @@
         {
           "id": "n5",
           "type": "var.get",
-          "x": 880,
-          "y": 210,
+          "x": 320,
+          "y": 360,
           "data": {
             "variable": "v1"
           },
@@ -123,7 +123,7 @@
           "id": "n6",
           "type": "flow.forEach",
           "x": 40,
-          "y": 360,
+          "y": 510,
           "data": {},
           "values": {},
           "comment": ""
@@ -131,8 +131,8 @@
         {
           "id": "n7",
           "type": "call.api",
-          "x": 320,
-          "y": 360,
+          "x": 40,
+          "y": 660,
           "data": {
             "member": "text.trim"
           },
@@ -143,7 +143,7 @@
           "id": "n8",
           "type": "flow.branch",
           "x": 40,
-          "y": 510,
+          "y": 810,
           "data": {},
           "values": {},
           "comment": ""
@@ -152,7 +152,7 @@
           "id": "n9",
           "type": "math.expression",
           "x": 320,
-          "y": 510,
+          "y": 810,
           "data": {
             "expression": "len > 0"
           },
@@ -163,7 +163,7 @@
           "id": "n10",
           "type": "call.api",
           "x": 600,
-          "y": 510,
+          "y": 810,
           "data": {
             "member": "text.length"
           },
@@ -174,7 +174,7 @@
           "id": "n11",
           "type": "flow.branch",
           "x": 40,
-          "y": 660,
+          "y": 960,
           "data": {},
           "values": {},
           "comment": ""
@@ -183,7 +183,7 @@
           "id": "n12",
           "type": "math.expression",
           "x": 320,
-          "y": 660,
+          "y": 960,
           "data": {
             "expression": "n == 2 && x >= 0 && x <= 100 && y >= 0 && y <= 100"
           },
@@ -194,7 +194,7 @@
           "id": "n13",
           "type": "call.api",
           "x": 600,
-          "y": 660,
+          "y": 960,
           "data": {
             "member": "text.split"
           },
@@ -207,7 +207,7 @@
           "id": "n14",
           "type": "call.api",
           "x": 880,
-          "y": 660,
+          "y": 960,
           "data": {
             "member": "list.size"
           },
@@ -218,7 +218,7 @@
           "id": "n15",
           "type": "call.api",
           "x": 1160,
-          "y": 660,
+          "y": 960,
           "data": {
             "member": "list.at"
           },
@@ -231,7 +231,7 @@
           "id": "n16",
           "type": "convert",
           "x": 1440,
-          "y": 660,
+          "y": 960,
           "data": {
             "from": "text",
             "to": "float"
@@ -243,7 +243,7 @@
           "id": "n17",
           "type": "call.api",
           "x": 1160,
-          "y": 810,
+          "y": 1110,
           "data": {
             "member": "list.at"
           },
@@ -256,7 +256,7 @@
           "id": "n18",
           "type": "convert",
           "x": 1440,
-          "y": 810,
+          "y": 1110,
           "data": {
             "from": "text",
             "to": "float"
@@ -268,7 +268,7 @@
           "id": "n19",
           "type": "call.api",
           "x": 40,
-          "y": 810,
+          "y": 1110,
           "data": {
             "member": "list.add"
           },
@@ -279,7 +279,7 @@
           "id": "n20",
           "type": "var.get",
           "x": 320,
-          "y": 810,
+          "y": 1110,
           "data": {
             "variable": "v4"
           },
@@ -290,7 +290,7 @@
           "id": "n21",
           "type": "call.api",
           "x": 600,
-          "y": 810,
+          "y": 1110,
           "data": {
             "member": "point"
           },
@@ -301,7 +301,7 @@
           "id": "n22",
           "type": "math.expression",
           "x": 880,
-          "y": 810,
+          "y": 1110,
           "data": {
             "expression": "x / 100"
           },
@@ -312,7 +312,7 @@
           "id": "n23",
           "type": "math.expression",
           "x": 1160,
-          "y": 960,
+          "y": 1260,
           "data": {
             "expression": "y / 100"
           },
@@ -321,9 +321,9 @@
         },
         {
           "id": "n24",
-          "type": "log.error",
+          "type": "call.api",
           "x": 40,
-          "y": 960,
+          "y": 1260,
           "data": {
             "member": "log.error"
           },
@@ -334,7 +334,21 @@
           "id": "n25",
           "type": "call.api",
           "x": 320,
-          "y": 960,
+          "y": 1260,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "part": "{0}",
+            "text": "\"{0}\" is not a place: write x,y in percent of the picture, such as 50,30"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n26",
+          "type": "call.api",
+          "x": 320,
+          "y": 1560,
           "data": {
             "member": "text.split"
           },
@@ -344,24 +358,10 @@
           "comment": ""
         },
         {
-          "id": "n26",
-          "type": "call.api",
-          "x": 600,
-          "y": 960,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "text": "\"{0}\" is not a place: write x,y in percent of the picture, such as 50,30",
-            "part": "{0}"
-          },
-          "comment": ""
-        },
-        {
           "id": "n27",
           "type": "flow.stop",
           "x": 40,
-          "y": 1110,
+          "y": 1710,
           "data": {},
           "values": {},
           "comment": ""
@@ -370,7 +370,7 @@
           "id": "n28",
           "type": "flow.branch",
           "x": 40,
-          "y": 1260,
+          "y": 1860,
           "data": {},
           "values": {},
           "comment": ""
@@ -379,7 +379,7 @@
           "id": "n29",
           "type": "math.expression",
           "x": 320,
-          "y": 1260,
+          "y": 1860,
           "data": {
             "expression": "n == 0"
           },
@@ -390,7 +390,7 @@
           "id": "n30",
           "type": "call.api",
           "x": 600,
-          "y": 1260,
+          "y": 1860,
           "data": {
             "member": "list.size"
           },
@@ -401,7 +401,7 @@
           "id": "n31",
           "type": "var.get",
           "x": 880,
-          "y": 1260,
+          "y": 1860,
           "data": {
             "variable": "v4"
           },
@@ -410,9 +410,9 @@
         },
         {
           "id": "n32",
-          "type": "log.warn",
+          "type": "call.api",
           "x": 40,
-          "y": 1410,
+          "y": 2010,
           "data": {
             "member": "log.warn"
           },
@@ -425,234 +425,58 @@
         },
         {
           "id": "n33",
-          "type": "flow.forLoop",
+          "type": "call.function",
           "x": 40,
-          "y": 1560,
-          "data": {},
-          "values": {
-            "first": 1
+          "y": 2160,
+          "data": {
+            "function": "g3"
           },
+          "values": {},
           "comment": ""
         },
         {
           "id": "n34",
           "type": "var.get",
           "x": 320,
-          "y": 1560,
+          "y": 2160,
           "data": {
             "variable": "v3"
           },
           "values": {},
           "comment": ""
-        },
-        {
-          "id": "n35",
-          "type": "flow.forEach",
-          "x": 40,
-          "y": 1710,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n36",
-          "type": "var.get",
-          "x": 320,
-          "y": 1710,
-          "data": {
-            "variable": "v4"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n37",
-          "type": "flow.branch",
-          "x": 40,
-          "y": 1860,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n38",
-          "type": "math.expression",
-          "x": 320,
-          "y": 1860,
-          "data": {
-            "expression": "turn > 1 || index > 0"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n39",
-          "type": "flow.delay",
-          "x": 40,
-          "y": 2010,
-          "data": {},
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n40",
-          "type": "var.get",
-          "x": 320,
-          "y": 2010,
-          "data": {
-            "variable": "v2"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n41",
-          "type": "call.api",
-          "x": 40,
-          "y": 2160,
-          "data": {
-            "member": "touch.tap"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n42",
-          "type": "log.info",
-          "x": 40,
-          "y": 2310,
-          "data": {
-            "member": "log.info"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n43",
-          "type": "call.api",
-          "x": 320,
-          "y": 2310,
-          "data": {
-            "member": "text.split"
-          },
-          "values": {
-            "separator": "\u0000"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n44",
-          "type": "call.api",
-          "x": 320,
-          "y": 2460,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "text": "Round {0}: tapped place {1} at {2}%, {3}%",
-            "part": "{0}"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n45",
-          "type": "call.api",
-          "x": 320,
-          "y": 2610,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "part": "{1}"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n46",
-          "type": "call.api",
-          "x": 320,
-          "y": 2760,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "part": "{2}"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n47",
-          "type": "call.api",
-          "x": 320,
-          "y": 2910,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "part": "{3}"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n48",
-          "type": "math.expression",
-          "x": 600,
-          "y": 2610,
-          "data": {
-            "expression": "index + 1"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n49",
-          "type": "call.function",
-          "x": 880,
-          "y": 2460,
-          "data": {
-            "function": "g2"
-          },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n60",
-          "type": "call.api",
-          "x": 320,
-          "y": 1635,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "text": "{0} / {1}",
-            "part": "{0}"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n61",
-          "type": "call.api",
-          "x": 600,
-          "y": 1635,
-          "data": {
-            "member": "text.replace"
-          },
-          "values": {
-            "part": "{1}"
-          },
-          "comment": ""
-        },
-        {
-          "id": "n62",
-          "type": "task.progress",
-          "x": 40,
-          "y": 1635,
-          "data": {},
-          "values": {},
-          "comment": ""
         }
       ],
       "wires": [
+        {
+          "from": [
+            "n7",
+            "result"
+          ],
+          "to": [
+            "n25",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n25",
+            "result"
+          ],
+          "to": [
+            "n26",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n26",
+            "result"
+          ],
+          "to": [
+            "n24",
+            "values"
+          ]
+        },
         {
           "from": [
             "n1",
@@ -725,12 +549,12 @@
         },
         {
           "from": [
-            "n9",
+            "n7",
             "result"
           ],
           "to": [
-            "n8",
-            "condition"
+            "n10",
+            "text"
           ]
         },
         {
@@ -745,12 +569,12 @@
         },
         {
           "from": [
-            "n7",
+            "n9",
             "result"
           ],
           "to": [
-            "n10",
-            "text"
+            "n8",
+            "condition"
           ]
         },
         {
@@ -775,6 +599,16 @@
         },
         {
           "from": [
+            "n7",
+            "result"
+          ],
+          "to": [
+            "n13",
+            "text"
+          ]
+        },
+        {
+          "from": [
             "n13",
             "result"
           ],
@@ -785,12 +619,22 @@
         },
         {
           "from": [
-            "n7",
+            "n13",
             "result"
           ],
           "to": [
+            "n15",
+            "items"
+          ]
+        },
+        {
+          "from": [
             "n13",
-            "text"
+            "result"
+          ],
+          "to": [
+            "n17",
+            "items"
           ]
         },
         {
@@ -805,21 +649,21 @@
         },
         {
           "from": [
-            "n13",
-            "result"
-          ],
-          "to": [
-            "n15",
-            "items"
-          ]
-        },
-        {
-          "from": [
             "n15",
             "result"
           ],
           "to": [
             "n16",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n17",
+            "result"
+          ],
+          "to": [
+            "n18",
             "value"
           ]
         },
@@ -831,26 +675,6 @@
           "to": [
             "n12",
             "x"
-          ]
-        },
-        {
-          "from": [
-            "n13",
-            "result"
-          ],
-          "to": [
-            "n17",
-            "items"
-          ]
-        },
-        {
-          "from": [
-            "n17",
-            "result"
-          ],
-          "to": [
-            "n18",
-            "value"
           ]
         },
         {
@@ -870,16 +694,6 @@
           ],
           "to": [
             "n19",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n11",
-            "false"
-          ],
-          "to": [
-            "n24",
             "exec"
           ]
         },
@@ -945,32 +759,12 @@
         },
         {
           "from": [
-            "n25",
-            "result"
+            "n11",
+            "false"
           ],
           "to": [
             "n24",
-            "values"
-          ]
-        },
-        {
-          "from": [
-            "n26",
-            "result"
-          ],
-          "to": [
-            "n25",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n7",
-            "result"
-          ],
-          "to": [
-            "n26",
-            "instead"
+            "exec"
           ]
         },
         {
@@ -1045,292 +839,12 @@
         },
         {
           "from": [
-            "n33",
-            "body"
-          ],
-          "to": [
-            "n62",
-            "exec"
-          ]
-        },
-        {
-          "from": [
             "n34",
             "value"
           ],
           "to": [
             "n33",
-            "last"
-          ]
-        },
-        {
-          "from": [
-            "n36",
-            "value"
-          ],
-          "to": [
-            "n35",
-            "list"
-          ]
-        },
-        {
-          "from": [
-            "n35",
-            "body"
-          ],
-          "to": [
-            "n37",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n38",
-            "result"
-          ],
-          "to": [
-            "n37",
-            "condition"
-          ]
-        },
-        {
-          "from": [
-            "n33",
-            "index"
-          ],
-          "to": [
-            "n38",
-            "turn"
-          ]
-        },
-        {
-          "from": [
-            "n35",
-            "index"
-          ],
-          "to": [
-            "n38",
-            "index"
-          ]
-        },
-        {
-          "from": [
-            "n37",
-            "true"
-          ],
-          "to": [
-            "n39",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n37",
-            "false"
-          ],
-          "to": [
-            "n41",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n40",
-            "value"
-          ],
-          "to": [
-            "n39",
-            "duration"
-          ]
-        },
-        {
-          "from": [
-            "n39",
-            "then"
-          ],
-          "to": [
-            "n41",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n35",
-            "item"
-          ],
-          "to": [
-            "n41",
-            "x"
-          ]
-        },
-        {
-          "from": [
-            "n41",
-            "then"
-          ],
-          "to": [
-            "n42",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n43",
-            "result"
-          ],
-          "to": [
-            "n42",
-            "values"
-          ]
-        },
-        {
-          "from": [
-            "n47",
-            "result"
-          ],
-          "to": [
-            "n43",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n33",
-            "index"
-          ],
-          "to": [
-            "n44",
-            "instead"
-          ]
-        },
-        {
-          "from": [
-            "n44",
-            "result"
-          ],
-          "to": [
-            "n45",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n48",
-            "result"
-          ],
-          "to": [
-            "n45",
-            "instead"
-          ]
-        },
-        {
-          "from": [
-            "n35",
-            "index"
-          ],
-          "to": [
-            "n48",
-            "index"
-          ]
-        },
-        {
-          "from": [
-            "n45",
-            "result"
-          ],
-          "to": [
-            "n46",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n49",
-            "p4"
-          ],
-          "to": [
-            "n46",
-            "instead"
-          ]
-        },
-        {
-          "from": [
-            "n46",
-            "result"
-          ],
-          "to": [
-            "n47",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n49",
-            "p5"
-          ],
-          "to": [
-            "n47",
-            "instead"
-          ]
-        },
-        {
-          "from": [
-            "n35",
-            "item"
-          ],
-          "to": [
-            "n49",
-            "p3"
-          ]
-        },
-        {
-          "from": [
-            "n62",
-            "then"
-          ],
-          "to": [
-            "n35",
-            "exec"
-          ]
-        },
-        {
-          "from": [
-            "n33",
-            "index"
-          ],
-          "to": [
-            "n60",
-            "instead"
-          ]
-        },
-        {
-          "from": [
-            "n60",
-            "result"
-          ],
-          "to": [
-            "n61",
-            "text"
-          ]
-        },
-        {
-          "from": [
-            "n34",
-            "value"
-          ],
-          "to": [
-            "n61",
-            "instead"
-          ]
-        },
-        {
-          "from": [
-            "n61",
-            "result"
-          ],
-          "to": [
-            "n62",
-            "text"
+            "p6"
           ]
         }
       ],
@@ -1347,16 +861,16 @@
         {
           "id": "c2",
           "x": 40,
-          "y": 490,
+          "y": 760,
           "width": 1400,
-          "height": 300,
+          "height": 900,
           "title": "Skip empty parts and refuse a part that is not a place",
           "color": "amber"
         },
         {
           "id": "c3",
           "x": 40,
-          "y": 1240,
+          "y": 1810,
           "width": 1120,
           "height": 200,
           "title": "Nothing to tap",
@@ -1365,9 +879,9 @@
         {
           "id": "c4",
           "x": 40,
-          "y": 1540,
-          "width": 1400,
-          "height": 700,
+          "y": 2110,
+          "width": 1120,
+          "height": 200,
           "title": "Go round the places, with a pause between taps",
           "color": "blue"
         }
@@ -1379,8 +893,6 @@
       "name": "percents",
       "public": false,
       "pure": true,
-      "category": "",
-      "description": "",
       "inputs": [
         {
           "id": "p3",
@@ -1403,7 +915,7 @@
       "locals": [],
       "nodes": [
         {
-          "id": "n50",
+          "id": "n35",
           "type": "function.entry",
           "x": 40,
           "y": 60,
@@ -1412,7 +924,7 @@
           "comment": ""
         },
         {
-          "id": "n51",
+          "id": "n36",
           "type": "convert",
           "x": 320,
           "y": 60,
@@ -1424,7 +936,7 @@
           "comment": ""
         },
         {
-          "id": "n52",
+          "id": "n37",
           "type": "call.api",
           "x": 600,
           "y": 60,
@@ -1437,7 +949,7 @@
           "comment": ""
         },
         {
-          "id": "n53",
+          "id": "n38",
           "type": "call.api",
           "x": 600,
           "y": 210,
@@ -1450,7 +962,7 @@
           "comment": ""
         },
         {
-          "id": "n54",
+          "id": "n39",
           "type": "convert",
           "x": 880,
           "y": 210,
@@ -1462,7 +974,7 @@
           "comment": ""
         },
         {
-          "id": "n55",
+          "id": "n40",
           "type": "math.expression",
           "x": 1160,
           "y": 210,
@@ -1473,7 +985,7 @@
           "comment": ""
         },
         {
-          "id": "n56",
+          "id": "n41",
           "type": "call.api",
           "x": 600,
           "y": 360,
@@ -1486,7 +998,7 @@
           "comment": ""
         },
         {
-          "id": "n57",
+          "id": "n42",
           "type": "convert",
           "x": 880,
           "y": 360,
@@ -1498,7 +1010,7 @@
           "comment": ""
         },
         {
-          "id": "n58",
+          "id": "n43",
           "type": "math.expression",
           "x": 1160,
           "y": 360,
@@ -1509,7 +1021,7 @@
           "comment": ""
         },
         {
-          "id": "n59",
+          "id": "n44",
           "type": "function.return",
           "x": 1440,
           "y": 210,
@@ -1521,102 +1033,1158 @@
       "wires": [
         {
           "from": [
-            "n50",
+            "n35",
             "p3"
           ],
           "to": [
-            "n51",
+            "n36",
             "value"
           ]
         },
         {
           "from": [
-            "n51",
+            "n36",
             "result"
           ],
           "to": [
-            "n52",
+            "n37",
             "text"
           ]
         },
         {
           "from": [
-            "n52",
+            "n37",
             "result"
           ],
           "to": [
-            "n53",
+            "n38",
             "items"
           ]
         },
         {
           "from": [
-            "n53",
+            "n38",
             "result"
           ],
           "to": [
-            "n54",
+            "n39",
             "value"
           ]
         },
         {
           "from": [
-            "n54",
+            "n39",
             "result"
           ],
           "to": [
-            "n55",
+            "n40",
             "v"
           ]
         },
         {
           "from": [
-            "n55",
+            "n40",
             "result"
           ],
           "to": [
-            "n59",
+            "n44",
             "p4"
           ]
         },
         {
           "from": [
-            "n52",
+            "n37",
             "result"
           ],
           "to": [
-            "n56",
+            "n41",
             "items"
           ]
         },
         {
           "from": [
-            "n56",
+            "n41",
             "result"
           ],
           "to": [
-            "n57",
+            "n42",
             "value"
           ]
         },
         {
           "from": [
-            "n57",
+            "n42",
             "result"
           ],
           "to": [
-            "n58",
+            "n43",
             "v"
           ]
         },
         {
           "from": [
+            "n43",
+            "result"
+          ],
+          "to": [
+            "n44",
+            "p5"
+          ]
+        }
+      ],
+      "comments": []
+    },
+    {
+      "id": "g3",
+      "kind": "function",
+      "name": "playRounds",
+      "public": false,
+      "pure": false,
+      "inputs": [
+        {
+          "id": "p6",
+          "name": "turn",
+          "type": "float"
+        }
+      ],
+      "outputs": [],
+      "locals": [],
+      "nodes": [
+        {
+          "id": "n45",
+          "type": "function.entry",
+          "x": 40,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n46",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 210,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n47",
+          "type": "math.expression",
+          "x": 320,
+          "y": 210,
+          "data": {
+            "expression": "turn <= times"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n48",
+          "type": "var.get",
+          "x": 600,
+          "y": 210,
+          "data": {
+            "variable": "v3"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n49",
+          "type": "task.progress",
+          "x": 40,
+          "y": 360,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n50",
+          "type": "call.api",
+          "x": 320,
+          "y": 360,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "part": "{0}",
+            "text": "{0} / {1}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n51",
+          "type": "call.api",
+          "x": 320,
+          "y": 510,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "part": "{1}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n52",
+          "type": "call.function",
+          "x": 40,
+          "y": 660,
+          "data": {
+            "function": "g4"
+          },
+          "values": {
+            "p7": 0
+          },
+          "comment": ""
+        },
+        {
+          "id": "n53",
+          "type": "call.api",
+          "x": 320,
+          "y": 660,
+          "data": {
+            "member": "list.size"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n54",
+          "type": "var.get",
+          "x": 600,
+          "y": 660,
+          "data": {
+            "variable": "v4"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n55",
+          "type": "math.expression",
+          "x": 320,
+          "y": 810,
+          "data": {
+            "expression": "turn + 1"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n56",
+          "type": "call.function",
+          "x": 40,
+          "y": 810,
+          "data": {
+            "function": "g3"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n57",
+          "type": "function.return",
+          "x": 40,
+          "y": 960,
+          "data": {},
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [
+        {
+          "from": [
+            "n45",
+            "p6"
+          ],
+          "to": [
+            "n50",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n50",
+            "result"
+          ],
+          "to": [
+            "n51",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n48",
+            "value"
+          ],
+          "to": [
+            "n51",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n45",
+            "then"
+          ],
+          "to": [
+            "n46",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n47",
+            "result"
+          ],
+          "to": [
+            "n46",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n45",
+            "p6"
+          ],
+          "to": [
+            "n47",
+            "turn"
+          ]
+        },
+        {
+          "from": [
+            "n48",
+            "value"
+          ],
+          "to": [
+            "n47",
+            "times"
+          ]
+        },
+        {
+          "from": [
+            "n46",
+            "true"
+          ],
+          "to": [
+            "n49",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n51",
+            "result"
+          ],
+          "to": [
+            "n49",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n49",
+            "then"
+          ],
+          "to": [
+            "n52",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n53",
+            "result"
+          ],
+          "to": [
+            "n52",
+            "p9"
+          ]
+        },
+        {
+          "from": [
+            "n54",
+            "value"
+          ],
+          "to": [
+            "n53",
+            "items"
+          ]
+        },
+        {
+          "from": [
+            "n45",
+            "p6"
+          ],
+          "to": [
+            "n52",
+            "p8"
+          ]
+        },
+        {
+          "from": [
+            "n52",
+            "then"
+          ],
+          "to": [
+            "n56",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n55",
+            "result"
+          ],
+          "to": [
+            "n56",
+            "p6"
+          ]
+        },
+        {
+          "from": [
+            "n45",
+            "p6"
+          ],
+          "to": [
+            "n55",
+            "turn"
+          ]
+        },
+        {
+          "from": [
+            "n56",
+            "then"
+          ],
+          "to": [
+            "n57",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n46",
+            "false"
+          ],
+          "to": [
+            "n57",
+            "exec"
+          ]
+        }
+      ],
+      "comments": []
+    },
+    {
+      "id": "g4",
+      "kind": "function",
+      "name": "tapAll",
+      "public": false,
+      "pure": false,
+      "inputs": [
+        {
+          "id": "p7",
+          "name": "index",
+          "type": "float"
+        },
+        {
+          "id": "p8",
+          "name": "turn",
+          "type": "float"
+        },
+        {
+          "id": "p9",
+          "name": "count",
+          "type": "float"
+        }
+      ],
+      "outputs": [],
+      "locals": [],
+      "nodes": [
+        {
+          "id": "n58",
+          "type": "function.entry",
+          "x": 40,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n59",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 210,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n60",
+          "type": "math.expression",
+          "x": 320,
+          "y": 210,
+          "data": {
+            "expression": "index < count"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n61",
+          "type": "call.function",
+          "x": 40,
+          "y": 360,
+          "data": {
+            "function": "g5"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n62",
+          "type": "var.get",
+          "x": 320,
+          "y": 360,
+          "data": {
+            "variable": "v4"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n63",
+          "type": "call.api",
+          "x": 600,
+          "y": 360,
+          "data": {
+            "member": "list.at"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n64",
+          "type": "math.expression",
+          "x": 320,
+          "y": 510,
+          "data": {
+            "expression": "index + 1"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n65",
+          "type": "call.function",
+          "x": 40,
+          "y": 510,
+          "data": {
+            "function": "g4"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n66",
+          "type": "function.return",
+          "x": 40,
+          "y": 660,
+          "data": {},
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [
+        {
+          "from": [
             "n58",
+            "then"
+          ],
+          "to": [
+            "n59",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n60",
             "result"
           ],
           "to": [
             "n59",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p7"
+          ],
+          "to": [
+            "n60",
+            "index"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p9"
+          ],
+          "to": [
+            "n60",
+            "count"
+          ]
+        },
+        {
+          "from": [
+            "n59",
+            "true"
+          ],
+          "to": [
+            "n61",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n63",
+            "result"
+          ],
+          "to": [
+            "n61",
+            "p10"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p7"
+          ],
+          "to": [
+            "n61",
+            "p11"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p8"
+          ],
+          "to": [
+            "n61",
+            "p12"
+          ]
+        },
+        {
+          "from": [
+            "n62",
+            "value"
+          ],
+          "to": [
+            "n63",
+            "items"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p7"
+          ],
+          "to": [
+            "n63",
+            "index"
+          ]
+        },
+        {
+          "from": [
+            "n61",
+            "then"
+          ],
+          "to": [
+            "n65",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n64",
+            "result"
+          ],
+          "to": [
+            "n65",
+            "p7"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p7"
+          ],
+          "to": [
+            "n64",
+            "index"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p8"
+          ],
+          "to": [
+            "n65",
+            "p8"
+          ]
+        },
+        {
+          "from": [
+            "n58",
+            "p9"
+          ],
+          "to": [
+            "n65",
+            "p9"
+          ]
+        },
+        {
+          "from": [
+            "n65",
+            "then"
+          ],
+          "to": [
+            "n66",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n59",
+            "false"
+          ],
+          "to": [
+            "n66",
+            "exec"
+          ]
+        }
+      ],
+      "comments": []
+    },
+    {
+      "id": "g5",
+      "kind": "function",
+      "name": "tapOne",
+      "public": false,
+      "pure": false,
+      "inputs": [
+        {
+          "id": "p10",
+          "name": "place",
+          "type": "point"
+        },
+        {
+          "id": "p11",
+          "name": "index",
+          "type": "float"
+        },
+        {
+          "id": "p12",
+          "name": "turn",
+          "type": "float"
+        }
+      ],
+      "outputs": [],
+      "locals": [],
+      "nodes": [
+        {
+          "id": "n67",
+          "type": "function.entry",
+          "x": 40,
+          "y": 60,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n68",
+          "type": "flow.branch",
+          "x": 40,
+          "y": 210,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n69",
+          "type": "math.expression",
+          "x": 320,
+          "y": 210,
+          "data": {
+            "expression": "turn > 1 || index > 0"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n70",
+          "type": "flow.delay",
+          "x": 40,
+          "y": 360,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n71",
+          "type": "var.get",
+          "x": 320,
+          "y": 360,
+          "data": {
+            "variable": "v2"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n72",
+          "type": "call.api",
+          "x": 40,
+          "y": 510,
+          "data": {
+            "member": "touch.tap"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n73",
+          "type": "call.api",
+          "x": 40,
+          "y": 660,
+          "data": {
+            "member": "log.info"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n74",
+          "type": "math.expression",
+          "x": 320,
+          "y": 810,
+          "data": {
+            "expression": "index + 1"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n75",
+          "type": "call.function",
+          "x": 880,
+          "y": 960,
+          "data": {
+            "function": "g2"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n76",
+          "type": "call.api",
+          "x": 320,
+          "y": 660,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "part": "{0}",
+            "text": "Round {0}: tapped place {1} at {2}%, {3}%"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n77",
+          "type": "call.api",
+          "x": 320,
+          "y": 810,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "part": "{1}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n78",
+          "type": "call.api",
+          "x": 320,
+          "y": 960,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "part": "{2}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n79",
+          "type": "call.api",
+          "x": 320,
+          "y": 1110,
+          "data": {
+            "member": "text.replace"
+          },
+          "values": {
+            "part": "{3}"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n80",
+          "type": "call.api",
+          "x": 320,
+          "y": 1260,
+          "data": {
+            "member": "text.split"
+          },
+          "values": {
+            "separator": "\u0000"
+          },
+          "comment": ""
+        },
+        {
+          "id": "n81",
+          "type": "function.return",
+          "x": 40,
+          "y": 810,
+          "data": {},
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [
+        {
+          "from": [
+            "n67",
+            "p10"
+          ],
+          "to": [
+            "n75",
+            "p3"
+          ]
+        },
+        {
+          "from": [
+            "n67",
+            "p12"
+          ],
+          "to": [
+            "n76",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n76",
+            "result"
+          ],
+          "to": [
+            "n77",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n74",
+            "result"
+          ],
+          "to": [
+            "n77",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n77",
+            "result"
+          ],
+          "to": [
+            "n78",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n75",
+            "p4"
+          ],
+          "to": [
+            "n78",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n78",
+            "result"
+          ],
+          "to": [
+            "n79",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n75",
             "p5"
+          ],
+          "to": [
+            "n79",
+            "instead"
+          ]
+        },
+        {
+          "from": [
+            "n67",
+            "then"
+          ],
+          "to": [
+            "n68",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n69",
+            "result"
+          ],
+          "to": [
+            "n68",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n67",
+            "p12"
+          ],
+          "to": [
+            "n69",
+            "turn"
+          ]
+        },
+        {
+          "from": [
+            "n67",
+            "p11"
+          ],
+          "to": [
+            "n69",
+            "index"
+          ]
+        },
+        {
+          "from": [
+            "n68",
+            "true"
+          ],
+          "to": [
+            "n70",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n71",
+            "value"
+          ],
+          "to": [
+            "n70",
+            "duration"
+          ]
+        },
+        {
+          "from": [
+            "n70",
+            "then"
+          ],
+          "to": [
+            "n72",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n68",
+            "false"
+          ],
+          "to": [
+            "n72",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n67",
+            "p10"
+          ],
+          "to": [
+            "n72",
+            "x"
+          ]
+        },
+        {
+          "from": [
+            "n72",
+            "then"
+          ],
+          "to": [
+            "n73",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n79",
+            "result"
+          ],
+          "to": [
+            "n80",
+            "text"
+          ]
+        },
+        {
+          "from": [
+            "n80",
+            "result"
+          ],
+          "to": [
+            "n73",
+            "values"
+          ]
+        },
+        {
+          "from": [
+            "n67",
+            "p11"
+          ],
+          "to": [
+            "n74",
+            "index"
+          ]
+        },
+        {
+          "from": [
+            "n73",
+            "then"
+          ],
+          "to": [
+            "n81",
+            "exec"
           ]
         }
       ],
