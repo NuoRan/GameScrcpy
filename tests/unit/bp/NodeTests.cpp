@@ -538,6 +538,23 @@ TEST_CASE("R10: the catalog lists what fits the pin that is dragged")
     CHECK(hasEntry(gs::bp::catalog(asset, *graph, context, "", "", "touch.tap"), "call.api:touch.tap"));
 }
 
+TEST_CASE("R10: the picker puts the block named exactly like the search first, like Unreal's")
+{
+    const gs::bp::Context context = baseContext();
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    const std::vector<gs::bp::CatalogEntry> add = gs::bp::catalog(asset, *graph, context, "", "", "add");
+    REQUIRE_FALSE(add.empty());
+    CHECK(add.front().id == "math.add");
+    CHECK(hasEntry(add, "object.call:AbortSignal:addEventListener"));
+    const std::vector<gs::bp::CatalogEntry> delay = gs::bp::catalog(asset, *graph, context, "", "", "Delay");
+    REQUIRE_FALSE(delay.empty());
+    CHECK(delay.front().id == "flow.delay");
+    const std::vector<gs::bp::CatalogEntry> whole = gs::bp::catalog(asset, *graph, context, "", "", "");
+    REQUIRE_FALSE(whole.empty());
+    CHECK(whole.front().group == "events");
+}
+
 TEST_CASE("R10: a catalog entry carries the node to place")
 {
     const gs::bp::Context context = baseContext();

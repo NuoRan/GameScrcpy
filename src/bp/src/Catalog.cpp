@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -780,7 +781,27 @@ struct Row {
     CatalogEntry entry;
     std::string group;
     std::string kind;
+    std::size_t match = 0;
 };
+
+std::size_t matchRank(std::string_view needle, const std::string& title, const std::string& english)
+{
+    if (needle.empty()) {
+        return 0;
+    }
+    const std::string shown = lower(title);
+    const std::string named = lower(english);
+    if (shown == needle || named == needle) {
+        return 0;
+    }
+    if (shown.starts_with(needle) || named.starts_with(needle)) {
+        return 1;
+    }
+    if (shown.find(needle) != std::string::npos || named.find(needle) != std::string::npos) {
+        return 2;
+    }
+    return 3;
+}
 
 }
 
@@ -828,13 +849,29 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
                 continue;
             }
         }
-        rows.push_back({std::move(entry), item.entry.group, item.kind});
+        const std::size_t match = matchRank(needle, entry.title, item.english);
+        rows.push_back({std::move(entry), item.entry.group, item.kind, match});
     }
-    std::stable_sort(rows.begin(), rows.end(), [](const Row& left, const Row& right) {
+    std::map<std::string, std::size_t> best;
+    for (const Row& row : rows) {
+        const auto found = best.find(row.group);
+        if (found == best.end() || row.match < found->second) {
+            best[row.group] = row.match;
+        }
+    }
+    std::stable_sort(rows.begin(), rows.end(), [&best](const Row& left, const Row& right) {
+        const std::size_t leftBest = best.at(left.group);
+        const std::size_t rightBest = best.at(right.group);
+        if (leftBest != rightBest) {
+            return leftBest < rightBest;
+        }
         const std::size_t one = groupIndex(left.group);
         const std::size_t other = groupIndex(right.group);
         if (one != other) {
             return one < other;
+        }
+        if (left.match != right.match) {
+            return left.match < right.match;
         }
         return kindRank(left.kind) < kindRank(right.kind);
     });
