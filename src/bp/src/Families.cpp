@@ -90,4 +90,14 @@ bool familyHidesApi(std::string_view member)
     return false;
 }
 
+void familyCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
+                 std::vector<Diagnostic>& out)
+{
+    for (const Family* family : families()) {
+        if (family->check != nullptr) {
+            family->check(asset, graph, node, context, out);
+        }
+    }
+}
+
 }

@@ -43,6 +43,8 @@ struct Family {
     bool (*pure)(Build& b, const Graph& graph, const Node& node) = nullptr;
     bool (*exec)(Build& b, const Graph& graph, const Node& node, std::string_view runner) = nullptr;
     bool (*hidesApi)(std::string_view member) = nullptr;
+    void (*check)(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
+                  std::vector<Diagnostic>& out) = nullptr;
 };
 
 [[nodiscard]] const Family& objectsFamily();
@@ -67,6 +69,8 @@ void familyFields(const Asset& asset, const Graph& graph, const Node& node, cons
 [[nodiscard]] bool familyPure(Build& b, const Graph& graph, const Node& node);
 [[nodiscard]] bool familyExec(Build& b, const Graph& graph, const Node& node, std::string_view runner);
 [[nodiscard]] bool familyHidesApi(std::string_view member);
+void familyCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
+                 std::vector<Diagnostic>& out);
 
 [[nodiscard]] std::string nodeText(const Context& context, std::string_view key, std::string_view english);
 [[nodiscard]] PinSpec execPinOf(std::string id, std::string label);

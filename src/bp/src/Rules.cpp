@@ -1,5 +1,6 @@
 #include "gs/bp/Rules.h"
 
+#include "Families.h"
 #include "MacroShared.h"
 #include "TimelineShared.h"
 
@@ -1026,6 +1027,9 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
                     say.fill("diag:timelineNameTwice", name));
             }
         }
+    }
+    for (const Node& node : graph.nodes) {
+        detail::familyCheck(asset, graph, node, context, out);
     }
     checkWires(asset, graph, facts, context, say, out);
 }
