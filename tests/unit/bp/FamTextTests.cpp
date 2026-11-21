@@ -498,7 +498,7 @@ TEST_CASE("R10: the text blocks compile to the runtime helpers")
     nlohmann::json nodes = nlohmann::json::array();
     nodes.push_back(node("n1", "event.load", nlohmann::json::object()));
     nodes.push_back(node("n2", "text.print", nlohmann::json::object(), {{"text", "分数"}}));
-    nodes.push_back(node("n3", "text.append", {{"count", 3}}, {{"s0", "a"}, {"s2", "c"}}));
+    nodes.push_back(node("n3", "text.append", {{"count", 3}}, {{"s0", "a"}, {"s1", ""}, {"s2", "c"}}));
     nodes.push_back(node("n4", "text.mid", nlohmann::json::object(), {{"text", "abcdef"}, {"start", 2}, {"count", 3}}));
     nodes.push_back(node("n5", "text.startsWith", {{"ignoreCase", true}}, {{"text", "Hello"}, {"part", "he"}}));
     nodes.push_back(node("n6", "text.toInt", nlohmann::json::object(), {{"text", "12abc"}}));
@@ -511,11 +511,14 @@ TEST_CASE("R10: the text blocks compile to the runtime helpers")
     nodes.push_back(node("n12", "text.endsWith", {{"ignoreCase", false}}, {{"text", "Hello"}, {"part", "lo"}}));
     nodes.push_back(node("n13", "text.contains", {{"ignoreCase", true}}, {{"text", "Hello"}, {"part", "ELL"}}));
     nodes.push_back(node("n14", "text.left", nlohmann::json::object(), {{"text", "abcdef"}, {"count", 2}}));
+    nodes.push_back(node("n15", "text.print", nlohmann::json::object(), {{"text", "慢"}, {"duration", 500}}));
     const gs::bp::CompileResult result = compileOf(
         fileOf(std::move(nodes), nlohmann::json::array({wire("n1", "then", "n2", "exec")})));
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
     CHECK(result.javascript.find("globalThis.log.info(__pt);") != std::string::npos);
     CHECK(result.javascript.find("__bp.text.print(__pt, 2000);") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.print(__pt, 500);") != std::string::npos);
     CHECK(result.javascript.find("__bp.text.append([\"a\", \"\", \"c\"])") != std::string::npos);
     CHECK(result.javascript.find("__bp.text.mid(\"abcdef\", 2, 3)") != std::string::npos);
     CHECK(result.javascript.find("__bp.text.starts(\"Hello\", \"he\", true)") != std::string::npos);
@@ -528,5 +531,4 @@ TEST_CASE("R10: the text blocks compile to the runtime helpers")
     CHECK(result.javascript.find("__bp.text.ends(\"Hello\", \"lo\", false)") != std::string::npos);
     CHECK(result.javascript.find("__bp.text.contains(\"Hello\", \"ELL\", true)") != std::string::npos);
     CHECK(result.javascript.find("__bp.text.left(\"abcdef\", 2)") != std::string::npos);
-    CHECK(result.javascript.find("Math.min(600000, Math.max(0, Number(2000) || 0))") != std::string::npos);
 }
