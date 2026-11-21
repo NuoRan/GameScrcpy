@@ -517,7 +517,8 @@ TEST_CASE("R10: Set Members compiles to a copy with the exposed fields replaced"
 TEST_CASE("R10: Make JSON compiles to the runtime conversion of its value")
 {
     const nlohmann::json file = fileOf(eventGraph(
-        nlohmann::json::array({bpNode("n1", "event.load"), bpNode("n2", "make.json", {}, {{"value", "hi"}})}),
+        nlohmann::json::array({bpNode("n1", "event.load"),
+                               bpNode("n2", "make.json", nlohmann::json::object(), {{"value", "hi"}})}),
         nlohmann::json::array()));
     const gs::bp::CompileResult result = compileOf(file);
     REQUIRE(result.ok);
