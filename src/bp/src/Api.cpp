@@ -900,7 +900,7 @@ bool isHandleType(const Api& api, const TypeRef& type)
         return false;
     }
     return std::ranges::any_of(found->second.members, [](const ApiMember& member) {
-        return member.method && (member.name == "close" || member.name == "dispose");
+        return !member.property && (member.name == "close" || member.name == "dispose");
     });
 }
 

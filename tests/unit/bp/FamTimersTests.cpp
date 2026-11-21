@@ -273,7 +273,8 @@ TEST_CASE("R10: the timer blocks compile to the timer runtime calls")
 {
     const gs::bp::CompileResult result = gs::bp::compile(assetOf(), *bp_test::context(),
                                                          gs::bp::CompileOptions{.module = "logic.gsbp"});
-    REQUIRE_MESSAGE(result.ok, result.diagnostics.empty() ? "" : result.diagnostics.front().text);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
     const std::string& javascript = result.javascript;
     CHECK(javascript.find("__bp.timers.set(__f, __bpEn1, 1, false, null);") != std::string::npos);
     CHECK(javascript.find("__f.out[\"n2\"] = { handle: __tm };") != std::string::npos);

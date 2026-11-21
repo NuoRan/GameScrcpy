@@ -127,7 +127,7 @@ private:
     std::vector<Report> m_reports;
     std::atomic<bool> m_stop{false};
     std::atomic<gs::script::TaskId> m_ids{0};
-    ScriptHost::Sink m_sink;
+    gs::script::ScriptHost::Sink m_sink;
     std::shared_ptr<PointServices> m_services;
     gs::script::test::ScriptFolder m_folder;
     gs::script::detail::Engine m_engine;

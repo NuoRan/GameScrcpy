@@ -198,6 +198,8 @@ std::string compiled(const nlohmann::json& file)
     return result.javascript;
 }
 
+}
+
 TEST_CASE("R10: a find takes the options that Make FindOptions built")
 {
     const nlohmann::json options = {{"region", {{"x", 0.1}, {"y", 0.2}, {"width", 0.3}, {"height", 0.4}}},

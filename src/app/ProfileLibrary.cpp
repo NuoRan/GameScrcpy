@@ -982,7 +982,7 @@ void ProfileLibrary::adoptComponents(const std::filesystem::path& folder)
     }
     const QByteArray bytes = file.read(kMostProfileBytes + 1);
     file.close();
-    const input::LoadResult loaded = input::loadProfile(bytesOf(bytes));
+    input::LoadResult loaded = input::loadProfile(bytesOf(bytes));
     if (!loaded.ok()) {
         return;
     }

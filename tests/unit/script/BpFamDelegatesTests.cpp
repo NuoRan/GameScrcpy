@@ -264,7 +264,7 @@ TEST_CASE("R10: the delegate of a custom event is callable and still binds and u
                                bpn("n4", "event.custom",
                                    {{"name", "fired"}, {"public", false},
                                     {"params", {{{"id", "p6"}, {"name", "n"}, {"type", "int"}}}}}),
-                               toastNode("n9"))}),
+                               toastNode("n9")}),
         nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
                                bpw("n3", "then", "n5", "exec"), bpw("n5", "then", "n6", "exec"),
                                bpw("n6", "then", "n7", "exec"), bpw("n7", "then", "n8", "exec"),

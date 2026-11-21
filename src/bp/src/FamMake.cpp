@@ -367,7 +367,7 @@ void makeFields(const Asset& asset, const Graph&, const Node& node, const Contex
     }
 }
 
-FamilyEdit makeEdit(const Asset& asset, Graph&, Node& node, const std::string& field, const nlohmann::json& value,
+FamilyEdit makeEdit(Asset& asset, Graph&, Node& node, const std::string& field, const nlohmann::json& value,
                     const Context& context)
 {
     if (node.type == "make.object" || node.type == "break.object") {

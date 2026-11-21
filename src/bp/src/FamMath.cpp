@@ -210,7 +210,8 @@ void mathFields(const Asset&, const Graph&, const Node& node, const Context& con
     }
 }
 
-FamilyEdit mathEdit(Asset&, Graph&, Node& node, const std::string& field, const nlohmann::json& value, const Context&)
+FamilyEdit mathEdit(Asset&, Graph& graph, Node& node, const std::string& field, const nlohmann::json& value,
+                    const Context&)
 {
     if ((node.type == "math.min" || node.type == "math.max") && field == "count") {
         int count = 2;

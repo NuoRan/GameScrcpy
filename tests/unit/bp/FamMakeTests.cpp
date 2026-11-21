@@ -339,7 +339,7 @@ struct Fixture {
                      nlohmann::json structs = nlohmann::json::array())
         : context(std::make_shared<gs::bp::Context>(labelledContext())),
           asset(std::make_shared<const gs::bp::Asset>(bp_test::parse(
-              fileOf(eventGraph(nlohmann::json::array(std::move(nodes)), nlohmann::json::array()),
+              fileOf(eventGraph(nlohmann::json(std::move(nodes)), nlohmann::json::array()),
                      std::move(structs))
                   .dump()))),
           blueprint(std::make_unique<gs::bp::Blueprint>(asset, context))

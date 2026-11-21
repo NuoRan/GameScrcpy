@@ -10,6 +10,12 @@ namespace gs::bp::detail {
 
 namespace {
 
+std::string resultTypeOf(Build& b, const Graph& graph, const Node& node)
+{
+    const PinSpec* pin = outputPin(specOfNode(b, graph, node), "result");
+    return pin == nullptr ? "any" : pin->type;
+}
+
 struct ObjectMember {
     std::string name;
     std::string label;
@@ -550,7 +556,7 @@ void emitObjectCall(Build& b, const Graph& graph, const Node& node, const Object
         "__bp.objects.invoke(__ot, " + jsString(member.name) + ", [" + objectArgs(b, graph, node, member, "") + "])";
     put(b, "const __ot = " + memberTarget(b, graph, node, owner) + ";");
     if (result) {
-        put(b, "let __ov = " + defaultOf(b, nodePinType(b, graph, node, "result")) + ";");
+        put(b, "let __ov = " + defaultOf(b, resultTypeOf(b, graph, node)) + ";");
     }
     put(b, "if (__ot !== null && __ot !== undefined) {");
     ++b.depth;
@@ -651,7 +657,7 @@ bool objectPure(Build& b, const Graph& graph, const Node& node)
     if (node.type != "object.get") {
         return false;
     }
-    const std::string fallback = "return { result: " + defaultOf(b, nodePinType(b, graph, node, "result")) + " };";
+    const std::string fallback = "return { result: " + defaultOf(b, resultTypeOf(b, graph, node)) + " };";
     const Api* api = b.context.api.get();
     ObjectOwner owner;
     if (api == nullptr || !fillOwner(*api, textData(node, "owner"), owner)) {
@@ -664,7 +670,7 @@ bool objectPure(Build& b, const Graph& graph, const Node& node)
         return true;
     }
     put(b, "const __ot = " + memberTarget(b, graph, node, owner) + ";");
-    put(b, "return { result: __ot === null || __ot === undefined ? " + defaultOf(b, nodePinType(b, graph, node, "result"))
+    put(b, "return { result: __ot === null || __ot === undefined ? " + defaultOf(b, resultTypeOf(b, graph, node))
                 + " : __bp.objects.read(__ot, " + jsString(member->name) + ") };");
     return true;
 }
