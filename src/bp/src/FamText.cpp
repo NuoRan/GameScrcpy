@@ -166,7 +166,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.icon = "type";
         spec.title = nodeText(context, "node:textRepeat", "Repeat");
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
-        PinSpec times = textPin(asset, context, "times", nodeText(context, "pin:times", "Times"), "int");
+        PinSpec times = textPin(asset, context, "times", nodeText(context, "pin:times", "Times"), "int", true);
         times.defaultValue = 2;
         times.min = 0.0;
         spec.inputs.push_back(std::move(times));
@@ -179,14 +179,15 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.title = nodeText(context, "node:printString", "Print String");
         spec.inputs.push_back(execPinOf("exec", ""));
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
-        PinSpec screenPin = textPin(asset, context, "toScreen", nodeText(context, "pin:toScreen", "To Screen"), "bool");
+        PinSpec screenPin =
+            textPin(asset, context, "toScreen", nodeText(context, "pin:toScreen", "To Screen"), "bool", true);
         screenPin.defaultValue = true;
         spec.inputs.push_back(std::move(screenPin));
-        PinSpec logPin = textPin(asset, context, "toLog", nodeText(context, "pin:toLog", "To Log"), "bool");
+        PinSpec logPin = textPin(asset, context, "toLog", nodeText(context, "pin:toLog", "To Log"), "bool", true);
         logPin.defaultValue = true;
         spec.inputs.push_back(std::move(logPin));
         PinSpec duration =
-            textPin(asset, context, "duration", nodeText(context, "pin:duration", "Duration"), "duration");
+            textPin(asset, context, "duration", nodeText(context, "pin:duration", "Duration"), "duration", true);
         duration.defaultValue = 2000;
         duration.max = 600000.0;
         duration.step = 100.0;

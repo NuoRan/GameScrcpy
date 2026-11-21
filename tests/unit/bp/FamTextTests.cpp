@@ -299,6 +299,8 @@ TEST_CASE("R10: the text blocks have the pins of the contract")
     CHECK(repeat.title == "Repeat");
     CHECK(ids(repeat.inputs) == "text,times");
     CHECK(repeat.inputs[1].defaultValue == 2);
+    CHECK(repeat.inputs[1].optional);
+    CHECK_FALSE(repeat.inputs[0].optional);
 
     const gs::bp::NodeSpec print = specOf("text.print");
     CHECK_FALSE(print.pure);
@@ -309,6 +311,10 @@ TEST_CASE("R10: the text blocks have the pins of the contract")
     CHECK(print.inputs[2].defaultValue == true);
     CHECK(print.inputs[3].defaultValue == true);
     CHECK(print.inputs[4].defaultValue == 2000);
+    CHECK(print.inputs[2].optional);
+    CHECK(print.inputs[3].optional);
+    CHECK(print.inputs[4].optional);
+    CHECK_FALSE(print.inputs[1].optional);
     CHECK(ids(print.outputs) == "then");
     CHECK(print.outputs[0].exec);
 }
@@ -452,6 +458,39 @@ TEST_CASE("R10: a print with neither screen nor log is reported")
     fixture.adopt(outcome);
     diagnostics = gs::bp::validate(*fixture.asset, *fixture.context);
     CHECK(hasDiagnostic(diagnostics, "bp.printSilent"));
+}
+
+TEST_CASE("R10: Print String and Repeat need only their text")
+{
+    const gs::bp::Asset asset = bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint",
+      "version": 1,
+      "kind": "profile",
+      "variables": [],
+      "structs": [],
+      "enums": [],
+      "dispatchers": [],
+      "graphs": [
+        { "id": "g1", "kind": "event", "name": "Events",
+          "nodes": [
+            { "id": "n1", "type": "event.load", "x": 0, "y": 0, "data": {}, "values": {}, "comment": "" },
+            { "id": "n2", "type": "text.print", "x": 0, "y": 0, "data": {}, "values": { "text": "分数 12" },
+              "comment": "" },
+            { "id": "n3", "type": "text.repeat", "x": 0, "y": 0, "data": {}, "values": { "text": "ab" },
+              "comment": "" }
+          ],
+          "wires": [], "comments": [] }
+      ]
+    })json");
+    const gs::bp::Context context = contextOf();
+    bool required = false;
+    for (const gs::bp::Diagnostic& diagnostic : gs::bp::validate(asset, context)) {
+        if (diagnostic.code == "bp.requiredPin") {
+            required = true;
+            MESSAGE(diagnostic.node << "/" << diagnostic.pin);
+        }
+    }
+    CHECK_FALSE(required);
 }
 
 TEST_CASE("R10: the text blocks compile to the runtime helpers")
