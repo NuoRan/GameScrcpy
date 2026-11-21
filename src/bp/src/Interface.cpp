@@ -183,8 +183,10 @@ Asset syncInterfaces(const Asset& asset, const Context& context, std::vector<Dia
         graph.description = function->description;
         graph.pure = false;
         graph.isPublic = false;
-        const std::set<std::string, std::less<>> inputs = pinIds(graph.inputs);
-        const std::set<std::string, std::less<>> outputs = pinIds(graph.outputs);
+        std::set<std::string, std::less<>> entryOutputs = pinIds(graph.inputs);
+        entryOutputs.insert("then");
+        std::set<std::string, std::less<>> returnInputs = pinIds(graph.outputs);
+        returnInputs.insert("exec");
         std::vector<std::string> entries;
         std::vector<std::string> returns;
         for (const Node& node : graph.nodes) {
@@ -195,10 +197,10 @@ Asset syncInterfaces(const Asset& asset, const Context& context, std::vector<Dia
             }
         }
         for (const std::string& id : entries) {
-            pruneNode(graph, id, {}, inputs);
+            pruneNode(graph, id, {}, entryOutputs);
         }
         for (const std::string& id : returns) {
-            pruneNode(graph, id, outputs, {});
+            pruneNode(graph, id, returnInputs, {});
         }
     }
     return next;

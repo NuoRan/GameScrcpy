@@ -1493,7 +1493,7 @@ bool Maker::data()
         s.title = say("node:expression", "Expression");
         s.subtitle = expression;
         for (const std::string& name : expressionNames(expression)) {
-            dataIn(name, name, "float", false);
+            dataIn(name, name, "float", true);
         }
         dataOut("result", pinLabel("pin:result", "Result"), expressionCompares(expression) ? "bool" : "float");
         return true;

@@ -248,7 +248,7 @@ log.info(String(made));
 )js");
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "function,8,function|function|42|3");
+    CHECK(joined(harness.logs()) == "function,8,function|function|42|6");
 }
 
 TEST_CASE("R10: the delegate of a custom event is callable and still binds and unbinds on a dispatcher")

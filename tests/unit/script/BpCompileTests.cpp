@@ -212,7 +212,8 @@ public:
     {
         std::string text;
         for (const Report& report : m_reports) {
-            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed) {
+            if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
+                || report.kind == ReportKind::UnhandledRejection) {
                 text += report.message;
                 text += ' ';
             }
@@ -913,7 +914,8 @@ nlohmann::json damageFile()
                                nlohmann::json::array({bpn("n1", "function.entry"),
                                                       bpn("n2", "math.expression", {{"expression", "amount * 2"}}),
                                                       bpn("n3", "function.return")}),
-                               nlohmann::json::array({bpw("n1", "p1", "n2", "amount"),
+                               nlohmann::json::array({bpw("n1", "then", "n3", "exec"),
+                                                      bpw("n1", "p1", "n2", "amount"),
                                                       bpw("n2", "result", "n3", "p2")}),
                                {{"interface", "Damageable"},
                                 {"name", "takeDamage"},
@@ -1066,8 +1068,8 @@ TEST_CASE("R10: two controls of one blueprint component keep their own implement
                                     bpn("n2", "var.get", {{"variable", "v1"}}),
                                     bpn("n3", "math.expression", {{"expression", "amount * factor"}}),
                                     bpn("n4", "function.return")}),
-             nlohmann::json::array({bpw("n1", "p1", "n3", "amount"), bpw("n2", "value", "n3", "factor"),
-                                    bpw("n3", "result", "n4", "p2")}),
+             nlohmann::json::array({bpw("n1", "then", "n4", "exec"), bpw("n1", "p1", "n3", "amount"),
+                                    bpw("n2", "value", "n3", "factor"), bpw("n3", "result", "n4", "p2")}),
              {{"interface", "Damageable"},
               {"name", "takeDamage"},
               {"inputs", {{{"id", "p1"}, {"name", "amount"}, {"type", "float"}}}},
@@ -1638,13 +1640,15 @@ TEST_CASE("R10: what a task starts in On Logic Loaded lives until the task ends"
 {
     const nlohmann::json file = taskFileOf(
         nlohmann::json::array({bpn("n1", "event.load"),
-                               bpn("n2", "event.api", {{"member", "every"}}, {{"intervalMs", 100}}),
+                               bpn("n2", "timer.set", nlohmann::json::object(), {{"time", 0.1}, {"looping", true}}),
+                               bpn("n7", "event.custom", {{"name", "tick"}, {"public", false}, {"params", nlohmann::json::array()}}),
                                logNode("n3", "tick"),
                                bpn("n4", "event.task"),
                                bpn("n5", "flow.delay", nlohmann::json::object(), {{"duration", 1000}}),
                                logNode("n6", "done")}),
-        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
-                               bpw("n4", "then", "n5", "exec"), bpw("n5", "then", "n6", "exec")}));
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n7", "delegate", "n2", "event"),
+                               bpw("n7", "then", "n3", "exec"), bpw("n4", "then", "n5", "exec"),
+                               bpw("n5", "then", "n6", "exec")}));
     Harness harness;
     harness.load(compiled(file, "task.gsbp"));
     const gs::script::TaskId task = harness.startTask();

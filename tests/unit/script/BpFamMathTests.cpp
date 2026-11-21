@@ -236,7 +236,7 @@ std::vector<std::string> splitBy(const std::string& text, char separator)
 
 std::string entryFor(std::size_t count)
 {
-    std::string text = "import Kind from \"./component.gsbp\";\nconst run = async () => {\n    const one = new Kind({ id: \"a\" }, {});\n    await null;\n    log.info([";
+    std::string text = "import Kind from \"./component.gsbp\";\nconst run = async () => {\n    const one = new Kind({ id: \"a\" }, {});\n    await sleep(1);\n    log.info([";
     for (std::size_t index = 1; index <= count; ++index) {
         if (index > 1) {
             text += ", ";
