@@ -5638,7 +5638,103 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         setLength: (set) => bpColSet(set).size,
     });
 )js",
-    R"js(    bpExtra.points = freeze({});
+    R"js(    const bpPointNumber = (value, fallback) =>
+        (typeof value === "number" && Number.isFinite(value) ? value : fallback);
+    const bpRegionBox = (x, y, width, height) => {
+        let left = bpPointNumber(x, 0);
+        let top = bpPointNumber(y, 0);
+        let wide = bpPointNumber(width, 1);
+        let high = bpPointNumber(height, 1);
+        if (wide < 0) {
+            left += wide;
+            wide = -wide;
+        }
+        if (high < 0) {
+            top += high;
+            high = -high;
+        }
+        return freeze({ x: left, y: top, width: wide, height: high });
+    };
+    const bpPointValue = (value) => (value !== null && typeof value === "object"
+        ? freeze({ x: bpPointNumber(value.x, 0.5), y: bpPointNumber(value.y, 0.5) })
+        : freeze({ x: 0.5, y: 0.5 }));
+    const bpRegionValue = (value) => (value !== null && typeof value === "object"
+        ? bpRegionBox(value.x, value.y, value.width, value.height)
+        : freeze({ x: 0, y: 0, width: 1, height: 1 }));
+    bpExtra.points = freeze({
+        make: (x, y) => freeze({ x: bpPointNumber(x, 0), y: bpPointNumber(y, 0) }),
+        of: (value) => bpPointValue(value),
+        add: (a, b) => {
+            const one = bpPointValue(a);
+            const other = bpPointValue(b);
+            return freeze({ x: one.x + other.x, y: one.y + other.y });
+        },
+        subtract: (a, b) => {
+            const one = bpPointValue(a);
+            const other = bpPointValue(b);
+            return freeze({ x: one.x - other.x, y: one.y - other.y });
+        },
+        scale: (value, factor) => {
+            const point = bpPointValue(value);
+            const times = bpPointNumber(factor, 1);
+            return freeze({ x: point.x * times, y: point.y * times });
+        },
+        lerp: (from, to, alpha) => {
+            const one = bpPointValue(from);
+            const other = bpPointValue(to);
+            const unit = bpPointNumber(alpha, 0);
+            return freeze({ x: one.x + (other.x - one.x) * unit, y: one.y + (other.y - one.y) * unit });
+        },
+        distance: (from, to) => {
+            const one = bpPointValue(from);
+            const other = bpPointValue(to);
+            return Math.hypot(other.x - one.x, other.y - one.y);
+        },
+        offset: (value, dx, dy) => {
+            const point = bpPointValue(value);
+            return freeze({ x: point.x + bpPointNumber(dx, 0), y: point.y + bpPointNumber(dy, 0) });
+        },
+        region: (x, y, width, height) => bpRegionBox(x, y, width, height),
+        box: (a, b) => {
+            const one = bpPointValue(a);
+            const other = bpPointValue(b);
+            return bpRegionBox(Math.min(one.x, other.x), Math.min(one.y, other.y), Math.abs(other.x - one.x),
+                Math.abs(other.y - one.y));
+        },
+        ofRegion: (value) => bpRegionValue(value),
+        center: (value) => {
+            const area = bpRegionValue(value);
+            return freeze({ x: area.x + area.width / 2, y: area.y + area.height / 2 });
+        },
+        contains: (value, at) => {
+            const area = bpRegionValue(value);
+            const point = bpPointValue(at);
+            return point.x >= area.x && point.x <= area.x + area.width && point.y >= area.y
+                && point.y <= area.y + area.height;
+        },
+        expand: (value, by) => {
+            const area = bpRegionValue(value);
+            const grew = bpPointNumber(by, 0);
+            return bpRegionBox(area.x - grew, area.y - grew, area.width + grew * 2, area.height + grew * 2);
+        },
+        random: (value) => {
+            const area = bpRegionValue(value);
+            return freeze({ x: area.x + Math.random() * area.width, y: area.y + Math.random() * area.height });
+        },
+        intersect: (a, b) => {
+            const one = bpRegionValue(a);
+            const other = bpRegionValue(b);
+            const left = Math.max(one.x, other.x);
+            const top = Math.max(one.y, other.y);
+            const right = Math.min(one.x + one.width, other.x + other.width);
+            const bottom = Math.min(one.y + one.height, other.y + other.height);
+            const overlaps = right > left && bottom > top;
+            return freeze({ region: overlaps
+                    ? freeze({ x: left, y: top, width: right - left, height: bottom - top })
+                    : freeze({ x: left, y: top, width: 0, height: 0 }),
+                overlaps });
+        },
+    });
 )js",
     R"js(    bpExtra.flow = freeze({});
 )js",
