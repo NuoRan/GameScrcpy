@@ -6033,6 +6033,10 @@
         <translation>左对齐</translation>
     </message>
     <message>
+        <source>Alignment</source>
+        <translation>对齐</translation>
+    </message>
+    <message>
         <source>Align right</source>
         <translation>右对齐</translation>
     </message>
@@ -6196,12 +6200,16 @@
         <translation>监视</translation>
     </message>
     <message>
+        <source>No value</source>
+        <translation>没有值</translation>
+    </message>
+    <message>
         <source>Stop watching</source>
         <translation>停止监视</translation>
     </message>
     <message>
-        <source>Watch a pin from its right-click menu</source>
-        <translation>在引脚的右键菜单里监视</translation>
+        <source>No watched values</source>
+        <translation>没有监视的值</translation>
     </message>
 </context>
 <context>
@@ -6218,12 +6226,18 @@
         <translation>查找方块、值或名字</translation>
     </message>
     <message>
-        <source>Find in the blueprint</source>
-        <translation>在蓝图中查找</translation>
+        <source>No block matches %1</source>
+        <translation>没有方块匹配“%1”</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n result(s)</source>
+        <translation>
+            <numerusform>%n 个结果</numerusform>
+        </translation>
     </message>
     <message>
-        <source>All blueprints</source>
-        <translation>全部蓝图</translation>
+        <source>Find in the blueprint</source>
+        <translation>在蓝图中查找</translation>
     </message>
     <message>
         <source>Find in all blueprints</source>
@@ -6232,10 +6246,6 @@
     <message>
         <source>Close</source>
         <translation>关闭</translation>
-    </message>
-    <message>
-        <source>No matches</source>
-        <translation>没有找到</translation>
     </message>
 </context>
 <context>
@@ -6409,16 +6419,20 @@
         <translation>这份蓝图</translation>
     </message>
     <message>
-        <source>All blueprints of this profile</source>
-        <translation>这个方案的全部蓝图</translation>
-    </message>
-    <message>
         <source>Close</source>
         <translation>关闭</translation>
     </message>
     <message>
         <source>Find a title, a note or a name in every blueprint</source>
         <translation>在每份蓝图里找标题、备注或名字</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Whole profile</source>
+        <translation>整个方案</translation>
     </message>
     <message>
         <source>Type to find a block in every blueprint of this profile</source>
@@ -6444,12 +6458,28 @@
         <translation>编译结果</translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n error(s)</source>
+        <translation>
+            <numerusform>%n 个错误</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n 个警告</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <source>No problems found.</source>
-        <translation>没有发现问题。</translation>
+        <source>No problems</source>
+        <translation>没有问题</translation>
     </message>
 </context>
 <context>
@@ -6490,13 +6520,13 @@
         <source>Add to “%1”</source>
         <translation>添加到“%1”</translation>
     </message>
+    <message>
+        <source>New name</source>
+        <translation>新名称</translation>
+    </message>
 </context>
 <context>
     <name>BlueprintStatusChip</name>
-    <message>
-        <source>Show the compile results</source>
-        <translation>查看编译结果</translation>
-    </message>
     <message numerus="yes">
         <source>%n error(s)</source>
         <translation>
@@ -6510,8 +6540,16 @@
         </translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
         <source>Compiled</source>
         <translation>已编译</translation>
+    </message>
+    <message>
+        <source>Compile results</source>
+        <translation>编译结果</translation>
     </message>
 </context>
 <context>
@@ -12076,8 +12114,30 @@
         <translation>%1 第 %2 行</translation>
     </message>
     <message>
+        <source>Go to the bookmark</source>
+        <translation>跳到书签</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Go to</source>
+        <translation>转到</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n function(s)</source>
+        <translation>
+            <numerusform>%n 个函数</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Every blueprint interface is already implemented</source>
         <translation>所有蓝图接口都已经实现了</translation>
+    </message>
+    <message>
+        <source>New blueprint interface…</source>
+        <translation>新建蓝图接口…</translation>
     </message>
     <message>
         <source>New blueprint</source>
@@ -12091,6 +12151,12 @@
         <source>Removed in this draft: %n block(s)</source>
         <translation>
             <numerusform>这份草稿删掉了 %n 个方块</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>and %n more</source>
+        <translation>
+            <numerusform>还有 %n 个</numerusform>
         </translation>
     </message>
     <message>
@@ -12130,10 +12196,6 @@
         <translation>编辑…</translation>
     </message>
     <message>
-        <source>Rename…</source>
-        <translation>重命名…</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
@@ -12146,36 +12208,12 @@
         <translation>在整个方案里查找引用</translation>
     </message>
     <message>
-        <source>Jump to it</source>
-        <translation>跳转到这里</translation>
-    </message>
-    <message>
-        <source>Delete the bookmark</source>
-        <translation>删除书签</translation>
-    </message>
-    <message>
         <source>Stop implementing the interface</source>
         <translation>不再实现这个接口</translation>
     </message>
     <message>
-        <source>Add a bookmark</source>
-        <translation>添加书签</translation>
-    </message>
-    <message>
-        <source>Rename the bookmark</source>
-        <translation>给书签改名</translation>
-    </message>
-    <message>
-        <source>Bookmarks are yours only. They point at a place in a graph and are not saved in the blueprint file.</source>
-        <translation>书签只有你自己看得到。它们指向图表里的位置，不会存进蓝图文件。</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>名称</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>书签名称</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -12188,26 +12226,6 @@
     <message>
         <source>Create</source>
         <translation>创建</translation>
-    </message>
-    <message>
-        <source>A blueprint interface lists functions that components can implement. It is saved as a file in the interfaces folder.</source>
-        <translation>蓝图接口列出一组函数，组件可以实现它们。它存成 interfaces 文件夹里的一个文件。</translation>
-    </message>
-    <message>
-        <source>Implement a blueprint interface</source>
-        <translation>实现蓝图接口</translation>
-    </message>
-    <message>
-        <source>Implement</source>
-        <translation>实现</translation>
-    </message>
-    <message>
-        <source>A function is added for every function of the interface; its signature follows the interface.</source>
-        <translation>接口里的每个函数都会加一个对应的函数，签名跟着接口走。</translation>
-    </message>
-    <message>
-        <source>Interface</source>
-        <translation>接口</translation>
     </message>
     <message>
         <source>The logic view</source>
@@ -12224,6 +12242,10 @@
     <message>
         <source>My blueprint</source>
         <translation>我的蓝图</translation>
+    </message>
+    <message>
+        <source>Name, such as Damageable</source>
+        <translation>名称，例如 Damageable</translation>
     </message>
     <message>
         <source>Components, variables, functions, the function library and the pages are here. Click a component to open its own file, where its key events go.</source>
@@ -13625,6 +13647,10 @@
         <translation>执行</translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation>%1%2</translation>
+    </message>
+    <message>
         <source>Add an input</source>
         <translation>添加输入</translation>
     </message>
@@ -13649,8 +13675,20 @@
         <translation>0, 0, 1, 1</translation>
     </message>
     <message>
+        <source>Hide the details of “%1”</source>
+        <translation>收起“%1”</translation>
+    </message>
+    <message>
+        <source>Show the details of “%1”</source>
+        <translation>展开“%1”</translation>
+    </message>
+    <message>
         <source>Name</source>
         <translation>名称</translation>
+    </message>
+    <message>
+        <source>More for “%1”</source>
+        <translation>“%1”的更多操作</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -13661,16 +13699,16 @@
         <translation>下移</translation>
     </message>
     <message>
-        <source>Remove “%1”</source>
-        <translation>移除“%1”</translation>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Container</source>
+        <translation>容器</translation>
     </message>
     <message>
         <source>Type</source>
         <translation>类型</translation>
-    </message>
-    <message>
-        <source>One or many</source>
-        <translation>容器类型</translation>
     </message>
     <message>
         <source>Default value</source>
@@ -20324,8 +20362,8 @@
         <translation>打开</translation>
     </message>
     <message>
-        <source>Rename…</source>
-        <translation>重命名…</translation>
+        <source>It goes to the recycle bin.</source>
+        <translation>文件会移到回收站。</translation>
     </message>
     <message>
         <source>Delete…</source>
@@ -20336,20 +20374,12 @@
         <translation>在文件夹中显示</translation>
     </message>
     <message>
-        <source>Rename file</source>
-        <translation>重命名文件</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
         <source>Rename</source>
         <translation>重命名</translation>
-    </message>
-    <message>
-        <source>The extension stays when the new name has none.</source>
-        <translation>新名字没有扩展名时，保留原来的扩展名。</translation>
     </message>
     <message>
         <source>New name</source>
@@ -20362,10 +20392,6 @@
     <message>
         <source>Delete</source>
         <translation>删除</translation>
-    </message>
-    <message>
-        <source>The file goes to the recycle bin. A file with changes that are not saved is kept.</source>
-        <translation>文件会放进回收站。有未保存改动的文件会留着。</translation>
     </message>
 </context>
 <context>
@@ -22552,10 +22578,6 @@
         <translation>保持不变</translation>
     </message>
     <message>
-        <source>Cubic</source>
-        <translation>平滑</translation>
-    </message>
-    <message>
         <source>Event</source>
         <translation>事件</translation>
     </message>
@@ -22567,41 +22589,75 @@
         <source>Value</source>
         <translation>数值</translation>
     </message>
-    <message>
-        <source>Timeline · %1</source>
-        <translation>时间轴 · %1</translation>
+    <message numerus="yes">
+        <source>Timeline · %1 s · %n track(s)</source>
+        <translation>
+            <numerusform>时间轴 · %1 秒 · %n 条轨道</numerusform>
+        </translation>
     </message>
     <message>
-        <source>%1 s · %2 track(s) · Events fire on their keys, values follow the curve</source>
-        <translation>%1 秒 · %2 条轨道 · 事件在关键点上触发，数值沿着曲线变化</translation>
+        <source>Smooth</source>
+        <translation>平滑</translation>
     </message>
     <message>
-        <source>Close</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <source>Add a track</source>
+        <source>Add track</source>
         <translation>添加轨道</translation>
     </message>
     <message>
-        <source>Float</source>
-        <translation>数值</translation>
+        <source>Value track</source>
+        <translation>数值轨道</translation>
     </message>
     <message>
-        <source>Point</source>
-        <translation>点位</translation>
+        <source>Place track</source>
+        <translation>位置轨道</translation>
     </message>
     <message>
-        <source>Delete this track and its wires</source>
-        <translation>删除这条轨道和它的接线</translation>
+        <source>Event track</source>
+        <translation>事件轨道</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 · %n key(s)</source>
+        <translation>
+            <numerusform>%1 · %n 个关键点</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Name of the track</source>
+        <source>Track name</source>
         <translation>轨道名称</translation>
     </message>
+    <message numerus="yes">
+        <source>%n key(s)</source>
+        <translation>
+            <numerusform>%n 个关键点</numerusform>
+        </translation>
+    </message>
     <message>
-        <source>Time (s)</source>
-        <translation>时间（秒）</translation>
+        <source>More for “%1”</source>
+        <translation>“%1”的更多操作</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>重命名</translation>
+    </message>
+    <message>
+        <source>Delete track</source>
+        <translation>删除轨道</translation>
+    </message>
+    <message>
+        <source>Key at %1 s</source>
+        <translation>%1 秒处的关键点</translation>
+    </message>
+    <message>
+        <source>No tracks yet</source>
+        <translation>还没有轨道</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>时间</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation>秒</translation>
     </message>
     <message>
         <source>X</source>
@@ -22620,16 +22676,8 @@
         <translation>删除这个关键点</translation>
     </message>
     <message>
-        <source>Add key</source>
-        <translation>添加关键点</translation>
-    </message>
-    <message>
-        <source>New keys at %1 s</source>
-        <translation>在 %1 秒处的新关键点</translation>
-    </message>
-    <message>
-        <source>0 s</source>
-        <translation>0 秒</translation>
+        <source>Add a key at %1 s</source>
+        <translation>在 %1 秒添加关键点</translation>
     </message>
     <message>
         <source>%1 s</source>
@@ -22722,12 +22770,28 @@
         <translation>父类</translation>
     </message>
     <message>
+        <source>Hide the details of “%1”</source>
+        <translation>收起“%1”</translation>
+    </message>
+    <message>
+        <source>Show the details of “%1”</source>
+        <translation>展开“%1”</translation>
+    </message>
+    <message>
         <source>Field name</source>
         <translation>字段名</translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation>%1%2</translation>
+    </message>
+    <message>
         <source>Field type</source>
         <translation>字段类型</translation>
+    </message>
+    <message>
+        <source>Container</source>
+        <translation>容器</translation>
     </message>
     <message>
         <source>Optional</source>
@@ -22744,10 +22808,6 @@
     <message>
         <source>Remove “%1”</source>
         <translation>去掉“%1”</translation>
-    </message>
-    <message>
-        <source>One or many</source>
-        <translation>容器类型</translation>
     </message>
     <message>
         <source>Add a field</source>

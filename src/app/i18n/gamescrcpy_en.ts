@@ -156,6 +156,16 @@
     </message>
 </context>
 <context>
+    <name>BlueprintFindBar</name>
+    <message numerus="yes">
+        <source>%n result(s)</source>
+        <translation>
+            <numerusform>%n result</numerusform>
+            <numerusform>%n results</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BlueprintReferences</name>
     <message numerus="yes">
         <source>%n block(s) match %1</source>
@@ -169,6 +179,23 @@
         <translation>
             <numerusform>%n reference to %1</numerusform>
             <numerusform>%n references to %1</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>BlueprintResults</name>
+    <message numerus="yes">
+        <source>%n error(s)</source>
+        <translation>
+            <numerusform>%n error</numerusform>
+            <numerusform>%n errors</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n warning</numerusform>
+            <numerusform>%n warnings</numerusform>
         </translation>
     </message>
 </context>
@@ -428,10 +455,24 @@
 <context>
     <name>LogicView</name>
     <message numerus="yes">
+        <source>%n function(s)</source>
+        <translation>
+            <numerusform>%n function</numerusform>
+            <numerusform>%n functions</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Removed in this draft: %n block(s)</source>
         <translation>
             <numerusform>Removed in this draft: %n block</numerusform>
             <numerusform>Removed in this draft: %n blocks</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>and %n more</source>
+        <translation>
+            <numerusform>and %n more</numerusform>
+            <numerusform>and %n more</numerusform>
         </translation>
     </message>
 </context>
@@ -698,6 +739,30 @@
         <translation>
             <numerusform>Running on %n phone</numerusform>
             <numerusform>Running on %n phones</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>TimelineEditor</name>
+    <message numerus="yes">
+        <source>Timeline · %1 s · %n track(s)</source>
+        <translation>
+            <numerusform>Timeline · %1 s · %n track</numerusform>
+            <numerusform>Timeline · %1 s · %n tracks</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 · %n key(s)</source>
+        <translation>
+            <numerusform>%1 · %n key</numerusform>
+            <numerusform>%1 · %n keys</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n key(s)</source>
+        <translation>
+            <numerusform>%n key</numerusform>
+            <numerusform>%n keys</numerusform>
         </translation>
     </message>
 </context>
