@@ -122,13 +122,14 @@ Dialog {
                 font.weight: Theme.type.label.weight
             }
 
-            Select {
+            SegmentedControl {
                 id: madeSelect
 
                 objectName: "newComponentMade"
-                width: parent.width
-                model: dialog.made.map(choice => choice.text)
-                Accessible.name: qsTr("Made with")
+                model: dialog.made.map(choice => ({ text: choice.text, icon: choice.value === "blueprint" ? "workflow"
+                                                                                                        : "code-xml" }))
+                Accessible.name: dialog.made[Math.max(0, currentIndex)].text
+                Accessible.description: qsTr("Made with")
             }
         }
 
