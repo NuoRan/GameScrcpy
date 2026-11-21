@@ -1284,3 +1284,149 @@ log.info(__bp.out(frameA, "n1", "result", "?") + "," + __bp.out(frameB, "n1", "r
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.logs()) == "A,B,?");
 }
+
+TEST_CASE("R10: the runtime conversion truncates, gives 0 for text that is not a number and reads enums")
+{
+    Harness harness;
+    harness.load(R"js(
+const options = ["idle", "fight"];
+log.info([
+    __bp.convert("text", "int", "12.9"),
+    __bp.convert("text", "int", "abc"),
+    __bp.convert("text", "int", " 7 "),
+    __bp.convert("text", "float", "2.5"),
+    __bp.convert("text", "float", "no"),
+    __bp.convert("float", "int", -2.9),
+    __bp.convert("int", "float", 3),
+    __bp.convert("enum:t2", "int", "fight", options),
+    __bp.convert("enum:t2", "int", "gone", options),
+    __bp.convert("text", "enum:t2", "fight", options),
+    __bp.convert("text", "enum:t2", "gone", options),
+    __bp.convert("enum:t2", "text", "idle", options),
+    __bp.convert("bool", "text", true),
+    __bp.convert("int", "text", 3),
+].join(","));
+)js");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "12,0,7,2.5,0,-2,3,1,0,fight,idle,idle,true,3");
+}
+
+TEST_CASE("R10: text going into an int target converts, truncating and giving 0 for text that is not a number")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "var.get", {{"variable", "v1"}}),
+                               bpn("n3", "var.set", {{"variable", "v3"}}),
+                               bpn("n4", "var.get", {{"variable", "v2"}}),
+                               bpn("n5", "var.set", {{"variable", "v4"}}),
+                               bpn("n6", "var.get", {{"variable", "v5"}}),
+                               bpn("n7", "var.set", {{"variable", "v6"}}),
+                               bpn("n8", "var.get", {{"variable", "v3"}}),
+                               bpn("n9", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n10", "var.get", {{"variable", "v4"}}),
+                               bpn("n11", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n12", "var.get", {{"variable", "v6"}}),
+                               bpn("n13", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "value", "n3", "value"),
+                               bpw("n3", "then", "n5", "exec"), bpw("n4", "value", "n5", "value"),
+                               bpw("n5", "then", "n7", "exec"), bpw("n6", "value", "n7", "value"),
+                               bpw("n7", "then", "n9", "exec"), bpw("n8", "value", "n9", "message"),
+                               bpw("n9", "then", "n11", "exec"), bpw("n10", "value", "n11", "message"),
+                               bpw("n11", "then", "n13", "exec"), bpw("n12", "value", "n13", "message")}))}));
+    file["variables"] = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "first"}, {"type", "text"}, {"default", "12.9"}},
+         {{"id", "v2"}, {"name", "second"}, {"type", "text"}, {"default", "abc"}},
+         {{"id", "v5"}, {"name", "third"}, {"type", "text"}, {"default", " -7.8 "}},
+         {{"id", "v3"}, {"name", "a"}, {"type", "int"}, {"default", 0}},
+         {{"id", "v4"}, {"name", "b"}, {"type", "int"}, {"default", 0}},
+         {{"id", "v6"}, {"name", "c"}, {"type", "int"}, {"default", 0}}});
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "12|0|-7");
+}
+
+TEST_CASE("R10: an enum becomes its option index and text becomes an enum by the option's name")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "enum.value", {{"enum", "t2"}, {"option", "fight"}}),
+                               bpn("n3", "var.set", {{"variable", "v3"}}),
+                               bpn("n4", "var.get", {{"variable", "v4"}}),
+                               bpn("n5", "var.set", {{"variable", "v5"}}),
+                               bpn("n8", "var.get", {{"variable", "v1"}}),
+                               bpn("n9", "var.set", {{"variable", "v6"}}),
+                               bpn("n12", "var.get", {{"variable", "v3"}}),
+                               bpn("n7", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n6", "var.get", {{"variable", "v5"}}),
+                               bpn("n11", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n10", "var.get", {{"variable", "v6"}}),
+                               bpn("n13", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "value", "n3", "value"),
+                               bpw("n3", "then", "n5", "exec"), bpw("n4", "value", "n5", "value"),
+                               bpw("n5", "then", "n9", "exec"), bpw("n8", "value", "n9", "value"),
+                               bpw("n9", "then", "n7", "exec"), bpw("n12", "value", "n7", "message"),
+                               bpw("n7", "then", "n11", "exec"), bpw("n6", "value", "n11", "message"),
+                               bpw("n11", "then", "n13", "exec"), bpw("n10", "value", "n13", "message")}))}));
+    file["enums"] = nlohmann::json::array({{{"id", "t2"}, {"name", "Mode"}, {"options", {"idle", "fight"}}}});
+    file["variables"] = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "typed"}, {"type", "text"}, {"default", "zzz"}},
+         {{"id", "v4"}, {"name", "label"}, {"type", "text"}, {"default", "fight"}},
+         {{"id", "v5"}, {"name", "one"}, {"type", "enum:t2"}, {"default", "idle"}},
+         {{"id", "v6"}, {"name", "two"}, {"type", "enum:t2"}, {"default", "idle"}},
+         {{"id", "v3"}, {"name", "index"}, {"type", "int"}, {"default", 0}}});
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "1|fight|idle");
+}
+
+TEST_CASE("R10: text becomes a float and a Convert block turns a float into an int by truncating")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "var.get", {{"variable", "v1"}}),
+                               bpn("n3", "var.set", {{"variable", "v2"}}),
+                               bpn("n4", "var.get", {{"variable", "v3"}}),
+                               bpn("n5", "var.set", {{"variable", "v4"}}),
+                               bpn("n6", "var.get", {{"variable", "v5"}}),
+                               bpn("n7", "convert", {{"from", "float"}, {"to", "int"}}),
+                               bpn("n8", "var.set", {{"variable", "v6"}}),
+                               bpn("n9", "var.get", {{"variable", "v8"}}),
+                               bpn("n10", "convert", {{"from", "float"}, {"to", "int"}}),
+                               bpn("n11", "var.set", {{"variable", "v7"}}),
+                               bpn("n12", "var.get", {{"variable", "v2"}}),
+                               bpn("n13", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n14", "var.get", {{"variable", "v4"}}),
+                               bpn("n15", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n16", "var.get", {{"variable", "v6"}}),
+                               bpn("n17", "call.api", {{"member", "ui.toast"}}),
+                               bpn("n18", "var.get", {{"variable", "v7"}}),
+                               bpn("n19", "call.api", {{"member", "ui.toast"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "value", "n3", "value"),
+                               bpw("n3", "then", "n5", "exec"), bpw("n4", "value", "n5", "value"),
+                               bpw("n5", "then", "n8", "exec"), bpw("n6", "value", "n7", "value"),
+                               bpw("n7", "result", "n8", "value"), bpw("n8", "then", "n11", "exec"),
+                               bpw("n9", "value", "n10", "value"), bpw("n10", "result", "n11", "value"),
+                               bpw("n11", "then", "n13", "exec"), bpw("n12", "value", "n13", "message"),
+                               bpw("n13", "then", "n15", "exec"), bpw("n14", "value", "n15", "message"),
+                               bpw("n15", "then", "n17", "exec"), bpw("n16", "value", "n17", "message"),
+                               bpw("n17", "then", "n19", "exec"), bpw("n18", "value", "n19", "message")}))}));
+    file["variables"] = nlohmann::json::array(
+        {{{"id", "v1"}, {"name", "good"}, {"type", "text"}, {"default", "2.5"}},
+         {{"id", "v3"}, {"name", "bad"}, {"type", "text"}, {"default", "abc"}},
+         {{"id", "v5"}, {"name", "raw"}, {"type", "float"}, {"default", 2.9}},
+         {{"id", "v8"}, {"name", "below"}, {"type", "float"}, {"default", -2.9}},
+         {{"id", "v2"}, {"name", "parsed"}, {"type", "float"}, {"default", 0}},
+         {{"id", "v4"}, {"name", "missing"}, {"type", "float"}, {"default", 1}},
+         {{"id", "v6"}, {"name", "high"}, {"type", "int"}, {"default", 0}},
+         {{"id", "v7"}, {"name", "low"}, {"type", "int"}, {"default", 0}}});
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "2.5|0|2|-2");
+}

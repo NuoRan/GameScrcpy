@@ -594,9 +594,13 @@ TEST_CASE("R10: a state node shows and changes the state name and which state st
     CHECK(gs::bp::findGraph(*outcome.asset, "m1")->name == "Walk");
 }
 
-TEST_CASE("R10: a conversion shows its types and they cannot be edited there")
+TEST_CASE("R10: a conversion shows its types and the target can be chosen")
 {
+    bp_test::KeyLabels labels;
+    labels.texts["type:text"] = "Text";
+    labels.texts["type:duration"] = "Duration";
     Fixture fixture;
+    fixture.context->labels = &labels;
     const Json details = fixture.blueprint->details("g1", "n9");
     const Json* from = detailField(details, "from");
     REQUIRE(from != nullptr);
@@ -605,7 +609,76 @@ TEST_CASE("R10: a conversion shows its types and they cannot be edited there")
     const Json* to = detailField(details, "to");
     REQUIRE(to != nullptr);
     CHECK((*to)["value"] == "float");
+    CHECK((*to)["kind"] == "choice");
+    REQUIRE((*to)["choices"].is_array());
+    CHECK((*to)["choices"].size() == 3);
+    CHECK((*to)["choices"][0]["value"] == "float");
+    CHECK((*to)["choices"][1]["value"] == "text");
+    CHECK((*to)["choices"][2]["value"] == "duration");
+    CHECK((*to)["choices"][0]["text"] == "float");
+    CHECK((*to)["choices"][1]["text"] == "Text");
+    CHECK((*to)["choices"][2]["text"] == "Duration");
     CHECK(!fixture.blueprint->editDetail("g1", "n9", "from", "text").ok());
+
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n9", "to", "text");
+    REQUIRE(outcome.ok());
+    CHECK(dataOf(*outcome.asset, "n9")["to"] == "text");
+    fixture.adopt(outcome);
+
+    outcome = fixture.blueprint->editDetail("g1", "n9", "to", "point");
+    CHECK(!outcome.ok());
+    CHECK(outcome.reason == "reason:badConvert");
+    outcome = fixture.blueprint->editDetail("g1", "n9", "to", "int");
+    CHECK(!outcome.ok());
+    outcome = fixture.blueprint->editDetail("g1", "n9", "to", 3);
+    CHECK(!outcome.ok());
+}
+
+TEST_CASE("R10: a conversion from any takes its source from the wire and can target an enum")
+{
+    const char* asset = R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "variables": [ { "id": "v1", "name": "typed", "type": "text", "default": "" } ],
+      "structs": [],
+      "enums": [ { "id": "t2", "name": "Mode", "options": [ "idle", "fight" ] } ],
+      "dispatchers": [],
+      "graphs": [ { "id": "g1", "kind": "event", "name": "Events", "nodes": [
+          { "id": "n1", "type": "var.get", "x": 0, "y": 0, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+          { "id": "n2", "type": "convert", "x": 0, "y": 100, "data": { "from": "any", "to": "any" },
+            "values": {}, "comment": "" },
+          { "id": "n3", "type": "convert", "x": 0, "y": 200, "data": { "from": "any", "to": "any" },
+            "values": {}, "comment": "" }
+        ],
+        "wires": [ { "from": [ "n1", "value" ], "to": [ "n2", "value" ] } ], "comments": [] } ]
+    })json";
+    Fixture fixture(asset);
+    const Json details = fixture.blueprint->details("g1", "n2");
+    const Json* from = detailField(details, "from");
+    REQUIRE(from != nullptr);
+    CHECK((*from)["value"] == "text");
+    const Json* to = detailField(details, "to");
+    REQUIRE(to != nullptr);
+    CHECK((*to)["value"] == "any");
+    CHECK((*to)["choices"].size() == 4);
+    CHECK((*to)["choices"][0]["value"] == "int");
+    CHECK((*to)["choices"][1]["value"] == "float");
+    CHECK((*to)["choices"][2]["value"] == "enum:t2");
+    CHECK((*to)["choices"][2]["text"] == "Mode");
+    CHECK((*to)["choices"][3]["value"] == "any");
+
+    gs::bp::Outcome outcome = fixture.blueprint->editDetail("g1", "n2", "to", "enum:t2");
+    REQUIRE(outcome.ok());
+    CHECK(dataOf(*outcome.asset, "n2")["from"] == "text");
+    CHECK(dataOf(*outcome.asset, "n2")["to"] == "enum:t2");
+    fixture.adopt(outcome);
+
+    const Json unwired = fixture.blueprint->details("g1", "n3");
+    const Json* unwiredTo = detailField(unwired, "to");
+    REQUIRE(unwiredTo != nullptr);
+    CHECK((*unwiredTo)["choices"].size() == 1);
+    outcome = fixture.blueprint->editDetail("g1", "n3", "to", "int");
+    CHECK(!outcome.ok());
+    CHECK(outcome.reason == "reason:convertNeedsValue");
 }
 
 TEST_CASE("R10: a comment box shows and changes its title and colour")

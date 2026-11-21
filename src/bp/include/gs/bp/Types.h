@@ -44,5 +44,8 @@ enum class Fit : std::uint8_t { Same, Wildcard, Convert, None };
 [[nodiscard]] bool isContainer(const Type& type) noexcept;
 [[nodiscard]] Fit fit(const Type& from, const Type& to);
 [[nodiscard]] Fit fit(std::string_view from, std::string_view to);
+[[nodiscard]] bool converts(const Type& from, const Type& to) noexcept;
+[[nodiscard]] bool explicitConvert(const Type& from, const Type& to);
+[[nodiscard]] bool explicitConvert(std::string_view from, std::string_view to);
 
 }

@@ -1093,6 +1093,27 @@ std::string tsType(Build& b, std::string_view text)
     return "unknown";
 }
 
+std::string enumOptionsArg(const Asset& asset, std::string_view from, std::string_view to)
+{
+    const std::optional<Type> source = parseType(from);
+    const std::optional<Type> target = parseType(to);
+    if (!source || !target) {
+        return std::string();
+    }
+    if (!(target->base == Base::Enum || (source->base == Base::Enum && target->base == Base::Int))) {
+        return std::string();
+    }
+    const EnumDef* def = findEnum(asset, target->base == Base::Enum ? target->name : source->name);
+    if (def == nullptr) {
+        return std::string();
+    }
+    std::string text = ", [";
+    for (const std::string& option : def->options) {
+        text += jsString(option) + ", ";
+    }
+    return text + "]";
+}
+
 std::string inExpr(Build& b, const Graph& graph, const Node& node, std::string_view pin)
 {
     const Wire* wire = wireTo(graph, node.id, pin);
@@ -1108,7 +1129,8 @@ std::string inExpr(Build& b, const Graph& graph, const Node& node, std::string_v
     const std::string from = outputTypeOf(b, graph, wire->from);
     const std::string to = inputTypeOf(b, graph, node, pin);
     if (from != to && fit(from, to) == Fit::Convert) {
-        return "__bp.convert(" + jsString(from) + ", " + jsString(to) + ", " + expr + ")";
+        return "__bp.convert(" + jsString(from) + ", " + jsString(to) + ", " + expr + enumOptionsArg(b.asset, from, to)
+             + ")";
     }
     return expr;
 }
@@ -1244,7 +1266,7 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         const std::string from = textData(node, "from", "any");
         const std::string to = textData(node, "to", "any");
         put(b, "return { result: __bp.convert(" + jsString(from) + ", " + jsString(to) + ", "
-                + inExpr(b, graph, node, "value") + ") };");
+                + inExpr(b, graph, node, "value") + enumOptionsArg(b.asset, from, to) + ") };");
         return;
     }
     if (node.type == "enum.value") {

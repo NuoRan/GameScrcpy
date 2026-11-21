@@ -557,6 +557,54 @@ Json valueFieldOf(const Node& node, const PinSpec& pin)
     return made;
 }
 
+std::string convertSourceOf(const Asset& asset, const Graph& graph, const Node& node, std::string_view declared,
+                            const Context& context)
+{
+    if (declared != "any") {
+        return std::string(declared);
+    }
+    for (const Wire& wire : graph.wires) {
+        if (wire.to.node != node.id || wire.to.pin != "value") {
+            continue;
+        }
+        const Node* source = findNode(graph, wire.from.node);
+        if (source == nullptr) {
+            return std::string(declared);
+        }
+        const std::string type = resolvedType(asset, graph, *source, wire.from.pin, context);
+        return type.empty() ? std::string(declared) : type;
+    }
+    return std::string(declared);
+}
+
+std::vector<std::string> convertTargets(const Asset& asset, std::string_view from)
+{
+    std::vector<std::string> targets;
+    for (const char* candidate : {"int", "float", "text", "point", "region", "duration", "bool", "key", "image",
+                                  "color", "component"}) {
+        if (explicitConvert(from, candidate)) {
+            targets.emplace_back(candidate);
+        }
+    }
+    for (const EnumDef& choices : asset.enums) {
+        const std::string name = "enum:" + choices.id;
+        if (explicitConvert(from, name)) {
+            targets.push_back(name);
+        }
+    }
+    return targets;
+}
+
+std::string convertChoiceLabel(const Asset& asset, const Context& context, std::string_view type)
+{
+    const std::optional<Type> parsed = parseType(type);
+    if (parsed && parsed->container == Container::None && (parsed->base == Base::Int || parsed->base == Base::Float)) {
+        return std::string(type);
+    }
+    const std::string title = typeTitle(asset, context, type);
+    return title.empty() ? std::string(type) : title;
+}
+
 Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const Context& context)
 {
     Json fields = Json::array();
@@ -717,10 +765,20 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         fields.push_back(field("start", say(context, "detail:start"), "toggle",
                                boolMember(node.data, "start", false)));
     } else if (type == "convert") {
+        const std::string from = convertSourceOf(asset, graph, node, textMember(node.data, "from", "any"), context);
         named.insert("from");
-        fields.push_back(field("from", say(context, "detail:from"), "readonly", textMember(node.data, "from")));
+        fields.push_back(field("from", say(context, "detail:from"), "readonly", from));
         named.insert("to");
-        fields.push_back(field("to", say(context, "detail:to"), "readonly", textMember(node.data, "to")));
+        Json to = field("to", say(context, "detail:to"), "choice", textMember(node.data, "to", "any"));
+        std::vector<std::string> targets = convertTargets(asset, from);
+        const std::string current = textMember(node.data, "to", "any");
+        if (std::find(targets.begin(), targets.end(), current) == targets.end()) {
+            targets.push_back(current);
+        }
+        for (const std::string& target : targets) {
+            to["choices"].push_back(choiceOf(target, convertChoiceLabel(asset, context, target)));
+        }
+        fields.push_back(std::move(to));
     } else if (type == "call.api") {
         const ApiMember* member = apiMemberOf(context, textMember(node.data, "member"));
         if (member != nullptr && member->overloads.size() > 1) {
@@ -1708,8 +1766,25 @@ FieldResult editDataField(Asset& asset, Graph& graph, std::string_view nodeId, c
         node->data["start"] = on;
         return handled();
     }
-    if (type == "convert" && (name == "from" || name == "to")) {
+    if (type == "convert" && name == "from") {
         return failed(say(context, "reason:readOnly"));
+    }
+    if (type == "convert" && name == "to") {
+        const std::string given = value.is_string() ? value.get<std::string>() : std::string();
+        const std::string from = convertSourceOf(asset, graph, *node, textMember(node->data, "from", "any"), context);
+        if (from == "any") {
+            return failed(say(context, "reason:convertNeedsValue"));
+        }
+        if (!explicitConvert(from, given)) {
+            return failed(fill(say(context, "reason:badConvert"),
+                               {typeTitle(asset, context, from), typeTitle(asset, context, given)}));
+        }
+        if (!node->data.is_object()) {
+            node->data = nlohmann::json::object();
+        }
+        node->data["from"] = from;
+        node->data["to"] = given;
+        return handled();
     }
     if (type == "call.api" && name == "overload") {
         if (value.is_null() || (value.is_string() && value.get<std::string>().empty())) {

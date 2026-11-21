@@ -157,23 +157,6 @@ std::optional<Type> readType(Reader& reader, int depth)
     return made;
 }
 
-bool converts(const Type& from, const Type& to) noexcept
-{
-    if (to.base == Base::Text) {
-        if (from.base == Base::Int || from.base == Base::Float || from.base == Base::Bool || from.base == Base::Point
-            || from.base == Base::Enum || from.base == Base::Key || from.base == Base::Component) {
-            return true;
-        }
-    }
-    if (to.base == Base::Float && (from.base == Base::Int || from.base == Base::Duration)) {
-        return true;
-    }
-    if (to.base == Base::Duration && (from.base == Base::Float || from.base == Base::Int)) {
-        return true;
-    }
-    return to.base == Base::Point && from.base == Base::Region;
-}
-
 std::string_view baseText(Base base) noexcept
 {
     for (const BaseName& entry : kBases) {
@@ -277,6 +260,33 @@ bool isContainer(const Type& type) noexcept
     return type.container != Container::None;
 }
 
+bool converts(const Type& from, const Type& to) noexcept
+{
+    if (from.container != Container::None || to.container != Container::None) {
+        return false;
+    }
+    if (to.base == Base::Text) {
+        if (from.base == Base::Int || from.base == Base::Float || from.base == Base::Bool || from.base == Base::Point
+            || from.base == Base::Enum || from.base == Base::Key || from.base == Base::Component) {
+            return true;
+        }
+    }
+    if (to.base == Base::Float
+        && (from.base == Base::Int || from.base == Base::Duration || from.base == Base::Text)) {
+        return true;
+    }
+    if (to.base == Base::Int && (from.base == Base::Text || from.base == Base::Enum)) {
+        return true;
+    }
+    if (to.base == Base::Enum && from.base == Base::Text) {
+        return true;
+    }
+    if (to.base == Base::Duration && (from.base == Base::Float || from.base == Base::Int)) {
+        return true;
+    }
+    return to.base == Base::Point && from.base == Base::Region;
+}
+
 Fit fit(const Type& from, const Type& to)
 {
     if (from == to) {
@@ -309,6 +319,25 @@ Fit fit(std::string_view from, std::string_view to)
         return Fit::None;
     }
     return fit(*source, *target);
+}
+
+bool explicitConvert(const Type& from, const Type& to)
+{
+    if (from.container == Container::None && to.container == Container::None && from.base == Base::Float
+        && to.base == Base::Int) {
+        return true;
+    }
+    return fit(from, to) == Fit::Convert;
+}
+
+bool explicitConvert(std::string_view from, std::string_view to)
+{
+    const std::optional<Type> source = parseType(from);
+    const std::optional<Type> target = parseType(to);
+    if (!source || !target) {
+        return false;
+    }
+    return explicitConvert(*source, *target);
 }
 
 }

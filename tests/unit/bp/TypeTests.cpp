@@ -95,9 +95,15 @@ TEST_CASE("R10: the conversion table of the specification holds")
         {"region", "point", Fit::Convert},
         {"list<int>", "text", Fit::Convert},
         {"component", "text", Fit::Convert},
-        {"text", "int", Fit::None},
+        {"text", "int", Fit::Convert},
+        {"text", "float", Fit::Convert},
+        {"text", "enum:t2", Fit::Convert},
+        {"enum:t2", "int", Fit::Convert},
         {"bool", "float", Fit::None},
         {"float", "int", Fit::None},
+        {"text", "bool", Fit::None},
+        {"text", "point", Fit::None},
+        {"duration", "int", Fit::None},
         {"region", "text", Fit::None},
         {"image", "text", Fit::None},
         {"color", "text", Fit::None},
@@ -117,4 +123,25 @@ TEST_CASE("R10: the conversion table of the specification holds")
     }
     CHECK(of("not a type", "int") == Fit::None);
     CHECK(of("int", "") == Fit::None);
+}
+
+TEST_CASE("R10: the Convert block offers the automatic conversions and truncating a float")
+{
+    CHECK(gs::bp::explicitConvert("text", "int"));
+    CHECK(gs::bp::explicitConvert("text", "float"));
+    CHECK(gs::bp::explicitConvert("float", "int"));
+    CHECK(gs::bp::explicitConvert("enum:t2", "int"));
+    CHECK(gs::bp::explicitConvert("enum:t2", "text"));
+    CHECK(gs::bp::explicitConvert("text", "enum:t2"));
+    CHECK(gs::bp::explicitConvert("int", "text"));
+    CHECK(gs::bp::explicitConvert("list<int>", "text"));
+    CHECK_FALSE(gs::bp::explicitConvert("int", "int"));
+    CHECK_FALSE(gs::bp::explicitConvert("bool", "float"));
+    CHECK_FALSE(gs::bp::explicitConvert("point", "region"));
+    CHECK_FALSE(gs::bp::explicitConvert("image", "text"));
+    CHECK_FALSE(gs::bp::explicitConvert("list<int>", "int"));
+    CHECK_FALSE(gs::bp::explicitConvert("not a type", "int"));
+    CHECK_FALSE(gs::bp::explicitConvert("int", ""));
+    CHECK_FALSE(gs::bp::converts(gs::bp::parseType("float").value(), gs::bp::parseType("int").value()));
+    CHECK(gs::bp::converts(gs::bp::parseType("text").value(), gs::bp::parseType("int").value()));
 }

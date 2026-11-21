@@ -4990,16 +4990,48 @@ inline constexpr std::array<std::string_view, 35> kPreludeParts{
             return null;
         }
     };
-    const bpConvert = (from, to, value) => {
+    const bpNumber = (value) => {
+        if (typeof value === "number") {
+            return value;
+        }
+        if (typeof value === "boolean") {
+            return value ? 1 : 0;
+        }
+        if (typeof value === "string") {
+            const text = value.trim();
+            if (text.length === 0) {
+                return 0;
+            }
+            const parsed = Number(text);
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+        return 0;
+    };
+    const bpConvert = (from, to, value, options) => {
         const target = String(to === undefined || to === null ? "" : to);
+        const source = String(from === undefined || from === null ? "" : from);
+        const list = Array.isArray(options) ? options : [];
+        if (target.startsWith("enum:")) {
+            const name = typeof value === "string" ? value : bpTextOf(value);
+            if (list.includes(name)) {
+                return name;
+            }
+            return list.length > 0 ? list[0] : "";
+        }
         const cut = target.indexOf("<");
-        switch (cut < 0 ? target : target.slice(0, cut)) {
+        const base = cut < 0 ? target : target.slice(0, cut);
+        if (base === "int" && source.startsWith("enum:")) {
+            const index = list.indexOf(String(value));
+            return index < 0 ? 0 : index;
+        }
+        switch (base) {
         case "text":
             return bpTextOf(value);
-        case "float":
         case "int":
+            return Math.trunc(bpNumber(value));
+        case "float":
         case "duration":
-            return typeof value === "number" ? value : Number(value);
+            return bpNumber(value);
         case "point": {
             if (value === null || typeof value !== "object") {
                 return bpDefault("point");
