@@ -297,6 +297,7 @@ TEST_CASE("R10: the tap in turn sample taps its places in turn and starts again 
         CHECK_FALSE(harness.failed());
         const std::vector<std::string> events = harness.events();
         taps.assign(events.begin(), events.end());
+        harness.release("KeyF");
     }
     CHECK(taps == std::vector<std::string>{"tap 0.100 0.200", "tap 0.300 0.400", "tap 0.500 0.600",
                                            "tap 0.100 0.200"});
@@ -314,13 +315,16 @@ TEST_CASE("R10: the toggle hold sample keeps a finger down and lifts it on the n
     harness.press("KeyF");
     CHECK_FALSE(harness.failed());
     CHECK(harness.events() == std::vector<std::string>{"finger down 0.500 0.500"});
+    harness.release("KeyF");
     harness.press("KeyF");
     CHECK_FALSE(harness.failed());
     CHECK(harness.events() == std::vector<std::string>{"finger down 0.500 0.500", "finger up"});
+    harness.release("KeyF");
     harness.press("KeyF");
     CHECK_FALSE(harness.failed());
     CHECK(harness.events()
           == std::vector<std::string>{"finger down 0.500 0.500", "finger up", "finger down 0.500 0.500"});
+    harness.release("KeyF");
 }
 
 TEST_CASE("R10: the show all hints sample reveals every hint while its key is held and is quiet when off")
@@ -347,9 +351,11 @@ export function on() {
     harness.start("off");
     CHECK_FALSE(harness.failed());
     CHECK(harness.events().back() == R"(app hints {"reveal":false})");
+    harness.release("Tab");
     const std::size_t before = harness.events().size();
     harness.press("Tab");
     CHECK(harness.events().size() == before);
+    harness.release("Tab");
     harness.start("on");
     harness.press("Tab");
     CHECK(harness.events().back() == R"(app hints {"reveal":true})");
