@@ -217,6 +217,7 @@ public:
         for (const Report& report : m_reports) {
             if (report.kind == ReportKind::TaskFailed || report.kind == ReportKind::ScriptFailed
                 || report.kind == ReportKind::UnhandledRejection) {
+                MESSAGE(report.message);
                 return true;
             }
         }
@@ -278,7 +279,7 @@ TEST_CASE("R10: the burst sample taps as many times as its times setting says")
     harness.runTimers();
     CHECK_FALSE(harness.failed());
     CHECK(harness.events() == std::vector<std::string>{"tap 0.250 0.750", "tap 0.250 0.750"});
-    CHECK(harness.now() == Microseconds{200'000});
+    CHECK(harness.now() == Microseconds{140'000});
 }
 
 TEST_CASE("R10: the tap in turn sample taps its places in turn and starts again after the third")
@@ -301,12 +302,14 @@ TEST_CASE("R10: the tap in turn sample taps its places in turn and starts again 
                                            "tap 0.100 0.200"});
 }
 
-TEST_CASE("R10: the toggle hold sample puts a finger down and lifts it on the next press")
+TEST_CASE("R10: the toggle hold sample keeps a finger down and lifts it on the next press")
 {
     Harness harness;
-    harness.addControl("hold",
-                       R"({"component":"examples/toggle-hold","inputs":{"key":"KeyF"},"at":[0.5,0.5]})");
-    harness.loadComponent("examples/toggle-hold", sampleFolder("toggle-hold"));
+    harness.write("components/toggle-hold/component.ts",
+                  bp_test::readFile(std::filesystem::path(GS_EXAMPLE_COMPONENTS_DIR) / "toggle-hold" / "component.ts"));
+    harness.addControl("hold", R"({"component":"mine/toggle-hold","inputs":{"key":"KeyF"},"at":[0.5,0.5]})");
+    harness.loadModules({}, {{.ref = "mine/toggle-hold", .folder = harness.root() / "components/toggle-hold",
+                              .entry = "component.ts", .placed = true}});
     CHECK_FALSE(harness.failed());
     harness.press("KeyF");
     CHECK_FALSE(harness.failed());

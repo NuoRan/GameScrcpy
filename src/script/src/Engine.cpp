@@ -2434,8 +2434,8 @@ char* Engine::jsNormalize(JSContext* ctx, const char* base, const char* name, vo
         }
         if (wanted.starts_with(kComponentPrefix)) {
             std::string canonical(name);
-            const std::string_view rest = wanted.substr(kComponentPrefix.size());
-            if (rest.find('/') == std::string_view::npos) {
+            if (!componentPart(script->components, wanted).has_value()) {
+                const std::string_view rest = wanted.substr(kComponentPrefix.size());
                 const auto same = std::ranges::find(script->components, rest, &ComponentModule::ref);
                 if (same != script->components.end() && plainName(same->entry)) {
                     canonical = std::string(kComponentPrefix) + std::string(rest) + "/" + same->entry;

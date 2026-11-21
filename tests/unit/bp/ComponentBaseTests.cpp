@@ -19,7 +19,7 @@
 
 namespace {
 
-constexpr std::string_view kSamples[] = {"burst", "double-tap", "in-turn", "show-all-hints", "toggle-hold"};
+constexpr std::string_view kSamples[] = {"burst", "double-tap", "in-turn", "show-all-hints"};
 
 constexpr std::string_view kComponentFile =
     "component.gsbp";

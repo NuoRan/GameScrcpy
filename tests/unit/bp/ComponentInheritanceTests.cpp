@@ -30,6 +30,28 @@ std::string componentJson(std::string_view name, std::string_view base)
 
 }
 
+TEST_CASE("R10: a block that reads a property puts the value on its value pin")
+{
+    const gs::bp::Asset asset = bp_test::parse(R"({
+        "format": "gamescrcpy.blueprint", "version": 1, "kind": "control", "control": "holdF",
+        "variables": [], "graphs": [{
+            "id": "g1", "kind": "event", "name": "Key pressed", "nodes": [
+                {"id": "n1", "type": "event.control", "data": {"control": "holdF", "event": "onPress"}},
+                {"id": "n2", "type": "get.control", "data": {"control": "holdF", "member": "position"}},
+                {"id": "n3", "type": "convert", "data": {"from": "point", "to": "text"}},
+                {"id": "n4", "type": "call.api", "data": {"member": "ui.toast"}}],
+            "wires": [{"from": ["n1", "then"], "to": ["n4", "exec"]},
+                      {"from": ["n2", "value"], "to": ["n3", "value"]},
+                      {"from": ["n3", "result"], "to": ["n4", "message"]}], "comments": []}]})");
+    auto context = bp_test::context("controls/holdF.gsbp");
+    const gs::bp::CompileResult result =
+        gs::bp::compile(asset, *context, {.module = std::string("controls/holdF.gsbp")});
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("return { value: __v };") != std::string::npos);
+    CHECK(result.javascript.find(")[\"value\"]") != std::string::npos);
+}
+
 TEST_CASE("R10: a component based on another component compiles to an import and extends it")
 {
     const gs::bp::Asset asset = bp_test::parse(componentJson("Child", "component:mine/parent"));

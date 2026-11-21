@@ -70,13 +70,12 @@ bool hasWire(const gs::bp::Asset& asset, std::string_view from, std::string_view
 
 }
 
-TEST_CASE("R10: the five sample components are blueprint components with the class names of their old code")
+TEST_CASE("R10: the sample components that are blueprints keep the class names of their old code")
 {
     const std::map<std::string, std::string, std::less<>> classes{{"burst", "Burst"},
                                                                  {"double-tap", "DoubleTap"},
                                                                  {"in-turn", "TapInTurn"},
-                                                                 {"show-all-hints", "ShowAllHints"},
-                                                                 {"toggle-hold", "ToggleHold"}};
+                                                                 {"show-all-hints", "ShowAllHints"}};
     for (const auto& [id, className] : classes) {
         const gs::bp::Asset asset = sample(id);
         INFO(id);
@@ -90,12 +89,13 @@ TEST_CASE("R10: the five sample components are blueprint components with the cla
     CHECK(sample("double-tap").component.icon == "mouse-pointer-click");
     CHECK(sample("in-turn").component.icon == "refresh-cw");
     CHECK(sample("show-all-hints").component.icon == "eye");
-    CHECK(sample("toggle-hold").component.icon == "pin");
+    CHECK_FALSE(std::filesystem::exists(samples() / "toggle-hold" / "component.gsbp"));
+    CHECK(std::filesystem::is_regular_file(samples() / "toggle-hold" / "component.ts"));
 }
 
-TEST_CASE("R10: every sample component loads and validates without a diagnostic")
+TEST_CASE("R10: every sample component blueprint loads and validates without a diagnostic")
 {
-    for (const char* id : {"burst", "double-tap", "in-turn", "show-all-hints", "toggle-hold"}) {
+    for (const char* id : {"burst", "double-tap", "in-turn", "show-all-hints"}) {
         const gs::bp::Asset asset = sample(id);
         INFO(id);
         const std::vector<gs::bp::Diagnostic> diagnostics = gs::bp::validate(asset, *bp_test::context("component.gsbp"));
@@ -214,26 +214,15 @@ TEST_CASE("R10: show all hints keeps its optional key and listens to press, rele
     CHECK(nodeCountOfType(asset, "get.control") == 1);
 }
 
-TEST_CASE("R10: toggle hold keeps its key, holds and lets go and calls its two dispatchers")
+TEST_CASE("R10: toggle hold stays a code component with its key, its hold and its two events")
 {
-    const gs::bp::Asset asset = sample("toggle-hold");
-    REQUIRE(asset.variables.size() == 2);
-    const gs::bp::Variable* holding = variableNamed(asset, "holding");
-    REQUIRE(holding != nullptr);
-    CHECK(holding->type == "bool");
-    CHECK(holding->defaultValue == false);
-    CHECK_FALSE(holding->editable);
-    CHECK_FALSE(holding->isPublic);
-    REQUIRE(asset.dispatchers.size() == 2);
-    CHECK(asset.dispatchers[0].name == "pressed");
-    CHECK(asset.dispatchers[1].name == "released");
-    CHECK(asset.dispatchers[0].params.empty());
-    CHECK(nodeCountOfType(asset, "dispatcher.call") == 2);
-    CHECK(nodeCountOfType(asset, "var.set") == 2);
-    CHECK(nodeCountOfType(asset, "flow.while") == 1);
-    CHECK(hasWire(asset, "n6", "then", "n7", "exec"));
-    CHECK(hasWire(asset, "n8", "then", "n9", "exec"));
-    CHECK(hasWire(asset, "n9", "then", "n11", "exec"));
-    CHECK(hasWire(asset, "n11", "then", "n12", "exec"));
-    CHECK(hasWire(asset, "n12", "body", "n13", "exec"));
+    const std::string code = bp_test::readFile(samples() / "toggle-hold" / "component.ts");
+    CHECK(code.find("export default class ToggleHold extends Component {") != std::string::npos);
+    CHECK(code.find("key: prop.key(\"F\", { label: \"Key\" })") != std::string::npos);
+    CHECK(code.find("pressed = this.event();") != std::string::npos);
+    CHECK(code.find("released = this.event();") != std::string::npos);
+    CHECK(code.find("holding = false;") != std::string::npos);
+    CHECK(code.find("this.finger.down(at);") != std::string::npos);
+    CHECK(code.find("this.finger.up();") != std::string::npos);
+    CHECK(std::filesystem::is_regular_file(samples() / "toggle-hold" / "tsconfig.json"));
 }

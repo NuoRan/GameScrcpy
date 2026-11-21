@@ -903,8 +903,15 @@ void emitPureCall(Build& b, const Graph& graph, const Node& node, const Plan& pl
         put(b, "return {};");
         return;
     }
+    std::string value = "result";
+    for (const PinSpec& pin : specOfNode(b, graph, node).outputs) {
+        if (!pin.exec) {
+            value = pin.id;
+            break;
+        }
+    }
     put(b, "const __v = " + plan.expression + ";");
-    std::string text = "return { result: __v";
+    std::string text = "return { " + jsString(value) + ": __v";
     for (const std::string& out : plan.outputs) {
         text += ", " + jsString(out) + ": __v === null || __v === undefined ? "
               + defaultOf(b, nodePinType(b, graph, node, out)) + " : __v[" + jsString(out) + "]";

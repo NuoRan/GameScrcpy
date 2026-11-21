@@ -130,7 +130,7 @@ TEST_CASE("ADR-0091: the example components are listed read-only with the proper
     ComponentLibrary library(examplesFolder(), pathOf(mine));
     CHECK(library.examples().size() == 5);
     CHECK(library.mine().isEmpty());
-    for (const char* id : {"toggle-hold", "double-tap", "burst", "in-turn"}) {
+    for (const char* id : {"double-tap", "burst", "in-turn"}) {
         INFO(id);
         const ComponentEntry* entry = library.find(QStringLiteral("examples/") + QString::fromLatin1(id));
         REQUIRE(entry != nullptr);
@@ -144,6 +144,19 @@ TEST_CASE("ADR-0091: the example components are listed read-only with the proper
         CHECK(QFile::exists(QDir(entry->folder).filePath(QStringLiteral("component.gsbp"))));
         CHECK_FALSE(QFile::exists(QDir(entry->folder).filePath(QStringLiteral("tsconfig.json"))));
     }
+    const ComponentEntry* hints = library.find(QStringLiteral("examples/show-all-hints"));
+    REQUIRE(hints != nullptr);
+    CHECK(hints->blueprint);
+    CHECK(QFile::exists(QDir(hints->folder).filePath(QStringLiteral("component.gsbp"))));
+    CHECK_FALSE(QFile::exists(QDir(hints->folder).filePath(QStringLiteral("tsconfig.json"))));
+    const ComponentEntry* hold = library.find(QStringLiteral("examples/toggle-hold"));
+    REQUIRE(hold != nullptr);
+    CHECK(hold->example);
+    CHECK_FALSE(hold->blueprint);
+    CHECK(hold->props[0].kind == QStringLiteral("key"));
+    CHECK(hold->props[0].value.toString() == QStringLiteral("KeyF"));
+    CHECK(QFile::exists(QDir(hold->folder).filePath(QStringLiteral("component.ts"))));
+    CHECK_FALSE(QFile::exists(QDir(hold->folder).filePath(QStringLiteral("component.gsbp"))));
     const ComponentEntry* burst = library.find(QStringLiteral("examples/burst"));
     CHECK(burst->name == QStringLiteral("Burst"));
     CHECK(burst->icon == QStringLiteral("zap"));
@@ -530,21 +543,21 @@ TEST_CASE("R10: copying a blueprint component rewrites its base and a code child
     };
 
     const QString copy = library.copyToMine(QStringLiteral("examples/child"));
-    REQUIRE(copy == QStringLiteral("mine/child"));
+    REQUIRE(copy == QStringLiteral("mine/child-2"));
     REQUIRE(library.find(copy) != nullptr);
-    CHECK(library.find(copy)->parent == QStringLiteral("mine/parent"));
-    CHECK(baseOf(*library.find(copy)) == QStringLiteral("component:mine/parent"));
+    CHECK(library.find(copy)->parent == QStringLiteral("mine/parent-2"));
+    CHECK(baseOf(*library.find(copy)) == QStringLiteral("component:mine/parent-2"));
 
     const QString again = library.copyToMine(QStringLiteral("examples/child"));
-    REQUIRE(again == QStringLiteral("mine/child-2"));
+    REQUIRE(again == QStringLiteral("mine/child-3"));
     REQUIRE(library.find(again) != nullptr);
-    CHECK(library.find(again)->parent == QStringLiteral("mine/parent-2"));
-    CHECK(baseOf(*library.find(again)) == QStringLiteral("component:mine/parent-2"));
+    CHECK(library.find(again)->parent == QStringLiteral("mine/parent-3"));
+    CHECK(baseOf(*library.find(again)) == QStringLiteral("component:mine/parent-3"));
 
     const QString codeChild = library.add(QStringLiteral("Child code"), copy);
     REQUIRE_FALSE(codeChild.isEmpty());
     const std::string text = readLines(pathOf(library.find(codeChild)->folder) / "component.ts");
-    CHECK(text.starts_with("import Child from \"../child/component.gsbp\";"));
+    CHECK(text.starts_with("import Child from \"../child-2/component.gsbp\";"));
 
     const QString blueprintChild = library.add(QStringLiteral("Child blueprint"), copy, QStringLiteral("blueprint"));
     REQUIRE_FALSE(blueprintChild.isEmpty());
