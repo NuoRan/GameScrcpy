@@ -5205,7 +5205,174 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         or: (value, fallback) => (value !== null && value !== undefined ? value : fallback),
     });
 )js",
-    R"js(    bpExtra.timers = freeze({});
+    R"js(    let bpTimerNext = 0;
+    const bpTimerCallable = (value) => {
+        if (typeof value === "function") {
+            return value;
+        }
+        if (value !== null && typeof value === "object" && typeof value.start === "function") {
+            return (...args) => value.start(args);
+        }
+        return undefined;
+    };
+    const bpTimerHandle = (id) => {
+        const made = { id };
+        defineProperty(made, Symbol.toStringTag, { value: "Timer" });
+        return freeze(made);
+    };
+    const bpTimerStore = (f) => {
+        const inst = f !== null && f !== undefined && f.inst !== null && typeof f.inst === "object" ? f.inst : null;
+        if (inst === null) {
+            return new Map();
+        }
+        if (!(inst.timers instanceof Map)) {
+            defineProperty(inst, "timers", { value: new Map(), writable: true, configurable: true, enumerable: false });
+        }
+        return inst.timers;
+    };
+    const bpTimerRecord = (f, handle) => {
+        if (handle === null || handle === undefined || typeof handle !== "object") {
+            return undefined;
+        }
+        if (typeof handle.id !== "number") {
+            return undefined;
+        }
+        return bpTimerStore(f).get(handle.id);
+    };
+    const bpTimerLeft = (record) => Math.max(0, record.remaining - (now() - record.startedAt));
+    const bpTimerStop = (record) => {
+        record.stop = true;
+        bpTimerStore(record.frame).delete(record.id);
+        const task = record.task;
+        record.task = 0;
+        if (task === 0 || task === host.currentTask()) {
+            return;
+        }
+        host.cancel(task);
+    };
+    const bpTimerFire = (record) => {
+        const handler = bpTimerCallable(record.delegate);
+        if (handler === undefined) {
+            return;
+        }
+        let result;
+        try {
+            result = handler();
+        } catch (error) {
+            Promise.reject(error);
+            return;
+        }
+        if (result !== null && (typeof result === "object" || typeof result === "function")
+            && typeof result.then === "function") {
+            result.then(undefined, (error) => {
+                Promise.reject(error);
+            });
+        }
+    };
+    const bpTimerArm = (record, ms) => {
+        record.remaining = Math.max(0, Number(ms) || 0);
+        record.startedAt = now();
+        const mark = {};
+        record.mark = mark;
+        record.task = host.spawn(async () => {
+            try {
+                await globalThis.sleep(record.remaining);
+            } catch {
+                return;
+            }
+            if (record.mark !== mark || record.stop || record.paused) {
+                return;
+            }
+            record.task = 0;
+            record.elapsed += Math.max(0, now() - record.startedAt);
+            if (!record.looping) {
+                bpTimerStop(record);
+                bpTimerFire(record);
+                return;
+            }
+            record.remaining = record.period;
+            bpTimerArm(record, record.period);
+            bpTimerFire(record);
+        }, "timer", {});
+    };
+    bpExtra.timers = freeze({
+        set: (f, delegate, seconds, looping, initialSeconds) => {
+            const period = Math.max(1, Math.round((Number(seconds) || 0) * 1000));
+            const first = initialSeconds === null || initialSeconds === undefined
+                ? period
+                : Math.max(1, Math.round((Number(initialSeconds) || 0) * 1000));
+            bpTimerNext += 1;
+            const record = {
+                id: bpTimerNext,
+                frame: f,
+                delegate,
+                period,
+                looping: looping === true,
+                remaining: first,
+                elapsed: 0,
+                startedAt: now(),
+                paused: false,
+                stop: false,
+                mark: null,
+                task: 0,
+            };
+            bpTimerStore(f).set(record.id, record);
+            bpTimerArm(record, first);
+            return bpTimerHandle(record.id);
+        },
+        clear: (f, handle) => {
+            const record = bpTimerRecord(f, handle);
+            if (record !== undefined) {
+                bpTimerStop(record);
+            }
+        },
+        pause: (f, handle) => {
+            const record = bpTimerRecord(f, handle);
+            if (record === undefined || record.paused || record.stop) {
+                return;
+            }
+            const spent = Math.max(0, now() - record.startedAt);
+            record.elapsed += spent;
+            record.remaining = Math.max(0, record.remaining - spent);
+            record.paused = true;
+            const task = record.task;
+            record.task = 0;
+            if (task !== 0 && task !== host.currentTask()) {
+                host.cancel(task);
+            }
+        },
+        unpause: (f, handle) => {
+            const record = bpTimerRecord(f, handle);
+            if (record === undefined || !record.paused) {
+                return;
+            }
+            record.paused = false;
+            bpTimerArm(record, record.remaining);
+        },
+        isActive: (f, handle) => {
+            const record = bpTimerRecord(f, handle);
+            return record !== undefined && !record.paused;
+        },
+        isPaused: (f, handle) => {
+            const record = bpTimerRecord(f, handle);
+            return record !== undefined && record.paused;
+        },
+        exists: (f, handle) => bpTimerRecord(f, handle) !== undefined,
+        remaining: (f, handle) => {
+            const record = bpTimerRecord(f, handle);
+            if (record === undefined) {
+                return -1;
+            }
+            return (record.paused ? record.remaining : bpTimerLeft(record)) / 1000;
+        },
+        elapsed: (f, handle) => {
+            const record = bpTimerRecord(f, handle);
+            if (record === undefined) {
+                return -1;
+            }
+            return (record.elapsed + (record.paused ? 0 : Math.max(0, now() - record.startedAt))) / 1000;
+        },
+    });
 )js",
     R"js(    bpExtra.delegates = freeze({
         of: (fn) => {

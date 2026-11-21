@@ -46,6 +46,21 @@ constexpr FamilyLabel kValid[] = {
 
 constexpr FamilyLabel kTimers[] = {
     {"group:timers", QT_TRANSLATE_NOOP("Blueprint", "Timers")},
+    {"node:timerSet", QT_TRANSLATE_NOOP("Blueprint", "Set Timer by Event")},
+    {"node:timerClear", QT_TRANSLATE_NOOP("Blueprint", "Clear and Invalidate Timer by Handle")},
+    {"node:timerPause", QT_TRANSLATE_NOOP("Blueprint", "Pause Timer by Handle")},
+    {"node:timerUnpause", QT_TRANSLATE_NOOP("Blueprint", "Unpause Timer by Handle")},
+    {"node:timerIsActive", QT_TRANSLATE_NOOP("Blueprint", "Is Timer Active by Handle")},
+    {"node:timerIsPaused", QT_TRANSLATE_NOOP("Blueprint", "Is Timer Paused by Handle")},
+    {"node:timerExists", QT_TRANSLATE_NOOP("Blueprint", "Is Timer Valid Handle")},
+    {"node:timerRemaining", QT_TRANSLATE_NOOP("Blueprint", "Get Timer Remaining Time by Handle")},
+    {"node:timerElapsed", QT_TRANSLATE_NOOP("Blueprint", "Get Timer Elapsed Time by Handle")},
+    {"pin:handle", QT_TRANSLATE_NOOP("Blueprint", "Timer Handle")},
+    {"pin:looping", QT_TRANSLATE_NOOP("Blueprint", "Looping")},
+    {"pin:initialDelay", QT_TRANSLATE_NOOP("Blueprint", "Initial Delay")},
+    {"pin:remaining", QT_TRANSLATE_NOOP("Blueprint", "Remaining")},
+    {"pin:elapsed", QT_TRANSLATE_NOOP("Blueprint", "Elapsed")},
+    {"diag:timerTime", QT_TRANSLATE_NOOP("Blueprint", "A timer needs a time above 0 seconds")},
 };
 
 constexpr FamilyLabel kDelegates[] = {
