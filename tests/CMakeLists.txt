@@ -931,6 +931,12 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/UhidMouse.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/UhidMouse.h"
     )
+    set(GS_APP_TESTS_DATA_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-data/gs_app_tests")
+    add_test(NAME gs_app_tests_clean_data COMMAND "${CMAKE_COMMAND}" -E rm -rf "${GS_APP_TESTS_DATA_DIR}")
+    set_tests_properties(gs_app_tests_clean_data PROPERTIES FIXTURES_SETUP gs_app_tests_data)
+    set_tests_properties(gs_app_tests PROPERTIES
+        FIXTURES_REQUIRED gs_app_tests_data
+        ENVIRONMENT_MODIFICATION "GS_DATA_DIR=set:${GS_APP_TESTS_DATA_DIR}")
 
     find_package(Qt6 6.10 REQUIRED COMPONENTS QuickTest)
     file(TO_CMAKE_PATH "$ENV{SystemRoot}/Fonts" GS_SYSTEM_FONTS)

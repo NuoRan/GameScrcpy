@@ -4927,7 +4927,7 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
             return null;
         }
         const entry = { timer: 0, again: null };
-        const countdown = new Promise((resolve) => {
+        const countdown = new Promise((resolve, reject) => {
             const finish = () => {
                 entry.timer = 0;
                 if (waits[id] === entry) {
@@ -4942,9 +4942,13 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
                     if (entry.timer === mark) {
                         finish();
                     }
-                }, () => {
+                }, (error) => {
                     if (entry.timer === mark) {
-                        finish();
+                        entry.timer = 0;
+                        if (waits[id] === entry) {
+                            delete waits[id];
+                        }
+                        reject(error);
                     }
                 });
             };

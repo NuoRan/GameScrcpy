@@ -111,7 +111,11 @@ public:
         return id;
     }
 
-    void stopTask(gs::script::TaskId id) { m_engine.cancel(id); }
+    void stopTask(gs::script::TaskId id)
+    {
+        m_engine.cancel(id);
+        m_engine.unload(1);
+    }
 
     void keyEvent(std::string_view name, bool down)
     {
