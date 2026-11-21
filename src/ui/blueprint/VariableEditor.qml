@@ -57,9 +57,9 @@ Item {
         return wanted
     }
 
-    function hasType(wanted: string): bool {
-        for (let index = 0; index < editor.types.length; ++index) {
-            if (String(editor.types[index].value ?? "") === wanted)
+    function hasTypeIn(list: var, wanted: string): bool {
+        for (let index = 0; index < list.length; ++index) {
+            if (String(list[index].value ?? "") === wanted)
                 return true
         }
         return false
@@ -105,11 +105,12 @@ Item {
 
     function load(next: var) {
         const source = next ?? ({})
+        const typeList = source.types ?? []
         name = source.name ?? ""
         const givenKind = String(source.kind ?? "")
         const givenType = String(source.type ?? "")
-        kind = editor.hasType(givenKind) ? givenKind
-             : editor.hasType(givenType) ? givenType : "bool"
+        kind = editor.hasTypeIn(typeList, givenKind) ? givenKind
+             : editor.hasTypeIn(typeList, givenType) ? givenType : "bool"
         container = (source.container ?? "") !== "" ? source.container : "single"
         keyKind = (source.keyKind ?? "") !== "" ? source.keyKind : "text"
         value = source.value === undefined || source.value === null ? "" : String(source.value)

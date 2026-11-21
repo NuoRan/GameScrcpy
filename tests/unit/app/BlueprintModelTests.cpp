@@ -1108,6 +1108,7 @@ TEST_CASE("R10 BP-APP-122 the variables section keeps a new variable through pag
     model.newVariable();
     REQUIRE(model.variableEditor().value(QStringLiteral("kind")).toString() == QStringLiteral("bool"));
     QVariantMap spec = model.variableEditor();
+    spec.remove(QStringLiteral("default"));
     spec.insert(QStringLiteral("name"), QStringLiteral("score"));
     spec.insert(QStringLiteral("kind"), QStringLiteral("int"));
     spec.insert(QStringLiteral("type"), QStringLiteral("int"));
@@ -1160,7 +1161,7 @@ TEST_CASE("R10 BP-APP-123 the variable editor's type list names every type, the 
     REQUIRE(model.ready());
     model.newVariable();
     const QVariantList types = model.variableEditor().value(QStringLiteral("types")).toList();
-    REQUIRE(types.size() == 12);
+    REQUIRE(types.size() == 14);
     QStringList values;
     QString imageText;
     for (const QVariant& entry : types) {
@@ -1177,5 +1178,7 @@ TEST_CASE("R10 BP-APP-123 the variable editor's type list names every type, the 
     CHECK(values.contains(QStringLiteral("bool")));
     CHECK(values.contains(QStringLiteral("int")));
     CHECK(values.contains(QStringLiteral("image")));
+    CHECK(values.contains(QStringLiteral("struct:t1")));
+    CHECK(values.contains(QStringLiteral("enum:t2")));
     CHECK(imageText == QStringLiteral("Image"));
 }
