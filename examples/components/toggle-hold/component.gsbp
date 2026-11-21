@@ -1,0 +1,430 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "component",
+  "component": {
+    "name": "ToggleHold",
+    "description": "Press to hold, press again to let go",
+    "icon": "pin",
+    "category": "",
+    "base": "builtin:Component"
+  },
+  "variables": [
+    {
+      "id": "v1",
+      "name": "key",
+      "type": "key",
+      "default": "F",
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": true,
+      "public": false,
+      "label": "Key"
+    },
+    {
+      "id": "v2",
+      "name": "holding",
+      "type": "bool",
+      "default": false,
+      "category": "",
+      "description": "",
+      "keep": false,
+      "editable": false,
+      "public": false
+    }
+  ],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "Key pressed",
+      "nodes": [
+        {
+          "id": "n1",
+          "type": "event.control",
+          "x": 40,
+          "y": 100,
+          "data": {
+            "event": "onPress"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n2",
+          "type": "valid.branch",
+          "x": 320,
+          "y": 100,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n3",
+          "type": "get.control",
+          "x": 40,
+          "y": 340,
+          "data": {
+            "member": "position"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n4",
+          "type": "var.set",
+          "x": 600,
+          "y": 100,
+          "data": {
+            "variable": "v2"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n5",
+          "type": "bool.not",
+          "x": 300,
+          "y": 580,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n6",
+          "type": "var.get",
+          "x": 40,
+          "y": 580,
+          "data": {
+            "variable": "v2"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n7",
+          "type": "flow.branch",
+          "x": 860,
+          "y": 100,
+          "data": {},
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n8",
+          "type": "object.call",
+          "x": 1120,
+          "y": 60,
+          "data": {
+            "member": "down",
+            "owner": "ComponentFinger"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n9",
+          "type": "get.control",
+          "x": 40,
+          "y": 460,
+          "data": {
+            "member": "finger"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n10",
+          "type": "call.event",
+          "x": 1380,
+          "y": 60,
+          "data": {
+            "event": "n13"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n11",
+          "type": "object.call",
+          "x": 1120,
+          "y": 260,
+          "data": {
+            "member": "up",
+            "owner": "ComponentFinger"
+          },
+          "values": {},
+          "comment": ""
+        },
+        {
+          "id": "n12",
+          "type": "call.event",
+          "x": 1380,
+          "y": 260,
+          "data": {
+            "event": "n14"
+          },
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [
+        {
+          "from": [
+            "n1",
+            "then"
+          ],
+          "to": [
+            "n2",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n2",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n2",
+            "isValid"
+          ],
+          "to": [
+            "n4",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n6",
+            "value"
+          ],
+          "to": [
+            "n5",
+            "a"
+          ]
+        },
+        {
+          "from": [
+            "n5",
+            "result"
+          ],
+          "to": [
+            "n4",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n4",
+            "then"
+          ],
+          "to": [
+            "n7",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n4",
+            "result"
+          ],
+          "to": [
+            "n7",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n7",
+            "true"
+          ],
+          "to": [
+            "n8",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n9",
+            "value"
+          ],
+          "to": [
+            "n8",
+            "target"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n8",
+            "x"
+          ]
+        },
+        {
+          "from": [
+            "n8",
+            "then"
+          ],
+          "to": [
+            "n10",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n7",
+            "false"
+          ],
+          "to": [
+            "n11",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n9",
+            "value"
+          ],
+          "to": [
+            "n11",
+            "target"
+          ]
+        },
+        {
+          "from": [
+            "n11",
+            "then"
+          ],
+          "to": [
+            "n12",
+            "exec"
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "x": 20,
+          "y": 60,
+          "width": 480,
+          "height": 640,
+          "title": "A press with a place on the picture flips the hold",
+          "color": "neutral"
+        },
+        {
+          "id": "c2",
+          "x": 580,
+          "y": 20,
+          "width": 240,
+          "height": 220,
+          "title": "Remember the new hold",
+          "color": "blue"
+        },
+        {
+          "id": "c3",
+          "x": 840,
+          "y": 20,
+          "width": 240,
+          "height": 340,
+          "title": "Holding or letting go",
+          "color": "blue"
+        },
+        {
+          "id": "c4",
+          "x": 1100,
+          "y": 20,
+          "width": 560,
+          "height": 180,
+          "title": "Put the finger down and call Pressed",
+          "color": "blue"
+        },
+        {
+          "id": "c5",
+          "x": 1100,
+          "y": 220,
+          "width": 560,
+          "height": 180,
+          "title": "Lift the finger and call Released",
+          "color": "blue"
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "kind": "event",
+      "name": "Pressed",
+      "nodes": [
+        {
+          "id": "n13",
+          "type": "event.custom",
+          "x": 40,
+          "y": 60,
+          "data": {
+            "name": "pressed",
+            "params": [],
+            "public": true
+          },
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [],
+      "comments": [
+        {
+          "id": "c6",
+          "x": 20,
+          "y": 20,
+          "width": 380,
+          "height": 160,
+          "title": "Code can hear this as pressed",
+          "color": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "g3",
+      "kind": "event",
+      "name": "Released",
+      "nodes": [
+        {
+          "id": "n14",
+          "type": "event.custom",
+          "x": 40,
+          "y": 60,
+          "data": {
+            "name": "released",
+            "params": [],
+            "public": true
+          },
+          "values": {},
+          "comment": ""
+        }
+      ],
+      "wires": [],
+      "comments": [
+        {
+          "id": "c7",
+          "x": 20,
+          "y": 20,
+          "width": 380,
+          "height": 160,
+          "title": "Code can hear this as released",
+          "color": "neutral"
+        }
+      ]
+    }
+  ]
+}

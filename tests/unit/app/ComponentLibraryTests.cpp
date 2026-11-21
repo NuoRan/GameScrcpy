@@ -132,7 +132,7 @@ TEST_CASE("ADR-0091: the example components are listed read-only with the proper
     ComponentLibrary library(examplesFolder(), pathOf(mine));
     CHECK(library.examples().size() == 5);
     CHECK(library.mine().isEmpty());
-    for (const char* id : {"double-tap", "burst", "in-turn"}) {
+    for (const char* id : {"double-tap", "burst", "in-turn", "toggle-hold"}) {
         INFO(id);
         const ComponentEntry* entry = library.find(QStringLiteral("examples/") + QString::fromLatin1(id));
         REQUIRE(entry != nullptr);
@@ -151,14 +151,6 @@ TEST_CASE("ADR-0091: the example components are listed read-only with the proper
     CHECK(hints->blueprint);
     CHECK(QFile::exists(QDir(hints->folder).filePath(QStringLiteral("component.gsbp"))));
     CHECK_FALSE(QFile::exists(QDir(hints->folder).filePath(QStringLiteral("tsconfig.json"))));
-    const ComponentEntry* hold = library.find(QStringLiteral("examples/toggle-hold"));
-    REQUIRE(hold != nullptr);
-    CHECK(hold->example);
-    CHECK_FALSE(hold->blueprint);
-    CHECK(hold->props[0].kind == QStringLiteral("key"));
-    CHECK(hold->props[0].value.toString() == QStringLiteral("KeyF"));
-    CHECK(QFile::exists(QDir(hold->folder).filePath(QStringLiteral("component.ts"))));
-    CHECK_FALSE(QFile::exists(QDir(hold->folder).filePath(QStringLiteral("component.gsbp"))));
     const ComponentEntry* burst = library.find(QStringLiteral("examples/burst"));
     CHECK(burst->name == QStringLiteral("Burst"));
     CHECK(burst->icon == QStringLiteral("zap"));

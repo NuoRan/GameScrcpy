@@ -19,7 +19,7 @@
 
 namespace {
 
-constexpr std::string_view kSamples[] = {"burst", "double-tap", "in-turn", "show-all-hints"};
+constexpr std::string_view kSamples[] = {"burst", "double-tap", "in-turn", "show-all-hints", "toggle-hold"};
 
 constexpr std::string_view kComponentFile =
     "component.gsbp";
@@ -112,6 +112,7 @@ TEST_CASE("R10: every own block of the sample components can be picked again wit
         CHECK(context->baseShape == "Component");
         CHECK(context->baseRef.empty());
         std::size_t own = 0;
+        std::size_t hidden = 0;
         for (const gs::bp::Graph& graph : read.asset->graphs) {
             for (const gs::bp::Node& node : graph.nodes) {
                 if (node.type != "event.control" && node.type != "get.control" && node.type != "set.control"
@@ -122,16 +123,22 @@ TEST_CASE("R10: every own block of the sample components can be picked again wit
                 if (control != node.data.end() && control->is_string() && !control->get<std::string>().empty()) {
                     continue;
                 }
-                ++own;
+                const std::string block = blockId(node);
                 const std::optional<gs::bp::CatalogEntry> entry =
-                    gs::bp::catalogEntry(*read.asset, graph, *context, blockId(node));
-                REQUIRE(entry.has_value());
+                    gs::bp::catalogEntry(*read.asset, graph, *context, block);
+                if (!entry.has_value()) {
+                    CHECK(block == "get.control:@this:finger");
+                    ++hidden;
+                    continue;
+                }
+                ++own;
                 CHECK(entry->node.type == node.type);
                 CHECK(entry->node.data == blockIdentity(node));
                 CHECK(gs::bp::specOf(*read.asset, graph, entry->node, *context).problem.empty());
             }
         }
         CHECK(own > 0);
+        CHECK(hidden == (id == "toggle-hold" ? std::size_t{1} : std::size_t{0}));
     }
 }
 

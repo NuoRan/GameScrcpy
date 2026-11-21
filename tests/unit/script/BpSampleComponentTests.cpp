@@ -179,6 +179,8 @@ public:
         runTimers();
     }
 
+    void frame() { m_engine.frame(); }
+
     void press(std::string_view key)
     {
         m_engine.event("key", std::string(key), "true");
@@ -306,24 +308,32 @@ TEST_CASE("R10: the tap in turn sample taps its places in turn and starts again 
 TEST_CASE("R10: the toggle hold sample keeps a finger down and lifts it on the next press")
 {
     Harness harness;
-    harness.write("components/toggle-hold/component.ts",
-                  bp_test::readFile(std::filesystem::path(GS_EXAMPLE_COMPONENTS_DIR) / "toggle-hold" / "component.ts"));
-    harness.addControl("hold", R"({"component":"mine/toggle-hold","inputs":{"key":"KeyF"},"at":[0.5,0.5]})");
-    harness.loadModules({}, {{.ref = "mine/toggle-hold", .folder = harness.root() / "components/toggle-hold",
-                              .entry = "component.ts", .placed = true}});
+    harness.addControl("hold", R"({"component":"examples/toggle-hold","inputs":{"key":"KeyF"},"at":[0.5,0.5]})");
+    harness.loadComponent("examples/toggle-hold", sampleFolder("toggle-hold"), R"js(
+export function listen() {
+    controls.hold.pressed.on(() => ui.toast("pressed"));
+    controls.hold.released.on(() => ui.toast("released"));
+}
+)js");
     CHECK_FALSE(harness.failed());
+    harness.start("listen");
     harness.press("KeyF");
+    harness.frame();
     CHECK_FALSE(harness.failed());
-    CHECK(harness.events() == std::vector<std::string>{"finger down 0.500 0.500"});
+    CHECK(harness.events() == std::vector<std::string>{"finger down 0.500 0.500", "toast pressed"});
     harness.release("KeyF");
     harness.press("KeyF");
+    harness.frame();
     CHECK_FALSE(harness.failed());
-    CHECK(harness.events() == std::vector<std::string>{"finger down 0.500 0.500", "finger up"});
+    CHECK(harness.events() == std::vector<std::string>{"finger down 0.500 0.500", "toast pressed", "finger up",
+                                                       "toast released"});
     harness.release("KeyF");
     harness.press("KeyF");
+    harness.frame();
     CHECK_FALSE(harness.failed());
     CHECK(harness.events()
-          == std::vector<std::string>{"finger down 0.500 0.500", "finger up", "finger down 0.500 0.500"});
+          == std::vector<std::string>{"finger down 0.500 0.500", "toast pressed", "finger up", "toast released",
+                                      "finger down 0.500 0.500", "toast pressed"});
     harness.release("KeyF");
 }
 

@@ -64,69 +64,79 @@
           "id": "n1",
           "type": "event.control",
           "x": 40,
-          "y": 60,
-          "data": { "event": "onPress" },
+          "y": 100,
+          "data": {
+            "event": "onPress"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n2",
-          "type": "flow.switch",
+          "type": "valid.branch",
           "x": 320,
-          "y": 60,
-          "data": { "on": "text", "cases": [""] },
+          "y": 100,
+          "data": {},
           "values": {},
           "comment": ""
         },
         {
           "id": "n3",
-          "type": "convert",
+          "type": "get.control",
           "x": 40,
-          "y": 300,
-          "data": { "from": "point", "to": "text" },
+          "y": 340,
+          "data": {
+            "member": "position"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n4",
-          "type": "get.control",
-          "x": 40,
-          "y": 420,
-          "data": { "member": "position" },
-          "values": {},
+          "type": "flow.forLoop",
+          "x": 620,
+          "y": 100,
+          "data": {},
+          "values": {
+            "first": 1
+          },
           "comment": ""
         },
         {
           "id": "n5",
-          "type": "flow.forLoop",
-          "x": 600,
-          "y": 60,
-          "data": {},
-          "values": { "first": 1 },
-          "comment": "1 to times"
+          "type": "var.get",
+          "x": 620,
+          "y": 340,
+          "data": {
+            "variable": "v2"
+          },
+          "values": {},
+          "comment": ""
         },
         {
           "id": "n6",
-          "type": "var.get",
-          "x": 600,
-          "y": 320,
-          "data": { "variable": "v2" },
+          "type": "flow.branch",
+          "x": 900,
+          "y": 100,
+          "data": {},
           "values": {},
           "comment": ""
         },
         {
           "id": "n7",
-          "type": "flow.branch",
-          "x": 860,
-          "y": 60,
+          "type": "compare.greater",
+          "x": 620,
+          "y": 480,
           "data": {},
-          "values": {},
+          "values": {
+            "b": 1
+          },
           "comment": ""
         },
         {
           "id": "n8",
           "type": "flow.delay",
-          "x": 1120,
+          "x": 1180,
           "y": 60,
           "data": {},
           "values": {},
@@ -134,60 +144,198 @@
         },
         {
           "id": "n9",
-          "type": "math.expression",
-          "x": 860,
-          "y": 300,
-          "data": { "expression": "index > 1" },
+          "type": "var.get",
+          "x": 900,
+          "y": 340,
+          "data": {
+            "variable": "v3"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n10",
           "type": "call.api",
-          "x": 1380,
+          "x": 1440,
           "y": 60,
-          "data": { "member": "touch.tap" },
+          "data": {
+            "member": "touch.tap"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n11",
           "type": "call.api",
-          "x": 1380,
-          "y": 300,
-          "data": { "member": "touch.tap" },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n12",
-          "type": "var.get",
-          "x": 1120,
-          "y": 300,
-          "data": { "variable": "v3" },
+          "x": 1180,
+          "y": 240,
+          "data": {
+            "member": "touch.tap"
+          },
           "values": {},
           "comment": ""
         }
       ],
       "wires": [
-        { "from": ["n1", "then"], "to": ["n2", "exec"] },
-        { "from": ["n4", "value"], "to": ["n3", "value"] },
-        { "from": ["n3", "result"], "to": ["n2", "value"] },
-        { "from": ["n2", "default"], "to": ["n5", "exec"] },
-        { "from": ["n6", "value"], "to": ["n5", "last"] },
-        { "from": ["n5", "body"], "to": ["n7", "exec"] },
-        { "from": ["n5", "index"], "to": ["n9", "index"] },
-        { "from": ["n9", "result"], "to": ["n7", "condition"] },
-        { "from": ["n7", "true"], "to": ["n8", "exec"] },
-        { "from": ["n12", "value"], "to": ["n8", "duration"] },
-        { "from": ["n8", "then"], "to": ["n10", "exec"] },
-        { "from": ["n4", "value"], "to": ["n10", "x"] },
-        { "from": ["n7", "false"], "to": ["n11", "exec"] },
-        { "from": ["n4", "value"], "to": ["n11", "x"] }
+        {
+          "from": [
+            "n1",
+            "then"
+          ],
+          "to": [
+            "n2",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n2",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n2",
+            "isValid"
+          ],
+          "to": [
+            "n4",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n5",
+            "value"
+          ],
+          "to": [
+            "n4",
+            "last"
+          ]
+        },
+        {
+          "from": [
+            "n4",
+            "body"
+          ],
+          "to": [
+            "n6",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n4",
+            "index"
+          ],
+          "to": [
+            "n7",
+            "a"
+          ]
+        },
+        {
+          "from": [
+            "n7",
+            "result"
+          ],
+          "to": [
+            "n6",
+            "condition"
+          ]
+        },
+        {
+          "from": [
+            "n6",
+            "true"
+          ],
+          "to": [
+            "n8",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n9",
+            "value"
+          ],
+          "to": [
+            "n8",
+            "duration"
+          ]
+        },
+        {
+          "from": [
+            "n8",
+            "then"
+          ],
+          "to": [
+            "n10",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n10",
+            "x"
+          ]
+        },
+        {
+          "from": [
+            "n6",
+            "false"
+          ],
+          "to": [
+            "n11",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n11",
+            "x"
+          ]
+        }
       ],
       "comments": [
-        { "id": "c1", "x": 20, "y": 240, "width": 360, "height": 300, "title": "No place, nothing happens", "color": "neutral" },
-        { "id": "c2", "x": 580, "y": 20, "width": 1020, "height": 420, "title": "Tap times, a gap before each after the first", "color": "blue" }
+        {
+          "id": "c1",
+          "x": 20,
+          "y": 60,
+          "width": 480,
+          "height": 380,
+          "title": "A press taps only with a place on the picture",
+          "color": "neutral"
+        },
+        {
+          "id": "c2",
+          "x": 580,
+          "y": 60,
+          "width": 300,
+          "height": 520,
+          "title": "Tap the number of times Times says",
+          "color": "blue"
+        },
+        {
+          "id": "c3",
+          "x": 900,
+          "y": 20,
+          "width": 760,
+          "height": 420,
+          "title": "A short gap after every tap but the first",
+          "color": "blue"
+        }
       ]
     }
   ]

@@ -50,89 +50,177 @@
           "id": "n1",
           "type": "event.control",
           "x": 40,
-          "y": 60,
-          "data": { "event": "onPress" },
+          "y": 100,
+          "data": {
+            "event": "onPress"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n2",
-          "type": "flow.switch",
+          "type": "valid.branch",
           "x": 320,
-          "y": 60,
-          "data": { "on": "text", "cases": [""] },
+          "y": 100,
+          "data": {},
           "values": {},
           "comment": ""
         },
         {
           "id": "n3",
-          "type": "convert",
+          "type": "get.control",
           "x": 40,
-          "y": 300,
-          "data": { "from": "point", "to": "text" },
+          "y": 340,
+          "data": {
+            "member": "position"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n4",
-          "type": "get.control",
-          "x": 40,
-          "y": 420,
-          "data": { "member": "position" },
+          "type": "call.api",
+          "x": 620,
+          "y": 100,
+          "data": {
+            "member": "touch.tap"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n5",
-          "type": "call.api",
-          "x": 600,
-          "y": 60,
-          "data": { "member": "touch.tap" },
+          "type": "flow.delay",
+          "x": 880,
+          "y": 100,
+          "data": {},
           "values": {},
           "comment": ""
         },
         {
           "id": "n6",
-          "type": "flow.delay",
-          "x": 860,
-          "y": 60,
-          "data": {},
+          "type": "var.get",
+          "x": 620,
+          "y": 340,
+          "data": {
+            "variable": "v2"
+          },
           "values": {},
           "comment": ""
         },
         {
           "id": "n7",
           "type": "call.api",
-          "x": 1120,
-          "y": 60,
-          "data": { "member": "touch.tap" },
-          "values": {},
-          "comment": ""
-        },
-        {
-          "id": "n8",
-          "type": "var.get",
-          "x": 600,
-          "y": 300,
-          "data": { "variable": "v2" },
+          "x": 1140,
+          "y": 100,
+          "data": {
+            "member": "touch.tap"
+          },
           "values": {},
           "comment": ""
         }
       ],
       "wires": [
-        { "from": ["n1", "then"], "to": ["n2", "exec"] },
-        { "from": ["n4", "value"], "to": ["n3", "value"] },
-        { "from": ["n3", "result"], "to": ["n2", "value"] },
-        { "from": ["n2", "default"], "to": ["n5", "exec"] },
-        { "from": ["n4", "value"], "to": ["n5", "x"] },
-        { "from": ["n5", "then"], "to": ["n6", "exec"] },
-        { "from": ["n8", "value"], "to": ["n6", "duration"] },
-        { "from": ["n6", "then"], "to": ["n7", "exec"] },
-        { "from": ["n4", "value"], "to": ["n7", "x"] }
+        {
+          "from": [
+            "n1",
+            "then"
+          ],
+          "to": [
+            "n2",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n2",
+            "value"
+          ]
+        },
+        {
+          "from": [
+            "n2",
+            "isValid"
+          ],
+          "to": [
+            "n4",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n4",
+            "x"
+          ]
+        },
+        {
+          "from": [
+            "n4",
+            "then"
+          ],
+          "to": [
+            "n5",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n6",
+            "value"
+          ],
+          "to": [
+            "n5",
+            "duration"
+          ]
+        },
+        {
+          "from": [
+            "n5",
+            "then"
+          ],
+          "to": [
+            "n7",
+            "exec"
+          ]
+        },
+        {
+          "from": [
+            "n3",
+            "value"
+          ],
+          "to": [
+            "n7",
+            "x"
+          ]
+        }
       ],
       "comments": [
-        { "id": "c1", "x": 20, "y": 240, "width": 360, "height": 300, "title": "No place, nothing happens", "color": "neutral" },
-        { "id": "c2", "x": 580, "y": 20, "width": 700, "height": 200, "title": "Tap, wait, tap again", "color": "blue" }
+        {
+          "id": "c1",
+          "x": 20,
+          "y": 60,
+          "width": 480,
+          "height": 380,
+          "title": "A press taps only with a place on the picture",
+          "color": "neutral"
+        },
+        {
+          "id": "c2",
+          "x": 580,
+          "y": 60,
+          "width": 760,
+          "height": 380,
+          "title": "Tap, wait a moment, tap again",
+          "color": "blue"
+        }
       ]
     }
   ]
