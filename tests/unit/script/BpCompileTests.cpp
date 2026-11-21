@@ -104,7 +104,14 @@ public:
         m_engine.load(1, source);
     }
 
-    void startTask() { m_engine.start(++m_ids, 1, "default"); }
+    gs::script::TaskId startTask()
+    {
+        const gs::script::TaskId id = ++m_ids;
+        m_engine.start(id, 1, "default");
+        return id;
+    }
+
+    void stopTask(gs::script::TaskId id) { m_engine.cancel(id); }
 
     void keyEvent(std::string_view name, bool down)
     {
@@ -1543,6 +1550,17 @@ nlohmann::json taskFileOf(nlohmann::json nodes, nlohmann::json wires)
     return file;
 }
 
+std::size_t timesSaid(const std::vector<std::string>& lines, std::string_view text)
+{
+    std::size_t total = 0;
+    for (const std::string& line : lines) {
+        if (line == text) {
+            ++total;
+        }
+    }
+    return total;
+}
+
 }
 
 TEST_CASE("R10: a task registers its key and timer events and its load path inside its run")
@@ -1581,21 +1599,24 @@ TEST_CASE("R10: a task's key event and its one-shot timer fire while the task ru
         nlohmann::json::array({bpn("n2", "event.key", {{"key", "F"}, {"trigger", "onPress"}}),
                                bpn("n3", "event.api", {{"member", "after"}}, {{"delayMs", 50}}),
                                bpn("n4", "event.task"),
+                               bpn("n5", "flow.delay", nlohmann::json::object(), {{"duration", 300}}),
                                logNode("n6", "pressed"),
                                logNode("n7", "later"),
                                logNode("n8", "task")}),
         nlohmann::json::array({bpw("n2", "then", "n6", "exec"), bpw("n3", "then", "n7", "exec"),
-                               bpw("n4", "then", "n8", "exec")}));
+                               bpw("n4", "then", "n5", "exec"), bpw("n5", "then", "n8", "exec")}));
     Harness harness;
     harness.load(compiled(file, "task.gsbp"));
     harness.startTask();
-    harness.runTimers();
     harness.keyEvent("KeyF", true);
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(said(harness.logs(), "task"));
+    CHECK(timesSaid(harness.logs(), "pressed") == 1);
     CHECK(said(harness.logs(), "later"));
-    CHECK(said(harness.logs(), "pressed"));
+    CHECK(said(harness.logs(), "task"));
+    harness.keyEvent("KeyF", true);
+    harness.runTimers();
+    CHECK(timesSaid(harness.logs(), "pressed") == 1);
 }
 
 TEST_CASE("R10: a task runs what follows On Logic Loaded once")
@@ -1613,6 +1634,31 @@ TEST_CASE("R10: a task runs what follows On Logic Loaded once")
     CHECK(said(harness.logs(), "task"));
 }
 
+TEST_CASE("R10: what a task starts in On Logic Loaded lives until the task ends")
+{
+    const nlohmann::json file = taskFileOf(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "event.api", {{"member", "every"}}, {{"intervalMs", 100}}),
+                               logNode("n3", "tick"),
+                               bpn("n4", "event.task"),
+                               bpn("n5", "flow.delay", nlohmann::json::object(), {{"duration", 1000}}),
+                               logNode("n6", "done")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
+                               bpw("n4", "then", "n5", "exec"), bpw("n5", "then", "n6", "exec")}));
+    Harness harness;
+    harness.load(compiled(file, "task.gsbp"));
+    const gs::script::TaskId task = harness.startTask();
+    harness.runOneTimer();
+    harness.runOneTimer();
+    CHECK_FALSE(harness.failed());
+    CHECK(timesSaid(harness.logs(), "tick") == 2);
+    harness.stopTask(task);
+    harness.runOneTimer();
+    harness.runOneTimer();
+    CHECK(timesSaid(harness.logs(), "tick") == 2);
+    CHECK_FALSE(said(harness.logs(), "done"));
+}
+
 namespace {
 
 nlohmann::json componentFile(nlohmann::json graphs)
@@ -1622,17 +1668,6 @@ nlohmann::json componentFile(nlohmann::json graphs)
     file["component"] = {{"name", "Part"}, {"description", ""}, {"icon", "pin"}, {"category", ""},
                          {"base", "builtin:none"}};
     return file;
-}
-
-std::size_t timesSaid(const std::vector<std::string>& lines, std::string_view text)
-{
-    std::size_t total = 0;
-    for (const std::string& line : lines) {
-        if (line == text) {
-            ++total;
-        }
-    }
-    return total;
 }
 
 }

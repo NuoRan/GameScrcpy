@@ -6274,8 +6274,7 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         });
     };
     const bpTask = (handler) => {
-        const listener = makeListener(handler, {}, "blueprint");
-        Promise.resolve().then(() => launch(listener, {}));
+        Promise.resolve().then(() => handler(undefined));
     };
     const bpInterfaceTargets = new WeakMap();
     const bpRegisterInterface = (control, iface, functions) => {
