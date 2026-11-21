@@ -392,7 +392,8 @@ Column {
                         placeholderTextColor: Theme.colors.textTertiary
                         selectionColor: Theme.colors.accentLine
                         selectedTextColor: Theme.colors.textPrimary
-                        wrapMode: Text.Wrap
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
                         selectByMouse: true
                         font.family: Theme.type.monoFamily
                         font.pixelSize: Theme.type.caption.size

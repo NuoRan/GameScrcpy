@@ -1624,8 +1624,8 @@ TEST_CASE("R10: an object pin is a json field that the model checks against the 
     const Json details = fixture.blueprint->details("g1", "n1");
     const Json* options = detailField(details, "options");
     REQUIRE(options != nullptr);
-    CHECK((*options)["kind"] == "json");
-    CHECK((*options)["type"] == "object:FindOptions");
+    CHECK(options->value("kind", std::string()) == "json");
+    CHECK(options->value("type", std::string()) == "object:FindOptions");
 
     const gs::bp::Outcome set = fixture.blueprint->editDetail("g1", "n1", "options",
                                                               nlohmann::json{{"threshold", 0.8}});
@@ -1636,8 +1636,10 @@ TEST_CASE("R10: an object pin is a json field that the model checks against the 
     const Json shown = fixture.blueprint->details("g1", "n1");
     const Json* kept = detailField(shown, "options");
     REQUIRE(kept != nullptr);
-    CHECK((*kept)["value"]["threshold"] == 0.8);
-    CHECK((*kept)["isDefault"] == false);
+    const auto keptValue = kept->find("value");
+    REQUIRE(keptValue != kept->end());
+    CHECK(keptValue->value("threshold", 0.0) == 0.8);
+    CHECK_FALSE(kept->contains("isDefault"));
 
     const gs::bp::Outcome wrongNumber = fixture.blueprint->editDetail("g1", "n1", "options",
                                                                       nlohmann::json{{"threshold", "high"}});
@@ -1676,9 +1678,13 @@ TEST_CASE("R10: a struct pin is a json field that keeps the fields of the struct
     const Json details = fixture.blueprint->details("g1", "n4");
     const Json* value = detailField(details, "value");
     REQUIRE(value != nullptr);
-    CHECK((*value)["kind"] == "json");
-    CHECK((*value)["type"] == "struct:t1");
-    CHECK((*value)["value"]["where"]["x"] == 0.5);
+    CHECK(value->value("kind", std::string()) == "json");
+    CHECK(value->value("type", std::string()) == "struct:t1");
+    const auto defaultValueField = value->find("value");
+    REQUIRE(defaultValueField != value->end());
+    const auto defaultWhere = defaultValueField->find("where");
+    REQUIRE(defaultWhere != defaultValueField->end());
+    CHECK(defaultWhere->value("x", 0.0) == 0.5);
 
     const gs::bp::Outcome set = fixture.blueprint->editDetail(
         "g1", "n4", "value",
@@ -1720,8 +1726,8 @@ TEST_CASE("R10: a list of points is a json field checked element by element")
     const Json details = fixture.blueprint->details("g1", "n2");
     const Json* spots = detailField(details, "p1");
     REQUIRE(spots != nullptr);
-    CHECK((*spots)["kind"] == "json");
-    CHECK((*spots)["type"] == "list<point>");
+    CHECK(spots->value("kind", std::string()) == "json");
+    CHECK(spots->value("type", std::string()) == "list<point>");
 
     const gs::bp::Outcome set = fixture.blueprint->editDetail(
         "g1", "n2", "p1",

@@ -49,7 +49,12 @@ public:
 
 inline const KeyLabels& labels()
 {
-    static const KeyLabels instance;
+    static const KeyLabels instance = [] {
+        KeyLabels made;
+        made.texts["reason:badValue"] = "That is not a value this pin takes";
+        made.texts["reason:badValueAt"] = "“%1” does not take this value";
+        return made;
+    }();
     return instance;
 }
 
