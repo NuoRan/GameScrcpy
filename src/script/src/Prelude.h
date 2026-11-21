@@ -5168,7 +5168,35 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
 )js",
     R"js(    const bpExtra = {};
 )js",
-    R"js(    bpExtra.objects = freeze({});
+    R"js(    bpExtra.objects = freeze({
+        callable: (value) => {
+            if (typeof value === "function") {
+                return value;
+            }
+            if (value !== null && value !== undefined && typeof value.start === "function") {
+                return (...args) => value.start(args);
+            }
+            return undefined;
+        },
+        invoke: (target, member, args) => {
+            const method = target[member];
+            if (typeof method !== "function") {
+                throw new TypeError("The object has no function " + member);
+            }
+            return method.apply(target, Array.isArray(args) ? args : []);
+        },
+        read: (target, member) => target[member],
+        write: (target, member, value) => {
+            target[member] = value;
+        },
+        bind: (target, member, args) => {
+            const listen = target[member];
+            if (typeof listen !== "function") {
+                throw new TypeError("The object has no event " + member);
+            }
+            return listen.apply(target, Array.isArray(args) ? args : []);
+        },
+    });
 )js",
     R"js(    bpExtra.make = freeze({});
 )js",

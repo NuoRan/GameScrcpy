@@ -1,5 +1,7 @@
 #include "gs/bp/Types.h"
 
+#include "gs/bp/Api.h"
+
 #include <algorithm>
 #include <array>
 
@@ -338,6 +340,37 @@ bool explicitConvert(std::string_view from, std::string_view to)
         return false;
     }
     return explicitConvert(*source, *target);
+}
+
+Fit fit(const Type& from, const Type& to, const Api* api)
+{
+    if (api != nullptr && from.container == to.container) {
+        if (from.container == Container::None) {
+            if (from.base == Base::Object && to.base == Base::Object && from.name != to.name
+                && api->derives(from.name, to.name)) {
+                return Fit::Same;
+            }
+            if (from.base == Base::Object && to.base == Base::Component && api->derives(from.name, "Component")) {
+                return Fit::Same;
+            }
+        } else {
+            const Fit inner = fit(elementOf(from), elementOf(to), api);
+            if (inner == Fit::Same || inner == Fit::Wildcard) {
+                return inner;
+            }
+        }
+    }
+    return fit(from, to);
+}
+
+Fit fit(std::string_view from, std::string_view to, const Api* api)
+{
+    const std::optional<Type> source = parseType(from);
+    const std::optional<Type> target = parseType(to);
+    if (!source || !target) {
+        return Fit::None;
+    }
+    return fit(*source, *target, api);
 }
 
 }

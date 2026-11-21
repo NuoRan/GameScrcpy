@@ -15,6 +15,17 @@ struct FamilyLabel {
 
 constexpr FamilyLabel kObjects[] = {
     {"group:objects", QT_TRANSLATE_NOOP("Blueprint", "Objects")},
+    {"pin:subscription", QT_TRANSLATE_NOOP("Blueprint", "Subscription")},
+    {"reason:noOwner", QT_TRANSLATE_NOOP("Blueprint", "Choose the object type this block works on")},
+    {"reason:notProperty", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a value that can be read")},
+    {"reason:readOnlyMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” cannot be changed")},
+    {"reason:notMethod", QT_TRANSLATE_NOOP("Blueprint", "“%1” is a value, not a function")},
+    {"reason:notEvent", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not an event")},
+    {"diag:unknownMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” does not exist")},
+    {"diag:notProperty", QT_TRANSLATE_NOOP("Blueprint", "“%1” is a function, not a value")},
+    {"diag:readOnlyMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” cannot be changed")},
+    {"diag:notMethod", QT_TRANSLATE_NOOP("Blueprint", "“%1” is a value, not a function")},
+    {"diag:notEvent", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not an event")},
 };
 
 constexpr FamilyLabel kMake[] = {

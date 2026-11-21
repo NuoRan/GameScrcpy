@@ -748,11 +748,11 @@ const PinSpec* firstInput(const std::vector<PinSpec>& pins, bool exec)
     return nullptr;
 }
 
-const PinSpec* fittingInput(const NodeSpec& spec, const PinSpec& from)
+const PinSpec* fittingInput(const NodeSpec& spec, const PinSpec& from, const Api* api)
 {
     const PinSpec* fallback = nullptr;
     for (const PinSpec& pin : spec.inputs) {
-        if (pin.exec || fit(from.type, pin.type) == Fit::None) {
+        if (pin.exec || fit(from.type, pin.type, api) == Fit::None) {
             continue;
         }
         if (!pin.optional) {
@@ -765,10 +765,10 @@ const PinSpec* fittingInput(const NodeSpec& spec, const PinSpec& from)
     return fallback;
 }
 
-const PinSpec* fittingOutput(const NodeSpec& spec, const PinSpec& into)
+const PinSpec* fittingOutput(const NodeSpec& spec, const PinSpec& into, const Api* api)
 {
     for (const PinSpec& pin : spec.outputs) {
-        if (!pin.exec && fit(pin.type, into.type) != Fit::None) {
+        if (!pin.exec && fit(pin.type, into.type, api) != Fit::None) {
             return &pin;
         }
     }
@@ -805,14 +805,14 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
         CatalogEntry entry = item.entry;
         if (output != nullptr) {
             const PinSpec* wanted = output->exec ? firstInput(item.spec.inputs, true)
-                                                 : fittingInput(item.spec, *output);
+                                                 : fittingInput(item.spec, *output, context.api.get());
             if (wanted == nullptr) {
                 continue;
             }
             entry.pin = wanted->id;
         } else if (input != nullptr) {
             const PinSpec* wanted = input->exec ? firstInput(item.spec.outputs, true)
-                                                : fittingOutput(item.spec, *input);
+                                                : fittingOutput(item.spec, *input, context.api.get());
             if (wanted == nullptr) {
                 continue;
             }

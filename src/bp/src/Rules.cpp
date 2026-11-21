@@ -416,7 +416,7 @@ Connection checkConnection(const Asset& asset, const Graph& graph, const Context
     }
     result.fromType = fromType;
     result.toType = toType;
-    const Fit relation = fit(fromType, toType);
+    const Fit relation = fit(fromType, toType, context.api.get());
     if (relation == Fit::None) {
         result.reason = say.fill("reason:typeMismatch", typeTitle(asset, context, fromType),
                                  typeTitle(asset, context, toType));
@@ -895,7 +895,7 @@ void checkWires(const Asset& asset, const Graph& graph, const Facts& facts, cons
         if (toType.empty()) {
             toType = inPin->type;
         }
-        if (fit(fromType, toType) == Fit::None) {
+        if (fit(fromType, toType, context.api.get()) == Fit::None) {
             add(out, Severity::Error, "bp.typeMismatch", graph.id, target->id, wire.to.pin,
                 say.fill("diag:typeMismatch", typeTitle(asset, context, fromType),
                          typeTitle(asset, context, toType)));
