@@ -5194,7 +5194,19 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
             if (typeof listen !== "function") {
                 throw new TypeError("The object has no event " + member);
             }
-            return listen.apply(target, Array.isArray(args) ? args : []);
+            const handle = listen.apply(target, Array.isArray(args) ? args : []);
+            const keep = (value) => {
+                const dispose = value === null || value === undefined ? undefined : value.dispose;
+                if (typeof dispose === "function") {
+                    for (const owned of ownedByTask.values()) {
+                        owned.delete(dispose);
+                    }
+                }
+                return value;
+            };
+            return handle !== null && handle !== undefined && typeof handle.then === "function"
+                ? handle.then(keep)
+                : keep(handle);
         },
     });
 )js",

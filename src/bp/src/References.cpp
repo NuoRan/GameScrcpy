@@ -319,7 +319,22 @@ std::string nodeMatch(const Graph& graph, const Node& node, const Context& conte
         }
         return node.type == "get.control" ? "get" : "set";
     }
-    case RefKind::Api:
+    case RefKind::Api: {
+        if (node.type == "object.call" || node.type == "object.get" || node.type == "object.set"
+            || node.type == "object.bind") {
+            const std::string owner = dataText(node.data, "owner");
+            const std::string member = dataText(node.data, node.type == "object.bind" ? "event" : "member");
+            if (owner.empty() || member.empty() || owner + "." + member != target.id) {
+                return {};
+            }
+            if (node.type == "object.call") {
+                return "call";
+            }
+            if (node.type == "object.get") {
+                return "get";
+            }
+            return node.type == "object.set" ? "set" : "bind";
+        }
         if (node.type != "call.api" && node.type != "get.api" && node.type != "set.api"
             && node.type != "event.api") {
             return {};
@@ -490,6 +505,14 @@ std::vector<std::string> referenceTargets(const Asset& asset, const Node& node, 
         const std::string member = dataText(node.data, "member");
         if (!member.empty()) {
             add("api:" + member);
+        }
+    }
+    if (node.type == "object.call" || node.type == "object.get" || node.type == "object.set"
+        || node.type == "object.bind") {
+        const std::string owner = dataText(node.data, "owner");
+        const std::string member = dataText(node.data, node.type == "object.bind" ? "event" : "member");
+        if (!owner.empty() && !member.empty()) {
+            add("api:" + owner + "." + member);
         }
     }
     return targets;

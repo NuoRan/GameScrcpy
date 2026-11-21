@@ -300,6 +300,63 @@ TEST_CASE("R10: reference targets and names for the node menu")
     CHECK(referenceName(asset, *context, "var:gone") == "var:gone");
 }
 
+TEST_CASE("R10: references find the object blocks that use an API member")
+{
+    const std::shared_ptr<const Asset> asset = std::make_shared<const Asset>(bp_test::parse(R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "profile",
+  "variables": [],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "o1", "type": "object.call", "x": 40, "y": 40,
+          "data": { "owner": "Finger", "member": "move" } },
+        { "id": "o2", "type": "object.get", "x": 240, "y": 40,
+          "data": { "owner": "Finger", "member": "down" } },
+        { "id": "o3", "type": "object.set", "x": 440, "y": 40,
+          "data": { "owner": "Component", "member": "enabled" } },
+        { "id": "o4", "type": "object.bind", "x": 640, "y": 40,
+          "data": { "owner": "Component", "event": "onPress" } }
+    ], "wires": [] }
+  ]
+})json"));
+    const Blueprint bp(asset, refsContext());
+    const nlohmann::ordered_json call = bp.references("api:Finger.move");
+    REQUIRE(call.size() == 1);
+    CHECK(call[0]["node"] == "o1");
+    CHECK(call[0]["detail"] == "call");
+    CHECK_FALSE(call[0]["title"].get<std::string>().empty());
+
+    const nlohmann::ordered_json read = bp.references("api:Finger.down");
+    REQUIRE(read.size() == 1);
+    CHECK(read[0]["node"] == "o2");
+    CHECK(read[0]["detail"] == "get");
+
+    const nlohmann::ordered_json write = bp.references("api:Component.enabled");
+    REQUIRE(write.size() == 1);
+    CHECK(write[0]["node"] == "o3");
+    CHECK(write[0]["detail"] == "set");
+
+    const nlohmann::ordered_json bound = bp.references("api:Component.onPress");
+    REQUIRE(bound.size() == 1);
+    CHECK(bound[0]["node"] == "o4");
+    CHECK(bound[0]["detail"] == "bind");
+
+    CHECK(bp.references("api:Finger.up").empty());
+    CHECK(bp.references("api:Finger.move").size() == 1);
+
+    const std::shared_ptr<Context> context = refsContext();
+    const Node* move = findNode(*asset, "o1");
+    REQUIRE(move != nullptr);
+    CHECK(only(referenceTargets(*asset, *move, *context), "api:Finger.move"));
+    const Node* press = findNode(*asset, "o4");
+    REQUIRE(press != nullptr);
+    CHECK(only(referenceTargets(*asset, *press, *context), "api:Component.onPress"));
+}
+
 TEST_CASE("R10: references in a folder search every blueprint of a profile")
 {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs_bp_reference_tests";
