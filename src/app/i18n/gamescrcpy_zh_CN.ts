@@ -1910,7 +1910,7 @@
     </message>
     <message>
         <source>Value or Fallback</source>
-        <translation>取值或默认值</translation>
+        <translation>值或备用值</translation>
     </message>
     <message>
         <source>Valid</source>
@@ -1950,11 +1950,11 @@
     </message>
     <message>
         <source>Is Timer Active by Handle</source>
-        <translation>定时器是否在运行</translation>
+        <translation>按句柄查询定时器是否在运行</translation>
     </message>
     <message>
         <source>Is Timer Paused by Handle</source>
-        <translation>定时器是否暂停</translation>
+        <translation>按句柄查询定时器是否暂停</translation>
     </message>
     <message>
         <source>Is Timer Valid Handle</source>
@@ -1962,11 +1962,11 @@
     </message>
     <message>
         <source>Get Timer Remaining Time by Handle</source>
-        <translation>定时器剩余时间</translation>
+        <translation>按句柄获取定时器剩余时间</translation>
     </message>
     <message>
         <source>Get Timer Elapsed Time by Handle</source>
-        <translation>定时器已用时间</translation>
+        <translation>按句柄获取定时器已用时间</translation>
     </message>
     <message>
         <source>Timer Handle</source>
@@ -2014,7 +2014,7 @@
     </message>
     <message>
         <source>Compare</source>
-        <translation>匹配方式</translation>
+        <translation>比较</translation>
     </message>
     <message>
         <source>Equal</source>
@@ -2170,11 +2170,11 @@
     </message>
     <message>
         <source>Digits Only</source>
-        <translation>只留数字</translation>
+        <translation>仅保留数字</translation>
     </message>
     <message>
         <source>Pad Left</source>
-        <translation>左边补齐</translation>
+        <translation>左侧补齐</translation>
     </message>
     <message>
         <source>Repeat</source>
@@ -2194,11 +2194,11 @@
     </message>
     <message>
         <source>To Screen</source>
-        <translation>显示在画面上</translation>
+        <translation>打印到画面</translation>
     </message>
     <message>
         <source>To Log</source>
-        <translation>写进日志</translation>
+        <translation>打印到日志</translation>
     </message>
     <message>
         <source>The count must be a whole number from %1 to %2</source>
@@ -2218,7 +2218,7 @@
     </message>
     <message>
         <source>Get (a copy)</source>
-        <translation>取一项（复制）</translation>
+        <translation>获取（副本）</translation>
     </message>
     <message>
         <source>Set Array Element</source>
@@ -2230,7 +2230,7 @@
     </message>
     <message>
         <source>Last Index</source>
-        <translation>最后下标</translation>
+        <translation>最后一个下标</translation>
     </message>
     <message>
         <source>Is Valid Index</source>
@@ -2255,7 +2255,7 @@
     </message>
     <message>
         <source>Remove Index</source>
-        <translation>移除下标</translation>
+        <translation>按下标移除</translation>
     </message>
     <message>
         <source>Remove Item</source>
@@ -2267,7 +2267,7 @@
     </message>
     <message>
         <source>Append Array</source>
-        <translation>接上另一个列表</translation>
+        <translation>追加列表</translation>
     </message>
     <message>
         <source>Reverse</source>
@@ -2288,7 +2288,7 @@
     </message>
     <message>
         <source>Slice</source>
-        <translation>截取一段</translation>
+        <translation>截取</translation>
     </message>
     <message>
         <source>Make Map</source>
@@ -2304,11 +2304,11 @@
     </message>
     <message>
         <source>Keys</source>
-        <translation>全部键</translation>
+        <translation>获取所有键</translation>
     </message>
     <message>
         <source>Values</source>
-        <translation>全部值</translation>
+        <translation>获取所有值</translation>
     </message>
     <message>
         <source>Length</source>
@@ -2361,7 +2361,7 @@
     </message>
     <message>
         <source>Break Point</source>
-        <translation>拆开点位</translation>
+        <translation>拆分点位</translation>
     </message>
     <message>
         <source>Add Points</source>
@@ -2381,7 +2381,7 @@
     </message>
     <message>
         <source>Distance between Points</source>
-        <translation>两点距离</translation>
+        <translation>获取两点距离</translation>
     </message>
     <message>
         <source>Offset Point</source>
@@ -2397,15 +2397,15 @@
     </message>
     <message>
         <source>Break Region</source>
-        <translation>拆开区域</translation>
+        <translation>拆分区域</translation>
     </message>
     <message>
         <source>Region Center</source>
-        <translation>区域中心</translation>
+        <translation>获取区域中心</translation>
     </message>
     <message>
         <source>Region Size</source>
-        <translation>区域大小</translation>
+        <translation>获取区域大小</translation>
     </message>
     <message>
         <source>Region Contains</source>
@@ -2441,7 +2441,7 @@
     </message>
     <message>
         <source>Alpha</source>
-        <translation>透明度</translation>
+        <translation>Alpha</translation>
     </message>
     <message>
         <source>Distance</source>
@@ -2457,11 +2457,11 @@
     </message>
     <message>
         <source>By</source>
-        <translation>向外扩多少</translation>
+        <translation>扩展量</translation>
     </message>
     <message>
         <source>Overlaps</source>
-        <translation>是否交叠</translation>
+        <translation>是否重叠</translation>
     </message>
     <message>
         <source>Delay Until Next Frame</source>
@@ -2473,7 +2473,7 @@
     </message>
     <message>
         <source>For Each Loop (Reverse)</source>
-        <translation>反向遍历</translation>
+        <translation>反向遍历循环</translation>
     </message>
     <message>
         <source>For Each Map</source>
@@ -2553,7 +2553,7 @@
     </message>
     <message>
         <source>Exp</source>
-        <translation>指数</translation>
+        <translation>指数函数</translation>
     </message>
     <message>
         <source>Loge</source>
@@ -3314,15 +3314,15 @@
     <message>
         <source>Reverse</source>
         <comment>timeline</comment>
-        <translation>反向</translation>
+        <translation>反向播放</translation>
     </message>
     <message>
         <source>Reverse from End</source>
-        <translation>从末尾反向</translation>
+        <translation>从末尾反向播放</translation>
     </message>
     <message>
         <source>Set New Time</source>
-        <translation>设置时间</translation>
+        <translation>设置新时间</translation>
     </message>
     <message>
         <source>New Time</source>
@@ -3425,7 +3425,7 @@
     </message>
     <message>
         <source>Select on</source>
-        <translation>按什么挑</translation>
+        <translation>选择依据</translation>
     </message>
     <message>
         <source>This block only works in a task</source>
@@ -4954,7 +4954,7 @@
     </message>
     <message>
         <source>Missing</source>
-        <translation>找不到</translation>
+        <translation>缺失</translation>
     </message>
     <message>
         <source>Interface function</source>
@@ -5014,7 +5014,7 @@
     </message>
     <message>
         <source>Hide Unconnected Pins</source>
-        <translation>隐藏没接线的引脚</translation>
+        <translation>隐藏未连接的引脚</translation>
     </message>
     <message>
         <source>Local Variables</source>
@@ -12147,7 +12147,7 @@
     </message>
     <message>
         <source>Jump to it</source>
-        <translation>跳过去</translation>
+        <translation>跳转到这里</translation>
     </message>
     <message>
         <source>Delete the bookmark</source>
@@ -12175,7 +12175,7 @@
     </message>
     <message>
         <source>Bookmark name</source>
-        <translation>书签名字</translation>
+        <translation>书签名称</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -13662,7 +13662,7 @@
     </message>
     <message>
         <source>Remove “%1”</source>
-        <translation>去掉“%1”</translation>
+        <translation>移除“%1”</translation>
     </message>
     <message>
         <source>Type</source>
@@ -13670,7 +13670,7 @@
     </message>
     <message>
         <source>One or many</source>
-        <translation>单个还是多个</translation>
+        <translation>容器类型</translation>
     </message>
     <message>
         <source>Default value</source>
@@ -20064,7 +20064,7 @@
     </message>
     <message>
         <source>Task blueprint</source>
-        <translation>蓝图任务</translation>
+        <translation>任务蓝图</translation>
     </message>
     <message>
         <source>Component blueprint</source>
@@ -20353,7 +20353,7 @@
     </message>
     <message>
         <source>New name</source>
-        <translation>新名字</translation>
+        <translation>新名称</translation>
     </message>
     <message>
         <source>Delete %1?</source>
@@ -22597,7 +22597,7 @@
     </message>
     <message>
         <source>Name of the track</source>
-        <translation>轨道名字</translation>
+        <translation>轨道名称</translation>
     </message>
     <message>
         <source>Time (s)</source>
@@ -22747,7 +22747,7 @@
     </message>
     <message>
         <source>One or many</source>
-        <translation>单个还是多个</translation>
+        <translation>容器类型</translation>
     </message>
     <message>
         <source>Add a field</source>
@@ -26017,7 +26017,7 @@
     </message>
     <message>
         <source>“%1” is not a usable name</source>
-        <translation>“%1”不是能用的名字</translation>
+        <translation>“%1”不是有效的名称</translation>
     </message>
     <message>
         <source>This file cannot be written here</source>
@@ -26037,7 +26037,7 @@
     </message>
     <message>
         <source>%1 could not be renamed</source>
-        <translation>%1 改不了名</translation>
+        <translation>无法重命名 %1</translation>
     </message>
     <message>
         <source>profile.json belongs to the profile and cannot be deleted</source>
@@ -26049,7 +26049,7 @@
     </message>
     <message>
         <source>%1 could not be deleted</source>
-        <translation>%1 删不掉</translation>
+        <translation>无法删除 %1</translation>
     </message>
     <message>
         <source>The logic could not be written</source>
