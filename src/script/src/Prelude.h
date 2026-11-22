@@ -8,7 +8,7 @@ namespace gs::script::detail {
 
 inline constexpr std::string_view kPreludeName = "<gs>";
 
-inline constexpr std::array<std::string_view, 36> kPreludeParts{
+inline constexpr std::array<std::string_view, 37> kPreludeParts{
     R"js(((host) => {
     "use strict";
     const defineProperty = Object.defineProperty;
@@ -5171,6 +5171,104 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
     };
 )js",
     R"js(    const bpExtra = {};
+)js",
+    R"js(    const bpTimeNumber = (value, fallback) => {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : fallback;
+    };
+    const bpTimeWhole = (value, fallback) => Math.trunc(bpTimeNumber(value, fallback));
+    const bpTimeDate = (value) => new Date(bpTimeWhole(value, 0));
+    const bpTimeUnit = (unit) => {
+        if (unit === "s") {
+            return 1000;
+        }
+        if (unit === "min") {
+            return 60000;
+        }
+        if (unit === "h") {
+            return 3600000;
+        }
+        if (unit === "d") {
+            return 86400000;
+        }
+        return 1;
+    };
+    const bpTimeClock = (value) => {
+        const match = /^(\d{1,2}):(\d{1,2})$/.exec(bpTextOf(value));
+        if (match === null) {
+            return null;
+        }
+        const hour = Number(match[1]);
+        const minute = Number(match[2]);
+        return hour <= 23 && minute <= 59 ? hour * 60 + minute : null;
+    };
+    bpExtra.time = freeze({
+        now: () => wallNow(),
+        make: (year, month, day, hour, minute, second, millisecond) => {
+            const at = new Date(2000, 0, 1, 0, 0, 0, 0);
+            at.setFullYear(bpTimeWhole(year, 1970), bpTimeWhole(month, 1) - 1, bpTimeWhole(day, 1));
+            at.setHours(bpTimeWhole(hour, 0), bpTimeWhole(minute, 0), bpTimeWhole(second, 0),
+                bpTimeWhole(millisecond, 0));
+            return at.getTime();
+        },
+        of: (value) => {
+            const at = bpTimeDate(value);
+            const year = at.getFullYear();
+            return freeze({
+                year,
+                month: at.getMonth() + 1,
+                day: at.getDate(),
+                hour: at.getHours(),
+                minute: at.getMinutes(),
+                second: at.getSeconds(),
+                millisecond: at.getMilliseconds(),
+                dayOfWeek: ((at.getDay() + 6) % 7) + 1,
+                dayOfYear:
+                    Math.round((Date.UTC(year, at.getMonth(), at.getDate()) - Date.UTC(year, 0, 1)) / 86400000) + 1,
+            });
+        },
+        format: (value, pattern) => {
+            const at = bpTimeDate(value);
+            const shown = typeof pattern === "string" && pattern !== "" ? pattern : "yyyy-MM-dd HH:mm:ss";
+            const two = (number) => (number < 10 ? "0" : "") + number;
+            const three = (number) => (number < 10 ? "00" : (number < 100 ? "0" : "")) + number;
+            const parts = {
+                yyyy: String(at.getFullYear()),
+                MM: two(at.getMonth() + 1),
+                M: String(at.getMonth() + 1),
+                dd: two(at.getDate()),
+                d: String(at.getDate()),
+                HH: two(at.getHours()),
+                H: String(at.getHours()),
+                mm: two(at.getMinutes()),
+                ss: two(at.getSeconds()),
+                SSS: three(at.getMilliseconds()),
+            };
+            return shown.replace(/yyyy|SSS|MM|M|dd|d|HH|H|mm|ss/g, (token) => parts[token]);
+        },
+        add: (value, amount, unit) => bpTimeDate(value).getTime() + bpTimeNumber(amount, 0) * bpTimeUnit(unit),
+        between: (from, to, unit) => (bpTimeDate(to).getTime() - bpTimeDate(from).getTime()) / bpTimeUnit(unit),
+        startOfDay: (value) => {
+            const at = bpTimeDate(value);
+            at.setHours(0, 0, 0, 0);
+            return at.getTime();
+        },
+        todayAt: (hour, minute) => {
+            const at = new Date(bpTimeWhole(wallNow(), 0));
+            at.setHours(bpTimeWhole(hour, 0), bpTimeWhole(minute, 0), 0, 0);
+            return at.getTime();
+        },
+        isTimeOfDayBetween: (value, from, to) => {
+            const start = bpTimeClock(from);
+            const end = bpTimeClock(to);
+            if (start === null || end === null) {
+                return false;
+            }
+            const at = bpTimeDate(value);
+            const minute = at.getHours() * 60 + at.getMinutes();
+            return start <= end ? minute >= start && minute <= end : minute >= start || minute <= end;
+        },
+    });
 )js",
     R"js(    bpExtra.objects = freeze({
         callable: (value) => {
