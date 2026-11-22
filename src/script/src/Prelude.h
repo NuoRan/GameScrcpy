@@ -8,7 +8,7 @@ namespace gs::script::detail {
 
 inline constexpr std::string_view kPreludeName = "<gs>";
 
-inline constexpr std::array<std::string_view, 37> kPreludeParts{
+inline constexpr std::array<std::string_view, 38> kPreludeParts{
     R"js(((host) => {
     "use strict";
     const defineProperty = Object.defineProperty;
@@ -4060,6 +4060,9 @@ inline constexpr std::array<std::string_view, 37> kPreludeParts{
         every(intervalMs, handler, options) {
             return timed(intervalOf(intervalMs), handler, options, "every(" + intervalMs + ")", true);
         },
+        createDispatcher() {
+            return bpCreateDispatcher();
+        },
         after(delayMs, handler, options) {
             return timed(intervalOf(delayMs), handler, options, "after(" + delayMs + ")", false);
         },
@@ -6619,6 +6622,46 @@ inline constexpr std::array<std::string_view, 37> kPreludeParts{
         const table = bpInterfaceTargets.get(control);
         return table !== undefined && table.has(String(iface));
     };
+)js",
+    R"js(    const bpEventArgs = (names, handler) => (...args) => {
+        const made = Object.create(null);
+        for (let at = 0; at < names.length; at += 1) {
+            made[names[at]] = args[at];
+        }
+        return handler(made);
+    };
+    const bpCreateDispatcher = () => {
+        const inner = bpDispatcher();
+        const handlers = new Map();
+        const drop = (handler) => {
+            const wrapped = handlers.get(handler);
+            if (wrapped === undefined) {
+                return;
+            }
+            handlers.delete(handler);
+            inner.unbind(wrapped);
+        };
+        return freeze({
+            on: (handler) => {
+                const callable = bpExtra.delegates.callable(handler);
+                if (callable === undefined) {
+                    throw new TypeError("GS-API-008 the handler must be a function");
+                }
+                if (!handlers.has(handler)) {
+                    handlers.set(handler, callable);
+                    inner.bind(callable);
+                }
+                const dispose = () => drop(handler);
+                own(dispose);
+                return disposable(dispose);
+            },
+            off: (handler) => {
+                drop(handler);
+            },
+            emit: (...args) => inner.emit(args),
+        });
+    };
+    bpExtra.eventArgs = bpEventArgs;
 )js",
     R"js(    const bpProgress = (text) => {
         appCall("taskProgress", String(text));

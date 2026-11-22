@@ -369,6 +369,16 @@ constexpr FamilyLabel kMath[] = {
     {"pin:h", QT_TRANSLATE_NOOP("Blueprint", "H")},
 };
 
+constexpr FamilyLabel kCodeEvents[] = {
+    {"node:codeDispatcherEvent", QT_TRANSLATE_NOOP("Blueprint", "On %1")},
+    {"node:codeDispatcherCall", QT_TRANSLATE_NOOP("Blueprint", "Call %1")},
+    {"node:codeDispatcherBind", QT_TRANSLATE_NOOP("Blueprint", "Bind Event to %1")},
+    {"node:codeDispatcherUnbind", QT_TRANSLATE_NOOP("Blueprint", "Unbind Event from %1")},
+    {"detail:codeDispatcher", QT_TRANSLATE_NOOP("Blueprint", "Event dispatcher")},
+    {"detail:codeDispatcherNone", QT_TRANSLATE_NOOP("Blueprint", "None")},
+    {"diag:noCodeDispatcher", QT_TRANSLATE_NOOP("Blueprint", "Choose the event dispatcher")},
+};
+
 constexpr FamilyLabel kTime[] = {
     {"group:time", QT_TRANSLATE_NOOP("Blueprint", "Date & Time")},
     {"node:timeNow", QT_TRANSLATE_NOOP("Blueprint", "Now")},
@@ -424,6 +434,7 @@ void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entri
     put(kFlow);
     put(kMath);
     put(kTime);
+    put(kCodeEvents);
 }
 
 }

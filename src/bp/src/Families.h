@@ -22,6 +22,7 @@ struct FamilyEntry {
     Node node;
     std::string english;
     std::string keywords;
+    std::string groupTitle;
 };
 
 struct FamilyEdit {
@@ -59,6 +60,7 @@ struct Family {
 [[nodiscard]] const Family& flowFamily();
 [[nodiscard]] const Family& mathFamily();
 [[nodiscard]] const Family& timeFamily();
+[[nodiscard]] const Family& codeEventsFamily();
 
 [[nodiscard]] bool familySpec(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                               NodeSpec& spec);

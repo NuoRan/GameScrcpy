@@ -104,6 +104,12 @@ std::string_view textKeyOf(std::string_view code)
     if (code == "bp.needControl") {
         return "diag:noControl";
     }
+    if (code == "bp.missingDispatcher") {
+        return "diag:missingDispatcher";
+    }
+    if (code == "bp.noCodeDispatcher") {
+        return "diag:noCodeDispatcher";
+    }
     return code;
 }
 
@@ -268,6 +274,10 @@ std::string importedFileOf(const Node& node)
 {
     if (node.type == "call.library" || node.type == "call.blueprint") {
         return textData(node, "file");
+    }
+    if (node.type == "event.codeDispatcher" || node.type == "call.codeDispatcher"
+        || node.type == "bind.codeDispatcher" || node.type == "unbind.codeDispatcher") {
+        return textData(node, "file", kCodeLibrary);
     }
     if (node.type != "delegate.create") {
         return {};
@@ -519,6 +529,49 @@ void emitControlEvent(Build& b, const Graph& graph, const Node& node)
     }
 }
 
+void emitCodeDispatcherEvent(Build& b, const Graph& graph, const Node& node)
+{
+    const std::string file = textData(node, "file", kCodeLibrary);
+    const std::string name = textData(node, "name");
+    const External* external = nullptr;
+    for (const External& each : b.context.external) {
+        if (each.kind == ExternalKind::Dispatcher && each.file == file && each.name == name) {
+            external = &each;
+            break;
+        }
+    }
+    if (external == nullptr) {
+        if (name.empty()) {
+            errorAt(b, "bp.noCodeDispatcher", graph.id, node.id, "", "Choose the event dispatcher");
+        } else {
+            errorAt(b, "bp.missingDispatcher", graph.id, node.id, "",
+                    "The event dispatcher “%1” does not exist", name);
+        }
+        return;
+    }
+    const auto imported = b.imports.find(file);
+    if (imported == b.imports.end()) {
+        errorAt(b, "bp.missingMember", graph.id, node.id, "", "“%1” cannot be imported", file);
+        return;
+    }
+    std::string names = "[";
+    bool first = true;
+    for (const Param& param : external->signature.inputs) {
+        if (!first) {
+            names += ", ";
+        }
+        names += jsString(param.id);
+        first = false;
+    }
+    names += "]";
+    const std::string inst = b.instance ? "this.__bpInst" : "__bpInst";
+    put(b, "__bp.subscribe(" + inst + ", " + jsString(node.id) + ", () => " + imported->second + "["
+            + jsString(name) + "].on(__bp.eventArgs(" + names + ",");
+    ++b.depth;
+    emitHandler(b, graph, node, "__x", ")));");
+    --b.depth;
+}
+
 void emitRegistration(Build& b, const Graph& graph, const Node& node)
 {
     if (node.type == "event.key") {
@@ -527,6 +580,8 @@ void emitRegistration(Build& b, const Graph& graph, const Node& node)
         emitControlEvent(b, graph, node);
     } else if (node.type == "event.api") {
         emitApiEvent(b, graph, node);
+    } else if (node.type == "event.codeDispatcher") {
+        emitCodeDispatcherEvent(b, graph, node);
     }
 }
 
@@ -860,7 +915,8 @@ void emitSetup(Build& b)
             continue;
         }
         for (const Node& node : graph.nodes) {
-            if (node.type == "event.key" || node.type == "event.control" || node.type == "event.api") {
+            if (node.type == "event.key" || node.type == "event.control" || node.type == "event.api"
+                || node.type == "event.codeDispatcher") {
                 registrations = true;
             }
         }
