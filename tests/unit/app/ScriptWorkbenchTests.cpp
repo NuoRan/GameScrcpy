@@ -944,7 +944,7 @@ TEST_CASE("R10: a recording folder is one that has a session file in it")
     CHECK(gs::app::recordingFolderReady(folder));
     CHECK(gs::app::recordingFolderReady(QDir::fromNativeSeparators(
         QDir(dir.path()).filePath(QStringLiteral("Demo 2026-11-23 04.50.35.gsrec")))));
-    CHECK(gs::app::recordingFolderReady(folder + u'/'));
+    CHECK(gs::app::recordingFolderReady(folder + QLatin1Char('/')));
     CHECK_FALSE(gs::app::recordingFolderReady(QDir(folder).filePath(QStringLiteral("session.json"))));
 }
 
