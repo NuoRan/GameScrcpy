@@ -810,6 +810,30 @@ Item {
             verify(!bubble.visible)
         }
 
+        function test_r10SliderJumpsToWhereTheTrackIsClicked() {
+            slider.to = 100
+            slider.value = 20
+            mouseClick(slider, slider.leftPadding + 0.75 * slider.availableWidth, slider.height / 2)
+            fuzzyCompare(slider.value, 75, 1)
+        }
+
+        function test_r10DialogCanRefuseItsAcceptButton() {
+            const dialog = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { acceptText: "Start" }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "accepted" }', root)
+            spy.target = dialog
+            dialog.open()
+            tryVerify(() => dialog.opened)
+            const accept = findChild(dialog, "accept")
+            dialog.acceptEnabled = false
+            verify(!accept.enabled)
+            dialog.activateFocused()
+            compare(spy.count, 0)
+            dialog.acceptEnabled = true
+            verify(accept.enabled)
+            dialog.activateFocused()
+            compare(spy.count, 1)
+        }
+
         function test_settingsRowStacksWhatGoesBelow() {
             const stacked = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nSettingsRow {\nwidth: 480\ntitle: "Bit rate"\nNumberField { objectName: "field"; value: 8 }\nbelow: [Rectangle { objectName: "wide"; width: parent ? parent.width : 0; height: 40 }]\n}', root)
             verify(stacked.stacked)

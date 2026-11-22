@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
@@ -31,6 +32,7 @@ Dialog {
     title: qsTr("Sync other phones with this one")
     acceptText: syncing ? qsTr("Apply") : qsTr("Start syncing")
     alternativeText: syncing ? qsTr("Stop syncing") : ""
+    acceptEnabled: dialog.chosen.length > 0
 
     onAccepted: {
         const problem = DeviceManager.setSyncFollowers(dialog.serial, dialog.chosen)
@@ -72,6 +74,8 @@ Dialog {
             spacing: Theme.space.sm
             boundsBehavior: Flickable.StopAtBounds
             model: dialog.candidates
+
+            T.ScrollBar.vertical: ScrollBar {}
 
             delegate: Column {
                 id: entry
