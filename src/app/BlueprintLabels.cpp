@@ -133,6 +133,7 @@ constexpr Entry kEntries[] = {
     {"badge:logicOnly", QT_TRANSLATE_NOOP("Blueprint", "Logic only")},
     {"badge:alsoPresses", QT_TRANSLATE_NOOP("Blueprint", "Presses first")},
     {"badge:library", QT_TRANSLATE_NOOP("Blueprint", "Library")},
+    {"badge:code", QT_TRANSLATE_NOOP("Blueprint", "Code")},
 
     {"op:+", QT_TRANSLATE_NOOP3("Blueprint", "Add", "addition")},
     {"op:-", QT_TRANSLATE_NOOP("Blueprint", "Subtract")},
@@ -1128,6 +1129,10 @@ constexpr Entry kEntries[] = {
     {"diag:missingPin", QT_TRANSLATE_NOOP("Blueprint", "This wire is attached to a pin that does not exist")},
     {"diag:badWire", QT_TRANSLATE_NOOP("Blueprint", "This wire joins pins that do not fit")},
     {"diag:entryCount", QT_TRANSLATE_NOOP("Blueprint", "This graph needs exactly one entry block; it has %1")},
+    {"diag:pureLatent", QT_TRANSLATE_NOOP("Blueprint", "“%1” waits, so it cannot be pure")},
+    {"diag:deprecated", QT_TRANSLATE_NOOP("Blueprint", "“%1” is deprecated: %2")},
+    {"diag:deprecatedNoNote", QT_TRANSLATE_NOOP("Blueprint", "“%1” is deprecated")},
+    {"hint:fromCode", QT_TRANSLATE_NOOP("Blueprint", "From %1")},
 
     {"name:eventGraph", QT_TRANSLATE_NOOP("Blueprint", "Event Graph")},
     {"name:customEvent", QT_TRANSLATE_NOOP("Blueprint", "NewEvent")},
