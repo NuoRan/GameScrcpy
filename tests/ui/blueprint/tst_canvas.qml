@@ -858,6 +858,83 @@ Item {
             compare(deletes.signalArguments[0][0], "gone")
         }
 
+        function test_r10_pressingEmptyCanvasClearsTheSelectionAtOnce() {
+            const fTap = findChild(canvas, "bpNode_fTap")
+            mouseClick(fTap, fTap.width / 2, Theme.size.bpHeader / 2)
+            compare(canvas.selection, ["fTap"])
+            mousePress(canvas, 1120, 600)
+            compare(canvas.selection, [])
+            mouseRelease(canvas, 1120, 600)
+            compare(canvas.selection, [])
+        }
+
+        function test_r10_keepInViewMovesABlockBackIntoSight() {
+            canvas.applyView(2000, 0, 1)
+            wait(0)
+            canvas.keepInView("fTap")
+            compare(moves.count, 1)
+            compare(moves.signalArguments[0][0], ["fTap"])
+            compare(moves.signalArguments[0][1], 1960)
+            compare(moves.signalArguments[0][2], 0)
+        }
+
+        function test_r10_aPinIsStillReachableWhenZoomedOut() {
+            canvas.applyView(0, 0, 0.5)
+            wait(0)
+            const from = centerOf(pinItem("pressKey", "exec", true))
+            const to = centerOf(pinItem("log", "exec", false))
+            dragBetween(Qt.point(from.x + 7, from.y), to)
+            compare(connects.count, 1)
+            compare(argsOf(connects, 0), ["pressKey", "exec", "log", "exec"])
+        }
+
+        function test_r10_theNearestPinTakesThePressWhenTheAreasOverlap() {
+            canvas.applyView(0, 0, 0.5)
+            wait(0)
+            const yes = centerOf(pinItem("branch", "yes", true))
+            const to = centerOf(pinItem("log", "exec", false))
+            dragBetween(Qt.point(yes.x, yes.y + 5), to)
+            compare(connects.count, 1)
+            compare(argsOf(connects, 0), ["branch", "yes", "log", "exec"])
+        }
+
+        function test_r10_rightAndMiddleDragPanTheCanvas() {
+            mousePress(canvas, 1120, 600, Qt.RightButton)
+            for (let step = 1; step <= 4; ++step)
+                mouseMove(canvas, 1120 - step * 10, 600 - step * 5, -1, Qt.RightButton)
+            mouseRelease(canvas, 1080, 580, Qt.RightButton)
+            tryVerify(() => views.count > 0)
+            compare(canvas.viewState.x, 40)
+            compare(canvas.viewState.y, 20)
+            verify(!canvas.picker.opened)
+
+            canvas.viewState = { x: 0, y: 0, zoom: 1 }
+            wait(0)
+            mousePress(canvas, 600, 400, Qt.MiddleButton)
+            for (let step = 1; step <= 4; ++step)
+                mouseMove(canvas, 600 + step * 10, 400, -1, Qt.MiddleButton)
+            mouseRelease(canvas, 640, 400, Qt.MiddleButton)
+            compare(canvas.viewState.x, -40)
+            compare(canvas.viewState.y, 0)
+        }
+
+        function test_r10_draggingOverABlockRevealsItsHiddenPins() {
+            const find = findChild(canvas, "bpNode_find")
+            const before = find.height
+            const hidden = () => {
+                const pin = findChild(find, "bpPin_find_threshold")
+                return pin === null || !pin.visible
+            }
+            verify(hidden())
+            const from = centerOf(pinItem("pressKey", "exec", true))
+            const to = find.mapToItem(canvas, find.width / 2, find.height / 2)
+            press(from)
+            glide(from, to)
+            tryVerify(() => find.height > before)
+            verify(!hidden())
+            mouseRelease(canvas, to.x, to.y)
+        }
+
         Component {
             id: spyComponent
 

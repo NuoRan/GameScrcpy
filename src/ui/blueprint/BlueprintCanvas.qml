@@ -117,6 +117,28 @@ FocusScope {
         internal.focusPending()
     }
 
+    function keepInView(key: string) {
+        const item = internal.itemOf(key, internal.generation)
+        if (!item)
+            return
+        const left = view.x
+        const top = view.y
+        const right = view.x + viewport.width / view.zoom
+        const bottom = view.y + viewport.height / view.zoom
+        let dx = 0
+        let dy = 0
+        if (item.x + item.width > right)
+            dx = right - item.x - item.width
+        if (item.x + dx < left)
+            dx = left - item.x
+        if (item.y + item.height > bottom)
+            dy = bottom - item.y - item.height
+        if (item.y + dy < top)
+            dy = top - item.y
+        if (dx !== 0 || dy !== 0)
+            canvas.moved([key], Math.round(dx), Math.round(dy))
+    }
+
     function showToast(message: string) {
         if (message !== "")
             canvasToast.show(message, "warn")
@@ -665,6 +687,10 @@ FocusScope {
             travelled = false
             marqueeAdds = (modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0
             marquee = Qt.rect(point.x, point.y, 0, 0)
+            if (!marqueeAdds && (canvas.selection ?? []).length > 0) {
+                selectedWire = ""
+                setSelection([])
+            }
         }
 
         function beginMove(point: point, primary: string) {
@@ -733,6 +759,32 @@ FocusScope {
             if (!item)
                 return Qt.point(0, 0)
             return Qt.point(item.x + (output ? item.outX : item.inX), item.y + item.anchorY(output ? "out" : "in", pin))
+        }
+
+        function nearestPin(node: string, scene: point): string {
+            const item = nodeItems[node]
+            if (!item)
+                return ""
+            const anchors = item.layout ? item.layout.anchors : {}
+            const at = fromScene(scene)
+            let best = ""
+            let nearest = Infinity
+            for (const key of Object.keys(anchors)) {
+                const split = key.indexOf(":")
+                const output = key.substring(0, split) === "out"
+                const x = (item.x + (output ? item.outX : item.inX) - view.x) * view.zoom
+                const y = (item.y + anchors[key] - view.y) * view.zoom
+                const distance = (x - at.x) * (x - at.x) + (y - at.y) * (y - at.y)
+                if (distance < nearest) {
+                    nearest = distance
+                    best = key
+                }
+            }
+            return best
+        }
+
+        function acceptPin(node: string, pin: string, output: bool, scene: point): bool {
+            return nearestPin(node, scene) === (output ? "out:" : "in:") + pin
         }
 
         function verdict(from: string, fromPin: string, to: string, toPin: string): string {
@@ -1673,6 +1725,9 @@ FocusScope {
                     targets: internal.targets === null ? null : internal.targets[block.key] ?? ({})
                     keyName: canvas.keyName
                     hintOf: canvas.describePin
+                    zoom: canvas.zoom
+                    acceptPin: (node, pin, output, scene) => internal.acceptPin(node, pin, output, scene)
+                    revealOptional: internal.link !== null && internal.hover !== null && internal.hover.node === block.key
                     Component.onCompleted: {
                         internal.register(internal.nodeItems, block, internal.nodeData)
                         internal.noteSize(block.key, block.width, block.height)
