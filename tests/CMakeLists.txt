@@ -181,6 +181,7 @@ gs_add_unit_test(gs_script_tests
         unit/script/BpFamObjectsTests.cpp
         unit/script/BpFamPointsTests.cpp
         unit/script/BpFamTextTests.cpp
+        unit/script/BpFamTimeTests.cpp
         unit/script/BpFamTimersTests.cpp
         unit/script/BpFamValidTests.cpp
         unit/script/BpImportTests.cpp
@@ -1236,6 +1237,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/FamObjectsTests.cpp
         unit/bp/FamPointsTests.cpp
         unit/bp/FamTextTests.cpp
+        unit/bp/FamTimeTests.cpp
         unit/bp/FamTimersTests.cpp
         unit/bp/FamValidTests.cpp
         unit/bp/Fixture.h
