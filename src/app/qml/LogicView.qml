@@ -486,6 +486,12 @@ Item {
             interfaceDialog.open()
             return
         }
+        if (kind === "codeLibrary") {
+            const library = view.bench.newCode("library")
+            if (library >= 0)
+                view.bench.current = library
+            return
+        }
         const index = kind === "code" ? view.bench.newCode("profile") : view.bench.newBlueprint(kind)
         if (index >= 0)
             view.bench.current = index

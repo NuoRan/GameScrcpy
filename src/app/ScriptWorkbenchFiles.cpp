@@ -323,6 +323,26 @@ QString starterLogic(const QStringList& controlIds)
     return text;
 }
 
+QString starterLibrary()
+{
+    return QStringLiteral("/**\n"
+                          " * Greets a player by name.\n"
+                          " * @category My functions\n"
+                          " */\n"
+                          "export function greet(name: string): string {\n"
+                          "    return \"Hello, \" + name;\n"
+                          "}\n"
+                          "\n"
+                          "/**\n"
+                          " * Waits, then greets a player by name.\n"
+                          " * @category My functions\n"
+                          " */\n"
+                          "export async function greetLater(name: string, ms: number): Promise<void> {\n"
+                          "    await sleep(ms);\n"
+                          "    log.info(greet(name));\n"
+                          "}\n");
+}
+
 QString controlStarter(const QString& id, const QString& shape)
 {
     QStringList events;

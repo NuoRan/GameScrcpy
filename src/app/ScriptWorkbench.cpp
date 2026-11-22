@@ -1102,6 +1102,7 @@ int ScriptWorkbench::newCode(const QString& kind)
         text = starterLogic(m_controlIds);
     } else if (kind == u"library") {
         path = QStringLiteral("library.ts");
+        text = starterLibrary();
     } else {
         return -1;
     }
@@ -1412,6 +1413,9 @@ QString ScriptWorkbench::renameFile(const QString& path, const QString& name)
     }
     if (!QFile::rename(file, moved)) {
         rescan();
+        if (opened >= 0) {
+            open(clean);
+        }
         return tr("%1 could not be renamed").arg(clean);
     }
     rescan();

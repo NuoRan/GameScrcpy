@@ -743,6 +743,19 @@ Item {
             tryVerify(() => !menu.visible, 5000, "menu gone")
         }
 
+        function test_theSidebarNewMenuMakesACodeFunctionLibrary() {
+            const menu = findChild(modelSidebar, "bpNewMenu")
+            mouseClick(findChild(modelSidebar, "bpNew"))
+            tryVerify(() => menu.opened, 5000, "menu opened")
+            waitForPolish(menu.contentItem)
+            const entry = findChild(menu.contentItem, "bpNewCodeLibrary")
+            verify(entry !== null)
+            mouseClick(entry)
+            compare(newFiles.count, 1)
+            compare(newFiles.signalArguments[0][0], "codeLibrary")
+            tryVerify(() => !menu.visible, 5000, "menu gone")
+        }
+
         function test_functionInputsAreAddedRenamedAndRemovedAsRows() {
             const row = (id, name, type, base, container, value) => {
                 const made = { id: id, name: name, type: type, base: base, container: container }
