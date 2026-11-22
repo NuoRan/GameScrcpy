@@ -366,6 +366,13 @@ Item {
             text: qsTr("Code")
             onTriggered: sidebar.newRequested("code")
         }
+
+        MenuItem {
+            objectName: "bpNewCodeLibrary"
+            iconName: "code-xml"
+            text: qsTr("Code function library")
+            onTriggered: sidebar.newRequested("codeLibrary")
+        }
     }
 
     Flickable {

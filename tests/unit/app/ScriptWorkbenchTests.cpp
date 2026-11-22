@@ -6,6 +6,8 @@
 
 #include <doctest/doctest.h>
 
+#include <gs/bp/Context.h>
+
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
@@ -1011,4 +1013,36 @@ TEST_CASE("R10: a file is renamed in its folder and keeps its extension")
     problem.clear();
     CHECK(renamedFilePath(u"helper.ts", QStringLiteral("   "), problem).isEmpty());
     CHECK_FALSE(problem.isEmpty());
+    problem.clear();
+    CHECK(renamedFilePath(u"library.ts", QStringLiteral("Library"), problem) == QStringLiteral("Library.ts"));
+    CHECK(problem.isEmpty());
+    CHECK(renamedFilePath(u"logic.ts.off", QStringLiteral("logic.ts"), problem) == QStringLiteral("logic.ts"));
+    CHECK(problem.isEmpty());
+    problem.clear();
+    CHECK(renamedFilePath(u"helper.ts", QStringLiteral("helper."), problem).isEmpty());
+    CHECK_FALSE(problem.isEmpty());
+}
+
+TEST_CASE("R10: the code library starter makes a block and a latent block")
+{
+    const std::vector<gs::bp::External> made = gs::bp::codeLibraryFunctions(starterLibrary().toStdString());
+    REQUIRE(made.size() == 2);
+    CHECK(made[0].name == "greet");
+    CHECK(made[0].file == gs::bp::kCodeLibrary);
+    CHECK(made[0].kind == gs::bp::ExternalKind::Function);
+    CHECK(made[0].signature.description == "Greets a player by name");
+    CHECK(made[0].signature.category == "My functions");
+    CHECK_FALSE(made[0].signature.latent);
+    REQUIRE(made[0].signature.inputs.size() == 1);
+    CHECK(made[0].signature.inputs[0].name == "name");
+    REQUIRE(made[0].signature.outputs.size() == 1);
+    CHECK(made[0].signature.outputs[0].type == "text");
+    CHECK(made[1].name == "greetLater");
+    CHECK(made[1].signature.description == "Waits, then greets a player by name");
+    CHECK(made[1].signature.category == "My functions");
+    CHECK(made[1].signature.latent);
+    REQUIRE(made[1].signature.inputs.size() == 2);
+    CHECK(made[1].signature.inputs[1].name == "ms");
+    REQUIRE(made[1].signature.outputs.size() == 1);
+    CHECK(made[1].signature.outputs[0].type == "any");
 }

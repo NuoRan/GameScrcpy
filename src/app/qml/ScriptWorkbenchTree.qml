@@ -18,6 +18,7 @@ Item {
     property string renameProblem: ""
 
     signal opened(string path)
+    signal renameFocusWanted()
 
     function iconOf(entry: var): string {
         switch (entry.kind) {
@@ -79,7 +80,6 @@ Item {
         tree.renameProblem = ""
         tree.renaming = path
     }
-
     function finishRename(path: string, current: string, typed: string) {
         if (tree.renaming !== path)
             return
@@ -217,6 +217,7 @@ Item {
 
             TapHandler {
                 onTapped: {
+                    tree.renaming = ""
                     if (row.modelData.folder)
                         tree.bench.toggleFolder(row.modelData.path)
                     else
@@ -277,21 +278,38 @@ Item {
                     mono: true
                     errorText: row.renamingHere ? tree.renameProblem : ""
                     Accessible.name: qsTr("New name")
-                    onVisibleChanged: {
-                        if (!visible)
-                            return
-                        text = row.modelData.name
+
+                    function takeFocus() {
                         forceActiveFocus()
                         const dot = text.lastIndexOf(".")
                         select(0, dot > 0 ? dot : text.length)
                     }
+
+                    onVisibleChanged: {
+                        if (!visible)
+                            return
+                        text = row.modelData.name
+                        renameField.takeFocus()
+                    }
                     onTextEdited: tree.renameProblem = ""
                     onAccepted: tree.finishRename(row.modelData.path, row.modelData.name, text)
                     onActiveFocusChanged: {
-                        if (!activeFocus && row.renamingHere && tree.renameProblem === "")
+                        if (!activeFocus && row.renamingHere && !fileMenu.visible && tree.renameProblem === "")
                             tree.finishRename(row.modelData.path, row.modelData.name, text)
                     }
-                    Keys.onEscapePressed: tree.renaming = ""
+                    Keys.onEscapePressed: {
+                        tree.renameProblem = ""
+                        tree.renaming = ""
+                    }
+                }
+            }
+
+            Connections {
+                target: tree
+
+                function onRenameFocusWanted() {
+                    if (row.renamingHere)
+                        renameField.takeFocus()
                 }
             }
         }
@@ -356,13 +374,10 @@ Item {
         property string path: ""
         property string label: ""
         property string kindIcon: "type"
-        property bool renameAfter: false
 
         onClosed: {
-            if (!fileMenu.renameAfter)
-                return
-            fileMenu.renameAfter = false
-            Qt.callLater(tree.startRename, fileMenu.path, fileMenu.label)
+            if (tree.renaming !== "")
+                tree.renameFocusWanted()
         }
 
         MenuItem {
@@ -376,8 +391,7 @@ Item {
             objectName: "fileMenuRename"
             iconName: "pencil"
             text: qsTr("Rename")
-            shortcut: "F2"
-            onTriggered: fileMenu.renameAfter = true
+            onTriggered: tree.startRename(fileMenu.path, fileMenu.label)
         }
 
         MenuItem {

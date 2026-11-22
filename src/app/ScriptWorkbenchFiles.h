@@ -61,6 +61,7 @@ struct CheckOutcome {
 [[nodiscard]] CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder);
 
 [[nodiscard]] QString starterLogic(const QStringList& controlIds);
+[[nodiscard]] QString starterLibrary();
 [[nodiscard]] QString controlStarter(const QString& id, const QString& shape);
 [[nodiscard]] QString controlAccess(const QString& id);
 [[nodiscard]] QByteArray profileTsconfig();
