@@ -289,7 +289,14 @@ Components of different kinds can agree on one set of functions. A blueprint int
 Functions and macros that several blueprints need go in a library:
 
 - **Blueprint function library**: `library.gsbp`, made with **New > Blueprint function library**; add functions and macros on its pages. In other blueprints these functions are in the picker, and once placed the block is marked **Library**.
-- **Code library**: `library.ts`, made as a code file with that name in the file tree; its `export`ed functions are in the picker too and their blocks are marked **Library**. The first line of a function's JSDoc is the block's tooltip and `@category` is its group; a function returning a Promise is a waiting block.
+- **Code function library**: `library.ts`, made with **New > Code function library**, which starts it with two example functions. Its `export`ed functions are in the picker and their blocks are marked **Code**; a function returning a Promise is a waiting block. As with Unreal's function specifiers, the JSDoc above a function describes its block:
+  - the first sentence is the tooltip, which ends with the file the function comes from;
+  - `@category Combat|Aim` puts it in the group Aim (the whole path is searched);
+  - `@displayName Shoot Twice` is the block's title, `@keywords burst double` are extra search words;
+  - `@pure` makes a block without execution pins (a waiting function cannot be pure);
+  - `@deprecated Use Shoot instead` takes it out of the picker, and blocks already placed warn with the note when the blueprint compiles.
+
+  Saving `library.ts` updates the blocks already placed; a block whose function is gone says so.
 - **Between blueprints**: public functions and custom events of other blueprints are in the picker too (functions under **Functions**, or under their category; events under **Events**), called the same way.
 
 ## Event dispatchers and delegates {#dispatchers}
@@ -470,6 +477,16 @@ controls.fire.onPress(() => combo(3));
 
   `./logic.gsbp`, `./library.gsbp` and `./controls/fire.gsbp` all work. On saving, the program writes type declarations for the blueprints (under `types/blueprints`, not shown in the file tree), so the code editor completes and checks them; a public waiting function returns a Promise and is awaited. A public event dispatcher is called directly to fire it.
 
-- **A blueprint uses code**: functions `export`ed from `library.ts` appear in the picker with their TypeScript parameter and return types; the first line of their JSDoc is the tooltip and `@category` is the group; a function returning a Promise is a waiting block. Components written in code can be placed on the picture too, and a blueprint reads their key, switch and position members.
+- **A blueprint uses code**: the functions of the code function library are blocks (see [Function libraries](#library)). Components written in code can be placed on the picture too, and a blueprint reads their key, switch and position members.
+- **Events declared in code**: as with an Unreal delegate, code declares the event and blueprints handle it.
+
+```ts title="library.ts"
+export const bossFound = createDispatcher<[name: string, level: number]>();
+```
+
+  Every blueprint then has **On Boss Found**, **Call Boss Found**, **Bind Event to Boss Found** and **Unbind Event from Boss Found** blocks. `bossFound.emit("dragon", 3)` in code runs the **On Boss Found** blocks of all blueprints; when a blueprint calls it, handlers added in code with `bossFound.on(...)` run.
+- **Types declared in code**: `export enum` and data-only `export interface` or `export type X = { … }` in `library.ts` are blueprint types, like Unreal's C++ structs and enums: variables and pins can use them, structures have **Make** and **Break**, enums have their values, **Switch** and comparison, and the values are the same as in TypeScript. They are read-only in the blueprint; types that many blueprints use belong in code.
+- **Methods a blueprint can override**: in a component written in code, a method whose JSDoc has `@blueprintEvent` can be overridden in a blueprint component based on it, like Unreal's BlueprintNativeEvent: a method without a return value becomes an event, one with a return value becomes a function page. **Call Parent** runs the code version when the method has a body; code calling `this.onCombo(3)` runs the blueprint's version.
+- **Go to definition**: right-click a block and choose **Go to definition** (Alt+G), or double-click it. A code function opens `library.ts` at the function, a blueprint function or event opens its page, a component opens its own blueprint, and a script API block opens its reference. The top of a component blueprint shows **Parent: …**, which opens the component it is based on.
 - **Both run**: with `logic.ts` and `logic.gsbp` both present, both receive their events, and profile variables and globals are shared.
 - **Blueprint components**: a public custom event of `component.gsbp` is reachable as `controls.<code name>.<event name>.on(...)` in code.

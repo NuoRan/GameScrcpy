@@ -93,7 +93,7 @@ controls.fire.onPress(async () => {
 
 - **新建**：左栏标题旁的“新建”里选“蓝图”或“代码”。方案还没有逻辑时，中间的大按钮是“新建蓝图”。文件树的“+”和键位编辑器也能新建。
 - **两边一起跑**：`logic.ts` 和 `logic.gsbp` 都在时，两边的事件都收到。各文件的变量互不相通，要共用就用方案变量（`vars`）或全局变量（`globals`）；组件之间经 `controls.<代码名>` 互相读状态、调函数。
-- **蓝图用代码**：`library.ts` 里 `export` 的函数出现在蓝图的选块器里，放下后方块上标着“函数库”；参数和返回值照 TypeScript 的类型写，JSDoc 第一句是悬停说明，`@category` 是分组。
+- **蓝图用代码**：和虚幻一样，代码声明，蓝图使用或实现。`library.ts` 里 `export` 的函数是标着“代码”的方块，参数和返回值照 TypeScript 的类型写，认 JSDoc 的 `@category`、`@displayName`、`@keywords`、`@pure`、`@deprecated`；用 `createDispatcher` 建的分派器是每张蓝图都能处理和调用的事件；导出的枚举和只有数据字段的接口是蓝图里的类型；组件类里标了 `@blueprintEvent` 的方法能被蓝图组件覆盖。见[代码与蓝图](help:blueprints#code)。
 - **代码用蓝图**：蓝图里勾了“公开”的函数和自定义事件，代码里 `import { 连招 } from "./logic.gsbp";` 就能调用，有补全和类型检查。公开的事件分派器导入后直接调用就是触发。
 
 蓝图里的方块、事件、流程、变量和函数，见[蓝图](help:blueprints)；代码与蓝图互相调用见[代码与蓝图](help:blueprints#code)。
