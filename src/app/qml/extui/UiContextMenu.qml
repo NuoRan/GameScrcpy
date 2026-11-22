@@ -18,10 +18,10 @@ Item {
         }
         area.groups.forEach((group, index) => {
             if (index > 0)
-                menu.addItem(separatorMaker.createObject(menu))
-            menu.addItem(labelMaker.createObject(menu, { text: group.title !== "" ? group.title : group.extensionName }))
+                menu.addItem(separatorMaker.createObject(null))
+            menu.addItem(labelMaker.createObject(null, { text: group.title !== "" ? group.title : group.extensionName }))
             for (const entry of group.items ?? [])
-                menu.addItem(itemMaker.createObject(menu, { group: group, entry: entry }))
+                menu.addItem(itemMaker.createObject(null, { group: group, entry: entry }))
         })
     }
 

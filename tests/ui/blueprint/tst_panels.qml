@@ -572,6 +572,12 @@ Item {
             const save = findChild(variableEditor, "bpVarSave")
             verify(nameField !== null)
             verify(save !== null)
+            compare(nameField.errorText, "")
+            verify(!save.enabled)
+            nameField.text = "x"
+            nameField.textEdited()
+            nameField.text = ""
+            nameField.textEdited()
             compare(nameField.errorText, "Enter a name")
             verify(!save.enabled)
             const message = findChild(nameField, "fieldError")

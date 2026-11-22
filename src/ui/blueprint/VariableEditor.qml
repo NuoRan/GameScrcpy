@@ -8,6 +8,7 @@ Item {
     id: editor
 
     property var spec: ({})
+    property bool nameTouched: false
     property string problem: ""
 
     property string name: ""
@@ -110,6 +111,7 @@ Item {
         const source = next ?? ({})
         const typeList = source.types ?? []
         name = source.name ?? ""
+        nameTouched = false
         const givenKind = String(source.kind ?? "")
         const givenType = String(source.type ?? "")
         kind = editor.hasTypeIn(typeList, givenKind) ? givenKind
@@ -197,8 +199,11 @@ Item {
                 mono: true
                 text: editor.name
                 placeholderText: qsTr("health")
-                errorText: editor.name.trim() === "" ? qsTr("Enter a name") : ""
-                onTextEdited: editor.name = nameField.text
+                errorText: editor.nameTouched && editor.name.trim() === "" ? qsTr("Enter a name") : ""
+                onTextEdited: {
+                    editor.nameTouched = true
+                    editor.name = nameField.text
+                }
             }
         }
 
@@ -459,7 +464,7 @@ Item {
                 objectName: "bpVarSave"
                 tone: "primary"
                 text: qsTr("Save")
-                enabled: !nameField.hasError
+                enabled: editor.name.trim() !== ""
                 onClicked: editor.saved(editor.payload())
             }
 
