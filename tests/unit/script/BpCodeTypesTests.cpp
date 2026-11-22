@@ -172,7 +172,8 @@ nlohmann::json bpfile(nlohmann::json variables, nlohmann::json nodes, nlohmann::
 
 nlohmann::json logNode(std::string id, std::string text)
 {
-    return bpn(std::move(id), "call.api", {{"member", "log.info"}}, {{"values", std::move(text)}});
+    return bpn(std::move(id), "call.api", {{"member", "log.info"}},
+               {{"values", nlohmann::json::array({std::move(text)})}});
 }
 
 std::string compiled(const nlohmann::json& file, const gs::bp::Context& context)
@@ -274,6 +275,27 @@ TEST_CASE("R10: a code enum converted to an int keeps the number it was declared
     const Run run = runBlueprint(*context, file);
     CHECK_FALSE(run.failed);
     CHECK(joined(run.logs) == "nine");
+}
+
+TEST_CASE("R10: a code enum converted to text gives the name of its option")
+{
+    const std::shared_ptr<gs::bp::Context> context =
+        codeContext("export enum Weapon { Rifle = \"rifle\", Bow = \"bow\" }\n");
+    const nlohmann::json file = bpfile(
+        nlohmann::json::array(),
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "convert", {{"from", "enum:code:Weapon"}, {"to", "text"}}),
+                               bpn("n3", "compare.equal", nlohmann::json::object(), {{"b", "Bow"}}),
+                               bpn("n4", "flow.branch"),
+                               logNode("n5", "name"),
+                               logNode("n6", "other"),
+                               bpn("n7", "enum.value", {{"enum", "code:Weapon"}, {"option", "Bow"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n4", "exec"), bpw("n3", "result", "n4", "condition"),
+                               bpw("n4", "true", "n5", "exec"), bpw("n4", "false", "n6", "exec"),
+                               bpw("n7", "value", "n2", "value"), bpw("n2", "result", "n3", "a")}));
+    const Run run = runBlueprint(*context, file);
+    CHECK_FALSE(run.failed);
+    CHECK(joined(run.logs) == "name");
 }
 
 TEST_CASE("R10: text converted to a code enum gives the value the enum declares")
