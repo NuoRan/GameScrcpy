@@ -1618,3 +1618,113 @@ TEST_CASE("R10 BP-APP-173 a pin hint names the pin's type and the member's first
     CHECK(model.pinHint(QStringLiteral("n2"), QStringLiteral("nope")).isEmpty());
     CHECK(model.pinHint(QStringLiteral("nope"), QStringLiteral("then")).isEmpty());
 }
+
+namespace {
+
+const QString kDefinitionLogic = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"call.blueprint","x":40,"y":40,"data":{"file":"library.gsbp","name":"Shoot"}},{"id":"n2","type":"call.blueprint","x":40,"y":160,"data":{"file":"library.gsbp","name":"Found"}},{"id":"n3","type":"call.function","x":40,"y":280,"data":{"function":"f1"}}],"wires":[],"comments":[]},{"id":"f1","kind":"function","name":"Local","nodes":[],"wires":[],"comments":[]}]})json");
+
+const QString kDefinitionLibrary = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"library","graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"e9","type":"event.custom","x":40,"y":40,"data":{"name":"Found","public":true}}],"wires":[],"comments":[]},{"id":"f7","kind":"function","name":"Shoot","public":true,"nodes":[],"wires":[],"comments":[]}]})json");
+
+const QString kParentComponent = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"component","component":{"name":"Wheel","description":"","icon":"","category":"","base":"builtin:Hold"},"graphs":[]})json");
+
+const QString kParentDerived = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"component","component":{"name":"Fast wheel","description":"","icon":"","category":"","base":"component:mine/wheel"},"graphs":[]})json");
+
+const QString kParentControl = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"control","control":"fire","graphs":[]})json");
+
+const QString kParentProfile = QStringLiteral(
+    R"json({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Parent"},"controls":[{"id":"fire","name":"Fire","type":"hold","anchor":"bottomRight","offset":[-0.1,-0.2],"inputs":{"press":"KeyF"}}]})json");
+
+}
+
+TEST_CASE("R10 BP-APP-181 a block's definition names the file and the page it lives in")
+{
+    const Application application;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QDir root(dir.path());
+    {
+        QFile library(root.filePath(QStringLiteral("library.gsbp")));
+        REQUIRE(library.open(QIODevice::WriteOnly));
+        library.write(kDefinitionLibrary.toUtf8());
+    }
+    FakeText text(kDefinitionLogic, QStringLiteral("logic.gsbp"));
+    FakeBench bench(dir.path());
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    const QVariantMap call = model.definition(QStringLiteral("n1"));
+    CHECK(call.value(QStringLiteral("kind")).toString() == QStringLiteral("file"));
+    CHECK(call.value(QStringLiteral("file")).toString() == QStringLiteral("library.gsbp"));
+    CHECK(call.value(QStringLiteral("page")).toString() == QStringLiteral("f7"));
+    CHECK(call.value(QStringLiteral("symbol")).toString() == QStringLiteral("Shoot"));
+    CHECK(model.open(QStringLiteral("n1")) == QStringLiteral("file:library.gsbp"));
+
+    const QVariantMap event = model.definition(QStringLiteral("n2"));
+    CHECK(event.value(QStringLiteral("kind")).toString() == QStringLiteral("file"));
+    CHECK(event.value(QStringLiteral("page")).toString() == QStringLiteral("g1"));
+    CHECK(event.value(QStringLiteral("node")).toString() == QStringLiteral("e9"));
+
+    const QVariantMap page = model.definition(QStringLiteral("n3"));
+    CHECK(page.value(QStringLiteral("kind")).toString() == QStringLiteral("page"));
+    CHECK(page.value(QStringLiteral("page")).toString() == QStringLiteral("f1"));
+    CHECK(model.open(QStringLiteral("n3")) == QStringLiteral("f1"));
+
+    CHECK(model.definition(QStringLiteral("missing")).isEmpty());
+}
+
+TEST_CASE("R10 BP-APP-182 a component blueprint names the class it is based on")
+{
+    const Application application;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QDir root(dir.path());
+    FakeBench bench(dir.path());
+
+    FakeText builtin(kParentComponent, QStringLiteral("component.gsbp"));
+    BlueprintModel one;
+    one.setBench(&bench);
+    one.setDocument(&builtin);
+    REQUIRE(one.ready());
+    const QVariantMap shape = one.parentClass();
+    CHECK(shape.value(QStringLiteral("kind")).toString() == QStringLiteral("help"));
+    CHECK(shape.value(QStringLiteral("title")).toString() == QStringLiteral("Hold"));
+    CHECK(shape.value(QStringLiteral("topic")).toString() == QStringLiteral("keymap-editor"));
+
+    FakeText derived(kParentDerived, QStringLiteral("component.gsbp"));
+    BlueprintModel two;
+    two.setBench(&bench);
+    two.setDocument(&derived);
+    REQUIRE(two.ready());
+    const QVariantMap component = two.parentClass();
+    CHECK(component.value(QStringLiteral("kind")).toString() == QStringLiteral("component"));
+    CHECK(component.value(QStringLiteral("ref")).toString() == QStringLiteral("mine/wheel"));
+    CHECK_FALSE(component.value(QStringLiteral("title")).toString().isEmpty());
+
+    {
+        QFile profile(root.filePath(QStringLiteral("profile.json")));
+        REQUIRE(profile.open(QIODevice::WriteOnly));
+        profile.write(kParentProfile.toUtf8());
+    }
+    FakeText control(kParentControl, QStringLiteral("controls/fire.gsbp"));
+    BlueprintModel three;
+    three.setBench(&bench);
+    three.setDocument(&control);
+    REQUIRE(three.ready());
+    const QVariantMap held = three.parentClass();
+    CHECK(held.value(QStringLiteral("kind")).toString() == QStringLiteral("help"));
+    CHECK(held.value(QStringLiteral("title")).toString() == QStringLiteral("Hold"));
+
+    FakeText logic(kDefinitionLogic, QStringLiteral("logic.gsbp"));
+    BlueprintModel four;
+    four.setBench(&bench);
+    four.setDocument(&logic);
+    REQUIRE(four.ready());
+    CHECK(four.parentClass().isEmpty());
+}

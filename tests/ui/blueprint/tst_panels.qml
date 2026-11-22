@@ -968,5 +968,23 @@ Item {
             compare(referenceRows.count, 1)
             compare(argsOf(referenceRows, 0), ["library.gsbp", "g1", "n1"])
         }
+
+        function test_r10_theParentLinkNamesAndOpensTheParentClass() {
+            componentTabs.parentTitle = ""
+            verify(!findChild(componentTabs, "bpParentClass").visible)
+            componentTabs.parentTitle = "Hold"
+            const link = findChild(componentTabs, "bpParentClass")
+            verify(link !== null)
+            verify(link.visible)
+            verify(link.text.indexOf("Hold") >= 0)
+            let opened = 0
+            const listen = () => ++opened
+            componentTabs.parentChosen.connect(listen)
+            mouseClick(link, link.width / 2, link.height / 2)
+            componentTabs.parentChosen.disconnect(listen)
+            compare(opened, 1)
+            componentTabs.parentTitle = ""
+            verify(!link.visible)
+        }
     }
 }

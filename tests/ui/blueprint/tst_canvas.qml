@@ -935,6 +935,69 @@ Item {
             mouseRelease(canvas, to.x, to.y)
         }
 
+        function test_r10_aBlockWithoutADefinitionHasTheMenuItemGreyedOut() {
+            canvas.definitionOf = key => key === "call" ? ({ kind: "page", page: "f1" }) : ({})
+            const call = mock.block("call", "action", "action", "puzzle", "一套连招 · 调用", 200, 200,
+                                    [mock.exec("exec", "")], [mock.exec("exec", "")])
+            const math = mock.block("math", "pure", "math", "plus", "加", 520, 200,
+                                    [mock.pin("a", "A", "number", {}), mock.pin("b", "B", "number", {})],
+                                    [mock.pin("result", "", "number")])
+            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [call, math],
+                             wires: [], comments: [], problem: "", problemLine: 0 }
+
+            const callNode = findChild(canvas, "bpNode_call")
+            verify(callNode !== null)
+            mouseClick(callNode, callNode.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
+            const menu = findChild(canvas, "bpNodeMenu")
+            tryVerify(() => menu.opened)
+            const item = findChild(menu.contentItem, "bpMenuDefinition") ?? findChild(canvas, "bpMenuDefinition")
+            verify(item !== null)
+            verify(item.visible)
+            verify(item.enabled)
+            compare(item.shortcut, "Alt+G")
+            menu.close()
+            tryVerify(() => !menu.opened)
+
+            const mathNode = findChild(canvas, "bpNode_math")
+            verify(mathNode !== null)
+            mouseClick(mathNode, mathNode.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
+            tryVerify(() => menu.opened)
+            verify(item.visible)
+            verify(!item.enabled)
+            menu.close()
+            canvas.definitionOf = null
+        }
+
+        function test_r10_altGGoesToTheDefinitionOfTheSelectedBlock() {
+            canvas.definitionOf = key => ({ kind: "page", page: "f1" })
+            const call = mock.block("call", "action", "action", "puzzle", "一套连招 · 调用", 200, 200,
+                                    [mock.exec("exec", "")], [mock.exec("exec", "")])
+            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [call], wires: [],
+                             comments: [], problem: "", problemLine: 0 }
+            const opened = createTemporaryObject(spyComponent, root, { signalName: "opened" })
+            canvas.selection = ["call"]
+            canvas.forceActiveFocus()
+            keyClick(Qt.Key_G, Qt.AltModifier)
+            compare(opened.count, 1)
+            compare(opened.signalArguments[0][0], "call")
+            canvas.definitionOf = null
+        }
+
+        function test_r10_doubleClickingAFunctionCallAsksForItsDefinition() {
+            canvas.definitionOf = key => ({ kind: "page", page: "f1" })
+            const call = mock.block("call", "action", "action", "puzzle", "一套连招 · 调用", 200, 200,
+                                    [mock.exec("exec", "")], [mock.exec("exec", "")])
+            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [call], wires: [],
+                             comments: [], problem: "", problemLine: 0 }
+            const opened = createTemporaryObject(spyComponent, root, { signalName: "opened" })
+            const node = findChild(canvas, "bpNode_call")
+            verify(node !== null)
+            mouseDoubleClickSequence(node, node.width / 2, Theme.size.bpHeader / 2)
+            compare(opened.count, 1)
+            compare(opened.signalArguments[0][0], "call")
+            canvas.definitionOf = null
+        }
+
         Component {
             id: spyComponent
 
