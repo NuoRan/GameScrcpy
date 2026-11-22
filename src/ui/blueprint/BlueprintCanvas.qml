@@ -2286,6 +2286,7 @@ FocusScope {
 
         property string target: ""
         property var referenceWhats: []
+        property bool definable: false
         readonly property var info: internal.nodeData[target] ?? ({})
         readonly property string breakpoint: info.breakpoint ?? ""
         readonly property string kind: info.kind ?? ""
@@ -2294,6 +2295,7 @@ FocusScope {
         objectName: "bpNodeMenu"
         onClosed: internal.restoreFocus()
         onAboutToShow: {
+            nodeMenu.definable = canvas.hasDefinition(nodeMenu.target)
             const shown = nodeMenu.indexOfMenu(alignMenu) >= 0
             if (nodeMenu.several && !shown) {
                 let at = 0
@@ -2415,7 +2417,7 @@ FocusScope {
             iconName: "navigation"
             text: qsTr("Go to definition")
             shortcut: "Alt+G"
-            enabled: canvas.hasDefinition(nodeMenu.target)
+            enabled: nodeMenu.definable
             onTriggered: canvas.opened(nodeMenu.target)
         }
         MenuItem {
@@ -2482,17 +2484,19 @@ FocusScope {
         id: stateMenu
 
         property string target: ""
+        property bool definable: false
         readonly property var info: internal.nodeData[target] ?? ({})
 
         objectName: "bpStateMenu"
         onClosed: internal.restoreFocus()
+        onAboutToShow: stateMenu.definable = canvas.hasDefinition(stateMenu.target)
 
         MenuItem {
             objectName: "bpStateDefinition"
             iconName: "navigation"
             text: qsTr("Go to definition")
             shortcut: "Alt+G"
-            enabled: canvas.hasDefinition(stateMenu.target)
+            enabled: stateMenu.definable
             onTriggered: canvas.opened(stateMenu.target)
         }
         MenuItem {
