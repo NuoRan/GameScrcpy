@@ -123,6 +123,9 @@ struct Fixture {
         labels.texts["pin:event"] = "Event";
         labels.texts["badge:library"] = "Library";
         context->labels = &labels;
+        for (gs::bp::External& external : gs::bp::codeLibraryFunctions(kLibrary)) {
+            context->external.push_back(std::move(external));
+        }
         for (gs::bp::External& external : gs::bp::codeDispatchers(kLibrary)) {
             context->external.push_back(std::move(external));
         }
