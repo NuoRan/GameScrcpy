@@ -124,6 +124,13 @@ Item {
         return editor !== null ? editor.document.name : ""
     }
 
+    function cycleDocument(by: int) {
+        const count = view.bench.count
+        if (count < 2)
+            return
+        view.bench.current = (view.bench.current + by + count) % count
+    }
+
     function undo() {
         if (view.blueprint)
             blueprintModel.undo()
@@ -781,6 +788,18 @@ Item {
     }
 
     Shortcut {
+        sequence: "Ctrl+Tab"
+        enabled: view.bench.count > 1
+        onActivated: view.cycleDocument(1)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Shift+Tab"
+        enabled: view.bench.count > 1
+        onActivated: view.cycleDocument(-1)
+    }
+
+    Shortcut {
         sequence: "Ctrl+1"
         enabled: view.blueprint
         onActivated: view.setBookmark(1)
@@ -1044,16 +1063,17 @@ Item {
 
             objectName: "documentTabs"
             width: parent.width
-            height: Theme.size.tab + (pagesStrip.visible && pagesStrip.nested ? Theme.size.bpCrumb : 0)
+            height: fileTabs.height + (pagesStrip.visible ? pagesStrip.height : 0)
             color: Theme.colors.bgBase
 
             Flickable {
+                id: fileTabs
+
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.rightMargin: view.blueprint ? compileChip.width + 2 * Theme.space.sm : Theme.space.sm
                 height: Theme.size.tab
-                visible: !view.blueprint
                 clip: true
                 contentWidth: tabRow.width
                 boundsBehavior: Flickable.StopAtBounds
@@ -1109,21 +1129,23 @@ Item {
                                 }
 
                                 Text {
+                                    objectName: "unsavedMark"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: tab.document.dirty
+                                    textFormat: Text.PlainText
+                                    text: "•"
+                                    color: Theme.colors.accent
+                                    font.pixelSize: Theme.type.label.size
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: qsTr("Not saved")
+                                }
+
+                                Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     textFormat: Text.PlainText
                                     text: tab.document.name
                                     color: tab.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
                                     font.pixelSize: Theme.type.label.size
-                                }
-
-                                Rectangle {
-                                    objectName: "unsavedMark"
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: tab.document.dirty
-                                    width: Theme.size.pillDot
-                                    height: width
-                                    radius: width / 2
-                                    color: Theme.colors.accent
                                 }
 
                                 Button {
@@ -1155,7 +1177,7 @@ Item {
 
                 objectName: "blueprintPages"
                 anchors.left: parent.left
-                anchors.top: parent.top
+                anchors.top: fileTabs.bottom
                 anchors.right: compileChip.left
                 anchors.rightMargin: Theme.space.sm
                 visible: view.blueprint && view.blueprintDocument !== null
