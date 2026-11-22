@@ -453,6 +453,11 @@ void Builder::flows()
             made("flow.switch", {{"on", "enum:" + choices.id}, {"cases", nlohmann::json::array()}}),
             choices.name, "switch enum " + choices.name);
     }
+    for (const EnumDef& choices : c.codeEnums) {
+        add("flow.switch:" + choices.id, "types",
+            made("flow.switch", {{"on", "enum:" + choices.id}, {"cases", nlohmann::json::array()}}),
+            choices.name, "switch enum code " + choices.name);
+    }
 }
 
 void Builder::api()
@@ -687,6 +692,10 @@ void Builder::types()
         add("struct.make:" + shape.id, "types", made("struct.make", {{"struct", shape.id}}), shape.name,
             "make struct " + shape.name);
     }
+    for (const StructDef& shape : c.codeStructs) {
+        add("struct.make:" + shape.id, "types", made("struct.make", {{"struct", shape.id}}), shape.name,
+            "make struct code " + shape.name);
+    }
     for (const EnumDef& choices : a.enums) {
         nlohmann::json data = {{"enum", choices.id}};
         if (!choices.options.empty()) {
@@ -694,6 +703,14 @@ void Builder::types()
         }
         add("enum.value:" + choices.id, "types", made("enum.value", std::move(data)), choices.name,
             "enum " + choices.name);
+    }
+    for (const EnumDef& choices : c.codeEnums) {
+        nlohmann::json data = {{"enum", choices.id}};
+        if (!choices.options.empty()) {
+            data["option"] = choices.options.front();
+        }
+        add("enum.value:" + choices.id, "types", made("enum.value", std::move(data)), choices.name,
+            "enum code " + choices.name);
     }
 }
 

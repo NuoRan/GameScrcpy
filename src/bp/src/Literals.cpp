@@ -1,5 +1,7 @@
 #include "gs/bp/Literals.h"
 
+#include "CodeTypes.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Types.h"
 
@@ -342,7 +344,7 @@ bool fitsValue(const Asset& asset, const Context& context, const Type& type, con
         return true;
     }
     case Base::Struct: {
-        const StructDef* definition = findStruct(asset, type.name);
+        const StructDef* definition = findStruct(context, asset, type.name);
         if (definition == nullptr) {
             return value.is_object();
         }
@@ -369,15 +371,11 @@ bool fitsValue(const Asset& asset, const Context& context, const Type& type, con
         return true;
     }
     case Base::Enum: {
-        const EnumDef* definition = findEnum(asset, type.name);
+        const EnumDef* definition = findEnum(context, asset, type.name);
         if (definition == nullptr) {
             return value.is_string();
         }
-        if (!value.is_string()) {
-            return false;
-        }
-        const std::string option = value.get<std::string>();
-        return std::find(definition->options.begin(), definition->options.end(), option) != definition->options.end();
+        return enumHasValue(*definition, value);
     }
     case Base::Object: {
         if (!value.is_object()) {

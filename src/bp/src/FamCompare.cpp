@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "CodeTypes.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -153,7 +155,7 @@ std::vector<std::string> splitCases(std::string_view text)
     return result;
 }
 
-std::vector<std::string> optionKeys(const Asset& asset, const nlohmann::json& data)
+std::vector<std::string> optionKeys(const Context& context, const Asset& asset, const nlohmann::json& data)
 {
     std::vector<std::string> keys;
     std::string on = "int";
@@ -164,7 +166,7 @@ std::vector<std::string> optionKeys(const Asset& asset, const nlohmann::json& da
         }
     }
     if (on.starts_with("enum:")) {
-        const EnumDef* def = findEnum(asset, on.substr(5));
+        const EnumDef* def = findEnum(context, asset, on.substr(5));
         if (def != nullptr) {
             keys = def->options;
         }
@@ -315,9 +317,9 @@ bool compareSpec(const Asset& asset, const Graph&, const Node& node, const Conte
     const std::string on = textData(node, "on", "int");
     std::string indexType = "int";
     std::string mode = nodeText(context, "mode:int", "Int");
-    std::vector<std::string> keys = optionKeys(asset, node.data);
+    std::vector<std::string> keys = optionKeys(context, asset, node.data);
     if (on.starts_with("enum:")) {
-        const EnumDef* def = findEnum(asset, on.substr(5));
+        const EnumDef* def = findEnum(context, asset, on.substr(5));
         if (def == nullptr) {
             spec.problem = fillTemplate(nodeText(context, "reason:unknownTarget", "“%1” does not exist"), on.substr(5));
             mode = on.substr(5);
@@ -356,7 +358,7 @@ Node made(std::string type, nlohmann::json data)
     return node;
 }
 
-void compareCatalog(const Asset& asset, const Graph&, const Context&, std::vector<FamilyEntry>& entries)
+void compareCatalog(const Asset& asset, const Graph&, const Context& context, std::vector<FamilyEntry>& entries)
 {
     entries.push_back({"compare.equal", "math", made("compare.equal", {{"ignoreCase", false}}), "Equal",
                        "compare equal == 相等 比较 一样"});
@@ -390,6 +392,11 @@ void compareCatalog(const Asset& asset, const Graph&, const Context&, std::vecto
         entries.push_back({"compare.select:enum:" + def.id, "types",
                            made("compare.select", {{"on", "enum:" + def.id}}), "Select " + def.name,
                            "select enum " + def.name});
+    }
+    for (const EnumDef& def : context.codeEnums) {
+        entries.push_back({"compare.select:enum:" + def.id, "types",
+                           made("compare.select", {{"on", "enum:" + def.id}}), "Select " + def.name,
+                           "select enum code " + def.name});
     }
 }
 
@@ -434,6 +441,9 @@ void compareFields(const Asset& asset, const Graph&, const Node& node, const Con
     choose["choices"].push_back(detailChoice("int", nodeText(context, "mode:int", "Int")));
     choose["choices"].push_back(detailChoice("text", nodeText(context, "mode:text", "Text")));
     for (const EnumDef& def : asset.enums) {
+        choose["choices"].push_back(detailChoice("enum:" + def.id, def.name));
+    }
+    for (const EnumDef& def : context.codeEnums) {
         choose["choices"].push_back(detailChoice("enum:" + def.id, def.name));
     }
     fields.push_back(std::move(choose));
@@ -506,12 +516,12 @@ FamilyEdit compareEdit(Asset& asset, Graph& graph, Node& node, const std::string
     if (field == "on") {
         result.handled = true;
         const std::string on = value.is_string() ? value.get<std::string>() : std::string();
-        const bool enums = on.starts_with("enum:") && findEnum(asset, on.substr(5)) != nullptr;
+        const bool enums = on.starts_with("enum:") && findEnum(context, asset, on.substr(5)) != nullptr;
         if (on != "int" && on != "text" && !enums) {
             result.reason = fillTemplate(nodeText(context, "reason:unknownTarget", "“%1” does not exist"), on);
             return result;
         }
-        const std::vector<std::string> before = optionKeys(asset, node.data);
+        const std::vector<std::string> before = optionKeys(context, asset, node.data);
         node.data["on"] = on;
         if (on == "text") {
             node.data.erase("count");
@@ -527,7 +537,7 @@ FamilyEdit compareEdit(Asset& asset, Graph& graph, Node& node, const std::string
             node.data.erase("cases");
             node.data.erase("count");
         }
-        remapOptionWires(graph, node.id, before, optionKeys(asset, node.data));
+        remapOptionWires(graph, node.id, before, optionKeys(context, asset, node.data));
         refreshPins(asset, graph, node, context);
         return result;
     }
@@ -537,7 +547,7 @@ FamilyEdit compareEdit(Asset& asset, Graph& graph, Node& node, const std::string
             result.reason = nodeText(context, "reason:compareValue", "That value does not fit here");
             return result;
         }
-        const std::vector<std::string> before = optionKeys(asset, node.data);
+        const std::vector<std::string> before = optionKeys(context, asset, node.data);
         nlohmann::json cases = nlohmann::json::array();
         for (const std::string& piece : splitCases(value.get<std::string>())) {
             bool seen = false;
@@ -552,7 +562,7 @@ FamilyEdit compareEdit(Asset& asset, Graph& graph, Node& node, const std::string
             cases.push_back(piece);
         }
         node.data["cases"] = cases;
-        remapOptionWires(graph, node.id, before, optionKeys(asset, node.data));
+        remapOptionWires(graph, node.id, before, optionKeys(context, asset, node.data));
         refreshPins(asset, graph, node, context);
         return result;
     }
@@ -638,7 +648,9 @@ bool comparePure(Build& b, const Graph& graph, const Node& node)
     if (type != "compare.select") {
         return false;
     }
-    const std::vector<std::string> keys = optionKeys(b.asset, node.data);
+    const std::vector<std::string> keys = optionKeys(b.context, b.asset, node.data);
+    const std::string on = textData(node, "on", "int");
+    const EnumDef* def = on.starts_with("enum:") ? findEnum(b.context, b.asset, on.substr(5)) : nullptr;
     std::string names = "[";
     std::string values = "[";
     for (std::size_t index = 0; index < keys.size(); ++index) {
@@ -646,7 +658,7 @@ bool comparePure(Build& b, const Graph& graph, const Node& node)
             names += ", ";
             values += ", ";
         }
-        names += jsString(keys[index]);
+        names += def != nullptr ? enumValueText(*def, keys[index]) : jsString(keys[index]);
         values += inExpr(b, graph, node, "c" + std::to_string(index));
     }
     names += "]";

@@ -632,7 +632,7 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
             if (!given && !pin.optional) {
                 raw = pin.defaultValue;
                 if (raw.is_null() && !pin.type.empty()) {
-                    raw = defaultValue(asset, pin.type);
+                    raw = defaultValue(asset, pin.type, &context);
                 }
             }
         }
@@ -1046,6 +1046,33 @@ Ordered Blueprint::sidebar(std::string_view page) const
     }
     sections.push_back(section("enums", label(context, "section:enums"), "addType", "enum", std::move(enums)));
 
+    Ordered codeTypes = Ordered::array();
+    for (const StructDef& definition : context.codeStructs) {
+        Ordered item =
+            entry("codeDef:struct:" + definition.id, "square", definition.name, label(context, "badge:struct"), "");
+        item["kind"] = "struct";
+        for (const Param& field : definition.fields) {
+            item["members"].push_back({{"key", field.name},
+                                       {"title", field.name},
+                                       {"kind", "field"},
+                                       {"badge", typeBadge(asset, context, field.type)}});
+        }
+        codeTypes.push_back(std::move(item));
+    }
+    for (const EnumDef& definition : context.codeEnums) {
+        Ordered item =
+            entry("codeDef:enum:" + definition.id, "layers", definition.name, label(context, "badge:enum"), "");
+        item["kind"] = "enum";
+        for (const std::string& option : definition.options) {
+            item["members"].push_back({{"key", "enum:" + definition.id + "." + option}, {"title", option},
+                                       {"kind", "option"}, {"badge", ""}});
+        }
+        codeTypes.push_back(std::move(item));
+    }
+    if (!codeTypes.empty()) {
+        sections.push_back(section("codeTypes", label(context, "section:codeTypes"), "", "", std::move(codeTypes)));
+    }
+
     if (!context.controls.empty()) {
         Ordered controls = Ordered::array();
         for (const ControlInfo& control : context.controls) {
@@ -1222,7 +1249,7 @@ Ordered Blueprint::find(std::string_view query) const
                 if (!given && !pin.optional) {
                     raw = pin.defaultValue;
                     if (raw.is_null() && !pin.type.empty()) {
-                        raw = defaultValue(asset, pin.type);
+                        raw = defaultValue(asset, pin.type, &context);
                     }
                 }
                 add(graph, node.id, spec.title, literalText(context, pin.type, raw, pin.choices));

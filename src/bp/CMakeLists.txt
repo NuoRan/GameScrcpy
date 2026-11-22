@@ -17,6 +17,8 @@ add_library(gs_bp STATIC
     src/Compile.cpp
     src/CompileNode.cpp
     src/CompileShared.h
+    src/CodeTypes.cpp
+    src/CodeTypes.h
     src/Context.cpp
     src/Edit.cpp
     src/FamCollections.cpp

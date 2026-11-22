@@ -82,6 +82,11 @@ Item {
 
     function activate(payload: var) {
         const key = String(payload.item ?? "")
+        if (key.startsWith("codeDef:")) {
+            const parts = key.substring(8).split(":")
+            typeEditor.showType(parts.slice(1).join(":"))
+            return
+        }
         if (key.startsWith("def:")) {
             typeEditor.showType(key.substring(4))
             return

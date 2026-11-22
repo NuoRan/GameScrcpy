@@ -10,6 +10,8 @@
 
 namespace gs::bp {
 
+struct Context;
+
 inline constexpr std::string_view kFormat = "gamescrcpy.blueprint";
 inline constexpr int kVersion = 1;
 inline constexpr std::string_view kExtension = ".gsbp";
@@ -173,6 +175,7 @@ struct ReadResult {
 [[nodiscard]] const EnumDef* findEnum(const Asset& asset, std::string_view id) noexcept;
 [[nodiscard]] const Dispatcher* findDispatcher(const Asset& asset, std::string_view id) noexcept;
 
-[[nodiscard]] nlohmann::json defaultValue(const Asset& asset, std::string_view type);
+[[nodiscard]] nlohmann::json defaultValue(const Asset& asset, std::string_view type,
+                                          const Context* context = nullptr);
 
 }

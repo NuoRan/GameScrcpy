@@ -82,6 +82,19 @@ public:
         return m_text.substr(start, m_at - start);
     }
 
+    [[nodiscard]] std::string_view qualified()
+    {
+        skip();
+        const std::size_t start = m_at;
+        if (m_at >= m_text.size() || !nameStart(m_text[m_at])) {
+            return {};
+        }
+        while (m_at < m_text.size() && (namePart(m_text[m_at]) || m_text[m_at] == ':')) {
+            ++m_at;
+        }
+        return m_text.substr(start, m_at - start);
+    }
+
 private:
     std::string_view m_text;
     std::size_t m_at = 0;
@@ -141,7 +154,7 @@ std::optional<Type> readType(Reader& reader, int depth)
         if (!reader.accept(":")) {
             return std::nullopt;
         }
-        const std::string_view name = reader.name();
+        const std::string_view name = reader.qualified();
         if (name.empty()) {
             return std::nullopt;
         }

@@ -174,6 +174,7 @@ gs_add_unit_test(gs_script_tests
         unit/script/AiAskTests.cpp
         unit/script/BpCompileTests.cpp
         unit/script/BpCodeEventsTests.cpp
+        unit/script/BpCodeTypesTests.cpp
         unit/script/BpFamCollectionsTests.cpp
         unit/script/BpFamCompareTests.cpp
         unit/script/BpFamDelegatesTests.cpp
@@ -1244,6 +1245,7 @@ gs_add_unit_test(gs_bp_tests
     SOURCES
         unit/bp/AssetTests.cpp
         unit/bp/CodeEventsTests.cpp
+        unit/bp/CodeTypesTests.cpp
         unit/bp/CompileTests.cpp
         unit/bp/ComponentBaseTests.cpp
         unit/bp/ComponentInheritanceTests.cpp

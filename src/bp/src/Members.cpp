@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 
+#include "CodeTypes.h"
 #include "Families.h"
 #include "TimelineShared.h"
 
@@ -383,6 +384,14 @@ Json typeChoices(const Asset& asset, const Context& context, bool allowExec)
         const std::string type = "enum:" + def.id;
         choices.push_back(choiceOf(type, def.name.empty() ? typeTitle(asset, context, type) : def.name));
     }
+    for (const StructDef& def : context.codeStructs) {
+        const std::string type = "struct:" + def.id;
+        choices.push_back(choiceOf(type, def.name.empty() ? typeTitle(asset, context, type) : def.name));
+    }
+    for (const EnumDef& def : context.codeEnums) {
+        const std::string type = "enum:" + def.id;
+        choices.push_back(choiceOf(type, def.name.empty() ? typeTitle(asset, context, type) : def.name));
+    }
     if (allowExec) {
         const std::string text = say(context, "type:exec");
         choices.push_back(choiceOf("exec", text.empty() ? std::string("exec") : text));
@@ -557,7 +566,7 @@ std::string convertSourceOf(const Asset& asset, const Graph& graph, const Node& 
     return std::string(declared);
 }
 
-std::vector<std::string> convertTargets(const Asset& asset, std::string_view from)
+std::vector<std::string> convertTargets(const Asset& asset, const Context& context, std::string_view from)
 {
     std::vector<std::string> targets;
     for (const char* candidate : {"int", "float", "text", "point", "region", "duration", "bool", "key", "image",
@@ -567,6 +576,12 @@ std::vector<std::string> convertTargets(const Asset& asset, std::string_view fro
         }
     }
     for (const EnumDef& choices : asset.enums) {
+        const std::string name = "enum:" + choices.id;
+        if (explicitConvert(from, name)) {
+            targets.push_back(name);
+        }
+    }
+    for (const EnumDef& choices : context.codeEnums) {
         const std::string name = "enum:" + choices.id;
         if (explicitConvert(from, name)) {
             targets.push_back(name);
@@ -691,6 +706,15 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         named.insert("startClosed");
         fields.push_back(field("startClosed", say(context, "detail:startClosed"), "toggle",
                                boolMember(node.data, "startClosed", false)));
+    } else if (type == "enum.value") {
+        named.insert("option");
+        Json option = field("option", say(context, "detail:option"), "choice", textMember(node.data, "option"));
+        if (const EnumDef* defined = findEnum(context, asset, textMember(node.data, "enum"))) {
+            for (const std::string& each : defined->options) {
+                option["choices"].push_back(choiceOf(each, each));
+            }
+        }
+        fields.push_back(std::move(option));
     } else if (type == "flow.switch") {
         named.insert("on");
         Json on = field("on", say(context, "detail:switchOn"), "choice", textMember(node.data, "on", "int"));
@@ -699,12 +723,15 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         for (const EnumDef& def : asset.enums) {
             on["choices"].push_back(choiceOf("enum:" + def.id, def.name));
         }
+        for (const EnumDef& def : context.codeEnums) {
+            on["choices"].push_back(choiceOf("enum:" + def.id, def.name));
+        }
         fields.push_back(std::move(on));
         named.insert("cases");
         const std::string key = textMember(node.data, "on", "int");
         if (key.starts_with("enum:")) {
             Json cases = field("cases", say(context, "detail:cases"), "list", Json::array());
-            if (const EnumDef* def = findEnum(asset, key.substr(5))) {
+            if (const EnumDef* def = findEnum(context, asset, key.substr(5))) {
                 for (const std::string& option : def->options) {
                     cases["items"].push_back(itemOf("", option, "", ""));
                 }
@@ -765,7 +792,7 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         fields.push_back(field("from", say(context, "detail:from"), "readonly", from));
         named.insert("to");
         Json to = field("to", say(context, "detail:to"), "choice", textMember(node.data, "to", "any"));
-        std::vector<std::string> targets = convertTargets(asset, from);
+        std::vector<std::string> targets = convertTargets(asset, context, from);
         const std::string current = textMember(node.data, "to", "any");
         if (std::find(targets.begin(), targets.end(), current) == targets.end()) {
             targets.push_back(current);
@@ -1281,7 +1308,7 @@ bool normalizeParams(const Asset& asset, const nlohmann::json& value, const std:
             param.defaultValue = std::move(made);
         } else if (!hasDefault) {
             param.defaultValue = old != nullptr && old->type == param.type ? old->defaultValue
-                                                                          : defaultValue(asset, param.type);
+                                                                          : defaultValue(asset, param.type, &context);
         }
         normalizeIntegerDefault(param.type, param.defaultValue);
         result.push_back(std::move(param));
@@ -1679,19 +1706,37 @@ FieldResult editFlowField(Asset& asset, Graph& graph, std::string_view nodeId, c
         node->data["startClosed"] = value.is_boolean() && value.get<bool>();
         return handled();
     }
+    if (type == "enum.value" && name == "option") {
+        if (!value.is_string()) {
+            return failed(reasonNotFound(context));
+        }
+        const std::string option = value.get<std::string>();
+        const EnumDef* defined = findEnum(context, asset, textMember(node->data, "enum"));
+        if (defined == nullptr) {
+            return failed(reasonNotFound(context));
+        }
+        if (std::find(defined->options.begin(), defined->options.end(), option) == defined->options.end()) {
+            return failed(fill(say(context, "reason:paramOption"), {option, defined->name}));
+        }
+        if (!node->data.is_object()) {
+            node->data = Json::object();
+        }
+        node->data["option"] = option;
+        return handled();
+    }
     if (type == "flow.switch" && name == "on") {
         if (!value.is_string()) {
             return failed(reasonNotFound(context));
         }
         const std::string on = value.get<std::string>();
-        const bool enums = on.starts_with("enum:") && findEnum(asset, on.substr(5)) != nullptr;
+        const bool enums = on.starts_with("enum:") && findEnum(context, asset, on.substr(5)) != nullptr;
         if (on != "int" && on != "text" && !enums) {
             return failed(fill(say(context, "reason:typeTaken"), {on}));
         }
         const std::string previous = textMember(node->data, "on", "int");
         std::vector<std::string> before;
         if (previous.starts_with("enum:")) {
-            if (const EnumDef* old = findEnum(asset, previous.substr(5))) {
+            if (const EnumDef* old = findEnum(context, asset, previous.substr(5))) {
                 for (const std::string& option : old->options) {
                     before.push_back("s:" + option);
                 }
@@ -1710,7 +1755,7 @@ FieldResult editFlowField(Asset& asset, Graph& graph, std::string_view nodeId, c
         }
         std::vector<std::string> after;
         if (enums) {
-            if (const EnumDef* table = findEnum(asset, on.substr(5))) {
+            if (const EnumDef* table = findEnum(context, asset, on.substr(5))) {
                 for (const std::string& option : table->options) {
                     after.push_back("s:" + option);
                 }
@@ -2194,7 +2239,7 @@ Outcome Blueprint::editDetail(std::string_view page, std::string_view key, std::
                        old != nullptr && old->type == variable.type) {
                 variable.defaultValue = old->defaultValue;
             } else {
-                variable.defaultValue = defaultValue(next, variable.type);
+                variable.defaultValue = defaultValue(next, variable.type, &context);
             }
             normalizeIntegerDefault(variable.type, variable.defaultValue);
             locals.push_back(std::move(variable));
@@ -2308,7 +2353,7 @@ bool defaultOfSpec(const Asset& asset, const std::string& type, const nlohmann::
             if (legacy->is_string() && !textual) {
                 const std::string text = legacy->get<std::string>();
                 if (text.empty()) {
-                    result = defaultValue(asset, type);
+                    result = defaultValue(asset, type, &context);
                     return true;
                 }
                 const nlohmann::json parsedText = nlohmann::json::parse(text, nullptr, false);
@@ -2324,7 +2369,7 @@ bool defaultOfSpec(const Asset& asset, const std::string& type, const nlohmann::
         }
     }
     if (!given) {
-        result = defaultValue(asset, type);
+        result = defaultValue(asset, type, &context);
         return true;
     }
     if (!bare) {
@@ -2422,7 +2467,7 @@ bool defaultFromText(const Asset& asset, std::string_view type, std::string_view
     }
     const std::string given = trim(text);
     if (given.empty()) {
-        value = defaultValue(asset, type);
+        value = defaultValue(asset, type, &context);
         return true;
     }
     if (parsed->container != Container::None) {
@@ -2509,7 +2554,7 @@ bool defaultFromText(const Asset& asset, std::string_view type, std::string_view
         value = given;
         return true;
     case Base::Enum:
-        if (const EnumDef* def = findEnum(asset, parsed->name)) {
+        if (const EnumDef* def = findEnum(context, asset, parsed->name)) {
             if (std::find(def->options.begin(), def->options.end(), given) == def->options.end()) {
                 reason = fill(say(context, "reason:paramOption"), {given, def->name});
                 return false;
@@ -2789,7 +2834,7 @@ Outcome Blueprint::saveVariable(std::string_view, std::string_view key, const nl
             return refuse(std::move(reason));
         }
     } else if (type != target->type) {
-        value = defaultValue(next, type);
+        value = defaultValue(next, type, &context);
     }
     target->name = name;
     target->type = type;
@@ -2987,12 +3032,14 @@ Json Blueprint::typeInfo(std::string_view name) const
     made["pure"] = false;
     made["category"] = "";
     made["description"] = "";
+    made["readOnly"] = false;
     made["types"] = typeChoices(*m_asset, *m_context, false);
     made["containers"] = containerChoices(*m_context);
-    if (const StructDef* def = structOf(*m_asset, name)) {
+    if (const StructDef* def = findStruct(*m_context, *m_asset, name)) {
         made["name"] = def->name;
         made["id"] = def->id;
         made["kind"] = "struct";
+        made["readOnly"] = isCodeType(def->id);
         Json fields = Json::array();
         for (const Param& field : def->fields) {
             Json entry = Json::object();
@@ -3013,10 +3060,11 @@ Json Blueprint::typeInfo(std::string_view name) const
         made["fields"] = std::move(fields);
         return made;
     }
-    if (const EnumDef* def = enumOf(*m_asset, name)) {
+    if (const EnumDef* def = findEnum(*m_context, *m_asset, name)) {
         made["name"] = def->name;
         made["id"] = def->id;
         made["kind"] = "enum";
+        made["readOnly"] = isCodeType(def->id);
         Json options = Json::array();
         for (const std::string& option : def->options) {
             options.push_back(option);
@@ -3110,7 +3158,7 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
         field.id = freshId(next, 'p');
         field.name = defaultName(context, "field", "field");
         field.type = "float";
-        field.defaultValue = defaultValue(next, field.type);
+        field.defaultValue = defaultValue(next, field.type, &context);
         def.fields.push_back(std::move(field));
         const std::string id = def.id;
         next.structs.push_back(std::move(def));
@@ -3507,7 +3555,7 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 ++suffix;
             }
             fieldValue.type = "float";
-            fieldValue.defaultValue = defaultValue(next, fieldValue.type);
+            fieldValue.defaultValue = defaultValue(next, fieldValue.type, &context);
             def->fields.push_back(std::move(fieldValue));
             return changed(std::move(next), id);
         }
@@ -3754,7 +3802,7 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 ++suffix;
             }
             param.type = "any";
-            param.defaultValue = defaultValue(next, param.type);
+            param.defaultValue = defaultValue(next, param.type, &context);
             def->params.push_back(std::move(param));
             return changed(std::move(next), id);
         }
@@ -3909,7 +3957,7 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                     ++suffix;
                 }
                 param.type = "any";
-                param.defaultValue = defaultValue(next, param.type);
+                param.defaultValue = defaultValue(next, param.type, &context);
                 params.push_back(std::move(param));
                 if (macro) {
                     pruneMacroCalls(next, id, context.fileName, context);

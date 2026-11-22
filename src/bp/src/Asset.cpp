@@ -1,5 +1,6 @@
 #include "gs/bp/Asset.h"
 
+#include "CodeTypes.h"
 #include "gs/bp/Types.h"
 
 #include <algorithm>
@@ -675,9 +676,19 @@ Ordered graphOut(const Graph& graph)
     return item;
 }
 
-Json defaultOf(const Asset& asset, const Type& type, int depth);
+Json defaultOf(const Asset& asset, const Type& type, int depth, const Context* context);
 
-Json structDefault(const Asset& asset, const StructDef& shape, int depth)
+const StructDef* typeStruct(const Asset& asset, const Context* context, std::string_view id) noexcept
+{
+    return context != nullptr ? findStruct(*context, asset, id) : findStruct(asset, id);
+}
+
+const EnumDef* typeEnum(const Asset& asset, const Context* context, std::string_view id) noexcept
+{
+    return context != nullptr ? findEnum(*context, asset, id) : findEnum(asset, id);
+}
+
+Json structDefault(const Asset& asset, const StructDef& shape, int depth, const Context* context)
 {
     Json made = Json::object();
     for (const Param& field : shape.fields) {
@@ -686,12 +697,12 @@ Json structDefault(const Asset& asset, const StructDef& shape, int depth)
             continue;
         }
         const std::optional<Type> fieldType = parseType(field.type);
-        made[field.name] = fieldType ? defaultOf(asset, *fieldType, depth + 1) : Json(nullptr);
+        made[field.name] = fieldType ? defaultOf(asset, *fieldType, depth + 1, context) : Json(nullptr);
     }
     return made;
 }
 
-Json defaultOf(const Asset& asset, const Type& type, int depth)
+Json defaultOf(const Asset& asset, const Type& type, int depth, const Context* context)
 {
     if (depth > 8) {
         return nullptr;
@@ -728,11 +739,11 @@ Json defaultOf(const Asset& asset, const Type& type, int depth)
     case Base::Object:
         return nullptr;
     case Base::Struct: {
-        const StructDef* shape = findStruct(asset, type.name);
-        return shape == nullptr ? Json(nullptr) : structDefault(asset, *shape, depth);
+        const StructDef* shape = typeStruct(asset, context, type.name);
+        return shape == nullptr ? Json(nullptr) : structDefault(asset, *shape, depth, context);
     }
     case Base::Enum: {
-        const EnumDef* choices = findEnum(asset, type.name);
+        const EnumDef* choices = typeEnum(asset, context, type.name);
         return choices == nullptr || choices->options.empty() ? Json(nullptr) : Json(choices->options.front());
     }
     }
@@ -1198,10 +1209,10 @@ const Dispatcher* findDispatcher(const Asset& asset, std::string_view id) noexce
     return found == asset.dispatchers.end() ? nullptr : &*found;
 }
 
-nlohmann::json defaultValue(const Asset& asset, std::string_view type)
+nlohmann::json defaultValue(const Asset& asset, std::string_view type, const Context* context)
 {
     const std::optional<Type> parsed = parseType(type);
-    return parsed ? defaultOf(asset, *parsed, 0) : nlohmann::json(nullptr);
+    return parsed ? defaultOf(asset, *parsed, 0, context) : nlohmann::json(nullptr);
 }
 
 }

@@ -850,6 +850,7 @@ constexpr Entry kEntries[] = {
     {"reason:constant", QT_TRANSLATE_NOOP("Blueprint", "This variable is const, so it cannot be set")},
     {"section:structs", QT_TRANSLATE_NOOP("Blueprint", "Structures")},
     {"section:enums", QT_TRANSLATE_NOOP("Blueprint", "Enums")},
+    {"section:codeTypes", QT_TRANSLATE_NOOP("Blueprint", "Code types")},
     {"section:classes", QT_TRANSLATE_NOOP("Blueprint", "Classes")},
     {"badge:struct", QT_TRANSLATE_NOOP("Blueprint", "struct")},
     {"badge:enum", QT_TRANSLATE_NOOP("Blueprint", "enum")},

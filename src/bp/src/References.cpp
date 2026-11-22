@@ -1,5 +1,7 @@
 #include "gs/bp/References.h"
 
+#include "CodeTypes.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Blueprint.h"
 #include "gs/bp/Nodes.h"
@@ -189,20 +191,14 @@ Target resolveTarget(const Asset& asset, const Context& context, std::string_vie
         return {RefKind::Dispatcher, dispatcher->id, dispatcher->name};
     }
     if (head == "struct") {
-        for (const StructDef& definition : asset.structs) {
-            if (definition.id != rest && definition.name != rest) {
-                continue;
-            }
-            return {RefKind::StructDef, definition.id, definition.name};
+        if (const StructDef* definition = findStruct(context, asset, rest)) {
+            return {RefKind::StructDef, definition->id, definition->name};
         }
         return {};
     }
     if (head == "enum") {
-        for (const EnumDef& definition : asset.enums) {
-            if (definition.id != rest && definition.name != rest) {
-                continue;
-            }
-            return {RefKind::EnumDef, definition.id, definition.name};
+        if (const EnumDef* definition = findEnum(context, asset, rest)) {
+            return {RefKind::EnumDef, definition->id, definition->name};
         }
         return {};
     }
