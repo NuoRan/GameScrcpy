@@ -833,7 +833,11 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
     const bool resizable = isVisible() && plain(windowStates()) && !m_mini;
     const bool hadLogic = m_logicShown;
     if (entering) {
-        m_editRestore = resizable ? geometry() : QRect();
+        if (resizable) {
+            m_editRestore = geometry();
+        } else {
+            m_editRestore = m_fullScreen && m_normalGeometry.isValid() ? m_normalGeometry : QRect();
+        }
         m_editAspect = m_aspect;
     }
     if (m_editor != nullptr) {
@@ -857,8 +861,13 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
         m_overlay->setProperty("reservedTop", reservedTop());
     }
     enablePointer();
-    if (!entering && resizable && m_editRestore.isValid() && std::abs(m_aspect - m_editAspect) < 0.01) {
+    if (!entering && m_editRestore.isValid() && (resizable || m_fullScreen) &&
+        std::abs(m_aspect - m_editAspect) < 0.01) {
+        if (m_fullScreen) {
+            setFullScreen(false);
+        }
         setGeometry(m_editRestore);
+        m_editRestore = QRect();
         layoutContent();
     } else if (resizable) {
         resize(width() + reservedRight() - oldRight,
