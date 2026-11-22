@@ -60,14 +60,6 @@ Item {
     Component.onCompleted: sidebar.bench.setWatching(sidebar.watching)
 
     FolderDialog {
-        id: recordingPicker
-
-        title: qsTr("Choose a recording")
-        currentFolder: sidebar.bench.recordingsFolder()
-        onAccepted: sidebar.bench.runOnRecording(recordingPicker.selectedFolder)
-    }
-
-    FolderDialog {
         id: debugRecordPicker
 
         title: qsTr("Choose a debug record")
@@ -210,16 +202,6 @@ Item {
                 font.pixelSize: Theme.type.caption.size
             }
 
-            Button {
-                objectName: "runAgain"
-                tone: "primary"
-                iconName: "play"
-                text: qsTr("Run")
-                enabled: sidebar.bench.canRun
-                toolTip: sidebar.bench.runNote
-                onClicked: sidebar.bench.run()
-            }
-
             Text {
                 objectName: "breakpointNote"
                 width: parent.width
@@ -231,14 +213,6 @@ Item {
                       : qsTr("Breakpoints stop the logic only while Debug is on.")
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.caption.size
-            }
-
-            Button {
-                objectName: "runOnRecording"
-                iconName: "flask-conical"
-                text: qsTr("Run on a recording…")
-                enabled: sidebar.bench.hasLogic && sidebar.bench.task === "" && !sidebar.bench.replaying
-                onClicked: recordingPicker.open()
             }
 
             Button {

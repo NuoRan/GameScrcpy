@@ -802,7 +802,7 @@ const NewFileEntry* entryWith(const std::vector<NewFileEntry>& entries, const QS
 
 }
 
-TEST_CASE("R10: the new-file menu offers the blueprints this folder can still get")
+TEST_CASE("R10: the new-file menu offers the blueprints this folder can make, and the component ones it can open")
 {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
@@ -827,8 +827,12 @@ TEST_CASE("R10: the new-file menu offers the blueprints this folder can still ge
     put(dir.filePath(QStringLiteral("logic.gsbp")), "{}\n");
     put(dir.filePath(QStringLiteral("controls/jump.gsbp")), "{}\n");
     const std::vector<NewFileEntry> rest = newFileEntries(dir.path(), controls, false, false);
-    CHECK(idsOf(rest) == QStringList{QStringLiteral("library"), QStringLiteral("control:fire-2"),
-                                     QStringLiteral("code"), QStringLiteral("file")});
+    CHECK(idsOf(rest) == QStringList{QStringLiteral("library"), QStringLiteral("control:jump"),
+                                     QStringLiteral("control:fire-2"), QStringLiteral("code"),
+                                     QStringLiteral("file")});
+    const NewFileEntry* const kept = entryWith(rest, QStringLiteral("control:jump"));
+    REQUIRE(kept != nullptr);
+    CHECK(kept->path == QStringLiteral("controls/jump.gsbp"));
 
     const std::vector<NewFileEntry> task = newFileEntries(dir.path(), {}, true, false);
     CHECK(idsOf(task) ==

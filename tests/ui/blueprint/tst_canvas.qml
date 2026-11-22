@@ -772,6 +772,23 @@ Item {
             compare(pastes.count, 1)
         }
 
+        function test_r10_controlZAsksToUndoAndControlYOrShiftControlZToRedo() {
+            const undos = createTemporaryObject(spyComponent, root, { signalName: "undoRequested" })
+            const redos = createTemporaryObject(spyComponent, root, { signalName: "redoRequested" })
+            canvas.forceActiveFocus()
+            keyClick(Qt.Key_Z, Qt.ControlModifier)
+            compare(undos.count, 1)
+            keyClick(Qt.Key_Y, Qt.ControlModifier)
+            compare(redos.count, 1)
+            keyClick(Qt.Key_Z, Qt.ControlModifier | Qt.ShiftModifier)
+            compare(redos.count, 2)
+            const readOnly = mock.eventGraph()
+            readOnly.readOnly = true
+            canvas.graph = readOnly
+            keyClick(Qt.Key_Z, Qt.ControlModifier)
+            compare(undos.count, 1)
+        }
+
         function test_eachPageBringsBackItsOwnView() {
             canvas.graph = mock.eventGraph()
             canvas.viewState = { x: 100, y: 50, zoom: 1.5 }

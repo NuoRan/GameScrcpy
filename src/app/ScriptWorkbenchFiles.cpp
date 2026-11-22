@@ -623,9 +623,6 @@ std::vector<NewFileEntry> newFileEntries(const QString& folder, const std::vecto
                 continue;
             }
             const QString path = QStringLiteral("controls/%1.gsbp").arg(control.id);
-            if (!missing(path)) {
-                continue;
-            }
             entries.push_back(NewFileEntry{
                 .id = QStringLiteral("control:") + control.id,
                 .kind = QStringLiteral("blueprint"),

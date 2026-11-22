@@ -559,6 +559,33 @@ Item {
             compare(spec.description, "要去的地方")
         }
 
+        function test_r10_aVariableNeedsANameBeforeItCanBeSaved() {
+            variableEditor.spec = {
+                key: "", name: "", kind: "bool", container: "single", keyKind: "text", value: "false",
+                category: "", description: "", keep: false, editable: false, constant: false,
+                scope: "file", pageTitle: "主页", canBeEditable: false,
+                types: [{ value: "bool", text: "开关" }],
+                containers: [{ value: "single", text: "一个" }],
+                keyKinds: [{ value: "text", text: "文字" }]
+            }
+            const nameField = findChild(variableEditor, "bpVarName")
+            const save = findChild(variableEditor, "bpVarSave")
+            verify(nameField !== null)
+            verify(save !== null)
+            compare(nameField.errorText, "Enter a name")
+            verify(!save.enabled)
+            const message = findChild(nameField, "fieldError")
+            verify(message !== null)
+            verify(message.visible)
+            compare(message.Accessible.name, "Enter a name")
+            nameField.text = "目标"
+            nameField.textEdited()
+            compare(nameField.errorText, "")
+            verify(save.enabled)
+            mouseClick(save)
+            compare(savedVariables.count, 1)
+        }
+
         function test_typeEditorTakesItsTypeListFromTheModel() {
             typeEditorProbe.info = {
                 types: [{ value: "bool", text: "开关" }, { value: "point", text: "位置" }],
@@ -1018,6 +1045,18 @@ Item {
             compare(opened, 1)
             componentTabs.parentTitle = ""
             verify(!link.visible)
+        }
+
+        function test_r10_theReferencesPageSaysWhenNothingWasSearched() {
+            referencesPanel.references = ({ open: true, scope: "blueprint", name: "", what: "", count: 0, rows: [] })
+            wait(0)
+            const empty = findChild(referencesPanel, "referencesEmpty")
+            verify(empty !== null)
+            verify(empty.visible)
+            compare(empty.text, "Nothing searched yet")
+            compare(findChild(referencesPanel, "referencesTitle").text, "")
+            compare(referencesPanel.Accessible.name, "Nothing searched yet")
+            compare(findChild(referencesPanel, "referencesScope").visible, true)
         }
     }
 }

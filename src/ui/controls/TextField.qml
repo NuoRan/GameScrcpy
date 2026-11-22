@@ -105,6 +105,7 @@ T.TextField {
     Text {
         id: message
 
+        objectName: "fieldError"
         visible: control.hasError && control.showsMessage
         y: control.height - control.messageHeight + Theme.space.xs
         width: control.width
@@ -113,5 +114,8 @@ T.TextField {
         color: Theme.colors.dangerText
         font.pixelSize: Theme.type.caption.size
         wrapMode: Text.Wrap
+
+        Accessible.role: Accessible.StaticText
+        Accessible.name: control.errorText
     }
 }

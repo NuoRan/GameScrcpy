@@ -20,6 +20,11 @@ Item {
 
     signal jumped(string path, int line, int column)
     signal blueprintProblemChosen(string page, string node)
+    signal referencesTabOpened()
+
+    function showConsole() {
+        tabs.currentIndex = 0
+    }
 
     function colorOf(level: string): color {
         if (level === "error")
@@ -39,6 +44,10 @@ Item {
                                  ? { text: qsTr("Problems"), count: panel.problemCount } : qsTr("Problems"),
                 (panel.bench.references.count ?? 0) > 0
                 ? { text: qsTr("References"), count: panel.bench.references.count } : qsTr("References")]
+        onActivated: index => {
+            if (index === 2)
+                panel.referencesTabOpened()
+        }
     }
 
     Connections {

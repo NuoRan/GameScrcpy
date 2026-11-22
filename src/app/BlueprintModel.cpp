@@ -1916,6 +1916,18 @@ void BlueprintModel::setReferenceScope(bool profile)
     emit blueprintReferencesChanged();
 }
 
+void BlueprintModel::showReferences()
+{
+    m_referenceWhat.clear();
+    m_referenceName.clear();
+    m_referenceProfile = false;
+    m_references = QVariantMap{{QStringLiteral("open"), true},
+                               {QStringLiteral("scope"), QStringLiteral("blueprint")},
+                               {QStringLiteral("name"), QString()},
+                               {QStringLiteral("what"), QString()}};
+    emit blueprintReferencesChanged();
+}
+
 void BlueprintModel::closeReferences()
 {
     if (m_references.isEmpty()) {

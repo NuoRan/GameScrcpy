@@ -20,6 +20,8 @@ FocusScope {
     readonly property bool textMode: (references.mode ?? "") === "text"
     readonly property string query: references.query ?? ""
     readonly property bool wide: profile || textMode
+    readonly property bool searched: textMode ? query !== ""
+                                              : String(references.what ?? "") !== "" || rows.length > 0
     readonly property var lines: {
         const made = []
         let last = ""
@@ -45,7 +47,7 @@ FocusScope {
     objectName: "blueprintReferences"
 
     Accessible.role: Accessible.Pane
-    Accessible.name: title.text
+    Accessible.name: title.text !== "" ? title.text : emptyState.text
 
     onReferencesChanged: sync()
     Component.onCompleted: sync()
@@ -134,6 +136,8 @@ FocusScope {
                         return panel.query === "" ? "" : panel.found > 0
                                ? qsTr("%n block(s) match %1", "", panel.found).arg(panel.query)
                                : qsTr("No block matches %1").arg(panel.query)
+                    if (!panel.searched)
+                        return ""
                     return panel.found > 0 ? qsTr("%n reference(s) to %1", "", panel.found).arg(panel.name)
                                            : qsTr("No references to %1").arg(panel.name)
                 }
@@ -292,6 +296,8 @@ FocusScope {
     }
 
     Text {
+        id: emptyState
+
         objectName: "referencesEmpty"
         anchors.centerIn: list
         width: Math.min(implicitWidth, list.width - 2 * Theme.space.lg)
@@ -301,6 +307,8 @@ FocusScope {
             if (panel.textMode)
                 return panel.query === "" ? qsTr("Type to find a block in every blueprint of this profile")
                                           : qsTr("Nothing in this profile matches %1").arg(panel.query)
+            if (!panel.searched)
+                return qsTr("Nothing searched yet")
             return panel.profile ? qsTr("Nothing in this profile uses %1").arg(panel.name)
                                  : qsTr("Nothing in this blueprint uses %1").arg(panel.name)
         }
