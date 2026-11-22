@@ -266,6 +266,26 @@ TEST_CASE("R10: date and time pins are milliseconds, whole numbers and text")
     CHECK(pinOf(inside.inputs, "from")->type == "text");
     CHECK(pinOf(inside.inputs, "to")->type == "text");
     CHECK(inside.outputs[0].type == "bool");
+
+    const std::vector<std::pair<std::string, std::string>> timeInputs{
+        {"time.break", "time"},   {"time.format", "time"}, {"time.add", "time"},
+        {"time.between", "from"}, {"time.between", "to"},  {"time.startOfDay", "time"},
+        {"time.isTimeOfDayBetween", "time"}};
+    for (const std::pair<std::string, std::string>& one : timeInputs) {
+        const std::string label = one.first + "." + one.second;
+        INFO(label);
+        const NodeSpec spec = specOfNode(one.first);
+        const PinSpec* pin = pinOf(spec.inputs, one.second);
+        REQUIRE(pin != nullptr);
+        CHECK(pin->type == "float");
+    }
+    for (const std::string block : {"time.now", "time.make", "time.add", "time.startOfDay", "time.todayAt"}) {
+        INFO(block);
+        const NodeSpec spec = specOfNode(block);
+        const PinSpec* pin = pinOf(spec.outputs, "time");
+        REQUIRE(pin != nullptr);
+        CHECK(pin->type == "float");
+    }
 }
 
 TEST_CASE("R10: date and time titles and pin labels come from the labels")
@@ -421,18 +441,56 @@ TEST_CASE("R10: the compiled date and time blocks call the runtime helpers")
     CHECK(result.javascript.find("dayOfYear: __t.dayOfYear") != std::string::npos);
 }
 
-TEST_CASE("R10: a date made with numbers reaches the break block without a conversion")
+TEST_CASE("R10: every date and time pin is a float like the result of time.now and joins without a conversion")
 {
     Json nodes = Json::array();
     nodes.push_back(node("n1", "time.make", Json::object(), Json{{"year", 2025}, {"month", 6}, {"day", 10}}));
     nodes.push_back(node("n2", "time.break"));
-    Json wires = Json::array();
-    wires.push_back(wire("n1", "time", "n2", "time"));
-    const Asset asset = assetOf(fileJson(std::move(nodes), std::move(wires)));
+    nodes.push_back(node("n3", "time.format"));
+    nodes.push_back(node("n4", "time.add"));
+    nodes.push_back(node("n5", "time.between"));
+    nodes.push_back(node("n6", "time.startOfDay"));
+    nodes.push_back(node("n7", "time.todayAt"));
+    nodes.push_back(node("n8", "time.isTimeOfDayBetween"));
+    nodes.push_back(node("n9", "time.now"));
+    nodes.push_back(node("n10", "call.api", Json{{"member", "time.now"}}));
+    const Asset asset = assetOf(fileJson(std::move(nodes), Json::array()));
     const std::shared_ptr<Context> context = makeContext();
     const Graph& graph = asset.graphs.front();
-    const Connection plain = checkConnection(asset, graph, *context, PinRef{"n1", "time"}, PinRef{"n2", "time"});
-    CHECK(plain.join == Join::Plain);
-    CHECK(plain.fromType == "float");
-    CHECK(plain.toType == "float");
+    const Node* stopwatchNode = findNode(graph, "n10");
+    REQUIRE(stopwatchNode != nullptr);
+    const NodeSpec stopwatch = specOf(asset, graph, *stopwatchNode, *context);
+    const PinSpec* stopwatchResult = pinOf(stopwatch.outputs, "result");
+    REQUIRE(stopwatchResult != nullptr);
+    CHECK(stopwatchResult->type == "float");
+
+    const std::vector<PinRef> sources{PinRef{"n1", "time"}, PinRef{"n4", "time"}, PinRef{"n6", "time"},
+                                      PinRef{"n7", "time"}, PinRef{"n9", "time"}, PinRef{"n10", "result"}};
+    const std::vector<PinRef> targets{PinRef{"n2", "time"}, PinRef{"n3", "time"}, PinRef{"n4", "time"},
+                                      PinRef{"n5", "from"}, PinRef{"n5", "to"},   PinRef{"n6", "time"},
+                                      PinRef{"n8", "time"}};
+    for (const PinRef& from : sources) {
+        for (const PinRef& to : targets) {
+            if (from.node == to.node) {
+                continue;
+            }
+            const std::string route = from.node + "." + from.pin + " -> " + to.node + "." + to.pin;
+            INFO(route);
+            const Connection joined = checkConnection(asset, graph, *context, from, to);
+            CHECK(joined.join == Join::Plain);
+            CHECK(joined.fromType == "float");
+            CHECK(joined.toType == "float");
+        }
+    }
+
+    Json wired = Json::array();
+    wired.push_back(node("n1", "time.make", Json::object(), Json{{"year", 2025}, {"month", 6}, {"day", 10}}));
+    wired.push_back(node("n2", "time.break"));
+    Json wires = Json::array();
+    wires.push_back(wire("n1", "time", "n2", "time"));
+    const CompileResult result = compileOf(fileJson(std::move(wired), std::move(wires)));
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__bp.time.of(__bp.pure(__f, __e, \"n1\", ") != std::string::npos);
+    CHECK(result.javascript.find("__bp.convert(") == std::string::npos);
 }
