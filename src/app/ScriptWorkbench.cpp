@@ -1723,12 +1723,14 @@ void ScriptWorkbench::runOnRecording(const QUrl& recording)
         return;
     }
     if (!m_hasLogic) {
+        addConsoleLine(tr("Add logic to run it"), log::Level::Warning);
         emit notify(tr("Add logic to run it"), QStringLiteral("warn"));
         return;
     }
-    if (!QFileInfo(QDir(folder).filePath(QStringLiteral("session.json"))).isFile()) {
-        emit notify(tr("%1 is not a recording: choose a folder whose name ends in .gsrec").arg(name),
-                    QStringLiteral("bad"));
+    if (!recordingFolderReady(folder)) {
+        const QString problem = tr("%1 is not a recording: choose a folder whose name ends in .gsrec").arg(name);
+        addConsoleLine(problem, log::Level::Warning);
+        emit notify(problem, QStringLiteral("bad"));
         return;
     }
     bool wroteScript = false;
@@ -1737,6 +1739,9 @@ void ScriptWorkbench::runOnRecording(const QUrl& recording)
             continue;
         }
         if (!saveDocument(*document)) {
+            const QString problem = tr("Could not save %1 before running on the recording").arg(document->path());
+            addConsoleLine(problem, log::Level::Error);
+            emit notify(problem, QStringLiteral("bad"));
             return;
         }
         wroteScript = wroteScript || document->script();
@@ -1746,12 +1751,15 @@ void ScriptWorkbench::runOnRecording(const QUrl& recording)
     }
     const QString program = tool();
     if (!QFileInfo::exists(program)) {
-        emit notify(tr("Could not run on the recording: gs.exe is missing next to GameScrcpy"), QStringLiteral("bad"));
+        const QString problem = tr("Could not run on the recording: gs.exe is missing next to GameScrcpy");
+        addConsoleLine(problem, log::Level::Error);
+        emit notify(problem, QStringLiteral("bad"));
         return;
     }
     m_replayName = name;
     m_replayNote = tr("Running on %1…").arg(name);
     addConsoleLine(tr("Running the logic on the recording %1").arg(name), log::Level::Info);
+    emit notify(m_replayNote, QStringLiteral("info"));
     m_replay.setWorkingDirectory(m_folder);
     m_replay.start(program, {QStringLiteral("run"), QDir::toNativeSeparators(m_folder), QStringLiteral("--replay"),
                              QDir::toNativeSeparators(folder), QStringLiteral("--json")});
@@ -1761,7 +1769,9 @@ void ScriptWorkbench::runOnRecording(const QUrl& recording)
 QUrl ScriptWorkbench::recordingsFolder() const
 {
     const AppSettings* settings = AppSettings::instance();
-    return QUrl::fromLocalFile(settings != nullptr ? recordingsLocation(*settings) : defaultRecordingsLocation());
+    const QString root = settings != nullptr ? recordingsLocation(*settings) : defaultRecordingsLocation();
+    QDir().mkpath(root);
+    return QUrl::fromLocalFile(root);
 }
 
 bool ScriptWorkbench::hasTests() const

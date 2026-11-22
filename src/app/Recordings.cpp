@@ -527,6 +527,13 @@ QUrl Recordings::locationUrl() const
     return QUrl::fromLocalFile(recordingsLocation(m_settings));
 }
 
+QUrl Recordings::ensureLocation() const
+{
+    const QString root = recordingsLocation(m_settings);
+    QDir().mkpath(root);
+    return QUrl::fromLocalFile(root);
+}
+
 Expected<std::shared_ptr<record::Recorder>, QString> Recordings::start(RecordingStart begin)
 {
     if (running(begin.serial)) {

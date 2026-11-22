@@ -162,6 +162,7 @@ QtObject {
     final readonly property int bpPinRow: 24
     final readonly property int bpImageRow: 38
     final readonly property int bpPin: 10
+    final readonly property int bpPinHit: 16
     final readonly property int bpExecWidth: 9
     final readonly property int bpExecHeight: 12
     final readonly property real bpWire: 2.2

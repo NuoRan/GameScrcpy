@@ -39,6 +39,7 @@ struct ScriptFile {
 [[nodiscard]] QStringList watchedFolders(const QString& folder);
 [[nodiscard]] QString logicEntryIn(const QString& folder);
 [[nodiscard]] bool controlBlueprintsIn(const QString& folder);
+[[nodiscard]] bool recordingFolderReady(const QString& folder);
 
 struct ScriptProblem {
     QString file;

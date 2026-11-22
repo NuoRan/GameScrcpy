@@ -25,6 +25,9 @@ Item {
     property var keyName: null
     property var hintOf: null
     property bool showOptional: false
+    property bool revealOptional: false
+    property real zoom: 1
+    property var acceptPin: null
     property real glowLevel: 0
     readonly property string kind: info.kind ?? "action"
     readonly property string tone: info.tone ?? "flow"
@@ -35,7 +38,8 @@ Item {
     readonly property string problem: info.problem ?? ""
     readonly property bool fixable: (info.fix ?? "") === "missing"
     readonly property string breakpoint: info.breakpoint ?? ""
-    readonly property var layout: internal.arrange(info, showOptional)
+    readonly property bool allShown: showOptional || revealOptional
+    readonly property var layout: internal.arrange(info, allShown)
     readonly property bool compact: pure && layout.rows.length === 0
     readonly property real bodyTop: pure ? Theme.size.bpPure : Theme.size.bpHeader + internal.pad
     readonly property real rowsBottom: bodyTop + layout.height
@@ -449,6 +453,7 @@ Item {
 
             Rectangle {
                 readonly property bool output: true
+                readonly property real hitZoom: node.zoom > 0 ? node.zoom : 1
 
                 objectName: "bpPin_" + node.key + "_" + (node.compactPin.name ?? "")
                 anchors.verticalCenter: parent.verticalCenter
@@ -467,7 +472,7 @@ Item {
                     id: compactArea
 
                     anchors.fill: parent
-                    anchors.margins: -Theme.space.xs
+                    anchors.margins: -Math.max(Theme.space.xs, (Theme.size.bpPinHit / hitZoom - parent.width) / 2)
                     preventStealing: true
                     hoverEnabled: true
                     cursorShape: node.readOnly ? Qt.ArrowCursor : Qt.CrossCursor
@@ -545,6 +550,8 @@ Item {
                         readOnly: node.readOnly
                         keyName: node.keyName
                         describe: node.hintOf
+                        zoom: node.zoom
+                        acceptPin: node.acceptPin
                         target: node.targets === null ? "" : node.targets["in:" + (inputPin.pin.name ?? "")] ?? ""
                         valueTag: node.values === null ? "" : node.values[inputPin.pin.name ?? ""] ?? ""
                         onHandlePressed: (button, modifiers, scene) => node.pinPressed(inputPin.pin.name, false,
@@ -576,6 +583,8 @@ Item {
                         nodeKey: node.key
                         readOnly: node.readOnly
                         describe: node.hintOf
+                        zoom: node.zoom
+                        acceptPin: node.acceptPin
                         target: node.targets === null ? "" : node.targets["out:" + (outputPin.pin.name ?? "")] ?? ""
                         valueTag: node.values === null ? "" : node.values[outputPin.pin.name ?? ""] ?? ""
                         onHandlePressed: (button, modifiers, scene) => node.pinPressed(outputPin.pin.name, true,

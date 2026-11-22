@@ -121,6 +121,7 @@ Window {
                     objectName: "debug"
                     anchors.verticalCenter: parent.verticalCenter
                     iconName: "activity"
+                    visible: root.bench.task === ""
                     text: root.bench.debugging ? qsTr("Stop debugging") : qsTr("Debug")
                     selected: root.bench.debugging
                     onClicked: root.bench.debug(!root.bench.debugging)
