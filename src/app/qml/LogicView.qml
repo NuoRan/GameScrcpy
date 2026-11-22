@@ -293,6 +293,7 @@ Item {
     function openReferencesTab() {
         if (!view.blueprint)
             return
+        consolePanel.showConsole()
         const item = blueprintSidebar.currentItem
         const what = item !== null ? view.referenceWhat(String(item.section ?? ""), String(item.item ?? "")) : ""
         if (what !== "")

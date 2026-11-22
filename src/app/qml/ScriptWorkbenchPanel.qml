@@ -22,6 +22,10 @@ Item {
     signal blueprintProblemChosen(string page, string node)
     signal referencesTabOpened()
 
+    function showConsole() {
+        tabs.currentIndex = 0
+    }
+
     function colorOf(level: string): color {
         if (level === "error")
             return Theme.colors.dangerText
