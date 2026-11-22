@@ -466,7 +466,7 @@ bool nodeAsync(Build& b, const Graph& graph, const Node& node, std::set<std::str
     }
     if (node.type == "call.library" || node.type == "call.blueprint" || node.type == "call.event"
         || node.type == "dispatcher.call") {
-        return true;
+        return !specOfNode(b, graph, node).pure;
     }
     if (node.type == "call.api") {
         const Api* api = b.context.api.get();
