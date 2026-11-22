@@ -208,7 +208,7 @@ TEST_CASE("importing copies usable profiles under a free name and refuses the re
     const QVariantMap result = library.importFiles({QUrl::fromLocalFile(source.filePath(QStringLiteral("shooter.json"))),
                                                     QUrl::fromLocalFile(source.filePath(QStringLiteral("broken.json"))),
                                                     QUrl(QStringLiteral("https://example.com/remote.json"))});
-    CHECK(result[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter")});
+    CHECK(result[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter (2)")});
     const QVariantList failed = result[QStringLiteral("failed")].toList();
     REQUIRE(failed.size() == 2);
     CHECK(failed[0].toMap()[QStringLiteral("file")].toString() == QStringLiteral("broken.json"));
@@ -219,7 +219,7 @@ TEST_CASE("importing copies usable profiles under a free name and refuses the re
 
     const QVariantMap again =
         library.importFiles({QUrl::fromLocalFile(dir.filePath(QStringLiteral("shooter-2.json")))});
-    CHECK(again[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter")});
+    CHECK(again[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter (2)")});
     CHECK(library.all().size() == 2);
 }
 
@@ -255,6 +255,9 @@ TEST_CASE("profiles are duplicated, exported and removed, and cycling stays with
     QFile exported(out.filePath(QStringLiteral("x.json")));
     REQUIRE(exported.open(QIODevice::ReadOnly));
     CHECK(exported.readAll() == QByteArray(kShooter));
+    CHECK(library.exportTo(QStringLiteral("shooter"), QUrl::fromLocalFile(out.filePath(QStringLiteral("x.gsprofile")))));
+    CHECK(archived(out.filePath(QStringLiteral("x.gsprofile"))) == std::vector<std::string>{"profile.json"});
+    CHECK(library.isProfileFile(QUrl::fromLocalFile(out.filePath(QStringLiteral("x.gsprofile")))));
 
     CHECK(library.remove(copy));
     CHECK(discarded.size() == 1);
@@ -938,7 +941,7 @@ TEST_CASE("a profile folder travels as a .gsprofile package with its logic and p
     CHECK(receiver.find(QStringLiteral("demo"))->logic);
 
     const QVariantMap again = receiver.importFiles({QUrl::fromLocalFile(package)}, true);
-    CHECK(again[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo")});
+    CHECK(again[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo (2)")});
     CHECK(receiver.find(QStringLiteral("demo-2")) != nullptr);
 
     const QVariantMap unasked = receiver.importFiles({QUrl::fromLocalFile(root.filePath(QStringLiteral("demo")))});
@@ -947,7 +950,7 @@ TEST_CASE("a profile folder travels as a .gsprofile package with its logic and p
     CHECK(receiver.all().size() == 2);
     const QVariantMap folder =
         receiver.importFiles({QUrl::fromLocalFile(root.filePath(QStringLiteral("demo")))}, true);
-    CHECK(folder[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo")});
+    CHECK(folder[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Logic demo (3)")});
     CHECK(QFile::exists(received.filePath(QStringLiteral("demo-3/res/a.txt"))));
     CHECK_FALSE(QFileInfo::exists(received.filePath(QStringLiteral("demo-3/node_modules"))));
     CHECK_FALSE(QFileInfo::exists(received.filePath(QStringLiteral("demo-3/.git"))));
@@ -1146,4 +1149,40 @@ TEST_CASE("R10: a profile whose logic is a blueprint counts as having logic")
     REQUIRE(control != nullptr);
     CHECK(control->logic);
     CHECK(gs::app::logicEntryOf(control->folder) == "logic.ts");
+}
+
+TEST_CASE("R10: a profile made, imported or copied under a name already shown gets a number after it")
+{
+    const Application app;
+    QTemporaryDir dir;
+    QTemporaryDir source;
+    REQUIRE(dir.isValid());
+    REQUIRE(source.isValid());
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    write(source.filePath(QStringLiteral("shooter.json")), kShooter);
+    write(source.filePath(QStringLiteral("driving.json")), kDriving);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    gs::input::Profile racer = loaded(kRacer);
+    racer.meta.name = "Shooter";
+    const QString first = library.add(racer);
+    CHECK(first == QStringLiteral("Shooter-2"));
+    REQUIRE(library.find(first) != nullptr);
+    CHECK(library.find(first)->name == QStringLiteral("Shooter (2)"));
+    CHECK(QFile::exists(dir.filePath(QStringLiteral("Shooter-2.json"))));
+
+    const QVariantMap result = library.importFiles({QUrl::fromLocalFile(source.filePath(QStringLiteral("shooter.json"))),
+                                                    QUrl::fromLocalFile(source.filePath(QStringLiteral("driving.json")))});
+    CHECK(result[QStringLiteral("imported")].toStringList() ==
+          QStringList{QStringLiteral("Shooter (3)"), QStringLiteral("Driving")});
+    REQUIRE(library.find(QStringLiteral("shooter-3")) != nullptr);
+    CHECK(library.find(QStringLiteral("shooter-3"))->name == QStringLiteral("Shooter (3)"));
+    CHECK(library.find(QStringLiteral("driving"))->name == QStringLiteral("Driving"));
+
+    const QString copy = library.duplicate(QStringLiteral("shooter"));
+    CHECK(copy == QStringLiteral("shooter-copy"));
+    CHECK(library.find(copy)->name == QStringLiteral("Shooter copy"));
+    const QString second = library.duplicate(QStringLiteral("shooter"));
+    CHECK(library.find(second)->name == QStringLiteral("Shooter copy (2)"));
 }

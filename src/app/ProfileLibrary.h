@@ -117,16 +117,17 @@ signals:
 private:
     [[nodiscard]] ProfileEntry read(const std::filesystem::path& path, const QString& id, QByteArray& contents) const;
     void adoptComponents(const std::filesystem::path& folder);
-    [[nodiscard]] QString importFolder(const QString& source, const QStringList& reserved, QString& name,
-                                       QString& reason);
-    [[nodiscard]] QString importPackage(const QString& source, const QStringList& reserved, QString& name,
-                                        QString& reason);
+    [[nodiscard]] QString importFolder(const QString& source, const QStringList& reserved,
+                                       const QStringList& reservedNames, QString& name, QString& reason);
+    [[nodiscard]] QString importPackage(const QString& source, const QStringList& reserved,
+                                        const QStringList& reservedNames, QString& name, QString& reason);
     void describe(ProfileEntry& entry, const QByteArray& contents) const;
     [[nodiscard]] std::filesystem::path patchPath(const QString& id) const;
     void applyUserPatch(ProfileEntry& entry, QByteArray& contents) const;
     bool savePatch(const ProfileEntry& entry, const input::Profile& profile);
     bool write(const std::filesystem::path& path, std::string_view contents) const;
     [[nodiscard]] QString freeId(const QString& base, const QStringList& reserved = {}) const;
+    [[nodiscard]] QString uniqueName(const QString& name, const QStringList& reserved = {}) const;
     [[nodiscard]] QString problemText(const input::LoadResult& loaded) const;
 
     static inline ProfileLibrary* s_instance = nullptr;
