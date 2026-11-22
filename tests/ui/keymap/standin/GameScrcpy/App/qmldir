@@ -1,0 +1,20 @@
+module GameScrcpy.App
+singleton AppSettings 1.0 AppSettings.qml
+singleton ComponentLibrary 1.0 ComponentLibrary.qml
+singleton DeviceManager 1.0 DeviceManager.qml
+singleton ExtensionHost 1.0 ExtensionHost.qml
+singleton HardwareAccess 1.0 HardwareAccess.qml
+singleton ProfileLibrary 1.0 ProfileLibrary.qml
+ProfileEditor 1.0 ProfileEditor.qml
+ScriptWorkbench 1.0 ScriptWorkbench.qml
+NewComponentDialog 1.0 NewComponentDialog.qml
+ExportPackageDialog 1.0 ExportPackageDialog.qml
+CopyToMineDialog 1.0 CopyToMineDialog.qml
+KeyProperties 1.0 KeyProperties.qml
+KeymapDraftLayer 1.0 KeymapDraftLayer.qml
+KeyHintLayer 1.0 KeyHintLayer.qml
+LogicView 1.0 LogicView.qml
+TourOverlay 1.0 TourOverlay.qml
+SaveAsDialog 1.0 SaveAsDialog.qml
+RenameProfileDialog 1.0 RenameProfileDialog.qml
+RestoreDialog 1.0 RestoreDialog.qml

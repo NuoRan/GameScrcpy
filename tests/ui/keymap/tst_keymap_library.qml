@@ -1,0 +1,78 @@
+import QtQuick
+import QtTest
+
+Item {
+    id: root
+
+    width: 860
+    height: 500
+
+    TestCase {
+        id: test
+
+        name: "KeymapLibrary"
+        when: windowShown
+
+        property var editor: null
+
+        function initTestCase() {
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/KeymapEditor.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            test.editor = component.createObject(root, {
+                width: root.width,
+                height: root.height,
+                serial: "demo",
+                picture: Qt.rect(0, 0, 288, 640),
+                barTop: 0
+            })
+            verify(test.editor !== null)
+        }
+
+        function cleanupTestCase() {
+            if (test.editor !== null)
+                test.editor.destroy()
+            test.editor = null
+        }
+
+        function library() {
+            return findChild(test.editor, "library")
+        }
+
+        function tileOf(item) {
+            let node = item
+            while (node !== null && node.objectName !== "componentTile")
+                node = node.parent
+            return node
+        }
+
+        function test_R10_theLastComponentIsReachableAtTheBottom() {
+            const view = library()
+            verify(view !== null)
+            verify(view.contentHeight > view.height)
+            view.contentY = view.contentHeight - view.height
+            const fresh = findChild(view, "newComponent")
+            verify(fresh !== null)
+            const tile = tileOf(fresh)
+            verify(tile !== null)
+            const at = tile.mapToItem(view, 0, 0)
+            verify(at.y >= 0)
+            verify(at.y + tile.height <= view.height)
+        }
+
+        function test_R10_theLibraryHasAScrollBar() {
+            const view = library()
+            verify(view !== null)
+            verify(findChild(view, "libraryScrollBar") !== null)
+        }
+
+        function test_R10_theWheelOverATileScrollsTheLibrary() {
+            const view = library()
+            view.contentY = 0
+            const tile = findChild(view, "componentTile")
+            verify(tile !== null)
+            const at = tile.mapToItem(view, tile.width / 2, tile.height / 2)
+            mouseWheel(view, at.x, at.y, 0, -120)
+            tryVerify(() => view.contentY > 0)
+        }
+    }
+}
