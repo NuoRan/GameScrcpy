@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -60,13 +61,13 @@ Item {
     }
 
     function start(task: var) {
+        page.chosen = task.id
         let phones = task.phones.filter(serial => page.mirroring(serial))
         if (phones.length === 0 && page.mirrors.length === 1)
             phones = [page.mirrors[0].serial]
         if (phones.length === 0) {
             page.notify(page.mirrors.length === 0 ? qsTr("Mirror a phone first, then start the task on it")
                                                   : qsTr("Tick the phones to run %1 on").arg(task.name), "warn")
-            page.chosen = task.id
             return
         }
         for (const serial of phones) {
@@ -238,6 +239,8 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         contentHeight: listColumn.implicitHeight + Theme.size.panelPaddingV
 
+        T.ScrollBar.vertical: ScrollBar {}
+
         Column {
             id: listColumn
 
@@ -256,6 +259,8 @@ Item {
                     objectName: "taskCard"
                     width: listColumn.width
                     active: page.current !== null && page.current.id === card.modelData.id
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: card.modelData.name
 
                     TapHandler {
                         onTapped: page.chosen = card.modelData.id
@@ -463,6 +468,9 @@ Item {
                     objectName: "historyRow"
                     width: listColumn.width
                     height: Theme.size.listItem
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: [page.whenText(line.modelData.whenMs), line.modelData.phone,
+                                      page.resultText(line.modelData)].join(qsTr(", "))
 
                     Rectangle {
                         anchors.bottom: parent.bottom
