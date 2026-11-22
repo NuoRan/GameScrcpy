@@ -328,6 +328,59 @@ TEST_CASE("F11 in a mirror window toggles full screen for that window's device a
     CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_F11))});
 }
 
+TEST_CASE("R10: Escape on a mirror window reaches the window itself before the game, unless a profile or a shortcut claims it")
+{
+    Fixture fixture;
+    DeviceFacts phone;
+    phone.connected = true;
+    phone.serial = QStringLiteral("B");
+    fixture.host.list.push_back(phone);
+    fixture.mirror = QStringLiteral("B");
+    const QString press = QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_Escape));
+    int asked = 0;
+    bool handled = true;
+    fixture.dispatcher.setEscapeAction([&asked, &handled](QQuickWindow&) {
+        ++asked;
+        return handled;
+    });
+
+    fixture.press(Qt::Key_Escape);
+    CHECK(asked == 1);
+    CHECK(fixture.log().isEmpty());
+
+    handled = false;
+    fixture.press(Qt::Key_Escape);
+    CHECK(asked == 2);
+    CHECK(fixture.log() == QStringList{press});
+
+    fixture.window->setProperty("log", QString());
+    fixture.dispatcher.setBlocked([](const QString& serial, const QKeyEvent& key) {
+        return serial == QStringLiteral("B") && key.key() == Qt::Key_Escape;
+    });
+    fixture.press(Qt::Key_Escape);
+    CHECK(asked == 2);
+    CHECK(fixture.log() == QStringList{press});
+
+    fixture.window->setProperty("log", QString());
+    fixture.dispatcher.setBlocked({});
+    fixture.commands.applyUserShortcuts({{"device.back", "Escape"}});
+    fixture.press(Qt::Key_Escape);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("key B 4")});
+    CHECK(asked == 2);
+    CHECK(fixture.log().isEmpty());
+
+    fixture.item("field")->forceActiveFocus();
+    fixture.commands.applyUserShortcuts({});
+    fixture.press(Qt::Key_Escape);
+    CHECK(asked == 2);
+
+    fixture.item("probe")->forceActiveFocus();
+    fixture.mirror.reset();
+    fixture.press(Qt::Key_Escape);
+    CHECK(asked == 2);
+    CHECK(fixture.log() == QStringList{press});
+}
+
 TEST_CASE("a mirror window passes keys the profile binds on to the window and runs the other shortcuts (ADR-0070)")
 {
     Fixture fixture;

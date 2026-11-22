@@ -146,13 +146,22 @@ bool ShortcutDispatcher::eventFilter(QObject* watched, QEvent* event)
         return m_held.contains(code);
     }
     m_held.remove(code);
-    if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier && m_escapeHeld && m_escapeHeld(*window)) {
+    const bool escape = key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier;
+    if (escape && m_escapeHeld && m_escapeHeld(*window)) {
         return false;
     }
     const std::optional<QString> mirror = m_mirrorOf ? m_mirrorOf(*window) : std::nullopt;
     const QString id = m_commands.match(Commands::keysOf(*key), mirror ? CommandScope::Mirror : CommandScope::Hub);
     if (id.isEmpty()) {
-        return false;
+        if (!escape || !mirror || !m_escapeAction || (m_blocked && m_blocked(*mirror, *key))) {
+            return false;
+        }
+        const QQuickItem* focus = window->activeFocusItem();
+        if (listOpen(focus) || modalOpen(*window) ||
+            (focus != nullptr && focus->flags().testFlag(QQuickItem::ItemAcceptsInputMethod))) {
+            return false;
+        }
+        return m_escapeAction(*window);
     }
     const QString serial = mirror.value_or(QString());
     if (mirror && m_blocked && m_blocked(serial, *key)) {

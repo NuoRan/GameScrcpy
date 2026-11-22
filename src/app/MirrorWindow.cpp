@@ -1153,6 +1153,27 @@ bool MirrorWindow::pinCursor(std::uintptr_t window) const
            platform::pinCursorInClientArea(window, center.x() / width(), center.y() / height());
 }
 
+bool MirrorWindow::handleEscape()
+{
+    if (m_overlay != nullptr) {
+        bool dismissed = false;
+        if (QMetaObject::invokeMethod(m_overlay.data(), "dismissTransient", Q_RETURN_ARG(bool, dismissed)) &&
+            dismissed) {
+            return true;
+        }
+    }
+    if (!m_fullScreen || m_keymap) {
+        return false;
+    }
+    for (const QQuickItem* item = activeFocusItem(); item != nullptr; item = item->parentItem()) {
+        if (item->inherits("QQuickPopupItem")) {
+            return false;
+        }
+    }
+    setFullScreen(false);
+    return true;
+}
+
 void MirrorWindow::setFullScreen(bool on)
 {
     if (on == m_fullScreen) {

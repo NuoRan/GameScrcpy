@@ -60,6 +60,7 @@ public:
     void attachOverlay(QQmlEngine& engine);
     void setFullScreen(bool on);
     [[nodiscard]] bool fullScreen() const noexcept { return m_fullScreen; }
+    [[nodiscard]] bool handleEscape();
     void setMini(bool on);
     [[nodiscard]] bool mini() const noexcept { return m_mini; }
     void setEditor(ProfileEditor* editor);
