@@ -224,17 +224,15 @@ void Recorder::video(const protocol::MediaPacket& packet)
                            *track.session == packet.header.session && state.videoInfo &&
                            *state.videoInfo == *info;
         track.session = packet.header.session;
-        if (again) {
-            state.enqueue(protocol::MediaChannel::Video, packet, track);
-            return;
-        }
         track.configured = false;
         track.keyed = false;
         track.latestPtsUs.reset();
         track.keyPtsUs.reset();
         track.askedPtsUs.reset();
-        ++state.videoSessions;
         if (info != nullptr) {
+            if (!again) {
+                ++state.videoSessions;
+            }
             state.videoInfo = *info;
             if (state.width == 0) {
                 state.width = info->frameWidth;
