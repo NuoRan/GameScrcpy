@@ -139,7 +139,8 @@ std::vector<Segment> segmentsOf(MediaReader& reader)
         }
         if (packet->header.kind == protocol::MediaKind::Session) {
             const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet->session);
-            if (info != nullptr && open && open->session == packet->header.session && open->info == *info) {
+            if (info != nullptr && open && open->session == packet->header.session &&
+                open->info == *info) {
                 continue;
             }
             close(at);

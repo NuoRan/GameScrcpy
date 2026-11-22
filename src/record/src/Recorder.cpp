@@ -220,8 +220,9 @@ void Recorder::video(const protocol::MediaPacket& packet)
     switch (packet.header.kind) {
     case protocol::MediaKind::Session: {
         const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session);
-        const bool again = info != nullptr && track.session && *track.session == packet.header.session &&
-                           state.videoInfo && *state.videoInfo == *info;
+        const bool again = info != nullptr && track.session &&
+                           *track.session == packet.header.session && state.videoInfo &&
+                           *state.videoInfo == *info;
         track.session = packet.header.session;
         if (again) {
             state.enqueue(protocol::MediaChannel::Video, packet, track);

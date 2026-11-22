@@ -1166,7 +1166,8 @@ bool MirrorWindow::handleEscape()
 {
     if (m_overlay != nullptr) {
         bool dismissed = false;
-        if (QMetaObject::invokeMethod(m_overlay.data(), "dismissTransient", Q_RETURN_ARG(bool, dismissed)) &&
+        if (QMetaObject::invokeMethod(m_overlay.data(), "dismissTransient",
+                                      Q_RETURN_ARG(bool, dismissed)) &&
             dismissed) {
             return true;
         }
