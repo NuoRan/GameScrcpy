@@ -439,3 +439,25 @@ TEST_CASE("R10: swap and resize change the list in place")
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.toasts()) == "c,b,a|c,b|c,b,,");
 }
+
+TEST_CASE("R10: swapping outside the list changes nothing")
+{
+    const nlohmann::json file = bpfile(
+        nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "var.get", {{"variable", "v1"}}),
+                               bpn("n3", "list.swap"), joinNode("n4"), toastNode("n5")}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n3", "then", "n5", "exec"),
+                               bpw("n2", "value", "n3", "list"), bpw("n2", "value", "n4", "parts"),
+                               bpw("n4", "result", "n5", "message")}),
+        nlohmann::json::array({{{"id", "v1"},
+                                {"name", "items"},
+                                {"type", "list<text>"},
+                                {"default", nlohmann::json::array({"a", "b"})}}}));
+    nlohmann::json withValues = file;
+    withValues["graphs"][0]["nodes"][2]["values"] = {{"a", 0}, {"b", 5}};
+    withValues["graphs"][0]["nodes"][3]["values"] = {{"separator", ","}};
+    Harness harness;
+    harness.load(compiled(withValues));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "a,b");
+}

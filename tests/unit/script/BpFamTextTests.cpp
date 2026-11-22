@@ -396,7 +396,10 @@ TEST_CASE("R10: the added text blocks reverse, compare, read characters and form
                                    {{"value", 1234.5}, {"decimals", 2}, {"grouping", true}}),
                                toastNode("n18"),
                                bpn("n19", "text.fromNumber", nlohmann::json::object(), {{"value", -1234.5}}),
-                               toastNode("n20")}),
+                               toastNode("n20"),
+                               bpn("n21", "text.charAt", nlohmann::json::object(),
+                                   {{"text", "abc"}, {"index", -1}}),
+                               bpn("n22", "text.isEmpty"), toastNode("n23")}),
         nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "result", "n3", "message"),
                                bpw("n3", "then", "n5", "exec"), bpw("n4", "result", "n5", "message"),
                                bpw("n5", "then", "n7", "exec"), bpw("n6", "result", "n7", "message"),
@@ -406,10 +409,11 @@ TEST_CASE("R10: the added text blocks reverse, compare, read characters and form
                                bpw("n13", "index", "n14", "message"), bpw("n14", "then", "n16", "exec"),
                                bpw("n15", "result", "n16", "message"), bpw("n16", "then", "n18", "exec"),
                                bpw("n17", "result", "n18", "message"), bpw("n18", "then", "n20", "exec"),
-                               bpw("n19", "result", "n20", "message")}));
+                               bpw("n19", "result", "n20", "message"), bpw("n20", "then", "n23", "exec"),
+                               bpw("n21", "result", "n22", "text"), bpw("n22", "result", "n23", "message")}));
     Harness harness;
     harness.load(compiled(file));
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.toasts()) == "三二一|true|true|二|true|2|700|1,234.50|-1234.50");
+    CHECK(joined(harness.toasts()) == "三二一|true|true|二|true|2|700|1,234.50|-1234.50|true");
 }
