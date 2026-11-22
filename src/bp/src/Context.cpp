@@ -780,6 +780,9 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     std::string code;
     if (readFile(folder / std::string(kCodeLibrary), kMostLibraryBytes, code)) {
         context->external = codeLibraryFunctions(code);
+        for (External& entry : codeDispatchers(code)) {
+            context->external.push_back(std::move(entry));
+        }
     }
     readComponentBase(*context, folder, module);
     const std::vector<LoadedBlueprint> blueprints = readBlueprints(folder, module);

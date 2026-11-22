@@ -2420,8 +2420,9 @@ Outcome Blueprint::arrange(std::string_view page) const
         for (const Node& root : source->nodes) {
             const bool eventRoot = root.type == "event.load" || root.type == "event.key" || root.type == "event.control"
                                 || root.type == "event.api" || root.type == "event.custom" || root.type == "event.task"
-                                || root.type == "event.ready" || root.type == "event.override"
-                                || root.type == "function.entry" || root.type == "state.entry";
+                                || root.type == "event.codeDispatcher" || root.type == "event.ready"
+                                || root.type == "event.override" || root.type == "function.entry"
+                                || root.type == "state.entry";
             if (!eventRoot || placed.contains(root.id)) {
                 continue;
             }

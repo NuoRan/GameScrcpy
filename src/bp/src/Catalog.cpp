@@ -316,8 +316,12 @@ private:
         std::vector<detail::FamilyEntry> entries;
         detail::familyCatalog(a, g, c, entries);
         for (detail::FamilyEntry& entry : entries) {
+            const std::string title = entry.groupTitle;
             add(std::move(entry.id), std::move(entry.group), std::move(entry.node), std::move(entry.english),
                 std::move(entry.keywords));
+            if (!title.empty()) {
+                items.back().entry.groupTitle = title;
+            }
         }
     }
 
@@ -700,6 +704,9 @@ void Builder::dispatchers()
 void Builder::externals()
 {
     for (const External& external : c.external) {
+        if (external.kind == ExternalKind::Dispatcher) {
+            continue;
+        }
         const bool library = external.file == kCodeLibrary || external.file == kBlueprintLibrary;
         const std::string type = library ? "call.library" : "call.blueprint";
         const std::string category = external.signature.category;

@@ -81,7 +81,7 @@ struct InterfaceInfo {
     std::vector<std::string> implementers;
 };
 
-enum class ExternalKind : std::uint8_t { Function, Event };
+enum class ExternalKind : std::uint8_t { Function, Event, Dispatcher };
 
 struct External {
     std::string file;
@@ -128,5 +128,6 @@ struct Context {
                                                    std::shared_ptr<const Api> api, const Labels* labels);
 [[nodiscard]] std::vector<External> externalsOf(const Asset& asset, std::string_view file);
 [[nodiscard]] std::vector<External> codeLibraryFunctions(std::string_view typescript);
+[[nodiscard]] std::vector<External> codeDispatchers(std::string_view typescript);
 
 }
