@@ -6932,13 +6932,16 @@ void DeviceManager::forgetProfile(const QString& id)
     int phones = 0;
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
+        const bool applied = row.profileId == id;
         const bool editing = row.editingId == id;
-        if (!editing && row.profileId != id) {
+        if (!applied && !editing) {
             continue;
         }
-        row.profileId.clear();
-        row.profile.reset();
-        ++phones;
+        if (applied) {
+            row.profileId.clear();
+            row.profile.reset();
+            ++phones;
+        }
         if (editing) {
             finishEditing(row.serial, false);
         } else {
