@@ -25,7 +25,8 @@ bool mine(std::string_view type)
     if (type == "set.api" || type == "set.control") {
         return false;
     }
-    return type.starts_with("array.") || type.starts_with("map.") || type.starts_with("set.");
+    return type.starts_with("array.") || type.starts_with("map.") || type.starts_with("set.")
+        || type.starts_with("list.");
 }
 
 std::string label(const Context& context, std::string_view key, std::string_view english)
@@ -469,6 +470,72 @@ bool setSpec(const Asset& asset, const Graph& graph, const Node& node, const Con
     return false;
 }
 
+bool listSpec(const Asset& asset, const Graph& graph, const Node& node, const Context& context, NodeSpec& spec)
+{
+    const std::string& type = node.type;
+    if (!type.starts_with("list.")) {
+        return false;
+    }
+    const std::string element = elementType(asset, graph, node, "list", Container::List, context);
+    const std::string list = "list<" + element + ">";
+    spec.icon = "layers";
+    if (type == "list.random") {
+        spec.pure = true;
+        spec.tone = Tone::Pure;
+        spec.title = label(context, "node:listRandom", "Random Item");
+        addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
+        addOutput(spec, asset, context, "value", label(context, "pin:value", "Value"), element);
+        addOutput(spec, asset, context, "index", label(context, "pin:index", "Index"), "int");
+        return true;
+    }
+    if (type == "list.first" || type == "list.last") {
+        spec.pure = true;
+        spec.tone = Tone::Pure;
+        spec.title = label(context, type == "list.first" ? "node:listFirst" : "node:listLast",
+                           type == "list.first" ? "First" : "Last");
+        addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
+        addOutput(spec, asset, context, "value", label(context, "pin:value", "Value"), element);
+        return true;
+    }
+    if (type == "list.isEmpty") {
+        spec.pure = true;
+        spec.tone = Tone::Pure;
+        spec.title = label(context, "node:listIsEmpty", "Is Empty");
+        addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
+        addOutput(spec, asset, context, "result", label(context, "pin:result", "Result"), "bool");
+        return true;
+    }
+    if (type == "list.sum" || type == "list.average") {
+        spec.pure = true;
+        spec.tone = Tone::Pure;
+        spec.title = label(context, type == "list.sum" ? "node:listSum" : "node:listAverage",
+                           type == "list.sum" ? "Sum" : "Average");
+        addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
+        addOutput(spec, asset, context, "result", label(context, "pin:result", "Result"), "float");
+        return true;
+    }
+    if (type == "list.swap") {
+        spec.tone = Tone::Action;
+        spec.title = label(context, "node:listSwap", "Swap");
+        addExecIn(spec);
+        addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
+        addInput(spec, asset, context, "a", label(context, "pin:a", "A"), "int");
+        addInput(spec, asset, context, "b", label(context, "pin:b", "B"), "int");
+        addExecOut(spec);
+        return true;
+    }
+    if (type == "list.resize") {
+        spec.tone = Tone::Action;
+        spec.title = label(context, "node:listResize", "Resize");
+        addExecIn(spec);
+        addInput(spec, asset, context, "list", label(context, "pin:list", "List"), list, false);
+        addInput(spec, asset, context, "size", label(context, "pin:size", "Size"), "int", false);
+        addExecOut(spec);
+        return true;
+    }
+    return false;
+}
+
 bool collectionSpec(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                     NodeSpec& spec)
 {
@@ -476,7 +543,7 @@ bool collectionSpec(const Asset& asset, const Graph& graph, const Node& node, co
         return false;
     }
     return arraySpec(asset, graph, node, context, spec) || mapSpec(asset, graph, node, context, spec)
-        || setSpec(asset, graph, node, context, spec);
+        || setSpec(asset, graph, node, context, spec) || listSpec(asset, graph, node, context, spec);
 }
 
 Node madeNode(std::string type, nlohmann::json data)
@@ -539,6 +606,15 @@ void collectionsCatalog(const Asset&, const Graph&, const Context&, std::vector<
     entry(entries, "set.length", "set", nlohmann::json::object(), "Length", "length size count 长度");
     entry(entries, "set.add", "set", nlohmann::json::object(), "Add", "add 添加");
     entry(entries, "set.remove", "set", nlohmann::json::object(), "Remove", "remove delete 删除");
+    entry(entries, "list.random", "list", nlohmann::json::object(), "Random Item",
+          "random pick item index 随机 一项");
+    entry(entries, "list.first", "list", nlohmann::json::object(), "First", "first head start 第一项");
+    entry(entries, "list.last", "list", nlohmann::json::object(), "Last", "last tail end 最后一项");
+    entry(entries, "list.isEmpty", "list", nlohmann::json::object(), "Is Empty", "empty blank nothing 空");
+    entry(entries, "list.sum", "list", nlohmann::json::object(), "Sum", "sum total add numbers 求和");
+    entry(entries, "list.average", "list", nlohmann::json::object(), "Average", "average mean numbers 平均值");
+    entry(entries, "list.swap", "list", nlohmann::json::object(), "Swap", "swap exchange two 交换");
+    entry(entries, "list.resize", "list", nlohmann::json::object(), "Resize", "resize grow shrink length 调整大小");
 }
 
 bool countRange(std::string_view type, int& least, int& most)
@@ -802,6 +878,28 @@ bool collectionsPure(Build& b, const Graph& graph, const Node& node)
         put(b, "return { length: __bp.collections.setLength(" + inExpr(b, graph, node, "set") + ") };");
         return true;
     }
+    if (type == "list.random") {
+        const std::string element = elementType(asset, graph, node, "list", Container::List, context);
+        put(b, "const __c = __bp.collections.listRandom(" + inExpr(b, graph, node, "list") + ");");
+        put(b, "return { value: __c.valid ? __c.value : " + defaultOf(b, element) + ", index: __c.index };");
+        return true;
+    }
+    if (type == "list.first" || type == "list.last") {
+        const std::string element = elementType(asset, graph, node, "list", Container::List, context);
+        const std::string call = type == "list.first" ? "listFirst" : "listLast";
+        put(b, "const __c = __bp.collections." + call + "(" + inExpr(b, graph, node, "list") + ");");
+        put(b, "return { value: __c.valid ? __c.value : " + defaultOf(b, element) + " };");
+        return true;
+    }
+    if (type == "list.isEmpty") {
+        put(b, "return { result: __bp.collections.listIsEmpty(" + inExpr(b, graph, node, "list") + ") };");
+        return true;
+    }
+    if (type == "list.sum" || type == "list.average") {
+        const std::string call = type == "list.sum" ? "listSum" : "listAverage";
+        put(b, "return { result: __bp.collections." + call + "(" + inExpr(b, graph, node, "list") + ") };");
+        return true;
+    }
     return false;
 }
 
@@ -886,6 +984,19 @@ bool collectionsExec(Build& b, const Graph& graph, const Node& node, std::string
     if (type == "set.remove") {
         put(b, "__f.out[" + id + "] = { removed: __bp.collections.setRemove(" + inExpr(b, graph, node, "set") + ", "
                 + inExpr(b, graph, node, "item") + ") };");
+        emitNext(b, graph, node, "then");
+        return true;
+    }
+    if (type == "list.swap") {
+        put(b, "__bp.collections.listSwap(" + inExpr(b, graph, node, "list") + ", " + inExpr(b, graph, node, "a")
+                + ", " + inExpr(b, graph, node, "b") + ");");
+        emitNext(b, graph, node, "then");
+        return true;
+    }
+    if (type == "list.resize") {
+        const std::string element = elementType(b.asset, graph, node, "list", Container::List, b.context);
+        put(b, "__bp.collections.listResize(" + inExpr(b, graph, node, "list") + ", "
+                + inExpr(b, graph, node, "size") + ", " + defaultOf(b, element) + ");");
         emitNext(b, graph, node, "then");
         return true;
     }

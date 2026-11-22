@@ -173,6 +173,85 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "text"));
         return true;
     }
+    if (type == "text.reverse") {
+        spec.tone = Tone::Pure;
+        spec.pure = true;
+        spec.icon = "type";
+        spec.title = nodeText(context, "node:textReverse", "Reverse");
+        spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
+        spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "text"));
+        return true;
+    }
+    if (type == "text.isEmpty") {
+        spec.tone = Tone::Pure;
+        spec.pure = true;
+        spec.icon = "type";
+        spec.title = nodeText(context, "node:textIsEmpty", "Is Empty");
+        spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
+        spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "bool"));
+        return true;
+    }
+    if (type == "text.equalsIgnoreCase") {
+        spec.tone = Tone::Pure;
+        spec.pure = true;
+        spec.icon = "type";
+        spec.title = nodeText(context, "node:textEqualsIgnoreCase", "Equal (Ignore Case)");
+        spec.inputs.push_back(textPin(asset, context, "a", nodeText(context, "pin:a", "A"), "text"));
+        spec.inputs.push_back(textPin(asset, context, "b", nodeText(context, "pin:b", "B"), "text"));
+        spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "bool"));
+        return true;
+    }
+    if (type == "text.charAt") {
+        spec.tone = Tone::Pure;
+        spec.pure = true;
+        spec.icon = "type";
+        spec.title = nodeText(context, "node:textCharAt", "Get Character");
+        spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
+        spec.inputs.push_back(textPin(asset, context, "index", nodeText(context, "pin:index", "Index"), "int"));
+        spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "text"));
+        return true;
+    }
+    if (type == "text.findLast") {
+        spec.tone = Tone::Pure;
+        spec.pure = true;
+        spec.icon = "type";
+        spec.title = nodeText(context, "node:textFindLast", "Find Last");
+        spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
+        spec.inputs.push_back(textPin(asset, context, "part", nodeText(context, "pin:part", "Looking for"), "text"));
+        spec.outputs.push_back(textPin(asset, context, "index", nodeText(context, "pin:index", "Index"), "int"));
+        return true;
+    }
+    if (type == "text.padRight") {
+        spec.tone = Tone::Pure;
+        spec.pure = true;
+        spec.icon = "type";
+        spec.title = nodeText(context, "node:textPadRight", "Right Pad");
+        spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
+        spec.inputs.push_back(textPin(asset, context, "width", nodeText(context, "pin:width", "Width"), "int"));
+        spec.inputs.push_back(textPin(asset, context, "fill", nodeText(context, "pin:fill", "Fill"), "text"));
+        spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "text"));
+        return true;
+    }
+    if (type == "text.fromNumber") {
+        spec.tone = Tone::Pure;
+        spec.pure = true;
+        spec.icon = "type";
+        spec.title = nodeText(context, "node:textFromNumber", "Number to Text");
+        spec.inputs.push_back(textPin(asset, context, "value", nodeText(context, "pin:value", "Value"), "float"));
+        PinSpec decimals =
+            textPin(asset, context, "decimals", nodeText(context, "pin:decimals", "Decimals"), "int", true);
+        decimals.defaultValue = 2;
+        decimals.min = 0.0;
+        decimals.max = 20.0;
+        decimals.step = 1.0;
+        spec.inputs.push_back(std::move(decimals));
+        PinSpec grouping =
+            textPin(asset, context, "grouping", nodeText(context, "pin:grouping", "Group digits"), "bool", true);
+        grouping.defaultValue = false;
+        spec.inputs.push_back(std::move(grouping));
+        spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "text"));
+        return true;
+    }
     if (type == "text.print") {
         spec.tone = Tone::Action;
         spec.icon = "terminal";
@@ -278,6 +357,41 @@ void textCatalog(const Asset&, const Graph&, const Context&, std::vector<FamilyE
                                   .node = block("text.repeat"),
                                   .english = "Repeat",
                                   .keywords = "repeat times duplicate multiply text"});
+    entries.push_back(FamilyEntry{.id = "text.reverse",
+                                  .group = "text",
+                                  .node = block("text.reverse"),
+                                  .english = "Reverse",
+                                  .keywords = "reverse backwards flip text 反转 倒过来"});
+    entries.push_back(FamilyEntry{.id = "text.isEmpty",
+                                  .group = "text",
+                                  .node = block("text.isEmpty"),
+                                  .english = "Is Empty",
+                                  .keywords = "empty blank nothing length text 空 是否为空"});
+    entries.push_back(FamilyEntry{.id = "text.equalsIgnoreCase",
+                                  .group = "text",
+                                  .node = block("text.equalsIgnoreCase"),
+                                  .english = "Equal (Ignore Case)",
+                                  .keywords = "equal equals same ignore case compare text 相等 相同 不区分大小写"});
+    entries.push_back(FamilyEntry{.id = "text.charAt",
+                                  .group = "text",
+                                  .node = block("text.charAt"),
+                                  .english = "Get Character",
+                                  .keywords = "character char letter at index text 第几个 字符"});
+    entries.push_back(FamilyEntry{.id = "text.findLast",
+                                  .group = "text",
+                                  .node = block("text.findLast"),
+                                  .english = "Find Last",
+                                  .keywords = "find last index search text 最后 查找"});
+    entries.push_back(FamilyEntry{.id = "text.padRight",
+                                  .group = "text",
+                                  .node = block("text.padRight"),
+                                  .english = "Right Pad",
+                                  .keywords = "pad right fill width align text 右边 补齐"});
+    entries.push_back(FamilyEntry{.id = "text.fromNumber",
+                                  .group = "text",
+                                  .node = block("text.fromNumber"),
+                                  .english = "Number to Text",
+                                  .keywords = "number to text format decimals grouping thousand 数字 转文字 千位分隔"});
     entries.push_back(FamilyEntry{.id = "text.print",
                                   .group = "log",
                                   .node = block("text.print"),
@@ -400,6 +514,37 @@ bool textPure(Build& b, const Graph& graph, const Node& node)
     if (type == "text.repeat") {
         put(b, std::string("return { result: __bp.text.repeat(") + inExpr(b, graph, node, "text") + ", "
                 + pinValue(b, graph, node, "times", "int", "2") + ") };");
+        return true;
+    }
+    if (type == "text.reverse" || type == "text.isEmpty") {
+        const std::string helper = type == "text.reverse" ? "reverse" : "isEmpty";
+        put(b, std::string("return { result: __bp.text.") + helper + "(" + inExpr(b, graph, node, "text") + ") };");
+        return true;
+    }
+    if (type == "text.equalsIgnoreCase") {
+        put(b, std::string("return { result: __bp.text.equals(") + inExpr(b, graph, node, "a") + ", "
+                + inExpr(b, graph, node, "b") + ") };");
+        return true;
+    }
+    if (type == "text.charAt") {
+        put(b, std::string("return { result: __bp.text.charAt(") + inExpr(b, graph, node, "text") + ", "
+                + inExpr(b, graph, node, "index") + ") };");
+        return true;
+    }
+    if (type == "text.findLast") {
+        put(b, std::string("return { index: __bp.text.findLast(") + inExpr(b, graph, node, "text") + ", "
+                + inExpr(b, graph, node, "part") + ") };");
+        return true;
+    }
+    if (type == "text.padRight") {
+        put(b, std::string("return { result: __bp.text.padRight(") + inExpr(b, graph, node, "text") + ", "
+                + inExpr(b, graph, node, "width") + ", " + inExpr(b, graph, node, "fill") + ") };");
+        return true;
+    }
+    if (type == "text.fromNumber") {
+        put(b, std::string("return { result: __bp.text.fromNumber(") + inExpr(b, graph, node, "value") + ", "
+                + pinValue(b, graph, node, "decimals", "int", "2") + ", "
+                + pinValue(b, graph, node, "grouping", "bool", "false") + ") };");
         return true;
     }
     return false;

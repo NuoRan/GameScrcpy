@@ -574,3 +574,198 @@ TEST_CASE("R10: the expression understands exp, log, sign, trunc, asin, acos and
         CHECK(result.javascript.find("Math." + name + "(") != std::string::npos);
     }
 }
+
+TEST_CASE("R10: the added math blocks have the pins of the contract")
+{
+    struct Case {
+        std::string_view type;
+        std::string inputs;
+        std::string outputs;
+    };
+    const std::vector<Case> cases{
+        {"math.wrap", "value,min,max", "result"},
+        {"math.fraction", "value", "result"},
+        {"math.snap", "value,grid", "result"},
+        {"math.interpTo", "current,target,deltaTime,speed", "result"},
+        {"math.ease", "a,b,alpha", "result"},
+        {"math.logBase", "value,base", "result"},
+        {"math.square", "value", "result"},
+        {"math.degToRad", "degrees", "result"},
+        {"math.radToDeg", "radians", "result"},
+        {"math.bitAnd", "a,b", "result"},
+        {"math.bitOr", "a,b", "result"},
+        {"math.bitXor", "a,b", "result"},
+        {"math.bitNot", "value", "result"},
+        {"math.shiftLeft", "value,shift", "result"},
+        {"math.shiftRight", "value,shift", "result"},
+    };
+    for (const Case& item : cases) {
+        CAPTURE(item.type);
+        const NodeSpec spec = specOfNode(std::string(item.type));
+        CHECK(spec.known);
+        CHECK(spec.pure);
+        CHECK(spec.tone == Tone::Pure);
+        CHECK_FALSE(spec.latent);
+        CHECK(joinIds(spec.inputs) == item.inputs);
+        CHECK(joinIds(spec.outputs) == item.outputs);
+        REQUIRE(spec.outputs.size() == 1);
+        CHECK(spec.outputs[0].id == "result");
+        CHECK_FALSE(spec.title.empty());
+    }
+    CHECK(specOfNode("math.wrap").outputs[0].type == "any");
+    CHECK(specOfNode("math.square").outputs[0].type == "any");
+    CHECK(specOfNode("math.bitAnd").outputs[0].type == "int");
+    CHECK(specOfNode("math.bitAnd").inputs[0].type == "int");
+    const NodeSpec snap = specOfNode("math.snap");
+    const PinSpec* grid = pinOf(snap.inputs, "grid");
+    REQUIRE(grid != nullptr);
+    CHECK(grid->type == "float");
+    CHECK(grid->label == "Grid");
+    const NodeSpec conversion = specOfNode("math.radToDeg");
+    const PinSpec* radians = pinOf(conversion.inputs, "radians");
+    REQUIRE(radians != nullptr);
+    CHECK(radians->label == "Radians");
+    const NodeSpec wrap = specOfNode("math.wrap");
+    for (const PinSpec& pin : wrap.inputs) {
+        CHECK(pin.group == "value");
+        CHECK(pin.editor == "number");
+        CHECK(pin.optional);
+    }
+    CHECK(wrap.outputs[0].group == "value");
+}
+
+TEST_CASE("R10: wrap and square follow the number that is wired")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "var.get", Json{{"variable", "v1"}}));
+    nodes.push_back(node("n2", "var.get", Json{{"variable", "v2"}}));
+    nodes.push_back(node("n3", "math.wrap"));
+    nodes.push_back(node("n4", "math.wrap"));
+    nodes.push_back(node("n5", "math.square"));
+    nodes.push_back(node("n6", "math.square"));
+    Json wires = Json::array();
+    wires.push_back(wire("n1", "value", "n3", "value"));
+    wires.push_back(wire("n2", "value", "n4", "value"));
+    wires.push_back(wire("n1", "value", "n5", "value"));
+    wires.push_back(wire("n2", "value", "n6", "value"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), std::move(wires)));
+    const std::shared_ptr<Context> context = makeContext();
+    const Graph& graph = asset.graphs.front();
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n3"), "result", *context) == "int");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n4"), "result", *context) == "float");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n5"), "result", *context) == "int");
+    CHECK(resolvedType(asset, graph, *findNode(graph, "n6"), "result", *context) == "float");
+}
+
+TEST_CASE("R10: Ease shows its curve and remembers the one that is picked")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "math.ease", Json{{"curve", "sineIn"}}));
+    nodes.push_back(node("n2", "math.ease"));
+    const Asset asset = assetOf(fileJson(std::move(nodes), Json::array()));
+    const Blueprint blueprint = blueprintOf(asset);
+    const auto findField = [](const nlohmann::ordered_json& details,
+                              std::string_view name) -> const nlohmann::ordered_json* {
+        if (!details.contains("groups")) {
+            return nullptr;
+        }
+        for (const nlohmann::ordered_json& group : details["groups"]) {
+            for (const nlohmann::ordered_json& item : group["fields"]) {
+                if (item.value("name", std::string()) == name) {
+                    return &item;
+                }
+            }
+        }
+        return nullptr;
+    };
+    const nlohmann::ordered_json details = blueprint.details("g1", "n1");
+    const nlohmann::ordered_json* curve = findField(details, "curve");
+    REQUIRE(curve != nullptr);
+    CHECK((*curve)["kind"] == "choice");
+    CHECK((*curve)["value"] == "sineIn");
+    REQUIRE((*curve)["choices"].size() == 7);
+    CHECK((*curve)["choices"][0]["value"] == "linear");
+    CHECK((*curve)["choices"][6]["value"] == "easeInOut");
+    const nlohmann::ordered_json plain = blueprint.details("g1", "n2");
+    const nlohmann::ordered_json* standard = findField(plain, "curve");
+    REQUIRE(standard != nullptr);
+    CHECK((*standard)["value"] == "linear");
+
+    const Outcome chosen = blueprint.editDetail("g1", "n2", "curve", "easeOut");
+    REQUIRE_MESSAGE(chosen.ok(), chosen.reason);
+    CHECK(chosen.asset->graphs.front().nodes[1].data["curve"] == "easeOut");
+    const Outcome refused = blueprint.editDetail("g1", "n2", "curve", "bounce");
+    CHECK_FALSE(refused.ok());
+    CHECK_FALSE(refused.reason.empty());
+}
+
+TEST_CASE("R10: the added math blocks compile to their runtime calls")
+{
+    Json nodes = Json::array();
+    nodes.push_back(node("n1", "event.load"));
+    nodes.push_back(node("n2", "math.wrap", Json::object(), Json{{"value", -1}, {"min", 0}, {"max", 3}}));
+    nodes.push_back(node("n3", "math.wrap", Json::object(), Json{{"value", 3.5}, {"min", 0}, {"max", 3}}));
+    nodes.push_back(node("n4", "math.fraction", Json::object(), Json{{"value", -1.25}}));
+    nodes.push_back(node("n5", "math.snap", Json::object(), Json{{"value", 4.6}, {"grid", 2}}));
+    nodes.push_back(node("n6", "math.interpTo", Json::object(),
+                         Json{{"current", 0}, {"target", 10}, {"deltaTime", 0.25}, {"speed", 2}}));
+    nodes.push_back(node("n7", "math.ease", Json{{"curve", "sineOut"}},
+                         Json{{"a", 0}, {"b", 1}, {"alpha", 0.5}}));
+    nodes.push_back(node("n8", "math.logBase", Json::object(), Json{{"value", 8}, {"base", 2}}));
+    nodes.push_back(node("n9", "math.square", Json::object(), Json{{"value", 3}}));
+    nodes.push_back(node("n10", "math.degToRad", Json::object(), Json{{"degrees", 180}}));
+    nodes.push_back(node("n11", "math.radToDeg", Json::object(), Json{{"radians", 1}}));
+    nodes.push_back(node("n12", "math.bitAnd", Json::object(), Json{{"a", 6}, {"b", 3}}));
+    nodes.push_back(node("n13", "math.bitOr", Json::object(), Json{{"a", 6}, {"b", 3}}));
+    nodes.push_back(node("n14", "math.bitXor", Json::object(), Json{{"a", 6}, {"b", 3}}));
+    nodes.push_back(node("n15", "math.bitNot", Json::object(), Json{{"value", 0}}));
+    nodes.push_back(node("n16", "math.shiftLeft", Json::object(), Json{{"value", 1}, {"shift", 4}}));
+    nodes.push_back(node("n17", "math.shiftRight", Json::object(), Json{{"value", -8}, {"shift", 1}}));
+    const CompileResult result = compileOf(fileJson(std::move(nodes), Json::array()));
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__bp.math.wrap(-1, 0, 3, true)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.wrap(3.5, 0, 3, false)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.fraction(-1.25)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.snap(4.6, 2)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.interpTo(0, 10, 0.25, 2)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.ease(0, 1, 0.5, \"sineOut\")") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.logBase(8, 2)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.square(3)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.degToRad(180)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.radToDeg(1)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.bitAnd(6, 3)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.bitOr(6, 3)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.bitXor(6, 3)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.bitNot(0)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.shiftLeft(1, 4)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.shiftRight(-8, 1)") != std::string::npos);
+}
+
+TEST_CASE("R10: the picker offers the added math blocks")
+{
+    const Asset asset = assetOf(fileJson(Json::array(), Json::array()));
+    const std::shared_ptr<Context> context = makeContext();
+    const std::vector<CatalogEntry> entries = catalog(asset, asset.graphs.front(), *context, "", "", "");
+    std::set<std::string> ids;
+    for (const CatalogEntry& entry : entries) {
+        ids.insert(entry.id);
+    }
+    for (const char* id : {"math.wrap", "math.fraction", "math.snap", "math.interpTo", "math.ease", "math.logBase",
+                           "math.square", "math.degToRad", "math.radToDeg", "math.bitAnd", "math.bitOr",
+                           "math.bitXor", "math.bitNot", "math.shiftLeft", "math.shiftRight"}) {
+        CHECK_MESSAGE(ids.contains(id), id);
+    }
+    for (const CatalogEntry& entry : entries) {
+        if (entry.id == "math.wrap") {
+            CHECK(entry.group == "math");
+            CHECK(entry.title == "Wrap");
+            CHECK(entry.node.type == "math.wrap");
+            CHECK_FALSE(entry.latent);
+        }
+        if (entry.id == "math.ease") {
+            CHECK(entry.group == "math");
+            CHECK(entry.node.data["curve"] == "linear");
+        }
+    }
+}

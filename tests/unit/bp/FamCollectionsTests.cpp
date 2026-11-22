@@ -399,3 +399,127 @@ TEST_CASE("R10: the collection blocks compile to their runtime calls")
     CHECK(result.javascript.find("__bp.collections.listSlice(") != std::string::npos);
 }
 
+TEST_CASE("R10: the list blocks have their pins")
+{
+    const gs::bp::Context context = collectionContext();
+    struct Case {
+        std::string_view type;
+        std::string inputs;
+        std::string outputs;
+        bool pure = false;
+    };
+    const std::vector<Case> cases{
+        {"list.random", "list", "value,index", true},
+        {"list.first", "list", "value", true},
+        {"list.last", "list", "value", true},
+        {"list.isEmpty", "list", "result", true},
+        {"list.sum", "list", "result", true},
+        {"list.average", "list", "result", true},
+        {"list.swap", "exec,list,a,b", "then", false},
+        {"list.resize", "exec,list,size", "then", false},
+    };
+    for (const Case& one : cases) {
+        CAPTURE(one.type);
+        const gs::bp::NodeSpec spec = specOfType(context, one.type, nlohmann::json::object());
+        CHECK(spec.known);
+        CHECK(spec.pure == one.pure);
+        CHECK(joined(spec.inputs) == one.inputs);
+        CHECK(joined(spec.outputs) == one.outputs);
+        CHECK_FALSE(spec.title.empty());
+    }
+    const gs::bp::NodeSpec random = specOfType(context, "list.random", nlohmann::json::object());
+    CHECK(random.inputs[0].type == "list<any>");
+    CHECK(random.outputs[0].type == "any");
+    CHECK(random.outputs[1].type == "int");
+    const gs::bp::NodeSpec sum = specOfType(context, "list.sum", nlohmann::json::object());
+    CHECK(sum.outputs[0].type == "float");
+    const gs::bp::NodeSpec swap = specOfType(context, "list.swap", nlohmann::json::object());
+    CHECK(swap.tone == gs::bp::Tone::Action);
+    CHECK(swap.inputs[1].type == "list<any>");
+    CHECK(swap.inputs[2].type == "int");
+}
+
+TEST_CASE("R10: list elements follow the list that is wired")
+{
+    const gs::bp::Context context = collectionContext();
+    const nlohmann::json file = fileOf(
+        nlohmann::json::array({graphOf(
+            nlohmann::json::array({nodeOf("n1", "event.load"), nodeOf("n2", "var.get", {{"variable", "v1"}}),
+                                   nodeOf("n3", "list.first"), nodeOf("n4", "list.random"),
+                                   nodeOf("n5", "list.resize")}),
+            nlohmann::json::array({wireOf("n2", "value", "n3", "list"),
+                                   wireOf("n2", "value", "n4", "list"),
+                                   wireOf("n2", "value", "n5", "list")}))}),
+        textVariable());
+    gs::bp::Asset asset = assetOf(file);
+    const gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const gs::bp::Node* first = gs::bp::findNode(*graph, "n3");
+    const gs::bp::Node* random = gs::bp::findNode(*graph, "n4");
+    REQUIRE(first != nullptr);
+    REQUIRE(random != nullptr);
+    CHECK(gs::bp::resolvedType(asset, *graph, *first, "list", context) == "list<text>");
+    CHECK(gs::bp::resolvedType(asset, *graph, *first, "value", context) == "text");
+    CHECK(gs::bp::resolvedType(asset, *graph, *random, "value", context) == "text");
+}
+
+TEST_CASE("R10: the list blocks compile to their runtime calls")
+{
+    const gs::bp::Context context = collectionContext();
+    nlohmann::json file = fileOf(
+        nlohmann::json::array({graphOf(
+            nlohmann::json::array({nodeOf("n1", "event.load"), nodeOf("n2", "array.make", {{"count", 3}}),
+                                   nodeOf("n3", "list.first"), nodeOf("n4", "list.last"),
+                                   nodeOf("n5", "list.isEmpty"), nodeOf("n6", "list.sum"),
+                                   nodeOf("n7", "list.average"), nodeOf("n8", "list.random"),
+                                   nodeOf("n9", "list.swap"), nodeOf("n10", "list.resize"),
+                                   nodeOf("n11", "call.api", {{"member", "ui.toast"}})}),
+            nlohmann::json::array({wireOf("n1", "then", "n9", "exec"), wireOf("n9", "then", "n10", "exec"),
+                                   wireOf("n10", "then", "n11", "exec"), wireOf("n2", "result", "n3", "list"),
+                                   wireOf("n2", "result", "n4", "list"), wireOf("n2", "result", "n5", "list"),
+                                   wireOf("n2", "result", "n6", "list"), wireOf("n2", "result", "n7", "list"),
+                                   wireOf("n2", "result", "n8", "list"), wireOf("n2", "result", "n9", "list"),
+                                   wireOf("n2", "result", "n10", "list")}))}),
+        textVariable());
+    file["graphs"][0]["nodes"][1]["values"] = {{"0", "a"}, {"1", "b"}, {"2", "c"}};
+    file["graphs"][0]["nodes"][9]["values"] = {{"size", 0}};
+    const gs::bp::CompileResult result =
+        gs::bp::compile(assetOf(file), context, gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+        MESSAGE(diagnostic.code << " " << diagnostic.graph << "/" << diagnostic.node << ": " << diagnostic.text);
+    }
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__bp.collections.listFirst(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.collections.listLast(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.collections.listIsEmpty(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.collections.listSum(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.collections.listAverage(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.collections.listRandom(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.collections.listSwap(") != std::string::npos);
+    CHECK(result.javascript.find("__bp.collections.listResize(") != std::string::npos);
+}
+
+TEST_CASE("R10: the picker offers the list blocks in the list group")
+{
+    const gs::bp::Context context = collectionContext();
+    const gs::bp::Blueprint bp = document(
+        fileOf(nlohmann::json::array({graphOf(nlohmann::json::array({nodeOf("n1", "event.load")}))})), context);
+    const nlohmann::ordered_json entries = bp.catalog("g1", "", "", "");
+    std::map<std::string, std::string, std::less<>> groups;
+    std::map<std::string, std::string, std::less<>> titles;
+    for (const nlohmann::ordered_json& entry : entries) {
+        const std::string id = entry["id"].get<std::string>();
+        groups[id] = entry["group"].get<std::string>();
+        titles[id] = entry["title"].get<std::string>();
+    }
+    for (const char* id : {"list.random", "list.first", "list.last", "list.isEmpty", "list.sum", "list.average",
+                           "list.swap", "list.resize"}) {
+        CHECK_MESSAGE(groups[id] == "List", id);
+    }
+    CHECK(titles["list.random"] == "Random Item");
+    CHECK(titles["list.first"] == "First");
+    CHECK(titles["list.last"] == "Last");
+    CHECK(titles["list.swap"] == "Swap");
+    CHECK(titles["list.resize"] == "Resize");
+}
+

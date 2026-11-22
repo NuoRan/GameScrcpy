@@ -5678,6 +5678,39 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
             const fits = Math.min(wanted, Math.floor(100000 / text.length));
             return text.repeat(fits).slice(0, 100000);
         },
+        reverse: (value) => Array.from(bpTextString(value)).reverse().join(""),
+        isEmpty: (value) => bpTextString(value).length === 0,
+        equals: (left, right) => bpTextString(left).toLowerCase() === bpTextString(right).toLowerCase(),
+        charAt: (value, index) => {
+            const letters = Array.from(bpTextString(value));
+            const at = Math.trunc(Number(index));
+            return Number.isFinite(at) && at >= 0 && at < letters.length ? letters[at] : "";
+        },
+        findLast: (value, part) => bpTextString(value).lastIndexOf(bpTextString(part)),
+        padRight: (value, width, fill) => {
+            const text = bpTextString(value);
+            const size = bpTextCount(width, 100000);
+            if (size <= text.length) {
+                return text;
+            }
+            const unit = bpTextString(fill) === "" ? " " : bpTextString(fill);
+            const need = size - text.length;
+            return text + unit.repeat(Math.ceil(need / unit.length)).slice(0, need);
+        },
+        fromNumber: (value, decimals, grouping) => {
+            const asked = Number(value);
+            const number = Number.isFinite(asked) ? asked : 0;
+            const text = number.toFixed(bpTextCount(decimals, 20));
+            if (grouping !== true) {
+                return text;
+            }
+            const negative = text.startsWith("-");
+            const body = negative ? text.slice(1) : text;
+            const dot = body.indexOf(".");
+            const whole = dot < 0 ? body : body.slice(0, dot);
+            const rest = dot < 0 ? "" : body.slice(dot);
+            return (negative ? "-" : "") + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + rest;
+        },
     });
 )js",
     R"js(    const bpColList = (value) => (Array.isArray(value) ? value : []);
@@ -5829,6 +5862,67 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         },
         setToArray: (set) => Array.from(bpColSet(set)),
         setLength: (set) => bpColSet(set).size,
+        listRandom: (list) => {
+            const items = bpColList(list);
+            if (items.length === 0) {
+                return { valid: false, index: -1 };
+            }
+            const at = Math.floor(Math.random() * items.length);
+            return { valid: true, value: items[at], index: at };
+        },
+        listFirst: (list) => {
+            const items = bpColList(list);
+            return items.length > 0 ? { valid: true, value: items[0] } : { valid: false };
+        },
+        listLast: (list) => {
+            const items = bpColList(list);
+            return items.length > 0 ? { valid: true, value: items[items.length - 1] } : { valid: false };
+        },
+        listIsEmpty: (list) => bpColList(list).length === 0,
+        listSum: (list) => {
+            let total = 0;
+            for (const value of bpColList(list)) {
+                if (typeof value === "number" && Number.isFinite(value)) {
+                    total += value;
+                }
+            }
+            return total;
+        },
+        listAverage: (list) => {
+            const items = bpColList(list);
+            let total = 0;
+            let count = 0;
+            for (let at = 0; at < items.length; at += 1) {
+                const value = items[at];
+                if (typeof value === "number" && Number.isFinite(value)) {
+                    total += value;
+                    count += 1;
+                }
+            }
+            return count === 0 ? 0 : total / count;
+        },
+        listSwap: (list, a, b) => {
+            const items = bpColList(list);
+            const one = bpColIndex(a);
+            const other = bpColIndex(b);
+            if (one < 0 || other < 0 || one >= items.length || other >= items.length || one === other) {
+                return;
+            }
+            const kept = items[one];
+            items[one] = items[other];
+            items[other] = kept;
+        },
+        listResize: (list, size, fill) => {
+            const items = bpColList(list);
+            const want = Math.min(100000, Math.max(0, bpColIndex(size)));
+            if (want < items.length) {
+                items.length = want;
+                return;
+            }
+            while (items.length < want) {
+                items.push(fill);
+            }
+        },
     });
 )js",
     R"js(    const bpPointNumber = (value, fallback) =>
@@ -6027,6 +6121,75 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         atan2: (y, x) => Math.atan2(bpMathNumber(y), bpMathNumber(x)) / bpMathAngle,
         exp: (value) => Math.exp(bpMathNumber(value)),
         log: (value) => Math.log(bpMathNumber(value)),
+        logBase: (value, base) => {
+            const bottom = bpMathNumber(base);
+            if (bottom <= 0 || bottom === 1) {
+                return 0;
+            }
+            return Math.log(bpMathNumber(value)) / Math.log(bottom);
+        },
+        wrap: (value, low, high, integers) => {
+            const first = bpMathNumber(low);
+            const last = bpMathNumber(high);
+            if (!(last > first)) {
+                return first;
+            }
+            const span = last - first + (integers === true ? 1 : 0);
+            const offset = (((bpMathNumber(value) - first) % span) + span) % span;
+            return first + (integers === true ? Math.floor(offset) : offset);
+        },
+        fraction: (value) => {
+            const number = bpMathNumber(value);
+            return number - Math.floor(number);
+        },
+        snap: (value, grid) => {
+            const size = bpMathNumber(grid);
+            return size === 0 ? bpMathNumber(value) : Math.round(bpMathNumber(value) / size) * size;
+        },
+        interpTo: (current, target, deltaTime, speed) => {
+            const now = bpMathNumber(current);
+            const goal = bpMathNumber(target);
+            const rate = bpMathNumber(speed);
+            const difference = goal - now;
+            if (rate <= 0) {
+                return goal;
+            }
+            if (difference * difference < 1e-8) {
+                return goal;
+            }
+            const step = Math.min(1, Math.max(0, bpMathNumber(deltaTime) * rate));
+            return now + difference * step;
+        },
+        ease: (a, b, alpha, curve) => {
+            const from = bpMathNumber(a);
+            const to = bpMathNumber(b);
+            const unit = Math.min(1, Math.max(0, bpMathNumber(alpha)));
+            const shaped = (at) => {
+                switch (curve) {
+                case "sineIn":
+                    return 1 - Math.cos((at * Math.PI) / 2);
+                case "sineOut":
+                    return Math.sin((at * Math.PI) / 2);
+                case "sineInOut":
+                    return -(Math.cos(Math.PI * at) - 1) / 2;
+                case "easeIn":
+                    return at * at * at;
+                case "easeOut":
+                    return 1 - Math.pow(1 - at, 3);
+                case "easeInOut":
+                    return at < 0.5 ? 4 * at * at * at : 1 - Math.pow(-2 * at + 2, 3) / 2;
+                default:
+                    return at;
+                }
+            };
+            return from + (to - from) * shaped(unit);
+        },
+        square: (value) => {
+            const number = bpMathNumber(value);
+            return number * number;
+        },
+        degToRad: (degrees) => bpMathNumber(degrees) * bpMathAngle,
+        radToDeg: (radians) => bpMathNumber(radians) / bpMathAngle,
         modulo: (left, right) => {
             const divisor = bpMathNumber(right);
             return divisor === 0 ? 0 : bpMathNumber(left) % divisor;
@@ -6035,6 +6198,12 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
             const divisor = bpMathNumber(right);
             return divisor === 0 ? 0 : Math.trunc(bpMathNumber(left) / divisor);
         },
+        bitAnd: (left, right) => bpMathNumber(left) & bpMathNumber(right),
+        bitOr: (left, right) => bpMathNumber(left) | bpMathNumber(right),
+        bitXor: (left, right) => bpMathNumber(left) ^ bpMathNumber(right),
+        bitNot: (value) => ~bpMathNumber(value),
+        shiftLeft: (value, shift) => bpMathNumber(value) << bpMathNumber(shift),
+        shiftRight: (value, shift) => bpMathNumber(value) >> bpMathNumber(shift),
         randomInt: (low, high) => {
             const [from, to] = bpMathRange(low, high);
             const first = Math.ceil(from);
