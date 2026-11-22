@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Dialogs
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
@@ -577,6 +578,8 @@ Item {
             preventStealing: true
             cursorShape: tile.fresh || tile.copyOnly ? Qt.PointingHandCursor
                                                      : dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+            onWheel: wheel => wheel.accepted = false
 
             onPressed: mouse => {
                 capture.end()
@@ -1811,6 +1814,10 @@ Item {
                 contentWidth: width
                 contentHeight: changesColumn.implicitHeight + Theme.space.md + Theme.space.lg
 
+                T.ScrollBar.vertical: ScrollBar {
+                    objectName: "draftChangesScrollBar"
+                }
+
                 Column {
                     id: changesColumn
 
@@ -1907,6 +1914,10 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     contentHeight: componentList.implicitHeight + Theme.space.md + Theme.space.lg
 
+                    T.ScrollBar.vertical: ScrollBar {
+                        objectName: "libraryScrollBar"
+                    }
+
                     Column {
                         id: componentList
 
@@ -1971,88 +1982,110 @@ Item {
                     }
                 }
 
-                Column {
+                Flickable {
+                    id: keyListView
+
                     objectName: "keyList"
                     anchors.fill: parent
                     anchors.topMargin: Theme.space.sm
                     visible: keymapEditor.browsePage === 1
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    contentHeight: keyListColumn.implicitHeight + Theme.space.md
+                    Accessible.role: Accessible.List
+                    Accessible.name: qsTr("Placed")
 
-                    Text {
-                        x: Theme.space.lg
-                        width: parent.width - 2 * Theme.space.lg
-                        visible: keymapEditor.keyRows.length === 0
-                        topPadding: Theme.space.sm
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        text: qsTr("Nothing placed yet. Drag a component from the library onto the picture.")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.label.size
+                    T.ScrollBar.vertical: ScrollBar {
+                        objectName: "keyListScrollBar"
                     }
 
-                    Repeater {
-                        model: keymapEditor.keyRows
+                    Column {
+                        id: keyListColumn
 
-                        delegate: Rectangle {
-                            id: keyRow
+                        width: keyListView.width
 
-                            required property var modelData
+                        Text {
+                            x: Theme.space.lg
+                            width: parent.width - 2 * Theme.space.lg
+                            visible: keymapEditor.keyRows.length === 0
+                            topPadding: Theme.space.sm
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            text: qsTr("Nothing placed yet. Drag a component from the library onto the picture.")
+                            color: Theme.colors.textSecondary
+                            font.pixelSize: Theme.type.label.size
+                        }
 
-                            objectName: "keyRow"
-                            width: parent.width
-                            height: Theme.size.listItem
-                            color: modelData.selected ? Theme.colors.stateSelected
-                                 : rowHover.hovered ? Theme.colors.stateHover : "transparent"
+                        Repeater {
+                            model: keymapEditor.keyRows
 
-                            HoverHandler {
-                                id: rowHover
-                            }
+                            delegate: Rectangle {
+                                id: keyRow
 
-                            TapHandler {
-                                onTapped: keymapEditor.editor.select([keyRow.modelData.id])
-                            }
+                                required property var modelData
 
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: Theme.space.xs
-                                visible: keyRow.modelData.conflict
-                                width: Theme.size.pillDot
-                                height: width
-                                radius: width / 2
-                                color: keyHints.conflictColor(keyRow.modelData.conflictGroup ?? 0)
-                            }
+                                objectName: "keyRow"
+                                width: parent.width
+                                height: Theme.size.listItem
+                                color: modelData.selected ? Theme.colors.stateSelected
+                                     : rowHover.hovered ? Theme.colors.stateHover : "transparent"
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: keyRow.modelData.name + " · "
+                                                 + (keyRow.modelData.keys !== "" ? keyRow.modelData.keys
+                                                                                 : qsTr("Not bound"))
+                                Accessible.selected: keyRow.modelData.selected
 
-                            Icon {
-                                id: rowIcon
+                                HoverHandler {
+                                    id: rowHover
+                                }
 
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: Theme.space.lg + (keyRow.modelData.depth ?? 0) * (Theme.size.iconSmall + Theme.space.sm)
-                                name: keymapEditor.iconOfRow(keyRow.modelData)
-                                size: Theme.size.iconSmall
-                                color: Theme.colors.textSecondary
-                            }
+                                TapHandler {
+                                    onTapped: keymapEditor.editor.select([keyRow.modelData.id])
+                                }
 
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: rowIcon.x + rowIcon.width + Theme.space.sm
-                                width: parent.width / 2 - x
-                                textFormat: Text.PlainText
-                                text: keyRow.modelData.name
-                                elide: Text.ElideRight
-                                color: keyRow.modelData.enabled ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.label.size
-                            }
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: Theme.space.xs
+                                    visible: keyRow.modelData.conflict
+                                    width: Theme.size.pillDot
+                                    height: width
+                                    radius: width / 2
+                                    color: keyHints.conflictColor(keyRow.modelData.conflictGroup ?? 0)
+                                }
 
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: parent.right
-                                anchors.rightMargin: Theme.space.lg
-                                width: parent.width / 2 - Theme.space.lg
-                                horizontalAlignment: Text.AlignRight
-                                textFormat: Text.PlainText
-                                text: keyRow.modelData.keys !== "" ? keyRow.modelData.keys : qsTr("Not bound")
-                                elide: Text.ElideLeft
-                                color: keyRow.modelData.keys !== "" ? Theme.colors.textSecondary : Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.caption.size
+                                Icon {
+                                    id: rowIcon
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: Theme.space.lg + (keyRow.modelData.depth ?? 0) * (Theme.size.iconSmall + Theme.space.sm)
+                                    name: keymapEditor.iconOfRow(keyRow.modelData)
+                                    size: Theme.size.iconSmall
+                                    color: Theme.colors.textSecondary
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: rowIcon.x + rowIcon.width + Theme.space.sm
+                                    width: parent.width / 2 - x
+                                    textFormat: Text.PlainText
+                                    text: keyRow.modelData.name
+                                    elide: Text.ElideRight
+                                    color: keyRow.modelData.enabled ? Theme.colors.textPrimary : Theme.colors.textTertiary
+                                    font.pixelSize: Theme.type.label.size
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.space.lg
+                                    width: parent.width / 2 - Theme.space.lg
+                                    horizontalAlignment: Text.AlignRight
+                                    textFormat: Text.PlainText
+                                    text: keyRow.modelData.keys !== "" ? keyRow.modelData.keys : qsTr("Not bound")
+                                    elide: Text.ElideLeft
+                                    color: keyRow.modelData.keys !== "" ? Theme.colors.textSecondary : Theme.colors.textTertiary
+                                    font.pixelSize: Theme.type.caption.size
+                                }
                             }
                         }
                     }
