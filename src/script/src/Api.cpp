@@ -2494,6 +2494,9 @@ constexpr Failure kDoNFailures[] = {
     {"GS-API-011", "the name is not a string or is empty", "Pass a name."},
     {"GS-API-017", "times is not a whole number from 1 to 1000000", "Pass a whole number of times."},
 };
+constexpr Failure kDispatcherFailures[] = {
+    {"GS-API-008", "the handler is not a function", "Pass a function."},
+};
 
 constexpr Function kGlobals[] = {
     {"sleep", kSleepParams, "Promise<void>",
@@ -2554,6 +2557,13 @@ constexpr Function kGlobals[] = {
     {"stopwatch", {}, "Stopwatch", "A stopwatch that starts now.", "const watch = stopwatch();", nullptr},
     {"point", kPointParams2, "PicturePoint", "A position on the picture, as ratios.", "await touch.tap(point(0.5, 0.9));",
      nullptr, 0, kPointFailures},
+    {.name = "createDispatcher",
+     .returns = "Dispatcher<A>",
+     .doc = "Declares an event dispatcher in code: blueprints put an “On …” block on it and code emits it, and every "
+            "handler runs. Use it in library.ts so the blueprint can implement the event.",
+     .example = "const bossFound = createDispatcher<[name: string, level: number]>();",
+     .failures = kDispatcherFailures,
+     .overload = "createDispatcher<A extends unknown[] = []>(): Dispatcher<A>"},
 };
 
 constexpr Param kLogParams[] = {{"values", "...unknown[]", "Values to write, joined with spaces."}};
@@ -4391,6 +4401,11 @@ constexpr Type kTypes[] = {
     {"Subscription", "{ dispose(): void }",
      "A listener; dispose() stops it. Listeners made inside a task stop when that task ends, those made at module "
      "top level last as long as the script."},
+    {"Dispatcher<A extends unknown[]>",
+     "{ on(handler: (...args: A) => void): Subscription; off(handler: (...args: A) => void): void; "
+     "emit(...args: A): void }",
+     "An event dispatcher declared with createDispatcher(). on() adds a handler and gives a Subscription that "
+     "removes it, off() removes one handler, and emit() runs every handler with the values given."},
     {"UntilOptions", "{ readonly timeoutMs?: number; readonly retry?: number }",
      "How long until() waits for its condition after each try of the action, in milliseconds (5000 by default, from "
      "1 to 600000), and how many more times it does the action when the condition does not come true in time (0 by "
