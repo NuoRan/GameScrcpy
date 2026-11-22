@@ -12,10 +12,12 @@ Item {
     property var pages: []
     property var crumbs: []
     property string current: ""
+    property string parentTitle: ""
     readonly property bool nested: (crumbs ?? []).length > 1
 
     signal pageChosen(string key)
     signal crumbChosen(string key)
+    signal parentChosen()
 
     objectName: "bpPages"
     implicitWidth: Theme.size.workbenchCode
@@ -26,7 +28,7 @@ Item {
     ListView {
         id: tabs
 
-        width: parent.width
+        width: parent.width - (parentLink.visible ? parentLink.width + Theme.space.md : 0)
         height: Theme.size.tab
         orientation: ListView.Horizontal
         boundsBehavior: Flickable.StopAtBounds
@@ -108,6 +110,22 @@ Item {
                 }
             }
         }
+    }
+
+    Button {
+        id: parentLink
+
+        objectName: "bpParentClass"
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.space.md
+        anchors.verticalCenter: tabs.verticalCenter
+        visible: strip.parentTitle !== ""
+        tone: "ghost"
+        small: true
+        iconName: "navigation"
+        text: qsTr("Parent: %1").arg(strip.parentTitle)
+        toolTip: qsTr("Open the component this one is based on")
+        onClicked: strip.parentChosen()
     }
 
     Rectangle {
