@@ -20,7 +20,8 @@ FocusScope {
     readonly property bool textMode: (references.mode ?? "") === "text"
     readonly property string query: references.query ?? ""
     readonly property bool wide: profile || textMode
-    readonly property bool searched: textMode ? query !== "" : String(references.what ?? "") !== "" || rows.length > 0
+    readonly property bool searched: textMode ? query !== ""
+                                              : String(references.what ?? "") !== "" || rows.length > 0
     readonly property var lines: {
         const made = []
         let last = ""
