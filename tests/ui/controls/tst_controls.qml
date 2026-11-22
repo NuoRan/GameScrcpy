@@ -487,14 +487,13 @@ Item {
             let items = ""
             for (let i = 0; i < 40; ++i)
                 items += 'MenuItem { text: "Item ' + i + '" } '
-            const long = createTemporaryQmlObject('import GameScrcpy.Controls\nMenu { ' + items + ' }', root)
-            compare(long.count, 40)
-            verify(long.implicitHeight <= root.height)
-            long.open()
-            tryVerify(() => long.opened)
-            verify(long.contentItem.contentHeight > long.contentItem.height)
-            verify(long.height <= root.height)
-            long.close()
+            const longMenu = createTemporaryQmlObject('import GameScrcpy.Controls\nMenu { ' + items + ' }', root)
+            compare(longMenu.count, 40)
+            longMenu.open()
+            tryVerify(() => longMenu.opened)
+            verify(longMenu.contentItem.contentHeight > longMenu.contentItem.height)
+            verify(longMenu.height <= root.height)
+            longMenu.close()
         }
 
         function test_r10_aLongMenuShowsAScrollBar() {

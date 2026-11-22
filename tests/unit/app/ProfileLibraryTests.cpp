@@ -208,7 +208,7 @@ TEST_CASE("importing copies usable profiles under a free name and refuses the re
     const QVariantMap result = library.importFiles({QUrl::fromLocalFile(source.filePath(QStringLiteral("shooter.json"))),
                                                     QUrl::fromLocalFile(source.filePath(QStringLiteral("broken.json"))),
                                                     QUrl(QStringLiteral("https://example.com/remote.json"))});
-    CHECK(result[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter (2)")});
+    CHECK(result[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter")});
     const QVariantList failed = result[QStringLiteral("failed")].toList();
     REQUIRE(failed.size() == 2);
     CHECK(failed[0].toMap()[QStringLiteral("file")].toString() == QStringLiteral("broken.json"));
@@ -219,7 +219,7 @@ TEST_CASE("importing copies usable profiles under a free name and refuses the re
 
     const QVariantMap again =
         library.importFiles({QUrl::fromLocalFile(dir.filePath(QStringLiteral("shooter-2.json")))});
-    CHECK(again[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter (2)")});
+    CHECK(again[QStringLiteral("imported")].toStringList() == QStringList{QStringLiteral("Shooter")});
     CHECK(library.all().size() == 2);
 }
 

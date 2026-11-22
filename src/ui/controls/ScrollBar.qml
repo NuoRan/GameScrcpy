@@ -16,14 +16,10 @@ T.ScrollBar {
     visible: policy !== T.ScrollBar.AlwaysOff && size < 1
     minimumSize: Math.min(1, Theme.size.scrollBarThumbMin / Math.max(1, vertical ? height : width))
 
-    Item {
-        parent: control.parent
-        width: control.parent ? control.parent.width : 0
-        height: control.parent ? control.parent.height : 0
+    HoverHandler {
+        id: around
 
-        HoverHandler {
-            id: around
-        }
+        parent: control.parent
     }
 
     contentItem: Item {
