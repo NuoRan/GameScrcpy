@@ -539,7 +539,7 @@ Item {
             }
 
             Text {
-                objectName: "newComponent"
+                objectName: tile.fresh ? "newComponent" : ""
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: tile.modelData.text
