@@ -829,10 +829,12 @@ Item {
             compare(count.text, "12")
             verify(count.visible)
             compare(chip.Accessible.name, "All 12")
+            verify(!chip.Accessible.selected)
             mouseClick(chip)
             compare(spy.count, 1)
             compare(chip.background.color, Qt.rgba(0, 0, 0, 0))
             chip.selected = true
+            verify(chip.Accessible.selected)
             compare(chip.background.color, Theme.colors.accentSubtle)
             chip.count = -1
             verify(!count.visible)

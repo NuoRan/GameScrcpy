@@ -27,6 +27,7 @@ Item {
     readonly property var contributed: profiles.filter(entry => entry.readOnly)
     readonly property var troubled: profiles.filter(entry => entry.error !== "" || entry.warnings > 0)
     readonly property var shown: profiles.filter(entry => page.matches(entry) && page.passes(entry))
+    readonly property bool filtersUseful: running.length > 0 || contributed.length > 0 || troubled.length > 0
     readonly property var groups: {
         if (running.length === 0 || filter === "problems")
             return [{ title: "", entries: shown }]
@@ -258,6 +259,11 @@ Item {
             filter = "all"
     }
 
+    onTroubledChanged: {
+        if (filter === "problems" && troubled.length === 0)
+            filter = "all"
+    }
+
     Row {
         id: header
 
@@ -346,7 +352,7 @@ Item {
         }
 
         Row {
-            visible: page.profiles.length > 0
+            visible: page.profiles.length > 0 && page.filtersUseful
             spacing: Theme.space.xs + Theme.space.xxs
 
             FilterChip {
@@ -1050,7 +1056,7 @@ Item {
         defaultSuffix: exportDialog.packed ? "gsprofile" : "json"
         nameFilters: exportDialog.packed
                      ? [qsTr("Profile with its logic and images (*.gsprofile)"), qsTr("Key mapping profile (*.json)")]
-                     : [qsTr("Key mapping profile (*.json)")]
+                     : [qsTr("Key mapping profiles (*.json *.gsprofile)")]
         onAccepted: {
             if (!ProfileLibrary.exportTo(exportDialog.profileId, exportDialog.selectedFile))
                 page.failed(qsTr("Could not export %1.").arg(exportDialog.profileName))
@@ -1222,6 +1228,7 @@ Item {
             },
             {
                 target: function() { return tour.findItem(page, "allChip") },
+                optional: true,
                 title: qsTr("Filters"),
                 text: qsTr("Show only the profiles for this game, the ones you made, the ones that came with "
                            + "extensions, or the ones with a problem to fix.")
