@@ -63,6 +63,9 @@ public:
         static const bp_test::KeyLabels labels = [] {
             bp_test::KeyLabels made;
             made.missingIsEmpty = true;
+            made.texts["reason:notFound"] = "Not found";
+            made.texts["reason:noField"] = "There is no field “%1”";
+            made.texts["reason:paramOption"] = "“%1” is not an option of “%2”";
             return made;
         }();
         return labels;
@@ -73,7 +76,7 @@ private:
     std::shared_ptr<gs::bp::Context> m_context;
 };
 
-gs::bp::Asset assetOf(std::vector<nlohmann::json> nodes = {})
+gs::bp::Asset assetOf(std::vector<nlohmann::json> nodes = {}, std::vector<gs::bp::Wire> wires = {})
 {
     gs::bp::Asset asset = bp_test::parse(R"json({
         "format": "gamescrcpy.blueprint",
@@ -97,12 +100,33 @@ gs::bp::Asset assetOf(std::vector<nlohmann::json> nodes = {})
         node.values = entry.value("values", nlohmann::json::object());
         graph->nodes.push_back(std::move(node));
     }
+    graph->wires = std::move(wires);
     return asset;
 }
 
-nlohmann::json nodeOf(std::string id, std::string type, nlohmann::json data = nlohmann::json::object())
+nlohmann::json nodeOf(std::string id, std::string type, nlohmann::json data = nlohmann::json::object(),
+                      nlohmann::json values = nlohmann::json::object())
 {
-    return {{"id", std::move(id)}, {"type", std::move(type)}, {"data", std::move(data)}};
+    return {{"id", std::move(id)}, {"type", std::move(type)}, {"data", std::move(data)}, {"values", std::move(values)}};
+}
+
+gs::bp::Wire wireOf(std::string from, std::string fromPin, std::string to, std::string toPin)
+{
+    gs::bp::Wire wire;
+    wire.from = gs::bp::PinRef{.node = std::move(from), .pin = std::move(fromPin)};
+    wire.to = gs::bp::PinRef{.node = std::move(to), .pin = std::move(toPin)};
+    return wire;
+}
+
+std::string problemsOf(const gs::bp::CompileResult& result)
+{
+    std::string text;
+    for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+        if (diagnostic.severity == gs::bp::Severity::Error) {
+            text += diagnostic.code + " at " + diagnostic.graph + "/" + diagnostic.node + "/" + diagnostic.pin + "; ";
+        }
+    }
+    return text;
 }
 
 const gs::bp::PinSpec* pinOf(const std::vector<gs::bp::PinSpec>& pins, std::string_view id)
@@ -314,7 +338,13 @@ TEST_CASE("R10: the type editor shows a code type read-only with its fields and 
     CHECK(mode["options"] == nlohmann::json::array({"Easy", "Hard"}));
     const nlohmann::json own = bp.typeInfo("Loot");
     CHECK(own["readOnly"] == true);
-    CHECK_FALSE(bp.editType("code:Loot", "name", "Other").ok());
+    const gs::bp::Outcome renamed = bp.editType("code:Loot", "name", "Other");
+    CHECK_FALSE(renamed.ok());
+    CHECK(renamed.asset == nullptr);
+    const gs::bp::Outcome removed = bp.editType("code:Mode", "delete");
+    CHECK_FALSE(removed.ok());
+    CHECK(removed.asset == nullptr);
+    CHECK(bp.typeInfo("code:Loot")["name"] == "Loot");
 }
 
 TEST_CASE("R10: the details panel lets an enum block pick one of its options")
@@ -339,28 +369,44 @@ TEST_CASE("R10: the details panel lets an enum block pick one of its options")
 TEST_CASE("R10: a code enum compiles to the value TypeScript gives it")
 {
     const CodeFixture fixture;
-    const gs::bp::Asset asset = assetOf({nodeOf("n1", "enum.value", {{"enum", "code:Mode"}, {"option", "Hard"}}),
-                                         nodeOf("n2", "flow.switch", {{"on", "enum:code:Mode"}}),
-                                         nodeOf("n3", "enum.value", {{"enum", "code:Weapon"}, {"option", "Bow"}}),
-                                         nodeOf("n4", "convert", {{"from", "enum:code:Mode"}, {"to", "int"}}),
-                                         nodeOf("n5", "convert", {{"from", "enum:code:Weapon"}, {"to", "text"}})});
+    const gs::bp::Asset asset =
+        assetOf({nodeOf("n0", "event.load"),
+                 nodeOf("n1", "enum.value", {{"enum", "code:Mode"}, {"option", "Hard"}}),
+                 nodeOf("n2", "flow.switch", {{"on", "enum:code:Mode"}}),
+                 nodeOf("n3", "enum.value", {{"enum", "code:Weapon"}, {"option", "Bow"}}),
+                 nodeOf("n4", "convert", {{"from", "enum:code:Mode"}, {"to", "int"}}),
+                 nodeOf("n5", "convert", {{"from", "enum:code:Weapon"}, {"to", "text"}})},
+                {wireOf("n0", "then", "n2", "exec"), wireOf("n1", "value", "n2", "value"),
+                 wireOf("n1", "value", "n4", "value"), wireOf("n3", "value", "n5", "value")});
     const gs::bp::CompileResult result =
         gs::bp::compile(asset, fixture.context(), gs::bp::CompileOptions{.module = "logic.gsbp"});
+    const std::string problems = problemsOf(result);
+    CAPTURE(problems);
     REQUIRE(result.ok);
     CHECK(result.javascript.find("return { value: 1 };") != std::string::npos);
     CHECK(result.javascript.find("return { value: \"bow\" };") != std::string::npos);
     CHECK(result.javascript.find("if (__v === 0)") != std::string::npos);
     CHECK(result.javascript.find("if (__v === 1)") != std::string::npos);
+    CHECK(result.javascript.find("\"enum:code:Mode\", \"int\"") != std::string::npos);
     CHECK(result.javascript.find("[[\"Easy\", 0], [\"Hard\", 1], ]") != std::string::npos);
+    CHECK(result.javascript.find("\"enum:code:Weapon\", \"text\"") != std::string::npos);
     CHECK(result.javascript.find("[[\"Rifle\", \"rifle\"], [\"Bow\", \"bow\"], ]") != std::string::npos);
 }
 
 TEST_CASE("R10: a structure of a code type compiles to a plain object")
 {
     const CodeFixture fixture;
-    const gs::bp::Asset asset = assetOf({nodeOf("n1", "struct.make", {{"struct", "code:Loot"}})});
+    const gs::bp::Asset asset =
+        assetOf({nodeOf("n1", "struct.make", {{"struct", "code:Loot"}},
+                        {{"name", "sword"}, {"count", 3}, {"rare", true}}),
+                 nodeOf("n2", "struct.break", {{"struct", "code:Loot"}})},
+                {wireOf("n1", "value", "n2", "value")});
     const gs::bp::CompileResult result =
         gs::bp::compile(asset, fixture.context(), gs::bp::CompileOptions{.module = "logic.gsbp"});
+    const std::string problems = problemsOf(result);
+    CAPTURE(problems);
     REQUIRE(result.ok);
-    CHECK(result.javascript.find("\"name\": \"\", \"count\": 0, \"rare\": false") != std::string::npos);
+    CHECK(result.javascript.find("{ \"name\": \"sword\", \"count\": 3, \"rare\": true, }") != std::string::npos);
+    CHECK(result.javascript.find("__s[\"count\"] === undefined ? 0 : __s[\"count\"]") != std::string::npos);
+    CHECK(result.javascript.find("__s[\"rare\"] === undefined ? false : __s[\"rare\"]") != std::string::npos);
 }

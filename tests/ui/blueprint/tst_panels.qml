@@ -612,10 +612,12 @@ Item {
             typeEditorProbe.info = {
                 kind: "struct", readOnly: true, name: "Loot", fields: [], types: [], containers: []
             }
+            typeEditorProbe.open()
+            tryVerify(() => typeEditorProbe.opened)
             compare(typeEditorProbe.readOnly, true)
             const note = findChild(typeEditorProbe, "bpTypeEditorReadOnly")
             verify(note !== null)
-            compare(note.visible, true)
+            tryCompare(note, "visible", true)
             const remove = findChild(typeEditorProbe, "bpTypeDelete")
             verify(remove !== null)
             compare(remove.parent.visible, false)
@@ -625,6 +627,8 @@ Item {
             compare(typeEditorProbe.readOnly, false)
             compare(note.visible, false)
             compare(remove.parent.visible, true)
+            typeEditorProbe.close()
+            tryVerify(() => !typeEditorProbe.visible)
             typeEditorProbe.info = {}
         }
 
