@@ -21,12 +21,17 @@ T.Menu {
                 widest = Math.max(widest, control.itemAt(i).implicitWidth)
             return widest
         }
-        implicitHeight: contentHeight
+        implicitHeight: Math.min(contentHeight, Window.window
+                                 ? Math.max(Theme.size.menuItem,
+                                            Window.window.height - control.topPadding - control.bottomPadding)
+                                 : contentHeight)
         model: control.contentModel
-        interactive: Window.window ? contentHeight + control.topPadding + control.bottomPadding > control.height : false
+        interactive: contentHeight > height
         clip: true
         currentIndex: control.currentIndex
         boundsBehavior: Flickable.StopAtBounds
+
+        T.ScrollBar.vertical: ScrollBar {}
     }
 
     background: PopupSurface {
