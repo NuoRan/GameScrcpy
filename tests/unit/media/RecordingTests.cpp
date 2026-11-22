@@ -678,6 +678,83 @@ TEST_CASE("recording: MP4 export copies the stream into one video per video sess
     CHECK_FALSE(record::exportMp4(root.path() / "missing.gsrec"));
 }
 
+TEST_CASE("R10: a recording counts a video session again only when the picture really changes")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    std::int64_t last = 0;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            first = first < 0 ? packet.header.ptsUs : first;
+            last = packet.header.ptsUs;
+        }
+    }
+    REQUIRE(first >= 0);
+    const std::int64_t loopUs = last - first + 33'333;
+    const Folder root;
+    auto started = record::Recorder::start(record::RecorderOptions{
+        .folder = root.path() / "loops.gsrec", .clock = std::make_shared<ManualClock>()});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    for (int loop = 0; loop < 3; ++loop) {
+        for (const MediaPacket& packet : packets) {
+            MediaPacket shifted = packet;
+            shifted.header.ptsUs += loop * loopUs;
+            recorder->video(shifted);
+        }
+    }
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problem.empty());
+    CHECK(summary.video);
+    CHECK(summary.videoSessions == 1);
+    CHECK(summary.width == 288);
+    CHECK(summary.height == 640);
+}
+
+TEST_CASE("R10: MP4 export keeps every loop of the same video session in one video")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    std::int64_t last = 0;
+    std::size_t frames = 0;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            first = first < 0 ? packet.header.ptsUs : first;
+            last = packet.header.ptsUs;
+            ++frames;
+        }
+    }
+    REQUIRE(first >= 0);
+    REQUIRE(frames > 0);
+    constexpr int kLoops = 3;
+    const std::int64_t loopUs = last - first + 33'333;
+    std::vector<std::uint8_t> stream = original;
+    for (int loop = 1; loop < kLoops; ++loop) {
+        for (const MediaPacket& packet : packets) {
+            MediaPacket shifted = packet;
+            shifted.header.ptsUs += loop * loopUs;
+            const std::vector<std::uint8_t> bytes = record::packetBytes(shifted);
+            stream.insert(stream.end(), bytes.begin(), bytes.end());
+        }
+    }
+    const Folder root;
+    const fs::path recording = root.path() / "loops.gsrec";
+    writeBytes(recording / "video.media", stream);
+    writeText(recording / "session.json", sessionText(first, 6000));
+
+    const auto exported = record::exportMp4(recording);
+    REQUIRE_MESSAGE(exported, (exported ? std::string() : exported.error()));
+    REQUIRE(exported->size() == 1);
+    CHECK(exported->front().file == root.path() / "loops.mp4");
+    CHECK_FALSE(fs::exists(root.path() / "loops.mp4.part"));
+    CHECK(exported->front().width == 288);
+    const Movie movie = movieOf(exported->front().file);
+    REQUIRE(movie.tracks.size() == 1);
+    CHECK(movie.tracks.front().samples == frames * kLoops);
+}
+
 TEST_CASE("recording: MP4 export puts the recorded sound next to the picture")
 {
     const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
