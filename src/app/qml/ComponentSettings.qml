@@ -140,30 +140,14 @@ Flickable {
             visible: !settings.locked
             spacing: Theme.space.xs
 
-            Item {
+            Text {
                 width: parent.width
-                height: Math.max(descriptionLabel.implicitHeight, descriptionInfo.implicitHeight)
-
-                Text {
-                    id: descriptionLabel
-
-                    width: Math.min(implicitWidth, parent.width - descriptionInfo.width - Theme.space.xs)
-                    textFormat: Text.PlainText
-                    text: qsTr("One-line description")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                }
-
-                InfoButton {
-                    id: descriptionInfo
-
-                    objectName: "descriptionInfo"
-                    x: descriptionLabel.width + Theme.space.xs
-                    anchors.verticalCenter: descriptionLabel.verticalCenter
-                    title: qsTr("One-line description")
-                    info: qsTr("Shown in the library")
-                }
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                text: qsTr("One-line description")
+                color: Theme.colors.textPrimary
+                font.pixelSize: Theme.type.label.size
+                font.weight: Theme.type.label.weight
             }
 
             TextField {
@@ -238,30 +222,14 @@ Flickable {
             width: parent.width
             spacing: Theme.space.xs
 
-            Item {
+            Text {
                 width: parent.width
-                height: Math.max(usersLabel.implicitHeight, usersInfo.implicitHeight)
-
-                Text {
-                    id: usersLabel
-
-                    width: Math.min(implicitWidth, parent.width - usersInfo.width - Theme.space.xs)
-                    textFormat: Text.PlainText
-                    text: qsTr("Profiles that use it")
-                    color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
-                }
-
-                InfoButton {
-                    id: usersInfo
-
-                    objectName: "usersInfo"
-                    x: usersLabel.width + Theme.space.xs
-                    anchors.verticalCenter: usersLabel.verticalCenter
-                    title: qsTr("Profiles that use it")
-                    info: qsTr("They change with it")
-                }
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                text: qsTr("Profiles that use it")
+                color: Theme.colors.textPrimary
+                font.pixelSize: Theme.type.label.size
+                font.weight: Theme.type.label.weight
             }
 
             Text {

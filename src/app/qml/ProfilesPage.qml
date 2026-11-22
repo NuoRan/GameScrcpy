@@ -746,8 +746,7 @@ Item {
                                             tone: "secondary"
                                             iconName: "bot"
                                             text: qsTr("%1's draft").arg(McpServer.draftProfiles[card.modelData.id] ?? "")
-                                            toolTip: qsTr("See what %1 changed; nothing changes until you apply it")
-                                                     .arg(McpServer.draftProfiles[card.modelData.id] ?? "")
+                                            toolTip: qsTr("See what %1 changed").arg(McpServer.draftProfiles[card.modelData.id] ?? "")
                                             onClicked: DeviceManager.openDraftPreview("profile:" + card.modelData.id)
                                         }
 

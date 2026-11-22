@@ -70,6 +70,7 @@
 #include <gs/render/GraphicsDevice.h>
 
 #include <QCommandLineParser>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -115,6 +116,17 @@ static_assert(static_cast<std::size_t>(gs::app::CommandTable::kMaxIdLength) == g
 namespace {
 
 constexpr qreal kFastScreenHz = 100.0;
+
+QString aiKeyPrefix()
+{
+    const QString data = qEnvironmentVariable("GS_DATA_DIR");
+    if (data.isEmpty()) {
+        return QString(gs::app::AiAssistant::kKeyPrefix);
+    }
+    const QByteArray tag =
+        QCryptographicHash::hash(QDir::cleanPath(data).toCaseFolded().toUtf8(), QCryptographicHash::Sha256).toHex();
+    return QString(gs::app::AiAssistant::kKeyPrefix) + QString::fromLatin1(tag.left(12)) + u'/';
+}
 
 class QtLogSink final : public gs::log::Sink
 {
@@ -776,6 +788,9 @@ int main(int argc, char* argv[])
     });
     shortcutDispatcher.setBlocked(
         [&devices](const QString& serial, const QKeyEvent& key) { return devices.keymapBinds(serial, key); });
+    shortcutDispatcher.setBlockedButton([&devices](const QString& serial, Qt::MouseButton button) {
+        return devices.keymapBindsButton(serial, button);
+    });
     shortcutDispatcher.setHelpTopic([](const QQuickWindow& window) {
         if (const auto* mirror = qobject_cast<const gs::app::MirrorWindow*>(&window); mirror != nullptr) {
             if (mirror->editor() != nullptr && mirror->editor()->logicShown()) {
@@ -827,7 +842,7 @@ int main(int argc, char* argv[])
                                mcpClock);
     gs::app::McpServer mcp(settings, mcpTools, mcpDrafts, mcpClock);
     QObject::connect(&mcpTools, &gs::app::McpTools::toolsChanged, &mcp, &gs::app::McpServer::announceTools);
-    gs::app::AiAssistant assistant(settings);
+    gs::app::AiAssistant assistant(settings, aiKeyPrefix());
     assistant.setProviders(&aiProviders);
     gs::app::AiChats chats(
         [&assistant](const gs::app::AiChoice& choice) { return assistant.provider(true, choice); },

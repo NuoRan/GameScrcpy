@@ -135,7 +135,6 @@ SettingsSheet {
             divider: true
             visible: sheet.assigned
             title: qsTr("Touch")
-            description: qsTr("Touch is chosen in the settings of the phone this card shows.")
 
             Button {
                 objectName: "capturePhoneSettings"
@@ -156,9 +155,6 @@ SettingsSheet {
         SettingsRow {
             width: parent.width
             title: qsTr("Touch method")
-            description: qsTr("How your taps reach the phone: not at all, so you only watch the picture; over the "
-                              + "phone's USB cable with AOA; or through a way an extension adds, such as a touch box "
-                              + "on the devices page.")
 
             Select {
                 id: touchChoice

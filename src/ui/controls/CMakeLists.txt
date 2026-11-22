@@ -35,6 +35,8 @@ qt_add_qml_module(gs_ui_controls
         NumberScale.qml
         PageHost.qml
         PopupSurface.qml
+        RadioButton.qml
+        ScrollBar.qml
         SearchField.qml
         SegmentedControl.qml
         Select.qml

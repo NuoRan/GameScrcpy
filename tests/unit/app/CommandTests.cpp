@@ -844,6 +844,29 @@ TEST_CASE("keys show as one cap each, names of several words included, and keys 
     CHECK_FALSE(Commands::plain(QKeyCombination()));
 }
 
+TEST_CASE("R10: the middle, back and forward mouse buttons are shortcuts that store, show and conflict like keys")
+{
+    const QKeyCombination back = Commands::parseKeys(QStringLiteral("Ctrl+MouseBack"));
+    CHECK(back.keyboardModifiers() == Qt::ControlModifier);
+    CHECK(Commands::portableKeys(back) == QStringLiteral("Ctrl+MouseBack"));
+    CHECK(Commands::keyCaps(back) == QStringList{QStringLiteral("Ctrl"), QStringLiteral("Back button")});
+    CHECK(Commands::portableKeys(Commands::parseKeys(QStringLiteral("MouseMiddle"))) == QStringLiteral("MouseMiddle"));
+    CHECK(Commands::portableKeys(Commands::parseKeys(QStringLiteral("Alt+Shift+MouseForward"))) ==
+          QStringLiteral("Alt+Shift+MouseForward"));
+    CHECK(Commands::portableKeys(Commands::parseKeys(QStringLiteral("Ctrl+MouseLeft"))).isEmpty());
+    CHECK(Commands::portableKeys(Commands::parseKeys(QStringLiteral("+MouseBack"))).isEmpty());
+    CHECK_FALSE(Commands::plain(Commands::parseKeys(QStringLiteral("MouseMiddle"))));
+
+    FakeHost host;
+    Commands commands(host);
+    commands.applyUserShortcuts({{"device.back", "Ctrl+MouseBack"}});
+    CHECK(commands.shortcutText(QStringLiteral("device.back")) == QStringLiteral("Ctrl Back button"));
+    CHECK(commands.conflicts(QStringLiteral("device.mute"), QStringLiteral("Ctrl+MouseBack")) ==
+          QStringList{QStringLiteral("Back")});
+    CHECK(commands.match(back, gs::app::CommandScope::Mirror) == QStringLiteral("device.back"));
+    CHECK(commands.match(Commands::parseKeys(QStringLiteral("MouseBack")), gs::app::CommandScope::Mirror).isEmpty());
+}
+
 TEST_CASE("the shortcut list updates a changed row in place and narrows to what the settings search found")
 {
     FakeHost host;

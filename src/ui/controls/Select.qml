@@ -128,11 +128,14 @@ T.ComboBox {
                                                 + Theme.size.iconSmall + Theme.space.sm)
 
         contentItem: ListView {
-            implicitHeight: contentHeight
+            implicitHeight: Math.min(contentHeight, Theme.size.selectListMax)
             clip: true
             model: control.delegateModel
             currentIndex: control.highlightedIndex
+            highlightMoveDuration: 0
             boundsBehavior: Flickable.StopAtBounds
+
+            T.ScrollBar.vertical: ScrollBar {}
         }
 
         background: PopupSurface {}

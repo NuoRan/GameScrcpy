@@ -4,9 +4,11 @@
 #include <QJSEngine>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QMouseEvent>
 #include <QStringList>
 
 #include <algorithm>
+#include <array>
 #include <numeric>
 
 namespace gs::app {
@@ -17,6 +19,32 @@ namespace {
 
 constexpr Qt::KeyboardModifiers kShortcutModifiers =
     Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::MetaModifier;
+
+struct MouseKey {
+    Qt::Key key;
+    Qt::MouseButton button;
+    QLatin1StringView portable;
+    const char* label;
+};
+
+constexpr std::array kMouseKeys{
+    MouseKey{static_cast<Qt::Key>(0x01fff101), Qt::MiddleButton, "MouseMiddle"_L1, QT_TRANSLATE_NOOP("KeyLabels", "Middle button")},
+    MouseKey{static_cast<Qt::Key>(0x01fff102), Qt::BackButton, "MouseBack"_L1, QT_TRANSLATE_NOOP("KeyLabels", "Back button")},
+    MouseKey{static_cast<Qt::Key>(0x01fff103), Qt::ForwardButton, "MouseForward"_L1, QT_TRANSLATE_NOOP("KeyLabels", "Forward button")},
+};
+
+const MouseKey* mouseKey(Qt::Key key)
+{
+    const auto found = std::ranges::find(kMouseKeys, key, &MouseKey::key);
+    return found != kMouseKeys.end() ? &*found : nullptr;
+}
+
+QString modifierPrefix(Qt::KeyboardModifiers modifiers)
+{
+    QString text = QKeySequence(QKeyCombination(modifiers, Qt::Key_A)).toString(QKeySequence::PortableText);
+    text.chop(1);
+    return text;
+}
 
 bool bound(QKeyCombination keys)
 {
@@ -52,6 +80,9 @@ bool overlaps(CommandScope a, CommandScope b)
 
 QString keyName(Qt::Key key)
 {
+    if (const MouseKey* mouse = mouseKey(key)) {
+        return QCoreApplication::translate("KeyLabels", mouse->label);
+    }
     switch (key) {
     case Qt::Key_Up:
         return u"↑"_s;
@@ -179,6 +210,17 @@ bool Commands::plain(QKeyCombination combination)
 
 QKeyCombination Commands::parseKeys(const QString& portable)
 {
+    const qsizetype split = portable.lastIndexOf(u'+');
+    const QStringView last = QStringView(portable).mid(split + 1);
+    const auto mouse = std::ranges::find_if(kMouseKeys, [last](const MouseKey& key) { return last == key.portable; });
+    if (mouse != kMouseKeys.end()) {
+        if (split < 0) {
+            return QKeyCombination(Qt::NoModifier, mouse->key);
+        }
+        const QKeyCombination prefix = parseKeys(portable.left(split + 1) + u'A');
+        return prefix.key() == Qt::Key_A ? QKeyCombination(prefix.keyboardModifiers(), mouse->key)
+                                         : QKeyCombination();
+    }
     const QKeySequence sequence = QKeySequence::fromString(portable, QKeySequence::PortableText);
     if (sequence.count() != 1) {
         return {};
@@ -192,7 +234,17 @@ QKeyCombination Commands::parseKeys(const QString& portable)
 
 QString Commands::portableKeys(QKeyCombination combination)
 {
+    if (const MouseKey* mouse = mouseKey(combination.key())) {
+        return modifierPrefix(combination.keyboardModifiers()) + mouse->portable;
+    }
     return bound(combination) ? QKeySequence(combination).toString(QKeySequence::PortableText) : QString();
+}
+
+QKeyCombination Commands::keysOf(const QMouseEvent& event)
+{
+    const auto mouse = std::ranges::find(kMouseKeys, event.button(), &MouseKey::button);
+    return mouse != kMouseKeys.end() ? QKeyCombination(event.modifiers() & kShortcutModifiers, mouse->key)
+                                     : QKeyCombination();
 }
 
 QKeyCombination Commands::keysOf(const QKeyEvent& event)

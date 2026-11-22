@@ -310,14 +310,6 @@ Item {
             keymapEditor.focusCanvas()
     }
 
-    function referenceInLogic(id: string) {
-        if (keymapEditor.editor === null || !keymapEditor.editor.showLogic(true))
-            return
-        const logic = logicLoader.item as LogicView
-        if (logic !== null)
-            logic.reference(id)
-    }
-
     function pasteKeys() {
         if (keymapEditor.editor === null || !keymapEditor.editor.canPaste())
             return
@@ -2077,7 +2069,6 @@ Item {
                 typeText: row !== null ? keymapEditor.rowInfo(row).text : ""
                 typeHint: row !== null ? keymapEditor.rowInfo(row).hint : ""
                 onFinished: keymapEditor.focusCanvas()
-                onReferenced: id => keymapEditor.referenceInLogic(id)
                 onOpened: ref => keymapEditor.openComponent(ref)
             },
             Column {
@@ -2468,7 +2459,7 @@ Item {
                 optional: true,
                 title: qsTr("Properties"),
                 text: qsTr("The selected component's settings: its key, its name and how it feels, such as how fast "
-                           + "a turbo taps or how far a swipe goes. Use it in logic is here too.")
+                           + "a turbo taps or how far a swipe goes.")
             },
             {
                 target: sideTabs,

@@ -202,7 +202,6 @@ Item {
 
             SectionTitle {
                 text: qsTr("Phones to run on")
-                info: qsTr("Each ticked phone runs its own copy and looks at its own picture.")
             }
 
             Repeater {
@@ -247,8 +246,6 @@ Item {
 
             SectionTitle {
                 text: qsTr("How it starts")
-                info: qsTr("At that time GameScrcpy connects the ticked phones, turns their screens on and starts "
-                           + "the task, and tells you when it is done or fails.")
             }
 
             SegmentedControl {

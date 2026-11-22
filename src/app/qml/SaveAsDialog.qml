@@ -62,16 +62,6 @@ Dialog {
         width: dialog.availableWidth
         spacing: Theme.space.md
 
-        Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            text: qsTr("The new profile keeps the linked game, and you go on editing it. %1 stays as it was last saved.")
-                  .arg(dialog.profileName)
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
-            wrapMode: Text.Wrap
-        }
-
         TextField {
             id: nameField
 

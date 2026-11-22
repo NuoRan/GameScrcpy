@@ -1381,15 +1381,6 @@ Item {
                 view.bench.closeDocument(index)
         }
         onClosed: view.closing = -1
-
-        Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: qsTr("The changes are lost if you close the file without saving them.")
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
-        }
     }
 
     Dialog {
@@ -1417,15 +1408,6 @@ Item {
         Column {
             width: parent.width
             spacing: Theme.space.md
-
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("Every block that used the old component will use the one you choose here.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-            }
 
             Select {
                 id: choice

@@ -25,7 +25,7 @@ Dialog {
     Text {
         width: parent.width
         textFormat: Text.PlainText
-        text: qsTr("%1 contains logic code. While you use it, it taps, swipes and presses keys on the phone by itself, can read the keys you hold and where the pointer is in the mirror window, and can read and write the phone's clipboard. Only import profiles you trust.")
+        text: qsTr("%1 contains logic that works the phone by itself and can read its clipboard. Only import profiles you trust.")
               .arg(dialog.files.join(qsTr(", ", "list separator")))
         color: Theme.colors.textSecondary
         font.pixelSize: Theme.type.body.size

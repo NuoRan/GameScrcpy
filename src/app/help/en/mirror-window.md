@@ -89,4 +89,4 @@ On the **Devices** page, **More > Apps** on a mirrored phone lists its apps and 
 
 ## Closing
 
-Closing the mirror window ends mirroring for that phone. While you edit the key mapping, the close button asks in the middle of the window whether to **Leave editing** (which saves, like **Done**, and keeps the window open) or **Close the mirror window**; tick **Remember my choice** and it stops asking, and you can change it back under **Closing while editing keys** in **Settings > Mirroring & quality > Display**. If you choose to close with changes that are not saved, GameScrcpy asks about saving first.
+Closing the mirror window ends mirroring for that phone. While you edit the key mapping, the close button asks in the middle of the window whether to **Leave editing** (which saves, like **Done**, and keeps the window open) or **Close the mirror window**; tick **Don't ask again** and it stops asking, and you can change it back under **Closing while editing keys** in **Settings > Mirroring & quality > Display**. If you choose to close with changes that are not saved, GameScrcpy asks about saving first.

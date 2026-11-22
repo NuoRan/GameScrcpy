@@ -389,8 +389,10 @@ QString McpServer::installSkill() const
     QStringList failed;
     const QList<std::pair<QString, QString>> targets{{QStringLiteral(".cursor"), QStringLiteral("Cursor")},
                                                      {QStringLiteral(".claude"), QStringLiteral("Claude Code")}};
+    const QString data = qEnvironmentVariable("GS_DATA_DIR");
+    const QDir home = data.isEmpty() ? QDir::home() : QDir(QDir(data).filePath(QStringLiteral("home")));
     for (const auto& [folder, app] : targets) {
-        const QString path = QDir::home().filePath(folder + QStringLiteral("/skills/gamescrcpy/SKILL.md"));
+        const QString path = home.filePath(folder + QStringLiteral("/skills/gamescrcpy/SKILL.md"));
         QSaveFile file(path);
         const bool written = QDir().mkpath(QFileInfo(path).absolutePath()) && file.open(QIODevice::WriteOnly) &&
                              file.write(text.toUtf8()) >= 0 && file.commit();

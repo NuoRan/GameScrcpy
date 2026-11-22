@@ -36,7 +36,6 @@ SettingCard {
     title: qsTr("Reading aloud and voice commands")
     iconName: "audio-lines"
     tone: "rose"
-    info: qsTr("Used by speech.say and speech.listen in logic")
 
     Component.onCompleted: SpeechEngines.loadVoices(card.speaker)
     onSpeakerChanged: SpeechEngines.loadVoices(card.speaker)
@@ -120,7 +119,6 @@ SettingCard {
         visible: engineRow.matched
         divider: true
         title: qsTr("Try it")
-        description: qsTr("Reads a short sentence with the engine, voice, rate and volume above.")
 
         Button {
             objectName: "speechPreviewButton"

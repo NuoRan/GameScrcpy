@@ -444,7 +444,6 @@ TEST_CASE("every shown setting takes what its declaration allows, through the fi
     for (const Entry& entry : catalog()) {
         CAPTURE(entry.path);
         CHECK_FALSE(entry.facets.title.empty());
-        CHECK_FALSE(entry.facets.description.empty());
         CHECK(entry.page != Page::None);
         CHECK(valueOf(Settings{}, entry.path) == entry.defaultValue);
 
@@ -620,7 +619,7 @@ TEST_CASE("ADR-0108: no touch is the fourth touch method, chosen for every phone
 {
     const Entry* method = findSetting("touch.method");
     REQUIRE(method != nullptr);
-    CHECK(method->facets.description.find("None only shows the picture") != std::string_view::npos);
+    CHECK(std::ranges::find(method->choices, std::string_view("none")) != method->choices.end());
 
     Settings settings;
     REQUIRE(assign(settings, "touch.method", Value(std::string("none"))));

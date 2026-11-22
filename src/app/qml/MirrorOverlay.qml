@@ -1977,20 +1977,10 @@ Item {
     Dialog {
         id: closeEditing
 
-        title: qsTr("Save the changes to this profile?")
+        title: qsTr("Save the changes to %1?").arg(overlay.editor !== null ? overlay.editor.profileName : "")
         acceptText: qsTr("Save")
         rejectText: qsTr("Keep editing")
         alternativeText: qsTr("Don't save")
-
-        Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: qsTr("You are closing the window while %1 has changes that are not saved.")
-                  .arg(overlay.editor !== null ? overlay.editor.profileName : "")
-            color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
-        }
 
         onAccepted: {
             DeviceManager.finishEditing(overlay.serial, true)
@@ -2010,41 +2000,46 @@ Item {
         id: closeChoice
 
         objectName: "closeChoice"
-        title: qsTr("Leave editing or close the window?")
-        acceptText: qsTr("Leave editing")
-        rejectText: qsTr("Cancel")
-        alternativeText: qsTr("Close the mirror window")
+        title: qsTr("Close while editing keys")
 
         Column {
             width: parent.width
-            spacing: Theme.space.md
+            spacing: Theme.space.lg
 
-            Text {
+            Column {
                 width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("Leaving editing saves your changes, like Done, and keeps the mirror window open.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                spacing: Theme.space.md
+
+                RadioButton {
+                    id: leaveEditing
+
+                    objectName: "leaveEditing"
+                    checked: true
+                    text: qsTr("Leave editing")
+                }
+
+                RadioButton {
+                    objectName: "closeMirrorWindow"
+                    text: qsTr("Close the mirror window")
+                }
             }
 
             Checkbox {
                 id: rememberClose
 
                 objectName: "rememberClose"
-                text: qsTr("Remember my choice")
+                text: qsTr("Don't ask again")
             }
         }
 
         onAccepted: {
+            const leave = leaveEditing.checked
             if (rememberClose.checked)
-                AppSettings.setValue("display.closeWhileEditing", "exitEditing")
-            DeviceManager.finishEditing(overlay.serial, true)
-        }
-        onAlternativeChosen: {
-            if (rememberClose.checked)
-                AppSettings.setValue("display.closeWhileEditing", "closeWindow")
-            overlay.closeAnyway()
+                AppSettings.setValue("display.closeWhileEditing", leave ? "exitEditing" : "closeWindow")
+            if (leave)
+                DeviceManager.finishEditing(overlay.serial, true)
+            else
+                overlay.closeAnyway()
         }
     }
 

@@ -94,13 +94,6 @@ Rectangle {
                 font.weight: Font.DemiBold
             }
 
-            InfoButton {
-                objectName: "bpTimelineInfo"
-                anchors.verticalCenter: parent.verticalCenter
-                title: qsTr("Timeline")
-                info: qsTr("Drag to look back at each step: the picture and what was found")
-            }
-
             Text {
                 objectName: "bpTimelineClock"
                 anchors.verticalCenter: parent.verticalCenter

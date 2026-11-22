@@ -398,23 +398,6 @@ Item {
                             DeviceManager.openDraftPreview(target)
                         }
                     }
-
-                    InfoButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        title: previewButton.text
-                        info: qsTr("Shows the draft in the key mapping editor, marked up, where you can apply it too. "
-                                   + "The draft is kept.")
-                    }
-                }
-
-                Text {
-                    width: parent.width
-                    visible: confirm.applying && confirm.shown.folder === true
-                    textFormat: Text.PlainText
-                    text: qsTr("The profile becomes a folder so that it can hold these files.")
-                    color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.caption.size
-                    wrapMode: Text.Wrap
                 }
 
                 Text {

@@ -60,15 +60,6 @@ Dialog {
             width: parent.width
             spacing: Theme.space.lg
 
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                text: qsTr("Newer versions of these extensions may fit this GameScrcpy, from their authors or through Check for updates.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
-                wrapMode: Text.Wrap
-            }
-
             Column {
                 width: parent.width
                 spacing: Theme.space.md

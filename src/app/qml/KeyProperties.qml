@@ -19,99 +19,13 @@ Item {
     readonly property string component: editor !== null && keyId !== "" && editor.revision >= 0
                                         ? editor.componentOf(keyId) : ""
     readonly property string placedRef: row !== null ? row.component ?? "" : ""
-    readonly property var members: membersOf(row !== null ? row.type ?? "" : "")
 
     signal finished()
-    signal referenced(string id)
     signal opened(string ref)
 
     function rename() {
         nameField.forceActiveFocus(Qt.ShortcutFocusReason)
         nameField.selectAll()
-    }
-
-    function membersOf(type: string): var {
-        const event = (name, text) => ({ name: name, text: text, event: true })
-        const call = (name, text) => ({ name: name, text: text, event: false })
-        if (type === "component")
-            return [event("onPress", qsTr("When the key goes down")), event("onRelease", qsTr("When the key comes up")),
-                    event("onEnabled", qsTr("When turned on")), event("onDisabled", qsTr("When turned off")),
-                    call("enable", qsTr("Turn on")), call("disable", qsTr("Turn off")),
-                    call("toggle", qsTr("Turn on or off"))]
-        let own = []
-        switch (type) {
-        case "tap":
-            own = [call("tap", qsTr("Tap")), call("tapTimes", qsTr("Tap several times"))]
-            break
-        case "hold":
-            own = [event("onPressed", qsTr("When pressed")), event("onReleased", qsTr("When released")),
-                   call("press", qsTr("Press")), call("release", qsTr("Release")), call("holdFor", qsTr("Hold a while")),
-                   call("toggleHold", qsTr("Press or release"))]
-            break
-        case "longPress":
-            own = [event("onStart", qsTr("When the press starts")), event("onEnd", qsTr("When the press ends")),
-                   call("longPress", qsTr("Long press"))]
-            break
-        case "turbo":
-            own = [call("start", qsTr("Start firing")), call("stop", qsTr("Stop firing")), call("burst", qsTr("Fire a few"))]
-            break
-        case "swipe":
-            own = [event("onStart", qsTr("When the swipe starts")), event("onEnd", qsTr("When the swipe ends")),
-                   call("swipe", qsTr("Swipe"))]
-            break
-        case "pinch":
-            own = [call("zoomIn", qsTr("Zoom in")), call("zoomOut", qsTr("Zoom out"))]
-            break
-        case "wasd":
-        case "padStick":
-            own = [event("onMoveStart", qsTr("When it starts moving")), event("onStop", qsTr("When it stops")),
-                   event("onDirectionChange", qsTr("When it turns")), call("push", qsTr("Push toward")),
-                   call("walkFor", qsTr("Walk a while")), call("release", qsTr("Let go"))]
-            break
-        case "rightWalk":
-            own = [event("onWalkStart", qsTr("When walking starts")), event("onStop", qsTr("When walking stops")),
-                   call("walkTo", qsTr("Walk to")), call("stop", qsTr("Stop walking"))]
-            break
-        case "camera":
-            own = [event("onLock", qsTr("When locked")), event("onUnlock", qsTr("When unlocked")),
-                   call("lock", qsTr("Lock")), call("unlock", qsTr("Unlock")), call("recenter", qsTr("Recenter")),
-                   call("turn", qsTr("Turn"))]
-            break
-        case "padCamera":
-            own = [event("onTurnStart", qsTr("When turning starts")), call("recenter", qsTr("Recenter")),
-                   call("turn", qsTr("Turn"))]
-            break
-        case "freeLook":
-            own = [event("onStart", qsTr("When looking starts")), event("onEnd", qsTr("When looking ends")),
-                   call("begin", qsTr("Look around")), call("end", qsTr("Stop looking")), call("turn", qsTr("Turn"))]
-            break
-        case "skill":
-            own = [event("onAimStart", qsTr("When aiming starts")), event("onCast", qsTr("When cast")),
-                   event("onCancel", qsTr("When cancelled")), call("aim", qsTr("Aim")), call("cast", qsTr("Cast")),
-                   call("cancel", qsTr("Cancel"))]
-            break
-        case "dial":
-            own = [event("onOpen", qsTr("When it opens")), event("onChoose", qsTr("When a cell is chosen")),
-                   call("choose", qsTr("Choose a cell"))]
-            break
-        case "multiPress":
-            own = [event("onPressed", qsTr("When pressed")), event("onReleased", qsTr("When released")),
-                   call("press", qsTr("Press")), call("release", qsTr("Release")), call("holdFor", qsTr("Hold a while")),
-                   call("toggleHold", qsTr("Press or release"))]
-            break
-        case "tempCursor":
-            own = [event("onShow", qsTr("When the cursor comes out")), event("onHide", qsTr("When the cursor goes back"))]
-            break
-        case "actionWheel":
-            own = [event("onOpen", qsTr("When it opens")), event("onChoose", qsTr("When a cell is chosen")),
-                   call("choose", qsTr("Run a cell"))]
-            break
-        }
-        const common = [event("onPress", qsTr("When the key goes down")), event("onRelease", qsTr("When the key comes up")),
-                        event("onEnabled", qsTr("When turned on")), event("onDisabled", qsTr("When turned off")),
-                        call("enable", qsTr("Turn on")), call("disable", qsTr("Turn off")), call("reset", qsTr("Reset"))]
-        const all = own.concat(common.filter(entry => !own.some(mine => mine.name === entry.name)))
-        return all.filter(entry => entry.event).concat(all.filter(entry => !entry.event))
     }
 
     Keys.onEscapePressed: panel.finished()
@@ -297,7 +211,6 @@ Item {
             small: true
             iconName: "code-xml"
             text: qsTr("Open component")
-            toolTip: qsTr("See or change how it works. Every profile that uses it changes with it.")
             onClicked: panel.opened(panel.placedRef)
         }
 
@@ -439,30 +352,16 @@ Item {
                     width: parent.width - 2 * Theme.space.lg
                     spacing: Theme.space.xs
 
-                    Row {
+                    Text {
+                        id: codeNameTitle
+
                         width: parent.width
-                        spacing: Theme.space.xs
-
-                        Text {
-                            id: codeNameTitle
-
-                            width: Math.min(implicitWidth, parent.width - codeNameInfo.width - parent.spacing)
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: qsTr("Code name")
-                            color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Theme.type.label.weight
-                        }
-
-                        InfoButton {
-                            id: codeNameInfo
-
-                            objectName: "codeNameInfo"
-                            anchors.verticalCenter: parent.verticalCenter
-                            title: qsTr("Code name")
-                            info: qsTr("Shown in the logic as controls.%1. It follows the key until you change it here.").arg(panel.keyId)
-                        }
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: qsTr("Code name")
+                        color: Theme.colors.textPrimary
+                        font.pixelSize: Theme.type.label.size
+                        font.weight: Theme.type.label.weight
                     }
 
                     TextField {
@@ -535,12 +434,6 @@ Item {
                         color: Theme.colors.textPrimary
                         font.pixelSize: Theme.type.label.size
                         font.weight: Theme.type.label.weight
-                    }
-
-                    InfoButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        title: qsTr("On at start")
-                        info: qsTr("When this is off, the component does nothing after the profile loads until logic turns it on.")
                     }
                 }
 
@@ -728,8 +621,6 @@ Item {
                 objectName: "addOns"
                 visible: attached.length > 0 || offers.length > 0
                 title: qsTr("Add-ons")
-                info: qsTr("Add-ons from extensions change what this component gets from the keys or how it "
-                           + "touches the screen.")
                 caption: attached.length > 1 ? qsTr("Applied from top to bottom") : ""
 
                 Column {
@@ -909,92 +800,30 @@ Item {
                 }
             }
 
-            Group {
-                objectName: "logicMembers"
-                title: qsTr("Usable in logic")
-                caption: qsTr("Red: events · Blue: functions")
+            Row {
+                id: logicKeyNote
 
-                Flow {
-                    id: memberFlow
+                objectName: "logicKeyNote"
+                x: Theme.space.lg
+                width: parent.width - 2 * Theme.space.lg
+                topPadding: Theme.space.lg
+                bottomPadding: Theme.space.lg
+                visible: panel.row !== null && panel.row.logicKey === true
+                spacing: Theme.space.xs
 
-                    width: parent.width
-                    spacing: Theme.space.xs
-
-                    Repeater {
-                        model: panel.members
-
-                        delegate: Rectangle {
-                            id: chip
-
-                            required property var modelData
-
-                            objectName: modelData.event ? "logicEvent" : "logicFunction"
-                            width: chipText.implicitWidth + 2 * Theme.space.sm
-                            height: Theme.size.pill
-                            radius: height / 2
-                            color: modelData.event ? Theme.colors.dangerSubtle : Theme.colors.infoSubtle
-
-                            Text {
-                                id: chipText
-
-                                anchors.centerIn: parent
-                                textFormat: Text.PlainText
-                                text: chip.modelData.text
-                                color: chip.modelData.event ? Theme.colors.dangerText : Theme.colors.infoText
-                                font.pixelSize: Theme.type.caption.size
-                            }
-
-                            HoverHandler {
-                                id: chipHover
-                            }
-
-                            Tooltip {
-                                text: "controls." + panel.keyId + "." + chip.modelData.name
-                                visible: chipHover.hovered
-                            }
-                        }
-                    }
+                Icon {
+                    name: "workflow"
+                    size: Theme.size.iconSmall
+                    color: Theme.colors.accentText
                 }
 
-                Button {
-                    id: useInLogic
-
-                    objectName: "useInLogic"
-                    anchors.top: memberFlow.bottom
-                    anchors.topMargin: Theme.space.md
-                    width: parent.width
-                    iconName: "workflow"
-                    text: qsTr("Use it in logic")
-                    enabled: panel.editor !== null && panel.editor.logicBlocked === "" && panel.keyId !== ""
-                    toolTip: panel.editor !== null ? panel.editor.logicBlocked : ""
-                    onClicked: panel.referenced(panel.keyId)
-                }
-
-                Row {
-                    id: logicKeyNote
-
-                    objectName: "logicKeyNote"
-                    anchors.top: useInLogic.bottom
-                    anchors.topMargin: Theme.space.sm
-                    width: parent.width
-                    visible: panel.row !== null && panel.row.logicKey === true
-                    height: visible ? implicitHeight : 0
-                    spacing: Theme.space.xs
-
-                    Icon {
-                        name: "workflow"
-                        size: Theme.size.iconSmall
-                        color: Theme.colors.accentText
-                    }
-
-                    Text {
-                        width: logicKeyNote.width - Theme.size.iconSmall - logicKeyNote.spacing
-                        textFormat: Text.PlainText
-                        text: qsTr("Pressing %1 only runs the logic").arg(panel.row !== null ? panel.row.keys : "")
-                        color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.caption.size
-                        wrapMode: Text.Wrap
-                    }
+                Text {
+                    width: logicKeyNote.width - Theme.size.iconSmall - logicKeyNote.spacing
+                    textFormat: Text.PlainText
+                    text: qsTr("Pressing %1 only runs the logic").arg(panel.row !== null ? panel.row.keys : "")
+                    color: Theme.colors.textSecondary
+                    font.pixelSize: Theme.type.caption.size
+                    wrapMode: Text.Wrap
                 }
             }
         }

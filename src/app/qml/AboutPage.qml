@@ -83,9 +83,7 @@ Column {
         SettingsRow {
             width: parent ? parent.width : implicitWidth
             title: qsTr("Diagnostics")
-            description: qsTr("Saves the logs, the settings, the device list and the newest crash report in one zip file "
-                              + "to attach to a problem report. Serial numbers, addresses, user names, Wi-Fi names and "
-                              + "clipboard text are taken out.")
+            description: qsTr("Logs, settings and the newest crash report in one zip file, with personal details taken out.")
 
             Button {
                 objectName: "exportDiagnostics"

@@ -221,7 +221,6 @@ Item {
                 iconName: "flask-conical"
                 text: qsTr("Run on a recording…")
                 enabled: sidebar.bench.hasLogic && sidebar.bench.task === "" && !sidebar.bench.replaying
-                toolTip: qsTr("Plays a recording's picture, keys and answers through this logic, without the phone")
                 onClicked: recordingPicker.open()
             }
 
@@ -231,8 +230,6 @@ Item {
                 iconName: "circle-check"
                 text: qsTr("Run tests")
                 enabled: sidebar.bench.hasLogic && !sidebar.bench.tests.running
-                toolTip: qsTr("Plays the recording of each test in the tests folder through this logic and compares "
-                              + "what it does with what it did when the test was saved")
                 onClicked: sidebar.bench.runTests()
             }
 

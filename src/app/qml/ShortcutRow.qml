@@ -21,7 +21,6 @@ Item {
     property bool capturing: false
     property string pending: ""
     readonly property var taken: pending === "" ? [] : Commands.conflicts(commandId, pending)
-    readonly property bool loose: pending !== "" && Commands.plainKeys(pending)
     readonly property var shown: pending !== "" ? Commands.keyCapsOf(pending) : keys
     readonly property int inset: Theme.space.lg + Theme.space.xxs
 
@@ -36,7 +35,7 @@ Item {
     }
 
     function take(keys: string) {
-        if (Commands.conflicts(commandId, keys).length > 0 || Commands.plainKeys(keys)) {
+        if (Commands.conflicts(commandId, keys).length > 0) {
             pending = keys
             return
         }
@@ -68,6 +67,7 @@ Item {
         anchors.fill: parent
         enabled: row.capturing && row.pending === ""
         recordsEscape: true
+        recordsMouse: true
         onCaptured: keys => row.take(keys)
         onCancelled: row.finish()
         onCleared: {
@@ -123,14 +123,8 @@ Item {
         }
 
         Text {
-            readonly property bool plainEscape: row.pending === "Esc"
-                || (row.pending === "" && row.keys.length === 1 && row.keys[0] === "Esc")
-            readonly property string warning: [
-                row.taken.length > 0 ? qsTr("Also used by “%1”. Using it here removes it there.").arg(row.taken.join("”, “")) : "",
-                row.loose ? qsTr("Keys without Ctrl, Alt or Win also work buttons and lists, which then stop responding to this one.") : "",
-                plainEscape ? qsTr("Plain Esc only works in the mirror window; elsewhere it still stops typing, closes "
-                                   + "dialogs and clears search. Add Ctrl, Alt or Shift to use it in every window.") : ""
-            ].filter(line => line !== "").join(" ")
+            readonly property string warning: row.taken.length > 0
+                ? qsTr("Also used by “%1”. Using it here removes it there.").arg(row.taken.join("”, “")) : ""
             readonly property string message: warning !== "" ? warning
                 : !row.capturing && row.conflicted ? qsTr("Not in effect: another command uses these keys.") : ""
 
@@ -138,8 +132,7 @@ Item {
             width: parent.width
             textFormat: Text.PlainText
             text: message
-            color: warning !== "" || (!row.capturing && row.conflicted) ? Theme.colors.warningText
-                                                                         : Theme.colors.textTertiary
+            color: Theme.colors.warningText
             font.pixelSize: Theme.type.caption.size
             wrapMode: Text.Wrap
         }
@@ -201,26 +194,14 @@ Item {
             Text {
                 anchors.left: recording.right
                 anchors.leftMargin: Theme.space.sm
-                anchors.right: escapeHint.left
+                anchors.right: cancelCapture.left
                 anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: qsTr("Press the new keys…")
+                text: qsTr("Press keys or a mouse button…")
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.label.size
-            }
-
-            Text {
-                id: escapeHint
-
-                anchors.right: cancelCapture.left
-                anchors.rightMargin: Theme.space.xs
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: qsTr("Backspace clears")
-                color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.caption.size
             }
 
             Button {
@@ -245,7 +226,7 @@ Item {
             visible: row.pending !== ""
             tone: "primary"
             small: true
-            text: row.taken.length > 0 ? qsTr("Use here") : qsTr("Use anyway")
+            text: qsTr("Use here")
             onClicked: row.confirm()
         }
 

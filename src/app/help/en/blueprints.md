@@ -13,7 +13,7 @@ In the logic view (**Edit logic** under **More** on the mirror window, **Edit lo
 | File | What it is |
 |---|---|
 | `logic.gsbp` | The profile blueprint: the logic of the whole profile. The load event, key events, timers, custom events, functions and state machines live here. |
-| `controls/<code name>.gsbp` | A component blueprint: the logic of one component on the picture. A tap, hold, long press, turbo, swipe or multi-press component opens with its key events in place, each followed by a **Default Action**. **Use it in logic** in the key's properties opens this file. |
+| `controls/<code name>.gsbp` | A component blueprint: the logic of one component on the picture. A tap, hold, long press, turbo, swipe or multi-press component opens with its key events in place, each followed by a **Default Action**. Double-click the component in the **Components** list of the logic editor to open this file. |
 | `component.gsbp` | A blueprint component: a component kept in the component library and placed on the picture. Its editable variables are its properties, and its public custom events are reachable from the component. |
 | `library.gsbp` | A blueprint function library: its functions and macros are available in every blueprint of the profile. |
 | `task.gsbp` | A task blueprint: a task's own logic. Its editable variables show on the right of the Tasks page as the task's settings. |

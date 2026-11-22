@@ -205,7 +205,6 @@ Dialog {
                 visible: dialog.compatibilityText !== ""
                 tone: "bad"
                 title: dialog.compatibilityText
-                detail: qsTr("Ask its author for a version made for this GameScrcpy, or check for updates.")
             }
 
             Column {

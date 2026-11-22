@@ -72,6 +72,13 @@ bool KeyCapture::eventFilter(QObject* watched, QEvent* event)
 {
     if (event->type() == QEvent::MouseButtonPress && watched == window()) {
         const auto* press = static_cast<QMouseEvent*>(event);
+        if (m_recordsMouse) {
+            const QString keys = Commands::portableKeys(Commands::keysOf(*press));
+            if (!keys.isEmpty()) {
+                emit captured(keys);
+                return true;
+            }
+        }
         if (!contains(mapFromScene(press->scenePosition()))) {
             emit cancelled();
         }

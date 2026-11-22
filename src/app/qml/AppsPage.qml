@@ -218,7 +218,7 @@ Item {
                         objectName: "launchIndependent"
                         iconName: "monitor-smartphone"
                         text: qsTr("Launch on an independent display")
-                        description: qsTr("Opens in its own window; the phone's screen is not affected")
+                        description: qsTr("Opens in its own window")
                         enabled: page.canLaunch && AppCatalog.independentDisplays
                         onTriggered: page.launch(true)
                     }
@@ -226,7 +226,6 @@ Item {
                         objectName: "launchDesktop"
                         iconName: "monitor-smartphone"
                         text: qsTr("Open the desktop on an independent display")
-                        description: qsTr("The phone's home screen in its own window")
                         enabled: AppCatalog.independentDisplays
                         onTriggered: AppCatalog.openDesktop()
                     }

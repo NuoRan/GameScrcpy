@@ -113,8 +113,7 @@ SettingCard {
         visible: serviceRow.matched && !card.external
         divider: true
         title: qsTr("API key")
-        description: qsTr("Kept in Windows Credential Manager under %1 and never shown again. A service on this "
-                          + "computer, such as Ollama, may need none.").arg(AiAssistant.keyTarget)
+        description: qsTr("Kept in Windows Credential Manager.")
         note: AiAssistant.keyProblem !== "" ? AiAssistant.keyProblem
               : AiAssistant.hasKey ? qsTr("A key is saved.") : qsTr("No key is saved.")
 
@@ -170,8 +169,6 @@ SettingCard {
         visible: modelRow.matched && card.traits.alwaysThinks === true
         nested: true
         title: qsTr("Thinks before every answer")
-        description: qsTr("This model always thinks first and cannot be told not to; the assistant shows the "
-                          + "thinking above the answer.")
     }
 
     EffortRow {
@@ -196,8 +193,7 @@ SettingCard {
         visible: modelRow.matched && card.traits.millionContext === true
         nested: true
         title: qsTr("Long context")
-        description: qsTr("This model always reads up to a million tokens of the conversation, so there is nothing "
-                          + "to turn on.")
+        description: qsTr("Always on for this model.")
     }
 
     SettingsRow {
@@ -206,7 +202,6 @@ SettingCard {
         visible: serviceRow.matched
         divider: true
         title: qsTr("Test connection")
-        description: qsTr("Sends one short message with these settings and shows whether the service answers.")
         note: AiAssistant.testState === "running" ? qsTr("Waiting for the service…") : AiAssistant.testMessage
 
         StatusPill {
@@ -256,9 +251,6 @@ SettingCard {
         visible: serviceRow.matched
         divider: true
         title: qsTr("Saved conversations")
-        description: qsTr("Every conversation with the assistant is kept on this computer. The newest %n are in "
-                          + "the Recent menu of the assistant; all of them are in its own window.", "",
-                          AiChats.menuShown)
         note: AiChats.recent.length === 0 ? qsTr("None yet") : qsTr("%n saved", "", AiChats.recent.length)
 
         Button {

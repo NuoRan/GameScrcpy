@@ -194,7 +194,7 @@ Rectangle {
                 Text {
                     id: welcomeHeading
 
-                    width: Math.min(implicitWidth, welcome.width - welcomeInfo.width - welcomeTitle.spacing)
+                    width: Math.min(implicitWidth, welcome.width)
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
@@ -204,17 +204,6 @@ Rectangle {
                     color: Theme.colors.textPrimary
                     font.pixelSize: Theme.type.subtitle.size
                     font.weight: Theme.type.subtitle.weight
-                }
-
-                InfoButton {
-                    id: welcomeInfo
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    title: welcomeHeading.text
-                    info: qsTr("It knows the help, the blocks, the settings, the shortcuts and what you have open here, "
-                               + "and reads the connection log when a phone won't connect. It can place keys, write and "
-                               + "test logic and blueprints, and make tasks and components. Its changes wait in a draft "
-                               + "until you apply them.")
                 }
             }
         }

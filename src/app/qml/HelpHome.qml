@@ -734,17 +734,6 @@ Column {
                     onLinkClicked: home.linkActivated("help:api")
                 }
 
-                Text {
-                    width: parent.width
-                    textFormat: Text.PlainText
-                    text: qsTr("Made from the program itself, so it always matches your version.")
-                    color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.caption.size + 0.5
-                    lineHeight: Theme.type.caption.lineHeight + 3
-                    lineHeightMode: Text.FixedHeight
-                    wrapMode: Text.Wrap
-                }
-
                 Flow {
                     width: parent.width
                     topPadding: Theme.space.xs

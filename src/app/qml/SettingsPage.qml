@@ -442,7 +442,6 @@ Item {
                     title: qsTr("Independent displays")
                     iconName: "monitor-smartphone"
                     tone: "azure"
-                    note: qsTr("Used by app displays opened afterwards.")
 
                     SelectSetting {
                         id: independentSize
@@ -573,8 +572,6 @@ Item {
             Section {
                 name: "input"
                 title: qsTr("Input & key mapping")
-                info: qsTr("What the camera lock key and each mouse button do belongs to the key components of each "
-                           + "profile; set them in the key editor.")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
 
@@ -847,8 +844,6 @@ Item {
             Section {
                 name: "shortcuts"
                 title: qsTr("Keyboard shortcuts")
-                info: qsTr("The same commands as in the command palette. When the current profile binds a key too, "
-                           + "the game gets it first.")
                 titleReserve: page.titleReserve
                 shown: page.shows(name, true)
                 tools: [
@@ -904,7 +899,7 @@ Item {
                     SelectSetting {
                         objectName: "closeMainWindow"
                         path: "tray.closeMainWindow"
-                        labels: ({ ask: qsTr("Ask each time"), keepRunning: qsTr("Keep running in the tray"),
+                        labels: ({ ask: qsTr("Ask each time"), keepRunning: qsTr("Minimize to the tray"),
                                    quit: qsTr("Quit GameScrcpy") })
                     }
                 }
@@ -938,7 +933,6 @@ Item {
                     title: qsTr("Hidden devices")
                     iconName: "eye"
                     tone: "amber"
-                    info: qsTr("Capture devices you chose not to show on the Devices page. Show brings one back.")
                     visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
                              && DeviceManager.hiddenCaptureCards.length > 0
 
@@ -1221,7 +1215,6 @@ Item {
                 AiSettings {
                     objectName: "aiSettings"
                     title: qsTr("AI model")
-                    info: qsTr("Used by the AI assistant and by ai.ask in logic")
                 }
 
                 McpSettings {

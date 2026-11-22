@@ -116,6 +116,14 @@ Window {
         height: 20
     }
 
+    MouseArea {
+        y: 200
+        width: 400
+        height: 100
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => root.log += "mouse " + mouse.button + ";"
+    }
+
     T.ComboBox {
         objectName: "list"
         y: 60
@@ -180,6 +188,20 @@ struct Fixture {
     void press(Qt::Key key, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {})
     {
         this->key(QEvent::KeyPress, key, modifiers, text);
+    }
+
+    void mouse(QEvent::Type type, Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+    {
+        const QPointF at(50, 250);
+        const Qt::MouseButtons held = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::MouseButtons(button);
+        QMouseEvent event(type, at, at, window->mapToGlobal(at), button, held, modifiers);
+        QCoreApplication::sendEvent(window.get(), &event);
+    }
+
+    void click(Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+    {
+        mouse(QEvent::MouseButtonPress, button, modifiers);
+        mouse(QEvent::MouseButtonRelease, button, modifiers);
     }
 
     QStringList log() const { return window->property("log").toString().split(u';', Qt::SkipEmptyParts); }
@@ -499,6 +521,111 @@ TEST_CASE("R10: KeyCapture records Esc when it is told to and cancels with it ot
     QCoreApplication::sendEvent(capture, &focusOut);
     click(QPointF(10, 100));
     CHECK(cancelled.count() == before + 1);
+}
+
+TEST_CASE("R10: a mouse button shortcut runs once per press and takes the press, double click and release away")
+{
+    Fixture fixture;
+    DeviceFacts phone;
+    phone.connected = true;
+    phone.serial = QStringLiteral("A");
+    fixture.host.list.push_back(phone);
+    fixture.mirror = QStringLiteral("A");
+    fixture.commands.applyUserShortcuts({{"device.back", "MouseBack"}, {"device.home", "Ctrl+MouseMiddle"}});
+
+    fixture.click(Qt::BackButton);
+    fixture.mouse(QEvent::MouseButtonPress, Qt::BackButton);
+    fixture.mouse(QEvent::MouseButtonDblClick, Qt::BackButton);
+    fixture.mouse(QEvent::MouseButtonRelease, Qt::BackButton);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("key A 4"), QStringLiteral("key A 4")});
+    CHECK(fixture.log().isEmpty());
+
+    fixture.click(Qt::MiddleButton, Qt::ControlModifier);
+    CHECK(fixture.host.calls.size() == 3);
+    CHECK(fixture.host.calls.back() == QStringLiteral("key A 3"));
+
+    fixture.click(Qt::MiddleButton);
+    fixture.click(Qt::ForwardButton);
+    fixture.click(Qt::LeftButton);
+    CHECK(fixture.host.calls.size() == 3);
+    CHECK(fixture.log() == QStringList{QStringLiteral("mouse 4"), QStringLiteral("mouse 16"), QStringLiteral("mouse 1")});
+}
+
+TEST_CASE("R10: a mouse button the profile binds, an open modal popup or a recording shortcut box keeps the button")
+{
+    Fixture fixture;
+    DeviceFacts phone;
+    phone.connected = true;
+    phone.serial = QStringLiteral("A");
+    fixture.host.list.push_back(phone);
+    fixture.mirror = QStringLiteral("A");
+    fixture.commands.applyUserShortcuts({{"device.back", "MouseBack"}});
+    fixture.dispatcher.setBlockedButton([](const QString& serial, Qt::MouseButton button) {
+        return serial == QStringLiteral("A") && button == Qt::BackButton;
+    });
+    fixture.click(Qt::BackButton);
+    CHECK(fixture.host.calls.isEmpty());
+    CHECK(fixture.log() == QStringList{QStringLiteral("mouse 8")});
+
+    fixture.dispatcher.setBlockedButton({});
+    QObject* dialog = fixture.popup("dialog");
+    REQUIRE(dialog != nullptr);
+    QMetaObject::invokeMethod(dialog, "open");
+    fixture.click(Qt::BackButton);
+    CHECK(fixture.host.calls.isEmpty());
+    QMetaObject::invokeMethod(dialog, "close");
+
+    auto* capture = new gs::app::KeyCapture;
+    capture->setParentItem(fixture.window->contentItem());
+    capture->setWidth(100);
+    capture->setHeight(20);
+    capture->setRecordsMouse(true);
+    capture->forceActiveFocus();
+    REQUIRE(capture->hasActiveFocus());
+    QSignalSpy captured(capture, &gs::app::KeyCapture::captured);
+    fixture.click(Qt::BackButton);
+    CHECK(fixture.host.calls.isEmpty());
+    REQUIRE(captured.count() == 1);
+    CHECK(captured.takeFirst().at(0).toString() == QStringLiteral("MouseBack"));
+
+    capture->setRecordsMouse(false);
+    fixture.click(Qt::BackButton);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("key A 4")});
+}
+
+TEST_CASE("R10: KeyCapture records the middle, back and forward buttons only when it is told to")
+{
+    QQuickWindow window;
+    window.resize(200, 120);
+    window.show();
+    auto* capture = new gs::app::KeyCapture;
+    capture->setParentItem(window.contentItem());
+    capture->setWidth(180);
+    capture->setHeight(40);
+    QSignalSpy captured(capture, &gs::app::KeyCapture::captured);
+    QSignalSpy cancelled(capture, &gs::app::KeyCapture::cancelled);
+    QFocusEvent focusIn(QEvent::FocusIn, Qt::OtherFocusReason);
+    QCoreApplication::sendEvent(capture, &focusIn);
+    auto press = [&window](Qt::MouseButton button, Qt::KeyboardModifiers modifiers, QPointF at) {
+        QMouseEvent event(QEvent::MouseButtonPress, at, at, at, button, button, modifiers);
+        QCoreApplication::sendEvent(&window, &event);
+    };
+
+    press(Qt::BackButton, Qt::NoModifier, QPointF(10, 100));
+    CHECK(captured.count() == 0);
+    CHECK(cancelled.count() == 1);
+
+    capture->setRecordsMouse(true);
+    press(Qt::ForwardButton, Qt::NoModifier, QPointF(10, 100));
+    press(Qt::MiddleButton, Qt::ControlModifier, QPointF(60, 20));
+    REQUIRE(captured.count() == 2);
+    CHECK(captured.at(0).at(0).toString() == QStringLiteral("MouseForward"));
+    CHECK(captured.at(1).at(0).toString() == QStringLiteral("Ctrl+MouseMiddle"));
+    CHECK(cancelled.count() == 1);
+
+    press(Qt::LeftButton, Qt::NoModifier, QPointF(10, 100));
+    CHECK(captured.count() == 2);
+    CHECK(cancelled.count() == 2);
 }
 
 int main(int argc, char** argv)

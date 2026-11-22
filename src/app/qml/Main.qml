@@ -964,42 +964,46 @@ Window {
         id: closeWindowDialog
 
         objectName: "closeWindowDialog"
-        title: qsTr("Close the main window?")
-        acceptText: qsTr("Keep running in the tray")
-        rejectText: qsTr("Cancel")
-        alternativeText: qsTr("Quit GameScrcpy")
+        title: qsTr("Close GameScrcpy")
 
         Column {
             width: parent.width
-            spacing: Theme.space.md
+            spacing: Theme.space.lg
 
-            Text {
+            Column {
                 width: parent.width
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                text: qsTr("Keeping GameScrcpy in the notification area leaves mirror windows and scheduled tasks "
-                           + "going. Quitting closes the mirror windows and ends GameScrcpy.")
-                color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                spacing: Theme.space.md
+
+                RadioButton {
+                    id: closeToTray
+
+                    objectName: "closeToTray"
+                    checked: true
+                    text: qsTr("Minimize to the tray")
+                }
+
+                RadioButton {
+                    objectName: "closeQuits"
+                    text: qsTr("Quit GameScrcpy")
+                }
             }
 
             Checkbox {
                 id: closeRemember
 
                 objectName: "rememberCloseChoice"
-                text: qsTr("Remember my choice")
+                text: qsTr("Don't ask again")
             }
         }
 
         onAccepted: {
+            const keep = closeToTray.checked
             if (closeRemember.checked)
-                DeviceManager.rememberCloseChoice("keepRunning")
-            root.keepInTray()
-        }
-        onAlternativeChosen: {
-            if (closeRemember.checked)
-                DeviceManager.rememberCloseChoice("quit")
-            root.quitGameScrcpy()
+                DeviceManager.rememberCloseChoice(keep ? "keepRunning" : "quit")
+            if (keep)
+                root.keepInTray()
+            else
+                root.quitGameScrcpy()
         }
     }
 

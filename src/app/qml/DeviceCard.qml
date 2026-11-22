@@ -463,9 +463,6 @@ Card {
                     iconName: card.isProvided ? "mouse-pointer-click" : mirrorCommand.icon
                     text: card.failed ? qsTr("Try again")
                           : card.isProvided ? qsTr("Control") : mirrorCommand.title
-                    toolTip: card.isProvided ? qsTr("Opens a window without a picture: the keys, mouse and keyboard "
-                                                    + "work the phone through %1").arg(card.name)
-                             : ""
                     onClicked: mirrorCommand.trigger()
                 }
 

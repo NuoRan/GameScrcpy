@@ -31,8 +31,6 @@ SettingCard {
         visible: allowed.matched
         divider: true
         title: qsTr("Approved clients")
-        description: qsTr("The clients you allowed and asked GameScrcpy to remember. They connect without asking again; "
-                          + "removing one disconnects it at once.")
         note: McpServer.clients.length === 0 ? qsTr("None yet.") : ""
         below: Repeater {
             model: McpServer.clients
@@ -82,8 +80,7 @@ SettingCard {
         visible: allowed.matched && McpServer.allowedNow.length > 0
         divider: true
         title: qsTr("Allowed without asking")
-        description: qsTr("Until GameScrcpy closes, these clients run scripts or use tools without asking you each "
-                          + "time. Take one back to be asked again.")
+        description: qsTr("Until GameScrcpy closes.")
         below: Repeater {
             model: McpServer.allowedNow
 
@@ -134,8 +131,6 @@ SettingCard {
         visible: allowed.matched
         divider: true
         title: qsTr("Configuration for AI clients")
-        description: qsTr("Copies what an AI client, such as Claude Desktop or Cursor, needs to start GameScrcpy's MCP "
-                          + "server. Paste it into the client's MCP settings.")
         note: card.copied ? qsTr("Copied. Paste it into the AI client's MCP settings.") : ""
 
         Button {
@@ -153,8 +148,7 @@ SettingCard {
         visible: allowed.matched
         divider: true
         title: qsTr("Skill for AI coding apps")
-        description: qsTr("Installs a short guide that teaches Cursor and Claude Code how to work with GameScrcpy: what "
-                          + "to ask you first, which tools to use and how to check their work.")
+        description: qsTr("A short guide for Cursor and Claude Code.")
         note: card.skillNote
 
         Row {

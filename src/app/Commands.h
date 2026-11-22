@@ -18,6 +18,7 @@
 
 class QJSEngine;
 class QKeyEvent;
+class QMouseEvent;
 class QQmlEngine;
 
 namespace gs::app {
@@ -61,6 +62,7 @@ public:
     [[nodiscard]] static QKeyCombination parseKeys(const QString& portable);
     [[nodiscard]] static QString portableKeys(QKeyCombination combination);
     [[nodiscard]] static QKeyCombination keysOf(const QKeyEvent& event);
+    [[nodiscard]] static QKeyCombination keysOf(const QMouseEvent& event);
     [[nodiscard]] static bool plain(QKeyCombination combination);
 
     void applyUserShortcuts(const ShortcutMap& shortcuts);

@@ -20,6 +20,7 @@ QtObject {
     readonly property int toolbarCooldown: 500
     readonly property int capsuleStay: 3000
     readonly property int infoDelay: 400
+    readonly property int scrollBarLinger: 700
     readonly property int hintIntro: 3000
     readonly property int guideStep: 5200
     readonly property int guideHold: 1400

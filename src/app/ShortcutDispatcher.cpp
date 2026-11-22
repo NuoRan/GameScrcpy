@@ -2,9 +2,11 @@
 
 #include "Commands.h"
 #include "DeviceCommands.h"
+#include "KeyCapture.h"
 
 #include <QCoreApplication>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
 
@@ -71,11 +73,48 @@ quint32 keyCode(const QKeyEvent& key)
     return key.nativeVirtualKey() != 0 ? key.nativeVirtualKey() : static_cast<quint32>(key.key());
 }
 
+constexpr quint32 kButtonCode = 0x8000'0000U;
+
 }
 
 ShortcutDispatcher::ShortcutDispatcher(Commands& commands, MirrorOf mirrorOf, QObject* parent)
     : QObject(parent), m_commands(commands), m_mirrorOf(std::move(mirrorOf))
 {
+}
+
+bool ShortcutDispatcher::mouseButton(QQuickWindow& window, const QMouseEvent& mouse)
+{
+    const QKeyCombination keys = Commands::keysOf(mouse);
+    if (Commands::portableKeys(keys).isEmpty()) {
+        return false;
+    }
+    const quint32 code = kButtonCode | static_cast<quint32>(mouse.button());
+    if (mouse.type() == QEvent::MouseButtonRelease) {
+        return m_held.remove(code);
+    }
+    if (mouse.type() == QEvent::MouseButtonDblClick) {
+        return m_held.contains(code);
+    }
+    m_held.remove(code);
+    const auto* capture = qobject_cast<const KeyCapture*>(window.activeFocusItem());
+    if (capture != nullptr && capture->recordsMouse()) {
+        return false;
+    }
+    const std::optional<QString> mirror = m_mirrorOf ? m_mirrorOf(window) : std::nullopt;
+    const QString id = m_commands.match(keys, mirror ? CommandScope::Mirror : CommandScope::Hub);
+    if (id.isEmpty()) {
+        return false;
+    }
+    const QString serial = mirror.value_or(QString());
+    if (mirror && m_blockedButton && m_blockedButton(serial, mouse.button())) {
+        return false;
+    }
+    const QString target = id == u"app.help" ? (m_topicOf ? m_topicOf(window) : QString()) : serial;
+    if (!m_commands.isEnabled(id, target) || modalOpen(window) || !m_commands.trigger(id, target)) {
+        return false;
+    }
+    m_held.insert(code);
+    return true;
 }
 
 bool ShortcutDispatcher::eventFilter(QObject* watched, QEvent* event)
@@ -85,6 +124,11 @@ bool ShortcutDispatcher::eventFilter(QObject* watched, QEvent* event)
         static_cast<const QApplicationStateChangeEvent*>(event)->applicationState() != Qt::ApplicationActive) {
         m_held.clear();
         return false;
+    }
+    if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick ||
+        type == QEvent::MouseButtonRelease) {
+        auto* window = qobject_cast<QQuickWindow*>(watched);
+        return window != nullptr && mouseButton(*window, *static_cast<const QMouseEvent*>(event));
     }
     if (type != QEvent::KeyPress && type != QEvent::KeyRelease) {
         return false;

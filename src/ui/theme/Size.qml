@@ -228,4 +228,9 @@ QtObject {
     final readonly property int aiModelPicker: 296
     final readonly property int aiModelChip: 168
     final readonly property int aiModelList: 224
+    final readonly property int scrollBarHit: 14
+    final readonly property int scrollBarThin: 4
+    final readonly property int scrollBarWide: 8
+    final readonly property int scrollBarThumbMin: 28
+    final readonly property int selectListMax: 352
 }
