@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Dialogs
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -13,6 +14,7 @@ Item {
     required property ScriptWorkbench bench
     property bool stripShown: true
     property int page: 0
+    property int breakpoints: 0
     readonly property real contentTop: sidebar.stripShown ? tabsLine.y + tabsLine.height : 0
     readonly property var entries: sidebar.bench.api
     readonly property var shownEntries: {
@@ -120,6 +122,8 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         contentHeight: runColumn.implicitHeight + 2 * Theme.space.lg
 
+        T.ScrollBar.vertical: ScrollBar {}
+
         Column {
             id: runColumn
 
@@ -214,6 +218,19 @@ Item {
                 enabled: sidebar.bench.canRun
                 toolTip: sidebar.bench.runNote
                 onClicked: sidebar.bench.run()
+            }
+
+            Text {
+                objectName: "breakpointNote"
+                width: parent.width
+                visible: sidebar.breakpoints > 0 && (sidebar.bench.task !== "" || !sidebar.bench.debugging)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: sidebar.bench.task !== ""
+                      ? qsTr("A task run does not stop at breakpoints. Breakpoints work when a profile's logic runs in Debug.")
+                      : qsTr("Breakpoints stop the logic only while Debug is on.")
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.caption.size
             }
 
             Button {
@@ -452,6 +469,8 @@ Item {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: sidebar.shownEntries
+
+            T.ScrollBar.vertical: ScrollBar {}
 
             delegate: Column {
                 id: apiEntry

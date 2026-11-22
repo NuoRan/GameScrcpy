@@ -56,6 +56,11 @@ Item {
             return []
         return (view.graphData.nodes ?? []).filter(node => (node.fix ?? "") === "missing")
     }
+    readonly property int breakpointCount: {
+        if (!view.blueprint)
+            return 0
+        return (blueprintModel.breakpointRows ?? []).filter(row => row.enabled === true).length
+    }
     readonly property var codeColors: ({
         keyword: Theme.colors.accentText,
         string: Theme.colors.successText,
@@ -143,10 +148,15 @@ Item {
     }
 
     function placed(result: var) {
-        if (result.problem !== "")
+        if (result.problem !== "") {
             view.report(result.problem)
-        else if (result.key !== "")
+        } else if (result.key !== "") {
             blueprintModel.selection = [result.key]
+            Qt.callLater(() => {
+                if (blueprintCanvas !== null)
+                    blueprintCanvas.keepInView(result.key)
+            })
+        }
     }
 
     function openNode(node: string) {
@@ -801,6 +811,7 @@ Item {
                 anchors.fill: parent
                 visible: !blueprintDetails.shown && !view.lookingBack
                 bench: view.bench
+                breakpoints: view.breakpointCount
                 onRecordOpened: {
                     view.record.seek(view.timelineData.playhead ?? 0)
                 }
@@ -1210,7 +1221,12 @@ Item {
             onCommentRequested: keys => view.report(blueprintModel.addComment(keys))
             onCommentEdited: (key, changes) => view.report(blueprintModel.editComment(key, changes))
             onRerouteRequested: (wire, x, y) => view.report(blueprintModel.addReroute(wire, x, y))
-            onArrangeRequested: view.report(blueprintModel.arrange())
+            onArrangeRequested: {
+                const problem = blueprintModel.arrange()
+                view.report(problem)
+                if (problem === "")
+                    Qt.callLater(() => blueprintCanvas.frame())
+            }
             onAlignRequested: (keys, mode) => view.report(blueprintModel.alignNodes(keys, mode))
             onOpened: node => view.openNode(node)
             onBreakpointToggled: node => view.report(blueprintModel.toggleBreakpoint(node))
