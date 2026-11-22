@@ -349,3 +349,93 @@ TEST_CASE("R10: an index out of range gives the default and valid says so")
     CHECK_FALSE(found.failed());
     CHECK(joined(found.toasts()) == "a");
 }
+
+TEST_CASE("R10: first, last, empty and random read the list")
+{
+    const nlohmann::json file = bpfile(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "array.make", {{"count", 3}}, {{"0", "a"}, {"1", "b"}, {"2", "c"}}),
+                               bpn("n3", "list.first"), bpn("n4", "list.last"), bpn("n5", "list.isEmpty"),
+                               bpn("n6", "array.slice", nlohmann::json::object(), {{"start", 0}, {"count", 0}}),
+                               bpn("n7", "list.isEmpty"), bpn("n8", "list.random"), bpn("n9", "list.random"),
+                               toastNode("n10"), toastNode("n11"), toastNode("n12"), toastNode("n13"),
+                               toastNode("n14"), toastNode("n15")}),
+        nlohmann::json::array({bpw("n1", "then", "n10", "exec"), bpw("n2", "result", "n3", "list"),
+                               bpw("n3", "value", "n10", "message"), bpw("n10", "then", "n11", "exec"),
+                               bpw("n2", "result", "n4", "list"), bpw("n4", "value", "n11", "message"),
+                               bpw("n11", "then", "n12", "exec"), bpw("n2", "result", "n5", "list"),
+                               bpw("n5", "result", "n12", "message"), bpw("n12", "then", "n13", "exec"),
+                               bpw("n6", "result", "n7", "list"), bpw("n7", "result", "n13", "message"),
+                               bpw("n13", "then", "n14", "exec"), bpw("n2", "result", "n8", "list"),
+                               bpw("n8", "value", "n14", "message"), bpw("n14", "then", "n15", "exec"),
+                               bpw("n6", "result", "n9", "list"), bpw("n9", "index", "n15", "message")}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    const std::vector<std::string> heard = harness.toasts();
+    REQUIRE(heard.size() == 6);
+    CHECK(heard[0] == "a");
+    CHECK(heard[1] == "c");
+    CHECK(heard[2] == "false");
+    CHECK(heard[3] == "true");
+    CHECK((heard[4] == "a" || heard[4] == "b" || heard[4] == "c"));
+    CHECK(heard[5] == "-1");
+}
+
+TEST_CASE("R10: list sum and average add the numbers and an empty list gives zero")
+{
+    const nlohmann::json file = bpfile(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "array.make", {{"count", 3}}, {{"0", 1}, {"1", 2}, {"2", 3}}),
+                               bpn("n3", "list.sum"), bpn("n4", "list.average"),
+                               bpn("n5", "array.slice", nlohmann::json::object(), {{"start", 0}, {"count", 0}}),
+                               bpn("n6", "list.sum"), bpn("n7", "list.average"), toastNode("n8"), toastNode("n9"),
+                               toastNode("n10"), toastNode("n11")}),
+        nlohmann::json::array({bpw("n1", "then", "n8", "exec"), bpw("n2", "result", "n3", "list"),
+                               bpw("n3", "result", "n8", "message"), bpw("n8", "then", "n9", "exec"),
+                               bpw("n2", "result", "n4", "list"), bpw("n4", "result", "n9", "message"),
+                               bpw("n9", "then", "n10", "exec"), bpw("n5", "result", "n6", "list"),
+                               bpw("n6", "result", "n10", "message"), bpw("n10", "then", "n11", "exec"),
+                               bpw("n5", "result", "n7", "list"), bpw("n7", "result", "n11", "message")}));
+    nlohmann::json withValues = file;
+    withValues["graphs"][0]["nodes"][4]["values"] = {{"start", 0}, {"count", 0}};
+    Harness harness;
+    harness.load(compiled(withValues));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "6|2|0|0");
+}
+
+TEST_CASE("R10: swap and resize change the list in place")
+{
+    const nlohmann::json file = bpfile(
+        nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "var.get", {{"variable", "v1"}}),
+                               bpn("n3", "list.swap"), bpn("n4", "list.resize"), bpn("n5", "list.resize"),
+                               joinNode("n6"), joinNode("n7"), joinNode("n8"), toastNode("n9"), toastNode("n10"),
+                               toastNode("n11")}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n3", "then", "n9", "exec"),
+                               bpw("n9", "then", "n4", "exec"), bpw("n4", "then", "n10", "exec"),
+                               bpw("n10", "then", "n5", "exec"), bpw("n5", "then", "n11", "exec"),
+                               bpw("n2", "value", "n3", "list"), bpw("n2", "value", "n6", "parts"),
+                               bpw("n2", "value", "n4", "list"), bpw("n2", "value", "n5", "list"),
+                               bpw("n2", "value", "n7", "parts"), bpw("n2", "value", "n8", "parts"),
+                               bpw("n6", "result", "n9", "message"), bpw("n7", "result", "n10", "message"),
+                               bpw("n8", "result", "n11", "message")}),
+        nlohmann::json::array({{{"id", "v1"},
+                                {"name", "items"},
+                                {"type", "list<text>"},
+                                {"default", nlohmann::json::array({"a", "b", "c"})}}}));
+    nlohmann::json withValues = file;
+    withValues["graphs"][0]["nodes"][2]["values"] = {{"a", 0}, {"b", 2}};
+    withValues["graphs"][0]["nodes"][3]["values"] = {{"size", 2}};
+    withValues["graphs"][0]["nodes"][4]["values"] = {{"size", 4}};
+    for (const std::size_t index : {std::size_t(5), std::size_t(6), std::size_t(7)}) {
+        withValues["graphs"][0]["nodes"][index]["values"] = {{"separator", ","}};
+    }
+    Harness harness;
+    harness.load(compiled(withValues));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "c,b,a|c,b|c,b,,");
+}
