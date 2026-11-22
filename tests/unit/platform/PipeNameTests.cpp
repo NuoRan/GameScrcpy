@@ -51,8 +51,8 @@ private:
 
 TEST_CASE("R10: the MCP pipe is named after the data folder, so two data folders listen on separate pipes")
 {
-    const SavedVariable data(L"GS_DATA_DIR");
-    const SavedVariable pipe(L"GS_MCP_PIPE");
+    SavedVariable data(L"GS_DATA_DIR");
+    SavedVariable pipe(L"GS_MCP_PIPE");
     data.clear();
     pipe.clear();
     CHECK(gs::platform::mcpPipeName() == L"GameScrcpy-MCP");

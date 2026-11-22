@@ -452,6 +452,8 @@ Item {
             }
 
             Rectangle {
+                id: compactHandle
+
                 readonly property bool output: true
                 readonly property real hitZoom: node.zoom > 0 ? node.zoom : 1
 
@@ -472,7 +474,7 @@ Item {
                     id: compactArea
 
                     anchors.fill: parent
-                    anchors.margins: -Math.max(Theme.space.xs, (Theme.size.bpPinHit / hitZoom - parent.width) / 2)
+                    anchors.margins: -Math.max(Theme.space.xs, (Theme.size.bpPinHit / compactHandle.hitZoom - compactHandle.width) / 2)
                     preventStealing: true
                     hoverEnabled: true
                     cursorShape: node.readOnly ? Qt.ArrowCursor : Qt.CrossCursor

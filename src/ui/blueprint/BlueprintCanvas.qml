@@ -37,6 +37,7 @@ FocusScope {
     readonly property bool machine: internal.machinePage
     readonly property string problem: graph.problem ?? ""
     readonly property real zoom: view.zoom
+    readonly property real pinZoom: zoom >= 1 ? 1 : zoom >= 0.75 ? 0.75 : zoom >= 0.5 ? 0.5 : 0.25
     readonly property string selectedWire: internal.selectedWire
     readonly property bool animating: viewMotion.running || internal.flowing()
     readonly property alias picker: picker
@@ -1725,7 +1726,7 @@ FocusScope {
                     targets: internal.targets === null ? null : internal.targets[block.key] ?? ({})
                     keyName: canvas.keyName
                     hintOf: canvas.describePin
-                    zoom: canvas.zoom
+                    zoom: canvas.pinZoom
                     acceptPin: (node, pin, output, scene) => internal.acceptPin(node, pin, output, scene)
                     revealOptional: internal.link !== null && internal.hover !== null && internal.hover.node === block.key
                     Component.onCompleted: {
