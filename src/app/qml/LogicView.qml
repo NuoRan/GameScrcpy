@@ -545,6 +545,8 @@ Item {
                 view.bench.current = index
         } else if (key.startsWith("event:"))
             blueprintModel.focusNode(key.substring(6))
+        else if (key.startsWith("override:"))
+            view.placed(blueprintModel.add(String(item.place ?? ""), 0, 0, "", ""))
         else if (key.startsWith("variable:") || key.startsWith("local:"))
             blueprintModel.editVariable(key.substring(key.indexOf(":") + 1))
         else if (section === "functions" || section === "graphs")
