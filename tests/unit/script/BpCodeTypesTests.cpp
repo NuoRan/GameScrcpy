@@ -307,10 +307,14 @@ TEST_CASE("R10: a code structure is a plain object when the logic runs")
                                bpn("n2", "struct.make", {{"struct", "code:Loot"}},
                                    {{"name", "sword"}, {"count", 3}, {"rare", true}}),
                                bpn("n3", "struct.break", {{"struct", "code:Loot"}}),
-                               logNode("n4", "done")}),
-        nlohmann::json::array({bpw("n1", "then", "n4", "exec"), bpw("n2", "value", "n3", "value"),
-                               bpw("n3", "name", "n4", "values")}));
+                               bpn("n4", "compare.equal", nlohmann::json::object(), {{"b", "sword"}}),
+                               bpn("n5", "flow.branch"),
+                               logNode("n6", "same"),
+                               logNode("n7", "other")}),
+        nlohmann::json::array({bpw("n1", "then", "n5", "exec"), bpw("n2", "value", "n3", "value"),
+                               bpw("n3", "name", "n4", "a"), bpw("n4", "result", "n5", "condition"),
+                               bpw("n5", "true", "n6", "exec"), bpw("n5", "false", "n7", "exec")}));
     const Run run = runBlueprint(*context, file);
     CHECK_FALSE(run.failed);
-    CHECK(joined(run.logs) == "sword");
+    CHECK(joined(run.logs) == "same");
 }
