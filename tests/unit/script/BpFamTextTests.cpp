@@ -368,3 +368,48 @@ TEST_CASE("R10: Print String writes the log and draws the text for the duration"
     CHECK(harness.drawn()[0].erasedAt - harness.drawn()[0].at == std::chrono::milliseconds(2000));
     CHECK(joined(harness.toasts()) == "done");
 }
+
+TEST_CASE("R10: the added text blocks reverse, compare, read characters and format numbers")
+{
+    const nlohmann::json file = bpfile(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "text.reverse", nlohmann::json::object(), {{"text", "一二三"}}),
+                               toastNode("n3"),
+                               bpn("n4", "text.isEmpty", nlohmann::json::object(), {{"text", ""}}),
+                               toastNode("n5"),
+                               bpn("n6", "text.equalsIgnoreCase", nlohmann::json::object(),
+                                   {{"a", "Hello"}, {"b", "hello"}}),
+                               toastNode("n7"),
+                               bpn("n8", "text.charAt", nlohmann::json::object(),
+                                   {{"text", "一二三"}, {"index", 1}}),
+                               toastNode("n9"),
+                               bpn("n10", "text.charAt", nlohmann::json::object(),
+                                   {{"text", "abc"}, {"index", 9}}),
+                               bpn("n11", "text.isEmpty"), toastNode("n12"),
+                               bpn("n13", "text.findLast", nlohmann::json::object(),
+                                   {{"text", "abab"}, {"part", "ab"}}),
+                               toastNode("n14"),
+                               bpn("n15", "text.padRight", nlohmann::json::object(),
+                                   {{"text", "7"}, {"width", 3}, {"fill", "0"}}),
+                               toastNode("n16"),
+                               bpn("n17", "text.fromNumber", nlohmann::json::object(),
+                                   {{"value", 1234.5}, {"decimals", 2}, {"grouping", true}}),
+                               toastNode("n18"),
+                               bpn("n19", "text.fromNumber", nlohmann::json::object(), {{"value", -1234.5}}),
+                               toastNode("n20")}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "result", "n3", "message"),
+                               bpw("n3", "then", "n5", "exec"), bpw("n4", "result", "n5", "message"),
+                               bpw("n5", "then", "n7", "exec"), bpw("n6", "result", "n7", "message"),
+                               bpw("n7", "then", "n9", "exec"), bpw("n8", "result", "n9", "message"),
+                               bpw("n9", "then", "n12", "exec"), bpw("n10", "result", "n11", "text"),
+                               bpw("n11", "result", "n12", "message"), bpw("n12", "then", "n14", "exec"),
+                               bpw("n13", "index", "n14", "message"), bpw("n14", "then", "n16", "exec"),
+                               bpw("n15", "result", "n16", "message"), bpw("n16", "then", "n18", "exec"),
+                               bpw("n17", "result", "n18", "message"), bpw("n18", "then", "n20", "exec"),
+                               bpw("n19", "result", "n20", "message")}));
+    Harness harness;
+    harness.load(compiled(file));
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "三二一|true|true|二|true|2|700|1,234.50|-1234.50");
+}

@@ -532,3 +532,105 @@ TEST_CASE("R10: the text blocks compile to the runtime helpers")
     CHECK(result.javascript.find("__bp.text.contains(\"Hello\", \"ELL\", true)") != std::string::npos);
     CHECK(result.javascript.find("__bp.text.left(\"abcdef\", 2)") != std::string::npos);
 }
+
+TEST_CASE("R10: the added text blocks have the pins of the contract")
+{
+    const gs::bp::NodeSpec reverse = specOf("text.reverse");
+    CHECK(reverse.pure);
+    CHECK(reverse.title == "Reverse");
+    CHECK(ids(reverse.inputs) == "text");
+    CHECK(types(reverse.inputs) == "text");
+    CHECK(ids(reverse.outputs) == "result");
+    CHECK(types(reverse.outputs) == "text");
+
+    const gs::bp::NodeSpec empty = specOf("text.isEmpty");
+    CHECK(empty.pure);
+    CHECK(empty.title == "Is Empty");
+    CHECK(ids(empty.inputs) == "text");
+    CHECK(types(empty.outputs) == "bool");
+
+    const gs::bp::NodeSpec equal = specOf("text.equalsIgnoreCase");
+    CHECK(equal.pure);
+    CHECK(equal.title == "Equal (Ignore Case)");
+    CHECK(ids(equal.inputs) == "a,b");
+    CHECK(types(equal.inputs) == "text,text");
+    CHECK(types(equal.outputs) == "bool");
+
+    const gs::bp::NodeSpec letter = specOf("text.charAt");
+    CHECK(letter.title == "Get Character");
+    CHECK(ids(letter.inputs) == "text,index");
+    CHECK(types(letter.inputs) == "text,int");
+    CHECK(types(letter.outputs) == "text");
+
+    const gs::bp::NodeSpec last = specOf("text.findLast");
+    CHECK(last.title == "Find Last");
+    CHECK(ids(last.inputs) == "text,part");
+    CHECK(ids(last.outputs) == "index");
+    CHECK(types(last.outputs) == "int");
+
+    const gs::bp::NodeSpec pad = specOf("text.padRight");
+    CHECK(pad.title == "Right Pad");
+    CHECK(ids(pad.inputs) == "text,width,fill");
+    CHECK(types(pad.inputs) == "text,int,text");
+    CHECK(types(pad.outputs) == "text");
+
+    const gs::bp::NodeSpec number = specOf("text.fromNumber");
+    CHECK(number.title == "Number to Text");
+    CHECK(ids(number.inputs) == "value,decimals,grouping");
+    CHECK(types(number.inputs) == "float,int,bool");
+    CHECK(types(number.outputs) == "text");
+    CHECK(number.inputs[1].optional);
+    CHECK(number.inputs[2].optional);
+    CHECK(number.inputs[1].defaultValue == 2);
+    CHECK(number.inputs[2].defaultValue == false);
+    REQUIRE(number.inputs[1].min.has_value());
+    CHECK(*number.inputs[1].min == 0.0);
+    REQUIRE(number.inputs[1].max.has_value());
+    CHECK(*number.inputs[1].max == 20.0);
+}
+
+TEST_CASE("R10: the added text blocks compile to the runtime helpers")
+{
+    nlohmann::json nodes = nlohmann::json::array();
+    nodes.push_back(node("n1", "event.load", nlohmann::json::object()));
+    nodes.push_back(node("n2", "text.reverse", nlohmann::json::object(), {{"text", "abc"}}));
+    nodes.push_back(node("n3", "text.isEmpty", nlohmann::json::object(), {{"text", ""}}));
+    nodes.push_back(node("n4", "text.equalsIgnoreCase", nlohmann::json::object(), {{"a", "A"}, {"b", "a"}}));
+    nodes.push_back(node("n5", "text.charAt", nlohmann::json::object(), {{"text", "一二三"}, {"index", 1}}));
+    nodes.push_back(node("n6", "text.findLast", nlohmann::json::object(), {{"text", "abab"}, {"part", "ab"}}));
+    nodes.push_back(node("n7", "text.padRight", nlohmann::json::object(),
+                         {{"text", "7"}, {"width", 3}, {"fill", "0"}}));
+    nodes.push_back(node("n8", "text.fromNumber", nlohmann::json::object(),
+                         {{"value", 1234.5}, {"decimals", 2}, {"grouping", true}}));
+    nodes.push_back(node("n9", "text.fromNumber", nlohmann::json::object(), {{"value", 1.5}}));
+    const gs::bp::CompileResult result = compileOf(fileOf(std::move(nodes), nlohmann::json::array()));
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("__bp.text.reverse(\"abc\")") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.isEmpty(\"\")") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.equals(\"A\", \"a\")") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.charAt(\"一二三\", 1)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.findLast(\"abab\", \"ab\")") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.padRight(\"7\", 3, \"0\")") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.fromNumber(1234.5, 2, true)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.text.fromNumber(1.5, 2, false)") != std::string::npos);
+}
+
+TEST_CASE("R10: the picker offers the added text blocks")
+{
+    gs::bp::Asset asset = bp_test::parse(kAsset);
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const gs::bp::Context context = contextOf();
+    const std::vector<gs::bp::CatalogEntry> entries = gs::bp::catalog(asset, *graph, context, "", "", "");
+    for (const char* id : {"text.reverse", "text.isEmpty", "text.equalsIgnoreCase", "text.charAt", "text.findLast",
+                           "text.padRight", "text.fromNumber"}) {
+        CHECK_MESSAGE(hasEntry(entries, id), id);
+    }
+    const std::optional<gs::bp::CatalogEntry> number =
+        gs::bp::catalogEntry(asset, *graph, context, "text.fromNumber");
+    REQUIRE(number.has_value());
+    CHECK(number->group == "text");
+    CHECK(number->title == "Number to Text");
+    CHECK(number->node.type == "text.fromNumber");
+}
