@@ -76,11 +76,6 @@ std::size_t timesSaid(const std::vector<std::string>& lines, std::string_view te
     return total;
 }
 
-bool said(const std::vector<std::string>& lines, std::string_view text)
-{
-    return timesSaid(lines, text) > 0;
-}
-
 class Harness
 {
 public:
@@ -210,14 +205,14 @@ nlohmann::json bpfile(nlohmann::json graphs, std::string kind = "profile")
             {"graphs", std::move(graphs)}};
 }
 
-nlohmann::json logNode(std::string id, std::string text)
+nlohmann::json toastNode(std::string id, std::string text)
 {
-    return bpn(id, "call.api", {{"member", "log.info"}}, {{"values", std::move(text)}});
+    return bpn(id, "call.api", {{"member", "ui.toast"}}, {{"message", std::move(text)}});
 }
 
-nlohmann::json logNode(std::string id)
+nlohmann::json toastNode(std::string id)
 {
-    return bpn(id, "call.api", {{"member", "log.info"}});
+    return bpn(id, "call.api", {{"member", "ui.toast"}});
 }
 
 nlohmann::json dispatcherNode(std::string id, std::string type)
@@ -254,11 +249,11 @@ nlohmann::json watcherFile(std::string own)
 {
     return bpfile(nlohmann::json::array(
         {bpg("g1", "event",
-             nlohmann::json::array({dispatcherNode("n1", "event.codeDispatcher"), logNode("n2", std::move(own)),
-                                    logNode("n3"), logNode("n4")}),
+             nlohmann::json::array({dispatcherNode("n1", "event.codeDispatcher"), toastNode("n2", std::move(own)),
+                                    toastNode("n3"), toastNode("n4")}),
              nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
-                                    bpw("n3", "then", "n4", "exec"), bpw("n1", "name", "n3", "values"),
-                                    bpw("n1", "level", "n4", "values")}))}));
+                                    bpw("n3", "then", "n4", "exec"), bpw("n1", "name", "n3", "message"),
+                                    bpw("n1", "level", "n4", "message")}))}));
 }
 
 }
@@ -284,11 +279,12 @@ export async function fire(): Promise<void> {
     harness.start("fire");
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    const std::vector<std::string> logs = harness.logs();
-    CHECK(said(logs, "a"));
-    CHECK(said(logs, "b"));
-    CHECK(timesSaid(logs, "dragon") == 2);
-    CHECK(timesSaid(logs, "3") == 2);
+    const std::vector<std::string> toasts = harness.toasts();
+    CHECK(timesSaid(toasts, "a") == 1);
+    CHECK(timesSaid(toasts, "b") == 1);
+    CHECK(timesSaid(toasts, "dragon") == 2);
+    CHECK(timesSaid(toasts, "3") == 2);
+    CHECK(toasts.size() == 6);
 }
 
 TEST_CASE("R10: a blueprint's Call block runs the handler code registered on the dispatcher")
@@ -320,11 +316,11 @@ TEST_CASE("R10: a blueprint binds a delegate to a code dispatcher and unbinds it
 {
     const std::string library = "export const bossFound = createDispatcher<[word: string]>();\n";
     const nlohmann::json function = bpg("f1", "function",
-                                        nlohmann::json::array({bpn("e1", "function.entry"), logNode("l1"),
+                                        nlohmann::json::array({bpn("e1", "function.entry"), toastNode("l1"),
                                                                bpn("r1", "function.return")}),
                                         nlohmann::json::array({bpw("e1", "then", "l1", "exec"),
                                                                bpw("l1", "then", "r1", "exec"),
-                                                               bpw("e1", "p1", "l1", "values")}),
+                                                               bpw("e1", "p1", "l1", "message")}),
                                         {{"name", "say"},
                                          {"public", false},
                                          {"inputs", {{{"id", "p1"}, {"name", "word"}, {"type", "text"}}}},
@@ -357,7 +353,7 @@ TEST_CASE("R10: a blueprint binds a delegate to a code dispatcher and unbinds it
     harness.load("logic.gsbp", modules);
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(joined(harness.logs()) == "one");
+    CHECK(joined(harness.toasts()) == "one");
 }
 
 TEST_CASE("R10: a task's On block stops receiving once the task has ended")
@@ -374,10 +370,10 @@ after(200, async () => {
     const nlohmann::json file = bpfile(
         nlohmann::json::array(
             {bpg("g1", "event",
-                 nlohmann::json::array({dispatcherNode("n1", "event.codeDispatcher"), logNode("n2"),
+                 nlohmann::json::array({dispatcherNode("n1", "event.codeDispatcher"), toastNode("n2"),
                                         bpn("n3", "event.task"),
                                         bpn("n4", "flow.delay", nlohmann::json::object(), {{"duration", 100}})}),
-                 nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n1", "name", "n2", "values"),
+                 nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n1", "name", "n2", "message"),
                                         bpw("n3", "then", "n4", "exec")}))}),
         "task");
     const std::shared_ptr<gs::bp::Context> context = codeContext("task.gsbp", library);
@@ -390,6 +386,5 @@ after(200, async () => {
     harness.startTask();
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(said(harness.logs(), "early"));
-    CHECK_FALSE(said(harness.logs(), "late"));
+    CHECK(joined(harness.toasts()) == "early");
 }
