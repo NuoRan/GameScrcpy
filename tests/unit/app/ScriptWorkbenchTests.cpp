@@ -1028,7 +1028,7 @@ TEST_CASE("R10: the code library starter makes a block and a latent block")
     const std::vector<gs::bp::External> made = gs::bp::codeLibraryFunctions(starterLibrary().toStdString());
     REQUIRE(made.size() == 2);
     CHECK(made[0].name == "greet");
-    CHECK(made[0].file == gs::bp::kCodeLibrary);
+    CHECK(made[0].file == "library.ts");
     CHECK(made[0].kind == gs::bp::ExternalKind::Function);
     CHECK(made[0].signature.description == "Greets a player by name");
     CHECK(made[0].signature.category == "My functions");
