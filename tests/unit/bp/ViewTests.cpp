@@ -542,6 +542,39 @@ TEST_CASE("R10: blueprint sidebar carries places and actions")
     CHECK((*local)["dot"] == "local");
 }
 
+TEST_CASE("R10: a new event graph is unnamed and numbered like Unreal")
+{
+    std::shared_ptr<const Asset> asset = std::make_shared<const Asset>(bp_test::parse(R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+      "graphs": [ { "id": "g1", "kind": "event", "name": "", "nodes": [], "wires": [], "comments": [] } ]
+    })json"));
+    const std::shared_ptr<Context> context = viewContext();
+    auto bp = std::make_unique<Blueprint>(asset, context);
+    const Outcome first = bp->addType("graph", "");
+    REQUIRE(first.ok());
+    REQUIRE(first.asset != nullptr);
+    const Graph* made = findGraph(*first.asset, first.key);
+    REQUIRE(made != nullptr);
+    CHECK(made->kind == GraphKind::Event);
+    CHECK(made->name.empty());
+    asset = first.asset;
+    bp = std::make_unique<Blueprint>(asset, context);
+    const Outcome second = bp->addType("graph", "");
+    REQUIRE(second.ok());
+    asset = second.asset;
+    bp = std::make_unique<Blueprint>(asset, context);
+
+    const nlohmann::ordered_json bar = bp->sidebar("g1");
+    const nlohmann::ordered_json* graphs = sectionOf(bar, "graphs");
+    REQUIRE(graphs != nullptr);
+    const nlohmann::ordered_json* one = itemOf(*graphs, first.key);
+    REQUIRE(one != nullptr);
+    CHECK((*one)["title"] == "Event graph 2");
+    const nlohmann::ordered_json* two = itemOf(*graphs, second.key);
+    REQUIRE(two != nullptr);
+    CHECK((*two)["title"] == "Event graph 3");
+}
+
 TEST_CASE("R10: blueprint catalog lists entries for a dragged pin")
 {
     const Blueprint bp = document(canvasAsset(), viewContext());

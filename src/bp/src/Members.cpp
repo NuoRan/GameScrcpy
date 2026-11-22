@@ -3060,6 +3060,14 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
     if (next.kind == AssetKind::Interface && kind != "function") {
         return refuse(say(context, "reason:interfaceBody"));
     }
+    if (kind == "graph" && given.empty()) {
+        Graph graph;
+        graph.id = freshId(next, 'g');
+        graph.kind = GraphKind::Event;
+        const std::string id = graph.id;
+        next.graphs.push_back(std::move(graph));
+        return changed(std::move(next), id, id);
+    }
     std::string base(given);
     if (base.empty()) {
         if (kind == "struct") {
@@ -3072,8 +3080,6 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
             base = defaultName(context, kind, "newFunction");
         } else if (kind == "event") {
             base = defaultName(context, kind, "fired");
-        } else if (kind == "graph") {
-            base = defaultName(context, kind, "NewGraph");
         } else if (kind == "machine") {
             base = defaultName(context, kind, "NewMachine");
         } else if (kind == "macro") {
@@ -3202,7 +3208,6 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
             Graph graph;
             graph.id = freshId(next, 'g');
             graph.kind = GraphKind::Event;
-            graph.name = defaultName(context, "graph", "NewGraph");
             const std::string graphId = graph.id;
             next.graphs.push_back(std::move(graph));
             main = findGraph(next, graphId);
