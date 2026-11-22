@@ -189,6 +189,7 @@ gs_add_unit_test(gs_script_tests
         unit/script/BpLibraryCallTests.cpp
         unit/script/BpTimelineTests.cpp
         unit/script/BpSampleComponentTests.cpp
+        unit/script/BpCodeOverrideTests.cpp
         unit/script/ExtensionNodeTests.cpp
         unit/script/ExtensionServiceTests.cpp
         unit/script/HardwareApiTests.cpp
@@ -1245,6 +1246,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/CompileTests.cpp
         unit/bp/ComponentBaseTests.cpp
         unit/bp/ComponentInheritanceTests.cpp
+        unit/bp/CodeOverrideTests.cpp
         unit/bp/EditTests.cpp
         unit/bp/FamCollectionsTests.cpp
         unit/bp/FamCompareTests.cpp

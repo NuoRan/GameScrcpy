@@ -66,6 +66,9 @@ Blueprint::Blueprint(std::shared_ptr<const Asset> asset, std::shared_ptr<const C
     if (heals) {
         m_asset = std::make_shared<const Asset>(syncInterfaces(*m_asset, *m_context, &m_interfaceProblems));
     }
+    if (!m_context->codeMethods.empty()) {
+        m_asset = std::make_shared<const Asset>(syncCodeOverrides(*m_asset, *m_context, &m_interfaceProblems));
+    }
 }
 
 Asset Blueprint::starter(AssetKind kind, const Context& environment)

@@ -146,5 +146,7 @@ private:
 
 [[nodiscard]] Asset syncInterfaces(const Asset& asset, const Context& context,
                                    std::vector<Diagnostic>* problems = nullptr);
+[[nodiscard]] Asset syncCodeOverrides(const Asset& asset, const Context& context,
+                                      std::vector<Diagnostic>* problems = nullptr);
 
 }

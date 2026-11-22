@@ -894,6 +894,24 @@ Ordered Blueprint::sidebar(std::string_view page) const
         item["kind"] = "function";
         functions.push_back(std::move(item));
     }
+    if (asset.kind == AssetKind::Component) {
+        for (const CodeMethod& method : context.codeMethods) {
+            if (method.returnType.empty()) {
+                continue;
+            }
+            const bool exists = std::ranges::any_of(asset.graphs, [&method](const Graph& graph) {
+                return graph.kind == GraphKind::Function
+                    && (graph.name == method.name || codeOverrideOf(graph) == method.name);
+            });
+            if (exists) {
+                continue;
+            }
+            Ordered item = entry("override:" + method.name, "puzzle", method.name, label(context, "badge:override"), "");
+            item["kind"] = "function";
+            item["place"] = "override:" + method.name;
+            functions.push_back(std::move(item));
+        }
+    }
     if (asset.kind == AssetKind::Control || asset.kind == AssetKind::Component) {
         Ordered interfaces = Ordered::array();
         for (const std::string& name : asset.interfaces) {
@@ -999,6 +1017,26 @@ Ordered Blueprint::sidebar(std::string_view page) const
             }
         }
         customEvents.push_back(std::move(item));
+    }
+    if (asset.kind == AssetKind::Component) {
+        for (const OverrideChoice& choice : overridableMembers(context)) {
+            if (choice.returns) {
+                continue;
+            }
+            const bool used = std::ranges::any_of(asset.graphs, [&choice](const Graph& graph) {
+                return std::ranges::any_of(graph.nodes, [&choice](const Node& node) {
+                    return node.type == "event.override" && stringMember(node.data, "event") == choice.name;
+                });
+            });
+            if (used) {
+                continue;
+            }
+            Ordered item =
+                entry("override:" + choice.name, "pointer", choice.title, label(context, "badge:override"), "event");
+            item["kind"] = "event";
+            item["place"] = "event.override:" + choice.name;
+            customEvents.push_back(std::move(item));
+        }
     }
     sections.push_back(
         section("events", label(context, "section:events"), "addType", "event", std::move(customEvents)));
