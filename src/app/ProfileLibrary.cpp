@@ -612,11 +612,11 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
             continue;
         }
         const QString present = toQString(loaded.profile.meta.name);
-        const QString name = present.isEmpty() ? info.completeBaseName() : uniqueName(present, names);
         if (info.absoluteDir().canonicalPath() == library) {
-            imported.append(name);
+            imported.append(present.isEmpty() ? info.completeBaseName() : present);
             continue;
         }
+        const QString name = present.isEmpty() ? info.completeBaseName() : uniqueName(present, names);
         const QString id = freeId(info.completeBaseName(), reserved);
         const QByteArray shown = present.isEmpty() || name == present ? bytes : withName(bytes, name);
         if (!write(m_directory / toPath(id + QStringLiteral(".json")), bytesOf(shown))) {
