@@ -734,7 +734,9 @@ TEST_CASE("R10: MP4 export keeps every loop of the same video session in one vid
     for (int loop = 1; loop < kLoops; ++loop) {
         for (const MediaPacket& packet : packets) {
             MediaPacket shifted = packet;
-            shifted.header.ptsUs += loop * loopUs;
+            if (shifted.header.kind == MediaKind::Frame) {
+                shifted.header.ptsUs += loop * loopUs;
+            }
             const std::vector<std::uint8_t> bytes = record::packetBytes(shifted);
             stream.insert(stream.end(), bytes.begin(), bytes.end());
         }
