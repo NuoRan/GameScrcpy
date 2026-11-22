@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Dialogs
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
@@ -47,6 +48,14 @@ Window {
         enabled: logic.canRedo && !(root.activeFocusItem instanceof TextInput
                                     || root.activeFocusItem instanceof TextEdit)
         onActivated: logic.redo()
+    }
+
+    FolderDialog {
+        id: recordingPicker
+
+        title: qsTr("Choose a recording")
+        currentFolder: root.bench.recordingsFolder()
+        onAccepted: root.bench.runOnRecording(recordingPicker.selectedFolder)
     }
 
     WindowChrome {
@@ -118,6 +127,25 @@ Window {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.space.xs
+
+                ToolbarButton {
+                    objectName: "runAgain"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "play"
+                    text: qsTr("Run")
+                    Accessible.description: root.bench.runNote
+                    enabled: root.bench.canRun
+                    onClicked: root.bench.run()
+                }
+
+                ToolbarButton {
+                    objectName: "runOnRecording"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "flask-conical"
+                    text: qsTr("Run on a recording…")
+                    enabled: root.bench.hasLogic && root.bench.task === "" && !root.bench.replaying
+                    onClicked: recordingPicker.open()
+                }
 
                 ToolbarButton {
                     objectName: "debug"
