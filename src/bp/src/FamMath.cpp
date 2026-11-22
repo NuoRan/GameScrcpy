@@ -59,6 +59,25 @@ const std::vector<BlockDef>& blocks()
           {"outMin", "pin:outMin", "Out Min", "float"},
           {"outMax", "pin:outMax", "Out Max", "float"}},
          "float"},
+        {"math.wrap", "wrap", "node:math.wrap", "Wrap", "number wrap loop cycle range 环绕 循环",
+         {{"value", "pin:value", "Value", "any"}, {"min", "pin:min", "Min", "any"}, {"max", "pin:max", "Max", "any"}},
+         "any", true},
+        {"math.fraction", "fraction", "node:math.fraction", "Fraction", "number fraction decimal part 小数部分",
+         {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.snap", "snap", "node:math.snap", "Snap to Grid", "number snap grid round align 网格 对齐",
+         {{"value", "pin:value", "Value", "float"}, {"grid", "pin:grid", "Grid", "float"}}, "float"},
+        {"math.interpTo", "interpTo", "node:math.interpTo", "Interp To",
+         "number interpolate approach smooth speed 插值 平滑",
+         {{"current", "pin:current", "Current", "float"},
+          {"target", "pin:target", "Target", "float"},
+          {"deltaTime", "pin:deltaTime", "Delta Time", "float"},
+          {"speed", "pin:speed", "Speed", "float"}},
+         "float"},
+        {"math.ease", "ease", "node:math.ease", "Ease", "number ease curve smooth blend 缓动 曲线",
+         {{"a", "pin:a", "A", "float"}, {"b", "pin:b", "B", "float"}, {"alpha", "pin:alpha", "Alpha", "float"}},
+         "float"},
+        {"math.square", "square", "node:math.square", "Square", "number square squared power two 平方",
+         {{"value", "pin:value", "Value", "any"}}, "any", true},
         {"math.sign", "sign", "node:math.sign", "Sign", "number sign positive negative zero",
          {{"value", "pin:value", "Value", "any"}}, "any", true},
         {"math.abs", "abs", "node:math.abs", "Abs", "number absolute positive abs",
@@ -85,6 +104,14 @@ const std::vector<BlockDef>& blocks()
          {{"value", "pin:value", "Value", "float"}}, "float"},
         {"math.log", "log", "node:math.log", "Log", "number natural logarithm log ln",
          {{"value", "pin:value", "Value", "float"}}, "float"},
+        {"math.logBase", "logBase", "node:math.logBase", "Log (Base)", "number logarithm log base 对数 底数",
+         {{"value", "pin:value", "Value", "float"}, {"base", "pin:base", "Base", "float"}}, "float"},
+        {"math.degToRad", "degToRad", "node:math.degToRad", "Degrees to Radians",
+         "number degrees radians angle convert 角度 弧度",
+         {{"degrees", "pin:degrees", "Degrees", "float"}}, "float"},
+        {"math.radToDeg", "radToDeg", "node:math.radToDeg", "Radians to Degrees",
+         "number radians degrees angle convert 弧度 角度",
+         {{"radians", "pin:radians", "Radians", "float"}}, "float"},
         {"math.subtract", "subtract", "node:math.subtract", "Subtract", "number minus subtract difference - 减",
          {{"a", "pin:a", "A", "any"}, {"b", "pin:b", "B", "any"}}, "any", true},
         {"math.divide", "divide", "node:math.divide", "Divide", "number divide quotient / 除",
@@ -93,6 +120,18 @@ const std::vector<BlockDef>& blocks()
          {{"a", "pin:a", "A", "any"}, {"b", "pin:b", "B", "any"}}, "any", true},
         {"math.intDivide", "intDivide", "node:math.intDivide", "Integer Divide", "number divide integer division",
          {{"a", "pin:a", "A", "int"}, {"b", "pin:b", "B", "int"}}, "int"},
+        {"math.bitAnd", "bitAnd", "node:math.bitAnd", "Bitwise AND", "number bit and bitwise 按位与",
+         {{"a", "pin:a", "A", "int"}, {"b", "pin:b", "B", "int"}}, "int"},
+        {"math.bitOr", "bitOr", "node:math.bitOr", "Bitwise OR", "number bit or bitwise 按位或",
+         {{"a", "pin:a", "A", "int"}, {"b", "pin:b", "B", "int"}}, "int"},
+        {"math.bitXor", "bitXor", "node:math.bitXor", "Bitwise XOR", "number bit xor bitwise 按位异或",
+         {{"a", "pin:a", "A", "int"}, {"b", "pin:b", "B", "int"}}, "int"},
+        {"math.bitNot", "bitNot", "node:math.bitNot", "Bitwise NOT", "number bit not invert bitwise 按位取反",
+         {{"value", "pin:value", "Value", "int"}}, "int"},
+        {"math.shiftLeft", "shiftLeft", "node:math.shiftLeft", "Shift Left", "number shift bits left 左移",
+         {{"value", "pin:value", "Value", "int"}, {"shift", "pin:shift", "Shift", "int"}}, "int"},
+        {"math.shiftRight", "shiftRight", "node:math.shiftRight", "Shift Right", "number shift bits right 右移",
+         {{"value", "pin:value", "Value", "int"}, {"shift", "pin:shift", "Shift", "int"}}, "int"},
         {"math.randomIntInRange", "randomInt", "node:math.randomInt", "Random Integer in Range",
          "number random integer range dice", {{"min", "pin:min", "Min", "int"}, {"max", "pin:max", "Max", "int"}},
          "int"},
@@ -324,6 +363,9 @@ void mathCatalog(const Asset&, const Graph&, const Context&, std::vector<FamilyE
         if (block.type == "math.mapRange") {
             data["clamped"] = true;
         }
+        if (block.type == "math.ease") {
+            data["curve"] = "linear";
+        }
         add(std::string(block.type), std::move(data), std::string(block.titleEnglish), std::string(block.keywords));
     }
     for (const CountedDef& block : countedBlocks()) {
@@ -352,10 +394,23 @@ void mathFields(const Asset&, const Graph&, const Node& node, const Context& con
         fields.push_back(detailField("clamped", nodeText(context, "detail:clamped", "Clamped"), "toggle",
                                      boolData(node, "clamped", true)));
     }
+    if (node.type == "math.ease") {
+        named.insert("curve");
+        nlohmann::ordered_json curve = detailField("curve", nodeText(context, "detail:easeCurve", "Curve"), "choice",
+                                                   textData(node, "curve", "linear"));
+        curve["choices"].push_back(detailChoice("linear", nodeText(context, "curve:linear", "Linear")));
+        curve["choices"].push_back(detailChoice("sineIn", nodeText(context, "curve:sineIn", "Sine In")));
+        curve["choices"].push_back(detailChoice("sineOut", nodeText(context, "curve:sineOut", "Sine Out")));
+        curve["choices"].push_back(detailChoice("sineInOut", nodeText(context, "curve:sineInOut", "Sine In Out")));
+        curve["choices"].push_back(detailChoice("easeIn", nodeText(context, "curve:easeIn", "Ease In")));
+        curve["choices"].push_back(detailChoice("easeOut", nodeText(context, "curve:easeOut", "Ease Out")));
+        curve["choices"].push_back(detailChoice("easeInOut", nodeText(context, "curve:easeInOut", "Ease In Out")));
+        fields.push_back(std::move(curve));
+    }
 }
 
 FamilyEdit mathEdit(Asset&, Graph& graph, Node& node, const std::string& field, const nlohmann::json& value,
-                    const Context&)
+                    const Context& context)
 {
     if (countedOf(node.type) != nullptr && field == "count") {
         int count = 2;
@@ -391,6 +446,16 @@ FamilyEdit mathEdit(Asset&, Graph& graph, Node& node, const std::string& field, 
     }
     if (node.type == "math.mapRange" && field == "clamped") {
         node.data["clamped"] = value.is_boolean() && value.get<bool>();
+        return FamilyEdit{true, {}};
+    }
+    if (node.type == "math.ease" && field == "curve") {
+        constexpr std::string_view kCurves[] = {"linear",  "sineIn",  "sineOut", "sineInOut",
+                                                "easeIn",  "easeOut", "easeInOut"};
+        const std::string curve = value.is_string() ? value.get<std::string>() : std::string();
+        if (std::find(std::begin(kCurves), std::end(kCurves), std::string_view(curve)) == std::end(kCurves)) {
+            return FamilyEdit{true, nodeText(context, "reason:easeCurve", "That curve does not exist")};
+        }
+        node.data["curve"] = curve;
         return FamilyEdit{true, {}};
     }
     return {};
@@ -442,6 +507,18 @@ bool mathPure(Build& b, const Graph& graph, const Node& node)
             args += ", ";
         }
         args += boolData(node, "clamped", true) ? "true" : "false";
+    }
+    if (type == "math.wrap") {
+        if (!args.empty()) {
+            args += ", ";
+        }
+        args += blockKinds(b.asset, graph, node, b.context, *block).type() == "int" ? "true" : "false";
+    }
+    if (type == "math.ease") {
+        if (!args.empty()) {
+            args += ", ";
+        }
+        args += jsString(textData(node, "curve", "linear"));
     }
     put(b, "return { result: __bp.math." + std::string(block->fn) + "(" + args + ") };");
     return true;

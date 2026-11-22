@@ -459,3 +459,107 @@ TEST_CASE("R10: the arithmetic blocks add, subtract, multiply and divide in a ru
     CHECK(parts[9] == "0");
     CHECK(parts[10] == "9");
 }
+
+TEST_CASE("R10: wrap keeps the value inside the range for integers and floats")
+{
+    const std::vector<std::string> parts = runSamples({
+        {"math.wrap", "int", Json::object(), Json{{"value", -1}, {"min", 0}, {"max", 3}}},
+        {"math.wrap", "int", Json::object(), Json{{"value", 7}, {"min", 0}, {"max", 3}}},
+        {"math.wrap", "int", Json::object(), Json{{"value", 3}, {"min", 0}, {"max", 3}}},
+        {"math.wrap", "int", Json::object(), Json{{"value", 5}, {"min", 2}, {"max", 2}}},
+        {"math.wrap", "float", Json::object(), Json{{"value", 3.5}, {"min", 0}, {"max", 3}}},
+        {"math.wrap", "float", Json::object(), Json{{"value", -0.5}, {"min", 0}, {"max", 1}}},
+    });
+    REQUIRE(parts.size() == 6);
+    CHECK(parts[0] == "3");
+    CHECK(parts[1] == "3");
+    CHECK(parts[2] == "3");
+    CHECK(parts[3] == "2");
+    CHECK(numberAt(parts, 4) == doctest::Approx(0.5).epsilon(1e-9));
+    CHECK(numberAt(parts, 5) == doctest::Approx(0.5).epsilon(1e-9));
+}
+
+TEST_CASE("R10: fraction, snap and interp to follow Unreal")
+{
+    const std::vector<std::string> parts = runSamples({
+        {"math.fraction", "float", Json::object(), Json{{"value", -1.25}}},
+        {"math.fraction", "float", Json::object(), Json{{"value", 2}}},
+        {"math.snap", "float", Json::object(), Json{{"value", 4.6}, {"grid", 2}}},
+        {"math.snap", "float", Json::object(), Json{{"value", 4.6}, {"grid", 0}}},
+        {"math.interpTo", "float", Json::object(),
+         Json{{"current", 0}, {"target", 10}, {"deltaTime", 0.25}, {"speed", 2}}},
+        {"math.interpTo", "float", Json::object(),
+         Json{{"current", 0}, {"target", 10}, {"deltaTime", 1}, {"speed", 0}}},
+        {"math.interpTo", "float", Json::object(),
+         Json{{"current", 5}, {"target", 5}, {"deltaTime", 1}, {"speed", 1}}},
+    });
+    REQUIRE(parts.size() == 7);
+    CHECK(numberAt(parts, 0) == doctest::Approx(0.75).epsilon(1e-9));
+    CHECK(numberAt(parts, 1) == doctest::Approx(0.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 2) == doctest::Approx(4.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 3) == doctest::Approx(4.6).epsilon(1e-9));
+    CHECK(numberAt(parts, 4) == doctest::Approx(5.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 5) == doctest::Approx(10.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 6) == doctest::Approx(5.0).epsilon(1e-9));
+}
+
+TEST_CASE("R10: ease shapes alpha with the curve from the details")
+{
+    const std::vector<std::string> parts = runSamples({
+        {"math.ease", "float", Json{{"curve", "linear"}}, Json{{"a", 10}, {"b", 20}, {"alpha", 0.5}}},
+        {"math.ease", "float", Json{{"curve", "easeIn"}}, Json{{"a", 0}, {"b", 8}, {"alpha", 0.5}}},
+        {"math.ease", "float", Json{{"curve", "sineOut"}}, Json{{"a", 0}, {"b", 1}, {"alpha", 0.5}}},
+        {"math.ease", "float", Json{{"curve", "linear"}}, Json{{"a", 0}, {"b", 10}, {"alpha", 2}}},
+        {"math.ease", "float", Json{{"curve", "linear"}}, Json{{"a", 0}, {"b", 10}, {"alpha", -1}}},
+    });
+    REQUIRE(parts.size() == 5);
+    CHECK(numberAt(parts, 0) == doctest::Approx(15.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 1) == doctest::Approx(1.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 2) == doctest::Approx(0.70710678).epsilon(1e-6));
+    CHECK(numberAt(parts, 3) == doctest::Approx(10.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 4) == doctest::Approx(0.0).epsilon(1e-9));
+}
+
+TEST_CASE("R10: log base, square and the angle conversions compute in a run")
+{
+    const std::vector<std::string> parts = runSamples({
+        {"math.logBase", "float", Json::object(), Json{{"value", 8}, {"base", 2}}},
+        {"math.logBase", "float", Json::object(), Json{{"value", 100}, {"base", 10}}},
+        {"math.logBase", "float", Json::object(), Json{{"value", 5}, {"base", 1}}},
+        {"math.square", "int", Json::object(), Json{{"value", -3}}},
+        {"math.square", "float", Json::object(), Json{{"value", 1.5}}},
+        {"math.degToRad", "float", Json::object(), Json{{"degrees", 180}}},
+        {"math.radToDeg", "float", Json::object(), Json{{"radians", 1}}},
+    });
+    REQUIRE(parts.size() == 7);
+    CHECK(numberAt(parts, 0) == doctest::Approx(3.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 1) == doctest::Approx(2.0).epsilon(1e-9));
+    CHECK(numberAt(parts, 2) == doctest::Approx(0.0).epsilon(1e-9));
+    CHECK(parts[3] == "9");
+    CHECK(numberAt(parts, 4) == doctest::Approx(2.25).epsilon(1e-9));
+    CHECK(numberAt(parts, 5) == doctest::Approx(3.14159265).epsilon(1e-6));
+    CHECK(numberAt(parts, 6) == doctest::Approx(57.29577951).epsilon(1e-6));
+}
+
+TEST_CASE("R10: the bit blocks work on 32 bit signed integers")
+{
+    const std::vector<std::string> parts = runSamples({
+        {"math.bitAnd", "int", Json::object(), Json{{"a", 6}, {"b", 3}}},
+        {"math.bitOr", "int", Json::object(), Json{{"a", 6}, {"b", 3}}},
+        {"math.bitXor", "int", Json::object(), Json{{"a", 6}, {"b", 3}}},
+        {"math.bitNot", "int", Json::object(), Json{{"value", 0}}},
+        {"math.bitNot", "int", Json::object(), Json{{"value", 5}}},
+        {"math.shiftLeft", "int", Json::object(), Json{{"value", 1}, {"shift", 4}}},
+        {"math.shiftRight", "int", Json::object(), Json{{"value", -8}, {"shift", 1}}},
+        {"math.shiftRight", "int", Json::object(), Json{{"value", -1}, {"shift", 1}}},
+    });
+    REQUIRE(parts.size() == 8);
+    CHECK(parts[0] == "2");
+    CHECK(parts[1] == "7");
+    CHECK(parts[2] == "5");
+    CHECK(parts[3] == "-1");
+    CHECK(parts[4] == "-6");
+    CHECK(parts[5] == "16");
+    CHECK(parts[6] == "-4");
+    CHECK(parts[7] == "-1");
+}
