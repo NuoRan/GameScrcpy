@@ -201,6 +201,7 @@ bool readParams(const std::vector<CodeToken>& tokens, std::size_t& at,
     ++at;
     std::vector<std::string> current;
     int depth = 0;
+    int angles = 0;
     bool closed = false;
     while (at < tokens.size()) {
         const std::string_view text = tokens[at].text;
@@ -221,7 +222,19 @@ bool readParams(const std::vector<CodeToken>& tokens, std::size_t& at,
             ++at;
             continue;
         }
-        if (depth == 0 && text == ",") {
+        if (depth == 0 && text == "<") {
+            ++angles;
+            current.emplace_back(text);
+            ++at;
+            continue;
+        }
+        if (depth == 0 && text == ">" && angles > 0) {
+            --angles;
+            current.emplace_back(text);
+            ++at;
+            continue;
+        }
+        if (depth == 0 && angles == 0 && text == ",") {
             params.push_back(std::move(current));
             current.clear();
             ++at;
@@ -323,8 +336,12 @@ bool parseExport(const std::vector<CodeToken>& tokens, std::size_t& at, std::vec
         if (cursor < tokens.size() && tokens[cursor].text == "<") {
             return false;
         }
-        if (!readParams(tokens, cursor, made.params)) {
+        std::vector<std::vector<std::string>> chunks;
+        if (!readParams(tokens, cursor, chunks)) {
             return false;
+        }
+        for (const std::vector<std::string>& chunk : chunks) {
+            made.params.push_back(typeOfParam(chunk));
         }
         made.result = typeOfResult(tokens, cursor);
         functions.push_back(std::move(made));

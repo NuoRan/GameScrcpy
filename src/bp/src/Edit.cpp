@@ -1910,7 +1910,7 @@ Outcome nestSelection(const Blueprint& blueprint, std::string_view page, const s
             param.name = paramName(baseName);
             param.type = type;
             if (!group.exec) {
-                param.defaultValue = defaultValue(next, type, &context());
+                param.defaultValue = defaultValue(next, type, &context);
             }
             param.extra = Json::object();
             group.id = param.id;
