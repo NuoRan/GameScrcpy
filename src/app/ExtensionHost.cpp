@@ -174,6 +174,28 @@ std::optional<settings::Scalar> scalarFrom(const ext::SettingDeclaration& settin
     return std::nullopt;
 }
 
+settings::Scalar clampedToDeclaredRange(const ext::SettingDeclaration& setting, settings::Scalar value)
+{
+    if (auto* number = std::get_if<double>(&value)) {
+        if (setting.min) {
+            *number = std::max(*number, *setting.min);
+        }
+        if (setting.max) {
+            *number = std::min(*number, *setting.max);
+        }
+        return value;
+    }
+    if (auto* whole = std::get_if<std::int64_t>(&value)) {
+        if (setting.min) {
+            *whole = std::max<std::int64_t>(*whole, static_cast<std::int64_t>(std::ceil(*setting.min)));
+        }
+        if (setting.max) {
+            *whole = std::min<std::int64_t>(*whole, static_cast<std::int64_t>(std::floor(*setting.max)));
+        }
+    }
+    return value;
+}
+
 double fitted(const ext::FilterParam& param, double value)
 {
     if (param.min) {
@@ -1690,7 +1712,7 @@ bool ExtensionHost::setValue(const QString& path, const QVariant& value)
     const std::optional<SettingTarget> target = targetOf(path);
     const ext::SettingDeclaration* setting = target ? declarationOf(target->id, target->key) : nullptr;
     const std::optional<settings::Scalar> scalar = setting != nullptr ? scalarFrom(*setting, value) : std::nullopt;
-    return scalar && setValue(target->id, target->key, *scalar);
+    return scalar && setValue(target->id, target->key, clampedToDeclaredRange(*setting, *scalar));
 }
 
 bool ExtensionHost::setDeviceValue(const QString& device, const QString& path, const QVariant& value)
@@ -1698,7 +1720,8 @@ bool ExtensionHost::setDeviceValue(const QString& device, const QString& path, c
     const std::optional<SettingTarget> target = targetOf(path);
     const ext::SettingDeclaration* setting = target ? declarationOf(target->id, target->key) : nullptr;
     const std::optional<settings::Scalar> scalar = setting != nullptr ? scalarFrom(*setting, value) : std::nullopt;
-    return scalar && setDeviceValue(device.toStdString(), target->id, target->key, *scalar);
+    return scalar && setDeviceValue(device.toStdString(), target->id, target->key,
+                                    clampedToDeclaredRange(*setting, *scalar));
 }
 
 void ExtensionHost::resetDeviceValue(const QString& device, const QString& path)

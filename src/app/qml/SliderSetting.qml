@@ -87,6 +87,7 @@ SettingRow {
         unit: row.unit
         value: slider.pressed ? row.draggedValue : row.automatic ? row.numbers.to : row.shownValue
         automatic: row.automatic && !slider.pressed
+        clampInput: row.extension
         word: automatic ? row.special.word ?? qsTr("Auto") : ""
         showsMessage: false
         Accessible.name: row.title

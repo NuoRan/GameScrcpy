@@ -724,6 +724,41 @@ Item {
             compare(spy.count, 0)
         }
 
+        function test_R10_numberFieldClampsATypedNumberIntoTheRange() {
+            const field = createTemporaryQmlObject('import GameScrcpy.Controls\nNumberField { x: 40; y: 120; unit: "fps"; value: 60; clampInput: true; numbers: NumberScale { minimum: 0; maximum: 240 } }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "submitted" }', root)
+            spy.target = field
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_9)
+            keyClick(Qt.Key_9)
+            keyClick(Qt.Key_9)
+            keyClick(Qt.Key_Return)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], 240)
+            compare(field.errorText, "")
+
+            field.numbers.minimum = 10
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_0)
+            keyClick(Qt.Key_Return)
+            compare(spy.count, 2)
+            compare(spy.signalArguments[1][0], 10)
+            compare(field.errorText, "")
+        }
+
+        function test_R10_numberFieldPutsTheOldNumberBackWhenTheTextIsNotANumber() {
+            const { field, spy } = numberField()
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_A)
+            keyClick(Qt.Key_Return)
+            compare(spy.count, 0)
+            compare(field.text, "60")
+            compare(field.errorText, "Enter 0 to 240 fps")
+        }
+
         function test_numberFieldNudgesWithArrowKeys() {
             const { field, spy } = numberField()
             field.forceActiveFocus(Qt.TabFocusReason)
