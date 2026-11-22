@@ -392,11 +392,13 @@ std::vector<CodeMethod> codeOverrideMethods(std::string_view typescript)
             continue;
         }
         std::size_t nameAt = at;
+        bool asynchronous = false;
         while (nameAt < classEnd
                && (tokens[nameAt].text == "static" || tokens[nameAt].text == "async" || tokens[nameAt].text == "get"
                    || tokens[nameAt].text == "set" || tokens[nameAt].text == "public"
                    || tokens[nameAt].text == "private" || tokens[nameAt].text == "protected"
                    || tokens[nameAt].text == "readonly")) {
+            asynchronous = asynchronous || tokens[nameAt].text == "async";
             ++nameAt;
         }
         if (nameAt < classEnd && tokens[nameAt].text == "*") {
@@ -458,6 +460,7 @@ std::vector<CodeMethod> codeOverrideMethods(std::string_view typescript)
                         }
                     }
                     method.hasDefault = any;
+                    method.latent = method.latent || asynchronous;
                     if (method.returnType == "void") {
                         method.returnType.clear();
                     }
@@ -507,6 +510,12 @@ std::vector<OverrideChoice> overridableMembers(const Context& context)
         }
     }
     for (const CodeMethod& method : context.codeMethods) {
+        const bool known = std::ranges::any_of(made, [&method](const OverrideChoice& each) {
+            return each.name == method.name;
+        });
+        if (known) {
+            continue;
+        }
         OverrideChoice choice;
         choice.name = method.name;
         choice.title = method.name;

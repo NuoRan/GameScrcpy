@@ -473,6 +473,10 @@ bool nodeAsync(Build& b, const Graph& graph, const Node& node, std::set<std::str
         const ApiMember* member = api == nullptr ? nullptr : api->find(textData(node, "member"));
         return member != nullptr && awaitable(member->returns);
     }
+    if (node.type == "call.super") {
+        const CodeMethod* method = findCodeMethod(b.context, textData(node, "method"));
+        return method != nullptr && method->latent;
+    }
     return false;
 }
 
@@ -1569,9 +1573,9 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
             }
             const std::string call = "__f.self.__bpSuper." + method + "(" + arguments + ")";
             if (found->returnType.empty()) {
-                put(b, call + ";");
+                put(b, std::string(found->latent ? "await " : "") + call + ";");
             } else {
-                put(b, "const __s = " + call + ";");
+                put(b, std::string("const __s = ") + (found->latent ? "await " : "") + call + ";");
                 put(b, "__f.out[" + id + "] = { \"result\": __s };");
             }
             emitNext(b, graph, node, "then");

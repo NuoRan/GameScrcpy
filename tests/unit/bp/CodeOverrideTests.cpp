@@ -1,5 +1,6 @@
 #include "Fixture.h"
 
+#include <gs/bp/Blueprint.h>
 #include <gs/bp/Compile.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Nodes.h>
