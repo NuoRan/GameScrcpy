@@ -202,6 +202,7 @@ public:
     Q_INVOKABLE QVariantMap pinHint(const QString& node, const QString& pin) const;
     Q_INVOKABLE void findReferences(const QString& what, bool profile);
     Q_INVOKABLE QVariantMap findInProfile(const QString& query);
+    Q_INVOKABLE void showReferences();
     Q_INVOKABLE void setReferenceScope(bool profile);
     Q_INVOKABLE void closeReferences();
     Q_INVOKABLE void setBookmark(int number);

@@ -290,6 +290,17 @@ Item {
         blueprintModel.findReferences(what, profile)
     }
 
+    function openReferencesTab() {
+        if (!view.blueprint)
+            return
+        const item = blueprintSidebar.currentItem
+        const what = item !== null ? view.referenceWhat(String(item.section ?? ""), String(item.item ?? "")) : ""
+        if (what !== "")
+            view.findReferences(what, false)
+        else
+            blueprintModel.showReferences()
+    }
+
     function openProfileFind() {
         if (!view.blueprint)
             return
@@ -1032,6 +1043,7 @@ Item {
                         blueprintModel.page = page
                     }
                 }
+                onReferencesTabOpened: view.openReferencesTab()
             },
             BlueprintReferences {
                 id: blueprintReferences

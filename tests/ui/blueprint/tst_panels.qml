@@ -1013,6 +1013,18 @@ Item {
             verify(!all.visible)
         }
 
+        function test_r10_theReferencesPageSaysWhenNothingWasSearched() {
+            referencesPanel.references = ({ open: true, scope: "blueprint", name: "", what: "", count: 0, rows: [] })
+            wait(0)
+            const empty = findChild(referencesPanel, "referencesEmpty")
+            verify(empty !== null)
+            verify(empty.visible)
+            compare(empty.text, "Nothing searched yet")
+            compare(findChild(referencesPanel, "referencesTitle").text, "")
+            compare(referencesPanel.Accessible.name, "Nothing searched yet")
+            compare(findChild(referencesPanel, "referencesScope").visible, true)
+        }
+
         function test_theReferencePanelSearchesEveryFileAndNamesTheFile() {
             wait(0)
             compare(findChild(referencesPanel, "referencesTitle").text, "1 block(s) match hold")
