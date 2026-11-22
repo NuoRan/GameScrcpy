@@ -160,6 +160,20 @@ TEST_CASE("a device remembers the games whose start panel was closed, newest las
     CHECK(device.closedStarts.front() == "com.example.game1");
 }
 
+TEST_CASE("R10: a deleted profile is forgotten by the phones that used it and by the games that chose it")
+{
+    DeviceSettings device;
+    device.profile = "aa-2";
+    device.apps["com.example.shooter"] = "aa-2";
+    device.apps["com.example.racer"] = "aa";
+    CHECK(forgetProfile(device, "aa-2"));
+    CHECK(device.profile.empty());
+    CHECK(device.apps.size() == 1);
+    CHECK(device.apps.at("com.example.racer") == "aa");
+    CHECK_FALSE(forgetProfile(device, "aa-2"));
+    CHECK_FALSE(forgetProfile(device, ""));
+}
+
 TEST_CASE("a wrong closed start entry is left out and the others are kept")
 {
     const Loaded<Devices> loaded = load<Devices>(R"({"format": "gamescrcpy.devices", "version": 1, "devices": {

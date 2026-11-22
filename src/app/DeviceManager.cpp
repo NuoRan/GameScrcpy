@@ -1552,10 +1552,12 @@ bool DeviceManager::saveEditingAs(const QString& serial, const QString& name)
                               QStringLiteral("triangle-alert"));
         return false;
     }
-    editor->markSavedAs(title);
+    const ProfileEntry* saved = m_library->find(id);
+    const QString shown = saved != nullptr ? saved->name : title;
+    editor->markSavedAs(shown);
     row.editingId = id;
     selectProfile(row, id, true);
-    row.mirror->showToast(tr("Saved as %1").arg(title), QStringLiteral("check"));
+    row.mirror->showToast(tr("Saved as %1").arg(shown), QStringLiteral("check"));
     rowChanged(index);
     return true;
 }
@@ -3925,6 +3927,7 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
     if (m_library != nullptr) {
         connect(m_library, &ProfileLibrary::entriesChanged, this, [this] { refreshProfiles({}); });
         connect(m_library, &ProfileLibrary::profileChanged, this, &DeviceManager::refreshProfiles);
+        connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
     }
     refreshProfiles({});
 }
@@ -6922,6 +6925,53 @@ void DeviceManager::refreshProfiles(const QString& changed)
     syncInputProfile();
     applyKeymap();
     emit mirrorsChanged();
+}
+
+void DeviceManager::forgetProfile(const QString& id)
+{
+    int phones = 0;
+    for (std::size_t i = 0; i < m_rows.size(); ++i) {
+        Row& row = m_rows[i];
+        const bool editing = row.editingId == id;
+        if (!editing && row.profileId != id) {
+            continue;
+        }
+        row.profileId.clear();
+        row.profile.reset();
+        ++phones;
+        if (editing) {
+            finishEditing(row.serial, false);
+        } else {
+            applyProfile(row);
+            offerStart(row);
+            rowChanged(static_cast<int>(i));
+        }
+    }
+    if (phones > 0) {
+        syncInputProfile();
+        applyKeymap();
+        emit mirrorsChanged();
+    }
+    const std::string removed = id.toStdString();
+    std::vector<std::string> devices;
+    for (const auto& [key, device] : m_settings.devices()) {
+        const bool uses = device.profile == removed || std::ranges::any_of(device.apps, [&removed](const auto& each) {
+                              return each.second == removed;
+                          });
+        if (uses) {
+            devices.push_back(key);
+        }
+    }
+    for (const std::string& key : devices) {
+        settings::DeviceSettings device = m_settings.device(key);
+        if (settings::forgetProfile(device, removed)) {
+            m_settings.setDevice(key, device);
+        }
+    }
+    if (phones > 0 || !devices.empty()) {
+        qInfo("profile %s: deleted, so %d phone(s) and %zu remembered phone setting(s) stop using it",
+              qUtf8Printable(id), phones, devices.size());
+    }
 }
 
 void DeviceManager::setKeyHints(bool shown)
