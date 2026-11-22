@@ -35,9 +35,11 @@ using gs::script::VarValue;
 constexpr std::string_view kCode = R"ts(
 export default class CodeParent extends Component {
     static props = { key: prop.key("F") };
+    /** Runs when a combo lands. @blueprintEvent */
     onCombo(hits: number): void {
         ui.toast("code " + hits);
     }
+    /** How strong the next hit is. @blueprintEvent */
     strength(hits: number): number {
         return hits * 2;
     }
@@ -130,6 +132,7 @@ public:
             gs::bp::readContext(folder, "component.gsbp", bp_test::api(), &bp_test::labels());
         REQUIRE(context != nullptr);
         CHECK(gs::bp::findCodeMethod(*context, "strength") != nullptr);
+        CHECK(gs::bp::findCodeMethod(*context, "plain") == nullptr);
         const gs::bp::CompileResult result =
             gs::bp::compile(*read.asset, *context, gs::bp::CompileOptions{.module = "component.gsbp", .debug = false});
         INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
@@ -219,7 +222,7 @@ nlohmann::json wire(std::string from, std::string fromPin, std::string to, std::
 nlohmann::json graph(std::string id, std::string kind, nlohmann::json nodes, nlohmann::json wires,
                      nlohmann::json more = nlohmann::json::object())
 {
-    nlohmann::json made = {{"id", std::move(id)},
+    nlohmann::json made = {{"id", id},
                            {"kind", std::move(kind)},
                            {"name", id},
                            {"nodes", std::move(nodes)},
@@ -259,17 +262,18 @@ nlohmann::json comboOverride()
 nlohmann::json strengthPage()
 {
     nlohmann::json nodes = nlohmann::json::array(
-        {node("n1", "function.entry"), node("n2", "call.super", {{"method", "strength"}}),
-         node("n3", "math.expression", {}, {{"expression", "result + 1"}}), node("n4", "function.return")});
-    nlohmann::json wires = nlohmann::json::array({wire("n1", "p1", "n2", "hits"), wire("n2", "then", "n3", "exec"),
-                                                  wire("n2", "result", "n3", "result"),
-                                                  wire("n3", "result", "n4", "p2")});
+        {node("s1", "function.entry"), node("s2", "call.super", {{"method", "strength"}}),
+         node("s3", "math.expression", {{"expression", "base + 1"}}), node("s4", "function.return")});
+    nlohmann::json wires = nlohmann::json::array(
+        {wire("s1", "then", "s2", "exec"), wire("s1", "p1", "s2", "hits"), wire("s2", "then", "s4", "exec"),
+         wire("s2", "result", "s3", "base"), wire("s3", "result", "s4", "p2")});
     nlohmann::json inputs = nlohmann::json::array();
     inputs.push_back({{"id", "p1"}, {"name", "hits"}, {"type", "float"}});
     nlohmann::json outputs = nlohmann::json::array();
     outputs.push_back({{"id", "p2"}, {"name", "result"}, {"type", "float"}});
     return graph("f1", "function", std::move(nodes), std::move(wires),
-                 {{"inputs", std::move(inputs)}, {"outputs", std::move(outputs)}, {"override", "strength"}});
+                 {{"name", "strength"}, {"inputs", std::move(inputs)}, {"outputs", std::move(outputs)},
+                  {"override", "strength"}});
 }
 
 }
