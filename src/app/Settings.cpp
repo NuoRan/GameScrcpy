@@ -993,6 +993,27 @@ bool rememberClosedStart(DeviceSettings& device, std::string_view package)
     return true;
 }
 
+bool forgetProfile(DeviceSettings& device, std::string_view profile)
+{
+    if (profile.empty()) {
+        return false;
+    }
+    bool changed = false;
+    if (device.profile == profile) {
+        device.profile.clear();
+        changed = true;
+    }
+    for (auto it = device.apps.begin(); it != device.apps.end();) {
+        if (it->second == profile) {
+            it = device.apps.erase(it);
+            changed = true;
+        } else {
+            ++it;
+        }
+    }
+    return changed;
+}
+
 template <typename Document>
 Loaded<Document> load(std::string_view json)
 {

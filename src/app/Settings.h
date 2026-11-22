@@ -1067,6 +1067,7 @@ struct DeviceSettings {
 [[nodiscard]] bool setOverride(DeviceSettings& device, std::string_view path, const Value& value);
 bool clearOverride(DeviceSettings& device, std::string_view path);
 bool rememberClosedStart(DeviceSettings& device, std::string_view package);
+[[nodiscard]] bool forgetProfile(DeviceSettings& device, std::string_view profile);
 
 struct Devices {
     static constexpr std::size_t kMaxIdLength = 256;

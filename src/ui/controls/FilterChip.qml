@@ -22,6 +22,7 @@ T.AbstractButton {
     Accessible.role: Accessible.RadioButton
     Accessible.name: count >= 0 ? text + " " + count : text
     Accessible.checked: selected
+    Accessible.selected: selected
 
     contentItem: Row {
         spacing: control.spacing

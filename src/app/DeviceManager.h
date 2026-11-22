@@ -634,6 +634,7 @@ private:
     void attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name);
     [[nodiscard]] QString busyText() const;
     void refreshProfiles(const QString& changed);
+    void forgetProfile(const QString& id);
     void foregroundApp(const QString& serial, const QString& package, bool game);
     void followApp(Row& row);
     void offerStart(Row& row);

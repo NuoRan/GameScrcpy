@@ -320,9 +320,11 @@ bool exportProfilePackage(const ExportedProfile& exported, const std::vector<Exp
     const QString title = exported.name.trimmed().isEmpty() ? exported.id.section(u'/', -1) : exported.name;
     ext::Manifest manifest = baseManifest(title, {}, "profile");
     needs(manifest, ext::ExtensionPoint::Profile);
-    std::vector<std::string> used;
-    const std::string name = contributionName(exported.id.section(u'/', -1), "profile", used, 64);
-    const fs::path into = root / "profiles" / pathOf(name);
+    std::vector<std::string> usedFolders;
+    const std::string folder = contributionName(exported.id.section(u'/', -1), "profile", usedFolders, 64);
+    std::vector<std::string> usedNames;
+    const std::string name = contributionName(title, folder, usedNames, 64);
+    const fs::path into = root / "profiles" / pathOf(folder);
     if (!exported.folder.empty() && !copyFolder(exported.folder, into)) {
         return false;
     }
@@ -346,7 +348,7 @@ bool exportProfilePackage(const ExportedProfile& exported, const std::vector<Exp
     if (error || platform::writeFileAtomically(into / "profile.json", input::saveProfile(profile))) {
         return false;
     }
-    manifest.contributes.profiles.push_back({.name = name, .file = "profiles/" + name + "/profile.json"});
+    manifest.contributes.profiles.push_back({.name = name, .file = "profiles/" + folder + "/profile.json"});
     return packed(manifest, root, target);
 }
 

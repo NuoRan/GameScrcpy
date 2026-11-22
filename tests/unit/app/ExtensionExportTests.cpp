@@ -52,6 +52,9 @@ constexpr const char* kComponentDemo = R"({"format":"gamescrcpy.profile","versio
     "controls":[{"id":"combo","type":"component","component":"mine/combo","inputs":{"key":"KeyQ"}},
                 {"id":"burst","type":"component","component":"examples/burst","inputs":{"key":"KeyB"}}]})";
 
+constexpr const char* kRenamedProfile = R"({"format":"gamescrcpy.profile","version":3,
+    "meta":{"name":"walk3-renamed"},"controls":[]})";
+
 QString textOf(const fs::path& path)
 {
     return QString::fromStdWString(path.wstring());
@@ -333,7 +336,7 @@ TEST_CASE("a profile with its logic and my components exported as an extension p
     CHECK(manifest.declares(gs::ext::ExtensionPoint::Profile));
     CHECK(manifest.declares(gs::ext::ExtensionPoint::Component));
     CHECK(manifest.contributes.profiles ==
-          std::vector<gs::ext::ProfileContribution>{{.name = "demo", .file = "profiles/demo/profile.json"}});
+          std::vector<gs::ext::ProfileContribution>{{.name = "component-demo", .file = "profiles/demo/profile.json"}});
     CHECK(manifest.contributes.components ==
           std::vector<gs::ext::ComponentContribution>{{.name = "combo", .folder = "components/combo"}});
     CHECK(archived(archive) == std::vector<std::string>{"components/combo/component.json",
@@ -353,23 +356,43 @@ TEST_CASE("a profile with its logic and my components exported as an extension p
     REQUIRE(host.install(archive).ok());
     REQUIRE(host.enable(QStringLiteral("my.component-demo"), true));
     REQUIRE(host.profiles().size() == 1);
-    CHECK(host.profiles().front().id == QStringLiteral("my.component-demo/demo"));
+    CHECK(host.profiles().front().id == QStringLiteral("my.component-demo/component-demo"));
     CHECK(fs::exists(host.profiles().front().folder / "logic.ts"));
     REQUIRE(host.components().size() == 1);
     CHECK(host.components().front().ref == QStringLiteral("examples/my.component-demo~combo"));
 
     ProfileLibrary library(scratch / "receiver/profiles");
     library.setExtensionProfiles(host.profiles());
-    const gs::app::ProfileEntry* entry = library.find(QStringLiteral("my.component-demo/demo"));
+    const gs::app::ProfileEntry* entry = library.find(QStringLiteral("my.component-demo/component-demo"));
     REQUIRE(entry != nullptr);
     CHECK(entry->readOnly());
     CHECK(entry->logic);
     CHECK_FALSE(library.exportPackage(entry->id, textOf(scratch / "again.gsext")));
     const QString copied = library.duplicate(entry->id);
-    CHECK(copied == QStringLiteral("demo-copy"));
+    CHECK(copied == QStringLiteral("component-demo-copy"));
     const gs::app::ProfileEntry* mine = library.find(copied);
     REQUIRE(mine != nullptr);
     CHECK_FALSE(mine->readOnly());
     CHECK(mine->logic);
-    CHECK(fs::exists(scratch / "receiver/profiles/demo-copy/logic.ts"));
+    CHECK(fs::exists(scratch / "receiver/profiles/component-demo-copy/logic.ts"));
+}
+
+TEST_CASE("R10: an exported profile takes the name it shows now and keeps its file name for the path")
+{
+    const ApplicationScope application;
+    const Scratch scratch;
+    const fs::path archive = scratch / "renamed.gsext";
+    {
+        writeFile(scratch / "sender/profiles/walk3-blank-copy/profile.json", kRenamedProfile);
+        ProfileLibrary library(scratch / "sender/profiles");
+        REQUIRE(library.find(QStringLiteral("walk3-blank-copy")) != nullptr);
+        REQUIRE(library.exportPackage(QStringLiteral("walk3-blank-copy"), textOf(archive)));
+    }
+    const gs::ext::Manifest manifest = validated(archive);
+    CHECK(manifest.contributes.profiles ==
+          std::vector<gs::ext::ProfileContribution>{{.name = "walk3-renamed",
+                                                     .file = "profiles/walk3-blank-copy/profile.json"}});
+    CHECK(archived(archive) ==
+          std::vector<std::string>{"manifest.json", "profiles/walk3-blank-copy/profile.json"});
+    CHECK(member(archive, "profiles/walk3-blank-copy/profile.json").find("walk3-renamed") != std::string::npos);
 }

@@ -236,6 +236,17 @@ bool copyListed(const ext::ArchiveListing& listing, const std::filesystem::path&
     return true;
 }
 
+QByteArray withName(QByteArray contents, const QString& name)
+{
+    const input::LoadResult loaded = input::loadProfile(bytesOf(contents));
+    if (!loaded.ok()) {
+        return contents;
+    }
+    input::Profile profile = loaded.profile;
+    profile.meta.name = name.toStdString();
+    return QByteArray::fromStdString(input::saveProfile(profile, bytesOf(contents)));
+}
+
 QVariantList markersOf(const input::Profile& profile, bool portrait)
 {
     const input::ScreenGeometry screen = portrait ? input::ScreenGeometry{.width = kShortSide, .height = kLongSide}
@@ -455,15 +466,16 @@ bool ProfileLibrary::isProfileFile(const QUrl& url) const
     return hasSuffix(path, u".json") || hasSuffix(path, u".gsprofile");
 }
 
-QString ProfileLibrary::importFolder(const QString& source, const QStringList& reserved, QString& name,
-                                     QString& reason)
+QString ProfileLibrary::importFolder(const QString& source, const QStringList& reserved,
+                                     const QStringList& reservedNames, QString& name, QString& reason)
 {
     QFile file(QDir(source).filePath(QStringLiteral("profile.json")));
     if (!file.open(QIODevice::ReadOnly)) {
         reason = tr("The folder has no readable profile.json.");
         return {};
     }
-    const input::LoadResult loaded = input::loadProfile(bytesOf(file.read(kMostProfileBytes + 1)));
+    const QByteArray bytes = file.read(kMostProfileBytes + 1);
+    const input::LoadResult loaded = input::loadProfile(bytesOf(bytes));
     if (!loaded.ok()) {
         reason = problemText(loaded);
         return {};
@@ -479,12 +491,21 @@ QString ProfileLibrary::importFolder(const QString& source, const QStringList& r
         reason = tr("The profile could not be saved.");
         return {};
     }
-    name = loaded.profile.meta.name.empty() ? QFileInfo(source).fileName() : toQString(loaded.profile.meta.name);
+    const QString present = toQString(loaded.profile.meta.name);
+    const QString chosen = present.isEmpty() ? QString() : uniqueName(present, reservedNames);
+    if (!chosen.isEmpty() && chosen != present &&
+        !write(m_directory / toPath(id) / profileFile(), bytesOf(withName(bytes, chosen)))) {
+        std::error_code ignored;
+        std::filesystem::remove_all(m_directory / toPath(id), ignored);
+        reason = tr("The profile could not be saved.");
+        return {};
+    }
+    name = present.isEmpty() ? QFileInfo(source).fileName() : chosen;
     return id;
 }
 
-QString ProfileLibrary::importPackage(const QString& source, const QStringList& reserved, QString& name,
-                                      QString& reason)
+QString ProfileLibrary::importPackage(const QString& source, const QStringList& reserved,
+                                      const QStringList& reservedNames, QString& name, QString& reason)
 {
     const std::filesystem::path archive = toPath(source);
     const std::optional<std::string> json =
@@ -516,8 +537,16 @@ QString ProfileLibrary::importPackage(const QString& source, const QStringList& 
         reason = tr("The profile could not be saved.");
         return {};
     }
-    name = loaded.profile.meta.name.empty() ? QFileInfo(source).completeBaseName()
-                                            : toQString(loaded.profile.meta.name);
+    const QString present = toQString(loaded.profile.meta.name);
+    const QString chosen = present.isEmpty() ? QString() : uniqueName(present, reservedNames);
+    if (!chosen.isEmpty() && chosen != present &&
+        !write(target / profileFile(), bytesOf(withName(QByteArray::fromStdString(*json), chosen)))) {
+        std::error_code ignored;
+        std::filesystem::remove_all(target, ignored);
+        reason = tr("The profile could not be saved.");
+        return {};
+    }
+    name = present.isEmpty() ? QFileInfo(source).completeBaseName() : chosen;
     return id;
 }
 
@@ -527,6 +556,7 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
     const QString library = QDir(folder()).canonicalPath();
     QStringList imported;
     QStringList reserved;
+    QStringList names;
     QVariantList failed;
     QVariantList logic;
     QStringList confirmed;
@@ -554,14 +584,15 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
             }
             QString name;
             QString reason;
-            const QString id = info.isDir() ? importFolder(source, reserved, name, reason)
-                                            : importPackage(source, reserved, name, reason);
+            const QString id = info.isDir() ? importFolder(source, reserved, names, name, reason)
+                                            : importPackage(source, reserved, names, name, reason);
             if (id.isEmpty()) {
                 fail(reason);
                 continue;
             }
             adoptComponents(m_directory / toPath(id));
             reserved.append(id);
+            names.append(name);
             imported.append(name);
             if (withLogic) {
                 confirmed.append(id);
@@ -580,18 +611,20 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
             fail(problemText(loaded));
             continue;
         }
-        const QString name =
-            loaded.profile.meta.name.empty() ? info.completeBaseName() : toQString(loaded.profile.meta.name);
+        const QString present = toQString(loaded.profile.meta.name);
         if (info.absoluteDir().canonicalPath() == library) {
-            imported.append(name);
+            imported.append(present.isEmpty() ? info.completeBaseName() : present);
             continue;
         }
+        const QString name = present.isEmpty() ? info.completeBaseName() : uniqueName(present, names);
         const QString id = freeId(info.completeBaseName(), reserved);
-        if (!write(m_directory / toPath(id + QStringLiteral(".json")), bytesOf(bytes))) {
+        const QByteArray shown = present.isEmpty() || name == present ? bytes : withName(bytes, name);
+        if (!write(m_directory / toPath(id + QStringLiteral(".json")), bytesOf(shown))) {
             fail(tr("The profile could not be saved."));
             continue;
         }
         reserved.append(id);
+        names.append(name);
         imported.append(name);
         wrote = true;
     }
@@ -622,11 +655,14 @@ QString ProfileLibrary::importConverted(const QString& file, const QByteArray& b
     }
     const QString stem = QFileInfo(file).completeBaseName();
     const QString id = freeId(fileStem(stem));
-    if (!write(m_directory / toPath(id + QStringLiteral(".json")), bytesOf(bytes))) {
+    const QString present = toQString(loaded.profile.meta.name);
+    const QString chosen = present.isEmpty() ? stem : uniqueName(present);
+    const QByteArray shown = present.isEmpty() || chosen == present ? bytes : withName(bytes, chosen);
+    if (!write(m_directory / toPath(id + QStringLiteral(".json")), bytesOf(shown))) {
         reason = tr("The profile could not be saved.");
         return {};
     }
-    name = loaded.profile.meta.name.empty() ? stem : toQString(loaded.profile.meta.name);
+    name = chosen;
     reload();
     return id;
 }
@@ -691,7 +727,9 @@ QString ProfileLibrary::copyName(const QString& name) const
 QString ProfileLibrary::add(const input::Profile& profile)
 {
     m_busy = false;
-    const std::string saved = input::saveProfile(profile);
+    input::Profile copy = profile;
+    copy.meta.name = uniqueName(toQString(profile.meta.name)).toStdString();
+    const std::string saved = input::saveProfile(copy);
     if (!input::loadProfile(saved).ok()) {
         return {};
     }
@@ -710,7 +748,7 @@ QString ProfileLibrary::duplicate(const QString& id)
     if (entry == nullptr || entry->profile == nullptr) {
         return {};
     }
-    const QString name = copyName(entry->name);
+    const QString name = uniqueName(copyName(entry->name));
     input::Profile copy = *entry->profile;
     copy.meta.name = name.toStdString();
     const QString stem = entry->readOnly() ? entry->id.section(u'/', -1) : entry->id;
@@ -881,7 +919,10 @@ bool ProfileLibrary::exportTo(const QString& id, const QUrl& target) const
         return false;
     }
     const QString file = target.toLocalFile();
-    if (!entry->folder.empty() && !hasSuffix(file, u".json")) {
+    if (hasSuffix(file, u".json")) {
+        return write(toPath(file), bytesOf(contents->second));
+    }
+    if (!entry->folder.empty()) {
         const std::vector<std::filesystem::path> carried = carriedComponents(entry->profile.get());
         if (carried.empty()) {
             return ext::packDirectory(entry->folder, toPath(file), {}, unpacked()).empty();
@@ -904,7 +945,20 @@ bool ProfileLibrary::exportTo(const QString& id, const QUrl& target) const
         }
         return !error && ext::packDirectory(staging, toPath(file), {}, unpacked()).empty();
     }
-    return write(toPath(file), bytesOf(contents->second));
+    const QTemporaryDir temporary;
+    if (!temporary.isValid()) {
+        return false;
+    }
+    const std::filesystem::path staging = toPath(temporary.path()) / "profile";
+    std::error_code error;
+    std::filesystem::create_directories(staging, error);
+    if (!error) {
+        error = platform::writeFileAtomically(staging / profileFile(), bytesOf(contents->second));
+    }
+    if (error) {
+        return false;
+    }
+    return ext::packDirectory(staging, toPath(file), {}, unpacked()).empty();
 }
 
 bool ProfileLibrary::exportPackage(const QString& id, const QString& fileOrUrl) const
@@ -1287,6 +1341,39 @@ QString ProfileLibrary::freeId(const QString& base, const QStringList& reserved)
     }
     for (int n = 2;; ++n) {
         const QString candidate = stem + u'-' + QString::number(n);
+        if (!taken(candidate)) {
+            return candidate;
+        }
+    }
+}
+
+QString ProfileLibrary::uniqueName(const QString& name, const QStringList& reserved) const
+{
+    const QString base = name.trimmed();
+    if (base.isEmpty()) {
+        return base;
+    }
+    const auto taken = [&](const QString& candidate) {
+        if (reserved.contains(candidate, Qt::CaseInsensitive)) {
+            return true;
+        }
+        return std::ranges::any_of(m_entries, [&candidate](const ProfileEntry& entry) {
+            return QString::compare(entry.name, candidate, Qt::CaseInsensitive) == 0;
+        });
+    };
+    if (!taken(base)) {
+        return base;
+    }
+    for (int n = 2;; ++n) {
+        const QString suffix = QStringLiteral(" (%1)").arg(n);
+        QString stem = base;
+        while (stem.size() + suffix.size() > kMostNameChars && !stem.isEmpty()) {
+            stem.chop(1);
+            if (!stem.isEmpty() && stem.back().isHighSurrogate()) {
+                stem.chop(1);
+            }
+        }
+        const QString candidate = stem.trimmed() + suffix;
         if (!taken(candidate)) {
             return candidate;
         }
