@@ -217,6 +217,7 @@ AiAssistant::AiAssistant(AppSettings& appSettings, const QString& keyPrefix, QOb
     const settings::Assistant current = setup();
     m_explain = current.explain;
     m_endpoint = endpointText(current);
+    m_assistant = current;
     m_modelsKey = modelsKeyOf(current);
     m_keyService = service();
     readKey();
@@ -703,6 +704,17 @@ void AiAssistant::settingsChanged()
             setTest(QString(), QString());
         }
     }
+    const bool atDefaults = endpoint == endpointText(settings::Assistant{});
+    if (atDefaults && current != m_assistant) {
+        m_test.reset();
+        if (!m_testState.isEmpty() || !m_testMessage.isEmpty()) {
+            setTest(QString(), QString());
+        }
+        m_modelsState.clear();
+        m_modelsProblem.clear();
+        emit modelsChanged();
+    }
+    m_assistant = current;
     const QString modelsKey = modelsKeyOf(current);
     if (modelsKey != m_modelsKey) {
         m_modelsKey = modelsKey;

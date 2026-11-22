@@ -139,6 +139,7 @@ private:
     QString m_testMessage;
     QString m_keyService;
     QString m_endpoint;
+    settings::Assistant m_assistant;
     QString m_modelsKey;
     QStringList m_models;
     QString m_modelsState;
