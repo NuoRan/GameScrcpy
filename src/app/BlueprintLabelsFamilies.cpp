@@ -320,6 +320,36 @@ constexpr FamilyLabel kMath[] = {
     {"pin:h", QT_TRANSLATE_NOOP("Blueprint", "H")},
 };
 
+constexpr FamilyLabel kTime[] = {
+    {"group:time", QT_TRANSLATE_NOOP("Blueprint", "Date & Time")},
+    {"node:timeNow", QT_TRANSLATE_NOOP("Blueprint", "Now")},
+    {"node:timeMake", QT_TRANSLATE_NOOP("Blueprint", "Make Date Time")},
+    {"node:timeBreak", QT_TRANSLATE_NOOP("Blueprint", "Break Date Time")},
+    {"node:timeFormat", QT_TRANSLATE_NOOP("Blueprint", "Format Date Time")},
+    {"node:timeAdd", QT_TRANSLATE_NOOP("Blueprint", "Add Time")},
+    {"node:timeBetween", QT_TRANSLATE_NOOP("Blueprint", "Time Between")},
+    {"node:timeStartOfDay", QT_TRANSLATE_NOOP("Blueprint", "Start of Day")},
+    {"node:timeTodayAt", QT_TRANSLATE_NOOP("Blueprint", "Today At")},
+    {"node:timeIsTimeOfDayBetween", QT_TRANSLATE_NOOP("Blueprint", "Is Time of Day Between")},
+    {"pin:year", QT_TRANSLATE_NOOP("Blueprint", "Year")},
+    {"pin:month", QT_TRANSLATE_NOOP("Blueprint", "Month")},
+    {"pin:day", QT_TRANSLATE_NOOP("Blueprint", "Day")},
+    {"pin:hour", QT_TRANSLATE_NOOP("Blueprint", "Hour")},
+    {"pin:minute", QT_TRANSLATE_NOOP("Blueprint", "Minute")},
+    {"pin:second", QT_TRANSLATE_NOOP("Blueprint", "Second")},
+    {"pin:millisecond", QT_TRANSLATE_NOOP("Blueprint", "Millisecond")},
+    {"pin:dayOfWeek", QT_TRANSLATE_NOOP("Blueprint", "Day of Week")},
+    {"pin:dayOfYear", QT_TRANSLATE_NOOP("Blueprint", "Day of Year")},
+    {"pin:format", QT_TRANSLATE_NOOP("Blueprint", "Format")},
+    {"pin:amount", QT_TRANSLATE_NOOP("Blueprint", "Amount")},
+    {"detail:timeUnit", QT_TRANSLATE_NOOP("Blueprint", "Unit")},
+    {"timeUnit:ms", QT_TRANSLATE_NOOP("Blueprint", "Milliseconds")},
+    {"timeUnit:s", QT_TRANSLATE_NOOP("Blueprint", "Seconds")},
+    {"timeUnit:min", QT_TRANSLATE_NOOP("Blueprint", "Minutes")},
+    {"timeUnit:h", QT_TRANSLATE_NOOP("Blueprint", "Hours")},
+    {"timeUnit:d", QT_TRANSLATE_NOOP("Blueprint", "Days")},
+};
+
 }
 
 void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entries,
@@ -344,6 +374,7 @@ void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entri
     put(kPoints);
     put(kFlow);
     put(kMath);
+    put(kTime);
 }
 
 }
