@@ -157,6 +157,12 @@ Item {
             const pinMenu = findChild(canvas, "bpPinMenu")
             if (pinMenu !== null && pinMenu.visible)
                 pinMenu.close()
+            const nodeMenu = findChild(canvas, "bpNodeMenu")
+            if (nodeMenu !== null && nodeMenu.visible) {
+                nodeMenu.close()
+                tryVerify(() => !nodeMenu.visible)
+            }
+            canvas.definitionOf = null
         }
 
         function pinItem(node, pin, output) {
@@ -936,7 +942,8 @@ Item {
         }
 
         function test_r10_aBlockWithoutADefinitionHasTheMenuItemGreyedOut() {
-            canvas.definitionOf = key => key === "call" ? ({ kind: "page", page: "f1" }) : ({})
+            let callable = true
+            canvas.definitionOf = key => key === "call" && callable ? ({ kind: "page", page: "f1" }) : ({})
             const call = mock.block("call", "action", "action", "puzzle", "一套连招 · 调用", 200, 200,
                                     [mock.exec("exec", "")], [mock.exec("exec", "")])
             const math = mock.block("math", "pure", "math", "plus", "加", 520, 200,
@@ -952,20 +959,30 @@ Item {
             tryVerify(() => menu.opened)
             const item = findChild(menu.contentItem, "bpMenuDefinition") ?? findChild(canvas, "bpMenuDefinition")
             verify(item !== null)
+            compare(menu.target, "call")
             verify(item.visible)
             verify(item.enabled)
             compare(item.shortcut, "Alt+G")
             menu.close()
-            tryVerify(() => !menu.opened)
+            tryVerify(() => !menu.visible)
+
+            callable = false
+            mouseClick(callNode, callNode.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
+            tryVerify(() => menu.opened)
+            compare(menu.target, "call")
+            verify(!item.enabled)
+            menu.close()
+            tryVerify(() => !menu.visible)
 
             const mathNode = findChild(canvas, "bpNode_math")
             verify(mathNode !== null)
             mouseClick(mathNode, mathNode.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
             tryVerify(() => menu.opened)
+            compare(menu.target, "math")
             verify(item.visible)
             verify(!item.enabled)
             menu.close()
-            canvas.definitionOf = null
+            tryVerify(() => !menu.visible)
         }
 
         function test_r10_altGGoesToTheDefinitionOfTheSelectedBlock() {
