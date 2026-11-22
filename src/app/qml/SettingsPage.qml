@@ -337,6 +337,8 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        T.ScrollBar.vertical: ScrollBar {}
+
         Row {
             id: scopeRow
 

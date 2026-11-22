@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -226,6 +227,9 @@ Rectangle {
         topMargin: Theme.space.md
         bottomMargin: Theme.space.md
         spacing: 0
+
+        T.ScrollBar.vertical: ScrollBar {}
+
         onCountChanged: {
             if (messages.follow)
                 Qt.callLater(() => messages.positionViewAtEnd())
@@ -1085,6 +1089,8 @@ Rectangle {
                     contentWidth: width
                     contentHeight: prompt.contentHeight
 
+                    T.ScrollBar.vertical: ScrollBar {}
+
                     function follow(cursor: rect) {
                         if (cursor.y < inputScroll.contentY)
                             inputScroll.contentY = cursor.y
@@ -1206,6 +1212,8 @@ Rectangle {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: diffDialog.lines
+
+            T.ScrollBar.vertical: ScrollBar {}
 
             delegate: Text {
                 id: diffLine

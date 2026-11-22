@@ -483,6 +483,32 @@ Item {
             verify(!findChild(menu.itemAt(0), "description").visible)
         }
 
+        function test_r10_aLongMenuShowsAScrollBar() {
+            let items = ""
+            for (let index = 0; index < 30; ++index)
+                items += "MenuItem { text: \"Item " + index + "\" }\n"
+            const menu = createTemporaryQmlObject("import GameScrcpy.Controls\nMenu { height: 120\n" + items + "}", root)
+            menu.open()
+            tryVerify(() => menu.opened)
+            const bar = findChild(menu.contentItem, "menuScroll")
+            verify(bar !== null)
+            tryVerify(() => bar.visible)
+            menu.close()
+            tryVerify(() => !menu.visible)
+        }
+
+        function test_r10_aShortMenuHidesTheScrollBar() {
+            const menu = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } MenuItem { text: "Two" } }', root)
+            menu.open()
+            tryVerify(() => menu.opened)
+            const bar = findChild(menu.contentItem, "menuScroll")
+            verify(bar !== null)
+            tryVerify(() => !bar.visible)
+            menu.close()
+            tryVerify(() => !menu.visible)
+        }
+
         function test_joinedButtonsSquareTheInnerCorners() {
             const start = createTemporaryQmlObject('import GameScrcpy.Controls\nButton { joined: "start"; text: "Launch" }', root)
             compare(start.background.topRightRadius, 0)

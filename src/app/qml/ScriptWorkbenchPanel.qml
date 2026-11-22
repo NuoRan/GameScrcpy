@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -95,6 +96,9 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: panel.bench.console
+
+        T.ScrollBar.vertical: ScrollBar {}
+
         onContentYChanged: consoleView.following = consoleView.atYEnd
         onCountChanged: {
             if (consoleView.following)
@@ -205,6 +209,8 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: panel.problemRows
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         header: Text {
             width: problemsView.width
@@ -346,6 +352,8 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: panel.bench.references.places ?? []
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         header: Text {
             objectName: "referencesTitle"

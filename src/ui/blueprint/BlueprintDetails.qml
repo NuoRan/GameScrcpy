@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 
@@ -28,8 +29,6 @@ Item {
     Accessible.role: Accessible.Pane
     Accessible.name: details?.title ?? ""
 
-    readonly property bool scrollable: !empty && scroller.contentHeight > scroller.height + 1
-
     Text {
         anchors.centerIn: parent
         width: parent.width - 2 * Theme.space.xl
@@ -50,6 +49,10 @@ Item {
         contentHeight: column.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+
+        T.ScrollBar.vertical: ScrollBar {
+            objectName: "bpDetailsScroll"
+        }
 
         Column {
             id: column
@@ -185,21 +188,5 @@ Item {
                 }
             }
         }
-    }
-
-    Rectangle {
-        id: scrollBar
-
-        objectName: "bpDetailsScroll"
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.space.xxs
-        width: Theme.space.xxs + Theme.space.xxs
-        radius: width / 2
-        color: Theme.colors.textTertiary
-        visible: panel.scrollable
-        height: Math.max(Theme.space.xl, scroller.height * scroller.height / Math.max(1, scroller.contentHeight))
-        y: scroller.y + (scroller.height - height)
-           * (scroller.contentY / Math.max(1, scroller.contentHeight - scroller.height))
-        opacity: Theme.fadedOpacity
     }
 }

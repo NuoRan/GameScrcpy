@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Dialogs
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -467,6 +468,8 @@ Item {
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Files on the phone")
 
+        T.ScrollBar.vertical: ScrollBar {}
+
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Delete) {
                 page.askDelete()
@@ -821,6 +824,8 @@ Item {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: PhoneFiles.transfers
+
+            T.ScrollBar.vertical: ScrollBar {}
 
             delegate: Item {
                 id: transfer

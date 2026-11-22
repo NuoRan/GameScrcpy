@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -182,6 +183,8 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: tree.bench.files
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         TapHandler {
             acceptedButtons: Qt.RightButton

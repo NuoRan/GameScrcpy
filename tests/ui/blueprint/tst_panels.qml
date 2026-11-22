@@ -363,7 +363,7 @@ Item {
             }
             const bar = findChild(details, "bpDetailsScroll")
             verify(bar !== null)
-            verify(!bar.visible)
+            tryVerify(() => !bar.visible)
             const heading = findChild(details, "bpDetailsGroup_0")
             verify(heading !== null)
             compare(heading.text, "Inputs")

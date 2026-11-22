@@ -188,6 +188,8 @@ Dialog {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        T.ScrollBar.vertical: ScrollBar {}
+
         Flow {
             id: body
 

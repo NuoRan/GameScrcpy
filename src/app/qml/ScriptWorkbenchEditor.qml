@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -251,6 +252,9 @@ Item {
         contentWidth: Math.max(width, edit.x + edit.contentWidth + Theme.space.x3l)
         contentHeight: Math.max(height, edit.contentHeight + 2 * Theme.space.sm)
 
+        T.ScrollBar.vertical: ScrollBar {}
+        T.ScrollBar.horizontal: ScrollBar {}
+
         Rectangle {
             objectName: "currentLine"
             visible: edit.activeFocus
@@ -477,6 +481,9 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             model: completion.items
             currentIndex: completion.current
+
+            T.ScrollBar.vertical: ScrollBar {}
+
             onCurrentIndexChanged: choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
 
             delegate: Rectangle {

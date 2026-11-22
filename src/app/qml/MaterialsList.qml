@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -124,6 +125,8 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: materials.items
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         delegate: Rectangle {
             id: row

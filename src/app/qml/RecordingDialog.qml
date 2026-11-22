@@ -395,6 +395,8 @@ Dialog {
             boundsBehavior: Flickable.StopAtBounds
             clip: true
 
+            T.ScrollBar.vertical: ScrollBar {}
+
             Column {
                 id: testList
 

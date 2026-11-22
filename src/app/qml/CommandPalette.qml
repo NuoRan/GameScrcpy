@@ -391,6 +391,8 @@ T.Popup {
                     font.weight: Theme.type.micro.weight
                 }
 
+                T.ScrollBar.vertical: ScrollBar {}
+
                 delegate: T.AbstractButton {
                     id: row
 
@@ -564,6 +566,8 @@ T.Popup {
                     boundsBehavior: Flickable.StopAtBounds
                     Accessible.role: Accessible.List
                     Accessible.name: commandPalette.optionsTitle
+
+                    T.ScrollBar.vertical: ScrollBar {}
 
                     delegate: T.AbstractButton {
                         id: option
