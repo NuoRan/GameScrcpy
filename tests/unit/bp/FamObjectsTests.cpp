@@ -110,6 +110,27 @@ gs::bp::NodeSpec specOfType(const gs::bp::Context& context, std::string_view typ
     return gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
 }
 
+std::shared_ptr<gs::bp::Context> objectLabelsContext()
+{
+    static bp_test::KeyLabels labels = [] {
+        bp_test::KeyLabels made;
+        made.missingIsEmpty = true;
+        made.texts["type:Component"] = "Component";
+        made.texts["type:Finger"] = "Finger";
+        made.texts["Component.enabled"] = "Enabled";
+        made.texts["Component.onPress"] = "On Pressed";
+        made.texts["Finger.move"] = "Move To";
+        made.texts["node:objectGet"] = "Get %1";
+        made.texts["node:objectSet"] = "Set %1";
+        made.texts["param:Finger.move.x"] = "At X";
+        made.texts["param:durationMs"] = "Time (ms)";
+        return made;
+    }();
+    std::shared_ptr<gs::bp::Context> context = bp_test::context();
+    context->labels = &labels;
+    return context;
+}
+
 std::string pinIds(const std::vector<gs::bp::PinSpec>& pins)
 {
     std::string text;
@@ -167,7 +188,7 @@ bool hasCode(const std::vector<gs::bp::Diagnostic>& diagnostics, std::string_vie
 
 TEST_CASE("R10: object.call takes a target of the owner's type and the member's parameters")
 {
-    const gs::bp::Context context = *bp_test::context();
+    const gs::bp::Context context = *objectLabelsContext();
     const gs::bp::NodeSpec move =
         specOfType(context, "object.call", {{"owner", "Finger"}, {"member", "move"}});
     REQUIRE(move.known);
@@ -282,7 +303,7 @@ TEST_CASE("R10: object.bind takes a delegate and gives a subscription")
 
 TEST_CASE("R10: the members of an API value have no target")
 {
-    const gs::bp::Context context = *bp_test::context();
+    const gs::bp::Context context = *objectLabelsContext();
     const gs::bp::NodeSpec call = specOfType(context, "object.call", {{"owner", "ext"}, {"member", "call"}});
     CHECK(call.problem.empty());
     CHECK(call.latent);
@@ -307,7 +328,7 @@ TEST_CASE("R10: the members of an API value have no target")
 
 TEST_CASE("R10: the picker lists the members of the API objects")
 {
-    const gs::bp::Context context = *bp_test::context();
+    const gs::bp::Context context = *objectLabelsContext();
     gs::bp::Asset asset = objectsAsset();
     gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
     REQUIRE(graph != nullptr);
@@ -352,6 +373,55 @@ TEST_CASE("R10: the picker lists the members of the API objects")
     CHECK(carried->pin == "target");
     CHECK(hasEntry(fromFinger, "object.get:Finger:down"));
     CHECK_FALSE(hasEntry(fromFinger, "object.call:CapturedImage:save"));
+}
+
+TEST_CASE("R10: object blocks and the picker read type and member names from the labels")
+{
+    const gs::bp::Context context = *objectLabelsContext();
+    const gs::bp::NodeSpec read =
+        specOfType(context, "object.get", {{"owner", "Component"}, {"member", "enabled"}});
+    CHECK(read.title == "Get Component · Enabled");
+    CHECK(read.subtitle == "Component");
+    const gs::bp::NodeSpec write =
+        specOfType(context, "object.set", {{"owner", "Component"}, {"member", "enabled"}});
+    CHECK(write.title == "Set Component · Enabled");
+    const gs::bp::NodeSpec call = specOfType(context, "object.call", {{"owner", "Finger"}, {"member", "move"}});
+    CHECK(call.title == "Finger · Move To");
+    const gs::bp::NodeSpec press =
+        specOfType(context, "object.bind", {{"owner", "Component"}, {"event", "onPress"}});
+    CHECK(press.title == "Component · On Pressed");
+
+    gs::bp::Asset asset = objectsAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::vector<gs::bp::CatalogEntry> all = gs::bp::catalog(asset, *graph, context, "", "", "");
+    const gs::bp::CatalogEntry* get = entryOf(all, "object.get:Component:enabled");
+    REQUIRE(get != nullptr);
+    CHECK(get->title == "Get Component · Enabled");
+    const gs::bp::CatalogEntry* set = entryOf(all, "object.set:Component:enabled");
+    REQUIRE(set != nullptr);
+    CHECK(set->title == "Set Component · Enabled");
+    const gs::bp::CatalogEntry* move = entryOf(all, "object.call:Finger:move");
+    REQUIRE(move != nullptr);
+    CHECK(move->title == "Finger · Move To");
+    const gs::bp::CatalogEntry* bind = entryOf(all, "object.bind:Component:onPress");
+    REQUIRE(bind != nullptr);
+    CHECK(bind->title == "Component · On Pressed");
+}
+
+TEST_CASE("R10: the parameters of an object member read their names from the labels")
+{
+    const gs::bp::Context context = *objectLabelsContext();
+    const gs::bp::NodeSpec move = specOfType(context, "object.call", {{"owner", "Finger"}, {"member", "move"}});
+    const gs::bp::PinSpec* x = gs::bp::inputPin(move, "x");
+    REQUIRE(x != nullptr);
+    CHECK(x->label == "At X");
+    const gs::bp::PinSpec* duration = gs::bp::inputPin(move, "durationMs");
+    REQUIRE(duration != nullptr);
+    CHECK(duration->label == "Time (ms)");
+    const gs::bp::PinSpec* y = gs::bp::inputPin(move, "y");
+    REQUIRE(y != nullptr);
+    CHECK(y->label == "y");
 }
 
 TEST_CASE("R10: an object output fits an object input of a base interface")

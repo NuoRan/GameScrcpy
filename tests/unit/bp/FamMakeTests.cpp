@@ -41,6 +41,7 @@ gs::bp::Context labelledContext()
         made.texts["detail:chooseType"] = "Choose a type";
         made.texts["pin:value"] = "Value";
         made.texts["pin:result"] = "Result";
+        made.missingIsEmpty = true;
         return made;
     }();
     gs::bp::Context context = *bp_test::context();
@@ -227,6 +228,65 @@ TEST_CASE("R10: Break FindOptions takes the object and gives one output per prop
     CHECK(joinIds(spec.outputs) == "region,threshold,match,max,timeoutMs");
     CHECK(typeOf(spec.outputs, "region") == "region");
     CHECK(typeOf(spec.outputs, "timeoutMs") == "duration");
+}
+
+TEST_CASE("R10: Make and Break read the type name and the pin names from the labels")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["node:objectMake"] = "Make %1";
+    labels.texts["node:objectBreak"] = "Break %1";
+    labels.texts["pin:value"] = "Value";
+    labels.texts["type:FindOptions"] = "Find Options";
+    labels.texts["param:FindOptions.region"] = "Area";
+    labels.texts["param:threshold"] = "Similarity";
+    gs::bp::Context context = *bp_test::context();
+    context.labels = &labels;
+
+    const gs::bp::NodeSpec make = specOf(context, "make.object", {{"type", "FindOptions"}});
+    CHECK(make.title == "Make Find Options");
+    const gs::bp::PinSpec* area = pinOf(make.inputs, "region");
+    REQUIRE(area != nullptr);
+    CHECK(area->label == "Area");
+    const gs::bp::PinSpec* similarity = pinOf(make.inputs, "threshold");
+    REQUIRE(similarity != nullptr);
+    CHECK(similarity->label == "Similarity");
+    const gs::bp::PinSpec* range = pinOf(make.inputs, "max");
+    REQUIRE(range != nullptr);
+    CHECK(range->label == "max");
+
+    const gs::bp::NodeSpec broke = specOf(context, "break.object", {{"type", "FindOptions"}});
+    CHECK(broke.title == "Break Find Options");
+    REQUIRE(broke.inputs.size() == 1);
+    CHECK(broke.inputs.front().label == "Find Options");
+    const gs::bp::PinSpec* outArea = pinOf(broke.outputs, "region");
+    REQUIRE(outArea != nullptr);
+    CHECK(outArea->label == "Area");
+}
+
+TEST_CASE("R10: fields and types the user defines keep their own names")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["param:spot"] = "Spot";
+    labels.texts["param:Target.spot"] = "Target Spot";
+    labels.texts["type:Target"] = "Goal";
+    gs::bp::Context context = *bp_test::context();
+    context.labels = &labels;
+
+    const gs::bp::NodeSpec make = specOf(context, "struct.make", {{"struct", "t1"}});
+    CHECK(make.title == "Make Target");
+    const gs::bp::PinSpec* spot = pinOf(make.inputs, "p1");
+    REQUIRE(spot != nullptr);
+    CHECK(spot->label == "spot");
+    const gs::bp::PinSpec* speed = pinOf(make.inputs, "p2");
+    REQUIRE(speed != nullptr);
+    CHECK(speed->label == "speed");
+
+    const gs::bp::NodeSpec broke = specOf(context, "struct.break", {{"struct", "t1"}});
+    const gs::bp::PinSpec* outSpot = pinOf(broke.outputs, "p1");
+    REQUIRE(outSpot != nullptr);
+    CHECK(outSpot->label == "spot");
 }
 
 TEST_CASE("R10: Make WaitOptions adds the properties of the intersection")

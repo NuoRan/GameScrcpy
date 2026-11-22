@@ -35,11 +35,15 @@ class KeyLabels final : public gs::bp::Labels
 {
 public:
     std::map<std::string, std::string, std::less<>> texts;
+    bool missingIsEmpty = false;
 
     [[nodiscard]] std::string text(std::string_view key) const override
     {
         const auto found = texts.find(key);
-        return found == texts.end() ? std::string(key) : found->second;
+        if (found != texts.end()) {
+            return found->second;
+        }
+        return missingIsEmpty ? std::string() : std::string(key);
     }
 
     [[nodiscard]] std::string english(std::string_view key) const override { return std::string(key); }
