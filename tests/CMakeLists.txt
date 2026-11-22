@@ -593,6 +593,7 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/AutoMirror.h"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.h"
+            "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabelsApi.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabelsFamilies.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/BlueprintModel.h"

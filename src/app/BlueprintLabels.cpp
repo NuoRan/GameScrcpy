@@ -17,6 +17,8 @@ namespace gs::app {
 void addFamilyLabels(std::map<std::string_view, const char*, std::less<>>& entries,
                      std::map<std::string_view, const char*, std::less<>>& hints);
 
+void addApiLabels(std::map<std::string_view, const char*, std::less<>>& entries);
+
 namespace {
 
 constexpr const char* kContext = "Blueprint";
@@ -1202,6 +1204,7 @@ const Tables& tables()
             }
         }
         addFamilyLabels(entries.text, entries.hint);
+        addApiLabels(entries.text);
         return entries;
     }();
     return made;
