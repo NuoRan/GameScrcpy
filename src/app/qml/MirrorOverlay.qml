@@ -2015,7 +2015,8 @@ Item {
 
                     objectName: "leaveEditing"
                     checked: true
-                    text: qsTr("Leave editing")
+                    text: overlay.editor !== null && overlay.editor.dirty ? qsTr("Save and leave editing")
+                                                                           : qsTr("Leave editing")
                 }
 
                 RadioButton {

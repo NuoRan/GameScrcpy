@@ -30,7 +30,15 @@ T.AbstractButton {
     Accessible.name: qsTr("About “%1”").arg(title)
     Accessible.description: info
 
-    onClicked: toggle()
+    onClicked: {
+        if (!activeFocus)
+            forceActiveFocus(Qt.MouseFocusReason)
+        toggle()
+    }
+    onVisibleChanged: {
+        if (!visible)
+            bubble.close()
+    }
     onHoveredChanged: {
         if (hovered) {
             showSoon.restart()

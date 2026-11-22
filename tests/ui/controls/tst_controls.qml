@@ -649,6 +649,23 @@ Item {
             verify(info.activeFocus)
         }
 
+        function test_infoClickedWithTheMouseClosesOnEscapeAndWhenHidden() {
+            const info = createTemporaryQmlObject('import GameScrcpy.Controls\nInfoButton { x: 40; y: 40; title: "A"; info: "B" }', root)
+            mouseClick(info)
+            verify(info.pinned)
+            verify(info.shown)
+            verify(!info.visualFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !info.shown)
+            verify(!info.pinned)
+
+            mouseClick(info)
+            verify(info.shown)
+            info.visible = false
+            tryVerify(() => !info.shown)
+            verify(!info.pinned)
+        }
+
         function test_numberScaleMapsLinearValues() {
             const numbers = createTemporaryQmlObject('import GameScrcpy.Controls\nNumberScale { minimum: 0; maximum: 8192; from: 480; to: 3200; step: 40 }', root)
             compare(numbers.position(480), 0)
