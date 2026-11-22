@@ -80,6 +80,7 @@ Item {
         tree.renameProblem = ""
         tree.renaming = path
     }
+
     function finishRename(path: string, current: string, typed: string) {
         if (tree.renaming !== path)
             return
