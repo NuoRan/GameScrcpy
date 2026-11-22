@@ -453,6 +453,56 @@ TEST_CASE("R10: a missing library member is an error")
     CHECK(hasCode(diagnose(document({sheet})), "bp.missingExternal", "n1"));
 }
 
+TEST_CASE("R10: a deprecated code function warns where it is used and an ignored @pure reports it")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "call.library", Json{{"file", "library.ts"}, {"name", "old"}}));
+    addNode(sheet, node("n2", "call.library", Json{{"file", "library.ts"}, {"name", "older"}}));
+    addNode(sheet, node("n3", "call.library", Json{{"file", "library.ts"}, {"name", "waitThen"}}));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    gs::bp::External old;
+    old.file = "library.ts";
+    old.name = "old";
+    old.signature.deprecated = true;
+    old.signature.deprecatedNote = "use fresh instead";
+    gs::bp::External older;
+    older.file = "library.ts";
+    older.name = "older";
+    older.signature.deprecated = true;
+    gs::bp::External waitThen;
+    waitThen.file = "library.ts";
+    waitThen.name = "waitThen";
+    waitThen.signature.latent = true;
+    waitThen.signature.pureIgnored = true;
+    context->external = {old, older, waitThen};
+    TestLabels labels;
+    labels.texts["diag:deprecated"] = "OLD %1 %2";
+    labels.texts["diag:deprecatedNoNote"] = "BARE %1";
+    labels.texts["diag:pureLatent"] = "WAITS %1";
+    context->labels = &labels;
+
+    const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(made, *context);
+    const gs::bp::Diagnostic* note = findCode(list, "bp.deprecated");
+    REQUIRE(note != nullptr);
+    CHECK(note->severity == gs::bp::Severity::Warning);
+    CHECK(note->node == "n1");
+    CHECK(note->text == "OLD old use fresh instead");
+    bool bare = false;
+    for (const gs::bp::Diagnostic& item : list) {
+        if (item.code == "bp.deprecated" && item.node == "n2") {
+            bare = item.text == "BARE older";
+        }
+    }
+    CHECK(bare);
+    const gs::bp::Diagnostic* waits = findCode(list, "bp.pureLatent");
+    REQUIRE(waits != nullptr);
+    CHECK(waits->severity == gs::bp::Severity::Warning);
+    CHECK(waits->node == "n3");
+    CHECK(waits->text == "WAITS waitThen");
+}
+
+
 TEST_CASE("R10: an unknown node type is an error")
 {
     Json sheet = graph("g1");
