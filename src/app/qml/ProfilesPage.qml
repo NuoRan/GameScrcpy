@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -418,6 +419,8 @@ Item {
         contentHeight: Math.max(groupList.implicitHeight, empty.visible ? empty.implicitHeight : 0)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         Column {
             id: empty
