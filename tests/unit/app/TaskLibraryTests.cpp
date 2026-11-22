@@ -426,7 +426,9 @@ TEST_CASE("R10: only a weekly task keeps its days in task.json")
     REQUIRE(reread.find(id) != nullptr);
     CHECK(reread.find(id)->schedule == QStringLiteral("weekly"));
     REQUIRE_FALSE(reread.find(id)->days.isEmpty());
-    REQUIRE(reread.setSchedule(id, QStringLiteral("daily"), QStringLiteral("06:00")));
+
+    TaskLibrary writable(pathOf(root));
+    REQUIRE(writable.setSchedule(id, QStringLiteral("daily"), QStringLiteral("06:00")));
     const TaskLibrary afterDaily(pathOf(root));
     REQUIRE(afterDaily.find(id) != nullptr);
     CHECK(afterDaily.find(id)->days.isEmpty());
