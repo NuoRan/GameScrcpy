@@ -591,6 +591,17 @@ void ComponentLibrary::refineComponentContext(gs::bp::Context& context) const
     }
     const QString shape = builtInClass(base->type);
     context.baseShape = shape.isEmpty() ? QStringLiteral("Component").toStdString() : shape.toStdString();
+    const ComponentEntry* code = base;
+    for (std::size_t step = 0; code != nullptr && code->blueprint && !code->parent.isEmpty() && step <= m_entries.size();
+         ++step) {
+        code = find(code->parent);
+    }
+    if (code != nullptr && !code->blueprint) {
+        const QString source = readText(toPath(code->folder) / toPath(entryName()));
+        if (!source.isEmpty()) {
+            context.codeMethods = gs::bp::codeOverrideMethods(source.toStdString());
+        }
+    }
 }
 
 bool ComponentLibrary::extends(const QString& ref, const QString& base) const

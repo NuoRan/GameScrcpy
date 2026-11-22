@@ -782,6 +782,7 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
         context->external = codeLibraryFunctions(code);
     }
     readComponentBase(*context, folder, module);
+    readCodeOverride(*context, folder);
     const std::vector<LoadedBlueprint> blueprints = readBlueprints(folder, module);
     for (const LoadedBlueprint& blueprint : blueprints) {
         if (blueprint.asset.kind == AssetKind::Interface) {

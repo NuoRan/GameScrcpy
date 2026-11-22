@@ -13,6 +13,7 @@ add_library(gs_bp STATIC
     src/Asset.cpp
     src/Blueprint.cpp
     src/Catalog.cpp
+    src/CodeOverride.cpp
     src/Compile.cpp
     src/CompileNode.cpp
     src/CompileShared.h
