@@ -197,6 +197,7 @@ Item {
                 mono: true
                 text: editor.name
                 placeholderText: qsTr("health")
+                errorText: editor.name.trim() === "" ? qsTr("Enter a name") : ""
                 onTextEdited: editor.name = nameField.text
             }
         }
@@ -458,6 +459,7 @@ Item {
                 objectName: "bpVarSave"
                 tone: "primary"
                 text: qsTr("Save")
+                enabled: !nameField.hasError
                 onClicked: editor.saved(editor.payload())
             }
 
