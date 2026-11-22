@@ -6,11 +6,11 @@ namespace gs::bp::detail {
 
 namespace {
 
-const std::array<const Family*, 11>& families()
+const std::array<const Family*, 12>& families()
 {
-    static const std::array<const Family*, 11> all{
+    static const std::array<const Family*, 12> all{
         &objectsFamily(), &makeFamily(),  &validFamily(), &timersFamily(), &delegatesFamily(), &compareFamily(),
-        &textFamily(),    &collectionsFamily(), &pointsFamily(), &flowFamily(), &mathFamily()};
+        &textFamily(),    &collectionsFamily(), &pointsFamily(), &flowFamily(), &mathFamily(), &timeFamily()};
     return all;
 }
 

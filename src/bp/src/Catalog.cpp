@@ -22,9 +22,9 @@ namespace {
 
 constexpr std::string_view kGroups[] = {"events",   "task",       "components", "touch",      "vision",   "flow",
                                         "wait",     "timers",     "vars",       "types",      "objects",  "device",
-                                        "ui",       "mapping",    "math",       "points",     "text",     "list",
-                                        "dict",     "set",        "log",        "functions",  "macros",   "interfaces",
-                                        "extensions", "other"};
+                                        "ui",       "mapping",    "math",       "points",     "time",     "text",
+                                        "list",     "dict",       "set",        "log",        "functions", "macros",
+                                        "interfaces", "extensions", "other"};
 
 std::size_t groupIndex(std::string_view group)
 {
