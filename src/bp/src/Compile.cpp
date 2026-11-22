@@ -107,6 +107,9 @@ std::string_view textKeyOf(std::string_view code)
     if (code == "bp.missingDispatcher") {
         return "diag:missingDispatcher";
     }
+    if (code == "bp.noCodeDispatcher") {
+        return "diag:noCodeDispatcher";
+    }
     return code;
 }
 
