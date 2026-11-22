@@ -620,6 +620,134 @@ TEST_CASE("R10: the code library lists exported functions with their signatures"
     CHECK(gs::bp::codeLibraryFunctions("export enum Mode { A, B }").empty());
 }
 
+TEST_CASE("R10: the code library reads the JSDoc tags that Unreal calls meta specifiers")
+{
+    const std::string text =
+        "/**\n"
+        " * Fires the boss beam.\n"
+        " * @category Combat|Bosses\n"
+        " * @displayName Boss Beam\n"
+        " * @keywords zinger\n"
+        " */\n"
+        "export function beam(power: number): number { return power; }\n"
+        "\n"
+        "/**\n"
+        " * Adds up.\n"
+        " * @pure\n"
+        " */\n"
+        "export function sum(a: number, b: number): number { return a + b; }\n"
+        "\n"
+        "/**\n"
+        " * Waits, so it cannot be pure.\n"
+        " * @pure\n"
+        " */\n"
+        "export async function waitThen(): Promise<void> { await sleep(1); }\n"
+        "\n"
+        "/**\n"
+        " * Old block.\n"
+        " * @deprecated use beam instead\n"
+        " */\n"
+        "export function stale(): void {}\n"
+        "\n"
+        "/**\n"
+        " * Older block.\n"
+        " * @deprecated\n"
+        " */\n"
+        "export function older(): void {}\n";
+    const std::vector<gs::bp::External> functions = gs::bp::codeLibraryFunctions(text);
+    REQUIRE(functions.size() == 5);
+    CHECK(functions[0].signature.displayName == "Boss Beam");
+    CHECK(functions[0].signature.category == "Combat|Bosses");
+    REQUIRE(functions[0].signature.keywords.size() == 1);
+    CHECK(functions[0].signature.keywords[0] == "zinger");
+    CHECK_FALSE(functions[0].signature.pure);
+    CHECK(functions[1].signature.pure);
+    CHECK_FALSE(functions[1].signature.pureIgnored);
+    CHECK_FALSE(functions[1].signature.latent);
+    CHECK(functions[2].signature.latent);
+    CHECK_FALSE(functions[2].signature.pure);
+    CHECK(functions[2].signature.pureIgnored);
+    CHECK(functions[3].signature.deprecated);
+    CHECK(functions[3].signature.deprecatedNote == "use beam instead");
+    CHECK(functions[4].signature.deprecated);
+    CHECK(functions[4].signature.deprecatedNote.empty());
+    CHECK_FALSE(functions[0].signature.deprecated);
+}
+
+TEST_CASE("R10: a code function's tags reach the picker, its block and its pins")
+{
+    const std::string text =
+        "/**\n"
+        " * Fires the boss beam.\n"
+        " * @category Combat|Bosses\n"
+        " * @displayName Boss Beam\n"
+        " * @keywords zinger\n"
+        " */\n"
+        "export function beam(power: number): number { return power; }\n"
+        "\n"
+        "/**\n"
+        " * Adds up.\n"
+        " * @pure\n"
+        " */\n"
+        "export function sum(a: number, b: number): number { return a + b; }\n"
+        "\n"
+        "/**\n"
+        " * Old block.\n"
+        " * @deprecated use beam instead\n"
+        " */\n"
+        "export function stale(): void {}\n";
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Context context = baseContext();
+    context.external = gs::bp::codeLibraryFunctions(text);
+
+    const std::vector<gs::bp::CatalogEntry> all = gs::bp::catalog(asset, *graph, context, "", "", "");
+    const auto entryOf = [&all](std::string_view id) -> const gs::bp::CatalogEntry* {
+        for (const gs::bp::CatalogEntry& entry : all) {
+            if (entry.id == id) {
+                return &entry;
+            }
+        }
+        return nullptr;
+    };
+    const gs::bp::CatalogEntry* beam = entryOf("call.library:library.ts:beam");
+    REQUIRE(beam != nullptr);
+    CHECK(beam->title == "Boss Beam");
+    CHECK(beam->groupTitle == "Bosses");
+    const std::vector<gs::bp::CatalogEntry> byKeyword = gs::bp::catalog(asset, *graph, context, "", "", "zinger");
+    CHECK(hasEntry(byKeyword, "call.library:library.ts:beam"));
+    const std::vector<gs::bp::CatalogEntry> byCategory = gs::bp::catalog(asset, *graph, context, "", "", "combat|bosses");
+    CHECK(hasEntry(byCategory, "call.library:library.ts:beam"));
+    const std::vector<gs::bp::CatalogEntry> byName = gs::bp::catalog(asset, *graph, context, "", "", "beam");
+    CHECK(hasEntry(byName, "call.library:library.ts:beam"));
+    CHECK_FALSE(hasEntry(all, "call.library:library.ts:stale"));
+
+    gs::bp::Node node;
+    node.id = "n1";
+    node.type = "call.library";
+    node.data = nlohmann::json{{"file", "library.ts"}, {"name", "beam"}};
+    node.values = nlohmann::json::object();
+    graph->nodes.push_back(node);
+    const gs::bp::NodeSpec shown = gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
+    CHECK(shown.title == "Boss Beam");
+    CHECK(shown.badge == "Code");
+
+    gs::bp::Node pure;
+    pure.id = "n2";
+    pure.type = "call.library";
+    pure.data = nlohmann::json{{"file", "library.ts"}, {"name", "sum"}};
+    pure.values = nlohmann::json::object();
+    graph->nodes.push_back(pure);
+    const gs::bp::NodeSpec made = gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
+    CHECK(made.pure);
+    CHECK(joinIds(made.inputs) == "a,b");
+    for (const gs::bp::PinSpec& pin : made.inputs) {
+        CHECK_FALSE(pin.exec);
+    }
+    CHECK(joinIds(made.outputs) == "result");
+    CHECK_FALSE(made.outputs.front().exec);
+}
+
 TEST_CASE("R10: the context reads the profile, the resources, the library and the blueprints")
 {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs-bp-r10-context";

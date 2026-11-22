@@ -234,6 +234,19 @@ std::string pageTitle(const ControlInfo& control)
     return control.key.empty() ? name : name + " · " + control.key;
 }
 
+std::string categoryTail(std::string_view category)
+{
+    const std::size_t bar = category.rfind('|');
+    std::string_view tail = bar == std::string_view::npos ? category : category.substr(bar + 1);
+    while (!tail.empty() && (tail.front() == ' ' || tail.front() == '\t')) {
+        tail.remove_prefix(1);
+    }
+    while (!tail.empty() && (tail.back() == ' ' || tail.back() == '\t')) {
+        tail.remove_suffix(1);
+    }
+    return std::string(tail);
+}
+
 class Builder
 {
 public:
@@ -700,23 +713,36 @@ void Builder::dispatchers()
 void Builder::externals()
 {
     for (const External& external : c.external) {
+        if (external.signature.deprecated) {
+            continue;
+        }
         const bool library = external.file == kCodeLibrary || external.file == kBlueprintLibrary;
         const std::string type = library ? "call.library" : "call.blueprint";
         const std::string category = external.signature.category;
-        const std::string group = category.empty() ? std::string("functions") : "category:" + category;
+        const std::string group = category.empty() ? std::string("functions") : "category:" + categoryTail(category);
+        const std::string shown =
+            external.signature.displayName.empty() ? external.name : external.signature.displayName;
+        std::string keywords = external.file + " " + external.name;
+        if (shown != external.name) {
+            keywords += " " + shown;
+        }
+        for (const std::string& word : external.signature.keywords) {
+            keywords += " " + word;
+        }
+        if (!category.empty()) {
+            keywords += " " + category;
+        }
         if (!library && external.kind == ExternalKind::Event) {
             add("call.blueprint:" + external.file + ":" + external.name, "events",
-                made("call.blueprint", {{"file", external.file}, {"name", external.name}}), external.name,
-                external.file + " " + external.name);
+                made("call.blueprint", {{"file", external.file}, {"name", external.name}}), shown, keywords);
             items.back().entry.description = external.signature.description;
             continue;
         }
         add(type + ":" + external.file + ":" + external.name, group,
-            made(type, {{"file", external.file}, {"name", external.name}}), external.name,
-            external.file + " " + external.name);
+            made(type, {{"file", external.file}, {"name", external.name}}), shown, keywords);
         items.back().entry.description = external.signature.description;
         if (!category.empty()) {
-            items.back().entry.groupTitle = category;
+            items.back().entry.groupTitle = categoryTail(category);
         }
     }
 }

@@ -1997,8 +1997,9 @@ bool Maker::calls()
             execOut("then");
             return true;
         }
-        s.title = name;
-        s.badge = say("badge:library", "Library");
+        s.title = external->signature.displayName.empty() ? name : external->signature.displayName;
+        const bool fromCode = file.ends_with(".ts") || file.ends_with(".js");
+        s.badge = fromCode ? say("badge:code", "Code") : say("badge:library", "Library");
         s.pure = used == ExternalKind::Function && external->signature.pure;
         s.latent = external->signature.latent;
         if (!s.pure) {

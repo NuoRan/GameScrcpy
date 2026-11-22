@@ -64,6 +64,11 @@ struct Signature {
     bool pure = false;
     std::string description;
     std::string category;
+    std::string displayName;
+    std::vector<std::string> keywords;
+    bool deprecated = false;
+    std::string deprecatedNote;
+    bool pureIgnored = false;
 };
 
 struct InterfaceFunction {

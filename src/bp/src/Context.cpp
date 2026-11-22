@@ -181,6 +181,42 @@ std::string tagOf(const std::vector<std::string>& doc, std::string_view tag)
     return {};
 }
 
+bool hasTag(const std::vector<std::string>& doc, std::string_view tag)
+{
+    for (const std::string& line : doc) {
+        if (!line.starts_with(tag)) {
+            continue;
+        }
+        if (line.size() == tag.size()) {
+            return true;
+        }
+        if (line[tag.size()] != ' ' && line[tag.size()] != '\t') {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
+std::vector<std::string> wordsOf(std::string_view text)
+{
+    std::vector<std::string> words;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        while (at < text.size() && (text[at] == ' ' || text[at] == '\t')) {
+            ++at;
+        }
+        const std::size_t start = at;
+        while (at < text.size() && text[at] != ' ' && text[at] != '\t') {
+            ++at;
+        }
+        if (at > start) {
+            words.emplace_back(text.substr(start, at - start));
+        }
+    }
+    return words;
+}
+
 struct ParamChunk {
     std::vector<tsstrip::CodeToken> tokens;
 };
@@ -291,6 +327,10 @@ std::vector<External> codeLibraryFunctions(std::string_view typescript)
                     entry.signature.pure = false;
                     entry.signature.description = sentenceOf(doc);
                     entry.signature.category = tagOf(doc, "@category");
+                    entry.signature.displayName = tagOf(doc, "@displayName");
+                    entry.signature.keywords = wordsOf(tagOf(doc, "@keywords"));
+                    entry.signature.deprecated = hasTag(doc, "@deprecated");
+                    entry.signature.deprecatedNote = tagOf(doc, "@deprecated");
                     bool optional = false;
                     std::size_t order = 0;
                     for (const ParamChunk& chunk : chunks) {
@@ -339,6 +379,12 @@ std::vector<External> codeLibraryFunctions(std::string_view typescript)
                             returned += piece;
                         }
                     }
+                    const bool promised = std::string_view(returned).starts_with("Promise<");
+                    const bool waits = asynchronous || promised;
+                    const bool askedPure = hasTag(doc, "@pure");
+                    entry.signature.latent = waits;
+                    entry.signature.pure = askedPure && !waits;
+                    entry.signature.pureIgnored = askedPure && waits;
                     const std::string mapped = returned.empty() ? std::string("any") : returnTypeOf(returned);
                     Param result;
                     result.id = "result";

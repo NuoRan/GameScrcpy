@@ -269,6 +269,35 @@ TEST_CASE("R10: a call to library.ts passes its arguments and gives the returned
     CHECK(joined(harness.toasts()) == "42");
 }
 
+TEST_CASE("R10: a @pure library.ts function is a pure block that runs when its value is used")
+{
+    const std::string source = "/**\n * Doubles a number.\n * @pure\n */\n"
+                               "export function twice(x: number): number { return x * 2; }\n";
+    const nlohmann::json logic = bpfile(
+        "profile",
+        nlohmann::json::array(
+            {bpg("g1", "event",
+                 nlohmann::json::array({bpn("n1", "event.load"),
+                                        bpn("n2", "call.library", {{"file", "library.ts"}, {"name", "twice"}},
+                                            {{"x", 21}}),
+                                        toastNode("n3")}),
+                 nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "result", "n3", "message")}),
+                 {{"name", "Events"}})}));
+    const std::string javascript = compiled(logic, "logic.gsbp", *codeContext(source));
+    CHECK(javascript.find("__bp.pure(__f, __e, \"n2\", __bpPn2)[\"result\"]") != std::string::npos);
+    CHECK(javascript.find("function __bpPn2(__f, __e) {") != std::string::npos);
+    CHECK(javascript.find("__bpM0[\"twice\"](21)") != std::string::npos);
+
+    gs::script::ScriptFiles modules;
+    modules["logic.gsbp"] = javascript;
+    Harness harness;
+    harness.write("library.ts", source);
+    harness.loadModules(modules, "logic.gsbp");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.toasts()) == "42");
+}
+
 TEST_CASE("R10: a call to a library.ts function that waits finishes before the path goes on")
 {
     const std::string source = "export async function later(x: number): Promise<number> { await sleep(20); return x + 1; }\n";

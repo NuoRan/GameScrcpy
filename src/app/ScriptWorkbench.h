@@ -98,7 +98,7 @@ public:
 
     [[nodiscard]] bool load(QString& problem);
     [[nodiscard]] bool save(bool& busy);
-    void checkDisk();
+    bool checkDisk();
     void setProblems(std::vector<ScriptProblem> problems);
     void setColors(const std::array<QColor, kScriptTokenKinds>& colors);
 
@@ -334,6 +334,7 @@ public:
 signals:
     void nameChanged();
     void filesChanged();
+    void sourcesChanged();
     void documentsChanged();
     void currentChanged();
     void dirtyChanged();
@@ -395,6 +396,7 @@ private:
     ProfileNames m_names;
     QStringList m_controlIds;
     QByteArray m_profileBytes;
+    QByteArray m_libraryBytes;
     std::vector<ScriptFile> m_files;
     QVariantList m_fileList;
     QSet<QString> m_collapsed;

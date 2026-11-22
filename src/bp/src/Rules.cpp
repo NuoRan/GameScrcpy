@@ -759,6 +759,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
             return;
         }
         bool found = false;
+        const External* hit = nullptr;
         for (const External& item : context.external) {
             if (std::string_view(item.name) != name) {
                 continue;
@@ -766,12 +767,14 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
             if (!file.empty()) {
                 if (item.file == file) {
                     found = true;
+                    hit = &item;
                     break;
                 }
                 continue;
             }
             if (item.file == "library.ts" || item.file == "library.gsbp") {
                 found = true;
+                hit = &item;
                 break;
             }
         }
@@ -780,6 +783,20 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         }
         if (!found) {
             missing("bp.missingExternal", say.fill("diag:missingExternal", name));
+            return;
+        }
+        if (hit != nullptr) {
+            const std::string shown = hit->signature.displayName.empty() ? hit->name : hit->signature.displayName;
+            if (hit->signature.deprecated) {
+                const std::string note = hit->signature.deprecatedNote.empty()
+                                             ? say.fill("diag:deprecatedNoNote", shown)
+                                             : say.fill("diag:deprecated", shown, hit->signature.deprecatedNote);
+                add(out, Severity::Warning, "bp.deprecated", graphId, nodeId, {}, note);
+            }
+            if (hit->signature.pureIgnored) {
+                add(out, Severity::Warning, "bp.pureLatent", graphId, nodeId, {},
+                    say.fill("diag:pureLatent", shown));
+            }
         }
         return;
     }

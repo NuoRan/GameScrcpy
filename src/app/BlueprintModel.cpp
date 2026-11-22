@@ -467,6 +467,9 @@ void BlueprintModel::setBench(QObject* bench)
     if (m_bench != nullptr && m_bench->metaObject()->indexOfSignal("filesChanged()") >= 0) {
         connect(m_bench.data(), SIGNAL(filesChanged()), this, SLOT(benchFilesChanged()));
     }
+    if (m_bench != nullptr && m_bench->metaObject()->indexOfSignal("sourcesChanged()") >= 0) {
+        connect(m_bench.data(), SIGNAL(sourcesChanged()), this, SLOT(benchFilesChanged()));
+    }
     refreshEnvironment();
     emit benchChanged();
     if (m_documentObject != nullptr) {
@@ -1670,6 +1673,43 @@ QVariantMap BlueprintModel::pinHint(const QString& node, const QString& pin) con
         const qsizetype stop = documentation.indexOf(QRegularExpression(QStringLiteral("[.、。!?\\n]")));
         if (stop >= 0 && stop + 1 < documentation.size()) {
             documentation = documentation.left(stop + 1);
+        }
+    }
+    const bool codeCall = found->type == "call.library" || found->type == "call.blueprint";
+    if (codeCall && found->data.is_object()) {
+        std::string file;
+        std::string name;
+        if (const auto at = found->data.find("file"); at != found->data.end() && at->is_string()) {
+            file = at->get<std::string>();
+        }
+        if (const auto at = found->data.find("name"); at != found->data.end() && at->is_string()) {
+            name = at->get<std::string>();
+        }
+        const bool code = file.ends_with(".ts") || file.ends_with(".js");
+        const bp::External* external = nullptr;
+        if (code && !name.empty()) {
+            for (const bp::External& item : m_context->external) {
+                if (item.kind == bp::ExternalKind::Function && item.file == file && item.name == name) {
+                    external = &item;
+                    break;
+                }
+            }
+        }
+        if (external != nullptr) {
+            QString note = qs(external->signature.description);
+            const QString from = label(m_labels, "hint:fromCode", "From %1").arg(qs(external->file));
+            if (note.isEmpty()) {
+                note = from;
+            } else {
+                note += u'\n';
+                note += from;
+            }
+            if (documentation.isEmpty()) {
+                documentation = note;
+            } else {
+                documentation += u'\n';
+                documentation += note;
+            }
         }
     }
     made.insert(QStringLiteral("description"), documentation);

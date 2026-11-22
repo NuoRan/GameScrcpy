@@ -325,26 +325,27 @@ void ScriptDocument::setLayoutDirty(bool dirty)
     }
 }
 
-void ScriptDocument::checkDisk()
+bool ScriptDocument::checkDisk()
 {
     if (image()) {
-        return;
+        return false;
     }
     QByteArray bytes;
     if (!readDisk(bytes) || bytes == m_disk) {
-        return;
+        return false;
     }
     if (dirty()) {
         setChangedOnDisk(true);
-        return;
+        return false;
     }
     QString text;
     if (!decode(bytes, text)) {
-        return;
+        return false;
     }
     m_disk = bytes;
     m_saved = text;
     replaceText(text);
+    return true;
 }
 
 void ScriptDocument::reload()
@@ -1943,10 +1944,23 @@ void ScriptWorkbench::settled()
 {
     readProfile();
     rescan();
+    bool sources = false;
     for (ScriptDocument* document : m_documents.all()) {
-        document->checkDisk();
+        sources = document->checkDisk() || sources;
+    }
+    const QString libraryPath = QDir(m_folder).filePath(QStringLiteral("library.ts"));
+    std::string libraryText;
+    if (!platform::readFile(toPath(libraryPath), kMostFileBytes, libraryText, platform::WhenBusy::GiveUp)) {
+        const QByteArray bytes(libraryText.data(), static_cast<qsizetype>(libraryText.size()));
+        if (bytes != m_libraryBytes) {
+            m_libraryBytes = bytes;
+            sources = true;
+        }
     }
     watch();
+    if (sources) {
+        emit sourcesChanged();
+    }
     refreshRun();
     if (!m_hasLogic) {
         if (!m_problems.empty()) {

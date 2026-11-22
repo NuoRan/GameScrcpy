@@ -227,6 +227,7 @@ public:
 
 signals:
     void filesChanged();
+    void sourcesChanged();
 
 private:
     QString m_folder;
@@ -1617,4 +1618,46 @@ TEST_CASE("R10 BP-APP-173 a pin hint names the pin's type and the member's first
           == QStringLiteral("Exec"));
     CHECK(model.pinHint(QStringLiteral("n2"), QStringLiteral("nope")).isEmpty());
     CHECK(model.pinHint(QStringLiteral("nope"), QStringLiteral("then")).isEmpty());
+}
+
+TEST_CASE("R10 BP-APP-181 saving library.ts refreshes the placed code blocks and their tooltips")
+{
+    const Application application;
+    QTemporaryDir dir;
+    QTemporaryDir data;
+    REQUIRE(dir.isValid());
+    REQUIRE(data.isValid());
+    const DataFolder guard(data.path());
+    const QString libraryPath = QDir(dir.path()).filePath(QStringLiteral("library.ts"));
+    const auto writeLibrary = [&libraryPath](const QByteArray& text) {
+        QFile file(libraryPath);
+        REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(text);
+    };
+    writeLibrary("/**\n * Doubles.\n */\nexport function twice(x: number): number { return x * 2; }\n");
+    const QString logic = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n2","type":"call.library","x":300,"y":60,"data":{"file":"library.ts","name":"twice"},"values":{"x":2},"comment":""}],"wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json");
+    FakeBench bench(dir.path());
+    FakeText text(logic);
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    CHECK(hasInput(model, QStringLiteral("n2"), QStringLiteral("x")));
+    CHECK_FALSE(hasInput(model, QStringLiteral("n2"), QStringLiteral("y")));
+    const QVariantMap hint = model.pinHint(QStringLiteral("n2"), QStringLiteral("result"));
+    CHECK(hint.value(QStringLiteral("description")).toString().contains(QStringLiteral("From library.ts")));
+
+    writeLibrary("export function twice(a: number, b: number): number { return a + b; }\n");
+    emit bench.sourcesChanged();
+    CHECK(hasInput(model, QStringLiteral("n2"), QStringLiteral("a")));
+    CHECK(hasInput(model, QStringLiteral("n2"), QStringLiteral("b")));
+    CHECK_FALSE(hasInput(model, QStringLiteral("n2"), QStringLiteral("x")));
+
+    writeLibrary("export function other(): void {}\n");
+    emit bench.sourcesChanged();
+    CHECK(nodeKeyed(model, QStringLiteral("n2"))
+              .value(QStringLiteral("problem"))
+              .toString()
+              .contains(QStringLiteral("twice")));
 }
