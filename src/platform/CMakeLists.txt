@@ -11,6 +11,7 @@ add_library(gs_platform STATIC
     include/gs/platform/Foreground.h
     include/gs/platform/InputCapture.h
     include/gs/platform/KeyboardLayout.h
+    include/gs/platform/PipeName.h
     include/gs/platform/RunningMarker.h
     include/gs/platform/Speech.h
     include/gs/platform/StreamingPower.h
@@ -29,6 +30,7 @@ add_library(gs_platform STATIC
     src/Foreground.cpp
     src/InputCapture.cpp
     src/KeyboardLayout.cpp
+    src/PipeName.cpp
     src/RunningMarker.cpp
     src/Speech.cpp
     src/StreamingPower.cpp

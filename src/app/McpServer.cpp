@@ -6,6 +6,7 @@
 #include "QtConversions.h"
 
 #include <gs/base/BuildInfo.h>
+#include <gs/platform/PipeName.h>
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -112,8 +113,7 @@ QString textOf(const QByteArray& bytes)
 
 QString mcpPipeName()
 {
-    const QString overridden = qEnvironmentVariable("GS_MCP_PIPE");
-    return overridden.isEmpty() ? QString(kDefaultPipe) : overridden;
+    return QString::fromStdWString(platform::mcpPipeName());
 }
 
 McpServer::McpServer(AppSettings& settings, McpToolHost& tools, McpDrafts& drafts, const Clock& clock, QString pipe,

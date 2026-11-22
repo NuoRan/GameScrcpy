@@ -1,13 +1,13 @@
 #include "McpRelay.h"
 
 #include <gs/base/JsonNesting.h>
+#include <gs/platform/PipeName.h>
 
 #include <nlohmann/json.hpp>
 
 #include <windows.h>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <iostream>
 #include <memory>
@@ -64,11 +64,7 @@ private:
 
 std::wstring pipePath()
 {
-    std::array<wchar_t, 256> name{};
-    const DWORD length = GetEnvironmentVariableW(L"GS_MCP_PIPE", name.data(), static_cast<DWORD>(name.size()));
-    const std::wstring chosen =
-        length > 0 && length < name.size() ? std::wstring(name.data(), length) : std::wstring(L"GameScrcpy-MCP");
-    return L"\\\\.\\pipe\\" + chosen;
+    return L"\\\\.\\pipe\\" + gs::platform::mcpPipeName();
 }
 
 HANDLE connectTo(const std::wstring& path)
