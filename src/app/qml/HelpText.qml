@@ -7,6 +7,7 @@ Text {
 
     property string html
     property int lineSize: Theme.type.prose.lineHeight
+    readonly property string plain: HelpRich.plain(rich.html)
     readonly property color codeFill: Qt.tint(Theme.colors.bgRaised, Theme.colors.statePress)
 
     textFormat: Text.RichText
@@ -17,6 +18,7 @@ Text {
     font.pixelSize: Theme.type.prose.size
     lineHeight: rich.lineSize
     lineHeightMode: Text.FixedHeight
+    Accessible.name: rich.plain
 
     HoverHandler {
         cursorShape: rich.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor

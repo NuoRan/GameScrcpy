@@ -481,7 +481,7 @@ Column {
         implicitHeight: Theme.space.lg + calloutBox.height
 
         Accessible.role: Accessible.Note
-        Accessible.name: calloutTitle.text
+        Accessible.name: calloutTitle.plain
 
         Rectangle {
             id: calloutBox
@@ -848,6 +848,8 @@ Column {
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: contentWidth > width
                 clip: true
+
+                T.ScrollBar.horizontal: ScrollBar {}
 
                 HelpText {
                     id: codeText

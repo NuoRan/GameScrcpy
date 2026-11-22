@@ -30,7 +30,7 @@ Column {
             height: body.implicitHeight + (step.last ? 0 : Theme.space.lg + Theme.space.xxs)
 
             Accessible.role: Accessible.ListItem
-            Accessible.name: (step.index + 1) + ". " + titleText.text
+            Accessible.name: (step.index + 1) + ". " + titleText.plain
 
             Rectangle {
                 visible: !step.last

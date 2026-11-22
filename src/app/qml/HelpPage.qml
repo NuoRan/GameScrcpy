@@ -309,6 +309,8 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             model: page.nav
 
+            T.ScrollBar.vertical: ScrollBar {}
+
             delegate: DelegateChooser {
                 role: "kind"
 
@@ -487,6 +489,8 @@ Item {
         clip: true
         onContentYChanged: page.track()
         onContentHeightChanged: Qt.callLater(page.track)
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         Column {
             id: column
