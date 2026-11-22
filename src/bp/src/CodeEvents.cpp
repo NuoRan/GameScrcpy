@@ -477,7 +477,7 @@ bool codeEventsExec(Build& b, const Graph& graph, const Node& node, std::string_
     }
     const std::string reference = imported->second + "[" + jsString(name) + "]";
     if (type == kCallType) {
-        std::string args = "[";
+        std::string args;
         bool first = true;
         for (const Param& param : external->signature.inputs) {
             if (!first) {
@@ -486,7 +486,6 @@ bool codeEventsExec(Build& b, const Graph& graph, const Node& node, std::string_
             args += inExpr(b, graph, node, param.id);
             first = false;
         }
-        args += "]";
         put(b, std::string(b.awaiting ? "await " : "") + reference + ".emit(" + args + ");");
         emitNext(b, graph, node, "then");
         return true;
