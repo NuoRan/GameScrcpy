@@ -100,4 +100,22 @@ void familyCheck(const Asset& asset, const Graph& graph, const Node& node, const
     }
 }
 
+std::string fieldLabel(const Context& context, std::string_view owner, std::string_view name)
+{
+    if (context.labels != nullptr) {
+        if (!owner.empty()) {
+            const std::string made =
+                context.labels->text("param:" + std::string(owner) + "." + std::string(name));
+            if (!made.empty()) {
+                return made;
+            }
+        }
+        const std::string made = context.labels->text("param:" + std::string(name));
+        if (!made.empty()) {
+            return made;
+        }
+    }
+    return std::string(name);
+}
+
 }

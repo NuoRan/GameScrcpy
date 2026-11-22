@@ -73,6 +73,7 @@ void familyCheck(const Asset& asset, const Graph& graph, const Node& node, const
                  std::vector<Diagnostic>& out);
 
 [[nodiscard]] std::string nodeText(const Context& context, std::string_view key, std::string_view english);
+[[nodiscard]] std::string fieldLabel(const Context& context, std::string_view owner, std::string_view name);
 [[nodiscard]] PinSpec execPinOf(std::string id, std::string label);
 [[nodiscard]] PinSpec dataPinOf(std::string id, std::string label, std::string type, bool optional,
                                 const Asset& asset, const Context& context);
