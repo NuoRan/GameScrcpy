@@ -89,6 +89,9 @@ public:
     Q_INVOKABLE void hideQrCode();
     Q_INVOKABLE void connectOverNetwork(const QString& serial, const QString& name);
     Q_INVOKABLE void stopNetworkSearch();
+    Q_INVOKABLE bool looksLikeAddress(const QString& address) const;
+    Q_INVOKABLE void clearProblem();
+    Q_INVOKABLE void clearPairProblem();
     void retranslate();
 
 signals:

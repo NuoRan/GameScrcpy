@@ -232,6 +232,19 @@ TEST_CASE("tiling puts every mirror window on the work area without overlap and 
     CHECK(gs::app::tileWindows(screen, {}, 8).empty());
 }
 
+TEST_CASE("R10: tiling a portrait phone on a 125% screen keeps the window inside the logical work area")
+{
+    const QRect area(0, 0, 2048, 1104);
+    const std::vector<QRect> tiles = gs::app::tileWindows(area, phones(1, 288.0 / 640.0, QSizeF(0.0, 44.0)), 8);
+    REQUIRE(tiles.size() == 1);
+    CHECK(area.contains(tiles.front()));
+    CHECK(tiles.front().height() == area.height());
+    CHECK(tiles.front().width() < tiles.front().height());
+    CHECK(tiles.front().center().x() == area.center().x());
+    CHECK(tiles.front().top() == area.top());
+    CHECK(tiles.front().bottom() <= area.bottom());
+}
+
 TEST_CASE("cells come and go with the phones, and the input target goes away with its cell (ADR-0096)")
 {
     GridCells cells;

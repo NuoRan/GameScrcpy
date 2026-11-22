@@ -8,6 +8,7 @@ T.Dialog {
     property string acceptText: qsTr("OK")
     property string rejectText: qsTr("Cancel")
     property string alternativeText
+    property bool acceptEnabled: true
     property bool danger: false
 
     signal alternativeChosen()
@@ -18,7 +19,7 @@ T.Dialog {
             control.alternativeChosen()
         } else if (rejectButton.activeFocus) {
             control.reject()
-        } else {
+        } else if (control.acceptEnabled) {
             control.accept()
         }
     }
@@ -91,6 +92,7 @@ T.Dialog {
             Button {
                 objectName: "accept"
                 focus: !control.danger
+                enabled: control.acceptEnabled
                 tone: control.danger ? "danger" : "primary"
                 text: control.acceptText
                 onClicked: control.accept()

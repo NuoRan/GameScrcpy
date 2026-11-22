@@ -18,14 +18,16 @@ Column {
                                   && section.Window.visibility !== Window.Hidden
 
     readonly property var nearby: WirelessController.nearby
+    readonly property string typedAddress: pairingAddress.text.trim()
+    readonly property bool typedAddressValid: WirelessController.looksLikeAddress(typedAddress)
     readonly property string pairTarget: typedPairing
-                                         ? pairingAddress.text.trim()
+                                         ? (section.typedAddressValid ? section.typedAddress : "")
                                          : nearby.length > 0
                                            ? nearby[Math.max(0, Math.min(phoneChoice.currentIndex, nearby.length - 1))].address
                                            : ""
 
     function connectTyped() {
-        if (addressField.text.trim() !== "")
+        if (WirelessController.looksLikeAddress(addressField.text))
             WirelessController.connectTo(addressField.text)
     }
 
@@ -70,7 +72,7 @@ Column {
         target: WirelessController
 
         function onPairingChanged() {
-            if (WirelessController.pairProblem !== "")
+            if (WirelessController.pairProblem !== "" || WirelessController.pairedAddress !== "")
                 code.text = ""
         }
     }
@@ -204,14 +206,34 @@ Column {
                         visible: section.typedPairing
                         mono: true
                         placeholderText: qsTr("IP address and port of the pairing dialog")
+                        onAccepted: {
+                            if (section.typedAddressValid)
+                                code.forceActiveFocus(Qt.OtherFocusReason)
+                        }
+                        onTextChanged: WirelessController.clearPairProblem()
                     }
 
                     Button {
                         small: true
                         tone: "ghost"
                         text: section.typedPairing ? qsTr("Find it nearby") : qsTr("Type the address")
-                        onClicked: section.typedPairing = !section.typedPairing
+                        onClicked: {
+                            if (!section.typedPairing)
+                                WirelessController.clearProblem()
+                            section.typedPairing = !section.typedPairing
+                        }
                     }
+                }
+
+                Text {
+                    objectName: "pairAddressError"
+                    Layout.fillWidth: true
+                    visible: section.typedPairing && section.typedAddress !== "" && !section.typedAddressValid
+                    textFormat: Text.PlainText
+                    text: qsTr("Enter the address as 192.168.1.5:37123.")
+                    color: Theme.colors.dangerText
+                    font.pixelSize: Theme.type.caption.size
+                    wrapMode: Text.Wrap
                 }
 
                 RowLayout {
@@ -232,6 +254,15 @@ Column {
                                 code.forceActiveFocus(Qt.OtherFocusReason)
                             }
                         }
+                    }
+
+                    Button {
+                        objectName: "pairWithCode"
+                        small: true
+                        text: qsTr("Pair")
+                        enabled: code.complete && section.pairTarget !== ""
+                                 && WirelessController.pairingAddress === ""
+                        onClicked: WirelessController.pair(section.pairTarget, code.text)
                     }
 
                     Button {
@@ -471,11 +502,12 @@ Column {
                         enabled: WirelessController.pendingAddress === ""
                         placeholderText: qsTr("IP address and port, such as 192.168.1.5:5555")
                         onAccepted: section.connectTyped()
+                        onTextChanged: WirelessController.clearProblem()
                     }
 
                     Button {
                         visible: WirelessController.pendingAddress === ""
-                        enabled: addressField.text.trim() !== ""
+                        enabled: WirelessController.looksLikeAddress(addressField.text)
                         iconName: "link"
                         text: qsTr("Connect")
                         onClicked: section.connectTyped()

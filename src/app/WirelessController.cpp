@@ -86,11 +86,13 @@ void WirelessController::connectTo(const QString& address)
     }
     const std::uint64_t attempt = ++m_attempt;
     m_pending = target;
+    m_connectError.reset();
     m_problem.clear();
     m_action.clear();
     m_detail.clear();
     m_connected.clear();
     emit stateChanged();
+    clearPairProblem();
     m_connecting = std::jthread([this, attempt, target, client = m_adb](const std::stop_token& stop) {
         adb::AdbResult<std::string> serial = client.connect(target.toStdString(), stop);
         if (stop.stop_requested()) {
@@ -132,11 +134,13 @@ void WirelessController::startPairing(const QString& address, const QString& cod
     }
     const std::uint64_t attempt = ++m_pairAttempt;
     m_pairing = target;
+    m_pairError.reset();
     m_pairProblem.clear();
     m_pairAction.clear();
     m_pairDetail.clear();
     m_paired.clear();
     emit pairingChanged();
+    clearProblem();
     m_pairingTask = std::jthread([this, attempt, target, code, byQrCode, client = m_adb](const std::stop_token& stop) {
         adb::AdbResult<std::string> result = client.pair(target.toStdString(), code.toStdString(), stop);
         if (stop.stop_requested()) {
@@ -160,6 +164,61 @@ void WirelessController::cancelPairing()
     emit pairingChanged();
 }
 
+bool WirelessController::looksLikeAddress(const QString& address) const
+{
+    const QString text = address.trimmed();
+    if (text.isEmpty()) {
+        return false;
+    }
+    const qsizetype colon = text.lastIndexOf(u':');
+    if (colon <= 0 || colon >= text.size() - 1) {
+        return false;
+    }
+    const QString host = text.left(colon);
+    const QString port = text.mid(colon + 1);
+    if (port.isEmpty() || port.size() > 5) {
+        return false;
+    }
+    for (const QChar digit : port) {
+        if (!digit.isDigit()) {
+            return false;
+        }
+    }
+    bool number = false;
+    const int value = port.toInt(&number);
+    if (!number || value < 1 || value > 65535) {
+        return false;
+    }
+    if (host.startsWith(u'[') || host.endsWith(u']')) {
+        return host.startsWith(u'[') && host.endsWith(u']') && host.size() > 2;
+    }
+    return !host.contains(u':') && !host.contains(u' ') && !host.contains(u'\t');
+}
+
+void WirelessController::clearProblem()
+{
+    if (m_problem.isEmpty() && m_action.isEmpty() && m_detail.isEmpty() && !m_connectError.has_value()) {
+        return;
+    }
+    m_connectError.reset();
+    m_problem.clear();
+    m_action.clear();
+    m_detail.clear();
+    emit stateChanged();
+}
+
+void WirelessController::clearPairProblem()
+{
+    if (m_pairProblem.isEmpty() && m_pairAction.isEmpty() && m_pairDetail.isEmpty() && !m_pairError.has_value()) {
+        return;
+    }
+    m_pairError.reset();
+    m_pairProblem.clear();
+    m_pairAction.clear();
+    m_pairDetail.clear();
+    emit pairingChanged();
+}
+
 void WirelessController::showQrCode()
 {
     const auto randomText = [](int length) {
@@ -179,6 +238,7 @@ void WirelessController::showQrCode()
     m_qrPairingStarted = false;
     qInfo().noquote() << "pairing by QR code as" << m_qrName;
     clearPairingOutcome();
+    clearProblem();
     emit qrChanged();
 }
 

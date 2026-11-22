@@ -174,6 +174,69 @@ TEST_CASE("UI-005, ADB-007: a phone paired with its code and connected by addres
     CHECK(addressAt(recent, 0) == QStringLiteral("192.168.1.20:41555"));
 }
 
+TEST_CASE("R10: an address is only paired with or connected to when it has a host and a port, and an old failure "
+          "goes away when the address is edited or a new attempt starts")
+{
+    const WirelessApplication application;
+    const TemporaryDirectory directory;
+    AdbAnswers answers;
+    FakeAdbServer adb([&answers](FakeConnection& connection) { answers.serve(connection); });
+    {
+        AppSettings settings(directory.path());
+        WirelessController wireless(AdbClient(adb.port()), settings);
+
+        CHECK(wireless.looksLikeAddress(QStringLiteral("192.168.1.5:37123")));
+        CHECK(wireless.looksLikeAddress(QStringLiteral(" 192.168.1.5:5555 ")));
+        CHECK(wireless.looksLikeAddress(QStringLiteral("pair.phone.local:37123")));
+        CHECK(wireless.looksLikeAddress(QStringLiteral("[fd00::12]:5555")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("192.168.1.5")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("abc")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral(":5555")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("192.168.1.5:")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("192.168.1.5:0")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("192.168.1.5:65536")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("192.168.1.5:+5555")));
+        CHECK_FALSE(wireless.looksLikeAddress(QStringLiteral("192.168.1.5:55 55")));
+
+        wireless.connectTo(QStringLiteral("192.168.1.21:5555"));
+        REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+        REQUIRE_FALSE(wireless.problem().isEmpty());
+        REQUIRE_FALSE(wireless.action().isEmpty());
+        wireless.clearProblem();
+        CHECK(wireless.problem().isEmpty());
+        CHECK(wireless.action().isEmpty());
+        CHECK(wireless.detail().isEmpty());
+
+        wireless.connectTo(QStringLiteral("192.168.1.21:5555"));
+        REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+        REQUIRE_FALSE(wireless.problem().isEmpty());
+        wireless.pair(QStringLiteral("192.168.1.20:37123"), QStringLiteral("482913"));
+        CHECK(wireless.problem().isEmpty());
+        CHECK(wireless.action().isEmpty());
+        REQUIRE(waitUntil([&] { return wireless.pairingAddress().isEmpty(); }));
+        CHECK(wireless.pairedAddress() == QStringLiteral("192.168.1.20:37123"));
+
+        wireless.pair(QStringLiteral("192.168.1.30:5555"), QStringLiteral("111111"));
+        REQUIRE(waitUntil([&] { return wireless.pairingAddress().isEmpty(); }));
+        REQUIRE_FALSE(wireless.pairProblem().isEmpty());
+        wireless.clearPairProblem();
+        CHECK(wireless.pairProblem().isEmpty());
+        CHECK(wireless.pairAction().isEmpty());
+        CHECK(wireless.pairDetail().isEmpty());
+
+        wireless.pair(QStringLiteral("192.168.1.30:5555"), QStringLiteral("111111"));
+        REQUIRE(waitUntil([&] { return wireless.pairingAddress().isEmpty(); }));
+        REQUIRE_FALSE(wireless.pairProblem().isEmpty());
+        wireless.connectTo(QStringLiteral("192.168.1.20:41555"));
+        CHECK(wireless.pairProblem().isEmpty());
+        CHECK(wireless.pairAction().isEmpty());
+        CHECK(wireless.pairDetail().isEmpty());
+        REQUIRE(waitUntil([&] { return wireless.pendingAddress().isEmpty(); }));
+        CHECK(wireless.connectedAddress() == QStringLiteral("192.168.1.20:41555"));
+    }
+}
+
 TEST_CASE("2026-11-14: the phone is looked for on this computer's own networks, at most a /24 each, never on itself")
 {
     using gs::app::LanAddress;

@@ -703,6 +703,26 @@ TEST_CASE("the apps page opens for a phone whose server lists apps")
     CHECK(requests == QStringList{QStringLiteral("device.apps B")});
 }
 
+TEST_CASE("R10: the Apps command for the mirror window needs a phone whose server lists apps")
+{
+    FakeHost host;
+    host.add(QStringLiteral("A")).connected = true;
+    DeviceFacts& listing = host.add(QStringLiteral("B"));
+    listing.connected = true;
+    listing.apps = true;
+    Commands commands(host);
+    QStringList requests;
+    QObject::connect(&commands, &Commands::uiRequested, &commands,
+                     [&requests](const QString& id, const QString& target) { requests.append(id + u' ' + target); });
+
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.appsHere"), QStringLiteral("A")));
+    CHECK_FALSE(commands.trigger(QStringLiteral("device.appsHere"), QStringLiteral("A")));
+    CHECK(commands.isEnabled(QStringLiteral("device.appsHere"), QStringLiteral("B")));
+    CHECK(commands.trigger(QStringLiteral("device.appsHere"), QStringLiteral("B")));
+    CHECK(commands.title(QStringLiteral("device.appsHere"), QStringLiteral("B")) == QStringLiteral("Apps"));
+    CHECK(requests == QStringList{QStringLiteral("device.appsHere B")});
+}
+
 TEST_CASE("the files page opens for a phone online in adb, mirrored or not")
 {
     FakeHost host;
