@@ -628,6 +628,10 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
     if (context().readOnly) {
         return refused(context(), "reason:readOnly");
     }
+    const std::string wanted(id);
+    if (wanted.starts_with("override:")) {
+        return addType("override", wanted.substr(9));
+    }
     const Asset& base = asset();
     const Graph* source = findGraph(base, page);
     if (source == nullptr) {

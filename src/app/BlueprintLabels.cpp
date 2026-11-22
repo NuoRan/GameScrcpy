@@ -1192,6 +1192,25 @@ constexpr Entry kEntries[] = {
      QT_TRANSLATE_NOOP("Blueprint", "%1 reference(s) in the pasted blocks are not in this blueprint; they are marked "
                                     "as missing")},
     {"detail:hideUnconnected", QT_TRANSLATE_NOOP("Blueprint", "Hide Unconnected Pins")},
+
+    {"detail:method", QT_TRANSLATE_NOOP("Blueprint", "Method")},
+    {"node:superName", QT_TRANSLATE_NOOP("Blueprint", "Call Parent")},
+    {"node:overrideNamed", QT_TRANSLATE_NOOP("Blueprint", "Override · %1")},
+    {"reason:overridePage",
+     QT_TRANSLATE_NOOP("Blueprint", "“%1” returns a value: override it as a function page")},
+    {"reason:overrideKind",
+     QT_TRANSLATE_NOOP("Blueprint", "Only a component blueprint based on a code component can override its methods")},
+    {"reason:notOverridable", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a method marked @blueprintEvent")},
+    {"reason:overrideEvent",
+     QT_TRANSLATE_NOOP("Blueprint", "“%1” has no return value: override it with an Override event")},
+    {"reason:noDefault", QT_TRANSLATE_NOOP("Blueprint", "“%1” has no default implementation to call")},
+    {"diag:overrideReturns",
+     QT_TRANSLATE_NOOP("Blueprint", "“%1” returns a value, so it is overridden as a function page")},
+    {"diag:overrideGone",
+     QT_TRANSLATE_NOOP("Blueprint", "“%1” is no longer a code method, so this page is a plain function")},
+    {"diag:superNoDefault", QT_TRANSLATE_NOOP("Blueprint", "“%1” has no default implementation to call")},
+    {"diag:superOutsideOverride",
+     QT_TRANSLATE_NOOP("Blueprint", "Call Parent works only inside an override of “%1”")},
 };
 
 struct Tables {

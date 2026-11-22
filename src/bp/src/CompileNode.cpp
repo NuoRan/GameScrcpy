@@ -490,6 +490,10 @@ bool nodeAsync(Build& b, const Graph& graph, const Node& node, std::set<std::str
         const ApiMember* member = api == nullptr ? nullptr : api->find(textData(node, "member"));
         return member != nullptr && awaitable(member->returns);
     }
+    if (node.type == "call.super") {
+        const CodeMethod* method = findCodeMethod(b.context, textData(node, "method"));
+        return method != nullptr && method->latent;
+    }
     return false;
 }
 
@@ -511,6 +515,16 @@ bool graphAsync(Build& b, const Graph& graph, std::set<std::string, std::less<>>
     visiting.erase(graph.id);
     return async;
 }
+
+}
+
+bool graphWaits(Build& b, const Graph& graph)
+{
+    std::set<std::string, std::less<>> visiting;
+    return graphAsync(b, graph, visiting);
+}
+
+namespace {
 
 Plan planFunction(Build& b, const Graph& graph, const Node& node)
 {
@@ -1008,7 +1022,21 @@ void emitEventPayload(Build& b, const Graph& graph, const Node& node)
     const NodeSpec& spec = specOfNode(b, graph, node);
     bool any = false;
     std::string text = "__f.out[" + jsString(node.id) + "] = {";
-    if (node.type == "event.custom") {
+    const CodeMethod* method =
+        node.type == "event.override" ? findCodeMethod(b.context, textData(node, "event")) : nullptr;
+    if (method != nullptr) {
+        int index = 0;
+        for (const Param& param : method->params) {
+            if (param.id.empty()) {
+                ++index;
+                continue;
+            }
+            text += " " + jsString(param.id) + ": __x === undefined || __x === null ? undefined : __x["
+                  + std::to_string(index) + "],";
+            ++index;
+            any = true;
+        }
+    } else if (node.type == "event.custom") {
         const auto params = node.data.find("params");
         if (params != node.data.end() && params->is_array()) {
             int index = 0;
@@ -1550,6 +1578,29 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
     } else if (type == "task.progress") {
         put(b, "__bp.progress(" + inExpr(b, graph, node, "text") + ");");
         emitNext(b, graph, node, "then");
+    } else if (type == "call.super") {
+        const std::string method = textData(node, "method");
+        const CodeMethod* found = method.empty() ? nullptr : findCodeMethod(b.context, method);
+        if (found == nullptr) {
+            errorAt(b, "bp.missingExternal", graph.id, node.id, "", "“%1” does not exist", method);
+            emitEnd(b);
+        } else {
+            std::string arguments;
+            for (const Param& param : found->params) {
+                if (!arguments.empty()) {
+                    arguments += ", ";
+                }
+                arguments += inExpr(b, graph, node, param.id);
+            }
+            const std::string call = "__f.self.__bpSuper." + method + "(" + arguments + ")";
+            if (found->returnType.empty()) {
+                put(b, std::string(found->latent ? "await " : "") + call + ";");
+            } else {
+                put(b, std::string("const __s = ") + (found->latent ? "await " : "") + call + ";");
+                put(b, "__f.out[" + id + "] = { \"result\": __s };");
+            }
+            emitNext(b, graph, node, "then");
+        }
     } else if (type == "flow.delay" || type == "flow.retriggerableDelay") {
         if (b.awaiting) {
             put(b, "const __w = __bp.delay(__f, " + id + ", " + inExpr(b, graph, node, "duration") + ", "

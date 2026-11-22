@@ -684,6 +684,38 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         named.insert("public");
         fields.push_back(field("public", say(context, "detail:public"), "toggle",
                                boolMember(node.data, "public", false)));
+    } else if (type == "event.override") {
+        named.insert("event");
+        const std::string current = textMember(node.data, "event");
+        Json event = field("event", say(context, "detail:event"), "choice", current);
+        bool found = false;
+        for (const OverrideChoice& choice : overridableMembers(context)) {
+            if (choice.returns) {
+                continue;
+            }
+            event["choices"].push_back(choiceOf(choice.name, choice.title));
+            found = found || choice.name == current;
+        }
+        if (!found && !current.empty()) {
+            event["choices"].push_back(choiceOf(current, current));
+        }
+        fields.push_back(std::move(event));
+    } else if (type == "call.super") {
+        named.insert("method");
+        const std::string current = textMember(node.data, "method");
+        Json method = field("method", say(context, "detail:method"), "choice", current);
+        bool found = false;
+        for (const CodeMethod& choice : context.codeMethods) {
+            if (!choice.hasDefault) {
+                continue;
+            }
+            method["choices"].push_back(choiceOf(choice.name, choice.name));
+            found = found || choice.name == current;
+        }
+        if (!found && !current.empty()) {
+            method["choices"].push_back(choiceOf(current, current));
+        }
+        fields.push_back(std::move(method));
     } else if (type == "flow.sequence") {
         named.insert("count");
         fields.push_back(countField(context, node));
@@ -1564,6 +1596,15 @@ FieldResult editEventField(Asset& asset, Graph& graph, std::string_view nodeId, 
             node->data["public"] = value.is_boolean() && value.get<bool>();
             return handled();
         }
+    } else if (type == "event.override") {
+        if (name == "event") {
+            if (text().empty()) {
+                node->data.erase("event");
+            } else {
+                node->data["event"] = text();
+            }
+            return handled();
+        }
     }
     return FieldResult{};
 }
@@ -1835,6 +1876,15 @@ FieldResult editDataField(Asset& asset, Graph& graph, std::string_view nodeId, c
         return FieldResult{};
     }
     const std::string& type = node->type;
+    if (type == "call.super" && name == "method") {
+        const std::string text = value.is_string() ? value.get<std::string>() : std::string();
+        if (text.empty()) {
+            node->data.erase("method");
+        } else {
+            node->data["method"] = text;
+        }
+        return handled();
+    }
     if ((type == "var.get" || type == "var.set") && name == "variable") {
         const std::string text = value.is_string() ? value.get<std::string>() : std::string();
         node->data.erase("variable");
@@ -3216,6 +3266,63 @@ Outcome Blueprint::addType(std::string_view kind, std::string_view given) const
         finished.data = nlohmann::json::object();
         finished.values = nlohmann::json::object();
         created.nodes.push_back(std::move(finished));
+        return changed(std::move(next), id, id);
+    }
+    if (kind == "override") {
+        if (next.kind != AssetKind::Component) {
+            return refuse(say(context, "reason:overrideKind"));
+        }
+        const CodeMethod* method = findCodeMethod(context, base);
+        if (method == nullptr) {
+            return refuse(fill(say(context, "reason:notOverridable"), {base}));
+        }
+        if (method->returnType.empty()) {
+            return refuse(fill(say(context, "reason:overrideEvent"), {base}));
+        }
+        for (const Graph& graph : next.graphs) {
+            if (graph.kind == GraphKind::Function && graph.name == base) {
+                return refuse(fill(say(context, "reason:typeTaken"), {base}));
+            }
+        }
+        Graph function;
+        function.id = freshId(next, 'f');
+        function.kind = GraphKind::Function;
+        function.name = base;
+        function.extra = nlohmann::json::object();
+        function.extra["override"] = base;
+        const std::string id = function.id;
+        next.graphs.push_back(std::move(function));
+        Graph& created = *findGraph(next, id);
+        for (const Param& wanted : method->params) {
+            Param param = wanted;
+            param.id = freshId(next, 'p');
+            param.defaultValue = nlohmann::json();
+            param.extra = nlohmann::json::object();
+            created.inputs.push_back(std::move(param));
+        }
+        Param result;
+        result.id = freshId(next, 'p');
+        result.name = "result";
+        result.type = method->returnType;
+        result.defaultValue = nlohmann::json();
+        result.extra = nlohmann::json::object();
+        created.outputs.push_back(std::move(result));
+        Node entry;
+        entry.id = freshId(next, 'n');
+        entry.type = "function.entry";
+        entry.x = 40;
+        entry.y = 60;
+        entry.data = nlohmann::json::object();
+        entry.values = nlohmann::json::object();
+        created.nodes.push_back(std::move(entry));
+        Node back;
+        back.id = freshId(next, 'n');
+        back.type = "function.return";
+        back.x = 360;
+        back.y = 60;
+        back.data = nlohmann::json::object();
+        back.values = nlohmann::json::object();
+        created.nodes.push_back(std::move(back));
         return changed(std::move(next), id, id);
     }
     if (kind == "function") {

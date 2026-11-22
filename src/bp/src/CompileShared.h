@@ -105,6 +105,7 @@ void errorAt(Build& b, std::string_view code, std::string_view graph, std::strin
 [[nodiscard]] std::string relativeModule(std::string_view from, std::string_view to);
 
 void emitGraph(Build& b, const Graph& graph);
+[[nodiscard]] bool graphWaits(Build& b, const Graph& graph);
 void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view runner);
 void emitPureBody(Build& b, const Graph& graph, const Node& node);
 void emitNext(Build& b, const Graph& graph, const Node& node, std::string_view pin);

@@ -79,6 +79,28 @@ double dataNumber(const Node& node, std::string_view key, double fallback)
     return found != node.data.end() && found->is_number() ? found->get<double>() : fallback;
 }
 
+std::string overrideNameOf(const Graph& graph)
+{
+    std::string name = codeOverrideOf(graph);
+    if (!name.empty()) {
+        return name;
+    }
+    for (const Node& node : graph.nodes) {
+        if (node.type != "event.override") {
+            continue;
+        }
+        const std::string event = dataText(node, "event");
+        if (event.empty()) {
+            continue;
+        }
+        if (!name.empty() && name != event) {
+            return {};
+        }
+        name = event;
+    }
+    return name;
+}
+
 bool dataBool(const Node& node, std::string_view key, bool fallback)
 {
     if (!node.data.is_object()) {
@@ -656,6 +678,7 @@ private:
     void apiEvent();
     void customEvent();
     void overrideEvent();
+    void callSuper();
     bool events();
     bool functions();
     bool machines();
@@ -914,9 +937,45 @@ void Maker::overrideEvent()
     s.tone = Tone::Event;
     s.icon = "pointer";
     const std::string event = dataText(n, "event");
-    s.title = say("node:override", "Override");
+    const auto nameOf = [this](const std::string& name) {
+        if (const CodeMethod* method = findCodeMethod(c, name); method != nullptr) {
+            return method->name;
+        }
+        if (c.api != nullptr) {
+            std::string base = a.component.base;
+            constexpr std::string_view kBuiltin = "builtin:";
+            constexpr std::string_view kComponent = "component:";
+            if (base.starts_with(kBuiltin)) {
+                base = base.substr(kBuiltin.size());
+            } else if (base.starts_with(kComponent) || base.empty()) {
+                base = baseShapeOf(c);
+            }
+            if (const ApiMember* handler = base.empty() ? nullptr : c.api->member(base, name); handler != nullptr) {
+                return memberTitle(*handler);
+            }
+            if (const ApiMember* handler = c.api->member("Component", name); handler != nullptr) {
+                return memberTitle(*handler);
+            }
+        }
+        return name;
+    };
+    s.title = event.empty() ? say("node:override", "Override")
+                            : fill(say("node:overrideNamed", "Override · %1"), nameOf(event));
     s.subtitle = event;
     execOut("then");
+    if (a.kind != AssetKind::Component) {
+        s.problem = say("reason:overrideKind", "Only a component blueprint based on a code component can override "
+                                                "its methods");
+    }
+    if (const CodeMethod* method = findCodeMethod(c, event); method != nullptr) {
+        if (!method->returnType.empty()) {
+            s.problem = fill(say("reason:overridePage", "“%1” returns a value: override it as a function page"), event);
+        }
+        for (const Param& param : method->params) {
+            out(paramPin(a, c, param, false));
+        }
+        return;
+    }
     if (c.api == nullptr) {
         return;
     }
@@ -938,6 +997,41 @@ void Maker::overrideEvent()
     }
     s.apiMember = handler->label;
     payload(*handler);
+}
+
+void Maker::callSuper()
+{
+    s.tone = Tone::Action;
+    s.icon = "undo-2";
+    execIn();
+    std::string name = dataText(n, "method");
+    if (name.empty()) {
+        name = overrideNameOf(g);
+    }
+    s.title = name.empty() ? say("node:superName", "Call Parent") : fill(say("node:super", "Call Parent · %1"), name);
+    s.subtitle = name;
+    if (a.kind != AssetKind::Component) {
+        s.problem = say("reason:overrideKind", "Only a component blueprint based on a code component can override "
+                                                "its methods");
+    }
+    const CodeMethod* method = findCodeMethod(c, name);
+    if (method == nullptr) {
+        s.problem = name.empty() ? say("reason:noChoice", "Choose the method to call on the parent") : unknownTarget(name);
+        execOut("then");
+        return;
+    }
+    if (!method->hasDefault) {
+        s.problem = fill(say("reason:noDefault", "“%1” has no default implementation to call"), name);
+    }
+    for (const Param& param : method->params) {
+        PinSpec pin = paramPin(a, c, param, true);
+        applyValue(pin);
+        in(std::move(pin));
+    }
+    if (!method->returnType.empty()) {
+        dataOut("result", pinLabel("pin:result", "Result"), method->returnType);
+    }
+    execOut("then");
 }
 
 bool Maker::events()
@@ -1859,6 +1953,10 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
 bool Maker::calls()
 {
     const std::string& type = n.type;
+    if (type == "call.super") {
+        callSuper();
+        return true;
+    }
     if (type == "call.api") {
         const std::string path = dataText(n, "member");
         const ApiMember* member = c.api != nullptr ? c.api->find(path) : nullptr;

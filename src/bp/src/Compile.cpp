@@ -849,6 +849,9 @@ void emitInstanceFields(Build& b)
 
 bool needsConstructor(Build& b)
 {
+    if (!b.context.codeMethods.empty()) {
+        return true;
+    }
     if (!b.asset.dispatchers.empty() || !b.asset.interfaces.empty()) {
         return true;
     }
@@ -870,6 +873,17 @@ void emitConstructor(Build& b)
     put(b, "constructor(...__args) {");
     ++b.depth;
     put(b, "super(...__args);");
+    if (!b.context.codeMethods.empty()) {
+        put(b, "this.__bpSuper = {");
+        ++b.depth;
+        for (const CodeMethod& method : b.context.codeMethods) {
+            if (method.hasDefault && validName(method.name)) {
+                put(b, method.name + ": (...__a) => super." + method.name + "(...__a),");
+            }
+        }
+        --b.depth;
+        put(b, "};");
+    }
     for (const Graph& graph : b.asset.graphs) {
         for (const Node& node : graph.nodes) {
             if (node.type != "event.custom") {
@@ -997,6 +1011,35 @@ void emitOverrides(Build& b)
                         "Choose the event of the base component this overrides");
                 continue;
             }
+            if (const CodeMethod* method = findCodeMethod(b.context, event); method != nullptr) {
+                if (!method->returnType.empty()) {
+                    errorAt(b, "bp.overrideReturns", graph.id, node.id, "",
+                            "“%1” returns a value: override it as a function page", event);
+                    continue;
+                }
+                std::string params;
+                std::string args;
+                for (const Param& param : method->params) {
+                    if (!param.name.empty()) {
+                        params += (params.empty() ? "" : ", ") + param.name;
+                        args += (args.empty() ? "" : ", ") + param.name;
+                    }
+                }
+                put(b, event + "(" + params + ") {");
+                ++b.depth;
+                put(b, "return (async () => {");
+                ++b.depth;
+                put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ", this.__bpInst);");
+                put(b, "__f.self = this;");
+                put(b, "await " + runnerName(graph.id) + "(__f, __bp.path(__f), " + jsString(node.id)
+                        + ", \"\", [" + args + "]);");
+                put(b, "__bp.done(__f);");
+                --b.depth;
+                put(b, "})();");
+                --b.depth;
+                put(b, "}");
+                continue;
+            }
             put(b, event + "(__first, __options) {");
             ++b.depth;
             put(b, "if (typeof __first === \"function\") {");
@@ -1015,6 +1058,37 @@ void emitOverrides(Build& b)
             --b.depth;
             put(b, "}");
         }
+    }
+    for (const Graph& graph : b.asset.graphs) {
+        if (graph.kind != GraphKind::Function) {
+            continue;
+        }
+        const std::string name = codeOverrideOf(graph);
+        const CodeMethod* method = name.empty() ? nullptr : findCodeMethod(b.context, name);
+        if (method == nullptr || method->returnType.empty() || graph.outputs.empty() || !validName(name)) {
+            continue;
+        }
+        std::string params;
+        for (const Param& param : method->params) {
+            if (!param.name.empty()) {
+                params += (params.empty() ? "" : ", ") + param.name;
+            }
+        }
+        std::string args;
+        for (const Param& param : method->params) {
+            args += (args.empty() ? "" : ", ") + param.name;
+        }
+        const bool waits = detail::graphWaits(b, graph);
+        put(b, std::string(waits ? "async " : "") + name + "(" + params + ") {");
+        ++b.depth;
+        put(b, "const __f = __bp.frame(" + jsString(b.runaway) + ", this.__bpInst);");
+        put(b, "__f.self = this;");
+        put(b, (waits ? "const __o = await " : "const __o = ") + detail::functionName(graph.id) + "(__f"
+                + (args.empty() ? "" : ", " + args) + ");");
+        put(b, "__bp.done(__f);");
+        put(b, "return __o[" + jsString(graph.outputs.front().id) + "];");
+        --b.depth;
+        put(b, "}");
     }
 }
 
@@ -1294,7 +1368,7 @@ void declarations(Build& b, std::string& out)
 CompileResult compile(const Asset& asset, const Context& context, const CompileOptions& options)
 {
     std::vector<Diagnostic> expansion;
-    const Asset healed = syncInterfaces(asset, context, nullptr);
+    const Asset healed = syncCodeOverrides(syncInterfaces(asset, context, nullptr), context, nullptr);
     const Asset expanded = detail::expandNested(healed, context, expansion);
     detail::Build build(expanded, context, options.module.empty() ? context.fileName : options.module);
     build.debug = options.debug;

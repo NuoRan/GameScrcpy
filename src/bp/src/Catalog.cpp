@@ -361,7 +361,14 @@ void Builder::events()
     }
     if (a.kind == AssetKind::Component) {
         add("event.ready", "events", made("event.ready"), "On Component Ready", "ready setup");
-        add("event.override", "events", made("event.override", {{"event", ""}}), "Override", "override base");
+        const std::string overrideTitle = text(c, "node:override", "Override");
+        for (const OverrideChoice& choice : overridableMembers(c)) {
+            if (choice.returns) {
+                continue;
+            }
+            add("event.override:" + choice.name, "events", made("event.override", {{"event", choice.name}}),
+                overrideTitle + " · " + choice.title, "override base " + choice.name);
+        }
     }
     add("event.custom", "events", made("event.custom", {{"name", ""}, {"params", nlohmann::json::array()},
                                                        {"public", false}}),
@@ -448,6 +455,13 @@ void Builder::flows()
     add("reroute", "flow", made("reroute"), "Reroute", "reroute knot");
     add("convert", "flow", made("convert", {{"from", "any"}, {"to", "any"}}), "Convert", "convert type");
     add("math.expression", "math", made("math.expression", {{"expression", ""}}), "Expression", "expression math");
+    for (const CodeMethod& method : c.codeMethods) {
+        if (!method.hasDefault) {
+            continue;
+        }
+        add("call.super:" + method.name, "flow", made("call.super", {{"method", method.name}}),
+            fill(text(c, "node:super", "Call Parent · %1"), method.name), "call parent super " + method.name);
+    }
     for (const EnumDef& choices : a.enums) {
         add("flow.switch:" + choices.id, "types",
             made("flow.switch", {{"on", "enum:" + choices.id}, {"cases", nlohmann::json::array()}}),

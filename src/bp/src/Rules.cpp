@@ -602,6 +602,55 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         }
         return;
     }
+    if (type == "event.override") {
+        const std::string name = textField(data, "event");
+        if (name.empty()) {
+            missing("bp.missingEvent", say.text("diag:noChoice"));
+            return;
+        }
+        if (const CodeMethod* method = findCodeMethod(context, name); method != nullptr) {
+            if (!method->returnType.empty()) {
+                add(out, Severity::Error, "bp.overrideReturns", graphId, nodeId, {},
+                    say.fill("diag:overrideReturns", name));
+            }
+            return;
+        }
+        if (context.api == nullptr) {
+            return;
+        }
+        if (context.api->member(baseShapeOf(context), name) == nullptr
+            && context.api->member("Component", name) == nullptr) {
+            missing("bp.missingExternal", say.fill("diag:missingExternal", name));
+        }
+        return;
+    }
+    if (type == "call.super") {
+        const std::string name = textField(data, "method");
+        const CodeMethod* method = name.empty() ? nullptr : findCodeMethod(context, name);
+        if (method == nullptr) {
+            missing("bp.missingExternal",
+                    name.empty() ? say.text("diag:noChoice") : say.fill("diag:missingExternal", name));
+            return;
+        }
+        if (!method->hasDefault) {
+            missing("bp.superNoDefault", say.fill("diag:superNoDefault", name));
+            return;
+        }
+        bool inside = graph.kind == GraphKind::Function && codeOverrideOf(graph) == name;
+        if (graph.kind == GraphKind::Function && graph.name == name && !method->returnType.empty()) {
+            inside = true;
+        }
+        for (const Node& candidate : graph.nodes) {
+            if (candidate.type == "event.override" && textField(candidate.data, "event") == name) {
+                inside = true;
+            }
+        }
+        if (!inside) {
+            add(out, Severity::Error, "bp.superOutsideOverride", graphId, nodeId, {},
+                say.fill("diag:superOutsideOverride", name));
+        }
+        return;
+    }
     if (type == "event.key") {
         const std::string variable = textField(data, "keyVariable");
         if (!variable.empty()) {

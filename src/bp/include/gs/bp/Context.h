@@ -103,6 +103,22 @@ struct Macro {
     Graph graph;
 };
 
+struct CodeMethod {
+    std::string name;
+    std::vector<Param> params;
+    std::string returnType;
+    bool latent = false;
+    bool hasDefault = false;
+};
+
+struct OverrideChoice {
+    std::string name;
+    std::string title;
+    bool code = false;
+    bool returns = false;
+    bool hasDefault = false;
+};
+
 struct Context {
     std::shared_ptr<const Api> api;
     const Labels* labels = nullptr;
@@ -124,9 +140,15 @@ struct Context {
     std::string baseRef;
     std::vector<StructDef> codeStructs;
     std::vector<EnumDef> codeEnums;
+    std::vector<CodeMethod> codeMethods;
 };
 
 [[nodiscard]] const std::string& baseShapeOf(const Context& context) noexcept;
+[[nodiscard]] std::vector<CodeMethod> codeOverrideMethods(std::string_view typescript);
+[[nodiscard]] const CodeMethod* findCodeMethod(const Context& context, std::string_view name) noexcept;
+[[nodiscard]] std::vector<OverrideChoice> overridableMembers(const Context& context);
+[[nodiscard]] std::string codeOverrideOf(const Graph& graph);
+void readCodeOverride(Context& context, const std::filesystem::path& folder);
 
 [[nodiscard]] std::string ownControlOf(std::string_view module);
 [[nodiscard]] const InterfaceInfo* findInterface(const Context& context, std::string_view name) noexcept;
