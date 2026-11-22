@@ -50,6 +50,15 @@ struct ViewState {
     std::optional<nlohmann::json> view;
 };
 
+struct Definition {
+    std::string kind;
+    std::string file;
+    std::string page;
+    std::string node;
+    std::string symbol;
+    std::string topic;
+};
+
 [[nodiscard]] std::string wireKey(const Wire& wire);
 [[nodiscard]] std::optional<PinRef> wireFrom(std::string_view key);
 [[nodiscard]] std::optional<PinRef> wireTo(std::string_view key);
@@ -83,6 +92,7 @@ public:
     [[nodiscard]] nlohmann::ordered_json typeInfo(std::string_view name) const;
     [[nodiscard]] nlohmann::ordered_json results() const;
     [[nodiscard]] nlohmann::ordered_json find(std::string_view query) const;
+    [[nodiscard]] Definition definition(std::string_view node) const;
     [[nodiscard]] std::string open(std::string_view node) const;
     [[nodiscard]] std::string copy(const std::vector<std::string>& keys) const;
 

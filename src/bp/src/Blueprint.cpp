@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 
+#include "gs/bp/Api.h"
 #include "gs/bp/References.h"
 
 #include <algorithm>
@@ -20,6 +21,41 @@ std::string dataText(const Node& node, std::string_view field)
     }
     const auto found = node.data.find(std::string(field));
     return found != node.data.end() && found->is_string() ? found->get<std::string>() : std::string();
+}
+
+bool codeFile(std::string_view file)
+{
+    return file.ends_with(".ts") || file.ends_with(".js");
+}
+
+std::string apiTopic(const Context& context, std::string_view label)
+{
+    if (label.empty() || context.api == nullptr) {
+        return "api";
+    }
+    const ApiMember* member = context.api->find(label);
+    if (member != nullptr && !member->owner.empty() && context.api->space(member->owner) != nullptr) {
+        return "api/" + member->owner;
+    }
+    return "api";
+}
+
+const Node* customEvent(const Asset& asset, std::string_view key)
+{
+    if (key.empty()) {
+        return nullptr;
+    }
+    for (const Graph& graph : asset.graphs) {
+        for (const Node& node : graph.nodes) {
+            if (node.type != "event.custom") {
+                continue;
+            }
+            if (node.id == key || dataText(node, "name") == key) {
+                return &node;
+            }
+        }
+    }
+    return nullptr;
 }
 
 std::vector<std::string> controlEvents(std::string_view type)
@@ -186,29 +222,204 @@ std::vector<std::string> Blueprint::keys(std::string_view page) const
     return list;
 }
 
+Definition Blueprint::definition(std::string_view node) const
+{
+    Definition found;
+    const Node* block = findNode(*m_asset, node);
+    if (block == nullptr) {
+        return found;
+    }
+    const Asset& asset = *m_asset;
+    const Context& context = *m_context;
+    const std::string& type = block->type;
+    if (type == "call.function") {
+        const std::string function = dataText(*block, "function");
+        if (const Graph* graph = findGraph(asset, function); graph != nullptr && graph->kind == GraphKind::Function) {
+            found.kind = "page";
+            found.page = graph->id;
+        }
+        return found;
+    }
+    if (type == "flow.machine" || type == "machine.state" || type == "state.goto" || type == "graph.collapsed") {
+        std::string page;
+        if (type == "flow.machine") {
+            page = dataText(*block, "machine");
+        } else if (type == "graph.collapsed") {
+            page = dataText(*block, "graph");
+        } else {
+            page = dataText(*block, "state");
+        }
+        if (findGraph(asset, page) != nullptr) {
+            found.kind = "page";
+            found.page = page;
+        }
+        return found;
+    }
+    if (type == "call.macro") {
+        const std::string macro = dataText(*block, "macro");
+        const std::string file = dataText(*block, "file");
+        if (!file.empty()) {
+            if (!macro.empty()) {
+                found.kind = "file";
+                found.file = file;
+                found.page = macro;
+            }
+            return found;
+        }
+        if (const Graph* graph = findGraph(asset, macro); graph != nullptr && graph->kind == GraphKind::Macro) {
+            found.kind = "page";
+            found.page = macro;
+        }
+        return found;
+    }
+    if (type == "call.library" || type == "call.blueprint") {
+        const std::string fallback = type == "call.library" ? std::string(kCodeLibrary) : std::string(kBlueprintLibrary);
+        const std::string name = dataText(*block, "name");
+        if (name.empty()) {
+            return found;
+        }
+        found.file = dataText(*block, "file");
+        if (found.file.empty()) {
+            found.file = fallback;
+        }
+        found.symbol = name;
+        found.kind = codeFile(found.file) ? "code" : "file";
+        return found;
+    }
+    if (type == "call.event") {
+        const std::string event = dataText(*block, "event");
+        if (const Node* target = customEvent(asset, event); target != nullptr) {
+            found.kind = "node";
+            found.node = target->id;
+        }
+        return found;
+    }
+    if (type == "delegate.create") {
+        const std::string target = dataText(*block, "target");
+        if (target.starts_with("function:")) {
+            const std::string id = target.substr(9);
+            if (const Graph* graph = findGraph(asset, id); graph != nullptr && graph->kind == GraphKind::Function) {
+                found.kind = "page";
+                found.page = graph->id;
+            }
+            return found;
+        }
+        if (target.starts_with("event:")) {
+            if (const Node* event = customEvent(asset, target.substr(6)); event != nullptr) {
+                found.kind = "node";
+                found.node = event->id;
+            }
+            return found;
+        }
+        if (target.starts_with("library:")) {
+            const std::string rest = target.substr(8);
+            const std::size_t colon = rest.rfind(':');
+            if (colon == std::string::npos || colon == 0 || colon + 1 >= rest.size()) {
+                return found;
+            }
+            found.file = rest.substr(0, colon);
+            found.symbol = rest.substr(colon + 1);
+            found.kind = codeFile(found.file) ? "code" : "file";
+        }
+        return found;
+    }
+    if (type == "call.interface") {
+        const std::string name = dataText(*block, "interface");
+        const std::string function = dataText(*block, "function");
+        if (const InterfaceInfo* info = findInterface(context, name); info != nullptr && !function.empty()) {
+            found.kind = "file";
+            found.file = info->file;
+            found.symbol = function;
+        }
+        return found;
+    }
+    if (type == "interface.implements") {
+        const std::string name = dataText(*block, "interface");
+        if (const InterfaceInfo* info = findInterface(context, name); info != nullptr) {
+            found.kind = "file";
+            found.file = info->file;
+        }
+        return found;
+    }
+    if (type == "var.get" || type == "var.set") {
+        const std::string variable = dataText(*block, "variable");
+        if (!variable.empty()) {
+            const Graph* owner = nullptr;
+            if (findVariable(asset, variable, &owner) != nullptr) {
+                found.kind = "variable";
+                found.node = (owner != nullptr ? "local:" : "variable:") + variable;
+                found.symbol = variable;
+            }
+            return found;
+        }
+        const std::string profile = dataText(*block, "profileVar");
+        if (profile.empty()) {
+            return found;
+        }
+        found.kind = "variable";
+        if (profile.starts_with("globals.")) {
+            found.node = "global:" + profile.substr(8);
+            found.symbol = profile.substr(8);
+        } else if (profile.starts_with("vars.")) {
+            found.node = "var:" + profile.substr(5);
+            found.symbol = profile.substr(5);
+        } else {
+            found.node = "var:" + profile;
+            found.symbol = profile;
+        }
+        return found;
+    }
+    if (type.starts_with("dispatcher.")) {
+        const std::string id = dataText(*block, "dispatcher");
+        if (findDispatcher(asset, id) != nullptr) {
+            found.kind = "dispatcher";
+            found.symbol = id;
+        }
+        return found;
+    }
+    if (type == "event.control" || type == "call.control" || type == "get.control" || type == "set.control") {
+        std::string control = dataText(*block, "control");
+        if (control.empty()) {
+            control = context.ownControl;
+        }
+        if (!control.empty()) {
+            found.kind = "control";
+            found.symbol = control;
+            found.file = "controls/" + control + std::string(kExtension);
+        }
+        return found;
+    }
+    if (type == "call.api" || type == "get.api" || type == "set.api" || type == "event.api") {
+        const std::string member = dataText(*block, "member");
+        if (!member.empty()) {
+            found.kind = "help";
+            found.symbol = member;
+            found.topic = apiTopic(context, member);
+        }
+        return found;
+    }
+    if (type == "object.call" || type == "object.get" || type == "object.set" || type == "object.bind") {
+        const std::string owner = dataText(*block, "owner");
+        const std::string member = dataText(*block, type == "object.bind" ? "event" : "member");
+        if (owner.empty() || member.empty()) {
+            return found;
+        }
+        found.kind = "help";
+        found.symbol = owner + "." + member;
+        found.topic = apiTopic(context, found.symbol);
+        return found;
+    }
+    return found;
+}
+
 std::string Blueprint::open(std::string_view node) const
 {
-    const Node* found = findNode(asset(), node);
-    if (found == nullptr) {
-        return {};
+    const Definition found = definition(node);
+    if (found.kind == "page") {
+        return found.page;
     }
-    if (found->type == "call.function") {
-        return dataText(*found, "function");
-    }
-    if (found->type == "flow.machine") {
-        return dataText(*found, "machine");
-    }
-    if (found->type == "machine.state") {
-        return dataText(*found, "state");
-    }
-    if (found->type == "graph.collapsed") {
-        return dataText(*found, "graph");
-    }
-    if (found->type == "call.macro") {
-        if (!dataText(*found, "file").empty()) {
-            return {};
-        }
-        return dataText(*found, "macro");
+    if (found.kind == "file" && !found.file.empty()) {
+        return "file:" + found.file;
     }
     return {};
 }
