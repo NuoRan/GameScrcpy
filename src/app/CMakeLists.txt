@@ -480,6 +480,7 @@ qt_add_qml_module(GameScrcpy
         WebSocketClient.h
         BlueprintLabels.cpp
         BlueprintLabels.h
+        BlueprintLabelsApi.cpp
         BlueprintLabelsFamilies.cpp
         BlueprintModel.cpp
         BlueprintModel.h
