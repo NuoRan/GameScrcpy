@@ -217,8 +217,8 @@ TEST_CASE("R10: overriding a method with a value compiles to a class method that
 {
     nlohmann::json nodes = nlohmann::json::array(
         {node("n1", "function.entry"), node("n2", "call.super", {{"method", "strength"}}) , node("n3", "function.return")});
-    nlohmann::json wires = nlohmann::json::array(
-        {wire("n1", "p1", "n2", "hits"), wire("n2", "then", "n3", "exec"), wire("n2", "result", "n3", "p2")});
+    nlohmann::json wires = nlohmann::json::array({wire("n1", "then", "n2", "exec"), wire("n1", "p1", "n2", "hits"),
+                                                  wire("n2", "then", "n3", "exec"), wire("n2", "result", "n3", "p2")});
     nlohmann::json inputs = nlohmann::json::array();
     inputs.push_back({{"id", "p1"}, {"name", "hits"}, {"type", "float"}});
     nlohmann::json outputs = nlohmann::json::array();
@@ -243,6 +243,7 @@ TEST_CASE("R10: overriding a method with a value compiles to a class method that
     CHECK(code.find("onCombo(hits) {") != std::string::npos);
     CHECK(code.find(", \"\", [hits]);") != std::string::npos);
     CHECK(code.find("strength(hits) {") != std::string::npos);
+    CHECK(code.find("return __step(__bp.path(__f), \"n2\", \"exec\", undefined);") != std::string::npos);
     CHECK(code.find("__f.self.__bpSuper.strength(hits)") != std::string::npos);
     CHECK(code.find("return __o[\"p2\"];") != std::string::npos);
     CHECK(code.find("strength: (...__a) => super.strength(...__a),") != std::string::npos);
@@ -250,21 +251,28 @@ TEST_CASE("R10: overriding a method with a value compiles to a class method that
 
 TEST_CASE("R10: a function page named after a code method becomes its override")
 {
+    nlohmann::json outputs = nlohmann::json::array();
+    outputs.push_back({{"id", "p9"}, {"name", "result"}, {"type", "float"}});
     nlohmann::json page = {{"id", "f1"},
                            {"kind", "function"},
                            {"name", "strength"},
                            {"inputs", nlohmann::json::array()},
-                           {"outputs", nlohmann::json::array()},
-                           {"nodes", nlohmann::json::array()},
-                           {"wires", nlohmann::json::array()},
+                           {"outputs", std::move(outputs)},
+                           {"nodes", nlohmann::json::array({node("n1", "function.entry"),
+                                                            node("n2", "function.return", nlohmann::json::object(),
+                                                                 {{"p9", 5}})})},
+                           {"wires", nlohmann::json::array({wire("n1", "then", "n2", "exec")})},
                            {"comments", nlohmann::json::array()}};
     const nlohmann::json file = componentFile(nlohmann::json::array({page}));
     const gs::bp::CompileResult result =
         gs::bp::compile(bp_test::parse(file.dump()), *componentContext(), {.module = "component.gsbp"});
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
-    CHECK(result.javascript.find("strength(hits) {") != std::string::npos);
-    CHECK(result.javascript.find("strength: (...__a) => super.strength(...__a),") != std::string::npos);
+    const std::string& code = result.javascript;
+    CHECK(code.find("function __bpFf1(__f, hits) {") != std::string::npos);
+    CHECK(code.find("strength(hits) {") != std::string::npos);
+    CHECK(code.find("return __o[\"p9\"];") != std::string::npos);
+    CHECK(code.find("strength: (...__a) => super.strength(...__a),") != std::string::npos);
 }
 
 TEST_CASE("R10: Call Parent is refused outside an override and on a method without a default")
