@@ -636,6 +636,9 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
             return;
         }
         bool inside = graph.kind == GraphKind::Function && codeOverrideOf(graph) == name;
+        if (graph.kind == GraphKind::Function && graph.name == name && !method->returnType.empty()) {
+            inside = true;
+        }
         for (const Node& candidate : graph.nodes) {
             if (candidate.type == "event.override" && textField(candidate.data, "event") == name) {
                 inside = true;

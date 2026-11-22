@@ -258,16 +258,13 @@ TEST_CASE("R10: a function page named after a code method becomes its override")
                            {"nodes", nlohmann::json::array()},
                            {"wires", nlohmann::json::array()},
                            {"comments", nlohmann::json::array()}};
-    const std::shared_ptr<gs::bp::Context> context = componentContext();
-    const gs::bp::Asset asset = bp_test::parse(componentFile(nlohmann::json::array({page})).dump());
-    gs::bp::Blueprint blueprint(std::make_shared<const gs::bp::Asset>(asset), context);
-    const gs::bp::Graph* healed = gs::bp::findGraph(blueprint.asset(), "f1");
-    REQUIRE(healed != nullptr);
-    CHECK(gs::bp::codeOverrideOf(*healed) == "strength");
-    REQUIRE(healed->inputs.size() == 1);
-    CHECK(healed->inputs[0].name == "hits");
-    REQUIRE(healed->outputs.size() == 1);
-    CHECK(healed->outputs[0].type == "float");
+    const nlohmann::json file = componentFile(nlohmann::json::array({page}));
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(file.dump()), *componentContext(), {.module = "component.gsbp"});
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("strength(hits) {") != std::string::npos);
+    CHECK(result.javascript.find("strength: (...__a) => super.strength(...__a),") != std::string::npos);
 }
 
 TEST_CASE("R10: Call Parent is refused outside an override and on a method without a default")
