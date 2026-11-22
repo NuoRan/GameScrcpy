@@ -5683,8 +5683,8 @@ inline constexpr std::array<std::string_view, 36> kPreludeParts{
         equals: (left, right) => bpTextString(left).toLowerCase() === bpTextString(right).toLowerCase(),
         charAt: (value, index) => {
             const letters = Array.from(bpTextString(value));
-            const at = bpTextCount(index, 1000000);
-            return at < letters.length ? letters[at] : "";
+            const at = Math.trunc(Number(index));
+            return Number.isFinite(at) && at >= 0 && at < letters.length ? letters[at] : "";
         },
         findLast: (value, part) => bpTextString(value).lastIndexOf(bpTextString(part)),
         padRight: (value, width, fill) => {
