@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
@@ -425,6 +426,8 @@ FocusScope {
                 contentHeight: laneColumn.height
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
+
+                T.ScrollBar.vertical: ScrollBar {}
 
                 Column {
                     id: laneColumn

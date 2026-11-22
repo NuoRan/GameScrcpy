@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 
 Dialog {
@@ -91,6 +92,8 @@ Dialog {
         clip: true
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         ColumnLayout {
             id: column

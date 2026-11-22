@@ -146,6 +146,8 @@ T.Popup {
             interactive: contentHeight > height
             clip: true
 
+            T.ScrollBar.vertical: ScrollBar {}
+
             Column {
                 id: list
 
