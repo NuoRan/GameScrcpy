@@ -1,5 +1,6 @@
 #include "gs/bp/Nodes.h"
 
+#include "CodeTypes.h"
 #include "Families.h"
 #include "MacroShared.h"
 #include "TimelineShared.h"
@@ -174,7 +175,7 @@ void decorate(PinSpec& pin, const Asset& asset, const Context& context)
         pin.step = 1.0;
         break;
     case Base::Enum: {
-        const EnumDef* choices = findEnum(asset, parsed->name);
+        const EnumDef* choices = findEnum(context, asset, parsed->name);
         if (choices != nullptr) {
             pin.editor = "choice";
             for (const std::string& option : choices->options) {
@@ -215,7 +216,7 @@ PinSpec dataPin(std::string id, std::string label, std::string type, bool option
     pin.label = std::move(label);
     pin.type = std::move(type);
     pin.optional = optional;
-    pin.defaultValue = defaultValue(asset, pin.type);
+    pin.defaultValue = defaultValue(asset, pin.type, &context);
     decorate(pin, asset, context);
     return pin;
 }
@@ -227,7 +228,7 @@ PinSpec paramPin(const Asset& asset, const Context& context, const Param& param,
     pin.label = param.name;
     pin.type = param.type.empty() ? "any" : param.type;
     pin.optional = optional;
-    pin.defaultValue = param.defaultValue.is_null() ? defaultValue(asset, pin.type) : param.defaultValue;
+    pin.defaultValue = param.defaultValue.is_null() ? defaultValue(asset, pin.type, &context) : param.defaultValue;
     decorate(pin, asset, context);
     return pin;
 }
@@ -1304,7 +1305,7 @@ bool Maker::flow()
         execIn();
         dataIn("value", pinLabel("pin:value", "Value"), on, false);
         if (on.starts_with("enum:")) {
-            const EnumDef* choices = findEnum(a, on.substr(5));
+            const EnumDef* choices = findEnum(c, a, on.substr(5));
             if (choices != nullptr) {
                 for (std::size_t index = 0; index < choices->options.size(); ++index) {
                     execOut("c" + std::to_string(index), choices->options[index]);
@@ -1490,7 +1491,7 @@ bool Maker::data()
     }
     if (type == "struct.make" || type == "struct.break") {
         const std::string id = dataText(n, "struct");
-        const StructDef* shape = findStruct(a, id);
+        const StructDef* shape = findStruct(c, a, id);
         s.tone = Tone::Pure;
         s.icon = "square";
         s.pure = true;
@@ -1519,7 +1520,7 @@ bool Maker::data()
     }
     if (type == "enum.value") {
         const std::string id = dataText(n, "enum");
-        const EnumDef* choices = findEnum(a, id);
+        const EnumDef* choices = findEnum(c, a, id);
         const std::string option = dataText(n, "option");
         s.tone = Tone::Pure;
         s.icon = "layers";
@@ -1615,10 +1616,10 @@ std::string pinTypeOf(const Asset& asset, const Context& context, const TypeRef&
         if (context.api->interfaces.contains(label)) {
             return context.api->derives(label, "Component") ? "component" : "object:" + label;
         }
-        if (const StructDef* shape = findStruct(asset, label); shape != nullptr) {
+        if (const StructDef* shape = findStruct(context, asset, label); shape != nullptr) {
             return "struct:" + shape->id;
         }
-        if (const EnumDef* declared = findEnum(asset, label); declared != nullptr) {
+        if (const EnumDef* declared = findEnum(context, asset, label); declared != nullptr) {
             return "enum:" + declared->id;
         }
         const TypeRef resolved = context.api->resolve(current);
@@ -2517,11 +2518,11 @@ std::string typeTitle(const Asset& asset, const Context& context, std::string_vi
     case Base::Any:
         return text(context, "type:any", "Any");
     case Base::Struct: {
-        const StructDef* shape = findStruct(asset, parsed->name);
+        const StructDef* shape = findStruct(context, asset, parsed->name);
         return shape != nullptr && !shape->name.empty() ? shape->name : text(context, "type:struct", "Structure");
     }
     case Base::Enum: {
-        const EnumDef* choices = findEnum(asset, parsed->name);
+        const EnumDef* choices = findEnum(context, asset, parsed->name);
         return choices != nullptr && !choices->name.empty() ? choices->name : text(context, "type:enum", "Enum");
     }
     case Base::Object:

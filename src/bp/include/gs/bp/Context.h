@@ -117,6 +117,8 @@ struct Context {
     bool readOnly = false;
     std::string baseShape;
     std::string baseRef;
+    std::vector<StructDef> codeStructs;
+    std::vector<EnumDef> codeEnums;
 };
 
 [[nodiscard]] const std::string& baseShapeOf(const Context& context) noexcept;

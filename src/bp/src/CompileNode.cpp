@@ -1,4 +1,5 @@
 #include "CompileShared.h"
+#include "CodeTypes.h"
 #include "Families.h"
 
 #include <algorithm>
@@ -100,17 +101,33 @@ std::string structLiteral(Build& b, const StructDef& def, const nlohmann::json& 
 
 std::string enumLiteral(const EnumDef* def, const nlohmann::json& value)
 {
-    if (value.is_string()) {
-        return jsString(value.get<std::string>());
+    if (def == nullptr) {
+        return value.is_string() ? jsString(value.get<std::string>()) : "\"\"";
     }
-    if (value.is_number_integer() && def != nullptr) {
-        const int index = std::max(0, value.get<int>());
-        if (static_cast<std::size_t>(index) < def->options.size()) {
-            return jsString(def->options[static_cast<std::size_t>(index)]);
+    if (isCodeEnum(*def) && enumHasValue(*def, value)) {
+        for (const std::string& option : def->options) {
+            if (enumValueOf(*def, option) == value) {
+                return enumValueText(*def, option);
+            }
         }
     }
-    if (def != nullptr && !def->options.empty()) {
-        return jsString(def->options.front());
+    if (value.is_string()) {
+        const std::string option = value.get<std::string>();
+        if (std::find(def->options.begin(), def->options.end(), option) != def->options.end()) {
+            return enumValueText(*def, option);
+        }
+        if (!isCodeEnum(*def)) {
+            return jsString(option);
+        }
+    }
+    if (value.is_number_integer()) {
+        const int index = std::max(0, value.get<int>());
+        if (static_cast<std::size_t>(index) < def->options.size()) {
+            return enumValueText(*def, def->options[static_cast<std::size_t>(index)]);
+        }
+    }
+    if (!def->options.empty()) {
+        return enumValueText(*def, def->options.front());
     }
     return "\"\"";
 }
@@ -1078,11 +1095,11 @@ std::string literalOf(Build& b, std::string_view text, const nlohmann::json& val
         }
         return "globalThis.controls[" + jsString(value.get<std::string>()) + "]";
     case Base::Struct: {
-        const StructDef* def = findStruct(b.asset, type.name);
+        const StructDef* def = findStruct(b.context, b.asset, type.name);
         return def == nullptr ? "{}" : structLiteral(b, *def, value);
     }
     case Base::Enum:
-        return enumLiteral(findEnum(b.asset, type.name), value);
+        return enumLiteral(findEnum(b.context, b.asset, type.name), value);
     case Base::Any:
         return jsonLiteral(value);
     case Base::Object:
@@ -1093,7 +1110,7 @@ std::string literalOf(Build& b, std::string_view text, const nlohmann::json& val
 
 std::string defaultOf(Build& b, std::string_view text)
 {
-    return literalOf(b, text, defaultValue(b.asset, text));
+    return literalOf(b, text, defaultValue(b.asset, text, &b.context));
 }
 
 std::string tsType(Build& b, std::string_view text)
@@ -1139,11 +1156,11 @@ std::string tsType(Build& b, std::string_view text)
     case Base::Object:
         return type.name.empty() ? "unknown" : type.name;
     case Base::Struct: {
-        const StructDef* def = findStruct(b.asset, type.name);
+        const StructDef* def = findStruct(b.context, b.asset, type.name);
         return def == nullptr ? "Record<string, unknown>" : tsObject(b, *def);
     }
     case Base::Enum: {
-        const EnumDef* def = findEnum(b.asset, type.name);
+        const EnumDef* def = findEnum(b.context, b.asset, type.name);
         if (def == nullptr || def->options.empty()) {
             return "string";
         }
@@ -1152,7 +1169,7 @@ std::string tsType(Build& b, std::string_view text)
             if (!out.empty()) {
                 out += " | ";
             }
-            out += jsString(option);
+            out += isCodeEnum(*def) ? enumValueText(*def, option) : jsString(option);
         }
         return out;
     }
@@ -1160,7 +1177,7 @@ std::string tsType(Build& b, std::string_view text)
     return "unknown";
 }
 
-std::string enumOptionsArg(const Asset& asset, std::string_view from, std::string_view to)
+std::string enumOptionsArg(const Asset& asset, const Context& context, std::string_view from, std::string_view to)
 {
     const std::optional<Type> source = parseType(from);
     const std::optional<Type> target = parseType(to);
@@ -1170,13 +1187,17 @@ std::string enumOptionsArg(const Asset& asset, std::string_view from, std::strin
     if (!(target->base == Base::Enum || (source->base == Base::Enum && target->base == Base::Int))) {
         return std::string();
     }
-    const EnumDef* def = findEnum(asset, target->base == Base::Enum ? target->name : source->name);
+    const EnumDef* def = findEnum(context, asset, target->base == Base::Enum ? target->name : source->name);
     if (def == nullptr) {
         return std::string();
     }
     std::string text = ", [";
     for (const std::string& option : def->options) {
-        text += jsString(option) + ", ";
+        if (isCodeEnum(*def)) {
+            text += "[" + jsString(option) + ", " + enumValueText(*def, option) + "], ";
+        } else {
+            text += jsString(option) + ", ";
+        }
     }
     return text + "]";
 }
@@ -1196,8 +1217,8 @@ std::string inExpr(Build& b, const Graph& graph, const Node& node, std::string_v
     const std::string from = outputTypeOf(b, graph, wire->from);
     const std::string to = inputTypeOf(b, graph, node, pin);
     if (from != to && fit(from, to) == Fit::Convert) {
-        return "__bp.convert(" + jsString(from) + ", " + jsString(to) + ", " + expr + enumOptionsArg(b.asset, from, to)
-             + ")";
+        return "__bp.convert(" + jsString(from) + ", " + jsString(to) + ", " + expr
+             + enumOptionsArg(b.asset, b.context, from, to) + ")";
     }
     return expr;
 }
@@ -1333,11 +1354,11 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         const std::string from = textData(node, "from", "any");
         const std::string to = textData(node, "to", "any");
         put(b, "return { result: __bp.convert(" + jsString(from) + ", " + jsString(to) + ", "
-                + inExpr(b, graph, node, "value") + enumOptionsArg(b.asset, from, to) + ") };");
+                + inExpr(b, graph, node, "value") + enumOptionsArg(b.asset, b.context, from, to) + ") };");
         return;
     }
     if (node.type == "enum.value") {
-        const EnumDef* def = findEnum(b.asset, textData(node, "enum"));
+        const EnumDef* def = findEnum(b.context, b.asset, textData(node, "enum"));
         const nlohmann::json option = node.data.contains("option") ? node.data["option"] : nlohmann::json();
         std::string text;
         if (def != nullptr && option.is_number_integer()) {
@@ -1350,11 +1371,11 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         } else if (def != nullptr && !def->options.empty()) {
             text = def->options.front();
         }
-        put(b, "return { value: " + jsString(text) + " };");
+        put(b, "return { value: " + (def != nullptr ? enumValueText(*def, text) : jsString(text)) + " };");
         return;
     }
     if (node.type == "struct.make") {
-        const StructDef* def = findStruct(b.asset, textData(node, "struct"));
+        const StructDef* def = findStruct(b.context, b.asset, textData(node, "struct"));
         if (def == nullptr) {
             errorAt(b, "bp.missingType", graph.id, node.id, "", "This struct no longer exists");
             put(b, "return {};");
@@ -1368,7 +1389,7 @@ void emitPureBody(Build& b, const Graph& graph, const Node& node)
         return;
     }
     if (node.type == "struct.break") {
-        const StructDef* def = findStruct(b.asset, textData(node, "struct"));
+        const StructDef* def = findStruct(b.context, b.asset, textData(node, "struct"));
         if (def == nullptr) {
             errorAt(b, "bp.missingType", graph.id, node.id, "", "This struct no longer exists");
             put(b, "return {};");
@@ -1660,24 +1681,30 @@ void emitCase(Build& b, const Graph& graph, const Node& node, std::string_view r
         put(b, "}");
     } else if (type == "flow.switch") {
         const std::string on = textData(node, "on", "int");
-        const EnumDef* def = on.starts_with("enum:") ? findEnum(b.asset, on.substr(5)) : nullptr;
+        const EnumDef* def = on.starts_with("enum:") ? findEnum(b.context, b.asset, on.substr(5)) : nullptr;
         put(b, "const __v = " + inExpr(b, graph, node, "value") + ";");
         const auto cases = node.data.find("cases");
         std::vector<std::string> texts;
         if (cases != node.data.end() && cases->is_array()) {
             for (const nlohmann::json& item : *cases) {
                 if (item.is_string()) {
-                    texts.push_back(jsString(item.get<std::string>()));
+                    const std::string option = item.get<std::string>();
+                    texts.push_back(def != nullptr ? enumValueText(*def, option) : jsString(option));
                 } else if (item.is_number_integer() && def != nullptr) {
                     const int index = std::max(0, item.get<int>());
                     texts.push_back(index < static_cast<int>(def->options.size())
-                                        ? jsString(def->options[static_cast<std::size_t>(index)])
+                                        ? enumValueText(*def, def->options[static_cast<std::size_t>(index)])
                                         : jsString(std::to_string(index)));
                 } else if (item.is_number()) {
                     texts.push_back(numberText(item.get<double>()));
                 } else {
                     texts.push_back("null");
                 }
+            }
+        }
+        if (texts.empty() && def != nullptr) {
+            for (const std::string& option : def->options) {
+                texts.push_back(enumValueText(*def, option));
             }
         }
         if (texts.empty()) {

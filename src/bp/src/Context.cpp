@@ -1,5 +1,7 @@
 #include "gs/bp/Context.h"
 
+#include "CodeTypes.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
 #include "gs/bp/Nodes.h"
@@ -780,6 +782,7 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     std::string code;
     if (readFile(folder / std::string(kCodeLibrary), kMostLibraryBytes, code)) {
         context->external = codeLibraryFunctions(code);
+        readCodeTypes(*context, code);
     }
     readComponentBase(*context, folder, module);
     const std::vector<LoadedBlueprint> blueprints = readBlueprints(folder, module);

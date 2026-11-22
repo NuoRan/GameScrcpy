@@ -1,5 +1,6 @@
 #include "gs/bp/Rules.h"
 
+#include "CodeTypes.h"
 #include "Families.h"
 #include "MacroShared.h"
 #include "TimelineShared.h"
@@ -714,14 +715,14 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
         const std::string id = textField(data, "struct");
         if (id.empty()) {
             missing("bp.missingType", say.text("diag:noChoice"));
-        } else if (findStruct(asset, id) == nullptr) {
+        } else if (findStruct(context, asset, id) == nullptr) {
             missing("bp.missingType", say.fill("diag:missingType", id));
         }
         return;
     }
     if (type == "enum.value") {
         const std::string id = textField(data, "enum");
-        const EnumDef* found = id.empty() ? nullptr : findEnum(asset, id);
+        const EnumDef* found = id.empty() ? nullptr : findEnum(context, asset, id);
         if (found == nullptr) {
             missing("bp.missingType", id.empty() ? say.text("diag:noChoice") : say.fill("diag:missingType", id));
             return;
@@ -795,7 +796,7 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
     if (type == "flow.switch") {
         const std::string on = textField(data, "on");
         const std::optional<Type> parsed = parseType(on);
-        if (parsed.has_value() && parsed->base == Base::Enum && findEnum(asset, parsed->name) == nullptr) {
+        if (parsed.has_value() && parsed->base == Base::Enum && findEnum(context, asset, parsed->name) == nullptr) {
             missing("bp.missingType", say.fill("diag:missingType", parsed->name));
         }
         return;

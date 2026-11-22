@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "CodeTypes.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Types.h"
 
@@ -284,7 +286,7 @@ bool membersSpec(const Asset& asset, const Node& node, const Context& context, N
     spec.icon = "square";
     spec.pure = true;
     const std::string id = textData(node, "struct");
-    const StructDef* shape = findStruct(asset, id);
+    const StructDef* shape = findStruct(context, asset, id);
     const std::string name = shape != nullptr ? shape->name : id;
     spec.title = fillTemplate(nodeText(context, "node:setMembers", "Set Members in %1"), name);
     const std::string type = shape != nullptr ? "struct:" + shape->id : "any";
@@ -354,7 +356,7 @@ void makeFields(const Asset& asset, const Graph&, const Node& node, const Contex
         return;
     }
     const std::string id = textData(node, "struct");
-    const StructDef* shape = findStruct(asset, id);
+    const StructDef* shape = findStruct(context, asset, id);
     named.insert("setStruct");
     fields.push_back(detailField("setStruct", nodeText(context, "detail:apiType", "Type"), "readonly",
                                  shape != nullptr ? shape->name : id));
@@ -396,7 +398,7 @@ FamilyEdit makeEdit(Asset& asset, Graph&, Node& node, const std::string& field, 
         return {};
     }
     const std::string id = field.substr(7);
-    const StructDef* shape = findStruct(asset, textData(node, "struct"));
+    const StructDef* shape = findStruct(context, asset, textData(node, "struct"));
     if (shape == nullptr) {
         return {.handled = true,
                 .reason = fillTemplate(nodeText(context, "diag:missingType", "The type “%1” does not exist"),
@@ -458,6 +460,16 @@ void makeCatalog(const Asset& asset, const Graph&, const Context& context, std::
                                       .english = "Set Members in " + shape.name,
                                       .keywords = "set members struct change keep " + shape.name});
     }
+    for (const StructDef& shape : context.codeStructs) {
+        Node node;
+        node.type = "struct.setMembers";
+        node.data = {{"struct", shape.id}};
+        entries.push_back(FamilyEntry{.id = "struct.setMembers:" + shape.id,
+                                      .group = "types",
+                                      .node = node,
+                                      .english = "Set Members in " + shape.name,
+                                      .keywords = "set members struct change keep code " + shape.name});
+    }
     Node json;
     json.type = "make.json";
     entries.push_back(FamilyEntry{.id = "make.json",
@@ -490,7 +502,7 @@ void makeCheck(const Asset& asset, const Graph& graph, const Node& node, const C
     }
     if (node.type == "struct.setMembers") {
         const std::string id = textData(node, "struct");
-        if (findStruct(asset, id) == nullptr) {
+        if (findStruct(context, asset, id) == nullptr) {
             report("bp.missingType",
                    fillTemplate(nodeText(context, "diag:missingType", "The type “%1” does not exist"), id));
         }
@@ -545,7 +557,7 @@ bool makePure(Build& b, const Graph& graph, const Node& node)
         return false;
     }
     const std::string id = textData(node, "struct");
-    const StructDef* shape = findStruct(b.asset, id);
+    const StructDef* shape = findStruct(b.context, b.asset, id);
     if (shape == nullptr) {
         errorAt(b, "bp.missingType", graph.id, node.id, "", "The structure “{0}” does not exist", id);
         put(b, "return {};");

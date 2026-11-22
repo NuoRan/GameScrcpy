@@ -5039,21 +5039,45 @@ inline constexpr std::array<std::string_view, 37> kPreludeParts{
         const target = String(to === undefined || to === null ? "" : to);
         const source = String(from === undefined || from === null ? "" : from);
         const list = Array.isArray(options) ? options : [];
+        const paired = list.length > 0 && Array.isArray(list[0]);
+        const names = paired ? list.map((item) => String(item[0])) : list;
+        const values = paired ? list.map((item) => item[1]) : list;
+        const enumIndex = (item) => {
+            const at = values.indexOf(item);
+            if (at >= 0) {
+                return at;
+            }
+            return names.indexOf(typeof item === "string" ? item : String(item));
+        };
         if (target.startsWith("enum:")) {
             const name = typeof value === "string" ? value : bpTextOf(value);
-            if (list.includes(name)) {
-                return name;
+            const at = enumIndex(value);
+            if (at >= 0) {
+                return values[at];
             }
-            return list.length > 0 ? list[0] : "";
+            const byName = names.indexOf(name);
+            if (byName >= 0) {
+                return values[byName];
+            }
+            return values.length > 0 ? values[0] : "";
         }
         const cut = target.indexOf("<");
         const base = cut < 0 ? target : target.slice(0, cut);
         if (base === "int" && source.startsWith("enum:")) {
-            const index = list.indexOf(String(value));
-            return index < 0 ? 0 : index;
+            const at = enumIndex(value);
+            if (at < 0) {
+                return 0;
+            }
+            return paired && typeof values[at] === "number" ? values[at] : at;
         }
         switch (base) {
         case "text":
+            if (source.startsWith("enum:") && paired) {
+                const at = enumIndex(value);
+                if (at >= 0) {
+                    return names[at];
+                }
+            }
             return bpTextOf(value);
         case "int":
             return Math.trunc(bpNumber(value));

@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 
+#include "CodeTypes.h"
 #include "TimelineShared.h"
 
 #include "gs/bp/Literals.h"
@@ -287,7 +288,7 @@ bool applyConnection(Asset& asset, Graph& canvas, const Connection& connection, 
     return false;
 }
 
-bool fitsType(const Asset& asset, const Type& type, const Json& value, int depth)
+bool fitsType(const Asset& asset, const Context& context, const Type& type, const Json& value, int depth)
 {
     if (depth > 8) {
         return false;
@@ -298,7 +299,7 @@ bool fitsType(const Asset& asset, const Type& type, const Json& value, int depth
         }
         const Type element = elementOf(type);
         for (const Json& item : value) {
-            if (!fitsType(asset, element, item, depth + 1)) {
+            if (!fitsType(asset, context, element, item, depth + 1)) {
                 return false;
             }
         }
@@ -310,7 +311,7 @@ bool fitsType(const Asset& asset, const Type& type, const Json& value, int depth
         }
         const Type element = elementOf(type);
         for (const auto& item : value.items()) {
-            if (!fitsType(asset, element, item.value(), depth + 1)) {
+            if (!fitsType(asset, context, element, item.value(), depth + 1)) {
                 return false;
             }
         }
@@ -352,7 +353,7 @@ bool fitsType(const Asset& asset, const Type& type, const Json& value, int depth
             && value.contains("width") && value["width"].is_number() && value.contains("height")
             && value["height"].is_number();
     case Base::Struct: {
-        const StructDef* definition = findStruct(asset, type.name);
+        const StructDef* definition = findStruct(context, asset, type.name);
         if (definition == nullptr || !value.is_object()) {
             return false;
         }
@@ -362,19 +363,15 @@ bool fitsType(const Asset& asset, const Type& type, const Json& value, int depth
                 return false;
             }
             const std::optional<Type> fieldType = parseType(found->type);
-            if (!fieldType || !fitsType(asset, *fieldType, field, depth + 1)) {
+            if (!fieldType || !fitsType(asset, context, *fieldType, field, depth + 1)) {
                 return false;
             }
         }
         return true;
     }
     case Base::Enum: {
-        const EnumDef* definition = findEnum(asset, type.name);
-        if (definition == nullptr || !value.is_string()) {
-            return false;
-        }
-        const std::string option = value.get<std::string>();
-        return std::ranges::find(definition->options, option) != definition->options.end();
+        const EnumDef* definition = findEnum(context, asset, type.name);
+        return definition != nullptr && enumHasValue(*definition, value);
     }
     case Base::Object:
         return value.is_object();
@@ -384,7 +381,7 @@ bool fitsType(const Asset& asset, const Type& type, const Json& value, int depth
     return false;
 }
 
-bool fitsPin(const Asset& asset, const PinSpec& pin, const Json& value)
+bool fitsPin(const Asset& asset, const Context& context, const PinSpec& pin, const Json& value)
 {
     if (value.is_string() && !pin.choices.empty()) {
         const std::string choice = value.get<std::string>();
@@ -405,7 +402,7 @@ bool fitsPin(const Asset& asset, const PinSpec& pin, const Json& value)
         return true;
     }
     const std::optional<Type> type = parseType(pin.type);
-    return type.has_value() && fitsType(asset, *type, value, 0);
+    return type.has_value() && fitsType(asset, context, *type, value, 0);
 }
 
 }
@@ -599,7 +596,7 @@ Outcome Blueprint::setValue(std::string_view node, std::string_view pin, const n
         if (const std::string problem = literalProblem(asset(), context(), found->type, value); !problem.empty()) {
             return refuse(problem);
         }
-        if (!fitsPin(asset(), *found, value)) {
+        if (!fitsPin(asset(), context(), *found, value)) {
             return refused(context(), "reason:badValue");
         }
     }
@@ -1403,7 +1400,7 @@ Outcome Blueprint::promoteToVariable(std::string_view page, std::string_view nod
         start = chosen->defaultValue;
     }
     if (start.is_null()) {
-        start = defaultValue(next, chosen->type);
+        start = defaultValue(next, chosen->type, &context());
     }
     Variable created;
     created.id = freshId(next, 'v');
@@ -1913,7 +1910,7 @@ Outcome nestSelection(const Blueprint& blueprint, std::string_view page, const s
             param.name = paramName(baseName);
             param.type = type;
             if (!group.exec) {
-                param.defaultValue = defaultValue(next, type);
+                param.defaultValue = defaultValue(next, type, &context());
             }
             param.extra = Json::object();
             group.id = param.id;

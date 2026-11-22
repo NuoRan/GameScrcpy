@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "CodeTypes.h"
+
 #include <algorithm>
 #include <iterator>
 #include <set>
@@ -154,7 +156,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         return true;
     }
     if (type == "flow.forEachEnum") {
-        const EnumDef* def = findEnum(asset, textData(node, "enum"));
+        const EnumDef* def = findEnum(context, asset, textData(node, "enum"));
         s.tone = Tone::Flow;
         s.icon = "layers";
         s.title = nodeText(context, "node:forEachEnum", "For Each Enum");
@@ -177,7 +179,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
     return false;
 }
 
-void flowCatalog(const Asset& asset, const Graph&, const Context&, std::vector<FamilyEntry>& entries)
+void flowCatalog(const Asset& asset, const Graph&, const Context& context, std::vector<FamilyEntry>& entries)
 {
     const auto put = [&entries](std::string id, std::string group, Node node, std::string english,
                                 std::string keywords) {
@@ -202,6 +204,8 @@ void flowCatalog(const Asset& asset, const Graph&, const Context&, std::vector<F
     Node eachEnum = make("flow.forEachEnum");
     if (!asset.enums.empty()) {
         eachEnum.data["enum"] = asset.enums.front().id;
+    } else if (!context.codeEnums.empty()) {
+        eachEnum.data["enum"] = context.codeEnums.front().id;
     }
     put("flow.forEachEnum", "flow", std::move(eachEnum), "For Each Enum", "loop enum each option");
 }
@@ -216,6 +220,9 @@ void flowFields(const Asset& asset, const Graph&, const Node& node, const Contex
     nlohmann::ordered_json made = detailField("enum", nodeText(context, "detail:enum", "Enum"), "choice",
                                               textData(node, "enum"));
     for (const EnumDef& def : asset.enums) {
+        made["choices"].push_back(detailChoice(def.id, def.name.empty() ? def.id : def.name));
+    }
+    for (const EnumDef& def : context.codeEnums) {
         made["choices"].push_back(detailChoice(def.id, def.name.empty() ? def.id : def.name));
     }
     fields.push_back(std::move(made));
@@ -234,7 +241,7 @@ FamilyEdit flowEdit(Asset& asset, Graph& graph, Node& node, const std::string& f
         return made;
     }
     const std::string id = value.get<std::string>();
-    if (!id.empty() && findEnum(asset, id) == nullptr) {
+    if (!id.empty() && findEnum(context, asset, id) == nullptr) {
         made.reason = fillTemplate(nodeText(context, "reason:unknownTarget", "“%1” does not exist"), id);
         return made;
     }
@@ -266,7 +273,7 @@ void flowCheck(const Asset& asset, const Graph& graph, const Node& node, const C
     if (chosen.empty()) {
         made.code = "bp.noEnumChosen";
         made.text = nodeText(context, "diag:noEnumChosen", "Choose the enum to loop over");
-    } else if (findEnum(asset, chosen) == nullptr) {
+    } else if (findEnum(context, asset, chosen) == nullptr) {
         made.code = "bp.missingEnum";
         made.text = fillTemplate(nodeText(context, "diag:missingEnum", "The enum “%1” does not exist"), chosen);
     } else {
@@ -301,7 +308,7 @@ void emitEnumLoop(Build& b, std::string_view runner, const Wire& body, const Enu
     }
     std::string options = "[";
     for (const std::string& option : def.options) {
-        options += jsString(option) + ", ";
+        options += enumValueText(def, option) + ", ";
     }
     options += "]";
     put(b, "const __options = " + options + ";");
@@ -360,7 +367,7 @@ bool flowExec(Build& b, const Graph& graph, const Node& node, std::string_view r
         return true;
     }
     if (type == "flow.forEachEnum") {
-        const EnumDef* def = findEnum(b.asset, textData(node, "enum"));
+        const EnumDef* def = findEnum(b.context, b.asset, textData(node, "enum"));
         if (def == nullptr) {
             const std::string chosen = textData(node, "enum");
             if (chosen.empty()) {
