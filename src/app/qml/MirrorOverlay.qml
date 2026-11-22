@@ -1261,7 +1261,12 @@ Item {
             text: qsTr("Volume")
             enabled: muteCommand.enabled
             selected: volumePanel.visible
-            onClicked: volumePanel.visible ? volumePanel.close() : volumePanel.open()
+            onClicked: {
+                if (volumePanel.visible)
+                    volumePanel.close()
+                else
+                    volumePanel.open()
+            }
 
             T.Popup {
                 id: volumePanel
