@@ -23,6 +23,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJSValue>
@@ -1252,6 +1253,130 @@ void BlueprintModel::setView(double x, double y, double zoom)
         emit viewStateChanged();
     }
     schedulePersonalSave();
+}
+
+namespace {
+
+QVariantMap parentOfComponent(const QString& ref)
+{
+    QVariantMap made;
+    if (ref.isEmpty()) {
+        return made;
+    }
+    QString title = ref;
+    if (ComponentLibrary* library = ComponentLibrary::instance(); library != nullptr) {
+        if (const ComponentEntry* entry = library->find(ref); entry != nullptr && !entry->name.isEmpty()) {
+            title = entry->name;
+        }
+    }
+    made.insert(QStringLiteral("title"), title);
+    made.insert(QStringLiteral("kind"), QStringLiteral("component"));
+    made.insert(QStringLiteral("ref"), ref);
+    return made;
+}
+
+void resolveAcrossFiles(const QString& root, bp::Definition& found)
+{
+    if (root.isEmpty() || found.file.empty()) {
+        return;
+    }
+    QFile file(QDir(root).filePath(qs(found.file)));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    const QByteArray bytes = file.readAll();
+    const bp::ReadResult read =
+        bp::readAsset(std::string(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    if (!read.asset) {
+        return;
+    }
+    for (const bp::Graph& graph : read.asset->graphs) {
+        if (graph.kind == bp::GraphKind::Function && graph.name == found.symbol) {
+            found.page = graph.id;
+            return;
+        }
+        for (const bp::Node& node : graph.nodes) {
+            if (node.type != "event.custom" || !node.data.is_object()) {
+                continue;
+            }
+            const auto name = node.data.find("name");
+            if (name != node.data.end() && name->is_string() && name->get<std::string>() == found.symbol) {
+                found.page = graph.id;
+                found.node = node.id;
+                return;
+            }
+        }
+    }
+}
+
+}
+
+QVariantMap BlueprintModel::definition(const QString& node) const
+{
+    QVariantMap made;
+    if (m_bp == nullptr) {
+        return made;
+    }
+    bp::Definition found = m_bp->definition(utf8(node));
+    if (found.kind.empty()) {
+        return made;
+    }
+    if (found.kind == "file" && found.page.empty() && !found.symbol.empty()) {
+        resolveAcrossFiles(folder().isEmpty() ? documentFolder() : folder(), found);
+    }
+    made.insert(QStringLiteral("kind"), qs(found.kind));
+    made.insert(QStringLiteral("file"), qs(found.file));
+    made.insert(QStringLiteral("page"), qs(found.page));
+    made.insert(QStringLiteral("node"), qs(found.node));
+    made.insert(QStringLiteral("symbol"), qs(found.symbol));
+    made.insert(QStringLiteral("topic"), qs(found.topic));
+    return made;
+}
+
+QVariantMap BlueprintModel::parentClass() const
+{
+    QVariantMap made;
+    if (m_bp == nullptr || m_context == nullptr) {
+        return made;
+    }
+    const auto shapeParent = [this](const QString& shape) {
+        QVariantMap entry;
+        if (shape.isEmpty() || shape == QStringLiteral("none")) {
+            return entry;
+        }
+        QString title = qs(m_labels.text("type:" + utf8(shape)));
+        if (title.isEmpty()) {
+            title = shape;
+        }
+        entry.insert(QStringLiteral("title"), title);
+        entry.insert(QStringLiteral("kind"), QStringLiteral("help"));
+        entry.insert(QStringLiteral("topic"), QStringLiteral("keymap-editor"));
+        return entry;
+    };
+    const bp::Asset& asset = m_bp->asset();
+    if (asset.kind == bp::AssetKind::Component) {
+        const QString base = qs(asset.component.base);
+        if (base.startsWith(QStringLiteral("component:"))) {
+            return parentOfComponent(base.mid(10));
+        }
+        if (base.startsWith(QStringLiteral("builtin:"))) {
+            return shapeParent(base.mid(8));
+        }
+        return made;
+    }
+    if (asset.kind != bp::AssetKind::Control) {
+        return made;
+    }
+    for (const bp::ControlInfo& control : m_context->controls) {
+        if (control.id != m_context->ownControl) {
+            continue;
+        }
+        if (!control.component.empty()) {
+            return parentOfComponent(qs(control.component));
+        }
+        return shapeParent(qs(control.type));
+    }
+    return made;
 }
 
 QString BlueprintModel::open(const QString& node)

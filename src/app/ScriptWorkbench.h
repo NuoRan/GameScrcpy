@@ -315,6 +315,7 @@ public:
     Q_INVOKABLE QString saveDebugRecord();
     Q_INVOKABLE bool openDebugRecord(const QUrl& folder);
     Q_INVOKABLE int openRecorded(const QString& path);
+    Q_INVOKABLE int openSymbol(const QString& path, const QString& symbol);
     Q_INVOKABLE void pickOnPicture(const QString& node, const QString& pin, const QString& kind, const QString& prompt);
     [[nodiscard]] DebugRecord* debugRecord() noexcept { return &m_record; }
     [[nodiscard]] QUrl debugRecordsFolder() const;

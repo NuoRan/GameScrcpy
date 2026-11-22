@@ -1012,3 +1012,27 @@ TEST_CASE("R10: a file is renamed in its folder and keeps its extension")
     CHECK(renamedFilePath(u"helper.ts", QStringLiteral("   "), problem).isEmpty());
     CHECK_FALSE(problem.isEmpty());
 }
+
+TEST_CASE("R10: an exported symbol is found on the line that declares it")
+{
+    const QString text = QStringLiteral("const before = 1;\n"
+                                        "export async function pick() {}\n"
+                                        "export const aim = 1;\n"
+                                        "export default class Wheel {}\n"
+                                        "function hidden() {}\n"
+                                        "export function wheel() {}\n");
+    const SourcePlace pick = symbolPlace(text, QStringLiteral("pick"));
+    CHECK(pick.line == 2);
+    CHECK(pick.column == 23);
+    const SourcePlace aim = symbolPlace(text, QStringLiteral("aim"));
+    CHECK(aim.line == 3);
+    CHECK(aim.column == 14);
+    const SourcePlace wheel = symbolPlace(text, QStringLiteral("Wheel"));
+    CHECK(wheel.line == 4);
+    CHECK(wheel.column == 22);
+    const SourcePlace hidden = symbolPlace(text, QStringLiteral("hidden"));
+    CHECK(hidden.line == 1);
+    CHECK(hidden.column == 1);
+    CHECK(symbolPlace(text, QStringLiteral("absent")).line == 1);
+    CHECK(symbolPlace(text, QString()).line == 1);
+}

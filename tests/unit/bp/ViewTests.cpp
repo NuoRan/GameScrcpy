@@ -738,3 +738,123 @@ TEST_CASE("R10: macros are pages, collapsed graphs open under their parent, the 
     REQUIRE(entryPin != nullptr);
     CHECK((*entryPin)["type"] == "exec");
 }
+
+TEST_CASE("R10: every block says where its definition lives")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "aiming", "type": "bool", "default": false } ],
+  "dispatchers": [ { "id": "d1", "name": "Swapped", "params": [] } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "Event Graph", "nodes": [
+        { "id": "n1", "type": "call.function", "x": 40, "y": 40, "data": { "function": "f1" } },
+        { "id": "n2", "type": "flow.machine", "x": 40, "y": 160, "data": { "machine": "m1" } },
+        { "id": "n3", "type": "machine.state", "x": 40, "y": 280, "data": { "state": "s1" } },
+        { "id": "n4", "type": "graph.collapsed", "x": 40, "y": 400, "data": { "graph": "y1" } },
+        { "id": "n5", "type": "call.macro", "x": 40, "y": 520, "data": { "macro": "x1" } },
+        { "id": "n6", "type": "call.macro", "x": 40, "y": 640,
+          "data": { "file": "library.gsbp", "macro": "x9" } },
+        { "id": "n7", "type": "call.blueprint", "x": 40, "y": 760,
+          "data": { "file": "library.gsbp", "name": "Shoot" } },
+        { "id": "n8", "type": "call.library", "x": 40, "y": 880, "data": { "name": "Pick" } },
+        { "id": "n9", "type": "call.event", "x": 300, "y": 40, "data": { "event": "e1" } },
+        { "id": "n10", "type": "delegate.create", "x": 300, "y": 160, "data": { "target": "event:e1" } },
+        { "id": "n11", "type": "delegate.create", "x": 300, "y": 280,
+          "data": { "target": "library:library.ts:Aim" } },
+        { "id": "n12", "type": "dispatcher.call", "x": 300, "y": 400, "data": { "dispatcher": "d1" } },
+        { "id": "n13", "type": "var.get", "x": 300, "y": 520, "data": { "variable": "v1" } },
+        { "id": "n14", "type": "var.get", "x": 300, "y": 640, "data": { "profileVar": "vars.inCar" } },
+        { "id": "n15", "type": "var.set", "x": 300, "y": 760, "data": { "profileVar": "globals.afk" } },
+        { "id": "n16", "type": "event.control", "x": 300, "y": 880, "data": { "control": "holdF" } },
+        { "id": "n17", "type": "call.api", "x": 560, "y": 40, "data": { "member": "touch.tap" } },
+        { "id": "n18", "type": "object.call", "x": 560, "y": 160,
+          "data": { "owner": "Hold", "member": "holdFor" } },
+        { "id": "n19", "type": "math.expression", "x": 560, "y": 280, "data": {} },
+        { "id": "n20", "type": "var.get", "x": 560, "y": 400, "data": { "variable": "v2" } },
+        { "id": "n21", "type": "state.goto", "x": 560, "y": 640, "data": { "state": "s1" } },
+        { "id": "e1", "type": "event.custom", "x": 560, "y": 520, "data": { "name": "Found" } }
+      ], "wires": [], "comments": [] },
+    { "id": "f1", "kind": "function", "name": "Combo",
+      "locals": [ { "id": "v2", "name": "left", "type": "int", "default": 0 } ],
+      "nodes": [], "wires": [], "comments": [] },
+    { "id": "m1", "kind": "machine", "name": "Idle", "nodes": [], "wires": [], "comments": [] },
+    { "id": "s1", "kind": "state", "name": "Lobby", "machine": "m1", "nodes": [], "wires": [], "comments": [] },
+    { "id": "x1", "kind": "macro", "name": "Shoot", "nodes": [], "wires": [], "comments": [] },
+    { "id": "y1", "kind": "collapsed", "name": "Steps", "nodes": [], "wires": [], "comments": [] }
+  ]
+})");
+    const Blueprint bp(std::make_shared<const Asset>(asset), viewContext());
+
+    const Definition function = bp.definition("n1");
+    CHECK(function.kind == "page");
+    CHECK(function.page == "f1");
+    CHECK(bp.open("n1") == "f1");
+
+    CHECK(bp.definition("n2").page == "m1");
+    CHECK(bp.definition("n3").page == "s1");
+    CHECK(bp.definition("n21").page == "s1");
+    CHECK(bp.definition("n4").page == "y1");
+    CHECK(bp.definition("n5").page == "x1");
+
+    const Definition other = bp.definition("n6");
+    CHECK(other.kind == "file");
+    CHECK(other.file == "library.gsbp");
+    CHECK(other.page == "x9");
+    CHECK(bp.open("n6") == "file:library.gsbp");
+
+    const Definition call = bp.definition("n7");
+    CHECK(call.kind == "file");
+    CHECK(call.file == "library.gsbp");
+    CHECK(call.symbol == "Shoot");
+    CHECK(call.page.empty());
+
+    const Definition code = bp.definition("n8");
+    CHECK(code.kind == "code");
+    CHECK(code.file == "library.ts");
+    CHECK(code.symbol == "Pick");
+
+    const Definition event = bp.definition("n9");
+    CHECK(event.kind == "node");
+    CHECK(event.node == "e1");
+    CHECK(bp.definition("n10").node == "e1");
+    CHECK(bp.definition("n11").kind == "code");
+    CHECK(bp.definition("n11").file == "library.ts");
+    CHECK(bp.definition("n11").symbol == "Aim");
+
+    const Definition dispatcher = bp.definition("n12");
+    CHECK(dispatcher.kind == "dispatcher");
+    CHECK(dispatcher.symbol == "d1");
+
+    const Definition variable = bp.definition("n13");
+    CHECK(variable.kind == "variable");
+    CHECK(variable.node == "variable:v1");
+    CHECK(variable.symbol == "v1");
+    const Definition local = bp.definition("n20");
+    CHECK(local.kind == "variable");
+    CHECK(local.node == "local:v2");
+    CHECK(bp.definition("n14").node == "var:inCar");
+    CHECK(bp.definition("n15").node == "global:afk");
+
+    const Definition control = bp.definition("n16");
+    CHECK(control.kind == "control");
+    CHECK(control.symbol == "holdF");
+    CHECK(control.file == "controls/holdF.gsbp");
+    Context withCode = *viewContext();
+    withCode.files = {"controls/holdF.ts"};
+    const Blueprint coded(std::make_shared<const Asset>(asset), std::make_shared<Context>(withCode));
+    CHECK(coded.definition("n16").file == "controls/holdF.ts");
+
+    const Definition api = bp.definition("n17");
+    CHECK(api.kind == "help");
+    CHECK(api.topic == "touch.tap");
+    CHECK(api.symbol == "touch.tap");
+    const Definition member = bp.definition("n18");
+    CHECK(member.kind == "help");
+    CHECK(member.topic == "Hold.holdFor");
+    CHECK(member.symbol == "Hold.holdFor");
+
+    CHECK(bp.definition("n19").kind.empty());
+    CHECK(bp.definition("e1").kind.empty());
+    CHECK(bp.definition("missing").kind.empty());
+    CHECK(bp.open("n19").empty());
+}

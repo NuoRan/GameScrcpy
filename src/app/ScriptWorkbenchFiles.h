@@ -41,6 +41,13 @@ struct ScriptFile {
 [[nodiscard]] bool controlBlueprintsIn(const QString& folder);
 [[nodiscard]] bool recordingFolderReady(const QString& folder);
 
+struct SourcePlace {
+    int line = 1;
+    int column = 1;
+};
+
+[[nodiscard]] SourcePlace symbolPlace(const QString& text, const QString& symbol);
+
 struct ScriptProblem {
     QString file;
     bool inside = false;

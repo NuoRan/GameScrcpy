@@ -165,15 +165,94 @@ Item {
             view.openTimeline(node)
             return
         }
-        const page = blueprintModel.open(node)
-        if (page === "")
+        view.openDefinition(node)
+    }
+
+    function openDefinition(node: string) {
+        const found = blueprintModel.definition(node) ?? ({})
+        const kind = String(found.kind ?? "")
+        if (kind === "")
             return
-        if (page.startsWith("file:")) {
-            view.bench.open(page.substring(5))
+        if (kind === "page") {
+            const page = String(found.page ?? "")
+            if (page !== "" && blueprintModel.page !== page)
+                blueprintModel.page = page
             return
         }
-        if (blueprintModel.page !== page)
-            blueprintModel.page = page
+        if (kind === "file") {
+            view.openReference(String(found.file ?? ""), String(found.page ?? ""), String(found.node ?? ""))
+            return
+        }
+        if (kind === "code") {
+            view.jumpSymbol(String(found.file ?? ""), String(found.symbol ?? ""))
+            return
+        }
+        if (kind === "node") {
+            const key = String(found.node ?? "")
+            if (key !== "")
+                blueprintModel.focusNode(key)
+            return
+        }
+        if (kind === "variable") {
+            view.selectMember("vars", String(found.node ?? ""))
+            const key = String(found.symbol ?? "")
+            if (key !== "")
+                blueprintModel.editVariable(key)
+            return
+        }
+        if (kind === "dispatcher") {
+            view.selectMember("dispatchers", "dispatcher:" + String(found.symbol ?? ""))
+            return
+        }
+        if (kind === "control") {
+            const file = String(found.file ?? "")
+            if (file === "")
+                return
+            const index = view.bench.open(file)
+            if (index >= 0) {
+                view.bench.current = index
+                return
+            }
+            view.reference(String(found.symbol ?? ""))
+            return
+        }
+        if (kind === "help")
+            Commands.trigger("app.help", view.helpTopic(String(found.topic ?? "")))
+    }
+
+    function helpTopic(name: string): string {
+        const dot = name.indexOf(".")
+        if (dot > 0) {
+            const page = "api/" + name.substring(0, dot)
+            if (HelpLibrary.contains(page))
+                return page
+        }
+        return "api"
+    }
+
+    function selectMember(section: string, key: string) {
+        if (key === "")
+            return
+        blueprintSidebar.currentItem = { section: section, item: key, member: "" }
+    }
+
+    function jumpSymbol(path: string, symbol: string) {
+        if (path === "")
+            return
+        view.bench.openSymbol(path, symbol)
+    }
+
+    function openParent() {
+        const parent = blueprintModel.parentClass ?? ({})
+        const kind = String(parent.kind ?? "")
+        if (kind === "component") {
+            const problem = DeviceManager.openComponent(String(parent.ref ?? ""))
+            if (problem !== "")
+                view.report(problem)
+        } else if (kind === "help") {
+            const topic = String(parent.topic ?? "keymap-editor")
+            Commands.trigger("app.help", HelpLibrary.contains(topic) ? topic : "keymap-editor")
+        }
     }
 
     function focusReference(page: string, node: string) {
@@ -1073,8 +1152,10 @@ Item {
                 pages: blueprintModel.pages
                 crumbs: blueprintModel.crumbs
                 current: blueprintModel.page
+                parentTitle: blueprintModel.parentClass.title ?? ""
                 onPageChosen: key => blueprintModel.page = key
                 onCrumbChosen: key => blueprintModel.page = key
+                onParentChosen: view.openParent()
             }
 
             BlueprintStatusChip {
@@ -1185,6 +1266,7 @@ Item {
             check: (from, fromPin, to, toPin) => blueprintModel.check(from, fromPin, to, toPin)
             catalog: (fromNode, fromPin, query) => blueprintModel.catalog(fromNode, fromPin, query)
             referenceTargets: node => blueprintModel.referenceTargets(node)
+            definitionOf: node => blueprintModel.definition(node)
             describePin: (node, pin) => blueprintModel.pinHint(node, pin)
             favorites: blueprintModel.favoriteBlocks
             watchedPins: blueprintModel.watchedPins

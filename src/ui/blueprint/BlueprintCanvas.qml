@@ -28,6 +28,7 @@ FocusScope {
     property string pendingFocus: ""
     property var referenceTargets: null
     property var describePin: null
+    property var definitionOf: null
     property var favorites: []
     property var watchedPins: []
 
@@ -116,6 +117,14 @@ FocusScope {
             return
         pendingFocus = key
         internal.focusPending()
+    }
+
+    function hasDefinition(key: string): bool {
+        const ask = canvas.definitionOf
+        if (key === "" || typeof ask !== "function")
+            return false
+        const found = ask(key)
+        return found !== null && found !== undefined && String(found.kind ?? "") !== ""
     }
 
     function keepInView(key: string) {
@@ -1356,6 +1365,9 @@ FocusScope {
             case Qt.Key_H:
                 return (event.modifiers & Qt.ShiftModifier) !== 0 && (event.modifiers & Qt.AltModifier) !== 0
                        && (event.modifiers & Qt.ControlModifier) === 0 ? "distributeH" : ""
+            case Qt.Key_G:
+                return (event.modifiers & Qt.AltModifier) !== 0
+                       && (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) === 0 ? "definition" : ""
             case Qt.Key_Q:
                 return plain ? "straighten" : ""
             case Qt.Key_F9:
@@ -1473,6 +1485,12 @@ FocusScope {
                 if (!canvas.readOnly)
                     straighten()
                 break
+            case "definition": {
+                const chosen = selectedNodes()
+                if (chosen.length === 1)
+                    canvas.opened(chosen[0])
+                break
+            }
             case "alignLeft":
             case "alignRight":
             case "alignTop":
@@ -2391,11 +2409,13 @@ FocusScope {
         }
         MenuSeparator {}
         MenuItem {
-            objectName: "bpMenuOpen"
-            visible: nodeMenu.kind === "machine" || nodeMenu.kind === "state" || nodeMenu.kind === "collapsed"
-                     || nodeMenu.kind === "macro" || (nodeMenu.info.tone ?? "") === "custom"
+            objectName: "bpMenuDefinition"
+            visible: !nodeMenu.several
             height: visible ? implicitHeight : 0
-            text: qsTr("Open")
+            iconName: "navigation"
+            text: qsTr("Go to definition")
+            shortcut: "Alt+G"
+            enabled: canvas.hasDefinition(nodeMenu.target)
             onTriggered: canvas.opened(nodeMenu.target)
         }
         MenuItem {
@@ -2468,8 +2488,11 @@ FocusScope {
         onClosed: internal.restoreFocus()
 
         MenuItem {
-            objectName: "bpStateOpen"
-            text: qsTr("Open")
+            objectName: "bpStateDefinition"
+            iconName: "navigation"
+            text: qsTr("Go to definition")
+            shortcut: "Alt+G"
+            enabled: canvas.hasDefinition(stateMenu.target)
             onTriggered: canvas.opened(stateMenu.target)
         }
         MenuItem {
