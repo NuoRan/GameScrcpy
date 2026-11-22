@@ -1009,7 +1009,7 @@ void emitEventPayload(Build& b, const Graph& graph, const Node& node)
         }
     } else {
         for (const PinSpec& pin : spec.outputs) {
-            if (pin.exec || pin.id == "delegate") {
+            if (pin.exec) {
                 continue;
             }
             text += " " + jsString(pin.id) + ": __x === undefined || __x === null ? undefined : __x["
