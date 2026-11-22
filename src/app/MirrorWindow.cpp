@@ -861,8 +861,14 @@ void MirrorWindow::setEditor(ProfileEditor* editor)
         setGeometry(m_editRestore);
         layoutContent();
     } else if (resizable) {
-        resize(width() + reservedRight() - oldRight,
-               height() + reservedTop() - oldTop + reservedBottom() - oldBottom);
+        const QSize wanted(width() + reservedRight() - oldRight,
+                           height() + reservedTop() - oldTop + reservedBottom() - oldBottom);
+        const QRect area = screen() != nullptr ? screen()->availableGeometry() : QRect(position(), wanted);
+        QRect next(position(), QSize(std::min(wanted.width(), area.width()),
+                                     std::min(wanted.height(), area.height())));
+        next.moveLeft(std::clamp(next.left(), area.left(), std::max(area.left(), area.right() + 1 - next.width())));
+        next.moveTop(std::clamp(next.top(), area.top(), std::max(area.top(), area.bottom() + 1 - next.height())));
+        setGeometry(next);
     } else {
         layoutContent();
     }
