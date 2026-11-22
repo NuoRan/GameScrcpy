@@ -675,6 +675,9 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         Json event = field("event", say(context, "detail:event"), "choice", current);
         bool found = false;
         for (const OverrideChoice& choice : overridableMembers(context)) {
+            if (choice.returns) {
+                continue;
+            }
             event["choices"].push_back(choiceOf(choice.name, choice.title));
             found = found || choice.name == current;
         }
