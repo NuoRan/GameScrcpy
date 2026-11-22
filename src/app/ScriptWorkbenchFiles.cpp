@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QJsonValue>
+#include <QRegularExpression>
 
 #include <algorithm>
 #include <array>
@@ -232,6 +233,28 @@ QString logicEntryIn(const QString& folder)
         }
     }
     return {};
+}
+
+SourcePlace symbolPlace(const QString& text, const QString& symbol)
+{
+    SourcePlace place;
+    if (symbol.isEmpty()) {
+        return place;
+    }
+    const QRegularExpression pattern(
+        QStringLiteral("\\bexport\\s+(?:default\\s+)?(?:async\\s+)?(?:function|const|let|class)\\s+(%1)\\b")
+            .arg(QRegularExpression::escape(symbol)));
+    const QStringList lines = text.split(u'\n');
+    for (int at = 0; at < lines.size(); ++at) {
+        const QRegularExpressionMatch match = pattern.match(lines.at(at));
+        if (!match.hasMatch()) {
+            continue;
+        }
+        place.line = at + 1;
+        place.column = static_cast<int>(match.capturedStart(1)) + 1;
+        break;
+    }
+    return place;
 }
 
 bool recordingFolderReady(const QString& folder)

@@ -86,6 +86,7 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QString diffBase READ diffBase WRITE setDiffBase NOTIFY diffBaseChanged FINAL)
     Q_PROPERTY(QVariantList diffRemoved READ diffRemoved NOTIFY graphChanged FINAL)
     Q_PROPERTY(QVariantMap blueprintReferences READ blueprintReferences NOTIFY blueprintReferencesChanged FINAL)
+    Q_PROPERTY(QVariantMap parentClass READ parentClass NOTIFY graphChanged FINAL)
     Q_PROPERTY(QStringList favoriteBlocks READ favoriteBlocks NOTIFY favoritesChanged FINAL)
     Q_PROPERTY(QVariantList watches READ watches NOTIFY watchesChanged FINAL)
     Q_PROPERTY(QVariantMap watchValues READ watchValues NOTIFY watchValuesChanged FINAL)
@@ -133,6 +134,7 @@ public:
     void setDiffBase(const QString& base);
     [[nodiscard]] QVariantList diffRemoved() const { return m_diffRemoved; }
     [[nodiscard]] QVariantMap blueprintReferences() const { return m_references; }
+    [[nodiscard]] QVariantMap parentClass() const;
     [[nodiscard]] QStringList favoriteBlocks() const { return m_favorites; }
     [[nodiscard]] QVariantList watches() const;
     [[nodiscard]] QVariantMap watchValues() const { return m_watchValues; }
@@ -168,6 +170,7 @@ public:
     Q_INVOKABLE QString alignNodes(const QStringList& keys, const QString& mode);
     Q_INVOKABLE void measured(const QVariantMap& sizes);
     Q_INVOKABLE void setView(double x, double y, double zoom);
+    Q_INVOKABLE QVariantMap definition(const QString& node) const;
     Q_INVOKABLE QString open(const QString& node);
     Q_INVOKABLE QString editDetail(const QString& name, const QVariant& value);
     Q_INVOKABLE QVariantMap timeline(const QString& node) const;

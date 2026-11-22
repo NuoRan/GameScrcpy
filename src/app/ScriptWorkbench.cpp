@@ -932,6 +932,18 @@ int ScriptWorkbench::openRecorded(const QString& path)
     return m_current;
 }
 
+int ScriptWorkbench::openSymbol(const QString& path, const QString& symbol)
+{
+    const int index = open(path);
+    ScriptDocument* document = index >= 0 ? m_documents.at(index) : nullptr;
+    if (document == nullptr) {
+        return index;
+    }
+    const SourcePlace place = symbolPlace(document->text(), symbol);
+    emit revealRequested(document->path(), place.line, place.column);
+    return index;
+}
+
 std::vector<ScriptProblem> ScriptWorkbench::problemsFor(const QString& path) const
 {
     std::vector<ScriptProblem> found;
