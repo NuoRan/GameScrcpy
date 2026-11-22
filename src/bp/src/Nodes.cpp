@@ -530,17 +530,7 @@ private:
 
     [[nodiscard]] std::string paramLabel(std::string_view owner, std::string_view name) const
     {
-        if (c.labels != nullptr) {
-            std::string made = c.labels->text("param:" + std::string(owner) + "." + std::string(name));
-            if (!made.empty()) {
-                return made;
-            }
-            made = c.labels->text("param:" + std::string(name));
-            if (!made.empty()) {
-                return made;
-            }
-        }
-        return std::string(name);
+        return detail::fieldLabel(c, owner, name);
     }
 
     [[nodiscard]] std::string keyName(std::string_view key) const

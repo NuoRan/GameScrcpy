@@ -21,6 +21,8 @@ struct FamilyLabel {
 constexpr FamilyLabel kObjects[] = {
     {"group:objects", QT_TRANSLATE_NOOP("Blueprint", "Objects")},
     {"node:self", QT_TRANSLATE_NOOP("Blueprint", "Self")},
+    {"node:objectGet", QT_TRANSLATE_NOOP("Blueprint", "Get %1")},
+    {"node:objectSet", QT_TRANSLATE_NOOP("Blueprint", "Set %1")},
     {"pin:self", QT_TRANSLATE_NOOP("Blueprint", "Self")},
     {"reason:selfHere", QT_TRANSLATE_NOOP("Blueprint", "Self only exists inside a component or control blueprint")},
     {"diag:selfHere", QT_TRANSLATE_NOOP("Blueprint", "Self only exists inside a component or control blueprint")},

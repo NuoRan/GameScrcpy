@@ -344,14 +344,15 @@ struct MemberPins {
         const Api& api = *context.api;
         if (!bind) {
             for (const TypeParam& param : member.params) {
+                const std::string label = fieldLabel(context, member.label, param.name);
                 if (isFunctionType(api, param.type)) {
-                    PinSpec made = dataPinOf(param.name, param.name, "object:Delegate", true, asset, context);
+                    PinSpec made = dataPinOf(param.name, label, "object:Delegate", true, asset, context);
                     applyValue(node, made);
                     pins.inputs.push_back(std::move(made));
                     continue;
                 }
-                PinSpec made = dataPinOf(param.name, param.name, aliasPinType(api, param.type), param.optional, asset,
-                                         context);
+                PinSpec made =
+                    dataPinOf(param.name, label, aliasPinType(api, param.type), param.optional, asset, context);
                 if (param.rest) {
                     made.type = "list<any>";
                     made.editor.clear();
@@ -503,11 +504,29 @@ bool objectSpec(const Asset& asset, const Graph& graph, const Node& node, const 
     spec.tone = get ? Tone::Pure : Tone::Action;
     spec.icon = bind ? "plug" : (get ? "circle-check" : (set ? "square" : "zap"));
     spec.pure = get;
-    spec.title = memberName.empty() ? ownerName : ownerName + " · " + memberName;
-    spec.subtitle = ownerName;
     ObjectOwner owner;
     const bool ownerFound = api != nullptr && fillOwner(*api, ownerName, owner);
     const ObjectMember* member = ownerFound ? findMember(owner, memberName) : nullptr;
+    const std::string typeShown =
+        ownerName.empty() ? std::string() : nodeText(context, "type:" + ownerName, ownerName);
+    std::string memberShown;
+    if (!memberName.empty()) {
+        memberShown = nodeText(context, member != nullptr ? member->label : memberName, memberName);
+    }
+    std::string pair = typeShown;
+    if (!memberShown.empty()) {
+        pair = pair.empty() ? memberShown : pair + " · " + memberShown;
+    }
+    if (pair.empty()) {
+        spec.title.clear();
+    } else if (get) {
+        spec.title = fillTemplate(nodeText(context, "node:objectGet", "Get %1"), pair);
+    } else if (set) {
+        spec.title = fillTemplate(nodeText(context, "node:objectSet", "Set %1"), pair);
+    } else {
+        spec.title = pair;
+    }
+    spec.subtitle = typeShown;
     if (!ownerFound) {
         spec.problem = ownerName.empty()
                            ? nodeText(context, "reason:noOwner", "Choose the object type this block works on")
@@ -782,7 +801,11 @@ void objectsCatalog(const Asset& asset, const Graph&, const Context& context, st
             if (skippedObjectMember(owner, member)) {
                 continue;
             }
-            const std::string title = owner.name + " · " + nodeText(context, member.label, member.name);
+            const std::string typeShown = nodeText(context, "type:" + owner.name, owner.name);
+            const std::string memberShown = nodeText(context, member.label, member.name);
+            const std::string pair = typeShown + " · " + memberShown;
+            const std::string getTitle = fillTemplate(nodeText(context, "node:objectGet", "Get %1"), pair);
+            const std::string setTitle = fillTemplate(nodeText(context, "node:objectSet", "Set %1"), pair);
             const std::string words = owner.name + "." + member.name + " object member";
             const std::string prefix = owner.name + ":" + member.name;
             Node node;
@@ -793,26 +816,26 @@ void objectsCatalog(const Asset& asset, const Graph&, const Context& context, st
                 node.type = "object.bind";
                 node.data["event"] = member.name;
                 entries.push_back(FamilyEntry{.id = "object.bind:" + prefix, .group = "objects", .node = node,
-                                              .english = title, .keywords = "bind listen event " + words});
+                                              .english = pair, .keywords = "bind listen event " + words});
                 continue;
             }
             if (member.property) {
                 node.type = "object.get";
                 node.data["member"] = member.name;
                 entries.push_back(FamilyEntry{.id = "object.get:" + prefix, .group = "objects", .node = node,
-                                              .english = title, .keywords = "get read state " + words});
+                                              .english = getTitle, .keywords = "get read state " + words});
                 if (member.readonly) {
                     continue;
                 }
                 node.type = "object.set";
                 entries.push_back(FamilyEntry{.id = "object.set:" + prefix, .group = "objects", .node = node,
-                                              .english = title, .keywords = "set write " + words});
+                                              .english = setTitle, .keywords = "set write " + words});
                 continue;
             }
             node.type = "object.call";
             node.data["member"] = member.name;
             entries.push_back(FamilyEntry{.id = "object.call:" + prefix, .group = "objects", .node = node,
-                                          .english = title, .keywords = "call function " + words});
+                                          .english = pair, .keywords = "call function " + words});
         }
     }
 }

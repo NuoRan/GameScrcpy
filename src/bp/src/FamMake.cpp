@@ -144,14 +144,16 @@ std::string shapedTypeOf(const Context& context, const TypeRef& type)
     return {};
 }
 
-PinSpec propPin(const Asset& asset, const Context& context, const ShapeProp& prop)
+PinSpec propPin(const Asset& asset, const Context& context, const ShapeProp& prop,
+                std::string_view owner = {})
 {
     const std::string shaped = shapedTypeOf(context, prop.type);
+    const std::string label = owner.empty() ? prop.name : fieldLabel(context, owner, prop.name);
     PinSpec pin;
     if (shaped.empty()) {
-        pin = apiPinOf(asset, context, prop.name, prop.name, prop.type, prop.optional);
+        pin = apiPinOf(asset, context, prop.name, label, prop.type, prop.optional);
     } else {
-        pin = dataPinOf(prop.name, prop.name, shaped, prop.optional, asset, context);
+        pin = dataPinOf(prop.name, label, shaped, prop.optional, asset, context);
     }
     const std::string literal = singleLiteral(context, prop.type);
     if (!literal.empty()) {
@@ -244,7 +246,7 @@ bool dataSpec(const Asset& asset, const Node& node, const Context& context, Node
     const bool make = node.type == "make.object";
     const std::string name = textData(node, "type");
     const Shape shape = shapeFor(context, name);
-    const std::string shown = name.empty() ? "…" : name;
+    const std::string shown = name.empty() ? "…" : nodeText(context, "type:" + name, name);
     const std::string objectType = name.empty() ? "any" : "object:" + name;
     spec.tone = Tone::Pure;
     spec.icon = "square";
@@ -256,7 +258,7 @@ bool dataSpec(const Asset& asset, const Node& node, const Context& context, Node
     if (make) {
         if (shape.known) {
             for (const ShapeProp& prop : shape.props) {
-                spec.inputs.push_back(shownPin(propPin(asset, context, prop), node));
+                spec.inputs.push_back(shownPin(propPin(asset, context, prop, name), node));
             }
         }
         spec.outputs.push_back(dataPinOf("value", valueLabel, objectType, false, asset, context));
@@ -264,7 +266,7 @@ bool dataSpec(const Asset& asset, const Node& node, const Context& context, Node
         spec.inputs.push_back(dataPinOf("value", shown, objectType, false, asset, context));
         if (shape.known) {
             for (const ShapeProp& prop : shape.props) {
-                spec.outputs.push_back(propPin(asset, context, prop));
+                spec.outputs.push_back(propPin(asset, context, prop, name));
             }
         }
     }
