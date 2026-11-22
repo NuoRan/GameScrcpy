@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 
@@ -130,6 +131,8 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             clip: true
             highlightFollowsCurrentItem: false
+
+            T.ScrollBar.vertical: ScrollBar {}
 
             delegate: Item {
                 id: row

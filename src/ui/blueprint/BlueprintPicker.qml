@@ -316,6 +316,8 @@ T.Popup {
             boundsBehavior: Flickable.StopAtBounds
             model: picker.rows
 
+            T.ScrollBar.vertical: ScrollBar {}
+
             Keys.onUpPressed: picker.step(-1)
             Keys.onDownPressed: picker.step(1)
             Keys.onReturnPressed: picker.choose(picker.current)
