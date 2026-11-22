@@ -268,6 +268,40 @@ TEST_CASE("testing the connection without a model says what is missing, and the 
     CHECK(asked == 1);
 }
 
+TEST_CASE("R10: restoring the AI settings to their defaults clears the failed test and the model list error")
+{
+    Setup setup;
+    const QByteArray refused = R"({"error": {"message": "Incorrect API key"}})";
+    ModelList service("HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: " +
+                      QByteArray::number(refused.size()) + "\r\nConnection: close\r\n\r\n" + refused);
+    REQUIRE(service.listening);
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, service.address()));
+    REQUIRE(setup.settings.setValue(u"assistant.openai.model"_s, u"gpt-test"_s));
+    REQUIRE(setup.settings.setValue(u"assistant.explain"_s, false));
+    AiAssistant assistant(setup.settings, setup.prefix);
+
+    assistant.fetchModels();
+    REQUIRE(gs::test::waitUntil([&assistant] { return assistant.modelsState() != u"running"; }));
+    CHECK(assistant.modelsState() == u"failed");
+    CHECK_FALSE(assistant.modelsProblem().isEmpty());
+    assistant.testConnection();
+    REQUIRE(gs::test::waitUntil([&assistant] { return assistant.testState() != u"running"; }));
+    CHECK(assistant.testState() == u"failed");
+
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, QString()));
+    REQUIRE(setup.settings.setValue(u"assistant.openai.model"_s, QString()));
+    CHECK(assistant.testState().isEmpty());
+    CHECK(assistant.modelsState().isEmpty());
+    CHECK(assistant.modelsProblem().isEmpty());
+
+    assistant.testConnection();
+    CHECK(assistant.testState() == u"failed");
+    CHECK_FALSE(assistant.testMessage().isEmpty());
+    REQUIRE(setup.settings.setValue(u"assistant.explain"_s, true));
+    CHECK(assistant.testState().isEmpty());
+    CHECK(assistant.testMessage().isEmpty());
+}
+
 TEST_CASE("ADR-0112: fetching the model list never follows a redirect, so the API key only goes to the address in the "
           "settings")
 {

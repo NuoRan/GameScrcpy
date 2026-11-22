@@ -669,6 +669,38 @@ TEST_CASE("extension settings are read and written from QML by path, with values
     CHECK(host.filters("phone").at(0).values.at("strength") == 1.0);
 }
 
+TEST_CASE("R10: a number written from QML is fitted into the range the extension declares")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false);
+    REQUIRE(host.setEnabled("alice.glow", true));
+    const QString strength = QStringLiteral("ext:alice.glow/strength");
+    const QString steps = QStringLiteral("ext:alice.glow/steps");
+
+    CHECK(host.setValue(strength, QVariant(2.0)));
+    CHECK(host.values().value(strength) == QVariant(1.0));
+    CHECK(host.setValue(strength, QVariant(-3)));
+    CHECK(host.values().value(strength) == QVariant(0.0));
+    CHECK(host.setValue(steps, QVariant::fromValue(qint64{9})));
+    CHECK(host.values().value(steps) == QVariant::fromValue(qint64{4}));
+    CHECK(host.setValue(steps, QVariant(0)));
+    CHECK(host.values().value(steps) == QVariant::fromValue(qint64{1}));
+    CHECK(host.filters("").at(0).values.at("strength") == 0.0);
+    CHECK(host.filters("").at(0).values.at("steps") == 1.0);
+
+    CHECK(host.setDeviceValue(QStringLiteral("phone"), strength, QVariant(5.0)));
+    CHECK(host.overrides().value(QStringLiteral("phone")).toMap().value(strength) == QVariant(1.0));
+    CHECK(host.filters("phone").at(0).values.at("strength") == 1.0);
+
+    CHECK_FALSE(host.setValue(strength, QVariant(QStringLiteral("loud"))));
+    CHECK_FALSE(host.setValue(strength, QVariant(true)));
+    CHECK_FALSE(host.setValue(steps, QVariant(2.5)));
+    CHECK(host.values().value(strength) == QVariant(0.0));
+}
+
 TEST_CASE("extension settings join the settings catalog in the interface language and can be searched")
 {
     const Fixture fixture;

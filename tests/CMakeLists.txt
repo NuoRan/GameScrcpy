@@ -52,6 +52,7 @@ gs_add_unit_test(gs_platform_tests
         unit/platform/CursorTests.cpp
         unit/platform/InputCaptureTests.cpp
         unit/platform/KeyboardLayoutTests.cpp
+        unit/platform/PipeNameTests.cpp
         unit/platform/RunningMarkerTests.cpp
         unit/platform/SpeechTests.cpp
         unit/platform/StreamingPowerTests.cpp

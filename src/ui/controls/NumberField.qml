@@ -9,6 +9,7 @@ TextField {
     property string unit
     property bool automatic: false
     property string word
+    property bool clampInput: false
 
     readonly property string shownText: word !== "" ? word : numbers.text(value)
 
@@ -38,13 +39,17 @@ TextField {
             return
         }
         const number = numbers.parse(text)
-        if (Number.isNaN(number) || !numbers.accepts(number)) {
+        const wanted = control.clampInput && !Number.isNaN(number)
+                       ? numbers.bounded(number, numbers.minimum, numbers.maximum) : number
+        if (Number.isNaN(wanted) || !numbers.accepts(wanted)) {
+            if (control.clampInput)
+                text = Qt.binding(() => control.shownText)
             errorText = rangeText()
             return
         }
         revert()
-        if (number !== value || word !== "")
-            submitted(number)
+        if (wanted !== value || word !== "")
+            submitted(wanted)
     }
 
     function nudge(direction: int) {

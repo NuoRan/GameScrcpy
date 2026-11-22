@@ -27,6 +27,7 @@ SettingRow {
         numbers: row.numbers
         unit: row.unit
         value: (row.value ?? 0) / row.factor
+        clampInput: row.extension
         Accessible.name: row.title
         onSubmitted: value => {
             const stored = row.whole ? Math.round(value * row.factor) : value * row.factor
