@@ -1212,11 +1212,13 @@ std::string enumOptionsArg(const Asset& asset, const Context& context, std::stri
     if (!source || !target) {
         return std::string();
     }
-    if (!(target->base == Base::Enum || (source->base == Base::Enum && target->base == Base::Int))) {
+    const bool toText = source->base == Base::Enum && source->container == Container::None
+                     && target->base == Base::Text && target->container == Container::None;
+    if (!(target->base == Base::Enum || (source->base == Base::Enum && target->base == Base::Int) || toText)) {
         return std::string();
     }
     const EnumDef* def = findEnum(context, asset, target->base == Base::Enum ? target->name : source->name);
-    if (def == nullptr) {
+    if (def == nullptr || (toText && !isCodeEnum(*def))) {
         return std::string();
     }
     std::string text = ", [";

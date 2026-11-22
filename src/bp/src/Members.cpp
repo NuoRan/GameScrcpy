@@ -1747,24 +1747,6 @@ FieldResult editFlowField(Asset& asset, Graph& graph, std::string_view nodeId, c
         node->data["startClosed"] = value.is_boolean() && value.get<bool>();
         return handled();
     }
-    if (type == "enum.value" && name == "option") {
-        if (!value.is_string()) {
-            return failed(reasonNotFound(context));
-        }
-        const std::string option = value.get<std::string>();
-        const EnumDef* defined = findEnum(context, asset, textMember(node->data, "enum"));
-        if (defined == nullptr) {
-            return failed(reasonNotFound(context));
-        }
-        if (std::find(defined->options.begin(), defined->options.end(), option) == defined->options.end()) {
-            return failed(fill(say(context, "reason:paramOption"), {option, defined->name}));
-        }
-        if (!node->data.is_object()) {
-            node->data = Json::object();
-        }
-        node->data["option"] = option;
-        return handled();
-    }
     if (type == "flow.switch" && name == "on") {
         if (!value.is_string()) {
             return failed(reasonNotFound(context));
@@ -1933,6 +1915,24 @@ FieldResult editDataField(Asset& asset, Graph& graph, std::string_view nodeId, c
     }
     if (type == "convert" && name == "from") {
         return failed(say(context, "reason:readOnly"));
+    }
+    if (type == "enum.value" && name == "option") {
+        if (!value.is_string()) {
+            return failed(reasonNotFound(context));
+        }
+        const std::string option = value.get<std::string>();
+        const EnumDef* defined = findEnum(context, asset, textMember(node->data, "enum"));
+        if (defined == nullptr) {
+            return failed(reasonNotFound(context));
+        }
+        if (std::find(defined->options.begin(), defined->options.end(), option) == defined->options.end()) {
+            return failed(fill(say(context, "reason:paramOption"), {option, defined->name}));
+        }
+        if (!node->data.is_object()) {
+            node->data = nlohmann::json::object();
+        }
+        node->data["option"] = option;
+        return handled();
     }
     if (type == "convert" && name == "to") {
         const std::string given = value.is_string() ? value.get<std::string>() : std::string();
