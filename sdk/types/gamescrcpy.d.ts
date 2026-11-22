@@ -76,6 +76,9 @@ type KeyListenOptions = ListenOptions & { readonly consume?: boolean };
 /** A listener; dispose() stops it. Listeners made inside a task stop when that task ends, those made at module top level last as long as the script. */
 type Subscription = { dispose(): void };
 
+/** An event dispatcher declared with createDispatcher(). on() adds a handler and gives a Subscription that removes it, off() removes one handler, and emit() runs every handler with the values given. */
+type Dispatcher<A extends unknown[]> = { on(handler: (...args: A) => void): Subscription; off(handler: (...args: A) => void): void; emit(...args: A): void };
+
 /** How long until() waits for its condition after each try of the action, in milliseconds (5000 by default, from 1 to 600000), and how many more times it does the action when the condition does not come true in time (0 by default, at most 10). */
 type UntilOptions = { readonly timeoutMs?: number; readonly retry?: number };
 
@@ -2671,6 +2674,8 @@ declare function stopwatch(): Stopwatch;
  */
 declare function point(x: number, y: number): PicturePoint;
 
+declare function createDispatcher<A extends unknown[] = []>(): Dispatcher<A>;
+
 /**
  * The base class of components made in logic: extend it, declare static props and set them up in setup(); create them with new at the top level of the logic.
  * @example class Toggle extends Component { static props = { key: prop.key("F") }; }
@@ -4930,6 +4935,7 @@ declare module "gamescrcpy" {
     export import debounce = globalThis.debounce;
     export import stopwatch = globalThis.stopwatch;
     export import point = globalThis.point;
+    export import createDispatcher = globalThis.createDispatcher;
     export import Component = globalThis.Component;
     export import Tap = globalThis.Tap;
     export import Hold = globalThis.Hold;

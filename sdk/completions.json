@@ -4109,6 +4109,13 @@
     "insertText": "Subscription"
   },
   {
+    "label": "Dispatcher<A extends unknown[]>",
+    "kind": "type",
+    "detail": "type Dispatcher<A extends unknown[]>",
+    "documentation": "An event dispatcher declared with createDispatcher(). on() adds a handler and gives a Subscription that removes it, off() removes one handler, and emit() runs every handler with the values given.",
+    "insertText": "Dispatcher<A extends unknown[]>"
+  },
+  {
     "label": "UntilOptions",
     "kind": "type",
     "detail": "type UntilOptions",

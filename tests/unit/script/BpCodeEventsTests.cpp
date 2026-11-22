@@ -258,7 +258,7 @@ nlohmann::json watcherFile(std::string own)
                                     logNode("n3"), logNode("n4")}),
              nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec"),
                                     bpw("n3", "then", "n4", "exec"), bpw("n1", "name", "n3", "values"),
-                                    bpw("n1", "level", "n4", "values")})}));
+                                    bpw("n1", "level", "n4", "values")}))}));
 }
 
 }

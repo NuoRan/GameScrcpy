@@ -993,6 +993,14 @@ A listener; dispose() stops it. Listeners made inside a task stop when that task
 type Subscription = { dispose(): void };
 ```
 
+### Dispatcher<A extends unknown[]>
+
+An event dispatcher declared with createDispatcher(). on() adds a handler and gives a Subscription that removes it, off() removes one handler, and emit() runs every handler with the values given.
+
+```ts
+type Dispatcher<A extends unknown[]> = { on(handler: (...args: A) => void): Subscription; off(handler: (...args: A) => void): void; emit(...args: A): void };
+```
+
 ### UntilOptions
 
 How long until() waits for its condition after each try of the action, in milliseconds (5000 by default, from 1 to 600000), and how many more times it does the action when the condition does not come true in time (0 by default, at most 10).
