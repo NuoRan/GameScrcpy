@@ -962,6 +962,10 @@ void Maker::overrideEvent()
                             : fill(say("node:overrideNamed", "Override · %1"), nameOf(event));
     s.subtitle = event;
     execOut("then");
+    if (a.kind != AssetKind::Component) {
+        s.problem = say("reason:overrideKind", "Only a component blueprint based on a code component can override "
+                                                "its methods");
+    }
     if (const CodeMethod* method = findCodeMethod(c, event); method != nullptr) {
         if (!method->returnType.empty()) {
             s.problem = fill(say("reason:overridePage", "“%1” returns a value: override it as a function page"), event);
@@ -1005,6 +1009,10 @@ void Maker::callSuper()
     }
     s.title = name.empty() ? say("node:superName", "Call Parent") : fill(say("node:super", "Call Parent · %1"), name);
     s.subtitle = name;
+    if (a.kind != AssetKind::Component) {
+        s.problem = say("reason:overrideKind", "Only a component blueprint based on a code component can override "
+                                                "its methods");
+    }
     const CodeMethod* method = findCodeMethod(c, name);
     if (method == nullptr) {
         s.problem = name.empty() ? say("reason:noChoice", "Choose the method to call on the parent") : unknownTarget(name);
