@@ -94,6 +94,18 @@ gs::bp::Context contextOf()
     return context;
 }
 
+gs::bp::Context englishContextOf()
+{
+    static const bp_test::KeyLabels english = [] {
+        bp_test::KeyLabels made;
+        made.missingIsEmpty = true;
+        return made;
+    }();
+    gs::bp::Context context = *bp_test::context();
+    context.labels = &english;
+    return context;
+}
+
 struct Fixture {
     std::shared_ptr<gs::bp::Context> context = std::make_shared<gs::bp::Context>(contextOf());
     std::shared_ptr<const gs::bp::Asset> asset;
@@ -147,6 +159,19 @@ gs::bp::NodeSpec specOf(std::string_view type, nlohmann::json data = nullptr)
     }
     graph->nodes.push_back(std::move(node));
     const gs::bp::Context context = contextOf();
+    return gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
+}
+
+gs::bp::NodeSpec englishSpecOf(std::string_view type)
+{
+    gs::bp::Asset asset = bp_test::parse(kAsset);
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Node node;
+    node.id = "nx";
+    node.type = std::string(type);
+    node.values = nlohmann::json::object();
+    graph->nodes.push_back(std::move(node));
+    const gs::bp::Context context = englishContextOf();
     return gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
 }
 
@@ -535,7 +560,7 @@ TEST_CASE("R10: the text blocks compile to the runtime helpers")
 
 TEST_CASE("R10: the added text blocks have the pins of the contract")
 {
-    const gs::bp::NodeSpec reverse = specOf("text.reverse");
+    const gs::bp::NodeSpec reverse = englishSpecOf("text.reverse");
     CHECK(reverse.pure);
     CHECK(reverse.title == "Reverse");
     CHECK(ids(reverse.inputs) == "text");
@@ -543,38 +568,38 @@ TEST_CASE("R10: the added text blocks have the pins of the contract")
     CHECK(ids(reverse.outputs) == "result");
     CHECK(types(reverse.outputs) == "text");
 
-    const gs::bp::NodeSpec empty = specOf("text.isEmpty");
+    const gs::bp::NodeSpec empty = englishSpecOf("text.isEmpty");
     CHECK(empty.pure);
     CHECK(empty.title == "Is Empty");
     CHECK(ids(empty.inputs) == "text");
     CHECK(types(empty.outputs) == "bool");
 
-    const gs::bp::NodeSpec equal = specOf("text.equalsIgnoreCase");
+    const gs::bp::NodeSpec equal = englishSpecOf("text.equalsIgnoreCase");
     CHECK(equal.pure);
     CHECK(equal.title == "Equal (Ignore Case)");
     CHECK(ids(equal.inputs) == "a,b");
     CHECK(types(equal.inputs) == "text,text");
     CHECK(types(equal.outputs) == "bool");
 
-    const gs::bp::NodeSpec letter = specOf("text.charAt");
+    const gs::bp::NodeSpec letter = englishSpecOf("text.charAt");
     CHECK(letter.title == "Get Character");
     CHECK(ids(letter.inputs) == "text,index");
     CHECK(types(letter.inputs) == "text,int");
     CHECK(types(letter.outputs) == "text");
 
-    const gs::bp::NodeSpec last = specOf("text.findLast");
+    const gs::bp::NodeSpec last = englishSpecOf("text.findLast");
     CHECK(last.title == "Find Last");
     CHECK(ids(last.inputs) == "text,part");
     CHECK(ids(last.outputs) == "index");
     CHECK(types(last.outputs) == "int");
 
-    const gs::bp::NodeSpec pad = specOf("text.padRight");
+    const gs::bp::NodeSpec pad = englishSpecOf("text.padRight");
     CHECK(pad.title == "Right Pad");
     CHECK(ids(pad.inputs) == "text,width,fill");
     CHECK(types(pad.inputs) == "text,int,text");
     CHECK(types(pad.outputs) == "text");
 
-    const gs::bp::NodeSpec number = specOf("text.fromNumber");
+    const gs::bp::NodeSpec number = englishSpecOf("text.fromNumber");
     CHECK(number.title == "Number to Text");
     CHECK(ids(number.inputs) == "value,decimals,grouping");
     CHECK(types(number.inputs) == "float,int,bool");
@@ -621,7 +646,7 @@ TEST_CASE("R10: the picker offers the added text blocks")
     gs::bp::Asset asset = bp_test::parse(kAsset);
     gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
     REQUIRE(graph != nullptr);
-    const gs::bp::Context context = contextOf();
+    const gs::bp::Context context = englishContextOf();
     const std::vector<gs::bp::CatalogEntry> entries = gs::bp::catalog(asset, *graph, context, "", "", "");
     for (const char* id : {"text.reverse", "text.isEmpty", "text.equalsIgnoreCase", "text.charAt", "text.findLast",
                            "text.padRight", "text.fromNumber"}) {

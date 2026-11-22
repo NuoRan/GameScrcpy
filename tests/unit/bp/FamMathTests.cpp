@@ -96,6 +96,18 @@ std::shared_ptr<Context> makeContext()
     return made;
 }
 
+std::shared_ptr<Context> englishContext()
+{
+    static KeyLabels english = [] {
+        KeyLabels made;
+        made.missingIsEmpty = true;
+        return made;
+    }();
+    std::shared_ptr<Context> made = bp_test::context();
+    made->labels = &english;
+    return made;
+}
+
 Asset assetOf(const nlohmann::json& file)
 {
     return bp_test::parse(file.dump());
@@ -111,6 +123,18 @@ NodeSpec specOfNode(const std::string& type, nlohmann::json data = nlohmann::jso
     const Node* found = gs::bp::findNode(*graph, "n1");
     REQUIRE(found != nullptr);
     return gs::bp::specOf(asset, *graph, *found, *makeContext());
+}
+
+NodeSpec specInEnglish(const std::string& type)
+{
+    nlohmann::json nodes = nlohmann::json::array();
+    nodes.push_back(node("n1", type));
+    const Asset asset = assetOf(fileJson(std::move(nodes), nlohmann::json::array()));
+    const Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const Node* found = gs::bp::findNode(*graph, "n1");
+    REQUIRE(found != nullptr);
+    return gs::bp::specOf(asset, *graph, *found, *englishContext());
 }
 
 std::string joinIds(const std::vector<PinSpec>& pins)
@@ -616,12 +640,12 @@ TEST_CASE("R10: the added math blocks have the pins of the contract")
     CHECK(specOfNode("math.square").outputs[0].type == "any");
     CHECK(specOfNode("math.bitAnd").outputs[0].type == "int");
     CHECK(specOfNode("math.bitAnd").inputs[0].type == "int");
-    const NodeSpec snap = specOfNode("math.snap");
+    const NodeSpec snap = specInEnglish("math.snap");
     const PinSpec* grid = pinOf(snap.inputs, "grid");
     REQUIRE(grid != nullptr);
     CHECK(grid->type == "float");
     CHECK(grid->label == "Grid");
-    const NodeSpec conversion = specOfNode("math.radToDeg");
+    const NodeSpec conversion = specInEnglish("math.radToDeg");
     const PinSpec* radians = pinOf(conversion.inputs, "radians");
     REQUIRE(radians != nullptr);
     CHECK(radians->label == "Radians");
@@ -745,7 +769,7 @@ TEST_CASE("R10: the added math blocks compile to their runtime calls")
 TEST_CASE("R10: the picker offers the added math blocks")
 {
     const Asset asset = assetOf(fileJson(Json::array(), Json::array()));
-    const std::shared_ptr<Context> context = makeContext();
+    const std::shared_ptr<Context> context = englishContext();
     const std::vector<CatalogEntry> entries = catalog(asset, asset.graphs.front(), *context, "", "", "");
     std::set<std::string> ids;
     for (const CatalogEntry& entry : entries) {
