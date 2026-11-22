@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
@@ -14,6 +15,7 @@ Item {
     property var dayNames: []
     readonly property bool readOnly: settings.task !== null && settings.task.readOnly === true
     readonly property var modes: ["manual", "daily", "weekly", "once"]
+    readonly property string taskId: settings.task !== null ? settings.task.id : ""
     readonly property var phones: {
         if (settings.task === null)
             return []
@@ -26,6 +28,8 @@ Item {
     }
 
     signal notify(string message, string tone)
+
+    onTaskIdChanged: scroll.contentY = 0
 
     function confirmRemoval() {
         if (settings.task !== null && !settings.readOnly)
@@ -138,6 +142,8 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         contentHeight: body.implicitHeight + 2 * Theme.space.lg
 
+        T.ScrollBar.vertical: ScrollBar {}
+
         Column {
             id: body
 
@@ -171,8 +177,12 @@ Item {
                         text: settings.task !== null ? settings.task.name : ""
                         Accessible.name: qsTr("Task name")
                         onEditingFinished: {
-                            if (settings.task !== null && text.trim() !== "")
-                                TaskLibrary.rename(settings.task.id, text)
+                            if (settings.task === null)
+                                return
+                            const wanted = text.trim()
+                            if (wanted !== "" && wanted !== settings.task.name)
+                                TaskLibrary.rename(settings.task.id, wanted)
+                            text = Qt.binding(() => settings.task !== null ? settings.task.name : "")
                         }
                     }
 
@@ -249,13 +259,20 @@ Item {
             }
 
             SegmentedControl {
+                id: scheduleMode
+
                 objectName: "scheduleMode"
                 width: body.width
                 enabled: !settings.readOnly
                 model: [qsTr("By hand"), qsTr("Every day"), qsTr("Every week"), qsTr("Once")]
                 currentIndex: settings.task !== null ? Math.max(0, settings.modes.indexOf(settings.task.schedule)) : 0
                 Accessible.name: qsTr("How the task starts")
-                onActivated: index => TaskLibrary.setSchedule(settings.task.id, settings.modes[index], settings.task.time)
+                onActivated: index => {
+                    TaskLibrary.setSchedule(settings.task.id, settings.modes[index], settings.task.time)
+                    scheduleMode.currentIndex = Qt.binding(() => settings.task !== null
+                                                           ? Math.max(0, settings.modes.indexOf(settings.task.schedule))
+                                                           : 0)
+                }
             }
 
             Flow {
@@ -383,13 +400,19 @@ Item {
             }
 
             SegmentedControl {
+                id: failureMode
+
                 objectName: "onError"
                 width: body.width
                 enabled: !settings.readOnly
                 model: [qsTr("Stop"), qsTr("Retry once")]
                 currentIndex: settings.task !== null && settings.task.onError === "retry" ? 1 : 0
                 Accessible.name: qsTr("When the task fails")
-                onActivated: index => TaskLibrary.setOption(settings.task.id, "onError", index === 1 ? "retry" : "stop")
+                onActivated: index => {
+                    TaskLibrary.setOption(settings.task.id, "onError", index === 1 ? "retry" : "stop")
+                    failureMode.currentIndex = Qt.binding(() => settings.task !== null && settings.task.onError === "retry"
+                                                          ? 1 : 0)
+                }
             }
 
             SwitchRow {

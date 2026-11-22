@@ -698,7 +698,7 @@ bool TaskLibrary::markScheduled(const QString& id, const QString& day)
 bool TaskLibrary::write(const TaskEntry& entry)
 {
     QJsonObject schedule{{QStringLiteral("mode"), entry.schedule}, {QStringLiteral("time"), entry.time}};
-    if (!entry.days.isEmpty()) {
+    if (entry.schedule == u"weekly" && !entry.days.isEmpty()) {
         QJsonArray days;
         for (const int day : entry.days) {
             days.append(day);

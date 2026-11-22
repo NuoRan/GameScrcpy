@@ -6,6 +6,10 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -204,7 +208,7 @@ TEST_CASE("ADR-0091: a weekly task keeps its days in task.json, and a task set t
     const TaskLibrary afterOnce(pathOf(root));
     REQUIRE(afterOnce.find(id) != nullptr);
     CHECK(afterOnce.find(id)->schedule == QStringLiteral("manual"));
-    CHECK(afterOnce.find(id)->days == QList<int>{1, 3, 5});
+    CHECK(afterOnce.find(id)->days.isEmpty());
 
     CHECK(library.setSchedule(id, QStringLiteral("daily"), QStringLiteral("06:00")));
     CHECK(library.markScheduled(id, QStringLiteral("2026-11-07")));
@@ -336,4 +340,96 @@ TEST_CASE("R10: a blueprint task's settings are its editable variables without r
     CHECK(entry->params[1].name == QString::fromUtf8("开镜"));
     CHECK(entry->params[1].kind == QStringLiteral("toggle"));
     CHECK(entry->params[1].value == QVariant(true));
+}
+
+namespace {
+
+QJsonObject taskJsonOf(const TaskLibrary& library, const QString& id)
+{
+    const TaskEntry* entry = library.find(id);
+    if (entry == nullptr) {
+        return {};
+    }
+    QFile file(QDir(entry->folder).filePath(QStringLiteral("task.json")));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+QList<int> daysInFile(const TaskLibrary& library, const QString& id)
+{
+    QList<int> days;
+    const QJsonObject schedule = taskJsonOf(library, id).value(QStringLiteral("schedule")).toObject();
+    for (const QJsonValue day : schedule.value(QStringLiteral("days")).toArray()) {
+        days.append(day.toInt());
+    }
+    return days;
+}
+
+}
+
+TEST_CASE("R10: a code task's own settings reach task.json from the panel's controls")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+    const QString id = library.add(QStringLiteral("Farm loop"), QStringLiteral("code"));
+    REQUIRE_FALSE(id.isEmpty());
+    REQUIRE(library.find(id) != nullptr);
+    CHECK_FALSE(library.find(id)->blueprint);
+
+    CHECK(library.setValue(id, QStringLiteral("rounds"), 5));
+    CHECK(library.setOption(id, QStringLiteral("onError"), QStringLiteral("retry")));
+    CHECK(library.setSchedule(id, QStringLiteral("daily"), QStringLiteral("09:30")));
+
+    const QJsonObject object = taskJsonOf(library, id);
+    CHECK(object.value(QStringLiteral("onError")).toString() == QStringLiteral("retry"));
+    const QJsonObject schedule = object.value(QStringLiteral("schedule")).toObject();
+    CHECK(schedule.value(QStringLiteral("mode")).toString() == QStringLiteral("daily"));
+    CHECK(schedule.value(QStringLiteral("time")).toString() == QStringLiteral("09:30"));
+    CHECK(object.value(QStringLiteral("values")).toObject().value(QStringLiteral("rounds")).toInt() == 5);
+    CHECK(library.tasks().front().toMap().value(QStringLiteral("onError")).toString() == QStringLiteral("retry"));
+
+    CHECK(library.setOption(id, QStringLiteral("onError"), QStringLiteral("stop")));
+    CHECK(taskJsonOf(library, id).value(QStringLiteral("onError")).toString() == QStringLiteral("stop"));
+
+    const TaskLibrary reread(pathOf(root));
+    REQUIRE(reread.find(id) != nullptr);
+    CHECK(reread.find(id)->onError == QStringLiteral("stop"));
+    CHECK(reread.find(id)->schedule == QStringLiteral("daily"));
+}
+
+TEST_CASE("R10: only a weekly task keeps its days in task.json")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+    const QString id = library.add(QStringLiteral("Weekly farm"));
+    REQUIRE_FALSE(id.isEmpty());
+
+    REQUIRE(library.setSchedule(id, QStringLiteral("weekly"), QStringLiteral("21:30")));
+    REQUIRE(library.setDays(id, {5, 1, 3}));
+    CHECK(daysInFile(library, id) == QList<int>{1, 3, 5});
+
+    REQUIRE(library.setSchedule(id, QStringLiteral("daily"), QStringLiteral("06:00")));
+    CHECK(daysInFile(library, id).isEmpty());
+    REQUIRE(library.setSchedule(id, QStringLiteral("once"), QStringLiteral("07:00")));
+    CHECK(daysInFile(library, id).isEmpty());
+    REQUIRE(library.setSchedule(id, QStringLiteral("manual"), QStringLiteral("08:00")));
+    CHECK(daysInFile(library, id).isEmpty());
+
+    REQUIRE(library.setSchedule(id, QStringLiteral("weekly"), QStringLiteral("21:30")));
+    CHECK_FALSE(daysInFile(library, id).isEmpty());
+
+    const TaskLibrary reread(pathOf(root));
+    REQUIRE(reread.find(id) != nullptr);
+    CHECK(reread.find(id)->schedule == QStringLiteral("weekly"));
+    REQUIRE_FALSE(reread.find(id)->days.isEmpty());
+
+    TaskLibrary writable(pathOf(root));
+    REQUIRE(writable.setSchedule(id, QStringLiteral("daily"), QStringLiteral("06:00")));
+    const TaskLibrary afterDaily(pathOf(root));
+    REQUIRE(afterDaily.find(id) != nullptr);
+    CHECK(afterDaily.find(id)->days.isEmpty());
 }
