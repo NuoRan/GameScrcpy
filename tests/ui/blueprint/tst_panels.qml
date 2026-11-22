@@ -379,7 +379,7 @@ Item {
             }
             tryVerify(() => bar.visible)
             verify(bar.height > 0)
-            verify(bar.height < details.height)
+            verify(bar.width < details.width)
         }
 
         function test_theParameterButtonsSayWhichListTheyAddTo() {
