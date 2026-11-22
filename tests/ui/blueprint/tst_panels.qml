@@ -575,6 +575,26 @@ Item {
             compare(typeEditorProbe.containerChoices()[0].value, "")
         }
 
+        function test_aCodeTypeIsReadOnlyInTheTypeEditor() {
+            typeEditorProbe.info = {
+                kind: "struct", readOnly: true, name: "Loot", fields: [], types: [], containers: []
+            }
+            compare(typeEditorProbe.readOnly, true)
+            const note = findChild(typeEditorProbe, "bpTypeEditorReadOnly")
+            verify(note !== null)
+            compare(note.visible, true)
+            const remove = findChild(typeEditorProbe, "bpTypeDelete")
+            verify(remove !== null)
+            compare(remove.parent.visible, false)
+            typeEditorProbe.info = {
+                kind: "struct", readOnly: false, name: "Target", fields: [], types: [], containers: []
+            }
+            compare(typeEditorProbe.readOnly, false)
+            compare(note.visible, false)
+            compare(remove.parent.visible, true)
+            typeEditorProbe.info = {}
+        }
+
         function test_variableEditorSendsTheChosenTypeAndValue() {
             variableEditor.spec = {
                 key: "", name: "", kind: "bool", type: "bool", container: "single", keyKind: "text",

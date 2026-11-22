@@ -226,6 +226,8 @@ Item {
             return key
         if (key.startsWith("def:"))
             return (section === "enums" ? "enum:" : "struct:") + key.substring(4)
+        if (key.startsWith("codeDef:"))
+            return key.substring(8)
         return ""
     }
 

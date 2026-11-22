@@ -16,6 +16,7 @@ T.Popup {
     property int openField: -1
 
     readonly property string kind: info.kind ?? ""
+    readonly property bool readOnly: info.readOnly === true
     readonly property var bases: info.bases ?? []
     readonly property string base: info.base ?? ""
     readonly property var fields: info.fields ?? []
@@ -38,7 +39,7 @@ T.Popup {
     }
 
     function edit(field: string, value: var) {
-        if (model === null || typeName === "")
+        if (model === null || typeName === "" || readOnly)
             return
         problem = model.editType(typeName, field, value)
         refresh()
@@ -184,6 +185,18 @@ T.Popup {
             }
 
             Text {
+                objectName: "bpTypeEditorReadOnly"
+
+                width: parent.width
+                visible: editor.readOnly
+                textFormat: Text.PlainText
+                text: qsTr("Defined in code; this type is read-only here")
+                wrapMode: Text.Wrap
+                color: Theme.colors.textSecondary
+                font.pixelSize: Theme.type.caption.size
+            }
+
+            Text {
                 width: parent.width
                 visible: editor.problem !== ""
                 textFormat: Text.PlainText
@@ -195,6 +208,7 @@ T.Popup {
 
             DetailField {
                 width: parent.width
+                visible: !editor.readOnly
                 spec: ({ name: "name", label: qsTr("Name"), kind: "text", value: editor.shownName })
                 onEdited: value => editor.edit("name", value)
             }
@@ -211,6 +225,7 @@ T.Popup {
                 width: parent.width
                 spacing: Theme.space.xxs
                 visible: editor.kind === "struct"
+                enabled: !editor.readOnly
 
                 Repeater {
                     model: editor.fields.length
@@ -405,6 +420,7 @@ T.Popup {
                 width: parent.width
                 spacing: Theme.space.xs
                 visible: editor.kind === "enum"
+                enabled: !editor.readOnly
 
                 Repeater {
                     model: editor.options
@@ -609,6 +625,7 @@ T.Popup {
             Row {
                 width: parent.width
                 spacing: Theme.space.sm
+                visible: !editor.readOnly
 
                 Item {
                     width: parent.width - deleteButton.width - parent.spacing
