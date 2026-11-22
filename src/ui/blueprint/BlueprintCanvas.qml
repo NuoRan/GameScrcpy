@@ -77,6 +77,8 @@ FocusScope {
     signal measured(var sizes)
     signal viewEdited(real x, real y, real zoom)
     signal selectionEdited(var keys)
+    signal undoRequested()
+    signal redoRequested()
     signal stateAdded(real x, real y)
     signal transitionRequested(string from, string to)
     signal transitionLabelEdited(string wire, string text)
@@ -1370,6 +1372,12 @@ FocusScope {
                        && (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) === 0 ? "definition" : ""
             case Qt.Key_Q:
                 return plain ? "straighten" : ""
+            case Qt.Key_Z:
+                if (!control)
+                    return ""
+                return (event.modifiers & Qt.ShiftModifier) !== 0 ? "redo" : "undo"
+            case Qt.Key_Y:
+                return control && (event.modifiers & Qt.ShiftModifier) === 0 ? "redo" : ""
             case Qt.Key_F9:
                 return plain ? "breakpoint" : ""
             case Qt.Key_F:
@@ -1417,6 +1425,14 @@ FocusScope {
             event.accepted = true
             const keys = (canvas.selection ?? []).slice()
             switch (action) {
+            case "undo":
+                if (!canvas.readOnly)
+                    canvas.undoRequested()
+                break
+            case "redo":
+                if (!canvas.readOnly)
+                    canvas.redoRequested()
+                break
             case "space":
                 if (!event.isAutoRepeat)
                     space = true

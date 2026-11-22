@@ -1317,6 +1317,8 @@ Item {
             onDuplicateRequested: keys => view.report(blueprintModel.duplicate(keys))
             onCopyRequested: keys => view.bench.copyText(blueprintModel.copyText(keys))
             onPasteRequested: (x, y) => view.report(blueprintModel.paste(view.bench.clipboardText(), x, y))
+            onUndoRequested: view.undo()
+            onRedoRequested: view.redo()
             onFindRequested: view.openFind()
             onProfileFindRequested: view.openProfileFind()
             onFavoriteToggled: id => blueprintModel.toggleFavorite(id)

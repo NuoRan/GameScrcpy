@@ -37,13 +37,15 @@ Window {
 
     Shortcut {
         sequences: [StandardKey.Undo]
-        enabled: logic.canUndo
+        enabled: logic.canUndo && !(root.activeFocusItem instanceof TextInput
+                                    || root.activeFocusItem instanceof TextEdit)
         onActivated: logic.undo()
     }
 
     Shortcut {
-        sequences: [StandardKey.Redo]
-        enabled: logic.canRedo
+        sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]
+        enabled: logic.canRedo && !(root.activeFocusItem instanceof TextInput
+                                    || root.activeFocusItem instanceof TextEdit)
         onActivated: logic.redo()
     }
 
