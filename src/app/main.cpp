@@ -804,6 +804,10 @@ int main(int argc, char* argv[])
         const auto* mirror = qobject_cast<const gs::app::MirrorWindow*>(&window);
         return mirror == nullptr || mirror->textInput() || mirror->editing();
     });
+    shortcutDispatcher.setEscapeAction([](QQuickWindow& window) {
+        auto* mirror = qobject_cast<gs::app::MirrorWindow*>(&window);
+        return mirror != nullptr && mirror->handleEscape();
+    });
     app.installEventFilter(&shortcutDispatcher);
     QObject::connect(&devices, &QAbstractItemModel::dataChanged, &commands,
                      [&commands](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {

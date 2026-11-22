@@ -63,6 +63,7 @@ struct Recorder::State {
     Track video;
     Track audio;
     std::optional<std::int64_t> videoStartPtsUs;
+    std::optional<protocol::VideoSessionInfo> videoInfo;
     std::vector<script::SessionEvent> events;
     std::vector<script::SessionOperation> operations;
     int width = 0;
@@ -217,15 +218,24 @@ void Recorder::video(const protocol::MediaPacket& packet)
     }
     Track& track = state.video;
     switch (packet.header.kind) {
-    case protocol::MediaKind::Session:
+    case protocol::MediaKind::Session: {
+        const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session);
+        const bool again = info != nullptr && track.session &&
+                           *track.session == packet.header.session && state.videoInfo &&
+                           *state.videoInfo == *info;
         track.session = packet.header.session;
+        if (again) {
+            state.enqueue(protocol::MediaChannel::Video, packet, track);
+            return;
+        }
         track.configured = false;
         track.keyed = false;
         track.latestPtsUs.reset();
         track.keyPtsUs.reset();
         track.askedPtsUs.reset();
-        if (const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session)) {
-            ++state.videoSessions;
+        ++state.videoSessions;
+        if (info != nullptr) {
+            state.videoInfo = *info;
             if (state.width == 0) {
                 state.width = info->frameWidth;
                 state.height = info->frameHeight;
@@ -233,6 +243,7 @@ void Recorder::video(const protocol::MediaPacket& packet)
         }
         state.enqueue(protocol::MediaChannel::Video, packet, track);
         return;
+    }
     case protocol::MediaKind::Config:
         if (!track.session || packet.header.session != *track.session) {
             return;

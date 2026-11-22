@@ -483,6 +483,20 @@ Item {
             verify(!findChild(menu.itemAt(0), "description").visible)
         }
 
+        function test_menuStaysInsideTheWindowAndScrolls() {
+            let items = ""
+            for (let i = 0; i < 40; ++i)
+                items += 'MenuItem { text: "Item ' + i + '" } '
+            const long = createTemporaryQmlObject('import GameScrcpy.Controls\nMenu { ' + items + ' }', root)
+            compare(long.count, 40)
+            verify(long.implicitHeight <= root.height)
+            long.open()
+            tryVerify(() => long.opened)
+            verify(long.contentItem.contentHeight > long.contentItem.height)
+            verify(long.height <= root.height)
+            long.close()
+        }
+
         function test_joinedButtonsSquareTheInnerCorners() {
             const start = createTemporaryQmlObject('import GameScrcpy.Controls\nButton { joined: "start"; text: "Launch" }', root)
             compare(start.background.topRightRadius, 0)

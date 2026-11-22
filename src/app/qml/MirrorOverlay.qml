@@ -129,6 +129,22 @@ Item {
         internal.startOpened = false
     }
 
+    function dismissTransient(): bool {
+        if (volumePanel.visible) {
+            volumePanel.close()
+            return true
+        }
+        if (tour.shown) {
+            tour.skip()
+            return true
+        }
+        if (startPanel.visible) {
+            closeStart()
+            return true
+        }
+        return false
+    }
+
     function importForStart(game: string, files: var, chosen: string) {
         if (files.length === 1 && Converters.importerFor("profile", files[0], chosen) !== "") {
             internal.convertGame = game
@@ -1245,7 +1261,12 @@ Item {
             text: qsTr("Volume")
             enabled: muteCommand.enabled
             selected: volumePanel.visible
-            onClicked: volumePanel.open()
+            onClicked: {
+                if (volumePanel.visible)
+                    volumePanel.close()
+                else
+                    volumePanel.open()
+            }
 
             T.Popup {
                 id: volumePanel
@@ -1256,6 +1277,7 @@ Item {
                 implicitHeight: implicitContentHeight + topPadding + bottomPadding
                 padding: Theme.space.xs
                 rightPadding: Theme.space.md
+                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
 
                 background: PopupSurface {
                     radius: height / 2
