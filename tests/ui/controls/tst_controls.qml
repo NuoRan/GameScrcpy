@@ -749,7 +749,9 @@ Item {
         }
 
         function test_R10_numberFieldPutsTheOldNumberBackWhenTheTextIsNotANumber() {
-            const { field, spy } = numberField()
+            const field = createTemporaryQmlObject('import GameScrcpy.Controls\nNumberField { x: 40; y: 120; unit: "fps"; value: 60; clampInput: true; numbers: NumberScale { minimum: 0; maximum: 240 } }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "submitted" }', root)
+            spy.target = field
             field.forceActiveFocus(Qt.TabFocusReason)
             field.selectAll()
             keyClick(Qt.Key_A)

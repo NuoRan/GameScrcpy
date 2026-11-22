@@ -25,7 +25,7 @@ Card {
         }
         return found
     }
-    readonly property bool matched: settingRows.some(row => row.matched)
+    readonly property bool matched: settingRows.length === 0 ? !card.custom : settingRows.some(row => row.matched)
     readonly property bool restorable: !SettingsCatalog.searching && settingRows.some(row => row.matched && row.changed)
 
     function restoreAll() {

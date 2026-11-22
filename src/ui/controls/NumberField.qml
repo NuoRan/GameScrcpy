@@ -42,7 +42,8 @@ TextField {
         const wanted = control.clampInput && !Number.isNaN(number)
                        ? numbers.bounded(number, numbers.minimum, numbers.maximum) : number
         if (Number.isNaN(wanted) || !numbers.accepts(wanted)) {
-            text = Qt.binding(() => control.shownText)
+            if (control.clampInput)
+                text = Qt.binding(() => control.shownText)
             errorText = rangeText()
             return
         }
