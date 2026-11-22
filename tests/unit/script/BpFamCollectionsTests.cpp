@@ -365,7 +365,8 @@ TEST_CASE("R10: first, last, empty and random read the list")
                                bpw("n2", "result", "n4", "list"), bpw("n4", "value", "n11", "message"),
                                bpw("n11", "then", "n12", "exec"), bpw("n2", "result", "n5", "list"),
                                bpw("n5", "result", "n12", "message"), bpw("n12", "then", "n13", "exec"),
-                               bpw("n6", "result", "n7", "list"), bpw("n7", "result", "n13", "message"),
+                               bpw("n2", "result", "n6", "list"), bpw("n6", "result", "n7", "list"),
+                               bpw("n7", "result", "n13", "message"),
                                bpw("n13", "then", "n14", "exec"), bpw("n2", "result", "n8", "list"),
                                bpw("n8", "value", "n14", "message"), bpw("n14", "then", "n15", "exec"),
                                bpw("n6", "result", "n9", "list"), bpw("n9", "index", "n15", "message")}));
@@ -395,7 +396,8 @@ TEST_CASE("R10: list sum and average add the numbers and an empty list gives zer
         nlohmann::json::array({bpw("n1", "then", "n8", "exec"), bpw("n2", "result", "n3", "list"),
                                bpw("n3", "result", "n8", "message"), bpw("n8", "then", "n9", "exec"),
                                bpw("n2", "result", "n4", "list"), bpw("n4", "result", "n9", "message"),
-                               bpw("n9", "then", "n10", "exec"), bpw("n5", "result", "n6", "list"),
+                               bpw("n9", "then", "n10", "exec"), bpw("n2", "result", "n5", "list"),
+                               bpw("n5", "result", "n6", "list"),
                                bpw("n6", "result", "n10", "message"), bpw("n10", "then", "n11", "exec"),
                                bpw("n5", "result", "n7", "list"), bpw("n7", "result", "n11", "message")}));
     nlohmann::json withValues = file;

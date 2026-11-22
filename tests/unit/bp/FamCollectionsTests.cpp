@@ -61,6 +61,19 @@ gs::bp::Context collectionContext()
     return context;
 }
 
+gs::bp::Context englishContext()
+{
+    static const bp_test::KeyLabels english = [] {
+        bp_test::KeyLabels made;
+        made.missingIsEmpty = true;
+        made.texts["group:list"] = "List";
+        return made;
+    }();
+    gs::bp::Context context = *bp_test::context();
+    context.labels = &english;
+    return context;
+}
+
 nlohmann::json nodeOf(std::string id, std::string type, nlohmann::json data = nlohmann::json::object(),
                       nlohmann::json values = nlohmann::json::object())
 {
@@ -483,6 +496,7 @@ TEST_CASE("R10: the list blocks compile to their runtime calls")
         textVariable());
     file["graphs"][0]["nodes"][1]["values"] = {{"0", "a"}, {"1", "b"}, {"2", "c"}};
     file["graphs"][0]["nodes"][9]["values"] = {{"size", 0}};
+    file["graphs"][0]["nodes"][10]["values"] = {{"message", "done"}};
     const gs::bp::CompileResult result =
         gs::bp::compile(assetOf(file), context, gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
     for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
@@ -501,7 +515,7 @@ TEST_CASE("R10: the list blocks compile to their runtime calls")
 
 TEST_CASE("R10: the picker offers the list blocks in the list group")
 {
-    const gs::bp::Context context = collectionContext();
+    const gs::bp::Context context = englishContext();
     const gs::bp::Blueprint bp = document(
         fileOf(nlohmann::json::array({graphOf(nlohmann::json::array({nodeOf("n1", "event.load")}))})), context);
     const nlohmann::ordered_json entries = bp.catalog("g1", "", "", "");
