@@ -324,10 +324,10 @@ Item {
         }
         for (const action of actions) {
             if (action.separator === true) {
-                menu.addItem(menuSeparatorMaker.createObject(menu))
+                menu.addItem(menuSeparatorMaker.createObject(null))
                 continue
             }
-            const made = menuItemMaker.createObject(menu, {
+            const made = menuItemMaker.createObject(null, {
                 objectName: action.name ?? "",
                 text: action.text,
                 iconName: action.icon ?? "",
