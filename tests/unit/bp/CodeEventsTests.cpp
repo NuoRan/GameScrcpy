@@ -121,7 +121,7 @@ struct Fixture {
         labels.texts["diag:noCodeDispatcher"] = "Choose the event dispatcher";
         labels.texts["diag:missingDispatcher"] = "The event dispatcher “%1” does not exist";
         labels.texts["pin:event"] = "Event";
-        labels.texts["badge:library"] = "Library";
+        labels.texts["badge:code"] = "Code";
         context->labels = &labels;
         for (gs::bp::External& external : gs::bp::codeLibraryFunctions(kLibrary)) {
             context->external.push_back(std::move(external));
@@ -247,7 +247,7 @@ TEST_CASE("R10: a code dispatcher's blocks carry its parameters and the dispatch
     CHECK(event.tone == gs::bp::Tone::Event);
     CHECK(event.title == "On bossFound");
     CHECK(event.subtitle == "library.ts");
-    CHECK(event.badge == "Library");
+    CHECK(event.badge == "Code");
     CHECK(event.problem.empty());
     CHECK(event.inputs.empty());
     REQUIRE(event.outputs.size() == 3);

@@ -334,7 +334,7 @@ void addDiagnostic(std::vector<Diagnostic>& out, std::string_view code, std::str
     spec.known = true;
     spec.icon = "zap";
     spec.subtitle = file;
-    spec.badge = nodeText(context, "badge:library", "Library");
+    spec.badge = nodeText(context, "badge:code", "Code");
     if (type == kEventType) {
         spec.event = true;
         spec.tone = Tone::Event;
