@@ -234,6 +234,19 @@ QString logicEntryIn(const QString& folder)
     return {};
 }
 
+bool recordingFolderReady(const QString& folder)
+{
+    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(folder));
+    if (clean.isEmpty() || clean == u".") {
+        return false;
+    }
+    const QFileInfo info(clean);
+    if (!info.isDir()) {
+        return false;
+    }
+    return QFileInfo(QDir(clean).filePath(QStringLiteral("session.json"))).isFile();
+}
+
 CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
 {
     CheckOutcome outcome;

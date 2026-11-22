@@ -11,7 +11,10 @@ SettingRow {
     Button {
         objectName: "chooseFolder"
         text: qsTr("Change…")
-        onClicked: picker.open()
+        onClicked: {
+            picker.currentFolder = Recordings.ensureLocation()
+            picker.open()
+        }
     }
 
     FolderDialog {

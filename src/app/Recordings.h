@@ -140,6 +140,7 @@ public:
 
     [[nodiscard]] QString location() const;
     [[nodiscard]] QUrl locationUrl() const;
+    Q_INVOKABLE QUrl ensureLocation() const;
 
     [[nodiscard]] Expected<std::shared_ptr<record::Recorder>, QString> start(RecordingStart start);
     [[nodiscard]] bool running(const QString& serial) const;

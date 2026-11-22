@@ -928,6 +928,26 @@ TEST_CASE("R10: a typed .gsbp path gets the blueprint kind its place implies")
     CHECK(blueprintKindOfPath(u"sub/helpers.gsbp", false, false) == gs::bp::AssetKind::Library);
 }
 
+TEST_CASE("R10: a recording folder is one that has a session file in it")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    CHECK_FALSE(gs::app::recordingFolderReady(dir.path()));
+    CHECK_FALSE(gs::app::recordingFolderReady(QString()));
+    CHECK_FALSE(gs::app::recordingFolderReady(QStringLiteral(".")));
+    CHECK_FALSE(gs::app::recordingFolderReady(QDir(dir.path()).filePath(QStringLiteral("missing"))));
+
+    const QString folder = QDir(dir.path()).filePath(QStringLiteral("Demo 2026-11-23 04.50.35.gsrec"));
+    REQUIRE(QDir().mkpath(folder));
+    CHECK_FALSE(gs::app::recordingFolderReady(folder));
+    put(QDir(folder).filePath(QStringLiteral("session.json")), "{}\n");
+    CHECK(gs::app::recordingFolderReady(folder));
+    CHECK(gs::app::recordingFolderReady(QDir::fromNativeSeparators(
+        QDir(dir.path()).filePath(QStringLiteral("Demo 2026-11-23 04.50.35.gsrec")))));
+    CHECK(gs::app::recordingFolderReady(folder + u'/'));
+    CHECK_FALSE(gs::app::recordingFolderReady(QDir(folder).filePath(QStringLiteral("session.json"))));
+}
+
 TEST_CASE("R10: a name typed into the file field makes the file its extension says")
 {
     QTemporaryDir dir;
