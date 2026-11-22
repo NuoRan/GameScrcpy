@@ -173,6 +173,7 @@ gs_add_unit_test(gs_script_tests
     SOURCES
         unit/script/AiAskTests.cpp
         unit/script/BpCompileTests.cpp
+        unit/script/BpCodeTypesTests.cpp
         unit/script/BpFamCollectionsTests.cpp
         unit/script/BpFamCompareTests.cpp
         unit/script/BpFamDelegatesTests.cpp
@@ -1242,6 +1243,7 @@ set_tests_properties(gs_adb_device_tests PROPERTIES SKIP_RETURN_CODE 77 LABELS d
 gs_add_unit_test(gs_bp_tests
     SOURCES
         unit/bp/AssetTests.cpp
+        unit/bp/CodeTypesTests.cpp
         unit/bp/CompileTests.cpp
         unit/bp/ComponentBaseTests.cpp
         unit/bp/ComponentInheritanceTests.cpp
