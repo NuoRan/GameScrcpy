@@ -257,7 +257,7 @@ Column {
                     }
 
                     Button {
-                        objectName: "pairButton"
+                        objectName: "pairWithCode"
                         small: true
                         text: qsTr("Pair")
                         enabled: code.complete && section.pairTarget !== ""

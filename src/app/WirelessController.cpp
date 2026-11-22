@@ -238,6 +238,7 @@ void WirelessController::showQrCode()
     m_qrPairingStarted = false;
     qInfo().noquote() << "pairing by QR code as" << m_qrName;
     clearPairingOutcome();
+    clearProblem();
     emit qrChanged();
 }
 
