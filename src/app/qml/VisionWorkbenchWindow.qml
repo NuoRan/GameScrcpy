@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -1128,6 +1129,8 @@ Window {
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.groupedResources
 
+                    T.ScrollBar.vertical: ScrollBar {}
+
                     delegate: Rectangle {
                         id: row
 
@@ -1426,6 +1429,8 @@ Window {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     contentHeight: fields.implicitHeight + 2 * Theme.space.lg
+
+                    T.ScrollBar.vertical: ScrollBar {}
 
                     Column {
                         id: fields
@@ -1876,6 +1881,8 @@ Window {
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.bench.results
 
+                    T.ScrollBar.vertical: ScrollBar {}
+
                     delegate: Item {
                         id: resultRow
 
@@ -1964,6 +1971,8 @@ Window {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: renameDialog.places
+
+                T.ScrollBar.vertical: ScrollBar {}
 
                 delegate: Item {
                     id: placeRow

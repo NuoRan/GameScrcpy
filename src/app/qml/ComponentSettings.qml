@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
@@ -30,6 +31,8 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     contentHeight: column.implicitHeight + 2 * Theme.space.lg
+
+    T.ScrollBar.vertical: ScrollBar {}
 
     Column {
         id: column

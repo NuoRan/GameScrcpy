@@ -31,7 +31,9 @@ T.Menu {
         currentIndex: control.currentIndex
         boundsBehavior: Flickable.StopAtBounds
 
-        T.ScrollBar.vertical: ScrollBar {}
+        T.ScrollBar.vertical: ScrollBar {
+            objectName: "menuScroll"
+        }
     }
 
     background: PopupSurface {

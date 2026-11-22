@@ -380,6 +380,8 @@ Column {
                     boundsBehavior: Flickable.StopAtBounds
                     flickableDirection: Flickable.VerticalFlick
 
+                    T.ScrollBar.vertical: ScrollBar {}
+
                     T.TextArea {
                         id: area
 

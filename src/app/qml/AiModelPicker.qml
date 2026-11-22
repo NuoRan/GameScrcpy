@@ -218,6 +218,8 @@ T.AbstractButton {
                 boundsBehavior: Flickable.StopAtBounds
                 model: picker.models
 
+                T.ScrollBar.vertical: ScrollBar {}
+
                 delegate: T.ItemDelegate {
                     id: modelRow
 

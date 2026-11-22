@@ -236,6 +236,8 @@ Item {
                                 boundsBehavior: Flickable.StopAtBounds
                                 model: AppCatalog.apps
 
+                                T.ScrollBar.vertical: ScrollBar {}
+
                                 delegate: Item {
                                     id: appRow
 
@@ -409,6 +411,8 @@ Item {
                     spacing: Theme.space.xxs
                     boundsBehavior: Flickable.StopAtBounds
                     model: bar.batch.jobs
+
+                    T.ScrollBar.vertical: ScrollBar {}
 
                     delegate: Item {
                         id: job

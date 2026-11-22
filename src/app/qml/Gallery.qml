@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Blueprint
@@ -64,6 +65,8 @@ Window {
         anchors.fill: parent
         contentHeight: column.implicitHeight + 2 * Theme.space.xxl
         boundsBehavior: Flickable.StopAtBounds
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         Column {
             id: column

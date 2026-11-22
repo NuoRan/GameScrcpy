@@ -1,7 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 import GameScrcpy.App
 
 Item {
@@ -60,6 +62,8 @@ Item {
         contentHeight: rootNode.implicitHeight + 2 * view.inset
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         UiNode {
             id: rootNode

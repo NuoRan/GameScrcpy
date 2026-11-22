@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -159,6 +160,8 @@ Window {
             boundsBehavior: Flickable.StopAtBounds
             model: AiChats.recent
             spacing: Theme.space.xxs
+
+            T.ScrollBar.vertical: ScrollBar {}
 
             delegate: Rectangle {
                 id: recentRow

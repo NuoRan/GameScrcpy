@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -356,6 +357,9 @@ Item {
         spacing: Theme.space.sm + Theme.space.xxs
         clip: true
         model: DeviceManager.sorted
+
+        T.ScrollBar.vertical: ScrollBar {}
+
         onCountChanged: Qt.callLater(list.keepTabOrder)
         onFooterItemChanged: Qt.callLater(list.keepTabOrder)
 

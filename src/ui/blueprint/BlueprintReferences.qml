@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
@@ -189,6 +190,8 @@ FocusScope {
         model: panel.lines.length
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+
+        T.ScrollBar.vertical: ScrollBar {}
 
         delegate: Item {
             id: line
