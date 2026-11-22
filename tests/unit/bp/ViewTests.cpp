@@ -839,14 +839,18 @@ TEST_CASE("R10: every block says where its definition lives")
     CHECK(control.kind == "control");
     CHECK(control.symbol == "holdF");
     CHECK(control.file == "controls/holdF.gsbp");
+    Context withCode = *viewContext();
+    withCode.files = {"controls/holdF.ts"};
+    const Blueprint coded(std::make_shared<const Asset>(asset), std::make_shared<Context>(withCode));
+    CHECK(coded.definition("n16").file == "controls/holdF.ts");
 
     const Definition api = bp.definition("n17");
     CHECK(api.kind == "help");
-    CHECK(api.topic == "api/touch");
+    CHECK(api.topic == "touch.tap");
     CHECK(api.symbol == "touch.tap");
     const Definition member = bp.definition("n18");
     CHECK(member.kind == "help");
-    CHECK(member.topic == "api");
+    CHECK(member.topic == "Hold.holdFor");
     CHECK(member.symbol == "Hold.holdFor");
 
     CHECK(bp.definition("n19").kind.empty());

@@ -1,6 +1,5 @@
 #include "gs/bp/Blueprint.h"
 
-#include "gs/bp/Api.h"
 #include "gs/bp/References.h"
 
 #include <algorithm>
@@ -26,18 +25,6 @@ std::string dataText(const Node& node, std::string_view field)
 bool codeFile(std::string_view file)
 {
     return file.ends_with(".ts") || file.ends_with(".js");
-}
-
-std::string apiTopic(const Context& context, std::string_view label)
-{
-    if (label.empty() || context.api == nullptr) {
-        return "api";
-    }
-    const ApiMember* member = context.api->find(label);
-    if (member != nullptr && !member->owner.empty() && context.api->space(member->owner) != nullptr) {
-        return "api/" + member->owner;
-    }
-    return "api";
 }
 
 const Node* customEvent(const Asset& asset, std::string_view key)
@@ -382,10 +369,17 @@ Definition Blueprint::definition(std::string_view node) const
         if (control.empty()) {
             control = context.ownControl;
         }
-        if (!control.empty()) {
-            found.kind = "control";
-            found.symbol = control;
-            found.file = "controls/" + control + std::string(kExtension);
+        if (control.empty()) {
+            return found;
+        }
+        found.kind = "control";
+        found.symbol = control;
+        found.file = "controls/" + control + std::string(kExtension);
+        for (const std::string& file : context.files) {
+            if (file == "controls/" + control + ".ts" || file == "controls/" + control + ".js") {
+                found.file = file;
+                break;
+            }
         }
         return found;
     }
@@ -394,7 +388,7 @@ Definition Blueprint::definition(std::string_view node) const
         if (!member.empty()) {
             found.kind = "help";
             found.symbol = member;
-            found.topic = apiTopic(context, member);
+            found.topic = member;
         }
         return found;
     }
@@ -406,7 +400,7 @@ Definition Blueprint::definition(std::string_view node) const
         }
         found.kind = "help";
         found.symbol = owner + "." + member;
-        found.topic = apiTopic(context, found.symbol);
+        found.topic = found.symbol;
         return found;
     }
     return found;

@@ -205,21 +205,29 @@ Item {
             return
         }
         if (kind === "control") {
-            const control = String(found.symbol ?? "")
-            if (control === "")
+            const file = String(found.file ?? "")
+            if (file === "")
                 return
-            const code = view.bench.open("controls/" + control + ".ts")
-            if (code >= 0) {
-                view.bench.current = code
+            const index = view.bench.open(file)
+            if (index >= 0) {
+                view.bench.current = index
                 return
             }
-            view.reference(control)
+            view.reference(String(found.symbol ?? ""))
             return
         }
-        if (kind === "help") {
-            const topic = String(found.topic ?? "")
-            Commands.trigger("app.help", topic !== "" && HelpLibrary.contains(topic) ? topic : "api")
+        if (kind === "help")
+            Commands.trigger("app.help", view.helpTopic(String(found.topic ?? "")))
+    }
+
+    function helpTopic(name: string): string {
+        const dot = name.indexOf(".")
+        if (dot > 0) {
+            const page = "api/" + name.substring(0, dot)
+            if (HelpLibrary.contains(page))
+                return page
         }
+        return "api"
     }
 
     function selectMember(section: string, key: string) {
