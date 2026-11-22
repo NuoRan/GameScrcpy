@@ -58,6 +58,7 @@ struct Family {
 [[nodiscard]] const Family& pointsFamily();
 [[nodiscard]] const Family& flowFamily();
 [[nodiscard]] const Family& mathFamily();
+[[nodiscard]] const Family& timeFamily();
 
 [[nodiscard]] bool familySpec(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                               NodeSpec& spec);

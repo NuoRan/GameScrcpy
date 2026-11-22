@@ -27,6 +27,7 @@ add_library(gs_bp STATIC
     src/FamObjects.cpp
     src/FamPoints.cpp
     src/FamText.cpp
+    src/FamTime.cpp
     src/FamTimers.cpp
     src/FamValid.cpp
     src/Families.cpp
