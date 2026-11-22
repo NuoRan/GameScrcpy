@@ -382,7 +382,8 @@ TEST_CASE("R10: the code dispatcher blocks compile to on, emit and off on the im
     CHECK(javascript.find("__bp.subscribe(__bpInst, \"n1\", () => __bpM0[\"bossFound\"].on(__bp.eventArgs(["
                           "\"name\", \"level\"],")
           != std::string::npos);
-    CHECK(javascript.find("await __bpM0[\"bossFound\"].emit([\"dragon\", 3]);") != std::string::npos);
+    CHECK(javascript.find("await __bpM0[\"bossFound\"].emit(\"dragon\", 3);") != std::string::npos);
+    CHECK(javascript.find(".emit([") == std::string::npos);
     CHECK(javascript.find("const __bpe = __bp.pure(") != std::string::npos);
     CHECK(javascript.find("__bpM0[\"bossFound\"].on(__bpe);") != std::string::npos);
     CHECK(javascript.find("__bpM0[\"bossFound\"].off(__bp.pure(") != std::string::npos);
