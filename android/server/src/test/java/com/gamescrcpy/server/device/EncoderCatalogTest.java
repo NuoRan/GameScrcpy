@@ -66,4 +66,16 @@ class EncoderCatalogTest {
         assertEquals(List.of(encoders.get(0), encoders.get(2)), EncoderCatalog.forCodec(encoders, VideoCodec.H264));
         assertEquals("video/hevc", EncoderCatalog.mimeType(VideoCodec.H265));
     }
+
+    @Test
+    void r10EncodersThatOnlyServeProtectedContentAreSkipped() {
+        final List<Encoder> encoders = EncoderCatalog.select(List.of(
+                encoder("c2.mtk.avc.encoder.secure", true, "video/avc"),
+                encoder("c2.mtk.avc.encoder", true, "video/avc"),
+                encoder("c2.qti.hevc.encoder.secure", true, "video/hevc"),
+                encoder("c2.qti.hevc.encoder", true, "video/hevc")));
+        assertEquals(List.of(
+                new Encoder(VideoCodec.H264, "c2.mtk.avc.encoder", true),
+                new Encoder(VideoCodec.H265, "c2.qti.hevc.encoder", true)), encoders);
+    }
 }

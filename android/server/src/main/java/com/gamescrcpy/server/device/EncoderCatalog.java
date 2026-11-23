@@ -79,6 +79,7 @@ public final class EncoderCatalog {
             for (boolean hardwarePass : new boolean[] {true, false}) {
                 for (CodecDescription description : descriptions) {
                     if (!description.encoder() || description.alias()
+                            || description.name().contains(".secure")
                             || !description.mimeTypes().contains(mimeType(codec))) {
                         continue;
                     }
