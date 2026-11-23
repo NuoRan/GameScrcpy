@@ -322,6 +322,7 @@ Item {
         exportDialog.extensionId = entry.id
         exportDialog.extensionVersion = entry.version
         exportDialog.extensionName = entry.name
+        DialogFolders.apply(exportDialog, "extensions")
         exportDialog.selectedFile = entry.id + "-" + entry.version + ".gsext"
         exportDialog.open()
     }
@@ -454,7 +455,7 @@ Item {
             enabled: !ExtensionHost.installing
             tone: "ghost"
             text: qsTr("Export bundle…")
-            onClicked: bundleExport.open()
+            onClicked: DialogFolders.open(bundleExport, "extensions")
         }
 
         Button {
@@ -462,7 +463,7 @@ Item {
             enabled: !ExtensionHost.installing
             iconName: "import"
             text: ExtensionHost.installing ? qsTr("Installing…") : qsTr("Install from file…")
-            onClicked: installDialog.open()
+            onClicked: DialogFolders.open(installDialog, "extensions")
         }
     }
 
@@ -1668,7 +1669,10 @@ Item {
 
         title: qsTr("Install extension")
         nameFilters: [qsTr("GameScrcpy extensions and bundles (*.gsext *.gsbundle)")]
-        onAccepted: page.packageChosen(installDialog.selectedFile.toString())
+        onAccepted: {
+            DialogFolders.remember(installDialog, "extensions")
+            page.packageChosen(installDialog.selectedFile.toString())
+        }
     }
 
     FileDialog {
@@ -1679,6 +1683,7 @@ Item {
         defaultSuffix: "gsbundle"
         nameFilters: [qsTr("GameScrcpy bundle (*.gsbundle)")]
         onAccepted: {
+            DialogFolders.remember(bundleExport, "extensions")
             page.failure = ""
             const url = bundleExport.selectedFile.toString()
             const name = decodeURIComponent(url.substring(url.lastIndexOf("/") + 1)).replace(/\.gsbundle$/i, "")
@@ -1700,6 +1705,7 @@ Item {
         defaultSuffix: "gsext"
         nameFilters: [qsTr("GameScrcpy extension (*.gsext)")]
         onAccepted: {
+            DialogFolders.remember(exportDialog, "extensions")
             if (!ExtensionHost.exportTo(exportDialog.extensionId, exportDialog.extensionVersion,
                                         exportDialog.selectedFile.toString()))
                 page.failure = qsTr("Could not export %1.").arg(exportDialog.extensionName)

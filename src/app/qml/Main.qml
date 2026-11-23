@@ -135,6 +135,7 @@ Window {
     }
 
     function exportDiagnostics() {
+        DialogFolders.apply(diagnosticsDialog, "diagnostics")
         diagnosticsDialog.selectedFile = DiagnosticsBundle.suggestedName()
         diagnosticsDialog.open()
     }
@@ -1141,7 +1142,10 @@ Window {
         fileMode: FileDialog.SaveFile
         defaultSuffix: "zip"
         nameFilters: [qsTr("Zip archives (*.zip)")]
-        onAccepted: DiagnosticsBundle.exportTo(diagnosticsDialog.selectedFile.toString())
+        onAccepted: {
+            DialogFolders.remember(diagnosticsDialog, "diagnostics")
+            DiagnosticsBundle.exportTo(diagnosticsDialog.selectedFile.toString())
+        }
     }
 
     Component {

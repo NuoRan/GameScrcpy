@@ -7,6 +7,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVariant>
 #include <QWindow>
 #include <QtQml/qqmlregistration.h>
@@ -89,6 +90,8 @@ public:
 
     [[nodiscard]] const std::map<std::string, std::string, std::less<>>& shortcuts() const;
     void setShortcuts(const std::map<std::string, std::string, std::less<>>& shortcuts);
+    Q_INVOKABLE QUrl dialogFolder(const QString& purpose) const;
+    Q_INVOKABLE void rememberDialogFolder(const QString& purpose, const QUrl& folder);
     [[nodiscard]] const std::vector<std::string>& recentCommands() const;
     void setRecentCommands(const std::vector<std::string>& ids);
     [[nodiscard]] const settings::ExtensionStates& extensions() const;

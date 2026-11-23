@@ -64,7 +64,7 @@ Item {
 
     function openImport() {
         importDialog.nameFilters = Converters.importFilters("profile", qsTr("Key mapping profiles (*.json *.gsprofile)"))
-        importDialog.open()
+        DialogFolders.open(importDialog, "profiles")
     }
 
     function importRouted(urls: var, allowLogic: bool, chosen: string) {
@@ -198,6 +198,7 @@ Item {
         exportDialog.profileId = entry.id
         exportDialog.profileName = entry.name
         exportDialog.packed = entry.folder ?? false
+        DialogFolders.apply(exportDialog, "profiles")
         exportDialog.selectedFile = ProfileLibrary.exportName(entry.id)
         exportDialog.open()
     }
@@ -1043,8 +1044,11 @@ Item {
         title: qsTr("Import profiles")
         fileMode: FileDialog.OpenFiles
         nameFilters: [qsTr("Key mapping profiles (*.json *.gsprofile)")]
-        onAccepted: page.importRouted(importDialog.selectedFiles, false,
-                                      Converters.filterConverter("profile", importDialog.selectedNameFilter.index))
+        onAccepted: {
+            DialogFolders.remember(importDialog, "profiles")
+            page.importRouted(importDialog.selectedFiles, false,
+                              Converters.filterConverter("profile", importDialog.selectedNameFilter.index))
+        }
     }
 
     FileDialog {
@@ -1061,6 +1065,7 @@ Item {
                      ? [qsTr("Profile with its logic and images (*.gsprofile)"), qsTr("Key mapping profile (*.json)")]
                      : [qsTr("Key mapping profiles (*.json *.gsprofile)")]
         onAccepted: {
+            DialogFolders.remember(exportDialog, "profiles")
             if (!ProfileLibrary.exportTo(exportDialog.profileId, exportDialog.selectedFile))
                 page.failed(qsTr("Could not export %1.").arg(exportDialog.profileName))
         }

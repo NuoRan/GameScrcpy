@@ -44,6 +44,7 @@ Dialog {
     function exportAs(entry: var, exporter: var) {
         exportPicker.entry = entry
         exportPicker.exporter = exporter
+        DialogFolders.apply(exportPicker, "recordings")
         exportPicker.open()
     }
 
@@ -132,6 +133,7 @@ Dialog {
         defaultSuffix: exportPicker.exporter.suffix ?? ""
         nameFilters: [qsTr("%1 files (*.%2)").arg(exportPicker.exporter.title ?? "").arg(exportPicker.exporter.suffix ?? "")]
         onAccepted: {
+            DialogFolders.remember(exportPicker, "recordings")
             Recordings.exportWith(exportPicker.entry.folder ?? "", exportPicker.entry.serial ?? "",
                                   exportPicker.exporter.key ?? "", exportPicker.selectedFile)
             dialog.notified(qsTr("Exporting the recording as %1…").arg(exportPicker.exporter.title ?? ""), "share")

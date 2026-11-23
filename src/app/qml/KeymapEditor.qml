@@ -1638,7 +1638,7 @@ Item {
                         objectName: "importBackground"
                         iconName: "import"
                         text: qsTr("Import a screenshot…")
-                        onTriggered: backdropDialog.open()
+                        onTriggered: DialogFolders.open(backdropDialog, "pictures")
                     }
 
                     MenuItem {
@@ -1669,7 +1669,10 @@ Item {
 
                     title: qsTr("Choose a screenshot of the game")
                     nameFilters: [qsTr("Pictures (*.png *.jpg *.jpeg)")]
-                    onAccepted: DeviceManager.importBackground(keymapEditor.serial, backdropDialog.selectedFile)
+                    onAccepted: {
+                        DialogFolders.remember(backdropDialog, "pictures")
+                        DeviceManager.importBackground(keymapEditor.serial, backdropDialog.selectedFile)
+                    }
                 }
             },
             ToolbarButton {

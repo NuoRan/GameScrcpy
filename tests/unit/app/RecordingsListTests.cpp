@@ -138,6 +138,24 @@ TEST_CASE("ADR-0106: the recordings list shows this phone's recordings newest fi
     CHECK(recordingEntries(location, QStringLiteral("S3"), QString(), 100).isEmpty());
 }
 
+TEST_CASE("R10: the recordings folder is made the first time a picker asks for it")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const DataDirectory data(root.path());
+    AppSettings settings(std::filesystem::path(root.path().toStdWString()) / "settings");
+    const Recordings recordings(settings);
+    const QString location = QDir(root.path()).filePath(QStringLiteral("recordings"));
+    REQUIRE_FALSE(QFileInfo::exists(location));
+    CHECK(recordings.ensureLocation() == QUrl::fromLocalFile(location));
+    CHECK(QFileInfo(location).isDir());
+    const QString chosen = QDir(root.path()).filePath(QStringLiteral("elsewhere"));
+    REQUIRE(settings.setValue(QStringLiteral("capture.folder"), chosen));
+    REQUIRE_FALSE(QFileInfo::exists(chosen));
+    CHECK(recordings.locationUrl() == QUrl::fromLocalFile(chosen));
+    CHECK(QFileInfo(chosen).isDir());
+}
+
 TEST_CASE("ADR-0106: a recording whose session cannot be read is listed as broken, with the reason")
 {
     QTemporaryDir root;

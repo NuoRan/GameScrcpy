@@ -41,7 +41,7 @@ Item {
 
     function chooseDownload() {
         if (PhoneFiles.selectedCount > 0 && PhoneFiles.online)
-            downloadPicker.open()
+            DialogFolders.open(downloadPicker, "downloads")
     }
 
     function openRow(row: int) {
@@ -207,7 +207,7 @@ Item {
                 iconName: "share"
                 text: qsTr("Upload…")
                 enabled: PhoneFiles.online
-                onClicked: uploadPicker.open()
+                onClicked: DialogFolders.open(uploadPicker, "files")
             }
 
             Button {
@@ -232,13 +232,13 @@ Item {
                         objectName: "uploadFiles"
                         iconName: "doc-page"
                         text: qsTr("Upload files…")
-                        onTriggered: uploadPicker.open()
+                        onTriggered: DialogFolders.open(uploadPicker, "files")
                     }
                     MenuItem {
                         objectName: "uploadFolder"
                         iconName: "folder-open"
                         text: qsTr("Upload a folder…")
-                        onTriggered: uploadFolderPicker.open()
+                        onTriggered: DialogFolders.open(uploadFolderPicker, "files")
                     }
                 }
             }
@@ -973,13 +973,13 @@ Item {
             iconName: "share"
             text: qsTr("Upload files…")
             enabled: PhoneFiles.online
-            onTriggered: uploadPicker.open()
+            onTriggered: DialogFolders.open(uploadPicker, "files")
         }
         MenuItem {
             iconName: "folder-open"
             text: qsTr("Upload a folder…")
             enabled: PhoneFiles.online
-            onTriggered: uploadFolderPicker.open()
+            onTriggered: DialogFolders.open(uploadFolderPicker, "files")
         }
         MenuSeparator {
         }
@@ -1108,6 +1108,7 @@ Item {
         title: qsTr("Upload files to the phone")
         fileMode: FileDialog.OpenFiles
         onAccepted: {
+            DialogFolders.remember(uploadPicker, "files")
             if (PhoneFiles.upload(uploadPicker.selectedFiles) > 0)
                 page.transfersOpen = true
         }
@@ -1118,6 +1119,7 @@ Item {
 
         title: qsTr("Upload a folder to the phone")
         onAccepted: {
+            DialogFolders.remember(uploadFolderPicker, "files")
             if (PhoneFiles.upload([uploadFolderPicker.selectedFolder]) > 0)
                 page.transfersOpen = true
         }
@@ -1129,6 +1131,7 @@ Item {
         title: qsTr("Download to")
         currentFolder: PhoneFiles.downloadsFolder
         onAccepted: {
+            DialogFolders.remember(downloadPicker, "downloads")
             if (PhoneFiles.downloadSelected(downloadPicker.selectedFolder) > 0)
                 page.transfersOpen = true
         }

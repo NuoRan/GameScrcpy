@@ -328,7 +328,7 @@ Item {
                     iconName: "import"
                     text: qsTr("Install APK…")
                     enabled: bar.batch.canInstall
-                    onClicked: apkDialog.open()
+                    onClicked: DialogFolders.open(apkDialog, "apps")
                 }
 
                 Button {
@@ -338,7 +338,7 @@ Item {
                     iconName: "share"
                     text: qsTr("Send files…")
                     enabled: bar.batch.canPushFiles
-                    onClicked: filesDialog.open()
+                    onClicked: DialogFolders.open(filesDialog, "files")
                 }
             }
 
@@ -495,7 +495,10 @@ Item {
         title: qsTr("Choose an APK to install on the selected phones")
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Android apps (*.apk)")]
-        onAccepted: bar.batch.installApk(apkDialog.selectedFile)
+        onAccepted: {
+            DialogFolders.remember(apkDialog, "apps")
+            bar.batch.installApk(apkDialog.selectedFile)
+        }
     }
 
     FileDialog {
@@ -503,6 +506,9 @@ Item {
 
         title: qsTr("Choose files to send to the Download folder of the selected phones")
         fileMode: FileDialog.OpenFiles
-        onAccepted: bar.batch.pushFiles(filesDialog.selectedFiles)
+        onAccepted: {
+            DialogFolders.remember(filesDialog, "files")
+            bar.batch.pushFiles(filesDialog.selectedFiles)
+        }
     }
 }

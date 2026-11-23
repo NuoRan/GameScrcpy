@@ -581,6 +581,7 @@ Item {
     ConvertExportDialog {
         id: convertExport
 
+        purpose: "tasks"
         onFinished: (ok, message) => settings.notify(message, ok ? "ok" : "bad")
     }
 
