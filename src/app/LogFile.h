@@ -6,10 +6,15 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
 namespace gs::app {
+
+enum class ClipboardLogLine : std::uint8_t { Other, Retry, GiveUp };
+
+[[nodiscard]] ClipboardLogLine clipboardLogLine(std::string_view message) noexcept;
 
 class LogFile
 {

@@ -563,6 +563,7 @@ void SessionController::deviceClipboardChanged(const QString& text)
     if (showsAppDisplay()) {
         return;
     }
+    const bool known = text == m_sharedClipboard;
     m_sharedClipboard = text;
     if (std::exchange(m_clipboardAsked, false)) {
         if (std::exchange(m_clipboardReads, 0) > 0) {
@@ -570,7 +571,7 @@ void SessionController::deviceClipboardChanged(const QString& text)
         }
         return;
     }
-    if (QGuiApplication::clipboard()->text() != text) {
+    if (!known) {
         QGuiApplication::clipboard()->setText(text);
     }
 }
