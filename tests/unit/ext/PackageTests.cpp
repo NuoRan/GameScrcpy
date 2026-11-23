@@ -2,6 +2,7 @@
 
 #include "gs/ext/Archive.h"
 #include "gs/ext/Package.h"
+#include "gs/ext/Signing.h"
 
 #include <doctest/doctest.h>
 
@@ -303,19 +304,71 @@ TEST_CASE("a package without a manifest is reported at the manifest file")
     CHECK(reports(checkDirectory(scratch / "nowhere").diagnostics, Code::ArchiveUnreadable));
 }
 
-TEST_CASE("files and folders whose names start with a dot are neither packed nor checked")
+TEST_CASE("files and folders whose names start with a dot are left out of a package, and a listing says so on request")
 {
     Scratch scratch;
     writeExtension(scratch / "folder");
     writeFile(scratch / "folder/.git/config", "[core]");
     writeFile(scratch / "folder/.hidden", "x");
     writeFile(scratch / "folder/shaders/.cache/x.bin", "x");
-    const ArchiveListing listing = inspectDirectory(scratch / "folder");
-    CHECK(listing.ok());
-    CHECK(listing.files ==
+    const ArchiveListing packed = inspectDirectory(scratch / "folder");
+    CHECK(packed.ok());
+    CHECK(packed.files ==
           std::vector<ArchiveEntry>{{"manifest.json", kManifest.size()}, {"shaders/crt.hlsl", kShader.size()}});
     REQUIRE(packDirectory(scratch / "folder", scratch / "package.gsext").empty());
-    CHECK(inspectArchive(scratch / "package.gsext").files == listing.files);
+    CHECK(inspectArchive(scratch / "package.gsext").files == packed.files);
+
+    const ArchiveListing everything = inspectDirectory(scratch / "folder", {}, {}, true);
+    CHECK(everything.ok());
+    CHECK(everything.files == std::vector<ArchiveEntry>{{".git/config", 6},
+                                                       {".hidden", 1},
+                                                       {"manifest.json", kManifest.size()},
+                                                       {"shaders/.cache/x.bin", 1},
+                                                       {"shaders/crt.hlsl", kShader.size()}});
+    CHECK(directoryContents(scratch / "folder").files == packed.files);
+    CHECK(directoryContents(scratch / "folder", true).files == everything.files);
+}
+
+TEST_CASE("R11: the files that are checked and hashed are the files the package extracts, down to dot files")
+{
+    Scratch scratch;
+    const fs::path folder = scratch / "folder";
+    writeExtension(folder);
+    const fs::path archive = scratch / "hidden.gsext";
+    const std::vector<PackedFile> added{{.path = ".hidden/payload.js", .data = "x"}};
+    REQUIRE(packDirectory(folder, archive, {}, {}, added).empty());
+
+    std::vector<std::string> extracted;
+    for (const ArchiveEntry& entry : inspectArchive(archive).files) {
+        extracted.push_back(entry.path);
+    }
+    CHECK(std::ranges::find(extracted, std::string(".hidden/payload.js")) != extracted.end());
+
+    const fs::path staging = scratch / "staging";
+    REQUIRE(extractArchive(archive, staging).empty());
+    const PackageContents contents = directoryContents(staging, true);
+    std::vector<std::string> checked;
+    for (const ArchiveEntry& entry : contents.files) {
+        checked.push_back(entry.path);
+    }
+    CHECK(checked == extracted);
+
+    std::vector<Diagnostic> problems;
+    const std::string sums = checksumsOf(contents, problems);
+    CHECK(problems.empty());
+    CHECK(sums.find("  .hidden/payload.js\n") != std::string::npos);
+
+    const PackageCheck check = checkPackage(archive);
+    INFO(listed(check.diagnostics));
+    CHECK_FALSE(check.ok());
+    CHECK(reports(check.diagnostics, Code::SignatureMissing, ".hidden/payload.js"));
+
+    const InstalledExtension installed = installPackage(archive, scratch / "extensions");
+    INFO(listed(installed.diagnostics));
+    CHECK_FALSE(installed.ok());
+    CHECK(reports(installed.diagnostics, Code::SignatureMissing, ".hidden/payload.js"));
+    CHECK_FALSE(fs::exists(scratch / "extensions/alice.crt/1.2.0"));
+    CHECK(emptyOrMissing(scratch / "extensions/.staging"));
 }
 
 TEST_CASE("installing puts the extension under its id and version and replaces the same version")
@@ -449,6 +502,30 @@ TEST_CASE("an update killed after moving the old version out gets the old versio
     CHECK_FALSE(fs::exists(root / ".staging"));
     CHECK(readFile(root / "alice.crt/1.2.0/shaders/crt.hlsl") == kShader);
     CHECK(scanInstalled(root).size() == 1);
+}
+
+TEST_CASE("R11: a restore that cannot put the old version back keeps its record and its backup")
+{
+    Scratch scratch;
+    const fs::path root = scratch / "extensions";
+    fs::create_directories(root);
+    writeFile(root / "alice.crt", "a file where the extension folder belongs");
+    writeFile(root / ".staging/0123456789abcdef/manifest.json", kManifest);
+    writeFile(root / ".staging/0123456789abcdef.restore", "alice.crt/1.2.0");
+
+    std::vector<Diagnostic> problems;
+    clearStaging(root, &problems);
+    CHECK(reports(problems, Code::InstallRollbackFailed));
+    CHECK(fs::exists(root / ".staging/0123456789abcdef.restore"));
+    CHECK(fs::exists(root / ".staging/0123456789abcdef/manifest.json"));
+    CHECK(readFile(root / "alice.crt") == "a file where the extension folder belongs");
+
+    fs::remove(root / "alice.crt");
+    problems.clear();
+    clearStaging(root, &problems);
+    CHECK(problems.empty());
+    CHECK_FALSE(fs::exists(root / ".staging"));
+    CHECK(readFile(root / "alice.crt/1.2.0/manifest.json") == kManifest);
 }
 
 TEST_CASE("a restore record never replaces an installed version or points outside its id and version")

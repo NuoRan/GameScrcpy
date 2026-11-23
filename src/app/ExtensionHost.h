@@ -11,6 +11,7 @@
 #include <gs/ext/NativeCheck.h>
 #include <gs/ext/Package.h>
 #include <gs/ext/Resolution.h>
+#include <gs/ext/Signing.h>
 #include <gs/ext/Version.h>
 #include <gs/render/VideoFilter.h>
 
@@ -312,7 +313,7 @@ private:
         QString name;
     };
     std::map<std::string, Announced, std::less<>> m_announced;
-    std::map<std::string, ext::MinisignKey, std::less<>> m_publishers;
+    std::map<std::string, ext::PublisherKey, std::less<>> m_publishers;
     std::jthread m_installer;
 };
 

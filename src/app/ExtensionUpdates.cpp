@@ -712,17 +712,23 @@ QString ExtensionUpdates::verify(const fs::path& package, const std::string& id,
                 .arg(keyIdOf(*named), keyIdOf(*signature.key));
         }
     }
-    const std::optional<ext::MinisignKey> installed =
-        m_paths.extensions.empty() ? std::nullopt : ext::publisherOf(m_paths.extensions, id);
-    if (installed && !signedPackage) {
-        return tr("The installed version is signed with key %1, but this update is not signed. Updates have to be "
-                  "signed with the same key.")
-            .arg(keyIdOf(*installed));
+    const gs::Expected<ext::PublisherKey, ext::Diagnostic> published =
+        m_paths.extensions.empty() ? gs::Expected<ext::PublisherKey, ext::Diagnostic>{ext::PublisherKey{}}
+                                   : ext::publisherOf(m_paths.extensions, id);
+    if (!published) {
+        return tr("The installed versions cannot be read: %1").arg(QString::fromStdString(published.error().detail));
     }
-    if (installed && *signature.key != *installed) {
+    if (published->pinned && !signedPackage) {
+        return published->key ? tr("The installed version is signed with key %1, but this update is not signed. "
+                                   "Updates have to be signed with the same key.")
+                                    .arg(keyIdOf(*published->key))
+                              : tr("The installed version is signed, but this update is not signed. Updates have to "
+                                   "be signed with the same key.");
+    }
+    if (published->key && *signature.key != *published->key) {
         return tr("This update is signed with key %1, the installed version with key %2. To accept the new key, "
                   "remove the extension and install the package again.")
-            .arg(keyIdOf(*signature.key), keyIdOf(*installed));
+            .arg(keyIdOf(*signature.key), keyIdOf(*published->key));
     }
     if (!ext::checkCompatibility(*check.manifest, extensionHostApi()).empty()) {
         return tr("This update does not run on this version of GameScrcpy.");
