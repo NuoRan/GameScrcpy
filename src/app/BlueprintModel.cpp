@@ -531,6 +531,15 @@ void BlueprintModel::setDocument(QObject* document)
     m_referenceProfile = false;
     m_page.clear();
     m_machines.clear();
+    m_pendingPause = false;
+    m_pendingPausePosition.clear();
+    m_pendingPauseValues.clear();
+    m_pendingMachineStates.clear();
+    m_pendingFocus = false;
+    m_pendingFocusNode.clear();
+    m_pendingPage = false;
+    m_pendingPageKey.clear();
+    m_settling = false;
     m_details.clear();
     m_viewState.clear();
     m_view = gs::bp::ViewState{};
@@ -721,6 +730,10 @@ void BlueprintModel::applyEnvironment(const EnvironmentRead& read)
     if (wasLoading) {
         emit loadingChanged();
     }
+    if (m_pendingPage || m_pendingFocus || m_pendingPause || !m_pendingMachineStates.isEmpty()
+        || !m_replayMachines.isEmpty()) {
+        settlePending();
+    }
     if (!m_timingLogged) {
         m_timingLogged = true;
         qInfo("blueprint model for %s: api %lld ms in %d reads, environment %lld ms, usable %lld ms, asynchronous %s",
@@ -830,6 +843,18 @@ void putLog(QVariantMap& details, const QVariantList& entries, const QString& ti
 
 }
 
+bool BlueprintModel::loaded() const
+{
+    if (m_bp == nullptr || m_documentObject == nullptr) {
+        return false;
+    }
+    if (m_asynchronous && (m_loading || m_context == nullptr)) {
+        return false;
+    }
+    const BlueprintText* source = text();
+    return source == nullptr || source->text() == m_parsedText;
+}
+
 gs::bp::Blueprint* BlueprintModel::blueprint()
 {
     BlueprintText* source = text();
@@ -884,6 +909,7 @@ void BlueprintModel::rebuild(std::shared_ptr<const bp::Asset> asset)
 {
     m_bp = std::make_unique<bp::Blueprint>(std::move(asset), m_context, m_measured);
     publish();
+    settlePending();
 }
 
 QString BlueprintModel::apply(const bp::Outcome& outcome)
@@ -1153,6 +1179,16 @@ bool BlueprintModel::canRedo() const
 
 void BlueprintModel::setPage(const QString& page)
 {
+    if (page == m_page && !m_pendingPage) {
+        return;
+    }
+    if (!loaded()) {
+        m_pendingPage = true;
+        m_pendingPageKey = page;
+        return;
+    }
+    m_pendingPage = false;
+    m_pendingPageKey.clear();
     if (page == m_page) {
         return;
     }
@@ -1952,6 +1988,11 @@ QVariantList BlueprintModel::find(const QString& query)
 
 void BlueprintModel::focusNode(const QString& key)
 {
+    if (!loaded()) {
+        m_pendingFocus = true;
+        m_pendingFocusNode = key;
+        return;
+    }
     gs::bp::Blueprint* edited = blueprint();
     if (edited == nullptr) {
         return;

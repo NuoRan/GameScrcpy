@@ -307,7 +307,7 @@ Item {
     onEditingChanged: {
         overlay.closeChosen = false
         if (overlay.editing)
-            Qt.callLater(tour.cancel)
+            tour.cancel()
     }
     onFullScreenChanged: {
         if (fullScreen) {
@@ -325,7 +325,7 @@ Item {
     onFirstRunChanged: internal.hintFirstRun()
     onMiniChanged: {
         if (overlay.mini)
-            Qt.callLater(tour.cancel)
+            tour.cancel()
     }
     Window.onWindowChanged: internal.attachChrome()
     Window.onVisibilityChanged: internal.hintFirstRun()

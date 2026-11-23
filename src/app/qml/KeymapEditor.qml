@@ -31,7 +31,7 @@ Item {
 
     onLogicShownChanged: {
         if (keymapEditor.logicShown)
-            Qt.callLater(tour.cancel)
+            tour.cancel()
     }
     readonly property var backdrop: noPicture && DeviceManager.backgroundRevision >= 0
                                     ? DeviceManager.keymapBackground(serial) : ({})
@@ -381,7 +381,7 @@ Item {
         zoom = 1
         wheelTurn = 0
         if (keymapEditor.editor === null)
-            Qt.callLater(tour.cancel)
+            tour.cancel()
     }
 
     onTryingChanged: {
@@ -390,7 +390,7 @@ Item {
             ghost.item = null
             frozen = false
             ratioIndex = 0
-            Qt.callLater(tour.cancel)
+            tour.cancel()
         } else {
             canvas.forceActiveFocus()
         }
@@ -2183,7 +2183,8 @@ Item {
         y: bench.y + Theme.size.workbenchBar
         width: parent.width
         height: Math.max(0, parent.height - y)
-        active: keymapEditor.logicBench !== null
+        asynchronous: true
+        active: keymapEditor.logicShown
         visible: keymapEditor.logicShown
 
         sourceComponent: LogicView {
@@ -2191,6 +2192,16 @@ Item {
             bench: keymapEditor.logicBench
             preview: keymapEditor.readOnly ? keymapEditor.editor : null
         }
+    }
+
+    Text {
+        objectName: "logicLoading"
+        anchors.centerIn: logicLoader
+        visible: keymapEditor.logicShown && logicLoader.status !== Loader.Ready
+        textFormat: Text.PlainText
+        text: qsTr("Reading the logic…")
+        color: Theme.colors.textTertiary
+        font.pixelSize: Theme.type.body.size
     }
 
     Connections {

@@ -28,6 +28,8 @@ Column {
         return article.faq ? faqView.target(anchor) : body.target(anchor)
     }
 
+    signal anchorRegistered(string anchor)
+
     function find(anchor: string): Item {
         return article.faq ? null : body.find(anchor)
     }
@@ -284,6 +286,7 @@ Column {
         model: article.faq ? [] : article.shown.blocks ?? []
         baseUrl: article.shown.baseUrl ?? ""
         onLinkActivated: link => article.linkActivated(link)
+        onAnchorRegistered: anchor => article.anchorRegistered(anchor)
     }
 
     HelpFaq {
@@ -293,6 +296,7 @@ Column {
         width: parent.width
         categories: article.faq ? article.shown.categories ?? [] : []
         onLinkActivated: link => article.linkActivated(link)
+        onAnchorRegistered: anchor => article.anchorRegistered(anchor)
     }
 
     Item {

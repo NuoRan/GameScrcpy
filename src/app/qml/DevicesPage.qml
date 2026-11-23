@@ -15,12 +15,18 @@ Item {
     property string appsSerial
     property string appsTarget
     property string filesSerial
+    property bool pairingWanted: false
+    property bool networkWanted: false
     readonly property bool listShown: appsSerial === "" && filesSerial === ""
     readonly property Item headerLast: headerMore
 
     onListShownChanged: {
-        if (!page.listShown)
-            Qt.callLater(tour.cancel)
+        if (!page.listShown) {
+            tour.cancel()
+            return
+        }
+        page.settlePairing()
+        page.settleNetwork()
     }
 
     function showApps(serial: string) {
@@ -46,12 +52,23 @@ Item {
         appsTarget = ""
         filesSerial = ""
         AppSettings.wirelessCollapsed = false
-        Qt.callLater(() => {
+        page.pairingWanted = true
+        page.settlePairing()
+    }
+
+    function settlePairing() {
+        if (!page.pairingWanted || !page.listShown)
+            return
+        const footer = list.footerItem as DevicesFooter
+        if (footer === null) {
+            if (list.width <= 0 || list.height <= 0)
+                return
             list.positionViewAtEnd()
-            const footer = list.footerItem as DevicesFooter
-            if (footer)
-                footer.wireless.focusPairing()
-        })
+            return
+        }
+        page.pairingWanted = false
+        list.positionViewAtEnd()
+        footer.wireless.focusPairing()
     }
 
     function showNetwork() {
@@ -59,7 +76,15 @@ Item {
         appsTarget = ""
         filesSerial = ""
         AppSettings.wirelessCollapsed = false
-        Qt.callLater(() => list.positionViewAtEnd())
+        page.networkWanted = true
+        page.settleNetwork()
+    }
+
+    function settleNetwork() {
+        if (!page.networkWanted || !page.listShown || list.width <= 0 || list.height <= 0)
+            return
+        page.networkWanted = false
+        list.positionViewAtEnd()
     }
 
     function openCaptureSheet(serial: string): bool {
@@ -372,8 +397,24 @@ Item {
 
         T.ScrollBar.vertical: ScrollBar {}
 
-        onCountChanged: list.chainFooter()
-        onFooterItemChanged: list.chainFooter()
+        onCountChanged: {
+            list.chainFooter()
+            page.settlePairing()
+            page.settleNetwork()
+        }
+        onFooterItemChanged: {
+            list.chainFooter()
+            page.settlePairing()
+            page.settleNetwork()
+        }
+        onWidthChanged: {
+            page.settlePairing()
+            page.settleNetwork()
+        }
+        onHeightChanged: {
+            page.settlePairing()
+            page.settleNetwork()
+        }
 
         delegate: DeviceCard {
             id: deviceCard

@@ -222,6 +222,17 @@ void BlueprintModel::hit(const QString& position)
 
 void BlueprintModel::pausedAt(const QString& position, const QVariantMap& values)
 {
+    if (!loaded()) {
+        m_pendingPause = true;
+        m_pendingPausePosition = position;
+        m_pendingPauseValues = values;
+        return;
+    }
+    applyPause(position, values);
+}
+
+void BlueprintModel::applyPause(const QString& position, const QVariantMap& values)
+{
     const QString node = nodeAt(position);
     if (node.isEmpty()) {
         return;
@@ -288,8 +299,78 @@ void BlueprintModel::pausedAt(const QString& position, const QVariantMap& values
     emit pausedChanged();
 }
 
+void BlueprintModel::settlePending()
+{
+    if (m_settling || !loaded()) {
+        return;
+    }
+    m_settling = true;
+    if (m_pendingPage) {
+        m_pendingPage = false;
+        const QString page = m_pendingPageKey;
+        m_pendingPageKey.clear();
+        setPage(page);
+    }
+    if (m_pendingFocus) {
+        m_pendingFocus = false;
+        const QString key = m_pendingFocusNode;
+        m_pendingFocusNode.clear();
+        focusNode(key);
+    }
+    if (m_pendingPause) {
+        m_pendingPause = false;
+        const QString position = m_pendingPausePosition;
+        const QVariantMap values = m_pendingPauseValues;
+        m_pendingPausePosition.clear();
+        m_pendingPauseValues.clear();
+        applyPause(position, values);
+    }
+    applyMachines();
+    m_settling = false;
+}
+
+void BlueprintModel::applyMachines()
+{
+    const bool replay = !m_replayMachines.isEmpty();
+    if (replay) {
+        applyMachineList(machineStatesOf(m_replayMachines));
+    }
+    const QVariantList pending = m_pendingMachineStates;
+    m_pendingMachineStates.clear();
+    if (pending.isEmpty()) {
+        return;
+    }
+    if (!replay) {
+        clearMachines();
+    }
+    for (const QVariant& value : pending) {
+        const QVariantMap state = value.toMap();
+        applyMachineState(state.value(QStringLiteral("machine")).toString(),
+                          state.value(QStringLiteral("state")).toString(),
+                          state.value(QStringLiteral("reason")).toString(),
+                          state.value(QStringLiteral("since")).toDouble(),
+                          state.value(QStringLiteral("at")).toDouble());
+    }
+}
+
+void BlueprintModel::applyMachineList(const QVariantList& states)
+{
+    clearMachines();
+    for (const QVariant& value : states) {
+        const QVariantMap state = value.toMap();
+        applyMachineState(state.value(QStringLiteral("machine")).toString(),
+                          state.value(QStringLiteral("state")).toString(),
+                          state.value(QStringLiteral("reason")).toString(),
+                          state.value(QStringLiteral("since")).toDouble(),
+                          state.value(QStringLiteral("at")).toDouble());
+    }
+}
+
 void BlueprintModel::resumed()
 {
+    m_pendingPause = false;
+    m_pendingPausePosition.clear();
+    m_pendingPauseValues.clear();
     if (m_pausedNode.isEmpty() && m_pinValues.isEmpty()) {
         m_view.paused.clear();
         m_view.pinValues.clear();
@@ -304,6 +385,17 @@ void BlueprintModel::resumed()
 
 void BlueprintModel::resetMachines()
 {
+    if (!loaded()) {
+        m_pendingMachineStates.clear();
+        m_replayMachines.clear();
+        return;
+    }
+    m_replayMachines.clear();
+    clearMachines();
+}
+
+void BlueprintModel::clearMachines()
+{
     if (m_machines.empty() && m_view.machines.empty()) {
         return;
     }
@@ -314,6 +406,58 @@ void BlueprintModel::resetMachines()
 
 void BlueprintModel::machineState(const QString& machinePosition, const QString& state, const QString& reason,
                                   double since, double at)
+{
+    if (!loaded()) {
+        QVariantMap pending;
+        pending.insert(QStringLiteral("machine"), machinePosition);
+        pending.insert(QStringLiteral("state"), state);
+        pending.insert(QStringLiteral("reason"), reason);
+        pending.insert(QStringLiteral("since"), since);
+        pending.insert(QStringLiteral("at"), at);
+        m_pendingMachineStates.push_back(pending);
+        return;
+    }
+    applyMachineState(machinePosition, state, reason, since, at);
+}
+
+void BlueprintModel::replayMachines(const QVariantList& states)
+{
+    m_replayMachines = states;
+    if (!loaded()) {
+        return;
+    }
+    if (m_settling) {
+        return;
+    }
+    m_settling = true;
+    applyMachines();
+    m_settling = false;
+}
+
+QVariantList BlueprintModel::machineStatesOf(const QVariantList& states) const
+{
+    const QString path = documentPath();
+    QVariantList matching;
+    for (const QVariant& value : states) {
+        const QVariantMap state = value.toMap();
+        if (state.value(QStringLiteral("file")).toString() != path) {
+            continue;
+        }
+        const QString node = state.value(QStringLiteral("node")).toString();
+        QVariantMap entry;
+        entry.insert(QStringLiteral("machine"),
+                     node.isEmpty() ? state.value(QStringLiteral("line")).toString() : node);
+        entry.insert(QStringLiteral("state"), state.value(QStringLiteral("state")));
+        entry.insert(QStringLiteral("reason"), state.value(QStringLiteral("reason")));
+        entry.insert(QStringLiteral("since"), 0);
+        entry.insert(QStringLiteral("at"), state.value(QStringLiteral("at")));
+        matching.push_back(entry);
+    }
+    return matching;
+}
+
+void BlueprintModel::applyMachineState(const QString& machinePosition, const QString& state, const QString& reason,
+                                       double since, double at)
 {
     const gs::bp::Blueprint* current = blueprint();
     if (current == nullptr) {

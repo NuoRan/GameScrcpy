@@ -17,10 +17,13 @@ Column {
     property var tabTargets: ({})
 
     signal linkActivated(string link)
+    signal anchorRegistered(string anchor)
 
     function register(anchor: string, item: Item) {
-        if (anchor !== "")
-            blocks.targets.set(anchor, item)
+        if (anchor === "")
+            return
+        blocks.targets.set(anchor, item)
+        blocks.anchorRegistered(anchor)
     }
 
     function forget(anchor: string, item: Item) {

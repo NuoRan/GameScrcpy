@@ -237,6 +237,7 @@ public:
     Q_INVOKABLE void resumed();
     Q_INVOKABLE void machineState(const QString& machinePosition, const QString& state, const QString& reason,
                                   double since, double at = -1);
+    Q_INVOKABLE void replayMachines(const QVariantList& states);
     Q_INVOKABLE void resetMachines();
     Q_INVOKABLE QVariantList breakpointPositions() const;
     Q_INVOKABLE QString nodeAt(const QString& position) const;
@@ -342,7 +343,16 @@ private:
     [[nodiscard]] QString fileKey() const;
     [[nodiscard]] gs::bp::Blueprint* blueprint();
     [[nodiscard]] const gs::bp::Blueprint* blueprint() const;
+    [[nodiscard]] bool loaded() const;
+    [[nodiscard]] QVariantList machineStatesOf(const QVariantList& states) const;
+    void applyMachines();
+    void applyMachineList(const QVariantList& states);
     [[nodiscard]] QString breakpointRefusal(const QString& node) const;
+    void settlePending();
+    void applyPause(const QString& position, const QVariantMap& values);
+    void applyMachineState(const QString& machinePosition, const QString& state, const QString& reason, double since,
+                           double at);
+    void clearMachines();
     void refreshEnvironment();
     [[nodiscard]] std::shared_ptr<gs::bp::Context> readEnvironment() const;
     void applyEnvironment(const EnvironmentRead& read);
@@ -409,6 +419,16 @@ private:
     bool m_parseQueued = false;
     bool m_applying = false;
     bool m_ready = false;
+    bool m_pendingPause = false;
+    QString m_pendingPausePosition;
+    QVariantMap m_pendingPauseValues;
+    QVariantList m_pendingMachineStates;
+    QVariantList m_replayMachines;
+    bool m_pendingFocus = false;
+    QString m_pendingFocusNode;
+    bool m_pendingPage = false;
+    QString m_pendingPageKey;
+    bool m_settling = false;
     QString m_problem;
     QString m_problemDetail;
     int m_problemLine = 0;
