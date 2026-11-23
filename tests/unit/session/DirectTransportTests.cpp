@@ -509,6 +509,35 @@ TEST_CASE("R11: an audio packet split into fragments arrives whole and in order 
     CHECK(std::vector<std::uint8_t>(received->bytes.begin(), received->bytes.end()) == packet);
 }
 
+TEST_CASE("R11: an audio channel reports no video shard losses and leaves the video tally for the video reader (SPEC 10.7)")
+{
+    FakeUdpServer::Script script;
+    script.openAudio = true;
+    std::vector<std::uint8_t> audioPacket(300, 0x5A);
+    script.audio = {audioPacket};
+    FakeUdpServer server(script);
+    detail::DirectTransport transport(server.endpoint());
+    auto link = transport.establish(token, "test", {});
+    REQUIRE(link.has_value());
+
+    auto video = (*link)->openMedia(protocol::MediaChannel::Video, {});
+    REQUIRE(video.has_value());
+    for (std::size_t i = 0; i < FakeUdpServer::videoPackets().size(); ++i) {
+        REQUIRE((*video)->receive().has_value());
+    }
+    auto audio = (*link)->openMedia(protocol::MediaChannel::Audio, {});
+    REQUIRE(audio.has_value());
+    REQUIRE((*audio)->receive().has_value());
+
+    const auto fromAudio = (*audio)->takeLossCounts();
+    CHECK(fromAudio.lost == 0);
+    CHECK(fromAudio.rebuilt == 0);
+
+    const auto fromVideo = (*video)->takeLossCounts();
+    CHECK(fromVideo.lost == 1);
+    CHECK(fromVideo.rebuilt == 1);
+}
+
 TEST_CASE("\"closed\" ends a media channel after its whole packets, and each one is acknowledged (SPEC 10.5)")
 {
     FakeUdpServer server(0, true);
