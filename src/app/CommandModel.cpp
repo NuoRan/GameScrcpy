@@ -286,6 +286,81 @@ const CommandModel::Row* CommandModel::rowAt(int row) const
     return row >= 0 && row < count() ? &m_rows[static_cast<std::size_t>(row)] : nullptr;
 }
 
+bool CommandModel::applyRows(const std::vector<Row>& rows)
+{
+    const auto subsequence = [](const std::vector<Row>& small, const std::vector<Row>& big) {
+        std::size_t at = 0;
+        for (const Row& row : big) {
+            if (at < small.size() && small[at].id == row.id) {
+                ++at;
+            }
+        }
+        return at == small.size();
+    };
+    const auto sameIds = [this, &rows] {
+        return std::ranges::equal(rows, m_rows, {}, &Row::id, &Row::id);
+    };
+
+    int index = 0;
+    std::size_t next = 0;
+    if (rows.size() == m_rows.size()) {
+        if (!sameIds()) {
+            for (index = 0; index < count(); ++index) {
+                if (m_rows[static_cast<std::size_t>(index)].id == rows[static_cast<std::size_t>(index)].id) {
+                    continue;
+                }
+                beginRemoveRows({}, index, index);
+                m_rows.erase(m_rows.begin() + index);
+                endRemoveRows();
+                beginInsertRows({}, index, index);
+                m_rows.insert(m_rows.begin() + index, rows[static_cast<std::size_t>(index)]);
+                endInsertRows();
+            }
+        }
+    } else if (rows.size() < m_rows.size() && subsequence(rows, m_rows)) {
+        while (index < count() && next < rows.size()) {
+            if (m_rows[static_cast<std::size_t>(index)].id == rows[next].id) {
+                ++index;
+                ++next;
+                continue;
+            }
+            beginRemoveRows({}, index, index);
+            m_rows.erase(m_rows.begin() + index);
+            endRemoveRows();
+        }
+        while (index < count()) {
+            beginRemoveRows({}, index, index);
+            m_rows.erase(m_rows.begin() + index);
+            endRemoveRows();
+        }
+    } else if (rows.size() > m_rows.size() && subsequence(m_rows, rows)) {
+        for (index = 0; index < static_cast<int>(rows.size()); ++index) {
+            if (index < count() &&
+                m_rows[static_cast<std::size_t>(index)].id == rows[static_cast<std::size_t>(index)].id) {
+                continue;
+            }
+            beginInsertRows({}, index, index);
+            m_rows.insert(m_rows.begin() + index, rows[static_cast<std::size_t>(index)]);
+            endInsertRows();
+        }
+    } else {
+        return false;
+    }
+
+    bool changed = false;
+    for (std::size_t i = 0; i < m_rows.size() && i < rows.size(); ++i) {
+        if (m_rows[i] == rows[i]) {
+            continue;
+        }
+        m_rows[i] = rows[i];
+        changed = true;
+    }
+    if (changed) {
+        emit dataChanged(this->index(0), this->index(count() - 1));
+    }
+    return true;
+}
+
 void CommandModel::rebuild()
 {
     if (!m_active) {
@@ -297,16 +372,12 @@ void CommandModel::rebuild()
     if (rows == m_rows) {
         return;
     }
-    if (std::ranges::equal(rows, m_rows, {}, &Row::id, &Row::id) &&
-        std::ranges::equal(rows, m_rows, {}, &Row::section, &Row::section)) {
-        m_rows = std::move(rows);
-        emit dataChanged(index(0), index(count() - 1));
-        return;
-    }
     const int before = count();
-    beginResetModel();
-    m_rows = std::move(rows);
-    endResetModel();
+    if (!applyRows(rows)) {
+        beginResetModel();
+        m_rows = std::move(rows);
+        endResetModel();
+    }
     if (count() != before) {
         emit countChanged();
     }

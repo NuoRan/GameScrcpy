@@ -534,7 +534,7 @@ TEST_CASE("triggering a row runs its command on its target, and a group row runs
     CHECK(commands.currentDevice() == QStringLiteral("A"));
 }
 
-TEST_CASE("the list follows the command state, resetting only when its rows change")
+TEST_CASE("the list follows the command state, adding and removing rows instead of starting over")
 {
     FakeHost host;
     host.add(QStringLiteral("B")).connected = true;
@@ -561,10 +561,54 @@ TEST_CASE("the list follows the command state, resetting only when its rows chan
     const int before = model.count();
     host.list.front().audio = true;
     commands.refresh();
-    CHECK(resets == 1);
+    CHECK(resets == 0);
     CHECK(counts == 1);
     CHECK(model.count() == before + 3);
     CHECK(rowOf(model, QStringLiteral("device.mute")) >= 0);
+}
+
+TEST_CASE("R10: a query narrows the list and clearing it widens the list again without starting over")
+{
+    FakeHost host;
+    DeviceFacts& phone = host.add(QStringLiteral("B"));
+    phone.connected = true;
+    phone.audio = true;
+    phone.rotationControl = true;
+    Commands commands(host);
+    CommandModel model;
+    model.setTarget(QStringLiteral("B"));
+    int resets = 0;
+    int removals = 0;
+    int insertions = 0;
+    int counts = 0;
+    QObject::connect(&model, &QAbstractItemModel::modelReset, &model, [&resets] { ++resets; });
+    QObject::connect(&model, &QAbstractItemModel::rowsRemoved, &model, [&removals] { ++removals; });
+    QObject::connect(&model, &QAbstractItemModel::rowsInserted, &model, [&insertions] { ++insertions; });
+    QObject::connect(&model, &CommandModel::countChanged, &model, [&counts] { ++counts; });
+
+    const int everything = model.count();
+    REQUIRE(everything > 1);
+    model.setQuery(QStringLiteral("mute"));
+    CHECK(ids(model) == "device.mute");
+    CHECK(resets == 0);
+    CHECK(removals == everything - 1);
+    CHECK(counts == 1);
+
+    model.setQuery(QString());
+    CHECK(model.count() == everything);
+    CHECK(resets == 0);
+    CHECK(insertions > 0);
+    CHECK(counts == 2);
+
+    model.setQuery(QStringLiteral("zzz"));
+    CHECK(model.count() == 0);
+    CHECK(resets == 0);
+    CHECK(counts == 3);
+
+    model.setQuery(QString());
+    CHECK(model.count() == everything);
+    CHECK(resets == 0);
+    CHECK(counts == 4);
 }
 
 TEST_CASE("with an empty query the commands run from the palette come first, newest first, in their own section")
@@ -637,7 +681,7 @@ TEST_CASE("a hidden palette list catches up with the command state when it is sh
     CHECK(resets == 0);
     CHECK(rowOf(model, QStringLiteral("device.mute")) < 0);
     model.setActive(true);
-    CHECK(resets == 1);
+    CHECK(resets == 0);
     CHECK(rowOf(model, QStringLiteral("device.mute")) >= 0);
 }
 

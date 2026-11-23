@@ -87,6 +87,7 @@ private:
     [[nodiscard]] static int sectionsIn(const std::vector<Row>& rows);
     [[nodiscard]] const Row* rowAt(int row) const;
     void rebuild();
+    bool applyRows(const std::vector<Row>& rows);
 
     QString m_query;
     QString m_target;
