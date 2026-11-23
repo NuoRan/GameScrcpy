@@ -71,6 +71,7 @@ class ControlWriterTest {
     @Test
     void r11WithoutAnAttachedSessionNothingIsWritten() {
         final Endpoint endpoint = new Endpoint();
+        endpoint.breaksAfter = Integer.MAX_VALUE;
         final ControlWriter writer = new ControlWriter();
 
         assertFalse(writer.write(notice()));

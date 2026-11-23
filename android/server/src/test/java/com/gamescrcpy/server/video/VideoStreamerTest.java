@@ -368,6 +368,7 @@ class VideoStreamerTest {
         assertTrue(listener.nextNotice().contains("did not answer 2 key-frame requests"));
         expectSession(2);
         assertFalse(factory.awaitOpened().keyFramesOnRequest);
+        expect(MediaKind.FRAME);
 
         streamer.updateSettings(new VideoSettings(0, VideoCodec.H264, 0, 30, 8_000_000, 0));
         expectSession(3);
@@ -474,11 +475,12 @@ class VideoStreamerTest {
 
         expectSession(1);
         expect(MediaKind.FRAME);
+        assertTrue(factory.awaitOpened().blockModelRequested());
         assertTrue(listener.nextNotice().contains("cannot use the block model"));
 
-        streamer.setPaused(false);
+        streamer.updateSettings(settings(VideoCodec.H264));
+        expectSession(2);
         final FakeEncoding.Session second = factory.awaitOpened();
-        second.queue.add(FakeEncoding.frame(3_000, true, 0x65));
         expect(MediaKind.FRAME);
         assertFalse(second.blockModelRequested(),
                 "the same encoder and picture size does not retry a block model that just failed");

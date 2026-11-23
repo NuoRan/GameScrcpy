@@ -122,7 +122,7 @@ class TouchPlannerTest {
     @Test
     void movesFirstThenLiftsThenPresses() {
         plan(frame(1, down(0, at(0.1), at(0.1)), down(1, at(0.2), at(0.2))), SESSION_1);
-        assertEquals(List.of("MOVE[0,1]", "POINTER_UP#1[0,1]", "POINTER_DOWN#1[0,1]"),
+        assertEquals(List.of("MOVE[0,1]", "POINTER_UP#1[0,1]", "POINTER_DOWN#1[0,2]"),
                 plan(frame(1, move(0, at(0.125), at(0.1)), up(1, at(0.25), at(0.2)), down(2, at(0.3), at(0.3))),
                         SESSION_1));
         final TouchPlanner.Event moveEvent = planner.event(0);
