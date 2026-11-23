@@ -114,8 +114,10 @@ std::filesystem::path dataDirectory()
 AppSettings::AppSettings(const std::filesystem::path& directory, QObject* parent)
     : QObject(parent),
       m_settingsExisted(settingsFileThere(directory)),
-      m_file(directory / "settings.json", std::chrono::milliseconds(500), [this] { reportBusy(); }),
-      m_devices(directory / "devices.json", std::chrono::milliseconds(500), [this] { reportBusy(); })
+      m_file(directory / "settings.json", std::chrono::milliseconds(500), [this] { reportBusy(); },
+             [this] { reportSaveProblem(); }),
+      m_devices(directory / "devices.json", std::chrono::milliseconds(500), [this] { reportBusy(); },
+                [this] { reportSaveProblem(); })
 {
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
@@ -160,6 +162,40 @@ void AppSettings::reportBusy()
             emit saveBusy();
         },
         Qt::QueuedConnection);
+}
+
+void AppSettings::reportSaveProblem()
+{
+    QMetaObject::invokeMethod(this, [this] { emit saveProblemChanged(); }, Qt::QueuedConnection);
+}
+
+QString AppSettings::saveProblem() const
+{
+    if (const SaveProblem problem = m_file.saveProblem(); problem != SaveProblem::None) {
+        return saveProblemText(problem);
+    }
+    return saveProblemText(m_devices.saveProblem());
+}
+
+QString AppSettings::saveProblemText(SaveProblem problem) const
+{
+    switch (problem) {
+    case SaveProblem::ReadOnly:
+        return tr("the file comes from a newer GameScrcpy");
+    case SaveProblem::Busy:
+        return tr("another program is using the file");
+    case SaveProblem::Failed:
+        return tr("the disk may be full, or the folder cannot be written");
+    case SaveProblem::None:
+        break;
+    }
+    return {};
+}
+
+void AppSettings::retrySave()
+{
+    m_file.retry();
+    m_devices.retry();
 }
 
 AppSettings* AppSettings::create(QQmlEngine*, QJSEngine*)

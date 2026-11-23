@@ -19,6 +19,9 @@ struct LatencyResult {
     double medianMs = 0;
     double lowMs = 0;
     double highMs = 0;
+    int slow = 0;
+    double slowAfterMs = 0;
+    bool overRange = false;
 };
 
 struct LatencyProgress {
@@ -26,6 +29,8 @@ struct LatencyProgress {
     int measured = 0;
     int target = 0;
     int missed = 0;
+    int slow = 0;
+    double slowAfterMs = 0;
     bool touchesRefused = false;
     std::optional<LatencyResult> result;
 };
@@ -106,6 +111,7 @@ private:
     [[nodiscard]] double dp(double value) const noexcept { return value * m_pixelsPerDp; }
     [[nodiscard]] bool crowded(Point at, std::int64_t nowUs) const noexcept;
     [[nodiscard]] std::optional<std::int64_t> shownAfter(std::int64_t ptsUs) const noexcept;
+    [[nodiscard]] bool targetReached() const noexcept;
     void record(std::int64_t latencyUs);
     void conclude();
 
@@ -121,6 +127,7 @@ private:
     std::size_t m_shownCount = 0;
     std::vector<double> m_samplesMs;
     int m_missed = 0;
+    int m_slow = 0;
     std::optional<LatencyResult> m_result;
     int m_frameWidth = 0;
     int m_frameHeight = 0;

@@ -4,17 +4,20 @@
 
 #include <doctest/doctest.h>
 
+#include <QCoreApplication>
 #include <QObject>
 #include <QString>
 #include <QUrl>
 #include <QVariant>
 #include <QVariantMap>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -58,6 +61,41 @@ Devices savedDevices(const TemporaryDirectory& directory)
     std::ifstream in(path, std::ios::binary);
     const std::string contents{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     return load<Devices>(contents).document;
+}
+
+Settings savedSettings(const TemporaryDirectory& directory)
+{
+    const auto path = directory.path() / "settings.json";
+    if (!std::filesystem::exists(path)) {
+        return {};
+    }
+    std::ifstream in(path, std::ios::binary);
+    const std::string contents{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return load<Settings>(contents).document;
+}
+
+class QtScope
+{
+public:
+    QtScope()
+    {
+        if (QCoreApplication::instance() == nullptr) {
+            m_application = std::make_unique<QCoreApplication>(m_argc, m_argv.data());
+        }
+    }
+    QtScope(const QtScope&) = delete;
+    QtScope& operator=(const QtScope&) = delete;
+
+private:
+    int m_argc = 1;
+    std::string m_name = "gs_app_tests";
+    std::array<char*, 2> m_argv{m_name.data(), nullptr};
+    std::unique_ptr<QCoreApplication> m_application;
+};
+
+void writeFile(const std::filesystem::path& path, const std::string& contents)
+{
+    std::ofstream(path, std::ios::binary) << contents;
 }
 
 void count(AppSettings& settings, void (AppSettings::*signal)(), int& counter)
@@ -673,4 +711,28 @@ TEST_CASE("ADR-0110: tours keep quiet while the setup guide or a dialog is open,
         AppSettings settings(directory.path());
         CHECK_FALSE(settings.toursQuiet());
     }
+}
+
+TEST_CASE("R10: the reason a settings file is not saved reaches the window, and trying again saves the changes")
+{
+    const QtScope qt;
+    const TemporaryDirectory directory;
+    writeFile(directory.path() / "settings.json", R"({"format": "gamescrcpy.settings", "version": 2})");
+    AppSettings settings(directory.path());
+    QCoreApplication::processEvents();
+    CHECK(settings.saveProblem() == QStringLiteral("the file comes from a newer GameScrcpy"));
+    int told = 0;
+    count(settings, &AppSettings::saveProblemChanged, told);
+    settings.setTheme(QStringLiteral("light"));
+    settings.flush();
+    CHECK(settings.saveProblem() == QStringLiteral("the file comes from a newer GameScrcpy"));
+    CHECK(told == 0);
+    std::error_code ignored;
+    std::filesystem::remove(directory.path() / "settings.json", ignored);
+    settings.retrySave();
+    settings.flush();
+    QCoreApplication::processEvents();
+    CHECK(settings.saveProblem().isEmpty());
+    CHECK(told == 1);
+    CHECK(savedSettings(directory).appearance.theme == ThemeMode::Light);
 }

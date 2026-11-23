@@ -119,6 +119,7 @@ qt_add_qml_module(GameScrcpy
         qml/SettingCard.qml
         qml/SettingRow.qml
         qml/SettingsPage.qml
+        qml/SettingsSaveBar.qml
         qml/SetupSteps.qml
         qml/ShortcutRow.qml
         qml/SliderSetting.qml

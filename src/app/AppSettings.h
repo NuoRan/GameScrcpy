@@ -46,6 +46,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool disclaimerShown READ disclaimerShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool toursQuiet READ toursQuiet WRITE setToursQuiet NOTIFY toursQuietChanged FINAL)
     Q_PROPERTY(int sponsorMilestone READ sponsorMilestone NOTIFY hintsChanged FINAL)
+    Q_PROPERTY(QString saveProblem READ saveProblem NOTIFY saveProblemChanged FINAL)
 
 public:
     explicit AppSettings(const std::filesystem::path& directory, QObject* parent = nullptr);
@@ -123,6 +124,8 @@ public:
     [[nodiscard]] QString lastVersion() const;
     void setLastVersion(const QString& version);
     [[nodiscard]] bool settingsFileExisted() const noexcept { return m_settingsExisted; }
+    [[nodiscard]] QString saveProblem() const;
+    Q_INVOKABLE void retrySave();
     void flush();
 
     [[nodiscard]] QString language() const;
@@ -141,6 +144,7 @@ signals:
     void toursChanged();
     void toursQuietChanged();
     void saveBusy();
+    void saveProblemChanged();
     void mcpClientsChanged();
 
 private:
@@ -148,6 +152,8 @@ private:
     void change(const settings::Settings& next);
     void capture(const QString& which);
     void reportBusy();
+    void reportSaveProblem();
+    [[nodiscard]] QString saveProblemText(SaveProblem problem) const;
     [[nodiscard]] bool offersLanguage(const std::string& language) const;
 
     struct Placed {

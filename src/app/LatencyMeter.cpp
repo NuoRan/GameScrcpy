@@ -100,7 +100,11 @@ LatencyMeter::Plan LatencyMeter::plan(int frameWidth, int frameHeight, double pi
     std::erase_if(m_probes, [&](const Probe& probe) {
         const std::int64_t age = nowUs - probe.pressUs;
         if (probe.stage == Stage::Seen) {
-            return age > 2 * m_options.detectWithinUs;
+            if (age <= 2 * m_options.detectWithinUs) {
+                return false;
+            }
+            ++m_slow;
+            return true;
         }
         if (age > m_options.detectWithinUs) {
             ++m_missed;
@@ -108,7 +112,11 @@ LatencyMeter::Plan LatencyMeter::plan(int frameWidth, int frameHeight, double pi
         }
         return false;
     });
-    if (m_missed >= m_options.mostMissed && m_samplesMs.empty()) {
+    if (targetReached()) {
+        conclude();
+        return result;
+    }
+    if (m_missed >= m_options.mostMissed && m_samplesMs.empty() && m_slow == 0) {
         conclude();
         return result;
     }
@@ -227,6 +235,8 @@ LatencyProgress LatencyMeter::progress() const
     progress.measured = static_cast<int>(m_samplesMs.size());
     progress.target = m_options.target;
     progress.missed = m_missed;
+    progress.slow = m_slow;
+    progress.slowAfterMs = static_cast<double>(2 * m_options.detectWithinUs) / 1000.0;
     progress.result = m_result;
     return progress;
 }
@@ -244,27 +254,48 @@ std::optional<std::int64_t> LatencyMeter::shownAfter(std::int64_t ptsUs) const n
 
 void LatencyMeter::record(std::int64_t latencyUs)
 {
-    if (latencyUs <= 0 || latencyUs > 2 * m_options.detectWithinUs) {
+    if (latencyUs <= 0) {
         return;
     }
-    m_samplesMs.push_back(static_cast<double>(latencyUs) / 1000.0);
-    if (std::ssize(m_samplesMs) >= m_options.target) {
+    if (latencyUs > 2 * m_options.detectWithinUs) {
+        ++m_slow;
+    } else {
+        m_samplesMs.push_back(static_cast<double>(latencyUs) / 1000.0);
+    }
+    if (targetReached()) {
         conclude();
     }
+}
+
+bool LatencyMeter::targetReached() const noexcept
+{
+    return std::ssize(m_samplesMs) + m_slow >= m_options.target;
 }
 
 void LatencyMeter::conclude()
 {
     m_running = false;
     m_probes.clear();
-    if (std::ssize(m_samplesMs) < m_options.fewest) {
+    const int inRange = static_cast<int>(m_samplesMs.size());
+    const int total = inRange + m_slow;
+    if (total < m_options.fewest) {
+        return;
+    }
+    LatencyResult result;
+    result.samples = inRange;
+    result.slow = m_slow;
+    result.slowAfterMs = static_cast<double>(2 * m_options.detectWithinUs) / 1000.0;
+    if (m_slow * 2 > total) {
+        result.overRange = true;
+        m_result = result;
+        return;
+    }
+    if (inRange < m_options.fewest) {
         return;
     }
     std::vector<double> sorted = m_samplesMs;
     std::ranges::sort(sorted);
     const std::size_t count = sorted.size();
-    LatencyResult result;
-    result.samples = static_cast<int>(count);
     result.medianMs = count % 2 == 1 ? sorted[count / 2] : (sorted[count / 2 - 1] + sorted[count / 2]) / 2;
     result.lowMs = sorted.front();
     result.highMs = sorted.back();

@@ -801,12 +801,21 @@ Window {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
+        SettingsSaveBar {
+            id: settingsSaveBar
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Theme.space.lg
+        }
+
         BisectBar {
             id: bisectBar
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.top: settingsSaveBar.visible ? settingsSaveBar.bottom : parent.top
             anchors.margins: Theme.space.lg
         }
 
@@ -816,7 +825,8 @@ Window {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.top: bisectBar.visible ? bisectBar.bottom : parent.top
+            anchors.top: bisectBar.visible ? bisectBar.bottom
+                        : settingsSaveBar.visible ? settingsSaveBar.bottom : parent.top
             currentIndex: rail.currentIndex
 
             DevicesPage {

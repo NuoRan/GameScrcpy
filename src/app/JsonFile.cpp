@@ -22,10 +22,11 @@ std::string utf8(const std::filesystem::path& path)
 
 template <typename Document>
 JsonFile<Document>::JsonFile(std::filesystem::path path, std::chrono::milliseconds debounce,
-                             std::function<void()> busy)
+                             std::function<void()> busy, std::function<void()> problemChanged)
     : m_path(std::move(path)),
       m_debounce(debounce),
-      m_busy(std::move(busy))
+      m_busy(std::move(busy)),
+      m_problemChanged(std::move(problemChanged))
 {
     load();
     m_writer = std::jthread([this](const std::stop_token& stop) { run(stop); });
@@ -59,8 +60,7 @@ void JsonFile<Document>::load()
         m_document = std::move(loaded.document);
     } else if (loaded.newer) {
         m_readOnly = true;
-        log::warning("settings", "{} comes from a newer GameScrcpy: using the defaults, and not saving over it",
-                     utf8(m_path));
+        announce(SaveProblem::ReadOnly, {});
     } else {
         std::filesystem::path aside = m_path;
         aside += ".bad";
@@ -78,9 +78,42 @@ void JsonFile<Document>::update(const Document& document)
     }
     m_document = document;
     if (m_readOnly) {
+        announce(SaveProblem::ReadOnly, {});
         return;
     }
-    std::string contents = settings::save(document);
+    enqueue(settings::save(document));
+}
+
+template <typename Document>
+void JsonFile<Document>::retry()
+{
+    {
+        const std::lock_guard lock(m_mutex);
+        if (m_problem == SaveProblem::None) {
+            return;
+        }
+    }
+    if (m_readOnly) {
+        std::error_code error;
+        const bool there = std::filesystem::exists(m_path, error);
+        bool usable = !there;
+        if (there) {
+            std::ifstream in(m_path, std::ios::binary);
+            const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+            in.close();
+            usable = settings::load<Document>(text).usable;
+        }
+        if (!usable) {
+            return;
+        }
+        m_readOnly = false;
+    }
+    enqueue(settings::save(m_document));
+}
+
+template <typename Document>
+void JsonFile<Document>::enqueue(std::string contents)
+{
     {
         const std::lock_guard lock(m_mutex);
         m_pending = std::move(contents);
@@ -90,6 +123,42 @@ void JsonFile<Document>::update(const Document& document)
         m_attempts = 0;
     }
     m_wake.notify_all();
+}
+
+template <typename Document>
+void JsonFile<Document>::announce(SaveProblem problem, std::error_code error)
+{
+    {
+        const std::lock_guard lock(m_mutex);
+        if (problem == m_problem) {
+            return;
+        }
+        m_problem = problem;
+        switch (problem) {
+        case SaveProblem::None:
+            break;
+        case SaveProblem::ReadOnly:
+            log::warning("settings", "{} comes from a newer GameScrcpy: using the defaults, and not saving over it",
+                         utf8(m_path));
+            break;
+        case SaveProblem::Busy:
+            log::warning("settings", "could not save {}: another program is using it", utf8(m_path));
+            break;
+        case SaveProblem::Failed:
+            log::warning("settings", "could not save {} (error {})", utf8(m_path), error.value());
+            break;
+        }
+    }
+    if (m_problemChanged) {
+        m_problemChanged();
+    }
+}
+
+template <typename Document>
+SaveProblem JsonFile<Document>::saveProblem() const
+{
+    const std::lock_guard lock(m_mutex);
+    return m_problem;
 }
 
 template <typename Document>
@@ -139,6 +208,7 @@ void JsonFile<Document>::run(const std::stop_token& stop)
         if (busy && m_busy) {
             m_busy();
         }
+        announce(error ? (busy ? SaveProblem::Busy : SaveProblem::Failed) : SaveProblem::None, error);
         lock.lock();
 
         if (!error) {
@@ -162,12 +232,7 @@ std::error_code JsonFile<Document>::write(const std::string& contents) const
 {
     std::error_code error;
     std::filesystem::create_directories(m_path.parent_path(), error);
-    error = platform::writeFileAtomically(m_path, contents);
-    if (error) {
-        log::warning("settings", "could not save {} ({}error {})", utf8(m_path),
-                     platform::fileBusy(error) ? "another program is using it, " : "", error.value());
-    }
-    return error;
+    return platform::writeFileAtomically(m_path, contents);
 }
 
 template class JsonFile<settings::Settings>;
