@@ -6508,7 +6508,7 @@ bool DeviceManager::requestScreenshot(const QString& serial, std::function<void(
 
 void DeviceManager::finishScreenshot(std::uint32_t requestId, const QImage& image)
 {
-    m_screenshots.finish(requestId, image);
+    static_cast<void>(m_screenshots.finish(requestId, image));
 }
 
 QString DeviceManager::startScriptJob(const QString& serial, ScriptJob job, quint64& number)

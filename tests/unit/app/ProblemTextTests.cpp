@@ -166,7 +166,7 @@ TEST_CASE("R10: a capture failure is recognised from the capture card's own word
 TEST_CASE("R10: the profile and resources messages of gs check are translated")
 {
     const Application application;
-    const MarkingTranslator translator("Problem");
+    MarkingTranslator translator("Problem");
     QCoreApplication::installTranslator(&translator);
     const ProblemText::Message profile = ProblemText::of(
         "GS-CHECK-005", {QStringLiteral("$.controls[0].type"), QStringLiteral("must be a string")});
@@ -182,7 +182,7 @@ TEST_CASE("R10: the profile and resources messages of gs check are translated")
 TEST_CASE("R10: the demo feed says that a recording cannot be decoded in the interface language")
 {
     const Application application;
-    const MarkingTranslator translator("DemoFeed");
+    MarkingTranslator translator("DemoFeed");
     QCoreApplication::installTranslator(&translator);
     const QString text = gs::app::demoDecodeProblem(QStringLiteral("the decoder gave up"));
     CHECK(text.startsWith(QStringLiteral("译：")));

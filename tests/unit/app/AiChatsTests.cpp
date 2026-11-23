@@ -373,7 +373,7 @@ TEST_CASE("R10: a conversation over the file limit keeps its oldest turns in an 
     CHECK(archive.value(u"id"_s).toString() == id);
     const QJsonArray archived = archive.value(u"history"_s).toArray();
     REQUIRE(archived.size() == 1);
-    CHECK(archived.front().toObject().value(u"text"_s).toString() == huge);
+    CHECK(archived.first().toObject().value(u"text"_s).toString() == huge);
     CHECK(archive.value(u"items"_s).toArray().isEmpty());
 
     const QJsonObject chat = readJson(QDir(folder.path()).filePath(id + u".json"_s));

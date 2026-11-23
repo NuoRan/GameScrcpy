@@ -204,8 +204,8 @@ std::optional<Target> resolveTarget(std::wstring_view given, std::string& proble
                 best.emplace(installed.manifest->version, Target{.folder = installed.directory, .official = official});
             }
         }
-        for (const ext::Diagnostic& problem : problems) {
-            std::cerr << "gs ext: cannot read " << problem.path << ": " << problem.detail << '\n';
+        for (const ext::Diagnostic& unreadable : problems) {
+            std::cerr << "gs ext: cannot read " << unreadable.path << ": " << unreadable.detail << '\n';
         }
     }
     if (!best) {

@@ -43,8 +43,8 @@ TEST_CASE("R10: a waiting screenshot request answers once and leaves the list")
     ScreenshotWaits waits;
     int answered = 0;
     waits.add(7, [&answered](const QImage&) { ++answered; });
-    waits.finish(7, {});
-    waits.finish(7, {});
+    CHECK(waits.finish(7, {}));
+    CHECK_FALSE(waits.finish(7, {}));
     CHECK(answered == 1);
     CHECK(waits.size() == 0);
 }
