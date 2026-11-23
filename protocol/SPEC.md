@@ -176,7 +176,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 4 | 旋转控制 | 9 | 显示触摸操作（测延迟） |
 | | | 10 | 独立显示器（第 7 章） |
 | | | 11 | 设备状态：电量、温度、CPU 占用（第 7 章） |
-| | | 12 | 手柄直通：`UhidFeature`、`UhidCreate.bus`、`UhidStatus`（第 7 章） |
+| | | 12 | 手柄直通：`UhidFeature`、`UhidCreate.bus`、`UhidStatus`（第 7 章；`UhidStatus.state` 见第 6.1 节） |
 | | | 13 | 手机的屏幕状态：`ScreenState`（第 7 章） |
 | | | 14–31 | 保留（必须为 0） |
 
@@ -246,7 +246,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 类型 | 名称 | 负载 |
 |---|---|---|
 | 0x8110 | UhidOutput | `id u16` · `data blob16（≤ 512）` |
-| 0x8111 | UhidStatus | `id u16` · `recognized bool` · `vibration bool`（建好设备后报一次，语义见第 7 章） |
+| 0x8111 | UhidStatus | `id u16` · `state u8`（0 未知、1 认出、2 拒收、3 失效，语义见第 7 章）· `vibration bool`（建好设备后报一次，`state` 为 3 时是设备用着用着坏了） |
 | 0x8301 | ClipboardChanged | `text str32（≤ 262000）` |
 | 0x8302 | ClipboardAck | `sequence u32` |
 | 0x8303 | DisplayChanged | `display Display`（4.1 节结构） |
@@ -281,7 +281,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
   - `UhidCreate` 经 `/dev/uhid` 的 `UHID_CREATE2` 在手机上建一台设备：名字、厂商号、产品号、总线号 `bus` 与报告描述符原样交给内核，版本号与国家码为 0。同一 `id` 再建时先销毁旧的；每个会话最多 8 台，超出的不建。
   - `UhidFeature` 先把一台设备将要用的特性报告交给服务端：服务端按 `id` 与 `reportNumber` 记下（同一编号再来时替换；每个 `id` 最多 16 个，最多为 8 个还没建的 `id` 记，超出的丢弃），建这个 `id` 的设备时交给它。内核要特性报告（`UHID_GET_REPORT`，类型为特性）时，服务端先按编号查这些报告，再查从描述符算出来的（目前只有触摸屏的"最多触点数"），都没有时回 `EIO`；回答的数据就是 `data` 本身（含开头的报告编号）。不少手柄驱动在建设备的那一刻就来要（例如 DualShock 4 的 0x02、0x81、0xA3、0x12，DualSense 的 0x05、0x09、0x20），所以必须在 `UhidCreate` 之前发。`UhidDestroy`、同一 `id` 的设备销毁与 control 连接断开时一并丢弃。
   - `UhidInput` 把一份输入报告交给这台设备（`UHID_INPUT2`），`UhidDestroy` 销毁它。设备的输出报告（`UHID_OUTPUT`，例如手柄震动）以 `UhidOutput` 转发，超过 512 字节的丢弃；`UHID_SET_REPORT` 一律回成功。
-  - `UhidStatus`：每次 `UhidCreate` 之后报一次。服务端建好设备后最多看 1.5 秒：手机的输入设备里新出现一台厂商号与产品号都相同的设备（建之前就在的不算）就立即回 `recognized` = 1，`vibration` 为它有没有震动器；1.5 秒内没有出现回 `recognized` = 0、`vibration` = 0。建设备失败（含超出 8 台）时立即回 `recognized` = 0。服务端读不到输入设备列表时按认出处理（`recognized` = 1、`vibration` = 0）。设备在报告之前已被销毁时不报。客户端据此在手机不认这类设备时改建别的（ADR-0103：改成通用手柄）。
+  - `UhidStatus`：每次 `UhidCreate` 之后报一次，之后设备失效时再报一次。服务端建好设备后最多看 1.5 秒：手机的输入设备里新出现一台厂商号与产品号都相同的设备（建之前就在的不算）就立即回 `state` = 1（认出），`vibration` 为它有没有震动器；1.5 秒内没有出现回 `state` = 2（拒收）、`vibration` = 0。建设备失败（含超出 8 台）时立即回 `state` = 2。服务端读不到输入设备列表、或听不到新输入设备的通知时回 `state` = 0（未知）：手机可能认了也可能没认，客户端不据此改建别的，仍按可用处理。设备建好之后写输入报告失败或读内核事件失败（内核收掉了设备、文件描述符失效）时，服务端把设备从会话里去掉并回 `state` = 3（失效），客户端据此重建。设备在报告之前已被销毁、或已经报过失效时不报。客户端在 `state` 为 2 时改建别的（ADR-0103：改成通用手柄），为 0 时不改建。
   - control 连接断开时，服务端先给每台设备发一份全零的输入报告（全部松开）再销毁全部设备；顶层应用集合是游戏手柄或摇杆（Generic Desktop 的 Game Pad、Joystick）的设备全零不代表松开，只销毁，由手机在设备移除时自己松开。
   - 服务端能打开 `/dev/uhid` 时同时置能力位 2 与 12；客户端只对置位 12 的服务端发 `UhidFeature`。
 - **剪贴板**（能力位 0）：双方各记一份"已共享的文本"，只有内容与之不同时才发送，以免来回回声。服务端在剪贴板变化后发 `ClipboardChanged`；客户端经 `SetClipboard` 写入的内容、连接时剪贴板里已有的内容、文本注入临时借用剪贴板写入的内容都不回传。`SetClipboard` 写入后回 `ClipboardAck`（`sequence` 原样），`paste` = 1 时随后注入粘贴键；写入被拒绝时以 `Notice(ClipboardDenied)` 报告。`GetClipboard` 的 `copyKey` 为复制 / 剪切时先注入该键，结果经 `ClipboardChanged` 报告（与已共享的文本相同则不报告）；为 0 时总是回复，直接报告当前内容，剪贴板里没有文字时报告空文本。超过长度上限的文本在字符边界截断。

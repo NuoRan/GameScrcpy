@@ -419,8 +419,9 @@ def _uhid_output(w: Writer, f: dict) -> None:
 
 @message("UhidStatus", 0x8111, "control")
 def _uhid_status(w: Writer, f: dict) -> None:
+    assert 0 <= f["state"] <= 3
     w.u16(f["id"])
-    w.boolean(f["recognized"])
+    w.u8(f["state"])
     w.boolean(f["vibration"])
 
 
@@ -952,10 +953,11 @@ def event_vectors() -> list[dict]:
         ok("uhid-output-typical", "UhidOutput", {"id": 1, "data": "02"}),
         ok("uhid-output-empty", "UhidOutput", {"id": 0, "data": ""}),
         ok("uhid-output-max", "UhidOutput", {"id": 0xFFFF, "data": pattern(512, 9)}),
-        ok("uhid-status-recognized", "UhidStatus", {"id": 0x0101, "recognized": True, "vibration": True}),
-        ok("uhid-status-not-recognized", "UhidStatus", {"id": 0x0102, "recognized": False,
-                                                        "vibration": False}),
-        ok("uhid-status-silent-pad", "UhidStatus", {"id": 0xFFFF, "recognized": True, "vibration": False}),
+        ok("uhid-status-recognized", "UhidStatus", {"id": 0x0101, "state": 1, "vibration": True}),
+        ok("uhid-status-refused", "UhidStatus", {"id": 0x0102, "state": 2, "vibration": False}),
+        ok("uhid-status-unknown", "UhidStatus", {"id": 0x0103, "state": 0, "vibration": False}),
+        ok("uhid-status-failed", "UhidStatus", {"id": 0x0104, "state": 3, "vibration": False}),
+        ok("uhid-status-silent-pad", "UhidStatus", {"id": 0xFFFF, "state": 1, "vibration": False}),
         ok("clipboard-changed-ascii", "ClipboardChanged", {"text": "hello"}),
         ok("clipboard-changed-cjk", "ClipboardChanged", {"text": "来自手机的文字"}),
         ok("clipboard-changed-empty", "ClipboardChanged", {"text": ""}),
@@ -1356,8 +1358,8 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0113, struct.pack(">HBH", 1, 2, 4) + b"\x02\x00")),
         bad("uhid-feature-on-bulk", "bulk", "toServer", "UnexpectedType",
             raw_frame(0x0113, struct.pack(">HBH", 1, 2, 0))),
-        bad("uhid-status-invalid-recognized", "control", "toClient", "InvalidBool",
-            raw_frame(0x8111, struct.pack(">HBB", 1, 2, 0))),
+        bad("uhid-status-state-out-of-range", "control", "toClient", "OutOfRange",
+            raw_frame(0x8111, struct.pack(">HBB", 1, 4, 0))),
         bad("uhid-status-invalid-vibration", "control", "toClient", "InvalidBool",
             raw_frame(0x8111, struct.pack(">HBB", 1, 1, 7))),
         bad("uhid-status-trailing", "control", "toClient", "TrailingBytes",

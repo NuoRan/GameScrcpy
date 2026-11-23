@@ -709,8 +709,13 @@ public final class Messages {
     }
 
     public static final class UhidStatus implements Message {
+        public static final int UNKNOWN = 0;
+        public static final int RECOGNIZED = 1;
+        public static final int REFUSED = 2;
+        public static final int FAILED = 3;
+
         public int id;
-        public boolean recognized;
+        public int state = UNKNOWN;
         public boolean vibration;
 
         @Override public MessageType type() { return MessageType.UHID_STATUS; }
@@ -718,7 +723,7 @@ public final class Messages {
         @Override
         public void visit(FieldVisitor v) {
             id = v.u16("id", id);
-            recognized = v.bool("recognized", recognized);
+            state = v.u8Range("state", state, UNKNOWN, FAILED);
             vibration = v.bool("vibration", vibration);
         }
     }

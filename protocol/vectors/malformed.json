@@ -340,11 +340,11 @@
       "hex": "0113000000050001020000"
     },
     {
-      "name": "uhid-status-invalid-recognized",
+      "name": "uhid-status-state-out-of-range",
       "channel": "control",
       "direction": "toClient",
-      "error": "InvalidBool",
-      "hex": "81110000000400010200"
+      "error": "OutOfRange",
+      "hex": "81110000000400010400"
     },
     {
       "name": "uhid-status-invalid-vibration",

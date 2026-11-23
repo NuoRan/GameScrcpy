@@ -465,14 +465,14 @@ void InputController::padOutput(const std::shared_ptr<ControlChannel>& channel, 
     });
 }
 
-void InputController::padStatus(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, bool recognized,
+void InputController::padStatus(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, PadState state,
                                 bool vibration)
 {
     if (channel == nullptr) {
         return;
     }
-    m_capture.post([host = &m_host, channel, id, recognized, vibration] {
-        host->padStatus(channel.get(), id, recognized, vibration, platform::InputCapture::now());
+    m_capture.post([host = &m_host, channel, id, state, vibration] {
+        host->padStatus(channel.get(), id, state, vibration, platform::InputCapture::now());
     });
 }
 

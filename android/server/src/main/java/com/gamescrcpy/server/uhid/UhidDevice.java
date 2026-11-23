@@ -19,22 +19,24 @@ final class UhidDevice {
     private final HidDescriptor descriptor;
     private final Map<Integer, byte[]> features;
     private final UhidManager.Client client;
+    private final UhidManager.Failures failures;
     private volatile boolean destroyed;
     private int lastReportSize;
     private byte lastReportId;
-    private boolean inputFailed;
+    private boolean failureReported;
 
     private UhidDevice(int id, UhidFile file, HidDescriptor descriptor, Map<Integer, byte[]> features,
-                       UhidManager.Client client) {
+                       UhidManager.Client client, UhidManager.Failures failures) {
         this.id = id;
         this.file = file;
         this.descriptor = descriptor;
         this.features = features;
         this.client = client;
+        this.failures = failures;
     }
 
     static UhidDevice create(UhidFile.Opener opener, UhidCreate message, Map<Integer, byte[]> features,
-                             UhidManager.Client client) throws IOException {
+                             UhidManager.Client client, UhidManager.Failures failures) throws IOException {
         final UhidFile file = opener.open();
         final HidDescriptor descriptor;
         try {
@@ -45,7 +47,8 @@ final class UhidDevice {
             file.close();
             throw e;
         }
-        final UhidDevice device = new UhidDevice(message.id, file, descriptor, new HashMap<>(features), client);
+        final UhidDevice device = new UhidDevice(message.id, file, descriptor, new HashMap<>(features), client,
+                failures);
         final Thread reader = new Thread(ThreadPriority.atDefault(device::readEvents), "gs-uhid-" + message.id);
         reader.setDaemon(true);
         reader.start();
@@ -61,15 +64,15 @@ final class UhidDevice {
     }
 
     void input(byte[] report) {
+        if (destroyed) {
+            return;
+        }
         try {
             file.write(UhidEvents.input2(report));
             lastReportSize = report.length;
             lastReportId = report.length > 0 ? report[0] : 0;
         } catch (IOException e) {
-            if (!inputFailed) {
-                inputFailed = true;
-                Log.w("UHID device " + id + " refused an input report", e);
-            }
+            failed(e);
         }
     }
 
@@ -105,13 +108,34 @@ final class UhidDevice {
             while (true) {
                 final int size = file.read(buffer);
                 if (size < 0) {
-                    return;
+                    throw new IOException("the kernel closed the device");
                 }
                 answer(buffer, size);
             }
         } catch (IOException | RuntimeException e) {
-            Log.w("UHID device " + id + " stopped listening to the kernel", e);
+            failed(e);
         }
+    }
+
+    private void failed(Exception cause) {
+        if (destroyed) {
+            return;
+        }
+        destroyed = true;
+        Log.w("UHID device " + id + " stopped working", cause);
+        try {
+            file.close();
+        } catch (RuntimeException e) {
+            Log.w("cannot close UHID device " + id, e);
+        }
+        if (!failureReported) {
+            failureReported = true;
+            failures.failed(id, "the phone dropped the " + describe() + ": " + cause.getMessage());
+        }
+    }
+
+    private String describe() {
+        return descriptor.gamepad() ? "gamepad" : "device";
     }
 
     private void answer(byte[] event, int size) throws IOException {

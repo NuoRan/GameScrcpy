@@ -13,10 +13,16 @@ final class FakeUhidFile implements UhidFile {
     private final BlockingQueue<byte[]> kernel = new LinkedBlockingQueue<>();
     private final BlockingQueue<byte[]> written = new LinkedBlockingQueue<>();
     private volatile boolean closed;
+    private int writes;
     volatile boolean refuseWrites;
+    volatile int failAfterWrites = -1;
+    volatile boolean failReads;
 
     @Override
     public int read(byte[] buffer) throws IOException {
+        if (failReads) {
+            throw new IOException("the fake device stopped reading");
+        }
         final byte[] event;
         try {
             event = kernel.take();
@@ -34,9 +40,10 @@ final class FakeUhidFile implements UhidFile {
 
     @Override
     public void write(byte[] event) throws IOException {
-        if (closed || refuseWrites) {
+        if (closed || refuseWrites || (failAfterWrites >= 0 && writes >= failAfterWrites)) {
             throw new IOException("the fake device refuses writes");
         }
+        ++writes;
         written.add(event.clone());
     }
 

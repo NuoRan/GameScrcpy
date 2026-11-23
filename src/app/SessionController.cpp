@@ -404,8 +404,8 @@ public:
         }
         if (const auto* status = std::get_if<protocol::UhidStatus>(&message)) {
             QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, id = status->id,
-                                                      recognized = status->recognized, vibration = status->vibration] {
-                emit controller->uhidStatus(id, recognized, vibration);
+                                                      state = status->state, vibration = status->vibration] {
+                emit controller->uhidStatus(id, state, vibration);
             }, Qt::QueuedConnection);
             return;
         }
