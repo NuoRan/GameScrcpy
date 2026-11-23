@@ -183,6 +183,17 @@ QString ScriptDocument::name() const
     return m_path.section(u'/', -1);
 }
 
+void ScriptDocument::retarget(QString path)
+{
+    if (path == m_path) {
+        return;
+    }
+    m_path = std::move(path);
+    emit pathChanged();
+    emit nameChanged();
+    emit sourceChanged();
+}
+
 bool ScriptDocument::readOnly() const noexcept
 {
     return m_locked || m_kind == ScriptFileKind::Image || m_kind == ScriptFileKind::Profile ||
@@ -652,6 +663,15 @@ void ScriptDocumentList::remove(int row)
     beginRemoveRows({}, row, row);
     m_documents.erase(m_documents.begin() + row);
     endRemoveRows();
+}
+
+void ScriptDocumentList::refresh(int row)
+{
+    if (row < 0 || row >= size()) {
+        return;
+    }
+    const QModelIndex changed = index(row);
+    emit dataChanged(changed, changed, {PathRole});
 }
 
 int ScriptConsoleModel::rowCount(const QModelIndex& parent) const
@@ -1425,23 +1445,18 @@ QString ScriptWorkbench::renameFile(const QString& path, const QString& name)
         return tr("%1 already exists").arg(target);
     }
     const int opened = documentIndex(clean);
-    if (opened >= 0) {
-        if (m_documents.at(opened)->dirty()) {
-            return tr("Save %1 before renaming it").arg(clean);
-        }
-        closeDocument(opened);
-    }
     if (!QFile::rename(file, moved)) {
         rescan();
-        if (opened >= 0) {
-            open(clean);
-        }
         return tr("%1 could not be renamed").arg(clean);
     }
-    rescan();
     if (opened >= 0) {
-        open(target);
+        ScriptDocument* document = m_documents.at(opened);
+        document->retarget(target);
+        m_documents.refresh(opened);
+        document->setProblems(problemsFor(target));
+        watch();
     }
+    rescan();
     return {};
 }
 
@@ -1754,7 +1769,8 @@ void ScriptWorkbench::resume(quint64 pause, int mode)
 
 void ScriptWorkbench::runOnRecording(const QUrl& recording)
 {
-    const QString folder = QDir::cleanPath(recording.isLocalFile() ? recording.toLocalFile() : recording.toString());
+    const QString chosen = QDir::cleanPath(recording.isLocalFile() ? recording.toLocalFile() : recording.toString());
+    const QString folder = QFileInfo(chosen).isFile() ? QFileInfo(chosen).absolutePath() : chosen;
     const QString name = QFileInfo(folder).fileName();
     if (replaying()) {
         emit notify(tr("The logic is already running on a recording"), QStringLiteral("warn"));
@@ -1766,7 +1782,8 @@ void ScriptWorkbench::runOnRecording(const QUrl& recording)
         return;
     }
     if (!recordingFolderReady(folder)) {
-        const QString problem = tr("%1 is not a recording: choose a folder whose name ends in .gsrec").arg(name);
+        const QString problem =
+            tr("%1 is not a recording: choose a .media file or session.json inside a recording folder").arg(name);
         addConsoleLine(problem, log::Level::Warning);
         emit notify(problem, QStringLiteral("bad"));
         return;

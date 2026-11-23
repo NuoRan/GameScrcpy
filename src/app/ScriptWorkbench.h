@@ -50,14 +50,14 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_INTERFACES(gs::app::BlueprintText)
     QML_ELEMENT
     QML_UNCREATABLE("Files are opened by the script workbench")
-    Q_PROPERTY(QString path READ path CONSTANT FINAL)
-    Q_PROPERTY(QString name READ name CONSTANT FINAL)
+    Q_PROPERTY(QString path READ path NOTIFY pathChanged FINAL)
+    Q_PROPERTY(QString name READ name NOTIFY nameChanged FINAL)
     Q_PROPERTY(bool image READ image CONSTANT FINAL)
     Q_PROPERTY(bool readOnly READ readOnly CONSTANT FINAL)
     Q_PROPERTY(bool draft READ draft CONSTANT FINAL)
     Q_PROPERTY(bool script READ script CONSTANT FINAL)
     Q_PROPERTY(bool blueprint READ blueprint CONSTANT FINAL)
-    Q_PROPERTY(QUrl source READ source CONSTANT FINAL)
+    Q_PROPERTY(QUrl source READ source NOTIFY sourceChanged FINAL)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
     Q_PROPERTY(bool changedOnDisk READ changedOnDisk NOTIFY changedOnDiskChanged FINAL)
     Q_PROPERTY(QVariantList marks READ marks NOTIFY marksChanged FINAL)
@@ -72,6 +72,7 @@ public:
 
     [[nodiscard]] QString path() const { return m_path; }
     [[nodiscard]] QString name() const;
+    void retarget(QString path);
     [[nodiscard]] bool image() const noexcept { return m_kind == ScriptFileKind::Image; }
     [[nodiscard]] bool readOnly() const noexcept;
     void lock() noexcept;
@@ -118,6 +119,9 @@ signals:
     void marksChanged();
     void textChanged();
     void saved();
+    void pathChanged();
+    void nameChanged();
+    void sourceChanged();
 
 private:
     [[nodiscard]] bool readDisk(QByteArray& bytes) const;
@@ -165,6 +169,7 @@ public:
     [[nodiscard]] ScriptDocument* at(int row) const;
     void append(ScriptDocument* document);
     void remove(int row);
+    void refresh(int row);
 
 private:
     std::vector<ScriptDocument*> m_documents;
