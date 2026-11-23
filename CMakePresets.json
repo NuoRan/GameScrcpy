@@ -79,10 +79,9 @@
       "output": { "outputOnFailure": true },
       "filter": {
         "exclude": {
-          "name": "^(gs_app_smoke|gs_app_smoke_mirror|gs_video_render_probe|gs_video_render_sharpness|gs_video_render_filters|gs_video_render_shared|gs_endurance_smoke|gs_session_device_tests|gs_adb_device_tests|gs_direct_interop_tests)$"
+          "name": "^(gs_endurance_smoke|gs_session_device_tests|gs_adb_device_tests|gs_direct_interop_tests)$"
         }
-      },
-      "execution": { "repeat": { "mode": "until-pass", "count": 2 } }
+      }
     }
   ],
   "workflowPresets": [
