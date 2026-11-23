@@ -21,7 +21,7 @@ Item {
         const key = strip.renaming.substring(5)
         return (strip.pages ?? []).find(page => String(page.key ?? "") === key) ?? null
     }
-    property var tabRects: ({})
+    property var tabRects: new Map()
     property bool renameScrolled: false
 
     signal pageChosen(string key)
@@ -70,13 +70,13 @@ Item {
     }
 
     function noteTab(key: string, item: Item) {
-        tabRects[key] = strip.renameAnchor(item)
+        tabRects.set(key, strip.renameAnchor(item))
         if (strip.renaming === "page:" + key)
             strip.settleRename()
     }
 
     function forgetTab(key: string) {
-        delete tabRects[key]
+        tabRects.delete(key)
     }
 
     function settleRename() {
@@ -86,13 +86,13 @@ Item {
             return
         }
         const key = String(page.key ?? "")
-        let spot = tabRects[key]
+        let spot = tabRects.get(key)
         if (spot === undefined && !strip.renameScrolled) {
             const index = (strip.pages ?? []).findIndex(entry => String(entry.key ?? "") === key)
             if (index >= 0) {
                 strip.renameScrolled = true
                 tabs.positionViewAtIndex(index, ListView.Contain)
-                spot = tabRects[key]
+                spot = tabRects.get(key)
             }
         }
         if (spot === undefined) {
