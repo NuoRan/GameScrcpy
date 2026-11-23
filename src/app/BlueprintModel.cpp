@@ -1583,7 +1583,7 @@ QString BlueprintModel::renameMember(const QString& key, const QString& name)
         return apply(edited->editDetail(utf8(page), memberIdOf(key), "name", utf8(given)));
     }
     if (key.startsWith(u"fn:") || key.startsWith(u"macro:") || key.startsWith(u"def:")
-        || key.startsWith(u"dispatcher:")) {
+        || key.startsWith(u"dispatcher:") || key.startsWith(u"graph:")) {
         return apply(edited->editType(memberIdOf(key), "name", utf8(given)));
     }
     return {};
@@ -1606,7 +1606,7 @@ QString BlueprintModel::deleteMember(const QString& key)
         return apply(edited->remove(utf8(page), {memberIdOf(key)}));
     }
     if (key.startsWith(u"fn:") || key.startsWith(u"macro:") || key.startsWith(u"def:")
-        || key.startsWith(u"dispatcher:")) {
+        || key.startsWith(u"dispatcher:") || key.startsWith(u"graph:")) {
         return apply(edited->editType(memberIdOf(key), "delete"));
     }
     return {};
