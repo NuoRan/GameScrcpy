@@ -604,18 +604,15 @@ QString withoutLinkTargets(QStringView text)
 {
     QString kept;
     qsizetype copied = 0;
-    qsizetype at = 0;
-    while (at < text.size()) {
-        const qsizetype open = text.indexOf(u'[', at);
-        if (open < 0) {
-            break;
-        }
-        const qsizetype close = text.indexOf(u']', open + 1);
+    Ahead closeOf(text, u"]");
+    qsizetype open = text.indexOf(u'[');
+    while (open >= 0) {
+        const qsizetype close = closeOf.from(open + 1);
         if (close < 0) {
             break;
         }
         if (close + 1 >= text.size() || text[close + 1] != u'(') {
-            at = close + 1;
+            open = text.indexOf(u'[', close + 1);
             continue;
         }
         const qsizetype end = text.indexOf(u')', close + 2);
@@ -625,7 +622,7 @@ QString withoutLinkTargets(QStringView text)
         kept += text.sliced(copied, open - copied);
         kept += text.sliced(open + 1, close - open - 1);
         copied = end + 1;
-        at = copied;
+        open = text.indexOf(u'[', copied);
     }
     kept += text.sliced(copied);
     return kept;
