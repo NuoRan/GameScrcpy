@@ -179,6 +179,7 @@ public:
     Q_INVOKABLE void setPhone(const QString& serial);
     Q_INVOKABLE void refreshPhones();
     Q_INVOKABLE void setFrozen(bool frozen);
+    Q_INVOKABLE bool save();
     Q_INVOKABLE QString addTemplate(double x, double y, double width, double height);
     Q_INVOKABLE QString addRegion(double x, double y, double width, double height);
     Q_INVOKABLE QString addPoint(double x, double y);
@@ -244,7 +245,6 @@ private:
     void load();
     void commit(State next, LogicChange logic = {});
     void changed();
-    bool save();
     void takeForeign(const script::Resources& disk);
     void reloadFromDisk();
     void watchFiles();
