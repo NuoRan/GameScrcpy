@@ -27,12 +27,19 @@ void ModuleStore::loadOnce()
         return;
     }
     std::string contents;
-    if (platform::readFile(m_file, kStoreQuota, contents, platform::WhenBusy::GiveUp) ||
-        !jsonNestingWithin(contents, kMostJsonNesting + 1)) {
+    const std::error_code error =
+        platform::readFile(m_file, kStoreQuota, contents, platform::WhenBusy::GiveUp);
+    if (error) {
+        m_unreadable = !platform::fileMissing(error);
+        return;
+    }
+    if (!jsonNestingWithin(contents, kMostJsonNesting + 1)) {
+        m_unreadable = true;
         return;
     }
     const nlohmann::json root = nlohmann::json::parse(contents, nullptr, false);
     if (!root.is_object()) {
+        m_unreadable = true;
         return;
     }
     for (auto entry = root.begin(); entry != root.end(); ++entry) {
@@ -51,6 +58,12 @@ std::optional<std::string> ModuleStore::serialized(const std::map<std::string, s
         return std::nullopt;
     }
     return text;
+}
+
+bool ModuleStore::unreadable() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_unreadable;
 }
 
 std::optional<std::string> ModuleStore::get(std::string_view key)
@@ -77,6 +90,9 @@ StoreResult ModuleStore::set(std::string_view key, std::optional<std::string_vie
         return StoreResult::Unavailable;
     }
     loadOnce();
+    if (m_unreadable) {
+        return StoreResult::Unreadable;
+    }
     std::map<std::string, std::string, std::less<>> next = m_values;
     if (json) {
         next.insert_or_assign(std::string(key), std::string(*json));

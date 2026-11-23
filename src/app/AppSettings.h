@@ -157,6 +157,8 @@ private:
     void reportBusy();
     void reportSaveProblem();
     [[nodiscard]] QString saveProblemText(SaveProblem problem) const;
+    [[nodiscard]] QString stateFileProblemText(StateFileKind kind, SaveProblem problem) const;
+    [[nodiscard]] static QString stateFileText(StateFileKind kind);
     [[nodiscard]] bool offersLanguage(const std::string& language) const;
 
     struct Placed {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "JsonFile.h"
 #include "LogicServices.h"
 
 #include <gs/script/Services.h>
@@ -44,6 +45,8 @@ struct FileOutcome {
     QString json;
     QString problem;
 };
+
+using FolderGrants = std::map<QString, std::map<QString, std::filesystem::path>>;
 
 class FileAccess final : public QObject
 {
@@ -134,7 +137,9 @@ private:
     void showNextPrompt();
     [[nodiscard]] QString requesterOf(const LogicCaller& caller) const;
     void loadFolders();
-    void saveFolders() const;
+    [[nodiscard]] bool commitFolders(FolderGrants next);
+    void takeGrants();
+    [[nodiscard]] bool grantsUnreadable() const;
     void answer(std::uint64_t logic, quint64 request, const QString& json) const;
     void refuse(std::uint64_t logic, quint64 request, const QString& message) const;
 
@@ -142,6 +147,7 @@ private:
 
     std::shared_ptr<Shared> m_shared;
     std::filesystem::path m_foldersFile;
+    std::unique_ptr<JsonFile<FolderGrants>> m_grants;
     FileReplies m_replies;
     Chooser m_chooser;
     std::map<QString, QString> m_extensionNames;

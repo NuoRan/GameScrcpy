@@ -1,5 +1,7 @@
 #pragma once
 
+#include "JsonFile.h"
+
 #include <gs/ext/Version.h>
 
 #include <QByteArray>
@@ -62,6 +64,13 @@ struct UpdateState {
 
 using UpdateStates = std::map<std::string, UpdateState, std::less<>>;
 
+struct UpdateBook {
+    std::optional<std::chrono::sys_seconds> lastCheck;
+    UpdateStates states;
+
+    friend bool operator==(const UpdateBook&, const UpdateBook&) = default;
+};
+
 [[nodiscard]] bool updateCheckDue(bool enabled, std::optional<std::chrono::sys_seconds> last,
                                   std::chrono::sys_seconds now);
 
@@ -75,6 +84,7 @@ class ExtensionUpdates final : public QObject
     Q_PROPERTY(bool checking READ checking NOTIFY checkingChanged FINAL)
     Q_PROPERTY(QString downloading READ downloading NOTIFY downloadChanged FINAL)
     Q_PROPERTY(qreal progress READ progress NOTIFY downloadChanged FINAL)
+    Q_PROPERTY(QString saveProblem READ saveProblemText NOTIFY saveProblemChanged FINAL)
 
 public:
     using Route = std::function<QUrl(const QUrl&)>;
@@ -95,8 +105,8 @@ public:
     bool checkWhenDue();
     void setRoute(Route route);
 
-    [[nodiscard]] const UpdateStates& entries() const noexcept { return m_states; }
-    [[nodiscard]] std::optional<std::chrono::sys_seconds> lastCheck() const noexcept { return m_lastCheck; }
+    [[nodiscard]] const UpdateStates& entries() const noexcept { return m_book.states; }
+    [[nodiscard]] std::optional<std::chrono::sys_seconds> lastCheck() const noexcept { return m_book.lastCheck; }
     [[nodiscard]] QVariantMap states() const;
     [[nodiscard]] int sources() const;
     [[nodiscard]] bool checking() const noexcept { return !m_lists.empty(); }
@@ -108,6 +118,10 @@ public:
     Q_INVOKABLE void skip(const QString& id);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void release();
+    [[nodiscard]] bool unreadable() const;
+    [[nodiscard]] SaveProblem saveProblemKind() const;
+    [[nodiscard]] QString saveProblemText() const;
+    void retrySave();
 
 signals:
     void statesChanged();
@@ -116,6 +130,7 @@ signals:
     void packageReady(const QString& fileUrl, const QString& source);
     void failed(const QString& message);
     void checkFinished(int offered, int problems, bool manual);
+    void saveProblemChanged();
 
 private:
     struct Candidate {
@@ -136,6 +151,8 @@ private:
     void dropFile();
     void load();
     void save() const;
+    void take(const UpdateBook& book);
+    [[nodiscard]] static JsonCodec<UpdateBook> codecOf();
 
     static inline ExtensionUpdates* s_instance = nullptr;
 
@@ -144,8 +161,8 @@ private:
     ExtensionUpdatePaths m_paths;
     Route m_route;
     std::unique_ptr<QNetworkAccessManager> m_network;
-    UpdateStates m_states;
-    std::optional<std::chrono::sys_seconds> m_lastCheck;
+    std::unique_ptr<JsonFile<UpdateBook>> m_store;
+    UpdateBook m_book;
     std::map<std::string, QPointer<UpdateTransfer>, std::less<>> m_lists;
     std::map<std::string, QByteArray, std::less<>> m_bodies;
     bool m_manual = false;

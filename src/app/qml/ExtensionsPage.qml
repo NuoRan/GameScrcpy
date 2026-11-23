@@ -497,6 +497,16 @@ Item {
             onActionTriggered: page.failure = ""
         }
 
+        InlineAlert {
+            objectName: "updatesProblem"
+            width: parent.width
+            visible: ExtensionUpdates.saveProblem !== ""
+            tone: "warn"
+            title: qsTr("The record of extension updates was not saved: %1.").arg(ExtensionUpdates.saveProblem)
+            actionText: qsTr("Try again")
+            onActionTriggered: ExtensionUpdates.retrySave()
+        }
+
         Row {
             visible: page.extensionCount > 0 && page.capabilities.length > 1
             spacing: Theme.space.xs + Theme.space.xxs

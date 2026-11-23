@@ -1,7 +1,6 @@
 #include "ExtensionHealth.h"
 
 #include <gs/base/Log.h>
-#include <gs/platform/AtomicFile.h>
 
 #include <nlohmann/json.hpp>
 
@@ -9,7 +8,6 @@
 #include <array>
 #include <format>
 #include <sstream>
-#include <system_error>
 #include <utility>
 
 namespace gs::app {
@@ -65,12 +63,112 @@ void trim(HealthRecord& record)
     }
 }
 
+nlohmann::json jsonOf(const HealthBook& book)
+{
+    nlohmann::json extensions = nlohmann::json::object();
+    for (const auto& [id, record] : book.records) {
+        nlohmann::json events = nlohmann::json::array();
+        for (const HealthEvent& event : record.events) {
+            nlohmann::json entry{{"at", ExtensionHealth::timeText(event.at)},
+                                 {"version", event.version},
+                                 {"kind", ExtensionHealth::kindName(event.kind)}};
+            if (event.code != 0) {
+                entry["code"] = event.code;
+            }
+            if (!event.report.empty()) {
+                entry["report"] = event.report;
+            }
+            events.push_back(std::move(entry));
+        }
+        nlohmann::json entry{{"events", std::move(events)}};
+        if (record.off) {
+            entry["off"] = ExtensionHealth::kindName(*record.off);
+        }
+        extensions[id] = std::move(entry);
+    }
+    return nlohmann::json{{"format", kFormat}, {"version", kVersion}, {"extensions", std::move(extensions)}};
+}
+
 }
 
 ExtensionHealth::ExtensionHealth(std::filesystem::path file)
     : m_file(std::move(file))
 {
-    load();
+    if (m_file.empty()) {
+        return;
+    }
+    m_store = std::make_unique<JsonFile<HealthBook>>(m_file, codec(), std::chrono::milliseconds(500), {}, {},
+                                                     [this] { take(m_store->document()); });
+    take(m_store->document());
+}
+
+ExtensionHealth::~ExtensionHealth() = default;
+
+JsonCodec<HealthBook> ExtensionHealth::codec()
+{
+    return JsonCodec<HealthBook>{
+        .category = std::string_view(kCategory),
+        .kind = StateFileKind::ExtensionHealth,
+        .mostBytes = kMostBytes,
+        .setAsideWhenUnreadable = false,
+        .read =
+            [](std::string_view contents) {
+                JsonRead<HealthBook> read;
+                const nlohmann::json root = nlohmann::json::parse(contents, nullptr, false);
+                if (!root.is_object() || textAt(root, "format") != kFormat || !root.contains("version") ||
+                    !root.at("version").is_number_integer() || root.at("version").get<int>() != kVersion ||
+                    !root.contains("extensions") || !root.at("extensions").is_object()) {
+                    read.usable = false;
+                    read.problem = "it is not one GameScrcpy writes";
+                    return read;
+                }
+                for (const auto& [id, entry] : root.at("extensions").items()) {
+                    if (read.document.records.size() >= kMostExtensions) {
+                        break;
+                    }
+                    if (id.empty() || id.size() > kMostTextBytes || !entry.is_object()) {
+                        continue;
+                    }
+                    HealthRecord record;
+                    record.off = kindNamed(textAt(entry, "off"));
+                    if (record.off == HealthKind::Crashed) {
+                        record.off.reset();
+                    }
+                    if (entry.contains("events") && entry.at("events").is_array()) {
+                        for (const nlohmann::json& item : entry.at("events")) {
+                            if (!item.is_object()) {
+                                continue;
+                            }
+                            const std::optional<HealthKind> kind = kindNamed(textAt(item, "kind"));
+                            const std::optional<std::chrono::sys_seconds> at = timeNamed(textAt(item, "at"));
+                            if (!kind || !at) {
+                                continue;
+                            }
+                            HealthEvent event{
+                                .at = *at, .version = textAt(item, "version"), .kind = *kind, .code = 0, .report = {}};
+                            if (item.contains("code") && item.at("code").is_number_unsigned()) {
+                                const auto code = item.at("code").get<std::uint64_t>();
+                                event.code = code <= 0xFFFF'FFFFU ? static_cast<std::uint32_t>(code) : 0;
+                            }
+                            if (const std::string report = textAt(item, "report"); plainName(report)) {
+                                event.report = report;
+                            }
+                            record.events.push_back(std::move(event));
+                        }
+                    }
+                    trim(record);
+                    if (!record.events.empty() || record.off) {
+                        read.document.records.emplace(id, std::move(record));
+                    }
+                }
+                return read;
+            },
+        .write = [](const HealthBook& book) { return jsonOf(book).dump(2); }};
+}
+
+void ExtensionHealth::take(const HealthBook& book)
+{
+    m_records = book.records;
 }
 
 void ExtensionHealth::record(std::string_view id, HealthEvent event)
@@ -78,52 +176,60 @@ void ExtensionHealth::record(std::string_view id, HealthEvent event)
     if (id.empty()) {
         return;
     }
-    auto found = m_records.find(id);
-    if (found == m_records.end()) {
-        found = m_records.emplace(std::string(id), HealthRecord{}).first;
-    }
-    HealthRecord& record = found->second;
+    HealthBook next{.records = m_records};
+    HealthRecord& record = next.records[std::string(id)];
     if (event.kind != HealthKind::Crashed) {
         record.off = event.kind;
     }
     record.events.push_back(std::move(event));
     trim(record);
-    while (m_records.size() > kMostExtensions) {
-        auto oldest = m_records.end();
-        for (auto it = m_records.begin(); it != m_records.end(); ++it) {
-            if (it->first != id && (oldest == m_records.end() || lastOf(it->second) < lastOf(oldest->second))) {
+    while (next.records.size() > kMostExtensions) {
+        auto oldest = next.records.end();
+        for (auto it = next.records.begin(); it != next.records.end(); ++it) {
+            if (it->first != id && (oldest == next.records.end() || lastOf(it->second) < lastOf(oldest->second))) {
                 oldest = it;
             }
         }
-        m_records.erase(oldest);
+        next.records.erase(oldest);
     }
-    save();
+    if (m_store != nullptr && !m_store->update(next)) {
+        return;
+    }
+    m_records = std::move(next.records);
 }
 
 void ExtensionHealth::clearOff(std::string_view id)
 {
-    const auto found = m_records.find(id);
-    if (found == m_records.end() || !found->second.off) {
+    HealthBook next{.records = m_records};
+    const auto found = next.records.find(id);
+    if (found == next.records.end() || !found->second.off) {
         return;
     }
     found->second.off.reset();
     if (found->second.events.empty()) {
-        m_records.erase(found);
+        next.records.erase(found);
     }
-    save();
+    if (m_store != nullptr && !m_store->update(next)) {
+        return;
+    }
+    m_records = std::move(next.records);
 }
 
 void ExtensionHealth::clear(std::string_view id)
 {
-    const auto found = m_records.find(id);
-    if (found == m_records.end() || found->second.events.empty()) {
+    HealthBook next{.records = m_records};
+    const auto found = next.records.find(id);
+    if (found == next.records.end() || found->second.events.empty()) {
         return;
     }
     found->second.events.clear();
     if (!found->second.off) {
-        m_records.erase(found);
+        next.records.erase(found);
     }
-    save();
+    if (m_store != nullptr && !m_store->update(next)) {
+        return;
+    }
+    m_records = std::move(next.records);
 }
 
 const HealthRecord* ExtensionHealth::find(std::string_view id) const
@@ -145,26 +251,24 @@ std::size_t ExtensionHealth::crashesSince(std::string_view id, std::chrono::sys_
 
 std::string ExtensionHealth::text() const
 {
-    nlohmann::json extensions = nlohmann::json::object();
-    for (const auto& [id, record] : m_records) {
-        nlohmann::json events = nlohmann::json::array();
-        for (const HealthEvent& event : record.events) {
-            nlohmann::json entry{{"at", timeText(event.at)}, {"version", event.version}, {"kind", kindName(event.kind)}};
-            if (event.code != 0) {
-                entry["code"] = event.code;
-            }
-            if (!event.report.empty()) {
-                entry["report"] = event.report;
-            }
-            events.push_back(std::move(entry));
-        }
-        nlohmann::json entry{{"events", std::move(events)}};
-        if (record.off) {
-            entry["off"] = kindName(*record.off);
-        }
-        extensions[id] = std::move(entry);
+    return jsonOf(HealthBook{.records = m_records}).dump(2);
+}
+
+bool ExtensionHealth::unreadable() const
+{
+    return m_store != nullptr && m_store->unreadable();
+}
+
+SaveProblem ExtensionHealth::saveProblem() const
+{
+    return m_store != nullptr ? m_store->saveProblem() : SaveProblem::None;
+}
+
+void ExtensionHealth::retrySave()
+{
+    if (m_store != nullptr) {
+        static_cast<void>(m_store->retry());
     }
-    return nlohmann::json{{"format", kFormat}, {"version", kVersion}, {"extensions", std::move(extensions)}}.dump(2);
 }
 
 std::string_view ExtensionHealth::kindName(HealthKind kind) noexcept
@@ -175,79 +279,6 @@ std::string_view ExtensionHealth::kindName(HealthKind kind) noexcept
 std::string ExtensionHealth::timeText(std::chrono::sys_seconds at)
 {
     return std::format("{:%FT%TZ}", at);
-}
-
-void ExtensionHealth::load()
-{
-    if (m_file.empty()) {
-        return;
-    }
-    std::string contents;
-    const std::error_code error = platform::readFile(m_file, kMostBytes, contents);
-    if (error) {
-        if (!platform::fileMissing(error)) {
-            log::warning(kCategory, "the health record of the extensions could not be read (error {})", error.value());
-        }
-        return;
-    }
-    const nlohmann::json root = nlohmann::json::parse(contents, nullptr, false);
-    if (!root.is_object() || textAt(root, "format") != kFormat || !root.contains("version") ||
-        !root.at("version").is_number_integer() || root.at("version").get<int>() != kVersion ||
-        !root.contains("extensions") || !root.at("extensions").is_object()) {
-        log::warning(kCategory, "the health record of the extensions is not one GameScrcpy can read; starting with none");
-        return;
-    }
-    for (const auto& [id, entry] : root.at("extensions").items()) {
-        if (m_records.size() >= kMostExtensions) {
-            break;
-        }
-        if (id.empty() || id.size() > kMostTextBytes || !entry.is_object()) {
-            continue;
-        }
-        HealthRecord record;
-        record.off = kindNamed(textAt(entry, "off"));
-        if (record.off == HealthKind::Crashed) {
-            record.off.reset();
-        }
-        if (entry.contains("events") && entry.at("events").is_array()) {
-            for (const nlohmann::json& item : entry.at("events")) {
-                if (!item.is_object()) {
-                    continue;
-                }
-                const std::optional<HealthKind> kind = kindNamed(textAt(item, "kind"));
-                const std::optional<std::chrono::sys_seconds> at = timeNamed(textAt(item, "at"));
-                if (!kind || !at) {
-                    continue;
-                }
-                HealthEvent event{.at = *at, .version = textAt(item, "version"), .kind = *kind, .code = 0, .report = {}};
-                if (item.contains("code") && item.at("code").is_number_unsigned()) {
-                    const auto code = item.at("code").get<std::uint64_t>();
-                    event.code = code <= 0xFFFF'FFFFU ? static_cast<std::uint32_t>(code) : 0;
-                }
-                if (const std::string report = textAt(item, "report"); plainName(report)) {
-                    event.report = report;
-                }
-                record.events.push_back(std::move(event));
-            }
-        }
-        trim(record);
-        if (!record.events.empty() || record.off) {
-            m_records.emplace(id, std::move(record));
-        }
-    }
-}
-
-void ExtensionHealth::save() const
-{
-    if (m_file.empty()) {
-        return;
-    }
-    std::error_code error;
-    std::filesystem::create_directories(m_file.parent_path(), error);
-    error = platform::writeFileAtomically(m_file, text());
-    if (error) {
-        log::warning(kCategory, "the health record of the extensions could not be saved (error {})", error.value());
-    }
 }
 
 }

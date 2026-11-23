@@ -1069,6 +1069,7 @@ int32_t hostStoreSet(void* context, const char* key, size_t keySize, const char*
         return GS_EXT_BAD_ARGUMENT;
     case detail::StoreResult::Unavailable:
         return GS_EXT_UNSUPPORTED;
+    case detail::StoreResult::Unreadable:
     case detail::StoreResult::Failed:
         return GS_EXT_FAILED;
     }

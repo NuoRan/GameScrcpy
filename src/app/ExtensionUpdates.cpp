@@ -356,7 +356,7 @@ ExtensionUpdates* ExtensionUpdates::create(QQmlEngine*, QJSEngine*)
 
 bool ExtensionUpdates::checkWhenDue()
 {
-    if (!updateCheckDue(m_settings.effective({}).updates.extensions, m_lastCheck, now()) || candidates().empty()) {
+    if (!updateCheckDue(m_settings.effective({}).updates.extensions, m_book.lastCheck, now()) || candidates().empty()) {
         return false;
     }
     start(false);
@@ -371,7 +371,7 @@ void ExtensionUpdates::setRoute(Route route)
 QVariantMap ExtensionUpdates::states() const
 {
     QVariantMap states;
-    for (const auto& [id, state] : m_states) {
+    for (const auto& [id, state] : m_book.states) {
         QVariantMap entry{{QStringLiteral("host"), shownHost(urlOf(state.index))},
                           {QStringLiteral("checked"),
                            state.checked ? QString::fromStdString(timeText(*state.checked)) : QString()},
@@ -422,8 +422,8 @@ void ExtensionUpdates::update(const QString& id)
         emit failed(tr("Finish installing the last update first."));
         return;
     }
-    const auto found = m_states.find(id.toStdString());
-    if (found == m_states.end() || !found->second.offer) {
+    const auto found = m_book.states.find(id.toStdString());
+    if (found == m_book.states.end() || !found->second.offer) {
         emit failed(tr("There is no update for this extension."));
         return;
     }
@@ -477,8 +477,8 @@ void ExtensionUpdates::update(const QString& id)
 
 void ExtensionUpdates::skip(const QString& id)
 {
-    const auto found = m_states.find(id.toStdString());
-    if (found == m_states.end() || !found->second.offer) {
+    const auto found = m_book.states.find(id.toStdString());
+    if (found == m_book.states.end() || !found->second.offer) {
         return;
     }
     found->second.skipped = found->second.offer->version;
@@ -546,7 +546,7 @@ void ExtensionUpdates::start(bool manual)
     if (checking()) {
         return;
     }
-    m_lastCheck = now();
+    m_book.lastCheck = now();
     m_offered = 0;
     m_problems = 0;
     std::set<std::string> indexes;
@@ -607,7 +607,7 @@ void ExtensionUpdates::settle(const std::string& index, QString problem, const Q
         if (candidate.index != index) {
             continue;
         }
-        UpdateState& state = m_states[candidate.id];
+        UpdateState& state = m_book.states[candidate.id];
         if (state.index != index) {
             state = UpdateState{.index = index, .checked = {}, .problem = {}, .offer = {}, .skipped = {}};
         }
@@ -734,10 +734,10 @@ void ExtensionUpdates::follow()
 {
     const std::vector<Candidate> found = candidates();
     bool changed = false;
-    for (auto it = m_states.begin(); it != m_states.end();) {
+    for (auto it = m_book.states.begin(); it != m_book.states.end();) {
         const auto candidate = std::ranges::find(found, it->first, &Candidate::id);
         if (candidate == found.end()) {
-            it = m_states.erase(it);
+            it = m_book.states.erase(it);
             changed = true;
             continue;
         }
@@ -774,79 +774,136 @@ void ExtensionUpdates::load()
     if (m_paths.state.empty()) {
         return;
     }
-    std::string contents;
-    const std::error_code error = platform::readFile(m_paths.state, kMostStateBytes, contents);
-    if (error) {
-        if (!platform::fileMissing(error)) {
-            qWarning("updates: the update record could not be read (error %d)", error.value());
-        }
-        return;
+    m_store = std::make_unique<JsonFile<UpdateBook>>(
+        m_paths.state, codecOf(), std::chrono::milliseconds(500), {},
+        [this] {
+            emit saveProblemChanged();
+            emit statesChanged();
+        },
+        [this] {
+            take(m_store->document());
+            emit statesChanged();
+        });
+    take(m_store->document());
+}
+
+void ExtensionUpdates::take(const UpdateBook& book)
+{
+    m_book = book;
+}
+
+bool ExtensionUpdates::unreadable() const
+{
+    return m_store != nullptr && m_store->unreadable();
+}
+
+SaveProblem ExtensionUpdates::saveProblemKind() const
+{
+    return m_store != nullptr ? m_store->saveProblem() : SaveProblem::None;
+}
+
+QString ExtensionUpdates::saveProblemText() const
+{
+    switch (saveProblemKind()) {
+    case SaveProblem::Unreadable:
+        return tr("the file cannot be read, so it is left as it is");
+    case SaveProblem::ReadOnly:
+        return tr("the file comes from a newer GameScrcpy");
+    case SaveProblem::Busy:
+        return tr("another program is using the file");
+    case SaveProblem::Failed:
+        return tr("the disk may be full, or the folder cannot be written");
+    case SaveProblem::None:
+        break;
     }
-    const nlohmann::json root = nlohmann::json::parse(contents, nullptr, false);
-    if (!root.is_object() || textAt(root, "format", 64) != kFormat || !root.contains("version") ||
-        !root.at("version").is_number_integer() || root.at("version").get<int>() != kVersion ||
-        !root.contains("extensions") || !root.at("extensions").is_object()) {
-        qWarning("updates: the update record is not one GameScrcpy can read; starting with none");
-        return;
-    }
-    m_lastCheck = timeNamed(textAt(root, "checked", 32));
-    for (const auto& [id, entry] : root.at("extensions").items()) {
-        if (m_states.size() >= kMostStates) {
-            break;
-        }
-        if (!ext::validExtensionId(id) || !entry.is_object()) {
-            continue;
-        }
-        UpdateState state{.index = textAt(entry, "index", ext::kMaxUpdateIndexLength),
-                          .checked = timeNamed(textAt(entry, "checked", 32)),
-                          .problem = textAt(entry, "problem", kMostProblemBytes),
-                          .offer = {},
-                          .skipped = textAt(entry, "skipped", 64)};
-        if (!ext::validUpdateUrl(state.index)) {
-            continue;
-        }
-        if (!state.skipped.empty() && !ext::Version::parse(state.skipped)) {
-            state.skipped.clear();
-        }
-        if (entry.contains("offer")) {
-            state.offer = offerNamed(entry.at("offer"));
-        }
-        m_states.emplace(id, std::move(state));
+    return {};
+}
+
+void ExtensionUpdates::retrySave()
+{
+    if (m_store != nullptr) {
+        static_cast<void>(m_store->retry());
     }
 }
 
 void ExtensionUpdates::save() const
 {
-    if (m_paths.state.empty()) {
+    if (m_store == nullptr) {
         return;
     }
-    nlohmann::json extensions = nlohmann::json::object();
-    for (const auto& [id, state] : m_states) {
-        nlohmann::json entry = {{"index", state.index}};
-        if (state.checked) {
-            entry["checked"] = timeText(*state.checked);
-        }
-        if (!state.problem.empty()) {
-            entry["problem"] = state.problem;
-        }
-        if (!state.skipped.empty()) {
-            entry["skipped"] = state.skipped;
-        }
-        if (state.offer) {
-            entry["offer"] = offerJson(*state.offer);
-        }
-        extensions[id] = std::move(entry);
-    }
-    nlohmann::json root = {{"format", kFormat}, {"version", kVersion}, {"extensions", std::move(extensions)}};
-    if (m_lastCheck) {
-        root["checked"] = timeText(*m_lastCheck);
-    }
-    std::error_code error;
-    fs::create_directories(m_paths.state.parent_path(), error);
-    error = platform::writeFileAtomically(m_paths.state, root.dump(2) + "\n");
-    if (error) {
-        qWarning("updates: the update record could not be saved (error %d)", error.value());
-    }
+    static_cast<void>(m_store->update(m_book));
+}
+
+JsonCodec<UpdateBook> ExtensionUpdates::codecOf()
+{
+    return JsonCodec<UpdateBook>{
+        .category = "updates",
+        .kind = StateFileKind::ExtensionUpdates,
+        .mostBytes = kMostStateBytes,
+        .setAsideWhenUnreadable = false,
+        .read =
+            [](std::string_view contents) {
+                JsonRead<UpdateBook> read;
+                const nlohmann::json root = nlohmann::json::parse(contents, nullptr, false);
+                if (!root.is_object() || textAt(root, "format", 64) != kFormat || !root.contains("version") ||
+                    !root.at("version").is_number_integer() || root.at("version").get<int>() != kVersion ||
+                    !root.contains("extensions") || !root.at("extensions").is_object()) {
+                    read.usable = false;
+                    read.problem = "it is not one GameScrcpy writes";
+                    return read;
+                }
+                read.document.lastCheck = timeNamed(textAt(root, "checked", 32));
+                for (const auto& [id, entry] : root.at("extensions").items()) {
+                    if (read.document.states.size() >= kMostStates) {
+                        break;
+                    }
+                    if (!ext::validExtensionId(id) || !entry.is_object()) {
+                        continue;
+                    }
+                    UpdateState state{.index = textAt(entry, "index", ext::kMaxUpdateIndexLength),
+                                      .checked = timeNamed(textAt(entry, "checked", 32)),
+                                      .problem = textAt(entry, "problem", kMostProblemBytes),
+                                      .offer = {},
+                                      .skipped = textAt(entry, "skipped", 64)};
+                    if (!ext::validUpdateUrl(state.index)) {
+                        continue;
+                    }
+                    if (!state.skipped.empty() && !ext::Version::parse(state.skipped)) {
+                        state.skipped.clear();
+                    }
+                    if (entry.contains("offer")) {
+                        state.offer = offerNamed(entry.at("offer"));
+                    }
+                    read.document.states.emplace(id, std::move(state));
+                }
+                return read;
+            },
+        .write =
+            [](const UpdateBook& book) {
+                nlohmann::json extensions = nlohmann::json::object();
+                for (const auto& [id, state] : book.states) {
+                    nlohmann::json entry = {{"index", state.index}};
+                    if (state.checked) {
+                        entry["checked"] = timeText(*state.checked);
+                    }
+                    if (!state.problem.empty()) {
+                        entry["problem"] = state.problem;
+                    }
+                    if (!state.skipped.empty()) {
+                        entry["skipped"] = state.skipped;
+                    }
+                    if (state.offer) {
+                        entry["offer"] = offerJson(*state.offer);
+                    }
+                    extensions[id] = std::move(entry);
+                }
+                nlohmann::json root = {
+                    {"format", kFormat}, {"version", kVersion}, {"extensions", std::move(extensions)}};
+                if (book.lastCheck) {
+                    root["checked"] = timeText(*book.lastCheck);
+                }
+                return root.dump(2) + "\n";
+            }};
 }
 
 }
