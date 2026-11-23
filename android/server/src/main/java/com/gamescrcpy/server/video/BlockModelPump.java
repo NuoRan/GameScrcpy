@@ -1,5 +1,6 @@
 package com.gamescrcpy.server.video;
 
+import com.gamescrcpy.server.Log;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -55,15 +56,27 @@ final class BlockModelPump {
         }
     }
 
+    private static final class Sent {
+        final Held held;
+        final long ptsUs;
+
+        Sent(Held held, long ptsUs) {
+            this.held = held;
+            this.ptsUs = ptsUs;
+        }
+    }
+
     private final Object lock = new Object();
     private final Sink sink;
     private final Runner input;
     private final Timer timer;
     private final Clock clock;
-    private final Held[] slotImages = new Held[MAX_SLOTS];
+    private final Sent[] slotImages = new Sent[MAX_SLOTS];
     private final boolean[] slotKnown = new boolean[MAX_SLOTS];
     private final int maxInFlight;
+    private final int awaitingMax;
     private final long minIntervalUs;
+    private final ArrayDeque<Sent> awaiting = new ArrayDeque<>();
     private final ArrayDeque<EncodingSession.Output> ready = new ArrayDeque<>();
     private final ArrayDeque<EncodingSession.Output> spare = new ArrayDeque<>();
     private final EncodingSession.Output end = new EncodingSession.Output();
@@ -72,6 +85,7 @@ final class BlockModelPump {
     private Held last;
     private int inFlight;
     private long lastQueuedNanos;
+    private long lastSentPtsUs = -1;
     private long desiredMinUs = -1;
     private boolean paused;
     private boolean closed;
@@ -84,13 +98,15 @@ final class BlockModelPump {
     private EncoderException failure;
     private EncodingSession.Output inUse;
     private long dropped;
+    private boolean awaitingOverflowLogged;
 
-    BlockModelPump(Sink sink, Runner input, Timer timer, Clock clock, int maxInFlight, int maxFps) {
+    BlockModelPump(Sink sink, Runner input, Timer timer, Clock clock, int maxInFlight, int awaitingMax, int maxFps) {
         this.sink = sink;
         this.input = input;
         this.timer = timer;
         this.clock = clock;
         this.maxInFlight = Math.max(1, maxInFlight);
+        this.awaitingMax = Math.max(1, awaitingMax);
         this.minIntervalUs = maxFps > 0 ? 1_000_000L / maxFps : 0;
     }
 
@@ -122,11 +138,11 @@ final class BlockModelPump {
                 return;
             }
             slotKnown[slot] = true;
-            final Held previous = slotImages[slot];
+            final Sent previous = slotImages[slot];
             if (previous != null) {
                 slotImages[slot] = null;
                 --inFlight;
-                previous.release();
+                awaitLocked(previous);
             }
             scheduleDrainLocked();
         }
@@ -135,12 +151,14 @@ final class BlockModelPump {
     void pause(boolean newPaused) {
         synchronized (lock) {
             paused = newPaused;
-            if (newPaused && pending != null) {
-                ++dropped;
-                pending.release();
-                pending = null;
-            }
-            if (!newPaused) {
+            if (newPaused) {
+                if (pending != null) {
+                    ++dropped;
+                    pending.release();
+                    pending = null;
+                }
+                releaseAwaitingLocked();
+            } else {
                 scheduleDrainLocked();
             }
         }
@@ -158,6 +176,7 @@ final class BlockModelPump {
             if (failure == null && !closed && !stopped) {
                 failure = new EncoderException(reason, null);
             }
+            releaseAwaitingLocked();
             wakeLocked();
         }
     }
@@ -174,6 +193,11 @@ final class BlockModelPump {
         synchronized (lock) {
             if (closed || stopped || failure != null) {
                 return false;
+            }
+            if (kind == EncodingSession.Kind.FRAME) {
+                while (!awaiting.isEmpty() && awaiting.peekFirst().ptsUs <= ptsUs) {
+                    awaiting.pollFirst().held.release();
+                }
             }
             EncodingSession.Output out = spare.poll();
             if (out == null) {
@@ -257,7 +281,7 @@ final class BlockModelPump {
             }
             for (int i = 0; i < slotImages.length; ++i) {
                 if (slotImages[i] != null) {
-                    slotImages[i].release();
+                    slotImages[i].held.release();
                     slotImages[i] = null;
                 }
             }
@@ -270,6 +294,7 @@ final class BlockModelPump {
                 last.release();
                 last = null;
             }
+            releaseAwaitingLocked();
             final List<EncodingSession.Output> leftovers = new ArrayList<>(ready);
             ready.clear();
             if (inUse != null) {
@@ -306,6 +331,27 @@ final class BlockModelPump {
         return false;
     }
 
+    private void awaitLocked(Sent sent) {
+        awaiting.addLast(sent);
+        if (awaiting.size() > awaitingMax) {
+            awaiting.pollFirst().held.release();
+            if (!awaitingOverflowLogged) {
+                awaitingOverflowLogged = true;
+                Log.d("the block model releases the oldest frame still waiting for an output");
+            }
+        }
+    }
+
+    private void releaseAwaitingLocked() {
+        while (!awaiting.isEmpty()) {
+            awaiting.pollFirst().held.release();
+        }
+    }
+
+    private long nextPtsLocked(long ptsUs) {
+        return ptsUs > lastSentPtsUs ? ptsUs : lastSentPtsUs + 1;
+    }
+
     private void scheduleDrainLocked() {
         if (drainScheduled || closed || stopped || paused || failure != null) {
             return;
@@ -320,13 +366,15 @@ final class BlockModelPump {
     private void drain() {
         while (true) {
             final int slot;
-            final Held held;
+            final long ptsUs;
+            final Sent sent;
             synchronized (lock) {
                 drainScheduled = false;
                 if (closed || stopped || paused || failure != null) {
                     return;
                 }
-                final Held candidate = pending != null ? pending
+                final boolean fresh = pending != null;
+                final Held candidate = fresh ? pending
                         : last != null && (frameAfterRequest || repeatDueLocked()) ? last : null;
                 if (candidate == null) {
                     return;
@@ -335,28 +383,30 @@ final class BlockModelPump {
                 if (slot < 0) {
                     return;
                 }
-                held = candidate;
-                slotImages[slot] = held.retain();
+                ptsUs = nextPtsLocked(fresh ? candidate.ptsUs : clock.nowNanos() / 1000);
+                sent = new Sent(candidate.retain(), ptsUs);
+                slotImages[slot] = sent;
                 ++inFlight;
-                if (held == pending) {
+                lastSentPtsUs = ptsUs;
+                if (fresh) {
                     pending = null;
                     if (last != null) {
                         last.release();
                     }
-                    last = held;
+                    last = candidate;
                 }
                 lastQueuedNanos = clock.nowNanos();
                 frameAfterRequest = false;
                 queueing = true;
             }
-            final boolean accepted = sink.queue(slot, held.image, held.ptsUs);
+            final boolean accepted = sink.queue(slot, sent.held.image, ptsUs);
             synchronized (lock) {
                 queueing = false;
                 if (!accepted) {
-                    if (slotImages[slot] == held) {
+                    if (slotImages[slot] == sent) {
                         slotImages[slot] = null;
                         --inFlight;
-                        held.release();
+                        sent.held.release();
                     }
                     if (failure == null && !closed && !stopped) {
                         failure = new EncoderException("the encoder refused a frame", null);

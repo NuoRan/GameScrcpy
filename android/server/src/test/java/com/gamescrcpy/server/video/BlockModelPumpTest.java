@@ -94,31 +94,37 @@ class BlockModelPumpTest {
     }
 
     private BlockModelPump pump(int maxFps) {
-        return new BlockModelPump(sink(), Runnable::run, timer, clock, 3, maxFps);
+        return new BlockModelPump(sink(), Runnable::run, timer, clock, 3,
+                MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX, maxFps);
     }
 
     private BlockModelPump pumpWithPostedDrains() {
-        return new BlockModelPump(sink(), posted::add, timer, clock, 3, 0);
+        return new BlockModelPump(sink(), posted::add, timer, clock, 3,
+                MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX, 0);
     }
 
     @Test
-    void adr0117AFrameWaitsForAnInputSlotAndIsClosedWhenThatSlotComesBack() {
+    void r10AFrameIsClosedOnlyAfterTheEncoderOutputsIt() {
         final BlockModelPump pump = pump(0);
         final FakeImage image = new FakeImage(FRAME_NANOS);
         pump.frame(image);
         assertEquals(List.of(), slots);
-        assertFalse(image.closed());
 
         pump.slotAvailable(0);
         assertEquals(List.of(0), slots);
         assertEquals(List.of(1_000_000L), stamps);
-        assertFalse(image.closed());
 
         pump.slotAvailable(0);
+        assertFalse(image.closed());
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 999_999, 1_000, false, 1, null,
+                false));
         assertFalse(image.closed());
 
         pump.frame(new FakeImage(FRAME_NANOS + 8_000_000L));
-        pump.slotAvailable(0);
+        assertFalse(image.closed());
+
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, false, 2, null,
+                false));
         assertTrue(image.closed());
     }
 
@@ -165,7 +171,7 @@ class BlockModelPumpTest {
         clock.advance(50_000_000L);
         timer.fireNext();
         assertEquals(2, slots.size());
-        assertEquals(List.of(1_000_000L, 1_000_000L), stamps);
+        assertEquals(List.of(1_000_000L, 1_100_000L), stamps);
         assertEquals(1, timer.pending());
     }
 
@@ -217,7 +223,85 @@ class BlockModelPumpTest {
         pump.slotAvailable(0);
         pump.requestKeyFrame();
         assertEquals(2, slots.size());
-        assertEquals(List.of(1_000_000L, 1_000_000L), stamps);
+        assertEquals(List.of(1_000_000L, 1_000_001L), stamps);
+    }
+
+    @Test
+    void r10AnImageSentTwiceWaitsForBothOutputs() {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        final FakeImage image = new FakeImage(FRAME_NANOS);
+        pump.frame(image);
+        pump.slotAvailable(0);
+        pump.requestKeyFrame();
+        assertEquals(List.of(1_000_000L, 1_000_001L), stamps);
+        pump.slotAvailable(0);
+        assertFalse(image.closed());
+
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, false, 1, null,
+                false));
+        pump.frame(new FakeImage(FRAME_NANOS + 8_000_000L));
+        assertFalse(image.closed());
+
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_001, 1_000, false, 2, null,
+                false));
+        assertTrue(image.closed());
+    }
+
+    @Test
+    void r10ARepeatedFrameIsStampedWithTheTimeItIsSent() {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        pump.frame(new FakeImage(FRAME_NANOS));
+        pump.slotAvailable(0);
+        clock.advance(20_000_000L);
+        pump.requestKeyFrame();
+        assertEquals(List.of(1_000_000L, 1_020_000L), stamps);
+    }
+
+    @Test
+    void r10TheOldestFrameIsClosedWhenTooManyWaitForAnOutput() {
+        final BlockModelPump pump = pump(0);
+        final List<FakeImage> images = new ArrayList<>();
+        pump.slotAvailable(0);
+        for (int i = 0; i < MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX + 1; ++i) {
+            final FakeImage image = new FakeImage(FRAME_NANOS + i * 8_000_000L);
+            images.add(image);
+            pump.frame(image);
+            pump.slotAvailable(0);
+        }
+        assertTrue(images.get(0).closed());
+        assertFalse(images.get(1).closed());
+        assertFalse(images.get(images.size() - 1).closed());
+    }
+
+    @Test
+    void r10ClosingReleasesEveryFrameWaitingForAnOutput() {
+        final BlockModelPump pump = pump(0);
+        final List<FakeImage> images = new ArrayList<>();
+        pump.slotAvailable(0);
+        for (int i = 0; i < 3; ++i) {
+            final FakeImage image = new FakeImage(FRAME_NANOS + i * 8_000_000L);
+            images.add(image);
+            pump.frame(image);
+            pump.slotAvailable(0);
+        }
+        assertFalse(images.get(0).closed());
+
+        pump.close();
+        for (FakeImage image : images) {
+            assertTrue(image.closed());
+        }
+    }
+
+    @Test
+    void r10AFrameWhoseTimestampDoesNotAdvanceIsStampedJustAfterTheLastOne() {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        pump.frame(new FakeImage(FRAME_NANOS + 8_000_000L));
+        pump.slotAvailable(0);
+        pump.frame(new FakeImage(FRAME_NANOS + 6_000_000L));
+        assertEquals(List.of(1_008_000L, 1_008_001L), stamps);
     }
 
     @Test
