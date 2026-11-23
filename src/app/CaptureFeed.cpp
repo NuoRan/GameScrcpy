@@ -497,11 +497,13 @@ void CaptureFeed::applyCrop()
 void CaptureFeed::startSound()
 {
     if (m_source->givesSound()) {
-        auto player = std::make_unique<media::AudioPlayer>();
-        const std::scoped_lock lock(m_soundMutex);
-        player->setMuted(m_muted);
-        player->setVolume(static_cast<float>(m_volume));
-        m_player = std::move(player);
+        {
+            auto player = std::make_unique<media::AudioPlayer>();
+            const std::scoped_lock lock(m_soundMutex);
+            player->setMuted(m_muted);
+            player->setVolume(static_cast<float>(m_volume));
+            m_player = std::move(player);
+        }
         const std::scoped_lock cleared(m_mutex);
         m_soundProblem.clear();
         return;
@@ -526,8 +528,8 @@ void CaptureFeed::startSound()
         m_soundProblem = QCoreApplication::translate("CaptureFeed", "No sound device of its own was found");
         return;
     }
-    auto player = std::make_unique<media::AudioPlayer>();
     {
+        auto player = std::make_unique<media::AudioPlayer>();
         const std::scoped_lock lock(m_soundMutex);
         player->setMuted(m_muted);
         player->setVolume(static_cast<float>(m_volume));
