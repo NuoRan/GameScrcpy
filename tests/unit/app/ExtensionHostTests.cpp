@@ -605,6 +605,9 @@ TEST_CASE("finding the extension behind a problem loads halves of the enabled on
     ExtensionHost host(settings, {fixture.user, {}});
     host.start(false, fixture.marker, bisectFile);
     CHECK(host.mode() == ExtensionHost::Mode::Normal);
+    CHECK(host.bisectState().value(QStringLiteral("outcome")).toString() == "interrupted");
+    CHECK(activeIds(host) == std::vector<std::string>{"alice.one", "bob.two"});
+    host.answerBisect(true);
     CHECK(activeIds(host) == std::vector<std::string>{"alice.one"});
     host.answerBisect(false);
     CHECK(activeIds(host).empty());
@@ -627,6 +630,50 @@ TEST_CASE("finding the extension behind a problem loads halves of the enabled on
     CHECK_FALSE(host.bisect().has_value());
     CHECK_FALSE(host.bisectState().value(QStringLiteral("active")).toBool());
     CHECK_FALSE(fs::exists(bisectFile));
+}
+
+TEST_CASE("R11: a run that ends while a bisect trial is loaded asks the same step again instead of counting it as an answer")
+{
+    const Fixture fixture;
+    const fs::path bisectFile = fixture.data / "extensions-bisect.json";
+    for (const std::string_view id : {"alice.one", "bob.two", "carol.three"}) {
+        fixture.add(fixture.user, id, "1.0.0");
+    }
+    AppSettings settings(fixture.data);
+    const auto activeIds = [](const ExtensionHost& host) {
+        std::vector<std::string> ids;
+        for (const ExtensionHost::Extension& extension : host.extensions()) {
+            if (extension.active) {
+                ids.push_back(extension.manifest->id);
+            }
+        }
+        std::ranges::sort(ids);
+        return ids;
+    };
+    {
+        ExtensionHost host(settings, {fixture.user, {}});
+        host.start(false, fixture.marker, bisectFile);
+        for (const std::string_view id : {"alice.one", "bob.two", "carol.three"}) {
+            REQUIRE(host.setEnabled(std::string(id), true));
+        }
+        REQUIRE(host.startBisect());
+        host.answerBisect(false);
+        CHECK(activeIds(host) == std::vector<std::string>{"alice.one", "bob.two"});
+        CHECK(fs::exists(fixture.marker));
+    }
+
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false, fixture.marker, bisectFile);
+    const QVariantMap state = host.bisectState();
+    CHECK(state.value(QStringLiteral("active")).toBool());
+    CHECK(state.value(QStringLiteral("outcome")).toString() == "interrupted");
+    CHECK(state.value(QStringLiteral("step")).toInt() == 2);
+    CHECK(state.value(QStringLiteral("loaded")).toStringList().size() == 2);
+    CHECK(activeIds(host) == std::vector<std::string>{"alice.one", "bob.two"});
+
+    host.answerBisect(true);
+    CHECK(host.bisectState().value(QStringLiteral("outcome")).toString() == "running");
+    CHECK(activeIds(host) == std::vector<std::string>{"alice.one"});
 }
 
 TEST_CASE("extension settings are read and written from QML by path, with values converted to the declared type")

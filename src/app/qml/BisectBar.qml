@@ -10,12 +10,15 @@ T.Pane {
 
     readonly property var bisect: ExtensionHost.bisect
     readonly property string outcome: bar.bisect.outcome ?? ""
+    readonly property bool answering: bar.outcome === "running" || bar.outcome === "interrupted"
     readonly property string heading: {
         switch (bar.outcome) {
         case "found":
             return qsTr("%1 causes the problem").arg(bar.bisect.found?.name ?? "")
         case "notExtensions":
             return qsTr("The problem happens without extensions too")
+        case "interrupted":
+            return qsTr("The last run ended before you answered")
         default:
             return qsTr("Finding the extension behind a problem: step %1 of about %2")
                 .arg(bar.bisect.step ?? 1).arg(bar.bisect.steps ?? 1)
@@ -33,6 +36,13 @@ T.Pane {
         }
         case "notExtensions":
             return qsTr("No extension is behind it. Select Done to load your extensions again.")
+        case "interrupted": {
+            const loaded = bar.bisect.loaded ?? []
+            const question = loaded.length === 0
+                    ? qsTr("No extension is loaded now. Does the problem still happen?")
+                    : qsTr("Loaded now: %1. Does the problem still happen?").arg(loaded.join(separator))
+            return qsTr("GameScrcpy stopped before you answered, so nothing was counted. %1").arg(question)
+        }
         default: {
             const loaded = bar.bisect.loaded ?? []
             return loaded.length === 0
@@ -100,19 +110,19 @@ T.Pane {
         }
 
         Button {
-            visible: bar.outcome === "running"
+            visible: bar.answering
             text: qsTr("Still happens")
             onClicked: ExtensionHost.answerBisect(true)
         }
 
         Button {
-            visible: bar.outcome === "running"
+            visible: bar.answering
             text: qsTr("Gone")
             onClicked: ExtensionHost.answerBisect(false)
         }
 
         Button {
-            visible: bar.outcome === "running"
+            visible: bar.answering
             tone: "ghost"
             text: qsTr("Stop")
             onClicked: ExtensionHost.stopBisect()
