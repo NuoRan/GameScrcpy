@@ -95,7 +95,16 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 || failedBefore) {
             return false;
         }
-        return choice == Options.BLOCK_INPUT_ON || peakFps > INPUT_SURFACE_FPS_LIMIT;
+        if (choice == Options.BLOCK_INPUT_ON) {
+            return true;
+        }
+        return encoder.startsWith("c2.qti.") && peakFps > INPUT_SURFACE_FPS_LIMIT;
+    }
+
+    private boolean blockModelDeclined(String encoder, int peakFps) {
+        return blockInput == Options.BLOCK_INPUT_AUTOMATIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                && encoder.startsWith("c2.") && !encoder.startsWith("c2.qti.") && !blockModelFailed(encoder)
+                && peakFps > INPUT_SURFACE_FPS_LIMIT;
     }
 
     static int peakFrameRate(DisplaySnapshot display, VideoSettings settings) {
@@ -110,13 +119,17 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     public EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
                                 boolean keyFramesOnRequest) throws EncoderException {
         final int intervalSeconds = keyFrameIntervalSeconds(keyFramesOnRequest);
+        final int peakFps = peakFrameRate(display, settings);
         if (blockModelWanted(attempt.encoder(), blockInput, Build.VERSION.SDK_INT,
-                blockModelFailed(attempt.encoder()), peakFrameRate(display, settings))) {
+                blockModelFailed(attempt.encoder()), peakFps)) {
             final EncodingSession block = openBlockModel(attempt, display, settings, keyFramesOnRequest,
                     intervalSeconds);
             if (block != null) {
                 return block;
             }
+        } else if (blockModelDeclined(attempt.encoder(), peakFps)) {
+            Log.i(attempt.encoder()
+                    + " uses the input surface: the block model is chosen on its own only for Qualcomm encoders");
         }
         MediaCodec codec = null;
         Surface surface = null;

@@ -38,7 +38,6 @@ final class VideoSendQueue implements VideoPackets.Sink {
     private long writeStartedUs;
     private long keyFrameOutUs = Long.MIN_VALUE / 2;
     private boolean awaitingKeyFrame;
-    private boolean keyFrameDue;
     private long lastRequestUs = Long.MIN_VALUE / 2;
     private boolean closed;
     private IOException failure;
@@ -82,7 +81,6 @@ final class VideoSendQueue implements VideoPackets.Sink {
                     droppedFrames += cleared;
                     drop = !keyFrame;
                     awaitingKeyFrame = drop;
-                    keyFrameDue = drop;
                     Log.i("video send queue " + behindUs / 1000 + " ms behind: dropped " + cleared + " frames"
                             + (drop ? ", waiting for a key frame" : ""));
                 } else {
@@ -90,7 +88,6 @@ final class VideoSendQueue implements VideoPackets.Sink {
                 }
                 if (keyFrame && !drop) {
                     awaitingKeyFrame = false;
-                    keyFrameDue = false;
                 }
             }
             if (drop) {
@@ -156,10 +153,10 @@ final class VideoSendQueue implements VideoPackets.Sink {
     }
 
     private boolean keyFrameRequestDueLocked(long nowUs) {
-        if (!keyFrameDue || writingSinceUs >= 0 || !queue.isEmpty() || nowUs - lastRequestUs < KEY_FRAME_SPACING_US) {
+        if (!awaitingKeyFrame || writingSinceUs >= 0 || !queue.isEmpty()
+                || nowUs - lastRequestUs < KEY_FRAME_SPACING_US) {
             return false;
         }
-        keyFrameDue = false;
         lastRequestUs = nowUs;
         return true;
     }
