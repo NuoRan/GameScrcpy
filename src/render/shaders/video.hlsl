@@ -53,20 +53,127 @@ Texture2DArray<float> cb : register(t1);
 Texture2DArray<float> cr : register(t2);
 #endif
 
-float neighbour(float2 uv, float2 offset)
+float2 texelSize()
 {
-    const float2 last = extra.yz - 0.5 * sharpen.yz;
-    return luma.SampleLevel(bilinear, float3(min(uv + offset, last), 0.0), 0.0);
+    return float2(sharpen.y, sharpen.z);
 }
 
-float lumaAt(float2 uv)
+float2 pictureUv(float2 uv)
 {
-    float y = luma.Sample(bilinear, float3(uv, 0.0));
+    return clamp(uv, 0.5 * texelSize(), extra.yz - 0.5 * texelSize());
+}
+
+float lumaPoint(float2 uv)
+{
+    return luma.SampleLevel(bilinear, float3(pictureUv(uv), 0.0), 0.0);
+}
+
+float2 chromaPoint(float2 uv)
+{
+    const float3 point = float3(pictureUv(uv), 0.0);
+#if defined(NV12)
+    return chroma.SampleLevel(bilinear, point, 0.0);
+#else
+    return float2(cb.SampleLevel(bilinear, point, 0.0), cr.SampleLevel(bilinear, point, 0.0));
+#endif
+}
+
+float4 binomial(int count)
+{
+    if (count <= 1) {
+        return float4(1.0, 0.0, 0.0, 0.0);
+    }
+    if (count == 2) {
+        return float4(0.5, 0.5, 0.0, 0.0);
+    }
+    if (count == 3) {
+        return float4(0.25, 0.5, 0.25, 0.0);
+    }
+    return float4(0.125, 0.375, 0.375, 0.125);
+}
+
+float weightAt(float4 weights, int index)
+{
+    return index == 0 ? weights.x : index == 1 ? weights.y : index == 2 ? weights.z : weights.w;
+}
+
+float shrinkLuma(float2 uv, float2 delta)
+{
+    const float2 footprint = delta / texelSize();
+    const int count = (int)clamp(ceil(max(footprint.x, footprint.y) / 1.5), 2.0, 4.0);
+    const float4 weights = binomial(count);
+    const float2 spacing = delta / float(count);
+    const float2 center = pictureUv(uv);
+    float total = 0.0;
+    for (int j = 0; j < 4; ++j) {
+        if (j >= count) {
+            break;
+        }
+        const float weightY = weightAt(weights, j);
+        for (int i = 0; i < 4; ++i) {
+            if (i >= count) {
+                break;
+            }
+            const float2 offset =
+                float2(float(i) - float(count - 1) * 0.5, float(j) - float(count - 1) * 0.5) * spacing;
+            total += lumaPoint(center + offset) * weightAt(weights, i) * weightY;
+        }
+    }
+    return total;
+}
+
+float cubicLuma(float2 uv)
+{
+    const float2 textureSize = 1.0 / texelSize();
+    const float2 visible = extra.yz * textureSize;
+    const float2 position = uv * textureSize;
+    const float2 first = floor(position - 0.5) + 0.5;
+    const float2 fraction = position - first;
+    const float2 w0 = fraction * (-0.5 + fraction * (1.0 - 0.5 * fraction));
+    const float2 w1 = 1.0 + fraction * fraction * (-2.5 + 1.5 * fraction);
+    const float2 w2 = fraction * (0.5 + fraction * (2.0 - 1.5 * fraction));
+    const float2 w3 = fraction * fraction * (-0.5 + 0.5 * fraction);
+    const float2 w12 = w1 + w2;
+    const float2 low = float2(0.5, 0.5);
+    const float2 high = visible - 0.5;
+    const float2 at0 = clamp(first - 1.0, low, high) / textureSize;
+    const float2 at12 = clamp(first + w2 / w12, low, high) / textureSize;
+    const float2 at3 = clamp(first + 2.0, low, high) / textureSize;
+    float total = 0.0;
+    total += lumaPoint(float2(at0.x, at0.y)) * w0.x * w0.y;
+    total += lumaPoint(float2(at12.x, at0.y)) * w12.x * w0.y;
+    total += lumaPoint(float2(at3.x, at0.y)) * w3.x * w0.y;
+    total += lumaPoint(float2(at0.x, at12.y)) * w0.x * w12.y;
+    total += lumaPoint(float2(at12.x, at12.y)) * w12.x * w12.y;
+    total += lumaPoint(float2(at3.x, at12.y)) * w3.x * w12.y;
+    total += lumaPoint(float2(at0.x, at3.y)) * w0.x * w3.y;
+    total += lumaPoint(float2(at12.x, at3.y)) * w12.x * w3.y;
+    total += lumaPoint(float2(at3.x, at3.y)) * w3.x * w3.y;
+    return total;
+}
+
+float scaledLuma(float2 uv, float2 delta)
+{
+    const float2 footprint = delta / texelSize();
+    const float span = max(footprint.x, footprint.y);
+    [branch] if (span > 1.2) {
+        return shrinkLuma(uv, delta);
+    }
+    [branch] if (span < 0.8) {
+        return cubicLuma(pictureUv(uv));
+    }
+    return lumaPoint(uv);
+}
+
+float lumaAt(float2 uv, float2 delta)
+{
+    float y = scaledLuma(uv, delta);
     [branch] if (sharpen.x > 0.0) {
-        const float left = neighbour(uv, float2(-sharpen.y, 0.0));
-        const float right = neighbour(uv, float2(sharpen.y, 0.0));
-        const float up = neighbour(uv, float2(0.0, -sharpen.z));
-        const float down = neighbour(uv, float2(0.0, sharpen.z));
+        const float2 texel = texelSize();
+        const float left = scaledLuma(uv - float2(texel.x, 0.0), delta);
+        const float right = scaledLuma(uv + float2(texel.x, 0.0), delta);
+        const float up = scaledLuma(uv - float2(0.0, texel.y), delta);
+        const float down = scaledLuma(uv + float2(0.0, texel.y), delta);
         const float lowest = min(y, min(min(left, right), min(up, down)));
         const float highest = max(y, max(max(left, right), max(up, down)));
         const float blur = (left + right + up + down) * 0.25;
@@ -75,15 +182,39 @@ float lumaAt(float2 uv)
     return y;
 }
 
+float2 scaledChroma(float2 uv, float2 delta)
+{
+    const float2 footprint = 0.5 * delta / texelSize();
+    const float span = max(footprint.x, footprint.y);
+    [branch] if (span > 1.2) {
+        const int count = (int)clamp(ceil(span / 1.5), 1.0, 2.0);
+        const float4 weights = binomial(count);
+        const float2 spacing = delta / float(count);
+        const float2 center = pictureUv(uv);
+        float2 total = float2(0.0, 0.0);
+        for (int j = 0; j < 2; ++j) {
+            if (j >= count) {
+                break;
+            }
+            const float weightY = weightAt(weights, j);
+            for (int i = 0; i < 2; ++i) {
+                if (i >= count) {
+                    break;
+                }
+                const float2 offset =
+                    float2(float(i) - float(count - 1) * 0.5, float(j) - float(count - 1) * 0.5) * spacing;
+                total += chromaPoint(center + offset) * weightAt(weights, i) * weightY;
+            }
+        }
+        return total;
+    }
+    return chromaPoint(uv);
+}
+
 float4 psMain(Vertex input) : SV_Target
 {
-    const float3 position = float3(input.uv, 0.0);
-#if defined(NV12)
-    const float3 yuv = float3(lumaAt(input.uv), chroma.Sample(bilinear, position));
-#else
-    const float3 yuv = float3(lumaAt(input.uv), cb.Sample(bilinear, position),
-                              cr.Sample(bilinear, position));
-#endif
+    const float2 delta = max(abs(ddx(input.uv)), abs(ddy(input.uv)));
+    const float3 yuv = float3(lumaAt(input.uv, delta), scaledChroma(input.uv, delta));
     const float3 rgb = saturate(float3(dot(toRgb[0].xyz, yuv) + toRgb[0].w,
                                        dot(toRgb[1].xyz, yuv) + toRgb[1].w,
                                        dot(toRgb[2].xyz, yuv) + toRgb[2].w));
