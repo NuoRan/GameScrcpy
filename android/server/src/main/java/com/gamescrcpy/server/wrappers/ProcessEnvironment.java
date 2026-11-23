@@ -24,6 +24,10 @@ public final class ProcessEnvironment {
     @SuppressLint("StaticFieldLeak")
     private static Context context;
 
+    interface Step {
+        void run() throws ReflectiveOperationException;
+    }
+
     private ProcessEnvironment() {
     }
 
@@ -44,16 +48,25 @@ public final class ProcessEnvironment {
             Log.w("cannot create an ActivityThread", e);
             return;
         }
+        final String phone = Build.MANUFACTURER + " " + Build.MODEL;
         if (Build.VERSION.SDK_INT >= 31) {
-            fillConfigurationController();
+            attempt("the configuration controller", phone, ProcessEnvironment::fillConfigurationController);
         }
-        if (!"ONYX".equalsIgnoreCase(Build.BRAND)) {
-            fillApplicationInfo();
-        }
+        attempt("the bound application info", phone, ProcessEnvironment::fillApplicationInfo);
         final Context system = systemContext();
         if (system != null) {
             context = new ShellContext(system);
-            fillApplication();
+            attempt("the application object", phone, ProcessEnvironment::fillApplication);
+        }
+    }
+
+    static boolean attempt(String part, String phone, Step step) {
+        try {
+            step.run();
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            Log.w(part + " is missing on " + phone, e);
+            return false;
         }
     }
 
@@ -71,42 +84,30 @@ public final class ProcessEnvironment {
         }
     }
 
-    private static void fillConfigurationController() {
-        try {
-            final Class<?> controllerClass = Class.forName("android.app.ConfigurationController");
-            final Class<?> internalClass = Class.forName("android.app.ActivityThreadInternal");
-            final Constructor<?> constructor = controllerClass.getDeclaredConstructor(internalClass);
-            constructor.setAccessible(true);
-            setField("mConfigurationController", activityThread, constructor.newInstance(activityThread));
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.d("no configuration controller: " + e);
-        }
+    private static void fillConfigurationController() throws ReflectiveOperationException {
+        final Class<?> controllerClass = Class.forName("android.app.ConfigurationController");
+        final Class<?> internalClass = Class.forName("android.app.ActivityThreadInternal");
+        final Constructor<?> constructor = controllerClass.getDeclaredConstructor(internalClass);
+        constructor.setAccessible(true);
+        setField("mConfigurationController", activityThread, constructor.newInstance(activityThread));
     }
 
-    private static void fillApplicationInfo() {
-        try {
-            final Class<?> bindDataClass = Class.forName("android.app.ActivityThread$AppBindData");
-            final Constructor<?> constructor = bindDataClass.getDeclaredConstructor();
-            constructor.setAccessible(true);
-            final Object bindData = constructor.newInstance();
-            final ApplicationInfo info = new ApplicationInfo();
-            info.packageName = SHELL_PACKAGE;
-            final Field appInfo = bindDataClass.getDeclaredField("appInfo");
-            appInfo.setAccessible(true);
-            appInfo.set(bindData, info);
-            setField("mBoundApplication", activityThread, bindData);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.d("no bound application info: " + e);
-        }
+    private static void fillApplicationInfo() throws ReflectiveOperationException {
+        final Class<?> bindDataClass = Class.forName("android.app.ActivityThread$AppBindData");
+        final Constructor<?> constructor = bindDataClass.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        final Object bindData = constructor.newInstance();
+        final ApplicationInfo info = new ApplicationInfo();
+        info.packageName = SHELL_PACKAGE;
+        final Field appInfo = bindDataClass.getDeclaredField("appInfo");
+        appInfo.setAccessible(true);
+        appInfo.set(bindData, info);
+        setField("mBoundApplication", activityThread, bindData);
     }
 
-    private static void fillApplication() {
-        try {
-            final Application application = Instrumentation.newApplication(Application.class, context);
-            setField("mInitialApplication", activityThread, application);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.d("no application object: " + e);
-        }
+    private static void fillApplication() throws ReflectiveOperationException {
+        final Application application = Instrumentation.newApplication(Application.class, context);
+        setField("mInitialApplication", activityThread, application);
     }
 
     private static void setField(String name, Object target, Object value) throws ReflectiveOperationException {
