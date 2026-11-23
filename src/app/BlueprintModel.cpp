@@ -557,6 +557,7 @@ void BlueprintModel::refreshEnvironment()
     EnvironmentRead read;
     QElapsedTimer timer;
     timer.start();
+    ++m_environmentGeneration;
     if (m_api == nullptr) {
         m_api = blueprintApi();
         m_apiMs = timer.restart();
@@ -822,7 +823,7 @@ void BlueprintModel::parse()
         return;
     }
     const QString current = source->text();
-    if (m_context == nullptr) {
+    if (m_context == nullptr || (m_asynchronous && (m_environmentScheduled || m_environmentWaitingForApi))) {
         m_parseQueued = true;
         return;
     }
