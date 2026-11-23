@@ -64,7 +64,7 @@ GridWindow::GridWindow(const render::GraphicsDevice& graphics)
         const QSize wanted(qRound(area.width() * kScreenShare), qRound(area.height() * kScreenShare));
         setGeometry(QRect(area.center() - QPoint(wanted.width() / 2, wanted.height() / 2), wanted));
     }
-    m_clipGuard.setInterval(kClipCheck);
+    m_clipGuard.setInterval(kClipCheck); // source-rule-allow R9: Windows drops the cursor clip on its own and pinning it again is the only way
     connect(&m_clipGuard, &QTimer::timeout, this, &GridWindow::keepClip);
     updateTitle();
 }

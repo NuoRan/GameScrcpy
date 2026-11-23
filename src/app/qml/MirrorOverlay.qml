@@ -392,7 +392,7 @@ Item {
     Timer {
         objectName: "recordingClock"
         interval: 1000
-        repeat: true
+        repeat: true // source-rule-allow R9: the recording clock shows the elapsed time
         triggeredOnStart: true
         running: overlay.recordingOn
         onTriggered: overlay.recordingNow = Date.now()

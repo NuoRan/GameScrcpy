@@ -161,7 +161,7 @@ TEST_CASE("interrupt wakes a blocked receive and fails every later call")
         result = socket.receive(buffer);
         timedOut = socket.receiveTimedOut();
     });
-    std::this_thread::sleep_for(100ms); // source-rule-allow R9: the receiver must be blocked before the interrupt.
+    std::this_thread::sleep_for(100ms);
     socket.interrupt();
     receiver.join();
     CHECK_FALSE(result.has_value());

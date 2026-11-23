@@ -385,7 +385,7 @@ Item {
 
     Timer {
         interval: Theme.motion.tick / tour.watchTicks
-        repeat: true
+        repeat: true // source-rule-allow R9: the tour advances its own steps while it plays
         running: tour.running && tour.hostShown && !tour.quiet && tour.Window.visibility !== Window.Minimized
                  && tour.Window.visibility !== Window.Hidden
         onTriggered: tour.watch()

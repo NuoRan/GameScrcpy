@@ -57,7 +57,7 @@ Column {
 
     Timer {
         interval: 30000
-        repeat: true
+        repeat: true // source-rule-allow R9: the pairing countdown is shown from the wall clock
         running: section.awake
         onTriggered: section.now = Date.now() / 1000
     }

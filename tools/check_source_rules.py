@@ -4,8 +4,16 @@
 R5          Product code never runs or parses human-readable tool output such as dumpsys or
             "wm size"; device state comes from server messages or getprop keys.
 R9          Product code never synchronizes with fixed delays: no sleeps, no single-shot timers
-            with a delay, no postDelayed. Where a delay is the behaviour itself (a debounce, a
-            tooltip), the line carries "source-rule-allow R9: <reason>".
+            with a delay, no postDelayed. A timer that re-checks state on its own interval counts
+            too: setInterval on a timer that is not single-shot (so it repeats) and a QML Timer with
+            repeat: true are polls unless the repeat is the behaviour itself. Where a delay or a
+            repeat is the behaviour itself (a debounce, a tooltip, a clock), the line or the Timer
+            block carries "source-rule-allow R9: <reason>". The reason must say why the wait is the
+            behaviour, at least 10 characters of it.
+
+R5 and R9 cover product code only (src/** plus android/*/src/main/**): tests and tools may sleep.
+An allow marker exempts its rule on its line (QML: inside its Timer block) and nothing else: the
+rest of the line is still checked by every other rule.
 SCREENSHOT  Nothing captures the screen with CopyFromScreen: it grabs whatever window is on top,
             private content included.
 I18N        Every user-facing string has its translation (PLAN 4.13): no entry of a .ts file under
@@ -30,6 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ALLOW = re.compile(r"source-rule-allow\s+(?P<rule>[A-Z0-9]+)\s*:\s*(?P<reason>\S.*)?")
+MIN_REASON = 10
 STRING_LITERAL = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 
 PRODUCT_GLOBS = (
@@ -69,6 +78,11 @@ R9_RULES = (
     Rule("R9", re.compile(r"\bpostDelayed\s*\("), "posts with a fixed delay"),
     Rule("R9", re.compile(r"(?<![\w.])delay\s*\(\s*\d"), "coroutine delay used as a wait"),
 )
+
+POLL = re.compile(r"(?:(?P<timer>\w+(?:(?:->|\.)\w+)*)(?:->|\.))?setInterval\s*\(")
+SINGLE_SHOT = re.compile(r"(?:(?P<timer>\w+(?:(?:->|\.)\w+)*)(?:->|\.))?setSingleShot\s*\(\s*true\s*\)")
+QML_TIMER = re.compile(r"(?<![\w.])Timer\s*\{")
+REPEAT_TRUE = re.compile(r"\brepeat\s*:\s*true\b")
 
 I18N_RULES = (
     Rule("I18N", re.compile(r'type="unfinished"'), "untranslated text: fill in the translation"),
@@ -118,16 +132,20 @@ class Violation:
         return f"{self.path}:{self.line}: [{self.rule}] {self.message}"
 
 
+def reason_is_missing(reason: str | None) -> bool:
+    return reason is None or len(reason.strip()) < MIN_REASON
+
+
 def check_text(path: str, text: str, rules: tuple[Rule, ...]) -> list[Violation]:
     violations: list[Violation] = []
     for number, line in enumerate(text.splitlines(), start=1):
         allowed: set[str] = set()
         allow = ALLOW.search(line)
         if allow:
-            if not allow.group("reason"):
-                violations.append(Violation(path, number, allow.group("rule"), "allow marker without a reason"))
+            if reason_is_missing(allow.group("reason")):
+                violations.append(Violation(path, number, allow.group("rule"),
+                                            f"allow marker without a reason of {MIN_REASON} characters"))
             allowed.add(allow.group("rule"))
-            line = line[: allow.start()]
         for rule in rules:
             if rule.name in allowed:
                 continue
@@ -135,6 +153,48 @@ def check_text(path: str, text: str, rules: tuple[Rule, ...]) -> list[Violation]
             if any(rule.pattern.search(h) for h in haystacks):
                 violations.append(Violation(path, number, rule.name, rule.message))
     return violations
+
+
+def check_timer_polls(path: str, text: str) -> list[Violation]:
+    violations: list[Violation] = []
+    lines = text.splitlines()
+    single_shot: dict[str, set[int]] = {}
+    for number, line in enumerate(lines, start=1):
+        for match in SINGLE_SHOT.finditer(line):
+            single_shot.setdefault(match.group("timer"), set()).add(number)
+    for number, line in enumerate(lines, start=1):
+        if marker_is("R9", line):
+            continue
+        for match in POLL.finditer(line):
+            timer = match.group("timer")
+            if timer and any(abs(number - other) <= 3 for other in single_shot.get(timer, ())):
+                continue
+            violations.append(Violation(path, number, "R9",
+                                        "setInterval on a repeating timer: wait for the signal instead"))
+        timer = QML_TIMER.search(line)
+        if timer is None:
+            continue
+        block, start = timer_block(lines, number - 1, timer)
+        if REPEAT_TRUE.search(block) and not any(marker_is("R9", block_line) for block_line in block.splitlines()):
+            violations.append(Violation(path, start, "R9", "a repeating Timer: wait for the signal instead"))
+    return violations
+
+
+def marker_is(rule: str, line: str) -> bool:
+    allow = ALLOW.search(line)
+    return allow is not None and allow.group("rule") == rule
+
+
+def timer_block(lines: list[str], number: int, match: re.Match[str]) -> tuple[str, int]:
+    depth = 0
+    block = []
+    for index in range(number, len(lines)):
+        segment = lines[index][match.end() - 1:] if index == number else lines[index]
+        block.append(segment)
+        depth += segment.count("{") - segment.count("}")
+        if depth <= 0:
+            break
+    return "\n".join(block), number + 1
 
 
 def check_text_formats(path: str, text: str) -> list[Violation]:
@@ -146,8 +206,9 @@ def check_text_formats(path: str, text: str) -> list[Violation]:
             continue
         allow = ALLOW.search(line)
         if allow and allow.group("rule") == "TEXTFORMAT":
-            if not allow.group("reason"):
-                violations.append(Violation(path, number + 1, "TEXTFORMAT", "allow marker without a reason"))
+            if reason_is_missing(allow.group("reason")):
+                violations.append(Violation(path, number + 1, "TEXTFORMAT",
+                                            f"allow marker without a reason of {MIN_REASON} characters"))
             continue
         depth = 0
         block = []
@@ -185,7 +246,9 @@ def check_tree(root: Path) -> list[Violation]:
     violations: list[Violation] = []
     for path in product_files(root):
         text = path.read_text(encoding="utf-8")
-        violations += check_text(path.relative_to(root).as_posix(), text, R5_RULES + R9_RULES)
+        relative = path.relative_to(root).as_posix()
+        violations += check_text(relative, text, R5_RULES + R9_RULES)
+        violations += check_timer_polls(relative, text)
     for path in sorted(root.glob("src/**/i18n/*.ts")):
         violations += check_text(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"), I18N_RULES)
     for path in sorted({p for pattern in SOURCE_TEXT_GLOBS for p in root.glob(pattern)}):
@@ -220,6 +283,7 @@ def self_test() -> int:
         "handler.postDelayed(task, 500);",
         "delay(100)",
         "QTimer::singleShot(200, f); // source-rule-allow R9:",
+        "QTimer::singleShot(200, f); // source-rule-allow R9: too short",
     ]
     clean = [
         "// We never parse dumpsys output (R5).",
@@ -241,8 +305,31 @@ def self_test() -> int:
         if found := check_text("t", line, product):
             print(f"self-test: wrongly flagged: {line} -> {found[0]}")
             failures += 1
+    poll_flagged = [
+        "m_timer.setInterval(100);",
+        "setInterval(function () { poll(); }, 500);",
+        "Timer {\n    interval: 250\n    repeat: true\n    onTriggered: check()\n}",
+    ]
+    poll_clean = [
+        "m_settle.setInterval(100);\n    m_settle.setSingleShot(true);",
+        "m_clipGuard.setInterval(100); // source-rule-allow R9: Windows drops the clip by itself",
+        "Timer {\n    interval: 250\n    // source-rule-allow R9: the clock is the behaviour\n    repeat: true\n}",
+        "Timer {\n    interval: 250\n    repeat: false\n}",
+    ]
+    for snippet in poll_flagged:
+        if not check_timer_polls("t", snippet):
+            print(f"self-test: not flagged: {snippet!r}")
+            failures += 1
+    for snippet in poll_clean:
+        if found := check_timer_polls("t", snippet):
+            print(f"self-test: wrongly flagged: {snippet!r} -> {found[0]}")
+            failures += 1
     if not check_text("t", "bitmap = g.CopyFromScreen(x, y)", SCREENSHOT_RULES):
         print("self-test: CopyFromScreen not flagged")
+        failures += 1
+    if not check_text("t", "leave(); // source-rule-allow R9: a reason long enough here bitmap.CopyFromScreen(x, y)",
+                      R5_RULES + R9_RULES + SCREENSHOT_RULES):
+        print("self-test: an allow marker hid code after it on the same line")
         failures += 1
     if not check_text("t", '<translation type="unfinished"></translation>', I18N_RULES):
         print("self-test: an unfinished translation not flagged")
@@ -325,7 +412,7 @@ def self_test() -> int:
         "TextField {\n    text: value\n}",
         "TextInput { text: value }",
         "wrapMode: Text.Wrap",
-        "Text { text: name } // source-rule-allow TEXTFORMAT: fixture",
+        "Text { text: name } // source-rule-allow TEXTFORMAT: a test fixture without theme text",
     ]
     for snippet in format_flagged:
         if not check_text_formats("t", snippet):
@@ -335,8 +422,8 @@ def self_test() -> int:
         if found := check_text_formats("t", snippet):
             print(f"self-test: wrongly flagged: {snippet!r} -> {found[0]}")
             failures += 1
-    cases = (len(flagged) + len(clean) + 3 + len(source_flagged) + len(source_clean) + len(token_flagged)
-             + len(token_clean) + len(format_flagged) + len(format_clean))
+    cases = (len(flagged) + len(clean) + len(poll_flagged) + len(poll_clean) + 3 + len(source_flagged)
+             + len(source_clean) + len(token_flagged) + len(token_clean) + len(format_flagged) + len(format_clean))
     print("self-test:", "FAILED" if failures else "ok", f"({cases} cases)")
     return 1 if failures else 0
 

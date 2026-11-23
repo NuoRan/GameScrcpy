@@ -95,7 +95,7 @@ Rectangle {
 
     Timer {
         interval: Theme.motion.tick
-        repeat: true
+        repeat: true // source-rule-allow R9: the waiting indicator steps while an answer is on its way
         running: panel.conversation.waiting
         onRunningChanged: {
             if (running)

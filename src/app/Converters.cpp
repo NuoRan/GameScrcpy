@@ -285,7 +285,7 @@ Converters::Converters(QObject* parent)
     if (s_instance == nullptr) {
         s_instance = this;
     }
-    m_clock.setInterval(kTickMs);
+    m_clock.setInterval(kTickMs); // source-rule-allow R9: the conversion shows its progress while it runs; there is no event per tick
     connect(&m_clock, &QTimer::timeout, this, &Converters::checkLimit);
 }
 

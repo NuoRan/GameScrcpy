@@ -133,7 +133,7 @@ T.Popup {
 
     Timer {
         interval: Theme.motion.guideStep
-        repeat: true
+        repeat: true // source-rule-allow R9: the guide advances its pages while it plays
         running: guide.opened && guide.page === 1 && guide.playing && !Theme.reducedMotion && !stepsHover.hovered
         onTriggered: guide.step = (guide.step + 1) % guide.steps.length
     }

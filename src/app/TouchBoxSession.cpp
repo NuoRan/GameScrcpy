@@ -216,7 +216,7 @@ void TouchBoxSession::flushMouse()
     m_merge.setTick(tick);
     const auto interval = std::chrono::milliseconds{std::max<std::int64_t>(1, (tick.count() + 999) / 1000)};
     if (m_mouseTimer.intervalAsDuration() != interval) {
-        m_mouseTimer.setInterval(interval);
+        m_mouseTimer.setInterval(interval); // source-rule-allow R9: the merged mouse steps go out on the next tick and the moves start the timer
     }
     while (const std::optional<MouseStep> step = m_merge.take()) {
         sendMouse(*step);

@@ -1546,7 +1546,7 @@ FocusScope {
 
     Timer {
         interval: Theme.motion.tick
-        repeat: true
+        repeat: true // source-rule-allow R9: the canvas shows how long each running node has been active
         running: internal.ticking
         triggeredOnStart: true
         onTriggered: internal.now = Date.now()

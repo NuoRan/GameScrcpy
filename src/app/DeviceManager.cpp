@@ -404,7 +404,7 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                 Qt::QueuedConnection);
         });
     describeRendering();
-    m_statsTimer.setInterval(500);
+    m_statsTimer.setInterval(500); // source-rule-allow R9: device CPU and memory are read every half second; adb has no subscription
     connect(&m_statsTimer, &QTimer::timeout, this, &DeviceManager::refreshStats);
     m_offlineGrace.setSingleShot(true); // source-rule-allow R9: a grace period; wireless adb drops for under a second and comes back
     m_offlineGrace.setInterval(kOfflineGrace);
@@ -5653,10 +5653,10 @@ void DeviceManager::setTaskLibrary(TaskLibrary* tasks)
             m_taskHistory.removeLast();
         }
     }
-    m_taskClock.setInterval(kTaskClockMs);
+    m_taskClock.setInterval(kTaskClockMs); // source-rule-allow R9: scheduled tasks fire against the wall clock
     connect(&m_taskClock, &QTimer::timeout, this, &DeviceManager::checkSchedules, Qt::UniqueConnection);
     m_taskClock.start();
-    m_scheduleWait.setInterval(kScheduleWaitMs);
+    m_scheduleWait.setInterval(kScheduleWaitMs); // source-rule-allow R9: a scheduled start waits for the phone's own clock to reach its time
     connect(&m_scheduleWait, &QTimer::timeout, this, &DeviceManager::advanceScheduledStarts, Qt::UniqueConnection);
 }
 
