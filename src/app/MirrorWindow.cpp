@@ -1530,7 +1530,9 @@ QSize MirrorWindow::actualPixelWindowSize() const
     const QMargins frame = frameMargins();
     const QMargins strips(frame.left(), frame.top() + reservedTop(), frame.right() + reservedRight(),
                           frame.bottom() + reservedBottom());
-    return pictureWindowSize(m_video->frameSize(), devicePixelRatio(), strips, on->availableGeometry().size());
+    const QSize window =
+        pictureWindowSize(m_video->frameSize(), devicePixelRatio(), strips, on->availableGeometry().size());
+    return window.isEmpty() ? QSize() : window.shrunkBy(frame);
 }
 
 void MirrorWindow::showAtActualSize()
