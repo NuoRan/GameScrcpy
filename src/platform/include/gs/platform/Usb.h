@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gs::platform {
@@ -20,10 +21,20 @@ struct UsbPhone {
     std::uint16_t productId = 0;
     UsbDriver driver = UsbDriver::Missing;
     bool debugging = false;
+    bool temporarySerial = false;
 
     friend bool operator==(const UsbPhone&, const UsbPhone&) = default;
 };
 
+struct UsbInstance {
+    std::uint16_t vendorId = 0;
+    std::uint16_t productId = 0;
+    std::string serial;
+    std::string portPath;
+    bool interfaceOf = false;
+};
+
+[[nodiscard]] std::optional<UsbInstance> usbInstanceOf(std::wstring_view instanceId);
 [[nodiscard]] std::vector<UsbPhone> listUsbPhones();
 [[nodiscard]] std::string usbLibraryVersion();
 
