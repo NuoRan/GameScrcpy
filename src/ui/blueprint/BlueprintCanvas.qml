@@ -2338,27 +2338,7 @@ FocusScope {
 
         objectName: "bpNodeMenu"
         onClosed: internal.restoreFocus()
-        onAboutToShow: {
-            nodeMenu.definable = canvas.hasDefinition(nodeMenu.target)
-            const shown = nodeMenu.indexOfMenu(alignMenu) >= 0
-            if (nodeMenu.several && !shown) {
-                let at = 0
-                while (at < nodeMenu.count && nodeMenu.itemAt(at).objectName !== "bpMenuStraighten")
-                    ++at
-                nodeMenu.insertMenu(Math.min(at + 1, nodeMenu.count), alignMenu)
-            } else if (!nodeMenu.several && shown) {
-                nodeMenu.takeMenu(nodeMenu.indexOfMenu(alignMenu))
-            }
-        }
-
-        function indexOfMenu(menu: var): int {
-            for (let at = 0; at < nodeMenu.count; ++at) {
-                const item = nodeMenu.itemAt(at)
-                if (item !== null && item.subMenu === menu)
-                    return at
-            }
-            return -1
-        }
+        onAboutToShow: nodeMenu.definable = canvas.hasDefinition(nodeMenu.target)
 
         MenuItem {
             objectName: "bpMenuDelete"
@@ -2397,6 +2377,14 @@ FocusScope {
             text: qsTr("Straighten the connection")
             shortcut: "Q"
             onTriggered: internal.straighten()
+        }
+        MenuItem {
+            objectName: "bpMenuAlign"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
+            iconName: "align-start-vertical"
+            text: alignMenu.title
+            subMenu: alignMenu
         }
         MenuItem {
             objectName: "bpMenuFindReferences"
