@@ -1049,5 +1049,23 @@ Item {
                 target: canvas
             }
         }
+
+        function test_r10_aGhostBlockIsFadedUntilABlockConnectsToIt() {
+            const ghost = Object.assign(mock.block("ghostTurn", "event", "event", "mouse", "视角 · 开始转动", 200, 200,
+                                                   [], [mock.exec("exec", "")]),
+                                       { ghost: true })
+            const real = mock.block("realTurn", "event", "event", "mouse", "视角 · 结束转动", 200, 380,
+                                    [], [mock.exec("exec", "")])
+            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [ghost, real], wires: [],
+                             comments: [], problem: "", problemLine: 0 }
+            wait(0)
+            const faded = findChild(canvas, "bpNode_ghostTurn")
+            verify(faded !== null)
+            compare(faded.opacity, Theme.fadedOpacity)
+            verify(faded.opacity < 1)
+            const plain = findChild(canvas, "bpNode_realTurn")
+            verify(plain !== null)
+            compare(plain.opacity, 1)
+        }
     }
 }

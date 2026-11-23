@@ -266,6 +266,30 @@ TEST_CASE("R10: references of a control blueprint count its own control")
     CHECK(list[1]["node"] == "n2");
 }
 
+TEST_CASE("R10: references skip a ghost event")
+{
+    std::shared_ptr<Context> context = refsContext();
+    context->fileName = "controls/camera.gsbp";
+    context->ownControl = "camera";
+    const std::string_view own = R"json({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "control",
+  "control": "camera",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.control", "x": 40, "y": 40,
+          "data": { "event": "onEnabled", "ghost": true } },
+        { "id": "n2", "type": "event.control", "x": 40, "y": 220, "data": { "event": "onDisabled" } }
+    ], "wires": [] }
+  ]
+})json";
+    const Blueprint bp(std::make_shared<const Asset>(bp_test::parse(own)), context);
+    const nlohmann::ordered_json list = bp.references("control:camera");
+    REQUIRE(list.size() == 1);
+    CHECK(list[0]["node"] == "n2");
+}
+
 TEST_CASE("R10: reference targets and names for the node menu")
 {
     const Asset& asset = *refsAsset();

@@ -1,5 +1,6 @@
 #include "Fixture.h"
 
+#include <gs/bp/Blueprint.h>
 #include <gs/bp/Compile.h>
 #include <gs/bp/Nodes.h>
 
@@ -9,6 +10,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -786,6 +788,27 @@ TEST_CASE("R10: an API event puts its handler where the member declares it")
     INFO((named.diagnostics.empty() ? std::string() : named.diagnostics.front().text));
     REQUIRE(named.ok);
     CHECK(named.javascript.find("globalThis.globals.onChange(\"afk\",") != std::string::npos);
+}
+
+TEST_CASE("R10: a ghost event block compiles to nothing until a wire reaches it")
+{
+    const std::shared_ptr<gs::bp::Context> camera = bp_test::context("controls/camera.gsbp");
+    const gs::bp::Asset starter = gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *camera);
+    const gs::bp::CompileOptions options{.module = "controls/camera.gsbp", .debug = false};
+    const gs::bp::CompileResult quiet = gs::bp::compile(starter, *camera, options);
+    INFO((quiet.diagnostics.empty() ? std::string() : quiet.diagnostics.front().text));
+    REQUIRE(quiet.ok);
+    CHECK(quiet.javascript.find("globalThis.controls[\"camera\"].") == std::string::npos);
+
+    gs::bp::Blueprint blueprint(std::make_shared<const gs::bp::Asset>(starter), camera);
+    const std::string ghost = starter.graphs.front().nodes.front().id;
+    const gs::bp::Outcome wired = blueprint.add("g1", "call.api:ui.toast", 400, 60, ghost, "then");
+    REQUIRE_MESSAGE(wired.ok(), wired.reason);
+    REQUIRE(wired.asset != nullptr);
+    const gs::bp::CompileResult loud = gs::bp::compile(*wired.asset, *camera, options);
+    INFO((loud.diagnostics.empty() ? std::string() : loud.diagnostics.front().text));
+    REQUIRE(loud.ok);
+    CHECK(loud.javascript.find("globalThis.controls[\"camera\"].onEnabled(") != std::string::npos);
 }
 
 TEST_CASE("R10: a member that registers a handler and returns a promise compiles as an event")
