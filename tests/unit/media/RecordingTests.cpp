@@ -1130,7 +1130,7 @@ TEST_CASE("R10: replay vision reads no picture where a frame does not decode, no
     REQUIRE(broken.header.kind == MediaKind::Frame);
     broken.header.ptsUs = start + 33'333;
     broken.header.keyFrame = false;
-    broken.payload.clear();
+    broken.payload = {};
 
     std::vector<std::uint8_t> stream;
     const auto add = [&stream](const MediaPacket& packet) {

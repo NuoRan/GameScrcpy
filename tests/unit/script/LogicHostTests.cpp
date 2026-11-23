@@ -47,7 +47,7 @@ using gs::script::test::taskEnded;
 
 namespace {
 
-class ChannelServices final : public gs::script::ScriptServices
+class ChannelServices : public gs::script::ScriptServices
 {
 public:
     DeviceInfo device() override { return {"Pixel", 15, 1080, 2400, 0}; }

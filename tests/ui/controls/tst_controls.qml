@@ -422,8 +422,8 @@ Item {
             }
             verify(third !== null)
             tryVerify(() => thumb.visible)
-            tryCompare(thumb, "x", third.x)
-            tryCompare(thumb, "width", third.width)
+            tryVerify(() => third.x > 0 && thumb.x === third.x)
+            tryVerify(() => thumb.width === third.width)
             segmented.model = ["One", "Two", "Three"]
         }
 
@@ -477,6 +477,28 @@ Item {
             compare(select.currentIndex, 1)
             compare(select.displayText, "Two")
             tryVerify(() => !select.popup.visible)
+        }
+
+        function test_selectPopupFitsItsWidestChoice() {
+            select.model = ["One", "A choice much wider than the field it opens from", "Three"]
+            select.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            tryVerify(() => select.popup.opened)
+            verify(select.widestText() > select.width)
+            verify(select.popup.width > select.widestText())
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !select.popup.visible)
+            select.model = ["One", "Two", "Three"]
+        }
+
+        function test_selectShowsKeyboardFocusAndKeepsItsSize() {
+            field.forceActiveFocus()
+            select.forceActiveFocus(Qt.TabFocusReason)
+            verify(select.activeFocus)
+            verify(select.visualFocus)
+            verify(select.width > 0)
+            compare(select.height, Theme.size.control)
+            compare(select.font.pixelSize, Theme.type.label.size)
         }
 
         function test_sliderKeepsItsValueWhenItsKnobIsClicked() {

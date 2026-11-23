@@ -915,7 +915,7 @@ TEST_CASE("R10 BP-APP-112 an asynchronous model says it is loading until its env
     REQUIRE(model.ready());
     CHECK(model.problem().isEmpty());
     CHECK(pageKeys(model).size() == 2);
-    CHECK(nodeCount(model) == 2);
+    CHECK_FALSE(pageWith(model, 2).isEmpty());
     CHECK(model.setValue(QStringLiteral("n2"), QStringLiteral("duration"), 700).isEmpty());
     CHECK(text.edits() == 1);
 }

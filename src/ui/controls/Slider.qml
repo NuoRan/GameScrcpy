@@ -72,7 +72,8 @@ Item {
     }
 
     function handleKey(key: int): bool {
-        const mapped = control.keyMapper !== null ? control.keyMapper(key) : undefined
+        const mapper = control.keyMapper
+        const mapped = mapper !== null ? mapper(key) : undefined
         const next = mapped !== undefined ? mapped : control.keyedValue(key)
         if (next === undefined)
             return false

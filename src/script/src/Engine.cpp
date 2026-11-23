@@ -917,7 +917,13 @@ JSValue Engine::gesture(JSContext* ctx, Microseconds lasts, const std::function<
             cut(id);
         }
     };
-    begin(id);
+    try {
+        begin(id);
+    } catch (...) {
+        forgetWait(id);
+        JS_FreeValue(ctx, promise);
+        throw;
+    }
     return promise;
 }
 
@@ -939,7 +945,13 @@ JSValue Engine::request(JSContext* ctx, const std::function<void(std::uint64_t)>
             withdrawn(id);
         }
     };
-    ask(id);
+    try {
+        ask(id);
+    } catch (...) {
+        forgetWait(id);
+        JS_FreeValue(ctx, promise);
+        throw;
+    }
     return promise;
 }
 
@@ -2139,6 +2151,24 @@ void Engine::settle(Wait& wait, bool rejected, JSValueConst value)
     if (task != nullptr && task->waits > 0) {
         --task->waits;
         releaseTaskIfDone(wait.owner.task);
+    }
+}
+
+void Engine::forgetWait(std::uint64_t id)
+{
+    auto node = m_waits.extract(id);
+    if (node.empty()) {
+        return;
+    }
+    const Wait& wait = node.mapped();
+    JS_FreeValue(wait.context, wait.resolve);
+    JS_FreeValue(wait.context, wait.reject);
+    if (wait.owner.task == 0) {
+        return;
+    }
+    Task* task = findTask(wait.owner.task);
+    if (task != nullptr && task->waits > 0) {
+        --task->waits;
     }
 }
 

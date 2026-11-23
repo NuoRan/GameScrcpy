@@ -5,7 +5,7 @@ import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 
-Item {
+FocusScope {
     id: control
 
     property var model: []
@@ -18,7 +18,9 @@ Item {
     property real rightPadding: Theme.space.md + Theme.size.iconSmall + Theme.space.sm
 
     readonly property int count: inner.count
-    readonly property string currentText: inner.textAt(currentIndex)
+    readonly property bool hovered: inner.hovered
+    readonly property bool visualFocus: inner.visualFocus
+    readonly property string currentText: inner.currentText
     readonly property string displayText: shownText !== "" ? shownText : currentText
     property alias popup: inner.popup
     property alias font: inner.font
@@ -60,11 +62,6 @@ Item {
             inner.popup.open()
     }
 
-    onActiveFocusChanged: {
-        if (activeFocus && !inner.activeFocus)
-            inner.forceActiveFocus()
-    }
-
     TextMetrics {
         id: measure
 
@@ -75,7 +72,14 @@ Item {
         id: inner
 
         anchors.fill: parent
+        focus: true
         activeFocusOnTab: false
+        implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                                implicitContentWidth + leftPadding + rightPadding)
+        implicitHeight: Theme.size.control
+        hoverEnabled: true
+        opacity: enabled ? 1 : Theme.disabledOpacity
+        font.pixelSize: Theme.type.label.size
         model: control.model
         textRole: control.textRole
         valueRole: control.valueRole
@@ -185,7 +189,7 @@ Item {
             margins: Theme.space.sm
             onAboutToShow: {
                 inner.currentIndex = control.currentIndex
-                choices.width = Math.max(inner.width, inner.widestText() + inner.leftPadding + inner.rightPadding
+                choices.width = Math.max(inner.width, control.widestText() + choices.leftPadding + choices.rightPadding
                                          + 2 * (Theme.space.sm + Theme.space.xxs) + Theme.space.md
                                          + Theme.size.iconSmall + Theme.space.sm)
             }

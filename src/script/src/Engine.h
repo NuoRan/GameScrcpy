@@ -257,6 +257,7 @@ private:
 
     [[nodiscard]] JSValue wait(JSContext* ctx, std::optional<Microseconds> delay, bool host = false);
     void settle(Wait& wait, bool rejected, JSValueConst value);
+    void forgetWait(std::uint64_t id);
     void rejectWaits(Owner owner, JSValueConst reason);
     [[nodiscard]] bool hasWaits(Owner owner) const;
     [[nodiscard]] std::vector<TaskId> tasksOf(ScriptId script, bool runningOnly) const;

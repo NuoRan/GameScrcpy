@@ -5979,7 +5979,9 @@ std::span<const std::string_view> gateMethods()
         std::vector<std::string_view> made;
         made.reserve(std::size(kGates));
         for (const Gate& gate : kGates) {
-            made.push_back(gate.method);
+            if (std::ranges::find(made, gate.method) == made.end()) {
+                made.push_back(gate.method);
+            }
         }
         return made;
     }();

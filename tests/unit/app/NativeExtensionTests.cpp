@@ -4474,7 +4474,9 @@ TEST_CASE("ADR-0112: a DLL cannot keep a value nested more than 64 levels deep i
     const auto json = [](std::string text) { return textValue(exthost::ValueType::Json, std::move(text)); };
     std::string problem;
     {
-        std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(hostedOptions(scratch), problem);
+        exthost::HostedOptions options = hostedOptions(scratch);
+        options.budget = std::chrono::seconds(10);
+        std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(options, problem);
         REQUIRE_MESSAGE(module != nullptr, problem);
         CHECK(callNode(*module, "remember", {key("fits"), json(nested(64))}).value.flag);
         CHECK_FALSE(callNode(*module, "remember", {key("deep"), json(nested(65))}).value.flag);
@@ -4487,7 +4489,8 @@ TEST_CASE("ADR-0112: a DLL cannot keep a value nested more than 64 levels deep i
     const fs::path file = scratch / "store.json";
     writeFile(file, R"({"kept":1,"deep":)" + nested(30000) + "}");
     const std::unique_ptr<exthost::InProcessModule> inside = exthost::InProcessModule::load(
-        {.dll = kTestDll, .store = file, .granted = {}, .services = nullptr}, problem);
+        {.dll = kTestDll, .store = file, .granted = {}, .services = nullptr, .budget = std::chrono::seconds(10)},
+        problem);
     REQUIRE_MESSAGE(inside != nullptr, problem);
     CHECK(callNode(*inside, "recall", {key("kept")}).value.text == "null");
     CHECK_FALSE(callNode(*inside, "remember", {key("deep"), json(nested(30000))}).value.flag);
