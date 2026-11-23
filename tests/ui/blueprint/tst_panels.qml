@@ -288,6 +288,12 @@ Item {
         name: "BlueprintPanels"
         when: windowShown
 
+        function test_r10_aCalledMacroIsAnActionBlockNotAPlainBlock() {
+            compare(BlueprintLook.kindName("macro"), "Action")
+            compare(BlueprintLook.kindName("event"), "Event")
+            compare(BlueprintLook.kindName("no such kind"), "Block")
+        }
+
         function init() {
             failOnWarning(/.?/)
             for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
@@ -864,7 +870,8 @@ Item {
                 value: "false", category: "", description: "", keep: false, editable: false, constant: false,
                 scope: "file", pageTitle: "", canBeEditable: false,
                 types: [{ value: "bool", text: "开关" }, { value: "int", text: "整数" },
-                        { value: "struct:code:Score", text: "Score" }, { value: "enum:code:Mode", text: "Mode" }],
+                        { value: "struct:code:Score", text: "Score", code: true },
+                        { value: "enum:code:Mode", text: "Mode", code: true }],
                 containers: [{ value: "single", text: "一个" }],
                 keyKinds: [{ value: "text", text: "文字" }]
             }

@@ -1634,11 +1634,13 @@ QVariantMap BlueprintModel::variableForm(QVariantMap spec) const
         }
         for (const bp::StructDef& info : m_bp->context().codeStructs) {
             types.push_back(QVariantMap{{QStringLiteral("value"), qs("struct:" + info.id)},
-                                        {QStringLiteral("text"), qs(info.name)}});
+                                        {QStringLiteral("text"), qs(info.name)},
+                                        {QStringLiteral("code"), true}});
         }
         for (const bp::EnumDef& info : m_bp->context().codeEnums) {
             types.push_back(QVariantMap{{QStringLiteral("value"), qs("enum:" + info.id)},
-                                        {QStringLiteral("text"), qs(info.name)}});
+                                        {QStringLiteral("text"), qs(info.name)},
+                                        {QStringLiteral("code"), true}});
         }
     }
     spec.insert(QStringLiteral("types"), types);

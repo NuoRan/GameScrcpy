@@ -224,6 +224,7 @@ constexpr Entry kEntries[] = {
     {"type:TempCursor", QT_TRANSLATE_NOOP("Blueprint", "Temporary cursor")},
     {"type:ActionWheel", QT_TRANSLATE_NOOP("Blueprint", "Action wheel")},
     {"type:Component", QT_TRANSLATE_NOOP("Blueprint", "Component")},
+    {"type:Extensions", QT_TRANSLATE_NOOP("Blueprint", "Extensions")},
 
     {"kind:toggle", QT_TRANSLATE_NOOP("Blueprint", "Switch")},
     {"kind:number", QT_TRANSLATE_NOOP("Blueprint", "Number")},

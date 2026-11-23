@@ -71,8 +71,7 @@ Item {
     }
 
     function codeType(entry: var): bool {
-        const value = String(entry.value ?? "")
-        return value.startsWith("struct:code:") || value.startsWith("enum:code:")
+        return entry.code === true
     }
 
     readonly property var typeRows: {
@@ -252,20 +251,36 @@ Item {
                     font.pixelSize: Theme.type.caption.size
                 }
 
-                Item {
+                FocusScope {
                     id: kindField
 
                     objectName: "bpVarType"
                     width: parent.width
                     height: Theme.size.control
+                    activeFocusOnTab: true
                     Accessible.role: Accessible.ComboBox
                     Accessible.name: editor.textOf(editor.types, editor.kind)
                     Accessible.description: qsTr("Type")
                     Accessible.onPressAction: kindPopup.opened ? kindPopup.close() : kindPopup.open()
 
+                    function toggle() {
+                        if (kindPopup.opened)
+                            kindPopup.close()
+                        else
+                            kindPopup.open()
+                    }
+
+                    Keys.onSpacePressed: kindField.toggle()
+                    Keys.onEnterPressed: kindField.toggle()
+                    Keys.onReturnPressed: kindField.toggle()
+                    Keys.onDownPressed: {
+                        if (!kindPopup.opened && kindField.activeFocus)
+                            kindPopup.open()
+                    }
+
                     FieldFrame {
                         anchors.fill: parent
-                        focused: kindPopup.visible
+                        focused: kindField.activeFocus || kindPopup.visible
                         hovered: kindArea.containsMouse
                     }
 
@@ -300,7 +315,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: kindPopup.opened ? kindPopup.close() : kindPopup.open()
+                        onClicked: kindField.toggle()
                     }
 
                     T.Popup {
