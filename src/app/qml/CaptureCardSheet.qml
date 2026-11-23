@@ -163,11 +163,7 @@ SettingsSheet {
                 model: sheet.methods.map(method => method.name)
                 currentIndex: Math.max(0, sheet.methods.findIndex(method => method.id === sheet.touch))
                 Accessible.name: qsTr("Touch method")
-                onActivated: index => {
-                    DeviceManager.setCaptureOption(sheet.serial, "touch", sheet.methods[index].id)
-                    touchChoice.currentIndex = Qt.binding(() => Math.max(0, sheet.methods.findIndex(
-                                                                             method => method.id === sheet.touch)))
-                }
+                onActivated: index => DeviceManager.setCaptureOption(sheet.serial, "touch", sheet.methods[index].id)
             }
         }
 
@@ -187,13 +183,9 @@ SettingsSheet {
                 model: sheet.phones.map(phone => phone.ready ? phone.name
                                                              : qsTr("%1 · needs the WinUSB driver").arg(phone.name))
                 currentIndex: sheet.phones.findIndex(phone => phone.serial === sheet.capture.aoaPhone)
-                displayText: phoneChoice.currentIndex >= 0 ? phoneChoice.currentText : qsTr("Choose a phone")
+                shownText: phoneChoice.currentIndex >= 0 ? phoneChoice.currentText : qsTr("Choose a phone")
                 Accessible.name: qsTr("Phone on USB")
-                onActivated: index => {
-                    DeviceManager.setCaptureOption(sheet.serial, "aoaPhone", sheet.phones[index].serial)
-                    phoneChoice.currentIndex = Qt.binding(() => sheet.phones.findIndex(
-                                                              phone => phone.serial === sheet.capture.aoaPhone))
-                }
+                onActivated: index => DeviceManager.setCaptureOption(sheet.serial, "aoaPhone", sheet.phones[index].serial)
             }
 
             Button {
@@ -223,11 +215,7 @@ SettingsSheet {
                 model: sheet.formats.map(name => sheet.formatLabel(name))
                 currentIndex: Math.max(0, sheet.formats.indexOf(sheet.capture.chosenFormat ?? ""))
                 Accessible.name: qsTr("Picture format")
-                onActivated: index => {
-                    DeviceManager.setCaptureOption(sheet.serial, "format", sheet.formats[index])
-                    formatChoice.currentIndex = Qt.binding(() => Math.max(0, sheet.formats.indexOf(
-                                                                              sheet.capture.chosenFormat ?? "")))
-                }
+                onActivated: index => DeviceManager.setCaptureOption(sheet.serial, "format", sheet.formats[index])
             }
         }
 
@@ -244,10 +232,7 @@ SettingsSheet {
                 objectName: "captureSound"
                 checked: sheet.capture.sound === true
                 Accessible.name: qsTr("Sound")
-                onToggled: {
-                    DeviceManager.setCaptureOption(sheet.serial, "sound", soundSwitch.checked)
-                    soundSwitch.checked = Qt.binding(() => sheet.capture.sound === true)
-                }
+                onToggled: DeviceManager.setCaptureOption(sheet.serial, "sound", !soundSwitch.checked)
             }
         }
     }
@@ -268,12 +253,7 @@ SettingsSheet {
                 currentIndex: Math.max(0, sheet.profiles.findIndex(entry => entry.id === (sheet.capture.profileId
                                                                                          ?? "")))
                 Accessible.name: qsTr("Profile")
-                onActivated: index => {
-                    DeviceManager.useProfile(sheet.serial, sheet.profiles[index].id)
-                    profileChoice.currentIndex = Qt.binding(() => Math.max(0, sheet.profiles.findIndex(
-                                                                               entry => entry.id === (sheet.capture.profileId
-                                                                                                      ?? ""))))
-                }
+                onActivated: index => DeviceManager.useProfile(sheet.serial, sheet.profiles[index].id)
             }
         }
     }

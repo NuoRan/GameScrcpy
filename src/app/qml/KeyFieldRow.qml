@@ -246,15 +246,11 @@ Item {
                             logarithmic: cell.field.logarithmic ?? false
                         }
                         readonly property real shown: cell.field.value ?? 0
-                        readonly property real dragged: numbers.valueAt(slider.value)
+                        readonly property real dragged: numbers.valueAt(slider.draggedValue)
                         readonly property string unit: cell.field.unit ?? ""
 
                         function store(value: real) {
                             row.write(cell.field.key ?? "", value)
-                        }
-
-                        function rebind() {
-                            slider.value = Qt.binding(() => sliding.numbers.position(sliding.shown))
                         }
 
                         implicitHeight: Theme.size.control
@@ -285,16 +281,15 @@ Item {
                                 }
                                 sliding.store(sliding.dragged)
                                 row.editor.endGesture()
-                                sliding.rebind()
                             }
-                            Keys.onPressed: event => {
-                                const direction = event.key === Qt.Key_Right || event.key === Qt.Key_Up ? 1
-                                                : event.key === Qt.Key_Left || event.key === Qt.Key_Down ? -1 : 0
+                            keyMapper: key => {
+                                const direction = key === Qt.Key_Right || key === Qt.Key_Up ? 1
+                                                : key === Qt.Key_Left || key === Qt.Key_Down ? -1 : 0
                                 if (direction === 0)
-                                    return
-                                event.accepted = true
-                                sliding.store(sliding.numbers.stepped(sliding.shown, direction))
-                                sliding.rebind()
+                                    return undefined
+                                const next = sliding.numbers.stepped(sliding.shown, direction)
+                                sliding.store(next)
+                                return sliding.numbers.position(next)
                             }
                         }
 
@@ -361,7 +356,6 @@ Item {
                             Accessible.name: cell.field.title ?? ""
                             onActivated: index => {
                                 row.write(cell.field.key ?? "", segments.options[index].value)
-                                segments.currentIndex = Qt.binding(() => segments.chosen())
                             }
                         }
                     }
@@ -385,7 +379,6 @@ Item {
                         Accessible.name: cell.field.title ?? ""
                         onActivated: index => {
                             row.write(cell.field.key ?? "", choice.options[index].value)
-                            choice.currentIndex = Qt.binding(() => choice.chosen())
                         }
                     }
                 }
@@ -400,10 +393,7 @@ Item {
                         checked: cell.field.value === true
                         enabled: cell.field.enabled !== false
                         Accessible.name: cell.field.title ?? ""
-                        onToggled: {
-                            row.write(cell.field.key ?? "", toggle.checked)
-                            toggle.checked = Qt.binding(() => cell.field.value === true)
-                        }
+                        onToggled: row.write(cell.field.key ?? "", !toggle.checked)
                     }
                 }
 

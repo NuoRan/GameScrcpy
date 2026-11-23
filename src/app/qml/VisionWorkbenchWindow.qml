@@ -21,6 +21,7 @@ Window {
     property rect band: Qt.rect(0, 0, 0, 0)
     property bool banding: false
     property bool resultsOpen: false
+    property bool leaving: false
     readonly property var zoomSteps: [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]
     readonly property size picture: root.bench.pictureSize
     readonly property bool hasPicture: root.picture.width > 0 && root.picture.height > 0
@@ -364,6 +365,30 @@ Window {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+    }
+
+    onClosing: close => {
+        if (root.leaving || root.bench.saved)
+            return
+        close.accepted = false
+        unsaved.open()
+    }
+
+    InlineAlert {
+        id: saveAlert
+
+        objectName: "saveProblemAlert"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: titleBar.bottom
+        anchors.leftMargin: Theme.space.md
+        anchors.rightMargin: Theme.space.md
+        anchors.topMargin: Theme.space.xs
+        visible: root.bench.problem !== ""
+        tone: "warn"
+        title: root.bench.problem
+        actionText: qsTr("Try again")
+        onActionTriggered: root.bench.save()
     }
 
     Item {
@@ -927,7 +952,7 @@ Window {
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: titleBar.bottom
+        anchors.top: saveAlert.visible ? saveAlert.bottom : titleBar.bottom
         anchors.bottom: parent.bottom
         bottomOpen: root.resultsOpen
 
@@ -980,10 +1005,7 @@ Window {
                 currentIndex: root.bench.frozen ? 1 : 0
                 enabled: !root.bench.busy
                 Accessible.name: qsTr("Live or frozen picture")
-                onActivated: index => {
-                    root.bench.setFrozen(index === 1)
-                    modeSwitch.currentIndex = Qt.binding(() => root.bench.frozen ? 1 : 0)
-                }
+                onActivated: index => root.bench.setFrozen(index === 1)
             },
             Row {
                 id: actions
@@ -1028,12 +1050,9 @@ Window {
                     enabled: root.bench.phones.length > 0
                     model: root.bench.phones.map(phone => phone.name)
                     currentIndex: phoneSelect.chosen()
-                    displayText: root.bench.phones.length === 0 ? qsTr("No phone mirroring") : currentText
+                    shownText: root.bench.phones.length === 0 ? qsTr("No phone mirroring") : phoneSelect.currentText
                     Accessible.name: qsTr("Phone")
-                    onActivated: index => {
-                        root.bench.setPhone(root.bench.phones[index].serial)
-                        phoneSelect.currentIndex = Qt.binding(() => phoneSelect.chosen())
-                    }
+                    onActivated: index => root.bench.setPhone(root.bench.phones[index].serial)
                 }
 
                 Button {
@@ -1344,7 +1363,7 @@ Window {
                         const problem = root.bench.rename(properties.kind, properties.name, nameField.text)
                         if (problem !== "")
                             toast.show(problem, "bad")
-                        nameField.text = Qt.binding(() => properties.name)
+                        nameField.text = properties.name
                     }
 
                     objectName: "propertyName"
@@ -1361,7 +1380,7 @@ Window {
                     Accessible.name: qsTr("Name")
                     onEditingFinished: nameField.commit()
                     Keys.onEscapePressed: {
-                        nameField.text = Qt.binding(() => properties.name)
+                        nameField.text = properties.name
                         nameField.focus = false
                     }
                 }
@@ -1468,8 +1487,7 @@ Window {
 
                                     function store() {
                                         root.bench.setValue("template", properties.name, "threshold",
-                                                            Math.round(thresholdSlider.value * 100) / 100)
-                                        thresholdSlider.value = Qt.binding(() => properties.item.threshold ?? 0.8)
+                                                            Math.round(thresholdSlider.draggedValue * 100) / 100)
                                     }
 
                                     objectName: "thresholdSlider"
@@ -1502,7 +1520,7 @@ Window {
                                         step: 0.01
                                         decimals: 2
                                     }
-                                    value: thresholdSlider.pressed ? thresholdSlider.value : (properties.item.threshold ?? 0.8)
+                                    value: thresholdSlider.pressed ? thresholdSlider.draggedValue : (properties.item.threshold ?? 0.8)
                                     showsMessage: false
                                     Accessible.name: qsTr("Similarity threshold")
                                     onSubmitted: value => root.bench.setValue("template", properties.name, "threshold", value)
@@ -1522,10 +1540,8 @@ Window {
                                 model: [qsTr("Color", "match mode"), qsTr("Grey", "match mode")]
                                 currentIndex: properties.item.match === "grey" ? 1 : 0
                                 Accessible.name: qsTr("Match by")
-                                onActivated: index => {
-                                    root.bench.setValue("template", properties.name, "match", index === 0 ? "color" : "grey")
-                                    matchSwitch.currentIndex = Qt.binding(() => properties.item.match === "grey" ? 1 : 0)
-                                }
+                                onActivated: index => root.bench.setValue("template", properties.name, "match",
+                                                                          index === 0 ? "color" : "grey")
                             }
                         }
 
@@ -1546,11 +1562,8 @@ Window {
                                 model: [qsTr("Whole picture")].concat(properties.regionNames)
                                 currentIndex: regionChoice.chosen()
                                 Accessible.name: qsTr("Only in region")
-                                onActivated: index => {
-                                    root.bench.setValue(properties.kind, properties.name, "region",
-                                                        index === 0 ? "" : properties.regionNames[index - 1])
-                                    regionChoice.currentIndex = Qt.binding(() => regionChoice.chosen())
-                                }
+                                onActivated: index => root.bench.setValue(properties.kind, properties.name, "region",
+                                                                          index === 0 ? "" : properties.regionNames[index - 1])
                             }
                         }
 
@@ -1599,7 +1612,7 @@ Window {
                                     onEditingFinished: {
                                         if (!root.bench.setValue("color", properties.name, "color", hexField.text))
                                             toast.show(qsTr("Write the color as #RRGGBB"), "bad")
-                                        hexField.text = Qt.binding(() => properties.item.color ?? "")
+                                        hexField.text = properties.item.color ?? ""
                                     }
                                 }
                             }
@@ -1619,8 +1632,7 @@ Window {
 
                                     function store() {
                                         root.bench.setValue("color", properties.name, "tolerance",
-                                                            Math.round(toleranceSlider.value * 100) / 100)
-                                        toleranceSlider.value = Qt.binding(() => properties.item.tolerance ?? 0.1)
+                                                            Math.round(toleranceSlider.draggedValue * 100) / 100)
                                     }
 
                                     objectName: "toleranceSlider"
@@ -1653,7 +1665,7 @@ Window {
                                         step: 0.01
                                         decimals: 2
                                     }
-                                    value: toleranceSlider.pressed ? toleranceSlider.value : (properties.item.tolerance ?? 0.1)
+                                    value: toleranceSlider.pressed ? toleranceSlider.draggedValue : (properties.item.tolerance ?? 0.1)
                                     showsMessage: false
                                     Accessible.name: qsTr("Tolerance")
                                     onSubmitted: value => root.bench.setValue("color", properties.name, "tolerance", value)
@@ -2056,6 +2068,36 @@ Window {
 
     Toast {
         id: toast
+    }
+
+    Dialog {
+        id: unsaved
+
+        objectName: "unsavedDialog"
+        title: qsTr("Save the changes before closing?")
+        acceptText: qsTr("Save")
+        alternativeText: qsTr("Don't save")
+        rejectText: qsTr("Cancel")
+        onAccepted: {
+            if (!root.bench.save())
+                return
+            root.leaving = true
+            root.close()
+        }
+        onAlternativeChosen: {
+            root.leaving = true
+            root.close()
+        }
+
+        Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: root.bench.problem !== "" ? root.bench.problem
+                                            : qsTr("The changes to the pictures in res/ are not saved yet.")
+            color: Theme.colors.textSecondary
+            font.pixelSize: Theme.type.body.size
+        }
     }
 
     Toast {

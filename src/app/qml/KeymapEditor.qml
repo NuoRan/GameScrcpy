@@ -1410,10 +1410,7 @@ Item {
                 model: [{ text: qsTr("Picture"), icon: "image" }, { text: qsTr("Logic"), icon: "workflow" }]
                 currentIndex: keymapEditor.logicShown ? 1 : 0
                 Accessible.name: qsTr("Edit the picture or the logic")
-                onActivated: index => {
-                    keymapEditor.showView(index === 1)
-                    modeSwitch.currentIndex = Qt.binding(() => keymapEditor.logicShown ? 1 : 0)
-                }
+                onActivated: index => keymapEditor.showView(index === 1)
             },
             Row {
                 id: actionsRow
@@ -1700,10 +1697,7 @@ Item {
                 textRole: "text"
                 currentIndex: keymapEditor.ratioIndex
                 Accessible.name: qsTr("Screen shape to preview")
-                onActivated: index => {
-                    keymapEditor.ratioIndex = index
-                    aspectSelect.currentIndex = Qt.binding(() => keymapEditor.ratioIndex)
-                }
+                onActivated: index => keymapEditor.ratioIndex = index
 
                 TextMetrics {
                     id: ratioMetrics
@@ -1794,7 +1788,6 @@ Item {
                     onActivated: index => {
                         if (keymapEditor.selectedCount === 0)
                             keymapEditor.browsePage = index
-                        sideTabs.currentIndex = Qt.binding(() => sideTabs.page)
                     }
                 }
 

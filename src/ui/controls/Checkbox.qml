@@ -6,6 +6,8 @@ import GameScrcpy.Icons
 T.CheckBox {
     id: control
 
+    nextCheckState: function() { return control.checkState }
+
     implicitWidth: text === "" ? Theme.size.checkbox : leftPadding + implicitContentWidth
     implicitHeight: Math.max(Theme.size.checkbox, implicitContentHeight)
     padding: 0
@@ -20,16 +22,15 @@ T.CheckBox {
     Accessible.checked: checked
     Accessible.checkStateMixed: checkState === Qt.PartiallyChecked
 
+    onClicked: control.toggled()
     Accessible.onToggleAction: {
         if (!control.enabled)
             return
-        control.toggle()
         control.toggled()
     }
     Accessible.onPressAction: {
         if (!control.enabled)
             return
-        control.toggle()
         control.toggled()
     }
 

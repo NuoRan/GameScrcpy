@@ -21,7 +21,7 @@ SettingRow {
     readonly property bool whole: entry?.kind !== "number"
     readonly property bool automatic: special !== undefined && value === special.value
     readonly property real shownValue: (value ?? minimum) / factor
-    readonly property real draggedValue: numbers.valueAt(slider.value)
+    readonly property real draggedValue: numbers.valueAt(slider.draggedValue)
     readonly property NumberScale numbers: NumberScale {
         minimum: row.minimum / row.factor
         maximum: row.maximum / row.factor
@@ -56,7 +56,6 @@ SettingRow {
     function store(shown: real) {
         const stored = whole ? Math.round(shown * factor) : shown * factor
         commit(stored)
-        slider.value = Qt.binding(() => row.automatic ? 1 : row.numbers.position(row.shownValue))
     }
 
     function keyed(key: int): var {
@@ -117,14 +116,13 @@ SettingRow {
                     row.store(row.draggedValue)
             }
             onTickActivated: index => row.store(row.markValue(row.marks[index]))
-            Keys.onPressed: event => {
-                const next = row.keyed(event.key)
-                if (next !== undefined) {
-                    row.store(next)
-                    event.accepted = true
-                }
+            keyMapper: key => {
+                const next = row.keyed(key)
+                if (next === undefined)
+                    return undefined
+                row.store(next)
+                return row.numbers.position(next)
             }
-            Keys.onReleased: event => event.accepted = true
         },
         Item {
             objectName: "meta"
@@ -140,11 +138,10 @@ SettingRow {
                 text: row.special?.text ?? ""
                 checked: row.automatic
                 onToggled: {
-                    if (checked)
+                    if (!checked)
                         row.commit(row.special.value)
                     else
                         row.store(row.special.fallback / row.factor)
-                    checked = Qt.binding(() => row.automatic)
                 }
             }
 

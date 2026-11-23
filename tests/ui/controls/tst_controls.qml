@@ -9,6 +9,11 @@ Item {
     width: 640
     height: 1000
 
+    function nextCheckState(state: int): int {
+        return state === Qt.Unchecked ? Qt.PartiallyChecked
+             : state === Qt.PartiallyChecked ? Qt.Checked : Qt.Unchecked
+    }
+
     Column {
         spacing: Theme.space.sm
 
@@ -25,21 +30,26 @@ Item {
         }
         Switch {
             id: toggle
+
+            onToggled: checked = !checked
         }
         Checkbox {
             id: check
 
             tristate: true
+            onToggled: checkState = root.nextCheckState(checkState)
         }
         SegmentedControl {
             id: segmented
 
             model: ["One", "Two", "Three"]
+            onActivated: index => currentIndex = index
         }
         Tabs {
             id: tabs
 
             model: ["Components", { text: "Keys", count: 7 }]
+            onActivated: index => currentIndex = index
         }
         TextField {
             id: field
@@ -51,6 +61,7 @@ Item {
             id: select
 
             model: ["One", "Two", "Three"]
+            onActivated: index => currentIndex = index
         }
         Slider {
             id: slider
@@ -277,6 +288,12 @@ Item {
         target: segmented
         signalName: "activated"
     }
+    SignalSpy {
+        id: moves
+
+        target: slider
+        signalName: "moved"
+    }
 
     TestCase {
         name: "Controls"
@@ -303,7 +320,8 @@ Item {
             slider.value = 5
             rail.currentIndex = 0
             settingsRow.overridden = true
-            for (const spy of [railActivations, resets, toastActions, accepts, rejects, alertActions, codeCompletions])
+            for (const spy of [railActivations, resets, toastActions, accepts, rejects, alertActions, codeCompletions,
+                               moves])
                 spy.clear()
             code.text = ""
             alert.actionEnabled = true
@@ -475,11 +493,14 @@ Item {
         function test_sliderStepsWithArrowKeys() {
             slider.forceActiveFocus(Qt.TabFocusReason)
             keyClick(Qt.Key_Right)
-            compare(slider.value, 6)
-            compare(slider.valueText, "6")
+            compare(moves.count, 1)
+            compare(moves.signalArguments[0][0], 6)
+            compare(slider.value, 5)
+            compare(slider.valueText, "5")
             keyClick(Qt.Key_Left)
-            keyClick(Qt.Key_Left)
-            compare(slider.value, 4)
+            compare(moves.count, 2)
+            compare(moves.signalArguments[1][0], 4)
+            compare(slider.value, 5)
         }
 
         function test_toolTipShowsWhileHovered() {
@@ -1060,7 +1081,197 @@ Item {
             slider.to = 100
             slider.value = 20
             mouseClick(slider, slider.leftPadding + 0.75 * slider.availableWidth, slider.height / 2)
-            fuzzyCompare(slider.value, 75, 1)
+            verify(moves.count >= 1)
+            fuzzyCompare(moves.signalArguments[moves.count - 1][0], 75, 1)
+            compare(slider.value, 20)
+        }
+
+        function test_R10_aSwitchOnlyReportsTheUsersChoice() {
+            const plain = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSwitch { x: 20; y: 700; property int asked: 0; onToggled: asked++ }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
+            spy.target = plain
+            mouseClick(plain, plain.width / 2, plain.height / 2)
+            compare(spy.count, 1)
+            compare(plain.asked, 1)
+            verify(!plain.checked)
+            plain.checked = true
+            verify(plain.checked)
+            plain.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            compare(spy.count, 2)
+            verify(plain.checked)
+            plain.destroy()
+            spy.destroy()
+        }
+
+        function test_R10_aSwitchFollowsAModelItsCallerWrites() {
+            const wired = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Switch { objectName: "wired"; x: 20; y: 700; property bool on: false; checked: on; onToggled: on = !on }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
+            spy.target = wired
+            verify(!wired.checked)
+            mouseClick(wired, wired.width / 2, wired.height / 2)
+            compare(spy.count, 1)
+            verify(wired.checked)
+            wired.on = false
+            verify(!wired.checked)
+            wired.on = true
+            verify(wired.checked)
+            wired.destroy()
+            spy.destroy()
+        }
+
+        function test_R10_aCheckboxOnlyReportsTheUsersChoice() {
+            const box = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nCheckbox { x: 20; y: 740; tristate: true; checkState: Qt.PartiallyChecked }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
+            spy.target = box
+            mouseClick(box, box.width / 2, box.height / 2)
+            compare(spy.count, 1)
+            compare(box.checkState, Qt.PartiallyChecked)
+            box.checkState = Qt.Checked
+            compare(box.checkState, Qt.Checked)
+            verify(box.checked)
+            box.checkState = Qt.Unchecked
+            verify(!box.checked)
+            box.destroy()
+            spy.destroy()
+        }
+
+        function test_R10_aSegmentedControlOnlyReportsTheUsersChoice() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSegmentedControl { x: 20; y: 780; model: ["A", "B"]; currentIndex: 0 }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "activated" }', root)
+            spy.target = bar
+            mouseClick(bar, bar.width * 0.75, bar.height / 2)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], 1)
+            compare(bar.currentIndex, 0)
+            bar.currentIndex = 1
+            compare(bar.currentIndex, 1)
+            bar.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Left)
+            compare(spy.count, 2)
+            compare(spy.signalArguments[1][0], 0)
+            compare(bar.currentIndex, 1)
+            bar.destroy()
+            spy.destroy()
+        }
+
+        function test_R10_aTabsRowOnlyReportsTheUsersChoice() {
+            const row = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nTabs { x: 20; y: 820; model: ["A", "B"]; currentIndex: 0 }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "activated" }', root)
+            spy.target = row
+            const strip = row.contentItem.children[0]
+            mouseClick(strip.children[1])
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], 1)
+            compare(row.currentIndex, 0)
+            row.currentIndex = 1
+            compare(row.currentIndex, 1)
+            row.destroy()
+            spy.destroy()
+        }
+
+        function test_R10_aSelectOnlyReportsTheUsersChoice() {
+            const picker = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSelect { x: 20; y: 860; model: ["A", "B"]; currentIndex: 0 }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "activated" }', root)
+            spy.target = picker
+            picker.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Down)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], 1)
+            compare(picker.currentIndex, 0)
+            compare(picker.displayText, "A")
+            picker.currentIndex = 1
+            compare(picker.displayText, "B")
+            picker.destroy()
+            spy.destroy()
+        }
+
+        function test_R10_aSliderOnlyReportsTheMoveAndFollowsTheModel() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSlider { x: 20; y: 900; from: 0; to: 100; value: 20 }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "moved" }', root)
+            spy.target = bar
+            mouseClick(bar, bar.leftPadding + 0.75 * bar.availableWidth, bar.height / 2)
+            verify(spy.count >= 1)
+            fuzzyCompare(spy.signalArguments[spy.count - 1][0], 75, 1)
+            compare(bar.value, 20)
+            bar.value = 40
+            compare(bar.value, 40)
+            tryCompare(bar, "visualPosition", 0.4)
+            bar.destroy()
+            spy.destroy()
+        }
+
+        function test_R10_aTextFieldKeepsTheTextItsCallerSets() {
+            const input = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nTextField { x: 20; y: 940; text: "start"; property int done: 0; onEditingFinished: done++ }', root)
+            input.forceActiveFocus(Qt.TabFocusReason)
+            input.selectAll()
+            keyClick("x")
+            compare(input.text, "x")
+            input.text = "model"
+            compare(input.text, "model")
+            root.forceActiveFocus()
+            compare(input.done, 1)
+            input.destroy()
+        }
+
+        function test_R10_aSettingsRowSwitchFollowsTheStoredValue() {
+            const row = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'SettingsRow { id: setting; width: 480; title: "A"; property bool stored: true\n'
+                + '  Switch { objectName: "rowToggle"; checked: setting.stored; onToggled: setting.stored = !checked } }', root)
+            const box = findChild(row, "rowToggle")
+            verify(box.checked)
+            mouseClick(box, box.width / 2, box.height / 2)
+            verify(!row.stored)
+            verify(!box.checked)
+            row.stored = true
+            verify(box.checked)
+            row.destroy()
+        }
+
+        function test_R10_pageHostResizesItsPagesWithTheHost() {
+            compare(pageOne.width, pages.width)
+            compare(pageOne.height, pages.height)
+            pages.width = 320
+            pages.height = 140
+            compare(pageOne.width, 320)
+            compare(pageOne.height, 140)
+            compare(pageTwo.width, 320)
+            pages.width = 200
+            pages.height = 100
+            compare(pageThree.width, 200)
+        }
+
+        function test_R10_aPanelShowsTheTaskItWasGiven() {
+            const panel = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { id: panel; width: 400; height: 200\n'
+                + '  property var task: ({ id: "a", name: "Morning", time: "09:00", wake: false })\n'
+                + '  onTaskChanged: { nameBox.text = task.name; timeBox.text = task.time }\n'
+                + '  TextField { id: nameBox; objectName: "panelName"; x: 0; y: 0; width: 200; text: panel.task.name }\n'
+                + '  TextField { id: timeBox; objectName: "panelTime"; x: 0; y: 40; width: 100; text: panel.task.time }\n'
+                + '  Switch { objectName: "panelWake"; x: 0; y: 80; checked: panel.task.wake } }', root)
+            const nameBox = findChild(panel, "panelName")
+            const timeBox = findChild(panel, "panelTime")
+            const wakeBox = findChild(panel, "panelWake")
+            nameBox.forceActiveFocus(Qt.TabFocusReason)
+            nameBox.selectAll()
+            keyClick("x")
+            compare(nameBox.text, "x")
+            panel.task = ({ id: "b", name: "Evening", time: "18:00", wake: true })
+            compare(nameBox.text, "Evening")
+            compare(timeBox.text, "18:00")
+            verify(wakeBox.checked)
+            panel.destroy()
         }
 
         function test_r10DialogCanRefuseItsAcceptButton() {

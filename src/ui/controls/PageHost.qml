@@ -31,16 +31,25 @@ Item {
 
     onCurrentChanged: if (shown !== null) show(current)
 
+    function fitPages() {
+        for (const page of stack.children) {
+            page.width = stack.width
+            page.height = stack.height
+        }
+    }
+
     Component.onCompleted: {
         for (const page of stack.children) {
             page.x = 0
-            page.width = Qt.binding(() => stack.width)
-            page.height = Qt.binding(() => stack.height)
             page.opacity = 0
             page.visible = false
         }
+        fitPages()
         show(current)
     }
+
+    onWidthChanged: fitPages()
+    onHeightChanged: fitPages()
 
     Item {
         id: stack

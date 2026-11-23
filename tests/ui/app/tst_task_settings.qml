@@ -1,0 +1,108 @@
+import QtQuick
+import QtTest
+import GameScrcpy.App
+
+Item {
+    id: root
+
+    width: 700
+    height: 900
+
+    readonly property var morning: ({
+        id: "morning", name: "Morning", readOnly: false, phones: [], days: [], schedule: "daily",
+        time: "09:00", wake: false, sleepAfter: false, onError: "stop", params: [], exampleNote: "",
+        extension: ""
+    })
+    readonly property var evening: ({
+        id: "evening", name: "Evening", readOnly: false, phones: [], days: [], schedule: "daily",
+        time: "18:00", wake: true, sleepAfter: true, onError: "retry", params: [], exampleNote: "",
+        extension: ""
+    })
+
+    Loader {
+        id: loader
+
+        width: parent.width
+        height: parent.height
+        source: "../../../src/app/qml/TaskSettings.qml"
+        onLoaded: item.task = root.morning
+    }
+
+    TestCase {
+        name: "TaskSettings"
+        when: windowShown
+
+        function init() {
+            failOnWarning(/.?/)
+            TaskLibrary.calls = []
+            DeviceManager.calls = []
+            loader.item.task = root.morning
+            root.forceActiveFocus()
+        }
+
+        function test_R10_thePanelShowsTheValuesOfItsTask() {
+            const panel = loader.item
+            const name = findChild(panel, "taskName")
+            const time = findChild(panel, "scheduleTime")
+            const mode = findChild(panel, "scheduleMode")
+            const wake = findChild(findChild(panel, "wake"), "rowSwitch")
+            verify(panel !== null)
+            compare(name.text, "Morning")
+            compare(time.text, "09:00")
+            compare(mode.currentIndex, 1)
+            verify(!wake.checked)
+            compare(findChild(panel, "onError").currentIndex, 0)
+            compare(findChild(panel, "sleepAfter").visible, true)
+        }
+
+        function test_R10_anotherTaskBringsItsOwnValues() {
+            const panel = loader.item
+            const name = findChild(panel, "taskName")
+            const time = findChild(panel, "scheduleTime")
+            const wake = findChild(findChild(panel, "wake"), "rowSwitch")
+            name.forceActiveFocus(Qt.TabFocusReason)
+            name.selectAll()
+            keyClick("x")
+            compare(name.text, "x")
+            panel.task = root.evening
+            compare(name.text, "Evening")
+            compare(time.text, "18:00")
+            verify(wake.checked)
+            compare(findChild(panel, "onError").currentIndex, 1)
+        }
+
+        function test_R10_theTimeFieldDoesNotWriteTheOldTimeIntoTheNewTask() {
+            const panel = loader.item
+            const time = findChild(panel, "scheduleTime")
+            time.forceActiveFocus(Qt.TabFocusReason)
+            time.text = "23:00"
+            compare(time.text, "23:00")
+            panel.task = root.evening
+            compare(time.text, "18:00")
+            const schedules = TaskLibrary.calls.filter(call => call.call === "setSchedule")
+            compare(schedules.length, 0)
+        }
+
+        function test_R10_aSwitchWritesTheChoiceItWasGiven() {
+            const panel = loader.item
+            const wake = findChild(findChild(panel, "wake"), "rowSwitch")
+            mouseClick(wake, wake.width / 2, wake.height / 2)
+            const options = TaskLibrary.calls.filter(call => call.call === "setOption")
+            compare(options.length, 1)
+            compare(options[0].key, "wake")
+            compare(options[0].value, true)
+            verify(!wake.checked)
+        }
+
+        function test_R10_aPhoneTickedInTheListWritesTheChosenList() {
+            const panel = loader.item
+            panel.mirrors = [{ serial: "one", name: "One" }]
+            const row = findChild(panel, "taskPhone")
+            verify(row !== null)
+            mouseClick(row.children[0], row.children[0].width / 2, row.children[0].height / 2)
+            const calls = TaskLibrary.calls.filter(call => call.call === "setPhones")
+            compare(calls.length, 1)
+            compare(calls[0].serials.indexOf("one"), -1)
+        }
+    }
+}

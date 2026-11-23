@@ -196,10 +196,7 @@ SettingsSheet {
                     objectName: "extensionAddOnSwitch"
                     checked: addOnRow.modelData.on === true
                     Accessible.name: addOnRow.modelData.title ?? ""
-                    onToggled: {
-                        ExtensionHost.setGlobalAddOn(sheet.extensionId, addOnRow.modelData.name ?? "", checked)
-                        addOnOn.checked = Qt.binding(() => addOnRow.modelData.on === true)
-                    }
+                    onToggled: ExtensionHost.setGlobalAddOn(sheet.extensionId, addOnRow.modelData.name ?? "", !checked)
                 }
 
                 below: DeclaredParams {

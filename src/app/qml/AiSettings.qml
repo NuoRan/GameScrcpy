@@ -75,10 +75,7 @@ SettingCard {
             model: serviceRow.builtIn.map(name => serviceRow.labels[name])
             currentIndex: serviceRow.builtIn.indexOf(serviceRow.value)
             Accessible.name: serviceRow.title
-            onActivated: index => {
-                serviceRow.commit(serviceRow.builtIn[index])
-                serviceSegments.currentIndex = Qt.binding(() => serviceRow.builtIn.indexOf(serviceRow.value))
-            }
+            onActivated: index => serviceRow.commit(serviceRow.builtIn[index])
         }
 
         Select {
@@ -286,7 +283,7 @@ SettingCard {
 
         function revert() {
             field.errorText = ""
-            field.text = Qt.binding(() => row.shown(row.value))
+            field.text = row.shown(row.value)
         }
 
         function submit() {
@@ -328,7 +325,7 @@ SettingCard {
 
         function revert() {
             modelField.errorText = ""
-            modelField.text = Qt.binding(() => chooser.shown(chooser.value))
+            modelField.text = chooser.shown(chooser.value)
         }
 
         function submit() {
@@ -476,10 +473,7 @@ SettingCard {
             model: effortRow.options.map(option => effortRow.labels[option] ?? String(option))
             currentIndex: effortRow.options.indexOf(effortRow.value)
             Accessible.name: effortRow.title
-            onActivated: index => {
-                effortRow.commit(effortRow.options[index])
-                effortSegments.currentIndex = Qt.binding(() => effortRow.options.indexOf(effortRow.value))
-            }
+            onActivated: index => effortRow.commit(effortRow.options[index])
         }
     }
 }

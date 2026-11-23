@@ -806,10 +806,7 @@ Item {
                                     enabled: card.modelData.usable && !ExtensionHost.installing && !page.bisecting
                                     checked: card.modelData.enabled
                                     Accessible.name: card.modelData.name
-                                    onToggled: {
-                                        if (!ExtensionHost.enable(card.modelData.id, toggle.checked))
-                                            toggle.checked = Qt.binding(() => card.modelData.enabled)
-                                    }
+                                    onToggled: ExtensionHost.enable(card.modelData.id, !toggle.checked)
                                 }
                             }
 
@@ -1614,7 +1611,7 @@ Item {
                     Accessible.name: qsTr("Accept connections from programs on this computer")
                     onToggled: {
                         const key = detailsDialog.entry.key
-                        ExtensionHost.setLocalConnections(detailsDialog.entry.id, checked)
+                        ExtensionHost.setLocalConnections(detailsDialog.entry.id, !checked)
                         detailsDialog.entry = ExtensionHost.entries.find(each => each.key === key) ?? detailsDialog.entry
                     }
                 }

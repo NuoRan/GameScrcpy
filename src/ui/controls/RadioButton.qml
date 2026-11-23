@@ -5,6 +5,8 @@ import GameScrcpy.Theme
 T.RadioButton {
     id: control
 
+    checkable: false
+
     implicitWidth: text === "" ? Theme.size.checkbox : leftPadding + implicitContentWidth
     implicitHeight: Math.max(Theme.size.checkbox, implicitContentHeight)
     padding: 0
@@ -18,11 +20,15 @@ T.RadioButton {
     Accessible.checkable: true
     Accessible.checked: checked
 
+    onClicked: {
+        if (control.checked)
+            return
+        control.toggled()
+    }
     Accessible.onPressAction: {
-        if (control.enabled && !control.checked) {
-            control.toggle()
-            control.toggled()
-        }
+        if (!control.enabled || control.checked)
+            return
+        control.toggled()
     }
 
     indicator: Rectangle {

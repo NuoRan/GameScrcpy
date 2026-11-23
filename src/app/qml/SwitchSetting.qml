@@ -12,9 +12,6 @@ SettingRow {
 
         checked: row.value === true
         Accessible.name: row.title
-        onToggled: {
-            if (!row.commit(checked))
-                toggle.checked = Qt.binding(() => row.value === true)
-        }
+        onToggled: row.commit(!checked)
     }
 }

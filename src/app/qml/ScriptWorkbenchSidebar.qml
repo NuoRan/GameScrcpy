@@ -79,10 +79,7 @@ Item {
         visible: sidebar.stripShown
         model: sidebar.componentMode ? [qsTr("Component"), qsTr("API")] : [qsTr("Run"), qsTr("API")]
         currentIndex: sidebar.page
-        onActivated: index => {
-            sidebar.page = index
-            tabs.currentIndex = Qt.binding(() => sidebar.page)
-        }
+        onActivated: index => sidebar.page = index
     }
 
     Rectangle {

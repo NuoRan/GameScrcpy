@@ -484,7 +484,7 @@ Item {
                 focusPolicy: Qt.TabFocus
                 Accessible.name: root.title
                 Component.onCompleted: toggle.checked = root.node?.value === true
-                onToggled: root.send("change", toggle.checked)
+                onToggled: root.send("change", !toggle.checked)
             }
 
             Text {
@@ -502,10 +502,7 @@ Item {
 
                 TapHandler {
                     enabled: root.usable
-                    onTapped: {
-                        toggle.toggle()
-                        root.send("change", toggle.checked)
-                    }
+                    onTapped: root.send("change", toggle.checked !== true)
                 }
             }
 
@@ -615,16 +612,17 @@ Item {
                     }
 
                     function report() {
-                        if (slider.value === slider.sent)
+                        const value = slider.draggedValue
+                        if (value === slider.sent)
                             return
-                        slider.sent = slider.value
-                        root.send("change", slider.value)
+                        slider.sent = value
+                        root.send("change", value)
                     }
 
                     width: parent.width
                     enabled: root.usable
                     focusPolicy: Qt.TabFocus
-                    valueText: slider.value.toFixed(slider.decimals)
+                    valueText: slider.shownValue.toFixed(slider.decimals)
                     Accessible.name: root.title
                     Component.onCompleted: slider.sync()
                     onMoved: {

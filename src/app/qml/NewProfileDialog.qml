@@ -353,6 +353,7 @@ Dialog {
                         width: parent.width
                         model: dialog.gameChoices.map(app => app === "" ? qsTr("No game") : app)
                         Accessible.name: qsTr("Linked game")
+                        onActivated: index => currentIndex = index
                     }
 
                     Text {
@@ -377,6 +378,7 @@ Dialog {
                         objectName: "newProfileOrientation"
                         model: [qsTr("Landscape"), qsTr("Portrait")]
                         Accessible.name: qsTr("Orientation")
+                        onActivated: index => currentIndex = index
                     }
                 }
 

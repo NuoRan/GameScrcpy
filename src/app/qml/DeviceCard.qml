@@ -238,10 +238,7 @@ Card {
                     visible: DeviceManager.batch.selecting || cardHover.hovered || pick.checked || pick.visualFocus
                     checked: DeviceManager.batch.selected.includes(card.serial)
                     Accessible.name: qsTr("Select %1").arg(card.name)
-                    onToggled: {
-                        DeviceManager.batch.setSelected(card.serial, pick.checked)
-                        pick.checked = Qt.binding(() => DeviceManager.batch.selected.includes(card.serial))
-                    }
+                    onToggled: DeviceManager.batch.setSelected(card.serial, !pick.checked)
                 }
             }
 
@@ -348,10 +345,7 @@ Card {
                     visible: card.links.length > 1 && transportCommand.enabled
                     model: card.links.map(link => ({ text: link.name, icon: link.wireless ? "wifi" : "plug" }))
                     currentIndex: card.links.findIndex(link => link.chosen)
-                    onActivated: index => {
-                        DeviceManager.chooseLink(card.links[index].serial)
-                        linkChoice.currentIndex = Qt.binding(() => card.links.findIndex(link => link.chosen))
-                    }
+                    onActivated: index => DeviceManager.chooseLink(card.links[index].serial)
                 }
 
                 Row {
@@ -450,10 +444,7 @@ Card {
                         { text: qsTr("Auto") }
                     ]
                     currentIndex: card.transport
-                    onActivated: index => {
-                        Commands.trigger(card.transports[index], card.serial)
-                        transportChoice.currentIndex = Qt.binding(() => card.transport)
-                    }
+                    onActivated: index => Commands.trigger(card.transports[index], card.serial)
                 }
 
                 Button {
@@ -488,8 +479,8 @@ Card {
                     from: 0
                     to: 1
                     value: card.volume
-                    valueText: card.muted ? qsTr("Muted") : Math.round(value * 100) + "%"
-                    onMoved: DeviceManager.setVolume(card.serial, value)
+                    valueText: card.muted ? qsTr("Muted") : Math.round(shownValue * 100) + "%"
+                    onMoved: value => DeviceManager.setVolume(card.serial, value)
                 }
 
                 Button {

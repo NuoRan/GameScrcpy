@@ -270,6 +270,7 @@ Item {
             overlay.closeAnyway()
         } else {
             rememberClose.checked = false
+            closeChoice.closeWindowChosen = false
             closeChoice.open()
         }
     }
@@ -1101,7 +1102,7 @@ Item {
                             to: 100
                             stepSize: 5
                             value: AppSettings.values["keymap.hintOpacity"] ?? 60
-                            valueText: Math.round(value) + "%"
+                            valueText: Math.round(shownValue) + "%"
                             Accessible.name: qsTr("Key hint opacity")
                             onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
                         }
@@ -1301,7 +1302,7 @@ Item {
                         from: 0
                         to: 1
                         value: overlay.volume
-                        valueText: muteCommand.checked ? qsTr("Muted") : Math.round(value * 100) + "%"
+                        valueText: muteCommand.checked ? qsTr("Muted") : Math.round(shownValue * 100) + "%"
                         onMoved: DeviceManager.setVolume(overlay.serial, value)
                     }
                 }
@@ -2042,14 +2043,17 @@ Item {
                     id: leaveEditing
 
                     objectName: "leaveEditing"
-                    checked: true
+                    checked: !closeChoice.closeWindowChosen
                     text: overlay.editor !== null && overlay.editor.dirty ? qsTr("Save and leave editing")
                                                                            : qsTr("Leave editing")
+                    onToggled: closeChoice.closeWindowChosen = false
                 }
 
                 RadioButton {
                     objectName: "closeMirrorWindow"
+                    checked: closeChoice.closeWindowChosen
                     text: qsTr("Close the mirror window")
+                    onToggled: closeChoice.closeWindowChosen = true
                 }
             }
 
@@ -2058,11 +2062,14 @@ Item {
 
                 objectName: "rememberClose"
                 text: qsTr("Don't ask again")
+                onToggled: checked = !checked
             }
         }
 
+        property bool closeWindowChosen: false
+
         onAccepted: {
-            const leave = leaveEditing.checked
+            const leave = !closeChoice.closeWindowChosen
             if (rememberClose.checked)
                 AppSettings.setValue("display.closeWhileEditing", leave ? "exitEditing" : "closeWindow")
             if (leave)

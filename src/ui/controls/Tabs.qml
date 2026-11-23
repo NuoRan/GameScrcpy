@@ -16,7 +16,6 @@ T.Control {
         const choice = Math.max(0, Math.min(index, tabs.count - 1))
         if (choice === currentIndex)
             return
-        currentIndex = choice
         activated(choice)
     }
 

@@ -448,8 +448,7 @@ Item {
                     Accessible.name: qsTr("On at start")
                     onToggled: {
                         if (panel.editor !== null && panel.keyId !== "")
-                            panel.editor.setValue(panel.keyId, "enabled", checked)
-                        startSwitch.checked = Qt.binding(() => panel.onAtStart)
+                            panel.editor.setValue(panel.keyId, "enabled", !checked)
                     }
                 }
             }
@@ -558,7 +557,7 @@ Item {
                                 width: parent.width - x
                                 model: wheelGroup.targets.map(target => target.name)
                                 currentIndex: wheelGroup.targets.findIndex(target => target.id === cellRow.modelData.control)
-                                displayText: currentIndex < 0 ? qsTr("Choose a component") : currentText
+                                shownText: currentIndex < 0 ? qsTr("Choose a component") : currentText
                                 Accessible.name: qsTr("Component for cell %1").arg(cellRow.index + 1)
                                 onActivated: index => {
                                     if (panel.editor !== null)
@@ -697,11 +696,10 @@ Item {
                                     onToggled: {
                                         if (panel.editor !== null) {
                                             if (addOn.fromGlobal)
-                                                panel.editor.skipGlobal(panel.keyId, addOn.modelData.module, !checked)
+                                                panel.editor.skipGlobal(panel.keyId, addOn.modelData.module, checked)
                                             else
-                                                panel.editor.enableAttachment(panel.keyId, addOn.place, checked)
+                                                panel.editor.enableAttachment(panel.keyId, addOn.place, !checked)
                                         }
-                                        addOnSwitch.checked = Qt.binding(() => addOn.modelData.enabled)
                                     }
                                 }
 

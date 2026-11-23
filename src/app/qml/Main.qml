@@ -36,6 +36,7 @@ Window {
         close.accepted = false
         if (action === "ask") {
             closeRemember.checked = false
+            closeWindowDialog.quitChosen = false
             closeWindowDialog.open()
             return
         }
@@ -1004,13 +1005,16 @@ Window {
                     id: closeToTray
 
                     objectName: "closeToTray"
-                    checked: true
+                    checked: !closeWindowDialog.quitChosen
                     text: qsTr("Minimize to the tray")
+                    onToggled: closeWindowDialog.quitChosen = false
                 }
 
                 RadioButton {
                     objectName: "closeQuits"
+                    checked: closeWindowDialog.quitChosen
                     text: qsTr("Quit GameScrcpy")
+                    onToggled: closeWindowDialog.quitChosen = true
                 }
             }
 
@@ -1019,11 +1023,14 @@ Window {
 
                 objectName: "rememberCloseChoice"
                 text: qsTr("Don't ask again")
+                onToggled: checked = !checked
             }
         }
 
+        property bool quitChosen: false
+
         onAccepted: {
-            const keep = closeToTray.checked
+            const keep = !closeWindowDialog.quitChosen
             if (closeRemember.checked)
                 DeviceManager.rememberCloseChoice(keep ? "keepRunning" : "quit")
             if (keep)

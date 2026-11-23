@@ -334,8 +334,8 @@ T.Popup {
                     textRole: "name"
                     valueRole: "serial"
                     focusPolicy: Qt.TabFocus
-                    displayText: results.target === "" ? qsTr("Choose a device")
-                                                       : Commands.device(results.target).name ?? ""
+                    shownText: results.target === "" ? qsTr("Choose a device")
+                                                     : Commands.device(results.target).name ?? ""
                     Accessible.name: qsTr("Device")
                     onActivated: index => {
                         results.target = deviceChoice.valueAt(index)

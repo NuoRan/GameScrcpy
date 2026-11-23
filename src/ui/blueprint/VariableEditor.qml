@@ -238,7 +238,6 @@ Item {
                             editor.kind = next
                             editor.resetValue()
                         }
-                        kindSelect.currentIndex = Qt.binding(() => editor.indexOf(editor.types, editor.kind))
                     }
                 }
             }
@@ -270,7 +269,6 @@ Item {
                             editor.container = next
                             editor.resetValue()
                         }
-                        containerSelect.currentIndex = Qt.binding(() => editor.indexOf(editor.containers, editor.container))
                     }
                 }
             }
@@ -298,10 +296,7 @@ Item {
                 currentIndex: editor.indexOf(editor.keyKinds, editor.keyKind)
                 Accessible.name: editor.textOf(editor.keyKinds, editor.keyKind)
                 Accessible.description: qsTr("Keys are")
-                onActivated: index => {
-                    editor.keyKind = editor.keyKinds[index].value
-                    keySelect.currentIndex = Qt.binding(() => editor.indexOf(editor.keyKinds, editor.keyKind))
-                }
+                onActivated: index => editor.keyKind = editor.keyKinds[index].value
             }
         }
 
@@ -400,7 +395,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Keep it for next time")
                 checked: editor.keep
-                onToggled: editor.keep = keepBox.checked
+                onToggled: editor.keep = !keepBox.checked
             }
 
             InfoButton {
@@ -423,7 +418,7 @@ Item {
                 text: qsTr("Change it in the property panel")
                 enabled: editor.kindEditable
                 checked: editor.editable && editor.kindEditable
-                onToggled: editor.editable = editableBox.checked
+                onToggled: editor.editable = !editableBox.checked
             }
 
             Text {

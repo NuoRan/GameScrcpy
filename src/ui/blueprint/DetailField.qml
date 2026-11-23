@@ -115,7 +115,7 @@ Column {
             visible: field.inline
             checked: field.spec.value === true
             Accessible.name: field.spec.label ?? ""
-            onToggled: field.edited(toggle.checked)
+            onToggled: field.edited(!toggle.checked)
         }
     }
 
@@ -201,10 +201,7 @@ Column {
             model: field.choices.map(choice => choice.text ?? "")
             currentIndex: Math.max(0, field.choiceIndex())
             Accessible.name: field.spec.label ?? ""
-            onActivated: index => {
-                field.edited(field.choices[index].value)
-                segments.currentIndex = Qt.binding(() => Math.max(0, field.choiceIndex()))
-            }
+            onActivated: index => field.edited(field.choices[index].value)
         }
     }
 
@@ -218,15 +215,12 @@ Column {
             model: field.choices
             textRole: "text"
             currentIndex: field.choiceIndex()
-            displayText: !field.unset ? select.currentText
-                                      : select.currentIndex >= 0 ? qsTr("Default · %1").arg(select.currentText)
-                                                                 : qsTr("Default")
+            shownText: !field.unset ? select.currentText
+                                    : select.currentIndex >= 0 ? qsTr("Default · %1").arg(select.currentText)
+                                                               : qsTr("Default")
             Accessible.name: select.displayText !== "" ? select.displayText : (field.spec.label ?? "")
             Accessible.description: field.spec.label ?? ""
-            onActivated: index => {
-                field.edited(field.choices[index].value)
-                select.currentIndex = Qt.binding(() => field.choiceIndex())
-            }
+            onActivated: index => field.edited(field.choices[index].value)
         }
     }
 
@@ -282,12 +276,12 @@ Column {
                 value: Number(field.spec.value ?? 0)
                 Accessible.name: field.spec.label ?? ""
                 onPressedChanged: {
-                    if (!slider.pressed && slider.value !== Number(field.spec.value ?? 0))
-                        field.edited(slider.value)
+                    if (!slider.pressed && slider.draggedValue !== Number(field.spec.value ?? 0))
+                        field.edited(slider.draggedValue)
                 }
                 onMoved: {
                     if (!slider.pressed)
-                        field.edited(slider.value)
+                        field.edited(slider.draggedValue)
                 }
             }
 
@@ -296,7 +290,7 @@ Column {
 
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                value: slider.value
+                value: slider.shownValue
                 unit: field.spec.unit ?? ""
                 numbers: NumberScale {
                     minimum: slider.from
