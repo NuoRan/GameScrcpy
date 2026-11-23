@@ -207,6 +207,7 @@ SettingsSheet {
         SettingsRow {
             width: parent.width
             title: qsTr("Picture format")
+            note: sheet.capture.formatNote ?? ""
 
             Select {
                 id: formatChoice
@@ -224,7 +225,9 @@ SettingsSheet {
             divider: true
             title: qsTr("Sound")
             note: sheet.device !== null && sheet.device.connected && sheet.capture.sound === true
-                  && sheet.capture.soundFound !== true ? qsTr("No sound device of its own was found") : ""
+                  && sheet.capture.soundFound !== true
+                  ? ((sheet.capture.soundProblem ?? "") !== "" ? sheet.capture.soundProblem
+                                                              : qsTr("No sound device of its own was found")) : ""
 
             Switch {
                 id: soundSwitch
@@ -234,6 +237,14 @@ SettingsSheet {
                 Accessible.name: qsTr("Sound")
                 onToggled: DeviceManager.setCaptureOption(sheet.serial, "sound", !soundSwitch.checked)
             }
+        }
+
+        SettingsRow {
+            width: parent.width
+            divider: true
+            visible: sheet.capture.encoderHardware === true || sheet.capture.encoderHardware === false
+            title: qsTr("Recording encoder")
+            note: sheet.capture.encoderHardware === true ? qsTr("Hardware encoding") : qsTr("Software encoding")
         }
     }
 

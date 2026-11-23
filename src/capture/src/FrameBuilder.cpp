@@ -2,6 +2,7 @@
 
 #include "MediaFoundation.h"
 
+#include <gs/base/Log.h>
 #include <gs/media/FrameUploader.h>
 
 #include <d3d11.h>
@@ -11,12 +12,16 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <span>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <variant>
@@ -28,7 +33,10 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
+constexpr std::string_view kLog = "capture";
 constexpr std::size_t kMostQueuedPackets = 60;
+
+using ProblemNotice = std::function<void(std::string reason)>;
 
 class MjpegDecoder
 {
@@ -240,8 +248,8 @@ private:
 class H264Worker
 {
 public:
-    H264Worker(ID3D11Device* device, FrameBuilder::Deliver deliver)
-        : m_device(device), m_deliver(std::move(deliver)),
+    H264Worker(ID3D11Device* device, FrameBuilder::Deliver deliver, ProblemNotice notice)
+        : m_device(device), m_deliver(std::move(deliver)), m_notice(std::move(notice)),
           m_thread([this](const std::stop_token& stop) { run(stop); })
     {
     }
@@ -264,19 +272,43 @@ public:
                       .ptsUs = sample.ptsUs,
                       .key = sample.keyFrame,
                       .session = session};
+        std::uint64_t dropped = 0;
         {
             const std::scoped_lock lock(m_mutex);
-            if (m_queue.size() >= kMostQueuedPackets) {
-                m_queue.clear();
-                m_awaitKey = true;
+            std::optional<std::size_t> newestKey;
+            for (std::size_t at = m_queue.size(); at > 0; --at) {
+                if (m_queue[at - 1].key) {
+                    newestKey = at - 1;
+                    break;
+                }
             }
-            if (m_awaitKey && !packet.key) {
+            const H264QueueTrim trim =
+                h264QueueTrim(m_queue.size(), newestKey, packet.key, m_awaitKey, kMostQueuedPackets);
+            if (trim.drop > 0) {
+                m_queue.erase(m_queue.begin(), m_queue.begin() + static_cast<std::ptrdiff_t>(trim.drop));
+            }
+            m_awaitKey = trim.waitForKey;
+            if (trim.dropArrival) {
+                const std::uint64_t counted = trim.drop + 1;
+                m_dropped.fetch_add(counted, std::memory_order_relaxed);
+                logSkipped(counted);
                 return;
             }
-            m_awaitKey = false;
             m_queue.push_back(std::move(packet));
+            if (trim.drop > 0) {
+                m_dropped.fetch_add(trim.drop, std::memory_order_relaxed);
+                dropped = trim.drop;
+            }
+        }
+        if (dropped > 0) {
+            logSkipped(dropped);
         }
         m_wake.notify_one();
+    }
+
+    [[nodiscard]] std::uint64_t dropped() const noexcept
+    {
+        return m_dropped.load(std::memory_order_relaxed);
     }
 
 private:
@@ -289,6 +321,17 @@ private:
         bool key = false;
         std::uint16_t session = 0;
     };
+
+    void logSkipped(std::uint64_t droppedNow) noexcept
+    {
+        const auto clock = std::chrono::steady_clock::now();
+        if (m_skipLoggedAt.time_since_epoch().count() != 0 && clock - m_skipLoggedAt < std::chrono::seconds(1)) {
+            return;
+        }
+        m_skipLoggedAt = clock;
+        log::warning(kLog, "the capture card's H.264 decoder cannot keep up: {} packet(s) dropped so far, {} just now",
+                     m_dropped.load(std::memory_order_relaxed), droppedNow);
+    }
 
     void run(const std::stop_token& stop)
     {
@@ -309,6 +352,7 @@ private:
             }
             if (!session || *session != packet.session || packet.config != config || broken) {
                 if (!packet.key) {
+                    m_dropped.fetch_add(1, std::memory_order_relaxed);
                     continue;
                 }
                 session = packet.session;
@@ -326,10 +370,18 @@ private:
                                .size = static_cast<std::uint32_t>(config.size())},
                     .session = std::monostate{},
                     .payload = config};
-                broken = !decoder.push(described, relay) || !decoder.push(configured, relay);
-                if (broken) {
+                const auto describeError = decoder.push(described, relay);
+                const auto configureError = describeError ? decoder.push(configured, relay) : describeError;
+                if (!describeError || !configureError) {
+                    broken = true;
+                    const std::string& reason =
+                        !describeError ? describeError.error().message : configureError.error().message;
+                    if (!reason.empty()) {
+                        m_notice(reason);
+                    }
                     continue;
                 }
+                broken = false;
             }
             protocol::MediaPacket frame{.header = {.kind = protocol::MediaKind::Frame,
                                                    .keyFrame = packet.key,
@@ -338,16 +390,23 @@ private:
                                                    .size = static_cast<std::uint32_t>(packet.bytes.size())},
                                         .session = std::monostate{},
                                         .payload = packet.bytes};
-            broken = !decoder.push(frame, relay);
+            const auto pushed = decoder.push(frame, relay);
+            broken = !pushed;
+            if (!pushed && !pushed.error().message.empty()) {
+                m_notice(pushed.error().message);
+            }
         }
     }
 
     ID3D11Device* m_device;
     FrameBuilder::Deliver m_deliver;
+    ProblemNotice m_notice;
     std::mutex m_mutex;
     std::condition_variable_any m_wake;
     std::deque<Packet> m_queue;
     bool m_awaitKey = true;
+    std::atomic<std::uint64_t> m_dropped{0};
+    std::chrono::steady_clock::time_point m_skipLoggedAt;
     std::jthread m_thread;
 };
 
@@ -360,7 +419,15 @@ struct FrameBuilder::State {
 
     void hand(media::VideoFrame frame)
     {
-        if (frame && deliver) {
+        if (!frame) {
+            return;
+        }
+        {
+            const std::scoped_lock lock(mutex);
+            problem.clear();
+            problemSince.reset();
+        }
+        if (deliver) {
             deliver(std::move(frame));
         }
     }
@@ -369,6 +436,9 @@ struct FrameBuilder::State {
     {
         const std::scoped_lock lock(mutex);
         problem = std::move(reason);
+        if (!problemSince) {
+            problemSince = std::chrono::steady_clock::now();
+        }
     }
 
     ID3D11Device* device;
@@ -379,8 +449,10 @@ struct FrameBuilder::State {
     int height = 0;
     std::unique_ptr<MjpegDecoder> mjpeg;
     std::unique_ptr<H264Worker> h264;
+    std::atomic<std::uint64_t> h264Dropped{0};
     mutable std::mutex mutex;
     std::string problem;
+    std::optional<std::chrono::steady_clock::time_point> problemSince;
     std::vector<std::uint8_t> scratch;
 };
 
@@ -496,7 +568,9 @@ void FrameBuilder::build(const CaptureSample& sample)
     }
     case SampleKind::H264:
         if (state.h264 == nullptr) {
-            state.h264 = std::make_unique<H264Worker>(state.device, state.deliver);
+            state.h264 = std::make_unique<H264Worker>(
+                state.device, [&state](media::VideoFrame frame) { state.hand(std::move(frame)); },
+                [&state](std::string reason) { state.fail(std::move(reason)); });
         }
         state.h264->push(sample, state.session);
         return;
@@ -521,10 +595,16 @@ void FrameBuilder::build(const CaptureSample& sample)
 
 void FrameBuilder::reset()
 {
-    m_state->h264.reset();
+    if (m_state->h264 != nullptr) {
+        m_state->h264Dropped.fetch_add(m_state->h264->dropped(), std::memory_order_relaxed);
+        m_state->h264.reset();
+    }
     m_state->mjpeg.reset();
     m_state->width = 0;
     m_state->height = 0;
+    const std::scoped_lock lock(m_state->mutex);
+    m_state->problem.clear();
+    m_state->problemSince.reset();
 }
 
 std::string FrameBuilder::problem() const
@@ -533,9 +613,16 @@ std::string FrameBuilder::problem() const
     return m_state->problem;
 }
 
+std::optional<std::chrono::steady_clock::time_point> FrameBuilder::problemSince() const
+{
+    const std::scoped_lock lock(m_state->mutex);
+    return m_state->problemSince;
+}
+
 std::uint64_t FrameBuilder::dropped() const noexcept
 {
-    return m_state->uploader.dropped();
+    const std::uint64_t queued = m_state->h264 != nullptr ? m_state->h264->dropped() : 0;
+    return m_state->uploader.dropped() + m_state->h264Dropped.load(std::memory_order_relaxed) + queued;
 }
 
 std::uint16_t FrameBuilder::session() const noexcept

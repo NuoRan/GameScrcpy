@@ -323,6 +323,18 @@ Item {
                         font.pixelSize: Theme.type.caption.size
                         wrapMode: Text.Wrap
                     }
+
+                    Text {
+                        objectName: "hardwareScanProblem"
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: text !== ""
+                        textFormat: Text.PlainText
+                        text: dialog.asked.scanProblem ?? ""
+                        color: Theme.colors.warningText
+                        font.pixelSize: Theme.type.caption.size
+                        wrapMode: Text.Wrap
+                    }
                 }
             }
         }

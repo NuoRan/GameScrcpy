@@ -226,6 +226,33 @@ TEST_CASE("R10: the recording encoder counts the frames its queue could not hold
     CHECK(encoder.problem().empty());
 }
 
+TEST_CASE("R11: the recording encoder counts the packets it really produced and tells the recorder when it fails")
+{
+    Packets packets;
+    std::vector<std::string> failures;
+    {
+        VideoEncoder encoder(
+            nullptr, [&packets](const MediaPacket& packet) { packets.add(packet); },
+            [&failures](std::string reason) { failures.push_back(std::move(reason)); });
+        CHECK(encoder.encoded() == 0);
+        CHECK(encoder.problem().empty());
+        const PixelBox region{0, 0, 256, 128};
+        for (int index = 0; index < 8; ++index) {
+            const std::int64_t at = 1'000'000 + std::int64_t{index} * 16'667;
+            encoder.encode(halves(256, 128, at), region, at);
+        }
+        if (!packets.waitFor(3, 10s)) {
+            MESSAGE("no H.264 encoder on this system (" << encoder.problem() << "): skipped");
+            CHECK_FALSE(encoder.problem().empty());
+            CHECK(encoder.encoded() == 0);
+            return;
+        }
+        CHECK(encoder.encoded() >= 1);
+        CHECK(encoder.hardware() == false);
+        CHECK(failures.empty());
+    }
+}
+
 TEST_CASE("the recording sound encoder gives the AAC configuration first, then AAC frames with growing times")
 {
     const Apartment apartment;

@@ -215,7 +215,7 @@ TEST_CASE("the capture card watcher lists devices off the UI thread and tells on
         app = std::make_unique<QCoreApplication>(argc, argv);
     }
     std::mutex mutex;
-    std::vector<capture::CaptureDeviceInfo> answer;
+    capture::CaptureDeviceList answer;
     std::atomic<int> listed{0};
     CaptureCardWatcher watcher([&] {
         const std::scoped_lock lock(mutex);
@@ -235,6 +235,7 @@ TEST_CASE("the capture card watcher lists devices off the UI thread and tells on
     settle(1, 1);
     REQUIRE(changes == 1);
     CHECK(watcher.devices().empty());
+    CHECK(watcher.problem().isEmpty());
 
     const int before = listed.load();
     watcher.refresh();
@@ -243,7 +244,7 @@ TEST_CASE("the capture card watcher lists devices off the UI thread and tells on
 
     {
         const std::scoped_lock lock(mutex);
-        answer = {kCard, kBezel};
+        answer = {.devices = {kCard, kBezel}};
     }
     watcher.refresh();
     settle(2, before + 2);
@@ -253,12 +254,58 @@ TEST_CASE("the capture card watcher lists devices off the UI thread and tells on
 
     {
         const std::scoped_lock lock(mutex);
-        answer = {kBezel};
+        answer = {.devices = {kBezel}};
     }
     watcher.refresh();
     settle(3, before + 3);
     CHECK(changes == 3);
     CHECK(captureCardsOf(watcher.devices()).empty());
+}
+
+TEST_CASE("R11: the capture card watcher keeps and shows the reason when the list cannot be read")
+{
+    int argc = 1;
+    char name[] = "test";
+    char* argv[] = {name, nullptr};
+    std::unique_ptr<QCoreApplication> app;
+    if (QCoreApplication::instance() == nullptr) {
+        app = std::make_unique<QCoreApplication>(argc, argv);
+    }
+    std::mutex mutex;
+    capture::CaptureDeviceList answer{.devices = {kCard}, .problem = "the capture devices cannot be listed (0x80070005)"};
+    std::atomic<int> listed{0};
+    CaptureCardWatcher watcher([&] {
+        const std::scoped_lock lock(mutex);
+        ++listed;
+        return answer;
+    });
+    int changes = 0;
+    QObject::connect(&watcher, &CaptureCardWatcher::devicesChanged, [&changes] { ++changes; });
+    const auto settle = [&](int wanted, int lists) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while ((changes < wanted || listed.load() < lists) && std::chrono::steady_clock::now() < deadline) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+        QCoreApplication::processEvents();
+    };
+    watcher.start();
+    settle(1, 1);
+    REQUIRE(changes == 1);
+    CHECK(watcher.problem() == QStringLiteral("the capture devices cannot be listed (0x80070005)"));
+
+    const int before = listed.load();
+    {
+        const std::scoped_lock lock(mutex);
+        answer = {.devices = {kCard}};
+    }
+    watcher.refresh();
+    settle(2, before + 1);
+    CHECK(changes == 2);
+    CHECK(watcher.problem().isEmpty());
+
+    watcher.refresh();
+    settle(2, before + 2);
+    CHECK(changes == 2);
 }
 
 TEST_CASE("a capture card's settings survive the devices file, defaults are left out and wrong values are named (MED-014)")

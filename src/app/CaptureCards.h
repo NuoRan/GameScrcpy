@@ -99,7 +99,7 @@ class CaptureCardWatcher final : public QObject
     Q_OBJECT
 
 public:
-    using Lister = std::function<std::vector<capture::CaptureDeviceInfo>()>;
+    using Lister = std::function<capture::CaptureDeviceList()>;
 
     explicit CaptureCardWatcher(Lister lister = capture::listCaptureDevices, QObject* parent = nullptr);
     ~CaptureCardWatcher() override;
@@ -107,16 +107,18 @@ public:
     void start();
     void refresh();
     [[nodiscard]] const std::vector<capture::CaptureDeviceInfo>& devices() const noexcept { return m_devices; }
+    [[nodiscard]] const QString& problem() const noexcept { return m_problem; }
 
 signals:
     void devicesChanged();
 
 private:
     void run(const std::stop_token& stop);
-    void arrived(std::vector<capture::CaptureDeviceInfo> devices);
+    void arrived(capture::CaptureDeviceList listed);
 
     Lister m_lister;
     std::vector<capture::CaptureDeviceInfo> m_devices;
+    QString m_problem;
     bool m_listed = false;
     std::mutex m_mutex;
     std::condition_variable_any m_wake;

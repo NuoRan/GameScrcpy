@@ -16,6 +16,7 @@ Dialog {
     property int ticket: 0
     property bool comparing: false
     property bool unstable: false
+    property string probeProblem
     property string suggested
     property string chosen
     property bool picked: false
@@ -31,6 +32,7 @@ Dialog {
         dialog.suggested = ""
         dialog.picked = false
         dialog.unstable = false
+        dialog.probeProblem = ""
         dialog.chosen = dialog.listed(current) ? current : ""
         dialog.ticket = 0
         dialog.comparing = true
@@ -127,6 +129,7 @@ Dialog {
                 return
             dialog.comparing = false
             dialog.unstable = false
+            dialog.probeProblem = deviceId === "" ? qsTr("Could not tell from the picture; choose the phone yourself.") : ""
             dialog.suggested = deviceId
             if (deviceId !== "" && !dialog.picked && dialog.listed(deviceId))
                 dialog.chosen = deviceId
@@ -137,7 +140,33 @@ Dialog {
                 return
             dialog.comparing = false
             dialog.unstable = true
+            dialog.probeProblem = ""
             dialog.suggested = ""
+        }
+
+        function onCaptureProbeFailed(ticket: int, captureSerial: string, reason: string) {
+            if (!dialog.comparing || captureSerial !== dialog.serial || (dialog.ticket !== 0 && ticket !== dialog.ticket))
+                return
+            dialog.comparing = false
+            dialog.unstable = false
+            dialog.suggested = ""
+            switch (reason) {
+            case "openFailed":
+                dialog.probeProblem = qsTr("The capture card could not be opened to compare its picture.")
+                break
+            case "noPhones":
+                dialog.probeProblem = qsTr("No phone is connected to compare the picture with.")
+                break
+            case "gone":
+                dialog.probeProblem = qsTr("The capture card is gone, so its picture could not be compared.")
+                break
+            case "replaced":
+                dialog.probeProblem = qsTr("Comparing started again, so this attempt was given up.")
+                break
+            default:
+                dialog.probeProblem = qsTr("The capture card shows no picture yet, so nothing was compared.")
+                break
+            }
         }
     }
 
@@ -211,12 +240,13 @@ Dialog {
             }
 
             Text {
-                objectName: "captureAssignUnsure"
+            objectName: "captureAssignUnsure"
                 width: parent.width
                 visible: !dialog.comparing && !dialog.unstable && dialog.suggested === "" && dialog.phones.length > 0
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                text: qsTr("Could not tell from the picture; choose the phone yourself.")
+                text: dialog.probeProblem !== "" ? dialog.probeProblem
+                                                 : qsTr("Could not tell from the picture; choose the phone yourself.")
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
             }

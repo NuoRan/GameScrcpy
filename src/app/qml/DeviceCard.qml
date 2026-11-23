@@ -391,8 +391,9 @@ Card {
                         unit: qsTr("fps")
                     }
                     Figure {
-                        value: card.stats.latencyMs !== undefined ? Math.round(card.stats.latencyMs).toString() : "–"
-                        unit: qsTr("ms latency")
+                        value: card.stats.latencyMs !== undefined ? Math.round(card.stats.latencyMs).toString()
+                              : card.stats.pictureMs !== undefined ? Math.round(card.stats.pictureMs).toString() : "–"
+                        unit: card.stats.latencyMs !== undefined ? qsTr("ms latency") : qsTr("ms to the picture")
                     }
                     Figure {
                         value: (card.stats.megabits ?? 0).toFixed(1)

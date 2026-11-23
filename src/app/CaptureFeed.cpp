@@ -63,7 +63,9 @@ bool CaptureFeed::start(const CaptureOptions& options)
         m_manualCrop = options.manualCrop;
         m_autoCrop.reset();
         m_problem.clear();
+        m_problemAt = {};
         m_formatNote.clear();
+        m_soundProblem.clear();
         m_formats.clear();
         m_chosen.reset();
         m_frameWidth = 0;
@@ -81,6 +83,7 @@ bool CaptureFeed::start(const CaptureOptions& options)
         if (m_problem.isEmpty()) {
             m_problem = QCoreApplication::translate("CaptureFeed", "The capture device could not be started");
         }
+        m_problemAt = Clock::now();
         return false;
     }
     if (options.sound) {
@@ -136,9 +139,11 @@ void CaptureFeed::setRecorder(std::shared_ptr<record::Recorder> recorder)
         if (recorder != nullptr) {
             m_droppedFrames = 0;
             m_videoEncoder = std::make_unique<capture::VideoEncoder>(
-                m_device, [recorder](const protocol::MediaPacket& packet) { recorder->video(packet); });
+                m_device, [recorder](const protocol::MediaPacket& packet) { recorder->video(packet); },
+                [recorder](std::string reason) { recorder->failed(std::move(reason)); });
             m_audioEncoder = std::make_unique<capture::AudioEncoder>(
-                [this, recorder](const capture::EncodedSound& sound) { recordSound(*recorder, sound); });
+                [this, recorder](const capture::EncodedSound& sound) { recordSound(*recorder, sound); },
+                [recorder](std::string reason) { recorder->failed(std::move(reason)); });
         }
     }
     oldVideo.reset();
@@ -186,6 +191,15 @@ QString CaptureFeed::problem() const
         }
     }
     return QString::fromStdString(m_builder->problem());
+}
+
+std::optional<CaptureFeed::Clock::time_point> CaptureFeed::problemSince() const
+{
+    const std::scoped_lock lock(m_mutex);
+    if (!m_problem.isEmpty()) {
+        return m_problemAt;
+    }
+    return m_builder->problemSince();
 }
 
 double CaptureFeed::framesPerSecond() const noexcept
@@ -279,14 +293,30 @@ media::AudioStats CaptureFeed::audioStats() const
 
 std::uint64_t CaptureFeed::droppedFrames() const
 {
+    const std::uint64_t built = m_builder->dropped();
     const std::scoped_lock lock(m_recordMutex);
-    return m_droppedFrames + (m_videoEncoder != nullptr ? m_videoEncoder->dropped() : 0);
+    return built + m_droppedFrames + (m_videoEncoder != nullptr ? m_videoEncoder->dropped() : 0);
 }
 
 QString CaptureFeed::formatNote() const
 {
     const std::scoped_lock lock(m_mutex);
     return m_formatNote;
+}
+
+QString CaptureFeed::soundProblem() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_soundProblem;
+}
+
+std::optional<bool> CaptureFeed::recordingHardware() const
+{
+    const std::scoped_lock lock(m_recordMutex);
+    if (m_videoEncoder == nullptr) {
+        return std::nullopt;
+    }
+    return m_videoEncoder->hardware();
 }
 
 void CaptureFeed::offered(const std::vector<capture::CaptureFormat>& formats,
@@ -329,6 +359,7 @@ void CaptureFeed::ended(const std::string& problem)
     {
         const std::scoped_lock lock(m_mutex);
         m_problem = QString::fromStdString(problem);
+        m_problemAt = Clock::now();
     }
     qWarning("capture card: %s", problem.c_str());
     notify(CaptureEvent::Failed);
@@ -466,29 +497,47 @@ void CaptureFeed::applyCrop()
 void CaptureFeed::startSound()
 {
     if (m_source->givesSound()) {
+        {
+            auto player = std::make_unique<media::AudioPlayer>();
+            const std::scoped_lock lock(m_soundMutex);
+            player->setMuted(m_muted);
+            player->setVolume(static_cast<float>(m_volume));
+            m_player = std::move(player);
+        }
+        const std::scoped_lock cleared(m_mutex);
+        m_soundProblem.clear();
+        return;
+    }
+    const std::wstring container = m_source->container();
+    if (container.empty()) {
+        const std::scoped_lock lock(m_mutex);
+        m_soundProblem = QCoreApplication::translate("CaptureFeed", "The card does not say which device it is, so its sound cannot be found");
+        return;
+    }
+    capture::AudioEndpointList listed = capture::listCaptureEndpoints();
+    if (!listed.problem.empty()) {
+        const std::scoped_lock lock(m_mutex);
+        m_soundProblem = QCoreApplication::translate("CaptureFeed", "The sound devices cannot be listed: %1")
+                             .arg(QString::fromStdString(listed.problem));
+        return;
+    }
+    const std::vector<capture::AudioEndpoint> endpoints = std::move(listed.endpoints);
+    const std::optional<std::size_t> paired = capture::pairedEndpoint(container, endpoints);
+    if (!paired) {
+        const std::scoped_lock lock(m_mutex);
+        m_soundProblem = QCoreApplication::translate("CaptureFeed", "No sound device of its own was found");
+        return;
+    }
+    {
         auto player = std::make_unique<media::AudioPlayer>();
         const std::scoped_lock lock(m_soundMutex);
         player->setMuted(m_muted);
         player->setVolume(static_cast<float>(m_volume));
         m_player = std::move(player);
-        return;
     }
-    const std::wstring container = m_source->container();
-    if (container.empty()) {
-        return;
-    }
-    const std::vector<capture::AudioEndpoint> endpoints = capture::listCaptureEndpoints();
-    const std::optional<std::size_t> paired = capture::pairedEndpoint(container, endpoints);
-    if (!paired) {
-        qInfo("capture card: no sound device of its own was found");
-        return;
-    }
-    auto player = std::make_unique<media::AudioPlayer>();
     {
-        const std::scoped_lock lock(m_soundMutex);
-        player->setMuted(m_muted);
-        player->setVolume(static_cast<float>(m_volume));
-        m_player = std::move(player);
+        const std::scoped_lock lock(m_mutex);
+        m_soundProblem.clear();
     }
     auto capture = std::make_unique<capture::AudioCapture>(
         endpoints[*paired].id, [this](std::span<const float> samples, int channels, int sampleRate, std::int64_t ptsUs) {

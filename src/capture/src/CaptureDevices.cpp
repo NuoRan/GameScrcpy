@@ -2,6 +2,8 @@
 
 #include "MediaFoundation.h"
 
+#include <gs/base/Log.h>
+
 #include <windows.h>
 
 #include <cfgmgr32.h>
@@ -164,23 +166,31 @@ std::string shortHash(std::wstring_view text)
     return std::format("{:08x}", hash);
 }
 
-std::vector<CaptureDeviceInfo> listCaptureDevices()
+CaptureDeviceList listCaptureDevices()
 {
-    std::vector<CaptureDeviceInfo> devices;
+    CaptureDeviceList listed;
+    std::vector<CaptureDeviceInfo>& devices = listed.devices;
     const ComScope com;
     const MediaFoundation foundation;
     if (!foundation.ready()) {
-        return devices;
+        listed.problem = "Media Foundation is not available, so capture devices cannot be listed";
+        log::warning("capture", "{}", listed.problem);
+        return listed;
     }
     ComPtr<IMFAttributes> wanted;
     if (FAILED(MFCreateAttributes(&wanted, 1)) ||
         FAILED(wanted->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID))) {
-        return devices;
+        listed.problem = "the list of capture devices cannot be asked for";
+        log::warning("capture", "{}", listed.problem);
+        return listed;
     }
     IMFActivate** found = nullptr;
     UINT32 count = 0;
-    if (FAILED(MFEnumDeviceSources(wanted.Get(), &found, &count)) || found == nullptr) {
-        return devices;
+    const HRESULT result = MFEnumDeviceSources(wanted.Get(), &found, &count);
+    if (FAILED(result) || found == nullptr) {
+        listed.problem = failureText("the capture devices cannot be listed", result);
+        log::warning("capture", "{}", listed.problem);
+        return listed;
     }
     for (UINT32 index = 0; index < count; ++index) {
         CaptureDeviceInfo device;
@@ -197,7 +207,7 @@ std::vector<CaptureDeviceInfo> listCaptureDevices()
         }
     }
     CoTaskMemFree(found);
-    return devices;
+    return listed;
 }
 
 struct DeviceWatcher::Impl {

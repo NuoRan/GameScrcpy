@@ -354,6 +354,13 @@ Item {
 
         InlineAlert {
             width: parent.width
+            visible: DeviceManager.captureDevicesProblem !== ""
+            tone: "warn"
+            title: DeviceManager.captureDevicesProblem
+        }
+
+        InlineAlert {
+            width: parent.width
             visible: DeviceManager.renderNotice !== ""
             tone: "info"
             title: DeviceManager.renderNotice

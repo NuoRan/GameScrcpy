@@ -309,19 +309,21 @@ void CaptureCardWatcher::run(const std::stop_token& stop)
             }
             m_dirty = false;
         }
-        std::vector<capture::CaptureDeviceInfo> devices = m_lister ? m_lister() : std::vector<capture::CaptureDeviceInfo>();
+        capture::CaptureDeviceList listed = m_lister ? m_lister() : capture::CaptureDeviceList{};
         QMetaObject::invokeMethod(
-            this, [this, devices = std::move(devices)]() mutable { arrived(std::move(devices)); }, Qt::QueuedConnection);
+            this, [this, listed = std::move(listed)]() mutable { arrived(std::move(listed)); }, Qt::QueuedConnection);
     }
 }
 
-void CaptureCardWatcher::arrived(std::vector<capture::CaptureDeviceInfo> devices)
+void CaptureCardWatcher::arrived(capture::CaptureDeviceList listed)
 {
-    if (m_listed && devices == m_devices) {
+    const QString problem = QString::fromStdString(listed.problem);
+    if (m_listed && listed.devices == m_devices && problem == m_problem) {
         return;
     }
     m_listed = true;
-    m_devices = std::move(devices);
+    m_devices = std::move(listed.devices);
+    m_problem = problem;
     emit devicesChanged();
 }
 

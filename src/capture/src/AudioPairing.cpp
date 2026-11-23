@@ -2,6 +2,8 @@
 
 #include "MediaFoundation.h"
 
+#include <gs/base/Log.h>
+
 #include <windows.h>
 
 #include <objbase.h>
@@ -64,21 +66,31 @@ std::optional<std::size_t> pairedEndpoint(std::wstring_view videoContainer, std:
     return std::nullopt;
 }
 
-std::vector<AudioEndpoint> listCaptureEndpoints()
+AudioEndpointList listCaptureEndpoints()
 {
-    std::vector<AudioEndpoint> endpoints;
+    AudioEndpointList listed;
+    std::vector<AudioEndpoint>& endpoints = listed.endpoints;
     const ComScope com;
     ComPtr<IMMDeviceEnumerator> devices;
-    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices)))) {
-        return endpoints;
+    HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices));
+    if (FAILED(result)) {
+        listed.problem = failureText("the sound devices cannot be listed", result);
+        log::warning("capture", "{}", listed.problem);
+        return listed;
     }
     ComPtr<IMMDeviceCollection> collection;
-    if (FAILED(devices->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, &collection))) {
-        return endpoints;
+    result = devices->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, &collection);
+    if (FAILED(result)) {
+        listed.problem = failureText("the sound devices cannot be listed", result);
+        log::warning("capture", "{}", listed.problem);
+        return listed;
     }
     UINT count = 0;
-    if (FAILED(collection->GetCount(&count))) {
-        return endpoints;
+    result = collection->GetCount(&count);
+    if (FAILED(result)) {
+        listed.problem = failureText("the number of sound devices cannot be read", result);
+        log::warning("capture", "{}", listed.problem);
+        return listed;
     }
     for (UINT index = 0; index < count; ++index) {
         ComPtr<IMMDevice> device;
@@ -108,7 +120,7 @@ std::vector<AudioEndpoint> listCaptureEndpoints()
         }
         endpoints.push_back(std::move(endpoint));
     }
-    return endpoints;
+    return listed;
 }
 
 }

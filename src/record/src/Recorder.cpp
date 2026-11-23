@@ -42,6 +42,7 @@ struct Track {
     bool configured = false;
     bool keyed = false;
     bool written = false;
+    std::size_t frames = 0;
     std::optional<std::int64_t> latestPtsUs;
     std::optional<std::int64_t> keyPtsUs;
     std::optional<std::int64_t> askedPtsUs;
@@ -82,17 +83,21 @@ struct Recorder::State {
         queued = 0;
     }
 
-    void enqueue(protocol::MediaChannel channel, const protocol::MediaPacket& packet, Track& track)
+    bool enqueue(protocol::MediaChannel channel, const protocol::MediaPacket& packet, Track& track)
     {
         std::vector<std::uint8_t> bytes = packetBytes(packet);
         if (queued + bytes.size() > kMostQueuedBytes) {
             fail("the disk does not keep up with the recording");
-            return;
+            return false;
         }
         queued += bytes.size();
         queue.push_back(Pending{.channel = channel, .bytes = std::move(bytes)});
         track.written = true;
+        if (packet.header.kind == protocol::MediaKind::Frame) {
+            ++track.frames;
+        }
         wake.notify_one();
+        return true;
     }
 
     void header(script::Session& session, Microseconds duration) const
@@ -100,7 +105,7 @@ struct Recorder::State {
         session.device = options.device;
         session.startedAtMs = options.startedAtMs;
         session.frameRate = options.frameRate;
-        session.video = video.written ? std::string(kVideoFile) : std::string();
+        session.video = video.frames > 0 ? std::string(kVideoFile) : std::string();
         session.audio = audio.written ? std::string(kAudioFile) : std::string();
         session.videoStartPtsUs = videoStartPtsUs.value_or(0);
         session.durationMs = duration.count() / 1000;
@@ -292,6 +297,16 @@ bool Recorder::takeKeyFrameRequest()
     return true;
 }
 
+void Recorder::failed(std::string reason)
+{
+    State& state = *m_state;
+    const std::scoped_lock lock(state.mutex);
+    if (state.stopping) {
+        return;
+    }
+    state.fail(std::move(reason));
+}
+
 void Recorder::audio(const protocol::MediaPacket& packet)
 {
     State& state = *m_state;
@@ -357,7 +372,7 @@ std::size_t Recorder::operationCount() const
 bool Recorder::hasVideo() const
 {
     const std::scoped_lock lock(m_state->mutex);
-    return m_state->video.keyed;
+    return m_state->video.frames > 0;
 }
 
 std::string Recorder::problem() const
@@ -395,7 +410,7 @@ RecorderSummary Recorder::stop()
         summary.width = state.width;
         summary.height = state.height;
         summary.videoSessions = state.videoSessions;
-        summary.video = state.video.keyed;
+        summary.video = state.video.frames > 0;
         summary.audio = state.audio.written;
         summary.problem = state.problem;
     }

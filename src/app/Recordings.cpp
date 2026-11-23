@@ -408,7 +408,7 @@ QString clockText(qint64 milliseconds)
 QString droppedFramesNote(qint64 frames)
 {
     return QCoreApplication::translate("Recordings",
-                                       "The encoder fell behind, so %n frame(s) are missing from the recording", "",
+                                       "The capture and the encoder together dropped %n frame(s) from the recording", "",
                                        static_cast<int>(std::max<qint64>(frames, 0)));
 }
 
