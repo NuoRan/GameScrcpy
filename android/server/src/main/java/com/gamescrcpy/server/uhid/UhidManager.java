@@ -27,6 +27,10 @@ public final class UhidManager {
         void send(Message message);
     }
 
+    public interface Failures {
+        void failed(int id, String reason);
+    }
+
     public interface Inputs {
         List<InputDevices.Device> list();
 
@@ -41,13 +45,19 @@ public final class UhidManager {
 
     private final UhidFile.Opener opener;
     private final Client client;
+    private final Failures failures;
     private final Inputs inputs;
     private final Map<Integer, UhidDevice> devices = new LinkedHashMap<>();
     private final Map<Integer, Map<Integer, byte[]>> features = new LinkedHashMap<>();
 
     public UhidManager(UhidFile.Opener opener, Client client, Inputs inputs) {
+        this(opener, client, (id, reason) -> Log.w("UHID device " + id + ": " + reason), inputs);
+    }
+
+    public UhidManager(UhidFile.Opener opener, Client client, Failures failures, Inputs inputs) {
         this.opener = opener;
         this.client = client;
+        this.failures = failures;
         this.inputs = inputs;
     }
 
@@ -74,7 +84,7 @@ public final class UhidManager {
         } catch (PlatformException e) {
             Log.w("input devices cannot be listed: new UHID devices stay unconfirmed", e);
         }
-        return new UhidManager(opener, client, inputs);
+        return new UhidManager(opener, client, (id, reason) -> Log.w("UHID device " + id + ": " + reason), inputs);
     }
 
     public static boolean available(UhidFile.Opener opener) {
@@ -108,31 +118,50 @@ public final class UhidManager {
 
     public void create(UhidCreate message) {
         final Map<Integer, byte[]> given = features.remove(message.id);
-        final UhidDevice replaced = devices.remove(message.id);
+        final UhidDevice replaced;
+        final boolean full;
+        synchronized (devices) {
+            replaced = devices.remove(message.id);
+            full = devices.size() >= MAX_DEVICES;
+        }
         if (replaced != null) {
             replaced.destroy();
         }
-        if (devices.size() >= MAX_DEVICES) {
+        if (full) {
             Log.w("UHID device " + message.id + " not made: a session has at most " + MAX_DEVICES);
-            report(message.id, false, false);
+            report(message.id, UhidStatus.REFUSED, false);
             return;
         }
         final Set<Integer> before = present();
         final UhidDevice device;
         try {
-            device = UhidDevice.create(opener, message, given != null ? given : Map.of(), client);
+            device = UhidDevice.create(opener, message, given != null ? given : Map.of(), client, this::deviceFailed);
         } catch (IOException | RuntimeException e) {
             Log.w("cannot make UHID device " + message.id, e);
-            report(message.id, false, false);
+            report(message.id, UhidStatus.REFUSED, false);
             return;
         }
-        devices.put(message.id, device);
+        synchronized (devices) {
+            devices.put(message.id, device);
+        }
         Log.i("UHID device " + message.id + " made: " + message.name);
+        device.start();
         watch(device, message.vendorId, message.productId, before);
     }
 
+    private void deviceFailed(int id, String reason) {
+        synchronized (devices) {
+            devices.remove(id);
+        }
+        Log.w("UHID device " + id + " is gone from the session: " + reason);
+        report(id, UhidStatus.FAILED, false);
+    }
+
     public void input(UhidInput message) {
-        final UhidDevice device = devices.get(message.id);
+        final UhidDevice device;
+        synchronized (devices) {
+            device = devices.get(message.id);
+        }
         if (device != null) {
             device.input(message.report);
         }
@@ -140,7 +169,10 @@ public final class UhidManager {
 
     public void destroy(UhidDestroy message) {
         features.remove(message.id);
-        final UhidDevice device = devices.remove(message.id);
+        final UhidDevice device;
+        synchronized (devices) {
+            device = devices.remove(message.id);
+        }
         if (device != null) {
             device.destroy();
             Log.i("UHID device " + message.id + " destroyed");
@@ -149,11 +181,15 @@ public final class UhidManager {
 
     public void connectionLost() {
         features.clear();
-        for (UhidDevice device : devices.values()) {
+        final List<UhidDevice> all;
+        synchronized (devices) {
+            all = List.copyOf(devices.values());
+            devices.clear();
+        }
+        for (UhidDevice device : all) {
             device.release();
             device.destroy();
         }
-        devices.clear();
     }
 
     private Set<Integer> present() {
@@ -173,7 +209,7 @@ public final class UhidManager {
 
     private void watch(UhidDevice device, int vendorId, int productId, Set<Integer> before) {
         if (inputs == null) {
-            reportUnlessGone(device, false, false);
+            reportUnlessGone(device, UhidStatus.UNKNOWN, false);
             return;
         }
         final BlockingQueue<InputDevices.Device> added = new LinkedBlockingQueue<>();
@@ -183,7 +219,7 @@ public final class UhidManager {
         } catch (RuntimeException e) {
             Log.w("cannot hear of new input devices on this phone: UHID device " + device.id()
                     + " stays unconfirmed", e);
-            reportUnlessGone(device, false, false);
+            reportUnlessGone(device, UhidStatus.UNKNOWN, false);
             return;
         }
         final Thread watcher = new Thread(ThreadPriority.atDefault(
@@ -198,7 +234,7 @@ public final class UhidManager {
         try {
             final InputDevices.Device existing = appeared(vendorId, productId, before);
             if (existing != null) {
-                reportUnlessGone(device, true, vibrates(existing.id()));
+                reportUnlessGone(device, UhidStatus.RECOGNIZED, vibrates(existing.id()));
                 return;
             }
             final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STATUS_LIMIT_MS);
@@ -209,12 +245,12 @@ public final class UhidManager {
                     if (!device.destroyed()) {
                         Log.w("UHID device " + device.id() + " did not show up among the phone's input devices within "
                                 + STATUS_LIMIT_MS + " ms");
-                        reportUnlessGone(device, false, false);
+                        reportUnlessGone(device, UhidStatus.REFUSED, false);
                     }
                     return;
                 }
                 if (!before.contains(found.id()) && found.vendorId() == vendorId && found.productId() == productId) {
-                    reportUnlessGone(device, true, vibrates(found.id()));
+                    reportUnlessGone(device, UhidStatus.RECOGNIZED, vibrates(found.id()));
                     return;
                 }
             }
@@ -254,16 +290,16 @@ public final class UhidManager {
         }
     }
 
-    private void reportUnlessGone(UhidDevice device, boolean recognized, boolean vibration) {
+    private void reportUnlessGone(UhidDevice device, int state, boolean vibration) {
         if (!device.destroyed()) {
-            report(device.id(), recognized, vibration);
+            report(device.id(), state, vibration);
         }
     }
 
-    private void report(int id, boolean recognized, boolean vibration) {
+    private void report(int id, int state, boolean vibration) {
         final UhidStatus status = new UhidStatus();
         status.id = id;
-        status.recognized = recognized;
+        status.state = state;
         status.vibration = vibration;
         client.send(status);
     }

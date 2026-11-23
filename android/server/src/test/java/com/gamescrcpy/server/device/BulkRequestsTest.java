@@ -72,7 +72,8 @@ class BulkRequestsTest {
         }
     }
 
-    private final BulkRequests requests = new BulkRequests();
+    private final BlockingQueue<Message> control = new LinkedBlockingQueue<>();
+    private final BulkRequests requests = new BulkRequests(control::add);
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     @AfterEach
@@ -118,6 +119,66 @@ class BulkRequestsTest {
         }
         assertEquals(Set.of(1L, 2L, 3L, 4L), answered);
         assertEquals(Set.of(5L, 6L), busy);
+    }
+
+    @Test
+    void r11ARequestWithoutABulkChannelIsAnsweredOnTheControlChannelInsteadOfDropped() throws Exception {
+        requests.submit(31, worker, () -> reply(31));
+
+        final RequestFailed failed = assertInstanceOf(RequestFailed.class,
+                control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(31, failed.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, failed.code);
+        assertEquals("the bulk channel is not open", failed.message);
+
+        final Bulk bulk = new Bulk();
+        requests.bulkOpened(bulk);
+        requests.submit(32, worker, () -> reply(32));
+        assertEquals(32, assertInstanceOf(Screenshot.class, bulk.next()).requestId);
+        assertNull(control.poll(200, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void r11AReplyThatFindsTheBulkChannelGoneIsAnsweredOnTheControlChannel() throws Exception {
+        final Bulk bulk = new Bulk();
+        requests.bulkOpened(bulk);
+        final CountDownLatch go = new CountDownLatch(1);
+        final ExecutorService pending = Executors.newSingleThreadExecutor();
+        try {
+            requests.submit(41, pending, () -> {
+                try {
+                    go.await(WAIT_SECONDS, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return reply(41);
+            });
+            requests.connectionLost();
+            go.countDown();
+
+            final RequestFailed failed = assertInstanceOf(RequestFailed.class,
+                    control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+            assertEquals(41, failed.requestId);
+            assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, failed.code);
+            assertTrue(bulk.written.isEmpty());
+        } finally {
+            pending.shutdownNow();
+        }
+    }
+
+    @Test
+    void r11ARequestWithoutABulkChannelNeverRunsItsWork() throws Exception {
+        final BlockingQueue<Boolean> ran = new LinkedBlockingQueue<>();
+        requests.submit(51, worker, () -> {
+            ran.add(true);
+            return reply(51);
+        });
+
+        final RequestFailed failed = assertInstanceOf(RequestFailed.class,
+                control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(51, failed.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, failed.code);
+        assertNull(ran.poll(200, TimeUnit.MILLISECONDS));
     }
 
     @Test

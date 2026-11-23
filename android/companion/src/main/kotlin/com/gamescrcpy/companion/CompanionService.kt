@@ -462,7 +462,14 @@ class CompanionService : Service(), ProjectionHost {
                 if (owner !== server) {
                     return@post
                 }
+                val failed = ending == CompanionServer.Ending.FAILED
+                if (failed) {
+                    Log.w(TAG, "the companion stopped listening: $ending")
+                }
                 if (lanServer == null) {
+                    if (failed) {
+                        CompanionState.update(listening = false, connected = false)
+                    }
                     stopSelfResult(lastStartId)
                 } else {
                     CompanionState.update(listening = false, connected = false)
@@ -483,7 +490,18 @@ class CompanionService : Service(), ProjectionHost {
             }
         }
 
-        override fun ended(ending: CompanionServer.Ending) = Unit
+        override fun ended(ending: CompanionServer.Ending) {
+            if (ending != CompanionServer.Ending.FAILED) {
+                return
+            }
+            main.post {
+                if (owner === lanServer) {
+                    Log.w(TAG, "the companion's LAN server stopped listening")
+                    CompanionState.updateLan(LanState.FAILED, connected = false)
+                    refreshNotification()
+                }
+            }
+        }
 
         override fun state(state: LanState) {
             main.post {

@@ -132,6 +132,10 @@ QString padNoticeText(PadNotice notice, input::PadFamily family)
     case PadNotice::NeedsUhid:
         return QCoreApplication::translate("GamepadPassthrough",
                                            "This phone cannot take the gamepad directly (it needs UHID)");
+    case PadNotice::Lost:
+        return QCoreApplication::translate("GamepadPassthrough",
+                                           "The phone dropped %1; GameScrcpy is handing it over again")
+            .arg(familyName(family));
     case PadNotice::Unavailable:
         break;
     }
@@ -200,21 +204,41 @@ void GamepadPassthrough::output(const ControlChannel* channel, std::uint16_t id,
     }
 }
 
-void GamepadPassthrough::status(const ControlChannel* channel, std::uint16_t id, bool recognized, bool vibration,
-                                Microseconds now)
+void GamepadPassthrough::status(const ControlChannel* channel, std::uint16_t id, PhonePadState state,
+                                bool vibration, Microseconds now)
 {
-    if (!m_device || channel != m_channel.get() || id != m_device->id || m_device->confirmed) {
+    if (!m_device || channel != m_channel.get() || id != m_device->id) {
+        return;
+    }
+    const input::PadFamily family = m_device->family;
+    if (state == PhonePadState::Failed) {
+        qWarning("gamepad %u: the phone dropped %s", static_cast<unsigned>(id),
+                 std::string(input::padModel(family).name).c_str());
+        close(false);
+        tell(PadNotice::Lost, family);
+        update(now);
+        return;
+    }
+    if (m_device->confirmed) {
         return;
     }
     m_device->confirmed = true;
-    const input::PadFamily family = m_device->family;
-    if (recognized) {
+    switch (state) {
+    case PhonePadState::Recognized:
         if (!vibration && input::padModel(family).rumble) {
             qInfo("gamepad %u: the phone took %s but gave it no vibrator", static_cast<unsigned>(id),
                   std::string(input::padModel(family).name).c_str());
         }
         announce(family);
         return;
+    case PhonePadState::Unknown:
+        qInfo("gamepad %u: the phone could not confirm %s, so it stays in use", static_cast<unsigned>(id),
+              std::string(input::padModel(family).name).c_str());
+        announce(family);
+        return;
+    case PhonePadState::Refused:
+    case PhonePadState::Failed:
+        break;
     }
     if (family == input::PadFamily::Generic) {
         qWarning("gamepad %u: the phone did not show the generic gamepad either", static_cast<unsigned>(id));

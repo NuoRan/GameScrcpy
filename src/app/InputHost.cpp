@@ -971,10 +971,10 @@ void InputHost::padOutput(const ControlChannel* channel, std::uint16_t id, std::
     m_passthrough.output(channel, id, data);
 }
 
-void InputHost::padStatus(const ControlChannel* channel, std::uint16_t id, bool recognized, bool vibration,
+void InputHost::padStatus(const ControlChannel* channel, std::uint16_t id, PhonePadState state, bool vibration,
                           Microseconds now)
 {
-    m_passthrough.status(channel, id, recognized, vibration, now);
+    m_passthrough.status(channel, id, state, vibration, now);
 }
 
 void InputHost::followPad(Microseconds now)

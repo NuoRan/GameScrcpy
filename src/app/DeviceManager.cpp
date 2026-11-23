@@ -1898,8 +1898,8 @@ void DeviceManager::connectDevice(const QString& serial)
                     m_input->padOutput(channel, id, data);
                 });
         connect(row.controller, &SessionController::uhidStatus, this,
-                [this, channel = row.controller->channel()](quint16 id, bool recognized, bool vibration) {
-                    m_input->padStatus(channel, id, recognized, vibration);
+                [this, channel = row.controller->channel()](quint16 id, int state, bool vibration) {
+                    m_input->padStatus(channel, id, static_cast<PhonePadState>(state), vibration);
                 });
         connect(row.controller, &SessionController::stateChanged, this,
                 [this, serial](const session::SessionState& state) { sessionChanged(serial, state); });

@@ -43,22 +43,46 @@
       "direction": "toClient",
       "fields": {
         "id": 257,
-        "recognized": true,
+        "state": 1,
         "vibration": true
       },
       "hex": "81110000000401010101"
     },
     {
-      "name": "uhid-status-not-recognized",
+      "name": "uhid-status-refused",
       "message": "UhidStatus",
       "channel": "control",
       "direction": "toClient",
       "fields": {
         "id": 258,
-        "recognized": false,
+        "state": 2,
         "vibration": false
       },
-      "hex": "81110000000401020000"
+      "hex": "81110000000401020200"
+    },
+    {
+      "name": "uhid-status-unknown",
+      "message": "UhidStatus",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "id": 259,
+        "state": 0,
+        "vibration": false
+      },
+      "hex": "81110000000401030000"
+    },
+    {
+      "name": "uhid-status-failed",
+      "message": "UhidStatus",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "id": 260,
+        "state": 3,
+        "vibration": false
+      },
+      "hex": "81110000000401040300"
     },
     {
       "name": "uhid-status-silent-pad",
@@ -67,7 +91,7 @@
       "direction": "toClient",
       "fields": {
         "id": 65535,
-        "recognized": true,
+        "state": 1,
         "vibration": false
       },
       "hex": "811100000004ffff0100"

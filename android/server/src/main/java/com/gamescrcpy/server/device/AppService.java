@@ -61,25 +61,14 @@ public final class AppService implements AutoCloseable {
     private final IntSupplier videoDisplay;
     private final Notices notices;
     private final BulkRequests bulk;
-    private final boolean ownsBulk;
     private final ExecutorService requests = Executors.newSingleThreadExecutor(runnable -> worker(runnable, "gs-bulk"));
     private final ExecutorService launches = Executors.newSingleThreadExecutor(runnable -> worker(runnable, "gs-launch"));
 
-    public AppService(Platform platform, IntSupplier videoDisplay, Notices notices) {
-        this(platform, videoDisplay, notices, new BulkRequests(), true);
-    }
-
     public AppService(Platform platform, IntSupplier videoDisplay, Notices notices, BulkRequests bulk) {
-        this(platform, videoDisplay, notices, bulk, false);
-    }
-
-    private AppService(Platform platform, IntSupplier videoDisplay, Notices notices, BulkRequests bulk,
-                       boolean ownsBulk) {
         this.platform = platform;
         this.videoDisplay = videoDisplay;
         this.notices = notices;
         this.bulk = bulk;
-        this.ownsBulk = ownsBulk;
     }
 
     public void bulkOpened(FrameEndpoint endpoint) {
@@ -156,9 +145,6 @@ public final class AppService implements AutoCloseable {
     public void close() {
         requests.shutdownNow();
         launches.shutdownNow();
-        if (ownsBulk) {
-            bulk.close();
-        }
     }
 
     private static AppList listed(long requestId, List<App> apps) {

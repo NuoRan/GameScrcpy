@@ -635,6 +635,54 @@ class CompanionServerTest {
         }
     }
 
+    @Test
+    fun r11AnAcceptThatFailsEndsTheServerAsFailedInsteadOfStillListening() {
+        val recorder = Recorder()
+        val listener = FailingListener()
+        CompanionServer(listener, recorder, recorder, timing).use { server ->
+            server.start()
+            assertTrue(listener.waiting.await(5, TimeUnit.SECONDS))
+            listener.fail()
+
+            assertEquals(CompanionServer.Ending.FAILED, recorder.endings.poll(5, TimeUnit.SECONDS))
+            assertTrue(server.ended)
+            assertNull(recorder.connections.poll(300, TimeUnit.MILLISECONDS))
+        }
+    }
+
+    @Test
+    fun r11AnAcceptThatFailsAfterClosingIsNotReportedAsFailed() {
+        val recorder = Recorder()
+        val listener = FailingListener()
+        CompanionServer(listener, recorder, recorder, timing).use { server ->
+            server.start()
+            assertTrue(listener.waiting.await(5, TimeUnit.SECONDS))
+            server.close()
+            listener.fail()
+
+            assertNull(recorder.endings.poll(500, TimeUnit.MILLISECONDS))
+            assertTrue(server.ended)
+        }
+    }
+
+    private class FailingListener : Listener {
+        val waiting = java.util.concurrent.CountDownLatch(1)
+        private val broken = java.util.concurrent.CountDownLatch(1)
+
+        fun fail() {
+            broken.countDown()
+        }
+
+        override fun accept(): Connection {
+            waiting.countDown()
+            broken.await(5, TimeUnit.SECONDS)
+            throw IOException("the listening socket was taken away")
+        }
+
+        override fun close() {
+        }
+    }
+
     private class SocketListener(private val authenticated: Boolean = false) : Listener {
         private val socket = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
         val port: Int = socket.localPort

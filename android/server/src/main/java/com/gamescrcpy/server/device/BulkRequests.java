@@ -11,12 +11,14 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
 
 public final class BulkRequests implements AutoCloseable {
 
     public static final int MAX_OUTSTANDING = 4;
 
     private static final int MESSAGE_LIMIT = 1000;
+    private static final String NO_BULK = "the bulk channel is not open";
 
     public static class Failure extends Exception {
         private static final long serialVersionUID = 1L;
@@ -48,8 +50,13 @@ public final class BulkRequests implements AutoCloseable {
         return thread;
     });
     private final Object lock = new Object();
+    private final Consumer<Message> control;
     private FrameEndpoint bulk;
     private int outstanding;
+
+    public BulkRequests(Consumer<Message> control) {
+        this.control = control;
+    }
 
     public void bulkOpened(FrameEndpoint endpoint) {
         synchronized (lock) {
@@ -74,7 +81,8 @@ public final class BulkRequests implements AutoCloseable {
             }
         }
         if (target == null) {
-            Log.d("bulk request " + requestId + " dropped: no bulk channel");
+            Log.w("bulk request " + requestId + " is not run: there is no bulk channel");
+            answerWithoutBulk(requestId);
             return;
         }
         if (!accepted) {
@@ -86,7 +94,7 @@ public final class BulkRequests implements AutoCloseable {
             executor.execute(() -> answer(requestId, reply));
         } catch (RejectedExecutionException e) {
             finished();
-            Log.d("bulk request " + requestId + " dropped: the server is closing");
+            Log.w("bulk request " + requestId + " is not run: the server is closing");
         }
     }
 
@@ -109,11 +117,16 @@ public final class BulkRequests implements AutoCloseable {
             target = bulk;
         }
         if (target == null) {
-            Log.d("bulk reply " + requestId + " dropped: no bulk channel");
+            Log.w("bulk reply " + requestId + " cannot go out: there is no bulk channel");
+            answerWithoutBulk(requestId);
             finished();
             return;
         }
         send(target, message, true);
+    }
+
+    private void answerWithoutBulk(long requestId) {
+        control.accept(failure(requestId, ErrorCode.CHANNEL_UNAVAILABLE, NO_BULK));
     }
 
     private void send(FrameEndpoint target, Message message, boolean counted) {
@@ -122,7 +135,7 @@ public final class BulkRequests implements AutoCloseable {
                 try {
                     target.write(message);
                 } catch (IOException e) {
-                    Log.d("bulk reply not sent: " + e.getMessage());
+                    Log.w("bulk reply not sent: " + e.getMessage(), e);
                 } catch (RuntimeException e) {
                     Log.w("bulk reply not sent", e);
                 } finally {
@@ -135,7 +148,7 @@ public final class BulkRequests implements AutoCloseable {
             if (counted) {
                 finished();
             }
-            Log.d("bulk reply not sent: the server is closing");
+            Log.w("bulk reply not sent: the server is closing");
         }
     }
 

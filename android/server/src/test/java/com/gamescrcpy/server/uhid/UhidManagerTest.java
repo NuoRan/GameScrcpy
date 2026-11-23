@@ -256,7 +256,7 @@ class UhidManagerTest {
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(1, status.id);
-        assertTrue(status.recognized);
+        assertEquals(UhidStatus.RECOGNIZED, status.state);
         assertTrue(status.vibration);
         assertNull(statuses.poll(200, TimeUnit.MILLISECONDS));
     }
@@ -281,19 +281,19 @@ class UhidManagerTest {
     }
 
     @Test
-    void aDeviceThatNeverShowsUpIsReportedUnrecognizedAfterTheLimit() throws Exception {
+    void aDeviceThatNeverShowsUpIsReportedRefusedAfterTheLimit() throws Exception {
         inputs.devices.add(new InputDevices.Device(4, VENDOR, PRODUCT));
         inputs.vibrating.add(4);
         manager.create(create(2));
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(2, status.id);
-        assertFalse(status.recognized);
+        assertEquals(UhidStatus.REFUSED, status.state);
         assertFalse(status.vibration);
     }
 
     @Test
-    void aDeviceThatCannotBeMadeIsReportedUnrecognizedAtOnce() throws Exception {
+    void aDeviceThatCannotBeMadeIsReportedRefusedAtOnce() throws Exception {
         final UhidManager refusing = new UhidManager(() -> {
             final FakeUhidFile file = new FakeUhidFile();
             file.refuseWrites = true;
@@ -303,31 +303,31 @@ class UhidManagerTest {
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(6, status.id);
-        assertFalse(status.recognized);
+        assertEquals(UhidStatus.REFUSED, status.state);
         assertFalse(status.vibration);
         assertTrue(inputs.watchers.isEmpty());
     }
 
     @Test
-    void r10WithoutAListOfInputDevicesADeviceIsReportedUnconfirmed() throws Exception {
+    void r11WithoutAListOfInputDevicesTheDeviceIsReportedUnknownSoTheComputerKeepsIt() throws Exception {
         final UhidManager blind = new UhidManager(this::open, this::sent, null);
         blind.create(create(9));
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(9, status.id);
-        assertFalse(status.recognized);
+        assertEquals(UhidStatus.UNKNOWN, status.state);
         assertFalse(status.vibration);
         blind.connectionLost();
     }
 
     @Test
-    void r10APhoneThatCannotHearOfNewInputDevicesReportsTheDeviceUnconfirmed() throws Exception {
+    void r11APhoneThatCannotHearOfNewInputDevicesReportsTheDeviceUnknown() throws Exception {
         inputs.deaf = true;
         manager.create(create(5));
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(5, status.id);
-        assertFalse(status.recognized);
+        assertEquals(UhidStatus.UNKNOWN, status.state);
         assertFalse(status.vibration);
     }
 
@@ -372,6 +372,43 @@ class UhidManagerTest {
         manager.input(input(3, bytes(1, 0)));
         manager.destroy(destroy(3));
         assertNull(file.writtenSoFar());
+    }
+
+    @Test
+    void r11AFailedInputReportMarksTheDeviceFailedAndTellsTheComputer() throws Exception {
+        manager.create(create(1));
+        final FakeUhidFile file = opened.get(0);
+        assertNotNull(file.nextWrite());
+        file.failAfterWrites = 0;
+
+        manager.input(input(1, bytes(1, 0)));
+
+        final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
+        assertNotNull(status);
+        assertEquals(1, status.id);
+        assertEquals(UhidStatus.FAILED, status.state);
+        assertTrue(file.closed());
+
+        manager.input(input(1, bytes(1, 1)));
+        assertNull(statuses.poll(300, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void r11AReaderThatStopsMarksTheDeviceFailedAndTellsTheComputer() throws Exception {
+        manager.create(create(1));
+        final FakeUhidFile file = opened.get(0);
+        assertNotNull(file.nextWrite());
+        file.failReads = true;
+        file.event(kernelEvent(UhidEvents.START, 12).array());
+
+        final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
+        assertNotNull(status);
+        assertEquals(1, status.id);
+        assertEquals(UhidStatus.FAILED, status.state);
+
+        manager.input(input(1, bytes(1, 0)));
+        assertNull(file.writtenSoFar());
+        assertNull(statuses.poll(300, TimeUnit.MILLISECONDS));
     }
 
     @Test

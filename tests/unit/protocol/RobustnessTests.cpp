@@ -235,6 +235,31 @@ TEST_CASE("a phone status starts out unknown in every item and travels on the co
     CHECK_FALSE(isAllowedIn(FrameContext::Bulk, static_cast<std::uint16_t>(MessageType::ScreenState)));
 }
 
+TEST_CASE("R11: a request that arrives without a bulk channel is answered on the control channel")
+{
+    const auto allowed = [](FrameContext context, MessageType type) {
+        return isAllowedIn(context, static_cast<std::uint16_t>(type));
+    };
+    CHECK(allowed(FrameContext::Control, MessageType::RequestFailed));
+    CHECK(allowed(FrameContext::Bulk, MessageType::RequestFailed));
+    CHECK_FALSE(allowed(FrameContext::Companion, MessageType::RequestFailed));
+    CHECK_FALSE(allowed(FrameContext::Handshake, MessageType::RequestFailed));
+
+    RequestFailed failed;
+    failed.requestId = 7;
+    failed.code = ErrorCode::ChannelUnavailable;
+    failed.message = "the bulk channel is not open";
+    const auto frame = encodeFrame(failed);
+    REQUIRE(frame.has_value());
+    const auto decoded = decodeToClientFrame(FrameContext::Control, *frame);
+    REQUIRE(decoded.has_value());
+    const auto* answered = std::get_if<RequestFailed>(&*decoded);
+    REQUIRE(answered != nullptr);
+    CHECK(answered->requestId == 7);
+    CHECK(answered->code == ErrorCode::ChannelUnavailable);
+    CHECK(answered->message == "the bulk channel is not open");
+}
+
 TEST_CASE("the companion's typing and key hint messages stay in their context and within their limits (ADR-0104)")
 {
     const auto allowed = [](FrameContext context, MessageType type) {

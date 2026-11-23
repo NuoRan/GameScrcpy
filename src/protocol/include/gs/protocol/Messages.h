@@ -909,15 +909,20 @@ struct UhidStatus {
     static constexpr MessageType kType = MessageType::UhidStatus;
     static constexpr std::string_view kName = "UhidStatus";
 
+    static constexpr std::uint8_t kUnknown = 0;
+    static constexpr std::uint8_t kRecognized = 1;
+    static constexpr std::uint8_t kRefused = 2;
+    static constexpr std::uint8_t kFailed = 3;
+
     std::uint16_t id = 0;
-    bool recognized = false;
+    std::uint8_t state = kUnknown;
     bool vibration = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
     {
         v.u16("id", m.id);
-        v.boolean("recognized", m.recognized);
+        v.u8Range("state", m.state, kUnknown, kFailed);
         v.boolean("vibration", m.vibration);
     }
 

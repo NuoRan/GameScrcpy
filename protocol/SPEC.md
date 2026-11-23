@@ -1,6 +1,6 @@
 # GameScrcpy 协议规范 v2
 
-> 状态：**v2**（2026-11-24 由 10.6 节的音频分片提升，ADR-0135；v1 于 2026-10-01 定稿，ADR-0025）。v1 在发布前修订（尚无任何已部署实现，不升版本号）：触控帧与安全区（ADR-0030）、会话续连 / 可丢弃帧 / 统一时钟（ADR-0035）、服务端就绪信号（ADR-0037 R1）。接收端反馈消息 `ReceiverReport` 于 2026-10-03 补充（ADR-0051，用户确认）；WiFi 直连传输（第 10 章）在 M5 补充。`ForegroundAppChanged` 末尾的 `flags`（位 0 = 游戏）于 2026-10-30 补充（ADR-0072 第 1 节，起点面板据此判断前台是不是游戏；仍在发布前、尚无已部署实现，不升版本号）。伴侣 App 连接（第 11 章：分区 `0x06`、帧上下文"伴侣连接"、基本类型 `blob8`）于 2026-11-02 补充（ADR-0086）：只新增类型与上下文，已有消息的字节布局不变，不升版本号。设备状态（`SubscribeStatus` 0x030B、`DeviceStatus` 0x8305、能力位 11）于 2026-11-06 补充（ADR-0098）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。手柄直通（`UhidCreate` 末尾的 `bus`、`UhidFeature` 0x0113、`UhidStatus` 0x8111、能力位 12）于 2026-11-06 补充（ADR-0103）：仍在发布前、尚无已部署实现，客户端与服务端随程序一起发布，不升版本号。伴侣截图（`ScreenshotRequest` 0x0607、`ScreenshotChunk` 0x8604、`ScreenshotFailed` 0x8605，11.8 节）于 2026-11-06 补充（ADR-0105 第 5 节）：只新增伴侣分区的消息，已有消息的字节布局不变，不升版本号。伴侣连接的版本 2（`CompanionSettings` 0x0608、`CompanionSettingChange` 0x8606、11.2 节的版本协商与 11.9 节的设置同步）于 2026-11-11 补充（ADR-0112 第 5.2 节）：只新增伴侣分区的消息，已有消息的字节布局不变；升的是伴侣连接自己的版本（`CompanionHello.version`），主协议版本不变，电脑对只会版本 1 的伴侣照旧说版本 1。独立显示器上的桌面（`StartHome` 0x030C，第 7 章）于 2026-11-20 补充（ADR-0127）：只新增消息，已有消息的字节布局不变，不升版本号。手机的屏幕状态（`ScreenState` 0x8306、能力位 13）于 2026-11-20 补充（ADR-0127）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。画面优先（`SetVideoPriority` 0x0206，第 7 章）于 2026-11-23 补充（ADR-0129）：只新增消息，已有消息的字节布局不变，不升版本号。直连音频的分片（10.6 节，ADR-0135）于 2026-11-24 补充：音频数据报新增 `count = 0` 的分片格式，协议版本升到 **2**。
+> 状态：**v2**（2026-11-24 由 10.6 节的音频分片提升，ADR-0135；v1 于 2026-10-01 定稿，ADR-0025）。v1 在发布前修订（尚无任何已部署实现，不升版本号）：触控帧与安全区（ADR-0030）、会话续连 / 可丢弃帧 / 统一时钟（ADR-0035）、服务端就绪信号（ADR-0037 R1）。接收端反馈消息 `ReceiverReport` 于 2026-10-03 补充（ADR-0051，用户确认）；WiFi 直连传输（第 10 章）在 M5 补充。`ForegroundAppChanged` 末尾的 `flags`（位 0 = 游戏）于 2026-10-30 补充（ADR-0072 第 1 节，起点面板据此判断前台是不是游戏；仍在发布前、尚无已部署实现，不升版本号）。伴侣 App 连接（第 11 章：分区 `0x06`、帧上下文"伴侣连接"、基本类型 `blob8`）于 2026-11-02 补充（ADR-0086）：只新增类型与上下文，已有消息的字节布局不变，不升版本号。设备状态（`SubscribeStatus` 0x030B、`DeviceStatus` 0x8305、能力位 11）于 2026-11-06 补充（ADR-0098）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。手柄直通（`UhidCreate` 末尾的 `bus`、`UhidFeature` 0x0113、`UhidStatus` 0x8111、能力位 12）于 2026-11-06 补充（ADR-0103）：仍在发布前、尚无已部署实现，客户端与服务端随程序一起发布，不升版本号。伴侣截图（`ScreenshotRequest` 0x0607、`ScreenshotChunk` 0x8604、`ScreenshotFailed` 0x8605，11.8 节）于 2026-11-06 补充（ADR-0105 第 5 节）：只新增伴侣分区的消息，已有消息的字节布局不变，不升版本号。伴侣连接的版本 2（`CompanionSettings` 0x0608、`CompanionSettingChange` 0x8606、11.2 节的版本协商与 11.9 节的设置同步）于 2026-11-11 补充（ADR-0112 第 5.2 节）：只新增伴侣分区的消息，已有消息的字节布局不变；升的是伴侣连接自己的版本（`CompanionHello.version`），主协议版本不变，电脑对只会版本 1 的伴侣照旧说版本 1。独立显示器上的桌面（`StartHome` 0x030C，第 7 章）于 2026-11-20 补充（ADR-0127）：只新增消息，已有消息的字节布局不变，不升版本号。手机的屏幕状态（`ScreenState` 0x8306、能力位 13）于 2026-11-20 补充（ADR-0127）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。画面优先（`SetVideoPriority` 0x0206，第 7 章）于 2026-11-23 补充（ADR-0129）：只新增消息，已有消息的字节布局不变，不升版本号。直连音频的分片（10.6 节，ADR-0135）于 2026-11-24 补充：音频数据报新增 `count = 0` 的分片格式，协议版本升到 **2**。没有 bulk 通道的请求改回 `RequestFailed(ChannelUnavailable)`（第 7 章，`RequestFailed` 因此在 control 上也允许）、`UhidStatus` 的 `recognized bool` 改为 `state u8`（0 未知、1 认出、2 拒收、3 失效，第 6.1 节与第 7 章）于 2026-11-24 补充：同一 `UhidStatus` 载荷仍为 4 字节，`state` 的 0/1 与旧的 0/1 编码相同；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。
 > 本文件是客户端（C++，`src/protocol`）、服务端与伴侣 App（Java，`android/protocol`）的唯一事实来源。
 > 改动流程：先改本文件 → 再改 `vectors/` → 两侧实现 → 两侧测试全绿，才可提交。任何字节布局变化都必须提升协议版本。
 
@@ -88,7 +88,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 上下文 | 客户端 → 服务端 | 服务端 → 客户端 |
 |---|---|---|
 | 握手阶段 | ClientHello、ChannelOpen | ServerHello、Welcome、HandshakeError、ChannelAccepted |
-| control | 0x01xx、0x02xx、0x03xx、0x04xx | 0x8110、0x8111、0x83xx、0x84xx |
+| control | 0x01xx、0x02xx、0x03xx、0x04xx | 0x8110、0x8111、0x83xx、0x84xx、0x8504 |
 | bulk | （无） | 0x85xx |
 | 伴侣连接（第 11 章） | 0x06xx、0x0401、0x0402 | 0x86xx、0x8401、0x8402 |
 
@@ -176,7 +176,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 4 | 旋转控制 | 9 | 显示触摸操作（测延迟） |
 | | | 10 | 独立显示器（第 7 章） |
 | | | 11 | 设备状态：电量、温度、CPU 占用（第 7 章） |
-| | | 12 | 手柄直通：`UhidFeature`、`UhidCreate.bus`、`UhidStatus`（第 7 章） |
+| | | 12 | 手柄直通：`UhidFeature`、`UhidCreate.bus`、`UhidStatus`（第 7 章；`UhidStatus.state` 见第 6.1 节） |
 | | | 13 | 手机的屏幕状态：`ScreenState`（第 7 章） |
 | | | 14–31 | 保留（必须为 0） |
 
@@ -246,7 +246,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 类型 | 名称 | 负载 |
 |---|---|---|
 | 0x8110 | UhidOutput | `id u16` · `data blob16（≤ 512）` |
-| 0x8111 | UhidStatus | `id u16` · `recognized bool` · `vibration bool`（建好设备后报一次，语义见第 7 章） |
+| 0x8111 | UhidStatus | `id u16` · `state u8`（0 未知、1 认出、2 拒收、3 失效，语义见第 7 章）· `vibration bool`（建好设备后报一次，`state` 为 3 时是设备用着用着坏了） |
 | 0x8301 | ClipboardChanged | `text str32（≤ 262000）` |
 | 0x8302 | ClipboardAck | `sequence u32` |
 | 0x8303 | DisplayChanged | `display Display`（4.1 节结构） |
@@ -264,7 +264,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 0x8501 | AppList | `requestId u32` · `count u16（≤ 4096）` · `count ×（package str8（≤ 255）· label str8（≤ 255）· versionCode u64 · flags u8）`（versionCode 为应用的版本号 `PackageInfo.getLongVersionCode()`；flags 位 0 = `system` 系统应用、位 1 = `enabled` 已启用、位 2 = `game` 游戏，其余保留） |
 | 0x8502 | AppIcon | `requestId u32` · `package str8（≤ 255）` · `png blob32（≤ 1 MiB）` |
 | 0x8503 | Screenshot | `requestId u32` · `width u16` · `height u16` · `format u8` · `data blob32（≤ 48 MiB）` |
-| 0x8504 | RequestFailed | `requestId u32` · `code u16` · `message str16（≤ 1024）` |
+| 0x8504 | RequestFailed | `requestId u32` · `code u16` · `message str16（≤ 1024）`（bulk 请求的失败回答；控制通道上没有 bulk 时的回答走 control，见第 7 章） |
 
 ---
 
@@ -281,7 +281,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
   - `UhidCreate` 经 `/dev/uhid` 的 `UHID_CREATE2` 在手机上建一台设备：名字、厂商号、产品号、总线号 `bus` 与报告描述符原样交给内核，版本号与国家码为 0。同一 `id` 再建时先销毁旧的；每个会话最多 8 台，超出的不建。
   - `UhidFeature` 先把一台设备将要用的特性报告交给服务端：服务端按 `id` 与 `reportNumber` 记下（同一编号再来时替换；每个 `id` 最多 16 个，最多为 8 个还没建的 `id` 记，超出的丢弃），建这个 `id` 的设备时交给它。内核要特性报告（`UHID_GET_REPORT`，类型为特性）时，服务端先按编号查这些报告，再查从描述符算出来的（目前只有触摸屏的"最多触点数"），都没有时回 `EIO`；回答的数据就是 `data` 本身（含开头的报告编号）。不少手柄驱动在建设备的那一刻就来要（例如 DualShock 4 的 0x02、0x81、0xA3、0x12，DualSense 的 0x05、0x09、0x20），所以必须在 `UhidCreate` 之前发。`UhidDestroy`、同一 `id` 的设备销毁与 control 连接断开时一并丢弃。
   - `UhidInput` 把一份输入报告交给这台设备（`UHID_INPUT2`），`UhidDestroy` 销毁它。设备的输出报告（`UHID_OUTPUT`，例如手柄震动）以 `UhidOutput` 转发，超过 512 字节的丢弃；`UHID_SET_REPORT` 一律回成功。
-  - `UhidStatus`：每次 `UhidCreate` 之后报一次。服务端建好设备后最多看 1.5 秒：手机的输入设备里新出现一台厂商号与产品号都相同的设备（建之前就在的不算）就立即回 `recognized` = 1，`vibration` 为它有没有震动器；1.5 秒内没有出现回 `recognized` = 0、`vibration` = 0。建设备失败（含超出 8 台）时立即回 `recognized` = 0。服务端读不到输入设备列表时按认出处理（`recognized` = 1、`vibration` = 0）。设备在报告之前已被销毁时不报。客户端据此在手机不认这类设备时改建别的（ADR-0103：改成通用手柄）。
+  - `UhidStatus`：每次 `UhidCreate` 之后报一次，之后设备失效时再报一次。服务端建好设备后最多看 1.5 秒：手机的输入设备里新出现一台厂商号与产品号都相同的设备（建之前就在的不算）就立即回 `state` = 1（认出），`vibration` 为它有没有震动器；1.5 秒内没有出现回 `state` = 2（拒收）、`vibration` = 0。建设备失败（含超出 8 台）时立即回 `state` = 2。服务端读不到输入设备列表、或听不到新输入设备的通知时回 `state` = 0（未知）：手机可能认了也可能没认，客户端不据此改建别的，仍按可用处理。设备建好之后写输入报告失败或读内核事件失败（内核收掉了设备、文件描述符失效）时，服务端把设备从会话里去掉并回 `state` = 3（失效），客户端据此重建。设备在报告之前已被销毁、或已经报过失效时不报。客户端在 `state` 为 2 时改建别的（ADR-0103：改成通用手柄），为 0 时不改建。
   - control 连接断开时，服务端先给每台设备发一份全零的输入报告（全部松开）再销毁全部设备；顶层应用集合是游戏手柄或摇杆（Generic Desktop 的 Game Pad、Joystick）的设备全零不代表松开，只销毁，由手机在设备移除时自己松开。
   - 服务端能打开 `/dev/uhid` 时同时置能力位 2 与 12；客户端只对置位 12 的服务端发 `UhidFeature`。
 - **剪贴板**（能力位 0）：双方各记一份"已共享的文本"，只有内容与之不同时才发送，以免来回回声。服务端在剪贴板变化后发 `ClipboardChanged`；客户端经 `SetClipboard` 写入的内容、连接时剪贴板里已有的内容、文本注入临时借用剪贴板写入的内容都不回传。`SetClipboard` 写入后回 `ClipboardAck`（`sequence` 原样），`paste` = 1 时随后注入粘贴键；写入被拒绝时以 `Notice(ClipboardDenied)` 报告。`GetClipboard` 的 `copyKey` 为复制 / 剪切时先注入该键，结果经 `ClipboardChanged` 报告（与已共享的文本相同则不报告）；为 0 时总是回复，直接报告当前内容，剪贴板里没有文字时报告空文本。超过长度上限的文本在字符边界截断。
@@ -292,9 +292,9 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 - **保留与续连**：control 连接断开或心跳超时时，服务端立即释放全部触点（按取消处理）、停止采集与发送、关闭其他通道，进入保留状态 `lingerMs` 毫秒。期间服务端继续监听：新连接按 2.3 节完成 `ClientHello`（同一令牌）后回复 `Welcome`（`resumed` = 1），客户端随后重新打开各通道，服务端以新的视频会话号从关键帧开始发送。保留期满仍未恢复，服务端清理并退出进程。服务端尚未察觉断开时（UDP 没有关闭信号），客户端的新握手按 2.3 节第 4 条接替旧连接，效果相同。
   - 服务端在保留期间保留视频设置与暂停状态。断线前发出的消息可能未送达，因此客户端在每次握手（含续连）后重发当前的视频配置（`ConfigureVideo`，含其后 `SetVideoBitrate` / `SetMaxFps` 的调整）与暂停状态；`ConfigureVideo` 与正在编码的设置完全相同时，服务端不重建编码。
 - **结束**：任一方发送 `Goodbye` 即结束整个会话，服务端不进入保留状态，关闭所有通道并退出进程。发送 `Goodbye` 的一方随后继续读，直到对端关闭连接为止再关闭：带着未读数据关闭会使连接被重置，对端可能丢掉尚未读取的 `Goodbye`。不要只关闭发送方向——adb 转发在一侧结束时会拆掉整条连接，Android 9 上实测会因此丢掉 `Goodbye`。
-- **请求 / 响应**：bulk 响应以 `requestId` 对应请求；同一时间最多 4 个未完成的 bulk 请求，超出时服务端以 `RequestFailed(ResourceBusy)` 拒绝。
+- **请求 / 响应**：bulk 响应以 `requestId` 对应请求；同一时间最多 4 个未完成的 bulk 请求，超出时服务端以 `RequestFailed(ResourceBusy)` 拒绝。请求到达时没有 bulk 通道，服务端不执行请求，并在 control 上回 `RequestFailed(ChannelUnavailable)`。
 - **应用列表与启动**（能力位 5，APP-001；2026-10-30 发布前补充，`AppList` 条目加 `versionCode` 与 `game`、`StartApp` 加 `onVideoDisplay`，尚无已部署实现，不升版本号）：
-  - 客户端先打开 bulk 通道（adb 隧道上按 2.3 节 `ChannelOpen`；WiFi 直连时 bulk 是可靠通道的一条流，握手后即可用），再发 `RequestAppList` / `RequestAppIcon`；请求到达时 bulk 通道不存在，服务端丢弃该请求。
+  - 客户端先打开 bulk 通道（adb 隧道上按 2.3 节 `ChannelOpen`；WiFi 直连时 bulk 是可靠通道的一条流，握手后即可用），再发 `RequestAppList` / `RequestAppIcon`；请求到达时 bulk 通道不存在，服务端不执行该请求，在 control 上回 `RequestFailed(ChannelUnavailable)`（`RequestFailed` 因此在 control 上也允许，只用来回答请求）。
   - `AppList` 列出可启动的应用（有桌面入口 `CATEGORY_LAUNCHER` 或电视桌面入口 `CATEGORY_LEANBACK_LAUNCHER`），`includeSystem` 为 0 时不含系统应用；`label` 为手机当前语言下的名称，超过 255 字节在字符边界截断；顺序不定，超过 4096 个只给前 4096 个。`game` 表示应用类别为游戏（`ApplicationInfo.CATEGORY_GAME`，或旧的 `FLAG_IS_GAME`）。客户端以包名加 `versionCode` 作图标缓存的键。
   - `AppIcon` 是应用图标（与桌面所示相同）画到 `sizePx × sizePx` 的 PNG；包名不存在时回 `RequestFailed(NotFound)`。
   - `StartApp` 启动应用的桌面入口：`forceStop` 为 1 时先强制停止该应用；`onVideoDisplay` 为 0 时启动到主显示器（显示器 0），为 1 时启动到本会话视频所采集的显示器（通常是下文的独立显示器）。应用不存在或没有桌面入口时回 `Notice(error, NotFound)`，系统拒绝启动时回 `Notice(error, InternalError)`；为 1 而会话还没有视频配置时回 `Notice(error, NotFound)`。

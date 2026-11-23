@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-public final class InputController {
+public final class InputController implements InputDispatch.Target {
 
     private static final int FLAG_CANCELED = 0x20;
     private static final int POINTERS = 32;
@@ -54,6 +54,7 @@ public final class InputController {
         scrollProperties[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
     }
 
+    @Override
     public void touch(TouchFrame frame) {
         final int count = planner.plan(frame, geometry.get(), SystemClock.uptimeMillis());
         for (int i = 0; i < count; ++i) {
@@ -61,6 +62,7 @@ public final class InputController {
         }
     }
 
+    @Override
     public void key(Key message) {
         final int keyCode = (int) message.keycode;
         final long now = SystemClock.uptimeMillis();
@@ -77,10 +79,12 @@ public final class InputController {
         injectKey(pressed != null ? pressed : now, now, action, keyCode, message.repeat, (int) message.metaState, 0);
     }
 
+    @Override
     public void text(Text message) {
         text.type(message.text, keyDisplay());
     }
 
+    @Override
     public void scroll(Scroll message) {
         final TouchGeometry current = geometry.get();
         if (current == null || message.videoSession != current.session()) {
@@ -99,6 +103,7 @@ public final class InputController {
         event.recycle();
     }
 
+    @Override
     public void backOrScreenOn(BackOrScreenOn message) {
         final long now = SystemClock.uptimeMillis();
         if (message.action == KeyAction.DOWN) {
@@ -115,6 +120,7 @@ public final class InputController {
         }
     }
 
+    @Override
     public void releaseAll() {
         final int count = planner.cancelAll(SystemClock.uptimeMillis());
         for (int i = 0; i < count; ++i) {
