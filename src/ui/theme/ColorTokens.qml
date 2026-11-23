@@ -37,6 +37,7 @@ QtObject {
     final readonly property color accentGlow: overrides.accentGlow ?? Qt.rgba(accent.r, accent.g, accent.b, 0.07)
     final readonly property color scrim: overrides.scrim ?? (dark ? "#99000000" : "#59000000")
     final readonly property color canvasDim: overrides.canvasDim ?? "#80000000"
+    final readonly property color videoBackdrop: overrides.videoBackdrop ?? "#000000"
 
     final readonly property color success: overrides.success ?? "#3DDC97"
     final readonly property color warning: overrides.warning ?? "#FFB020"

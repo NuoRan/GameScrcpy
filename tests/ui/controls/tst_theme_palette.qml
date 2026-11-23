@@ -10,7 +10,7 @@ TestCase {
         "strokeSubtle", "strokeDefault", "strokeStrong",
         "stateHover", "statePress", "stateSelected", "highlight", "knob",
         "textPrimary", "textSecondary", "textTertiary", "textDisabled", "textOnAccent",
-        "accentSubtle", "accentLine", "accentText", "accentGlow", "scrim", "canvasDim",
+        "accentSubtle", "accentLine", "accentText", "accentGlow", "scrim", "canvasDim", "videoBackdrop",
         "success", "warning", "danger", "info",
         "successText", "warningText", "dangerText", "infoText",
         "successSubtle", "warningSubtle", "dangerSubtle", "infoSubtle", "dangerLine", "warningLine",
@@ -80,6 +80,12 @@ TestCase {
         verifyTokens(Object.assign({}, lightDefaults, { bgBase: "#F0E0D0" }), "light")
         Theme.dark = true
         verify(Qt.colorEqual(Theme.colors.bgBase, "#102030"))
+    }
+
+    function test_r10_theVideoBackdropIsBlackInBothModes() {
+        verify(Qt.colorEqual(Theme.colors.videoBackdrop, "#000000"))
+        Theme.dark = false
+        verify(Qt.colorEqual(Theme.colors.videoBackdrop, "#000000"))
     }
 
     function test_codeSurfacesFollowTheirLayers() {

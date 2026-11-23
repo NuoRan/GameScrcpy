@@ -5,13 +5,13 @@
 
 namespace gs::app {
 
-inline constexpr std::array<std::string_view, 100> kThemeTokenNames{
+inline constexpr std::array<std::string_view, 101> kThemeTokenNames{
     "bgBase",       "bgRaised",      "bgOverlay",     "bgElevated",    "bgSunken",     "bgFrosted",
     "bgCode",       "bgEditor",
     "strokeSubtle", "strokeDefault", "strokeStrong",  "stateHover",    "statePress",   "stateSelected",
     "highlight",    "knob",          "textPrimary",   "textSecondary", "textTertiary", "textDisabled",
     "textOnAccent", "accentSubtle",  "accentLine",    "accentText",    "accentGlow",   "scrim",
-    "canvasDim",    "success",      "warning",       "danger",        "info",          "successText",  "warningText",
+    "canvasDim",    "videoBackdrop", "success",      "warning",       "danger",        "info",          "successText",  "warningText",
     "dangerText",   "infoText",      "successSubtle", "warningSubtle", "dangerSubtle", "infoSubtle",
     "dangerLine",   "warningLine",   "accentRing",    "accentEdge",    "accentHalo",   "accentClear",  "keyHintFill",
     "keyHintStroke", "keyHintText",  "keyHintRing",   "keyHintRingFill", "grip",

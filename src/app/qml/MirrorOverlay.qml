@@ -378,7 +378,7 @@ Item {
     Binding {
         target: overlay.Window.window
         property: "color"
-        value: Theme.colors.bgBase
+        value: overlay.noPicture || overlay.editing ? Theme.colors.bgBase : Theme.colors.videoBackdrop
         when: overlay.Window.window !== null
     }
 
