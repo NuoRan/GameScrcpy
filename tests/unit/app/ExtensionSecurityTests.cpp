@@ -676,7 +676,12 @@ TEST_CASE("ADR-0112: a native extension with no DLL for this processor is refuse
         }
     }
     CHECK(missing);
-    TEST_CASE("R11: destroying the extension host while a native scan runs returns before the scan finishes")
+    CHECK(entry.value(QStringLiteral("native")).toMap().value(QStringLiteral("architectures")).toStringList() ==
+          QStringList{QString::fromStdString(elsewhere)});
+    CHECK_FALSE(entry.value(QStringLiteral("active")).toBool());
+}
+
+TEST_CASE("R11: destroying the extension host while a native scan runs returns before the scan finishes")
 {
     ApplicationScope application;
     const Fixture fixture;
@@ -713,6 +718,6 @@ TEST_CASE("ADR-0112: a native extension with no DLL for this processor is refuse
     host.reset();
     const auto spent = std::chrono::steady_clock::now() - before;
 
-    CHECK(spent < 3s);
+    CHECK(spent < std::chrono::seconds(3));
     CHECK_FALSE(fs::exists(fixture.user / "alice.scan"));
 }

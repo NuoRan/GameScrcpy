@@ -37,7 +37,7 @@ TEST_CASE("R11: extension storage keeps what a module wrote, and a file that is 
         CHECK_FALSE(store.unreadable());
     }
     {
-        const ModuleStore again(file);
+        ModuleStore again(file);
         CHECK(again.get("colour") == std::optional<std::string>("\"red\""));
     }
 

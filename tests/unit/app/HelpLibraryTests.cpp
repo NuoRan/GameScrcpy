@@ -940,7 +940,7 @@ TEST_CASE("ADR-0112: an extension's help is read in time that grows with its len
                           .titles = {{kEnglish, QStringLiteral("Slow %1").arg(index)}},
                           .texts = {{kEnglish, texts[index]}}});
     }
-    help.contents();
+    CHECK_FALSE(help.contents().isEmpty());
     REQUIRE(help.loaded());
     QElapsedTimer timer;
     timer.start();

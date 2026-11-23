@@ -316,5 +316,5 @@ TEST_CASE("R10: a wireless connect asked for while another one is running does n
         REQUIRE(waitUntil([&wireless] { return wireless.pendingAddress().isEmpty(); }));
         CHECK(wireless.connectedAddress() == QStringLiteral("192.168.1.30:5555"));
     }
-    gs::base::Reaper::shared().drain(std::chrono::seconds(20));
+    CHECK_FALSE(gs::base::Reaper::shared().drain(std::chrono::seconds(20)).has_value());
 }

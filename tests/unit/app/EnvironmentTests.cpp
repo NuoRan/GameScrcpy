@@ -2,6 +2,7 @@
 
 #include <gs/capture/Encoders.h>
 #include <gs/capture/FrameBuilder.h>
+#include <gs/platform/Speech.h>
 #include <gs/platform/TextReader.h>
 #include <gs/render/GraphicsDevice.h>
 

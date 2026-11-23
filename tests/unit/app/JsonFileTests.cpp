@@ -65,6 +65,12 @@ Settings withTheme(Settings settings, ThemeMode theme)
     return settings;
 }
 
+struct Marks {
+    std::vector<std::string> owners;
+
+    friend bool operator==(const Marks&, const Marks&) = default;
+};
+
 }
 
 TEST_CASE("without a file the settings are the defaults, and nothing is written until they change")
@@ -158,11 +164,6 @@ TEST_CASE("an unreadable settings file is set aside and the defaults are used")
 
 TEST_CASE("R11: a state file that is not settings keeps the file it cannot read, and refuses every write until it can")
 {
-    struct Marks {
-        std::vector<std::string> owners;
-
-        friend bool operator==(const Marks&, const Marks&) = default;
-    };
     const TemporaryDirectory directory;
     const auto path = directory.file("marks.json");
     writeFile(path, "{ not json");

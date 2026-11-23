@@ -43,6 +43,7 @@ using gs::app::LogicCaller;
 using gs::app::SaveProblem;
 using gs::app::StateFileKind;
 using gs::app::StateFileProblem;
+using gs::app::firstStateFileProblem;
 
 namespace {
 

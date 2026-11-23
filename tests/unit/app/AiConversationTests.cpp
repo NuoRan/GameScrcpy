@@ -375,9 +375,6 @@ TEST_CASE("a call with broken arguments or a refused target is answered with the
     CHECK(setup.kind(setup.conversation.count() - 1) == u"assistant");
 }
 
-check(setup.kind(setup.conversation.count() - 2) == u"notice");
-}
-
 TEST_CASE("a refused picture leads to one more try without pictures")
 {
     Setup setup;

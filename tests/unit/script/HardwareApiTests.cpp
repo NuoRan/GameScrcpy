@@ -744,7 +744,7 @@ export function wrong() {
 TEST_CASE("R11: a handler restarted with again restart closes the old resource before the new one opens")
 {
     Fixture fixture;
-    const ScriptId script = fixture.load(R"js(
+    fixture.load(R"js(
 ui.panel("p").on("click", async () => {
     const port = await hardware.open("serial:a");
     log.info("opened", port.isOpen);
