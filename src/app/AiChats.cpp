@@ -29,6 +29,7 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <optional>
@@ -247,6 +248,53 @@ QJsonArray newestEntriesThatFit(const QJsonArray& entries, qsizetype& room)
         kept.append(entries.at(index));
     }
     return kept;
+}
+
+std::error_code readWholeFile(const std::filesystem::path& file, std::string& bytes)
+{
+    std::error_code sized;
+    const std::uintmax_t size = std::filesystem::file_size(file, sized);
+    return sized ? sized : platform::readFile(file, static_cast<std::size_t>(size), bytes);
+}
+
+enum class AppendResult { Ok, OpenFailed, WriteFailed };
+
+bool endsWithNewline(const std::filesystem::path& file)
+{
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        return false;
+    }
+    in.seekg(-1, std::ios::end);
+    char last = '\0';
+    in.get(last);
+    return in && last == '\n';
+}
+
+AppendResult appendLines(const std::filesystem::path& file, const QByteArray& lines, std::uintmax_t size)
+{
+    const bool newline = size > 0 && !endsWithNewline(file);
+    std::ofstream out(file, std::ios::binary | std::ios::app);
+    if (!out) {
+        return AppendResult::OpenFailed;
+    }
+    if (newline) {
+        out.put('\n');
+    }
+    out.write(lines.constData(), lines.size());
+    out.flush();
+    const bool broken = !out;
+    out.close();
+    if (!broken && !out.fail()) {
+        return AppendResult::Ok;
+    }
+    std::error_code rolled;
+    std::filesystem::resize_file(file, size, rolled);
+    if (rolled) {
+        log::warning(kCategory, "the archive of the conversation could not be cut back after a failed write: {}",
+                     rolled.message());
+    }
+    return AppendResult::WriteFailed;
 }
 
 }
@@ -756,7 +804,7 @@ bool AiChats::open(const QString& id)
         return false;
     }
     std::string bytes;
-    if (platform::readFile(fileOf(id), kMostFileBytes, bytes)) {
+    if (readWholeFile(fileOf(id), bytes)) {
         return false;
     }
     const QJsonDocument document = QJsonDocument::fromJson(QByteArray::fromStdString(bytes));
@@ -773,13 +821,13 @@ bool AiChats::open(const QString& id)
     return true;
 }
 
-void AiChats::remove(const QString& id)
+QString AiChats::remove(const QString& id)
 {
     const auto found = std::ranges::find(m_entries, id, &Entry::id);
     if (found == m_entries.end()) {
-        return;
+        return {};
     }
-    forget(static_cast<std::size_t>(found - m_entries.begin()));
+    const QString problem = forget(static_cast<std::size_t>(found - m_entries.begin()));
     writeIndex();
     if (id == m_current) {
         m_conversation->clear();
@@ -787,18 +835,24 @@ void AiChats::remove(const QString& id)
         setCurrent({});
     }
     emit recentChanged();
+    return problem;
 }
 
-void AiChats::clearAll()
+QString AiChats::clearAll()
 {
     m_conversation->clear();
+    QString problem;
     while (!m_entries.empty()) {
-        forget(m_entries.size() - 1);
+        const QString failed = forget(m_entries.size() - 1);
+        if (problem.isEmpty()) {
+            problem = failed;
+        }
     }
     writeIndex();
     m_archived = false;
     setCurrent({});
     emit recentChanged();
+    return problem;
 }
 
 void AiChats::toggle()
@@ -869,7 +923,7 @@ void AiChats::load()
         }
         stale = true;
         std::string bytes;
-        if (platform::readFile(item.path(), kMostFileBytes, bytes)) {
+        if (readWholeFile(item.path(), bytes)) {
             continue;
         }
         const QJsonObject document = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
@@ -909,12 +963,20 @@ void AiChats::save()
     if (bytes.size() > static_cast<qsizetype>(kMostFileBytes)) {
         const AiChatSpill spill = aiSpillChat(document, static_cast<qsizetype>(kMostFileBytes));
         if (!spill.empty()) {
-            spillArchive(id, spill);
-            document = spill.kept;
-            bytes = QJsonDocument(document).toJson(QJsonDocument::Compact);
-            if (!m_archived) {
-                m_archived = true;
-                m_conversation->noteArchived(tr("Earlier messages are archived"));
+            const QString problem =
+                spillArchive(id, spill, m_conversation->archivedItems(), m_conversation->archivedTurns());
+            if (problem.isEmpty()) {
+                m_conversation->markArchived(spill.items.size(), spill.history.size());
+                document = spill.kept;
+                bytes = QJsonDocument(document).toJson(QJsonDocument::Compact);
+                if (!m_archived) {
+                    m_archived = true;
+                    m_conversation->noteArchived(tr("Earlier messages are archived"));
+                }
+            } else {
+                log::warning(kCategory, "the conversation was kept whole because its archive failed: {}",
+                             problem.toStdString());
+                m_conversation->noteArchiveProblem(tr("Earlier messages could not be archived: %1").arg(problem));
             }
         }
     }
@@ -960,11 +1022,25 @@ void AiChats::setCurrent(const QString& id)
     emit currentChanged();
 }
 
-void AiChats::forget(std::size_t index)
+QString AiChats::forget(std::size_t index)
 {
-    (void)platform::removeFile(fileOf(m_entries[index].id));
-    (void)platform::removeFile(archiveOf(m_entries[index].id));
+    const QString id = m_entries[index].id;
+    QString problem;
+    if (const std::error_code failed = platform::removeFile(fileOf(id))) {
+        log::warning(kCategory, "the conversation {} could not be deleted: {}", id.toStdString(), failed.message());
+        problem = tr("The conversation file could not be deleted");
+    }
+    for (const std::filesystem::path& archive : {archiveLinesOf(id), archiveOf(id)}) {
+        if (const std::error_code failed = platform::removeFile(archive)) {
+            log::warning(kCategory, "the archive {} could not be deleted: {}",
+                         archive.filename().string(), failed.message());
+            if (problem.isEmpty()) {
+                problem = tr("The archive of the conversation could not be deleted");
+            }
+        }
+    }
     m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(index));
+    return problem;
 }
 
 std::filesystem::path AiChats::fileOf(const QString& id) const
@@ -977,50 +1053,73 @@ std::filesystem::path AiChats::archiveOf(const QString& id) const
     return m_folder / std::filesystem::path(id.toStdWString() + std::wstring(kArchiveSuffix));
 }
 
-bool AiChats::hasArchive(const QString& id) const
+std::filesystem::path AiChats::archiveLinesOf(const QString& id) const
 {
-    std::error_code error;
-    const auto size = std::filesystem::file_size(archiveOf(id), error);
-    return !error && size > 0;
+    return m_folder / std::filesystem::path(id.toStdWString() + std::wstring(kArchiveLinesSuffix));
 }
 
-void AiChats::spillArchive(const QString& id, const AiChatSpill& spill)
+bool AiChats::hasArchive(const QString& id) const
 {
-    QJsonArray items;
-    QJsonArray history;
-    std::error_code sized;
-    const std::uintmax_t saved = std::filesystem::file_size(archiveOf(id), sized);
-    if (!sized && saved > 0) {
-        std::string bytes;
-        if (const std::error_code failed =
-                platform::readFile(archiveOf(id), static_cast<std::size_t>(saved), bytes)) {
-            log::warning(kCategory, "the archive of the conversation cannot be read: {}", failed.message());
-            return;
+    for (const std::filesystem::path& file : {archiveLinesOf(id), archiveOf(id)}) {
+        std::error_code error;
+        const auto size = std::filesystem::file_size(file, error);
+        if (!error && size > 0) {
+            return true;
         }
-        const QJsonObject found = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
-        if (found.value(u"format"_s).toString() != kArchiveFormat) {
-            log::warning(kCategory, "the archive of the conversation is not an archive this program wrote");
-            return;
-        }
-        items = found.value(u"items"_s).toArray();
-        history = found.value(u"history"_s).toArray();
     }
-    for (const QJsonValue& each : spill.items) {
-        items.append(each);
-    }
-    for (const QJsonValue& each : spill.history) {
-        history.append(each);
-    }
-    const QJsonObject archive{{u"format"_s, kArchiveFormat.toString()}, {u"version"_s, kVersion},
-                              {u"id"_s, id},                        {u"items"_s, items},
-                              {u"history"_s, history}};
-    const QByteArray bytes = QJsonDocument(archive).toJson(QJsonDocument::Compact);
+    return false;
+}
+
+QString AiChats::spillArchive(const QString& id, const AiChatSpill& spill, qsizetype fromItem, qsizetype fromTurn)
+{
+    const std::filesystem::path file = archiveLinesOf(id);
     std::error_code made;
     std::filesystem::create_directories(m_folder, made);
-    if (const std::error_code failed =
-            platform::writeFileAtomically(archiveOf(id), std::string_view(bytes.constData(), bytes.size()))) {
-        log::warning(kCategory, "the archive of the conversation could not be saved: {}", failed.message());
+    if (made) {
+        log::warning(kCategory, "the archive of the conversation could not be made: {}", made.message());
+        return tr("the archive file could not be made");
     }
+    std::error_code measured;
+    std::uintmax_t size = std::filesystem::file_size(file, measured);
+    if (measured == std::errc::no_such_file_or_directory) {
+        size = 0;
+    } else if (measured) {
+        log::warning(kCategory, "the archive of the conversation cannot be reached: {}", measured.message());
+        return tr("the archive file cannot be reached");
+    }
+    QByteArray lines;
+    qsizetype firstItem = std::max<qsizetype>(0, fromItem);
+    qsizetype firstTurn = std::max<qsizetype>(0, fromTurn);
+    if (size == 0) {
+        const QJsonObject header{
+            {u"format"_s, kArchiveFormat.toString()}, {u"version"_s, kVersion}, {u"id"_s, id}};
+        lines += QJsonDocument(header).toJson(QJsonDocument::Compact);
+        lines += '\n';
+        firstItem = 0;
+        firstTurn = 0;
+    }
+    const auto record = [&lines](QStringView kind, const QJsonValue& entry) {
+        lines += QJsonDocument(QJsonObject{{u"kind"_s, kind.toString()}, {u"value"_s, entry}})
+                     .toJson(QJsonDocument::Compact);
+        lines += '\n';
+    };
+    for (qsizetype index = firstItem; index < spill.items.size(); ++index) {
+        record(u"item"_s, spill.items.at(index));
+    }
+    for (qsizetype index = firstTurn; index < spill.history.size(); ++index) {
+        record(u"turn"_s, spill.history.at(index));
+    }
+    if (lines.isEmpty()) {
+        return {};
+    }
+    const AppendResult appended = appendLines(file, lines, size);
+    if (appended == AppendResult::Ok) {
+        return {};
+    }
+    if (appended == AppendResult::OpenFailed) {
+        return tr("the archive file could not be opened");
+    }
+    return tr("the archive file could not be written");
 }
 
 }

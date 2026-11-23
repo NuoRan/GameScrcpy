@@ -86,6 +86,7 @@ public:
     static constexpr std::size_t kMostFileBytes = 16 * 1024 * 1024;
     static constexpr std::wstring_view kIndexName = L"chats.idx";
     static constexpr std::wstring_view kArchiveSuffix = L".archive.json";
+    static constexpr std::wstring_view kArchiveLinesSuffix = L".archive.jsonl";
 
     AiChats(AiConversation::ProviderFactory provider, AiToolRunner* tools, const HelpLibrary* help,
             std::filesystem::path folder, QObject* parent = nullptr);
@@ -106,8 +107,8 @@ public:
     Q_INVOKABLE bool send(const QString& text, const QVariantMap& context);
     Q_INVOKABLE void newConversation();
     Q_INVOKABLE bool open(const QString& id);
-    Q_INVOKABLE void remove(const QString& id);
-    Q_INVOKABLE void clearAll();
+    Q_INVOKABLE QString remove(const QString& id);
+    Q_INVOKABLE QString clearAll();
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void openWindow();
     Q_INVOKABLE void noteContext(const QVariantMap& context);
@@ -132,11 +133,13 @@ private:
     void save();
     void writeIndex() const;
     void setCurrent(const QString& id);
-    void forget(std::size_t index);
+    [[nodiscard]] QString forget(std::size_t index);
     [[nodiscard]] std::filesystem::path fileOf(const QString& id) const;
     [[nodiscard]] std::filesystem::path archiveOf(const QString& id) const;
+    [[nodiscard]] std::filesystem::path archiveLinesOf(const QString& id) const;
     [[nodiscard]] bool hasArchive(const QString& id) const;
-    void spillArchive(const QString& id, const AiChatSpill& spill);
+    [[nodiscard]] QString spillArchive(const QString& id, const AiChatSpill& spill, qsizetype fromItem,
+                                       qsizetype fromTurn);
 
     static inline AiChats* s_instance = nullptr;
 

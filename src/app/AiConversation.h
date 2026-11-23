@@ -73,6 +73,7 @@ class AiConversation : public QAbstractListModel
 public:
     static constexpr int kMostRounds = 24;
     static inline const QString kArchiveMark = QStringLiteral("archive");
+    static inline const QString kArchiveProblemMark = QStringLiteral("archive-problem");
 
     enum Role {
         KindRole = Qt::UserRole + 1,
@@ -130,7 +131,11 @@ public:
     Q_INVOKABLE void clear();
     Q_INVOKABLE void note(const QString& text);
     void noteArchived(const QString& text);
+    void noteArchiveProblem(const QString& text);
     [[nodiscard]] bool archiveNoted() const;
+    [[nodiscard]] qsizetype archivedItems() const noexcept { return m_archivedItems; }
+    [[nodiscard]] qsizetype archivedTurns() const noexcept { return m_archivedTurns; }
+    void markArchived(qsizetype items, qsizetype turns);
 
 signals:
     void contextChanged();
@@ -191,6 +196,8 @@ private:
     std::size_t m_next = 0;
     AiTurn m_round;
     int m_rounds = 0;
+    qsizetype m_archivedItems = 0;
+    qsizetype m_archivedTurns = 0;
     int m_streamRow = -1;
     int m_thinkRow = -1;
     int m_toolRow = -1;
