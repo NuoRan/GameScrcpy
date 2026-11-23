@@ -918,6 +918,7 @@ if(GS_BUILD_APP)
             Qt6::Gui
             Qt6::Network
             Qt6::Qml
+            d3d11
             ws2_32
             gdi32
             ole32
