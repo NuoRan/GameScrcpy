@@ -2,6 +2,7 @@ package com.gamescrcpy.server.video;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.protocol.Enums.MediaKind;
@@ -10,8 +11,11 @@ import com.gamescrcpy.protocol.Media;
 import com.gamescrcpy.protocol.Messages.VideoSessionInfo;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
 import com.gamescrcpy.server.video.FakeEncoding.Script;
+import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +40,11 @@ class VideoStreamerTest {
     }
 
     private void start(VideoSettings settings, List<Encoder> encoders, boolean paused) {
-        streamer = new VideoStreamer(factory, encoders, (e, w, h) -> true, displays, channel, new SessionCounter(),
+        start(settings, encoders, paused, channel);
+    }
+
+    private void start(VideoSettings settings, List<Encoder> encoders, boolean paused, VideoPackets.Sink sink) {
+        streamer = new VideoStreamer(factory, encoders, (e, w, h) -> true, displays, sink, new SessionCounter(),
                 listener, settings, paused, TimeUnit.SECONDS.toNanos(1));
         thread = new Thread(streamer, "test-video");
         thread.start();
@@ -72,6 +80,22 @@ class VideoStreamerTest {
     private static int keyFrameCalls(FakeEncoding.Session session) {
         synchronized (session.calls) {
             return Collections.frequency(session.calls, "keyFrame");
+        }
+    }
+
+    private static final class BlockingSink implements VideoPackets.Sink {
+        final CountDownLatch writing = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+
+        @Override
+        public void write(byte[] header, ByteBuffer payload) throws IOException {
+            writing.countDown();
+            try {
+                release.await(FakeEncoding.WAIT_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IOException("the video channel closed");
         }
     }
 
@@ -192,10 +216,26 @@ class VideoStreamerTest {
     }
 
     @Test
-    void brokenChannelEndsTheStreamer() throws Exception {
+    void r11ABrokenChannelIsReported() throws Exception {
         channel.broken = true;
         start(VideoCodec.H264);
         awaitEnd();
+        assertEquals("warning channelUnavailable: the video channel closed: channel closed", listener.nextNotice());
+        assertTrue(factory.awaitOpened().closed);
+    }
+
+    @Test
+    void r11AStoppedStreamerIsNotReported() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        final BlockingSink sink = new BlockingSink();
+        start(settings(VideoCodec.H264), FakeEncoding.ENCODERS, false, sink);
+        assertTrue(sink.writing.await(FakeEncoding.WAIT_SECONDS, TimeUnit.SECONDS));
+
+        streamer.stop();
+        sink.release.countDown();
+        awaitEnd();
+
+        assertNull(listener.notices.poll(300, TimeUnit.MILLISECONDS));
         assertTrue(factory.awaitOpened().closed);
     }
 

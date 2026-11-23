@@ -172,6 +172,12 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
+    private boolean stopping() {
+        synchronized (lock) {
+            return stopped;
+        }
+    }
+
     @Override
     public void run() {
         try {
@@ -208,6 +214,13 @@ public final class VideoStreamer implements Runnable {
                 stream(attempt, display, wanted);
             }
         } catch (IOException e) {
+            if (stopping()) {
+                Log.d("video stopped: " + e.getMessage());
+                return;
+            }
+            Log.w("video stopped: " + e.getMessage(), e);
+            listener.notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE,
+                    "the video channel closed: " + e.getMessage());
         }
     }
 
