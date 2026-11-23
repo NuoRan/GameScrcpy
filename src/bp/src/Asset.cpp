@@ -752,18 +752,47 @@ Json defaultOf(const Asset& asset, const Type& type, int depth, const Context* c
 
 }
 
+namespace {
+
+std::string readProblemCode(const std::string& error)
+{
+    if (error == "The blueprint file is not a JSON object") {
+        return "blueprint.not-object";
+    }
+    if (error == "The file is not a GameScrcpy blueprint") {
+        return "blueprint.not-blueprint";
+    }
+    if (error.starts_with("The blueprint was written by a newer GameScrcpy")) {
+        return "blueprint.version-newer";
+    }
+    if (error.starts_with("member \"version\"")) {
+        return "blueprint.version-invalid";
+    }
+    if (error.starts_with("the unknown blueprint kind")) {
+        return "blueprint.kind-unknown";
+    }
+    if (error.starts_with("member \"")) {
+        return "blueprint.member";
+    }
+    return "blueprint.invalid";
+}
+
+}
+
 ReadResult readAsset(std::string_view json)
 {
     ReadResult result;
     const Json root = Json::parse(json.begin(), json.end(), nullptr, false);
     if (root.is_discarded() || !root.is_object()) {
         result.error = "The blueprint file is not a JSON object";
+        result.code = "blueprint.not-object";
         return result;
     }
     std::string error;
     const Fields fields(root, error);
     if (fields.text("format") != kFormatText) {
         result.error = "The file is not a GameScrcpy blueprint";
+        result.code = "blueprint.not-blueprint";
         return result;
     }
     const double version = fields.number("version", 0);
@@ -774,6 +803,7 @@ ReadResult readAsset(std::string_view json)
         result.error = "The blueprint was written by a newer GameScrcpy (file version "
                      + std::to_string(static_cast<long long>(version)) + ", this version reads "
                      + std::to_string(kVersion) + ")";
+        result.code = "blueprint.version-newer";
         return result;
     }
     if (error.empty() && version < 1) {
@@ -850,6 +880,7 @@ ReadResult readAsset(std::string_view json)
     }
     if (!error.empty()) {
         result.error = error;
+        result.code = readProblemCode(error);
         return result;
     }
     result.asset = std::move(asset);

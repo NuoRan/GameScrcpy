@@ -125,6 +125,25 @@ TEST_CASE("R10: the reader refuses what the format does not allow")
     CHECK_FALSE(sharedParam.asset.has_value());
 }
 
+TEST_CASE("R10: a refused blueprint carries the code that says what is wrong")
+{
+    CHECK(read("not json").code == "blueprint.not-object");
+    CHECK(read("[]").code == "blueprint.not-object");
+    CHECK(read(R"({"format":"other","version":1,"kind":"profile"})").code == "blueprint.not-blueprint");
+    CHECK(read(R"({"format":"gamescrcpy.blueprint"})").code == "blueprint.version-invalid");
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1.5,"kind":"profile"})").code ==
+          "blueprint.version-invalid");
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":2,"kind":"profile"})").code ==
+          "blueprint.version-newer");
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"nonsense"})").code ==
+          "blueprint.kind-unknown");
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":3})").code ==
+          "blueprint.member");
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
+              {"id":"g1","kind":"nonsense"}]})").code == "blueprint.invalid");
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile"})").code.empty());
+}
+
 TEST_CASE("R10: a fresh id is one past the largest of its prefix")
 {
     const gs::bp::ReadResult made = read(R"({

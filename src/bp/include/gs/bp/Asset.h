@@ -149,6 +149,7 @@ struct Asset {
 
 struct ReadResult {
     std::optional<Asset> asset;
+    std::string code;
     std::string error;
 };
 

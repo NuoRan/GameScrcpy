@@ -520,6 +520,7 @@ if(GS_BUILD_APP)
             unit/app/OfflineNetworkTests.cpp
             unit/app/PhoneFilesTests.cpp
             unit/app/PhoneStatusTests.cpp
+            unit/app/ProblemTextTests.cpp
             unit/app/ProfileEditorTests.cpp
             unit/app/ProfileFormTests.cpp
             unit/app/ProfileLibraryTests.cpp
@@ -783,6 +784,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ProfileForm.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ProblemText.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ProblemText.h"
             "${PROJECT_SOURCE_DIR}/src/app/QrPicture.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/QrPicture.h"
             "${PROJECT_SOURCE_DIR}/src/app/QtConversions.h"
@@ -1135,6 +1138,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/JsonFile.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ProfileLibrary.h"
+        "${PROJECT_SOURCE_DIR}/src/app/ProblemText.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ProblemText.h"
         "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.h"
         "${PROJECT_SOURCE_DIR}/src/app/Settings.cpp"
