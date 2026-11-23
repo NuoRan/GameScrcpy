@@ -693,6 +693,7 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentifier.h"
             "${PROJECT_SOURCE_DIR}/src/app/DevicePresentation.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DevicePresentation.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceReach.h"
             "${PROJECT_SOURCE_DIR}/src/app/DiagnosticsBundle.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DiagnosticsBundle.h"
             "${PROJECT_SOURCE_DIR}/src/app/DraftDiff.cpp"

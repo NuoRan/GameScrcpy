@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DeviceReach.h"
+
 #include <gs/adb/DeviceList.h>
 #include <gs/session/SessionState.h>
 
@@ -20,11 +22,11 @@ struct DevicePresentation {
     int rank = 0;
 
     [[nodiscard]] static DevicePresentation of(session::SessionPhase phase,
-                                               const std::optional<session::SessionFailure>& failure, bool listed,
-                                               adb::DeviceState state, bool reconnecting = false);
+                                               const std::optional<session::SessionFailure>& failure, DeviceReach reach,
+                                               adb::DeviceState state);
     [[nodiscard]] static DevicePresentation ofAoa(session::SessionPhase phase,
-                                                  const std::optional<session::SessionFailure>& failure, bool listed,
-                                                  bool driverReady);
+                                                  const std::optional<session::SessionFailure>& failure,
+                                                  DeviceReach reach, bool driverReady);
     [[nodiscard]] static QString toneName(Tone tone);
     [[nodiscard]] static QString nameOf(const QString& marketName, const QString& manufacturer, const QString& model);
     [[nodiscard]] static QString serviceLabel(const QString& serviceName);

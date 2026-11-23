@@ -489,6 +489,35 @@ TEST_CASE("a key held while its profile is rebuilt keeps working in the new engi
     CHECK(host.activeTouches() == 0);
 }
 
+TEST_CASE("R11: a rebuilt profile is a different profile even when it carries the same id, so held keys are let go")
+{
+    constexpr std::string_view kBefore = R"({"format":"gamescrcpy.profile","version":3,
+        "controls":[{"id":"move","type":"wasd","inputs":{"up":"KeyW"}},
+                    {"id":"look","type":"camera","lockKey":"Tab","inputs":{"look":"Mouse.Move"}}]})";
+    constexpr platform::RawKey kW{.makeCode = 0x11};
+    constexpr platform::RawKey kWUp{.makeCode = 0x11, .released = true};
+
+    const std::shared_ptr<const input::Profile> rebuilt = profileOf(kBefore);
+    const std::shared_ptr<const input::Profile> same = rebuilt;
+
+    RecordingSink sink;
+    const auto channel = std::make_shared<ControlChannel>();
+    channel->attach(sink);
+    channel->setVideo(7, 2400, 1080);
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(channel, 0us);
+    host.setProfile(rebuilt, 0us);
+    host.setActive(true, 0us);
+    host.key(kW, 1000us);
+    CHECK(host.activeTouches() == 1);
+
+    host.setProfile(same, 2000us, true);
+    CHECK(host.activeTouches() == 1);
+    host.setProfile(profileOf(kBefore), 3000us);
+    CHECK(host.activeTouches() == 0);
+    host.key(kWUp, 4000us);
+}
+
 TEST_CASE("a temporary cursor brings the cursor out while locked, and leaving the window or the phone puts it back (ADR-0094)")
 {
     constexpr std::string_view kShooter = R"({"format":"gamescrcpy.profile","version":3,

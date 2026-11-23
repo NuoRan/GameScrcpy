@@ -532,11 +532,25 @@ void WirelessController::identify(std::vector<std::uint32_t> open)
     base::Reaper::shared().retireThread(m_identifyTask, "finding the phone on the network");
     m_identifyTask = std::jthread([this, attempt, open = std::move(open), id = m_networkId,
                                    client = m_adb](const std::stop_token& stop) {
+        const adb::AdbResult<std::vector<adb::DeviceEntry>> devices = client.devices(stop);
+        if (stop.stop_requested()) {
+            return;
+        }
+        if (!devices) {
+            post([this, attempt, message = QString::fromStdString(devices.error().message)] {
+                if (attempt != m_networkAttempt) {
+                    return;
+                }
+                m_identifying = false;
+                qWarning().noquote() << "the network search cannot tell which phones are already connected:" << message;
+                setNetwork(QStringLiteral("searching"), message);
+            });
+            return;
+        }
         std::vector<std::string> known;
-        if (const adb::AdbResult<std::vector<adb::DeviceEntry>> devices = client.devices(stop); devices) {
-            for (const adb::DeviceEntry& device : *devices) {
-                known.push_back(device.serial);
-            }
+        known.reserve(devices->size());
+        for (const adb::DeviceEntry& device : *devices) {
+            known.push_back(device.serial);
         }
         QString found;
         std::vector<std::uint32_t> rejected;

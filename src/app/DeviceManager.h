@@ -9,6 +9,7 @@
 #include "ControlChannel.h"
 #include "DeviceBatch.h"
 #include "DeviceCommands.h"
+#include "DeviceReach.h"
 #include "FailureAdvice.h"
 #include "FileTransfers.h"
 #include "FilterBudget.h"
@@ -452,7 +453,10 @@ private:
         QString task;
         QString serial;
         std::chrono::steady_clock::time_point deadline;
-        int tries = 0;
+        std::chrono::steady_clock::time_point wakeDeadline{};
+        bool wakes = false;
+        bool woke = false;
+        bool connecting = false;
     };
 
     QString launchTask(const QString& id, const QString& serial, int attempt, bool scheduled = false,
@@ -462,9 +466,11 @@ private:
     void endTask(quint64 number, const QString& result, const QString& message);
     void stopTasksOn(const QString& serial, const QString& result);
     void checkSchedules();
+    void armScheduleClock();
+    void scheduleClockFired();
     void queueScheduledStart(const TaskEntry& entry, const QString& serial);
     void advanceScheduledStarts();
-    void startScheduled(const QString& task, const QString& serial, bool connected);
+    void startScheduled(const ScheduledStart& start);
     void scheduledUnreachable(const ScheduledStart& start);
     void connectWireless(const QString& address, bool afterRestart = false);
     void recordTaskRun(QVariantMap entry);
@@ -495,6 +501,7 @@ private:
         QString serial;
         QString model;
         adb::DeviceState state = adb::DeviceState::Unknown;
+        DeviceReach reach = DeviceReach::Offline;
         bool listed = true;
         session::SessionState session;
         QString manufacturer;
@@ -514,10 +521,10 @@ private:
         QString androidRelease;
         QString marketName;
         bool identifying = false;
+        QString identifyProblem;
+        QString reconnectProblem;
         bool transportChosen = false;
-        bool wasOnline = false;
         std::chrono::steady_clock::time_point graceUntil{};
-        bool reconnecting = false;
         std::optional<session::TransportKind> link;
         bool diagnostics = false;
         QVariantMap stats;
@@ -657,10 +664,13 @@ private:
     void setAdbFailure(std::optional<session::SessionFailure> failure);
     void describeRendering();
     void devicesChanged(const adb::TrackerUpdate& update);
+    void offlineGraceExpired();
     void autoMirrorArrivals();
     void sessionChanged(const QString& serial, const session::SessionState& state);
     void identify(Row& row);
-    void identified(const QString& serial, const std::optional<adb::DeviceInfo>& info);
+    void identified(const QString& serial, const std::optional<adb::DeviceInfo>& info, const QString& problem);
+    void adoptDeviceIdMapping(const QString& serial, const QString& deviceId);
+    [[nodiscard]] QString deviceIdOf(const QString& serial) const;
     void openMirror(Row& row);
     void showLatencyTest(Row& row);
     void stepAside(MirrorWindow& window) const;
@@ -722,7 +732,7 @@ private:
     void checkBudget(const QString& serial);
     [[nodiscard]] int indexOf(const QString& serial) const;
     void rowChanged(int index);
-    [[nodiscard]] static bool isTwin(const Row& row, const Row& other) noexcept;
+    [[nodiscard]] QString identityOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
     [[nodiscard]] QVariantList linksOf(const Row& row) const;
     void removeRow(int index);
@@ -842,7 +852,7 @@ private:
     NativeJobs* m_jobs = nullptr;
     QPointer<ExtensionLogic> m_extensionLogic;
     InputController* m_input = nullptr;
-    QString m_inputProfileKey;
+    std::shared_ptr<const input::Profile> m_inputProfile;
     ProfileLibrary* m_library = nullptr;
     std::shared_ptr<const input::Profile> m_override;
     std::filesystem::path m_overrideFolder;
@@ -890,6 +900,7 @@ private:
     adb::TrackerUpdate m_lastDevices;
     AutoMirror m_autoMirror;
     std::map<QString, std::array<QString, 3>> m_knownNames;
+    std::map<QString, QString> m_knownDeviceIds;
     QSortFilterProxyModel m_sorted;
     std::map<QString, QString> m_chosenLink;
     std::unique_ptr<adb::DeviceTracker> m_tracker;
@@ -906,11 +917,10 @@ private:
     QPointer<ComponentLibrary> m_components;
     std::vector<std::unique_ptr<TaskRun>> m_taskRuns;
     QVariantList m_taskHistory;
-    QTimer m_taskClock;
     quint64 m_lastTaskRun = 0;
     QDateTime m_lastScheduleCheck;
     std::vector<ScheduledStart> m_scheduledStarts;
-    QTimer m_scheduleWait;
+    QTimer m_scheduleClock;
     bool m_trayNoticeShown = false;
     bool m_quitting = false;
     std::unique_ptr<UsbPhoneWatcher> m_usb;

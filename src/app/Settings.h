@@ -1071,6 +1071,7 @@ struct DeviceSettings {
     static constexpr std::size_t kMaxCompanionSecret = 2048;
     static constexpr std::size_t kMaxFrameTaps = 64;
     static constexpr std::size_t kMaxFrameTapLength = 129;
+    static constexpr std::size_t kMaxUsbSerialLength = 128;
 
     Transport transport = Transport::Default;
     std::string profile;
@@ -1084,6 +1085,7 @@ struct DeviceSettings {
     std::string companionPhone;
     std::string companionKey;
     std::string companionPc;
+    std::string usbSerial;
     CaptureSettings capture;
     std::vector<std::string> frameTaps;
 
@@ -1102,6 +1104,7 @@ struct DeviceSettings {
         v.text("companionPhone", m.companionPhone, kMaxCompanionHex);
         v.text("companionKey", m.companionKey, kMaxCompanionSecret);
         v.text("companionPc", m.companionPc, kMaxCompanionHex);
+        v.text("usbSerial", m.usbSerial, kMaxUsbSerialLength);
         v.object("capture", m.capture);
         v.textList("frameTaps", m.frameTaps, kMaxFrameTaps, kMaxFrameTapLength);
     }
@@ -1118,6 +1121,10 @@ struct RejectedOverride {
     friend bool operator==(const RejectedOverride&, const RejectedOverride&) = default;
 };
 
+using DeviceMap = std::map<std::string, DeviceSettings, std::less<>>;
+
+[[nodiscard]] std::string deviceIdForUsbSerial(const DeviceMap& devices, std::string_view usbSerial);
+
 [[nodiscard]] std::vector<RejectedOverride> rejectedOverrides(const DeviceSettings& device);
 [[nodiscard]] Settings effectiveSettings(const Settings& global, const DeviceSettings& device,
                                          std::vector<RejectedOverride>* rejected = nullptr);
@@ -1129,7 +1136,7 @@ bool rememberClosedStart(DeviceSettings& device, std::string_view package);
 struct Devices {
     static constexpr std::size_t kMaxIdLength = 256;
 
-    std::map<std::string, DeviceSettings, std::less<>> byId;
+    DeviceMap byId;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)

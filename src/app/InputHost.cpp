@@ -328,9 +328,9 @@ void InputHost::setChannel(std::shared_ptr<ControlChannel> channel, Microseconds
     followPad(now);
 }
 
-void InputHost::setProfile(std::shared_ptr<const input::Profile> profile, Microseconds now, bool revision)
+void InputHost::setProfile(std::shared_ptr<const input::Profile> profile, Microseconds now, bool sameProfile)
 {
-    if (!revision) {
+    if (!sameProfile) {
         m_down.clear();
         m_pushed.clear();
     }

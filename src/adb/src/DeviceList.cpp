@@ -82,7 +82,11 @@ std::vector<DeviceEntry> parseDeviceList(std::string_view text)
             } else if (key == "device") {
                 entry.device = std::string(value);
             } else if (key == "transport_id") {
-                std::from_chars(value.data(), value.data() + value.size(), entry.transportId);
+                std::uint64_t parsed = 0;
+                const std::from_chars_result read = std::from_chars(value.data(), value.data() + value.size(), parsed);
+                if (read.ec == std::errc{} && read.ptr == value.data() + value.size()) {
+                    entry.transportId = parsed;
+                }
             }
         }
         devices.push_back(std::move(entry));

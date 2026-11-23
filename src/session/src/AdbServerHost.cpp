@@ -526,8 +526,9 @@ private:
     {
         const std::optional<std::uint64_t> used = m_attemptTransport;
         bool serverRestarted = false;
-        bool wentAway = away;
-        std::optional<std::uint64_t> fresh;
+        bool vanished = away;
+        bool unconfirmed = false;
+        bool back = false;
         bool exited = false;
         {
             const adb::DeviceTracker tracker(m_client.port(), [&](const adb::TrackerUpdate& update) {
@@ -538,25 +539,35 @@ private:
                 }
                 const auto entry = std::ranges::find(update.devices, m_serial, &adb::DeviceEntry::serial);
                 if (entry == update.devices.end() || entry->state != adb::DeviceState::Device) {
-                    wentAway = true;
+                    vanished = true;
                     return;
                 }
-                if (!used || serverRestarted || wentAway || entry->transportId != *used) {
-                    fresh = entry->transportId;
+                if (serverRestarted || (used && entry->transportId && *entry->transportId != *used) || vanished) {
+                    back = true;
                     m_changed.notify_all();
+                    return;
+                }
+                if (!used) {
+                    unconfirmed = true;
                 }
             });
             std::unique_lock lock(m_mutex);
-            m_changed.wait_until(lock, stop, deadline, [&] { return fresh.has_value() || m_exitCode.has_value(); });
+            m_changed.wait_until(lock, stop, deadline, [&] { return back || m_exitCode.has_value(); });
             exited = m_exitCode.has_value();
         }
         if (exited) {
             return makeUnexpected(failure(FailureKind::ServerEnded, "the server exited while the connection was lost"));
         }
-        if (!fresh) {
-            return makeUnexpected(stop.stop_requested() ? cancelled()
-                                                        : failure(FailureKind::ConnectionLost,
-                                                                  "the device did not come back on adb"));
+        if (!back) {
+            if (stop.stop_requested()) {
+                return makeUnexpected(cancelled());
+            }
+            if (unconfirmed) {
+                return makeUnexpected(failure(FailureKind::ConnectionLost,
+                                              "adb lists no transport_id, so the device that came back cannot be told "
+                                              "apart from the one that went away"));
+            }
+            return makeUnexpected(failure(FailureKind::ConnectionLost, "the device did not come back on adb"));
         }
         log::info(kLog, "[{}] the device is back on adb", m_id);
         return {};

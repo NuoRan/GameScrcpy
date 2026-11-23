@@ -1339,7 +1339,10 @@ void SessionController::autoScreenOff()
     protocol::SetDisplayPower power;
     power.on = false;
     if (!m_session->send(power)) {
-        m_autoScreenOffPending.store(true, std::memory_order_release);
+        qWarning("%s: the phone did not take the request to turn its screen off", qUtf8Printable(m_serial));
+        m_autoScreenOff.store(false, std::memory_order_relaxed);
+        m_autoScreenOffPending.store(false, std::memory_order_release);
+        emit screenAsleepRefused();
         return;
     }
     qInfo("%s: the screen is turned off while mirroring", qUtf8Printable(m_serial));

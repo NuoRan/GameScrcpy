@@ -189,7 +189,7 @@ bool InputController::binds(input::InputSource source) const
     return found != m_scriptKeys.end() && std::binary_search(found->second.begin(), found->second.end(), source);
 }
 
-void InputController::setProfile(std::shared_ptr<const input::Profile> profile, bool revision)
+void InputController::setProfile(std::shared_ptr<const input::Profile> profile, bool sameProfile)
 {
     m_hasProfile = profile != nullptr;
     m_bound.clear();
@@ -204,8 +204,8 @@ void InputController::setProfile(std::shared_ptr<const input::Profile> profile, 
     if (!m_hasProfile) {
         setTextInput(false);
     }
-    m_capture.post([host = &m_host, next = std::move(profile), revision] {
-        host->setProfile(next, platform::InputCapture::now(), revision);
+    m_capture.post([host = &m_host, next = std::move(profile), sameProfile] {
+        host->setProfile(next, platform::InputCapture::now(), sameProfile);
     });
     apply();
 }

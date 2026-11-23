@@ -963,6 +963,19 @@ RejectedOverride::Why whyRejected(std::string_view path)
 
 }
 
+std::string deviceIdForUsbSerial(const DeviceMap& devices, std::string_view usbSerial)
+{
+    if (usbSerial.empty()) {
+        return {};
+    }
+    for (const auto& [id, device] : devices) {
+        if (device.usbSerial == usbSerial) {
+            return id;
+        }
+    }
+    return {};
+}
+
 std::vector<RejectedOverride> rejectedOverrides(const DeviceSettings& device)
 {
     std::vector<RejectedOverride> rejected;

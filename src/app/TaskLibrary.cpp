@@ -342,6 +342,43 @@ QDateTime lastDueTime(const TaskEntry& entry, const QDateTime& now)
     return {};
 }
 
+namespace {
+
+bool scheduledOn(const TaskEntry& entry, const QDate& day)
+{
+    return entry.schedule != u"weekly" || entry.days.contains(day.dayOfWeek());
+}
+
+}
+
+QDateTime nextDueTime(const TaskEntry& entry, const QDateTime& now)
+{
+    const QTime time = QTime::fromString(entry.time, QStringLiteral("HH:mm"));
+    if (!hasSchedule(entry) || !time.isValid() || !now.isValid()) {
+        return {};
+    }
+    if (entry.schedule == u"once" && !entry.lastScheduled.isEmpty()) {
+        return {};
+    }
+    for (int ahead = 0; ahead <= kDaysInWeek; ++ahead) {
+        const QDate day = now.date().addDays(ahead);
+        if (!scheduledOn(entry, day) || entry.lastScheduled == day.toString(Qt::ISODate)) {
+            continue;
+        }
+        const QDateTime at(day, time, now.timeZone());
+        if (!at.isValid()) {
+            return {};
+        }
+        if (at > now) {
+            return at;
+        }
+        if (at.msecsTo(now) <= kScheduleWindowMs) {
+            return now;
+        }
+    }
+    return {};
+}
+
 ScheduleCheck checkSchedule(const TaskEntry& entry, const QDateTime& previous, const QDateTime& now)
 {
     if (entry.schedule == u"once" && !entry.lastScheduled.isEmpty()) {
