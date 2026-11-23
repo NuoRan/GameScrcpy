@@ -18,8 +18,6 @@ QtObject {
     property var notices: []
     property ListModel consoleLines: ListModel {}
 
-    signal referencesChanged()
-
     function newFileMenu() {
         return [
             { id: "code", title: "Code file", detail: "helper.ts", icon: "code-xml", kind: "code", path: "" },
