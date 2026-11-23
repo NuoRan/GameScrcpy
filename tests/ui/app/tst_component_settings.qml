@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import GameScrcpy.App
 
 Item {
     id: root
