@@ -23,11 +23,16 @@ struct CaptureDeviceInfo {
     friend bool operator==(const CaptureDeviceInfo&, const CaptureDeviceInfo&) = default;
 };
 
+struct CaptureDeviceList {
+    std::vector<CaptureDeviceInfo> devices;
+    std::string problem;
+};
+
 [[nodiscard]] CaptureBus captureBusOf(std::wstring_view instanceId) noexcept;
 [[nodiscard]] bool hardwareCaptureDevice(std::wstring_view instanceId, bool virtualCamera) noexcept;
 [[nodiscard]] bool builtInCamera(const CaptureDeviceInfo& device) noexcept;
 [[nodiscard]] std::string shortHash(std::wstring_view text);
-[[nodiscard]] std::vector<CaptureDeviceInfo> listCaptureDevices();
+[[nodiscard]] CaptureDeviceList listCaptureDevices();
 
 class DeviceWatcher
 {

@@ -456,6 +456,24 @@ TEST_CASE("R10: a capture feed says that the chosen format is not offered and th
     CHECK(feed.formatNote().startsWith(QStringLiteral("The format not a format is not offered right now")));
 }
 
+TEST_CASE("R11: a capture feed counts the packets its decoder drops, not only the ones it gives to the renderer")
+{
+    auto owned = std::make_unique<FakeSource>(cardFormats());
+    FakeSource& source = *owned;
+    CaptureFeed feed(nullptr, std::move(owned));
+    REQUIRE(feed.start(CaptureOptions{.sound = false}));
+    CHECK(feed.droppedFrames() == 0);
+    for (int index = 0; index < 4; ++index) {
+        source.deliver({.kind = capture::SampleKind::H264,
+                        .width = kWidth,
+                        .height = kHeight,
+                        .bytes = {std::uint8_t{0}, std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{0x41}},
+                        .ptsUs = 1'000 + index,
+                        .keyFrame = false});
+    }
+    CHECK(feed.droppedFrames() == 4);
+}
+
 TEST_CASE("ADR-0107: a capture feed makes a small picture for the device card while it shows the card's picture")
 {
     auto owned = std::make_unique<FakeSource>(cardFormats());

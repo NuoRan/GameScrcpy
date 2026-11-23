@@ -2489,6 +2489,7 @@ struct DeviceManager::Measures {
     std::optional<double> mergeTickMs;
     std::optional<LatencyResult> touchDots;
     media::AudioStats audio;
+    bool captureCard = false;
 };
 
 void DeviceManager::refreshStats()
@@ -2510,6 +2511,8 @@ void DeviceManager::refreshStats()
                           {QStringLiteral("megabits"), measures.sample.megabitsPerSecond}};
         if (measures.inputToRender) {
             stats.insert(QStringLiteral("latencyMs"), *measures.inputToRender);
+        } else if (measures.captureCard && measures.captureToRender) {
+            stats.insert(QStringLiteral("pictureMs"), *measures.captureToRender);
         }
         row.stats = std::move(stats);
         if (row.mirror != nullptr) {
@@ -2606,8 +2609,8 @@ DeviceManager::Measures DeviceManager::measure(Row& row)
                                  *measures.sample.captureToReceiptMs + measures.screen->arrivalToScreenMs;
     }
     if (feed != nullptr && measures.arrivalToRender) {
+        measures.captureCard = true;
         measures.captureToRender = measures.arrivalToRender;
-        measures.inputToRender = measures.arrivalToRender;
         if (measures.screen) {
             measures.inputToScreen = measures.screen->arrivalToScreenMs;
         }
@@ -2651,9 +2654,17 @@ QStringList DeviceManager::describe(const Measures& measures)
     } else {
         lines << tr("Decoding: %1 ms per frame").arg(maybe(sample.decodeMs));
     }
-    lines << tr("Input to render: %1 ms, the game's own reaction not included").arg(maybe(measures.inputToRender));
-    if (measures.inputToScreen) {
-        lines << tr("Input to screen: %1 ms").arg(number(*measures.inputToScreen, 1));
+    if (measures.captureCard) {
+        lines << tr("Capture to render: %1 ms, from the card's frame arriving to the picture being drawn")
+                     .arg(maybe(captureToRender));
+        lines << tr("Capture to screen: %1 ms, from the card's frame arriving to it being on screen")
+                     .arg(maybe(measures.screen ? std::optional<double>(measures.screen->arrivalToScreenMs)
+                                                : std::nullopt));
+    } else {
+        lines << tr("Input to render: %1 ms, the game's own reaction not included").arg(maybe(measures.inputToRender));
+        if (measures.inputToScreen) {
+            lines << tr("Input to screen: %1 ms").arg(number(*measures.inputToScreen, 1));
+        }
     }
     lines << tr("Touch merging on the PC: %1 ms on average, %2 ms at most (moves wait up to %3 ms for the next send)")
                  .arg(maybe(sample.mergeWaitMeanMs), maybe(sample.mergeWaitMaxMs), maybe(measures.mergeTickMs));
@@ -2677,10 +2688,12 @@ QStringList DeviceManager::describe(const Measures& measures)
                          .arg(number(dots.lowMs, 0), number(dots.highMs, 0));
         }
     }
-    lines << tr("Capture to render: %1 ms").arg(maybe(captureToRender));
     lines << tr("Capture to encoder output: %1 ms").arg(maybe(sample.encodeMs));
-    lines << tr("Network: %1 ms (including the phone's send queue)").arg(maybe(sample.networkMs));
-    lines << tr("Arrival to render: %1 ms").arg(maybe(arrivalToRender));
+    if (!measures.captureCard) {
+        lines << tr("Network: %1 ms (including the phone's send queue)").arg(maybe(sample.networkMs));
+        lines << tr("Capture to render: %1 ms").arg(maybe(captureToRender));
+        lines << tr("Arrival to render: %1 ms").arg(maybe(arrivalToRender));
+    }
     if (measures.gpu) {
         lines << tr("GPU drawing the picture: %1 ms per frame (95% within %2 ms)")
                      .arg(number(measures.gpu->meanMs, 1), number(measures.gpu->p95Ms, 1));
@@ -2691,16 +2704,18 @@ QStringList DeviceManager::describe(const Measures& measures)
                           number(measures.screen->arrivalToScreenP95Ms, 1),
                           number(measures.screen->renderToScreenMs, 1), modeText(measures.presentation));
     }
-    lines << tr("Round trip: %1 ms now, %2 ms best in 16 s; the send queue held a touch %3 ms on average, %4 ms at "
-                "most")
-                 .arg(maybe(sample.roundTripMs), maybe(sample.roundTripBestMs), maybe(sample.sendDelayMeanMs),
-                      maybe(sample.sendDelayMs));
-    if (sample.stalls > 0 || sample.longestStallMs > 0 || sample.lostPackets > 0) {
-        lines << tr("Pauses for a key frame: %1, the longest %2 ms; %3 packets lost beyond repair")
-                     .arg(QString::number(sample.stalls), number(sample.longestStallMs, 0),
-                          QString::number(sample.lostPackets));
-    } else {
-        lines << tr("Pauses for a key frame: none");
+    if (!measures.captureCard) {
+        lines << tr("Round trip: %1 ms now, %2 ms best in 16 s; the send queue held a touch %3 ms on average, %4 ms "
+                    "at most")
+                     .arg(maybe(sample.roundTripMs), maybe(sample.roundTripBestMs), maybe(sample.sendDelayMeanMs),
+                          maybe(sample.sendDelayMs));
+        if (sample.stalls > 0 || sample.longestStallMs > 0 || sample.lostPackets > 0) {
+            lines << tr("Pauses for a key frame: %1, the longest %2 ms; %3 packets lost beyond repair")
+                         .arg(QString::number(sample.stalls), number(sample.longestStallMs, 0),
+                              QString::number(sample.lostPackets));
+        } else {
+            lines << tr("Pauses for a key frame: none");
+        }
     }
     if (audio.sampleRate > 0) {
         const auto ms = [&](double frameCount) { return number(frameCount * 1000.0 / audio.sampleRate, 1); };
@@ -9760,6 +9775,11 @@ QVariantMap DeviceManager::captureState(const Row& row) const
             {QStringLiteral("phones"), phones},
             {QStringLiteral("sound"), wanted.sound},
             {QStringLiteral("soundFound"), state.feed != nullptr && state.feed->sound()},
+            {QStringLiteral("soundProblem"), state.feed != nullptr ? state.feed->soundProblem() : QString()},
+            {QStringLiteral("formatNote"), state.feed != nullptr ? state.feed->formatNote() : QString()},
+            {QStringLiteral("encoderHardware"),
+             state.feed != nullptr && state.feed->recordingHardware() ? QVariant(*state.feed->recordingHardware())
+                                                                    : QVariant()},
             {QStringLiteral("manualCrop"), manualCropOf(wanted).has_value()},
             {QStringLiteral("touchMethods"), methods},
             {QStringLiteral("profileId"), profile},
@@ -9773,16 +9793,34 @@ std::optional<Advice> DeviceManager::captureAdviceOf(const Row& row) const
         return std::nullopt;
     }
     if (row.session.phase == session::SessionPhase::Failed) {
-        const QString detail = row.capture->feed != nullptr ? row.capture->feed->problem() : QString();
+        const CaptureFeed* feed = row.capture->feed.get();
+        const QString detail = feed != nullptr ? feed->problem() : QString();
         const ProblemText::Message message =
             detail.isEmpty() ? ProblemText::of("capture.card-not-opened") : ProblemText::forCapture(detail);
-        return Advice{message.summary, ProblemText::of("capture.close-others").summary};
+        return Advice{message.summary, captureRecovery(row)};
     }
     if (row.session.phase == session::SessionPhase::Reconnecting) {
         return Advice{tr("The capture card was disconnected"),
                       tr("Plug it in again; the picture comes back by itself")};
     }
     return std::nullopt;
+}
+
+QString DeviceManager::captureRecovery(const Row& row) const
+{
+    const QString advice = ProblemText::of("capture.close-others").summary;
+    const CaptureFeed* feed = row.capture != nullptr ? row.capture->feed.get() : nullptr;
+    if (feed == nullptr) {
+        return advice;
+    }
+    const std::optional<CaptureFeed::Clock::time_point> since = feed->problemSince();
+    if (!since) {
+        return advice;
+    }
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(CaptureFeed::Clock::now() - *since).count();
+    const QString shown = QString::number(static_cast<long long>(seconds));
+    return seconds < 1 ? tr("%1 It is cleared as soon as pictures come again").arg(advice)
+                       : tr("%1 It has lasted %2 s and is cleared as soon as pictures come again").arg(advice, shown);
 }
 
 void DeviceManager::setCaptureOption(const QString& serial, const QString& key, const QVariant& value)
@@ -9870,6 +9908,11 @@ void DeviceManager::showCaptureCard(const QString& serial)
 QVariantList DeviceManager::hiddenCaptureCards() const
 {
     return hiddenCaptureCardsOf(m_settings.devices());
+}
+
+QString DeviceManager::captureDevicesProblem() const
+{
+    return m_captureWatcher != nullptr ? m_captureWatcher->problem() : QString();
 }
 
 void DeviceManager::hideCaptureDevice(const QString& serial)
@@ -10688,14 +10731,24 @@ int DeviceManager::suggestPhoneForCapture(const QString& captureSerial)
         return 0;
     }
     Row& card = m_rows[static_cast<std::size_t>(index)];
-    if (card.capture == nullptr || card.capture->feed == nullptr || phoneSources().empty()) {
+    if (card.capture == nullptr || card.capture->feed == nullptr) {
         return 0;
     }
     const int ticket = ++m_lastSuggest;
+    if (phoneSources().empty()) {
+        qInfo("no phone can be compared with capture card %s: none is connected or has a picture",
+              qUtf8Printable(card.name()));
+        QMetaObject::invokeMethod(
+            this, [this, ticket, captureSerial] { emit captureProbeFailed(ticket, captureSerial, QStringLiteral("noPhones")); },
+            Qt::QueuedConnection);
+        return ticket;
+    }
     if (card.capture->feed->running()) {
         if (compareCapture(ticket, card) == 0) {
+            qInfo("capture card %s has no picture to compare with the phones yet", qUtf8Printable(card.name()));
             QMetaObject::invokeMethod(
-                this, [this, ticket, captureSerial] { emit phoneSuggested(ticket, captureSerial, {}, 0.0); },
+                this,
+                [this, ticket, captureSerial] { emit captureProbeFailed(ticket, captureSerial, QStringLiteral("noPicture")); },
                 Qt::QueuedConnection);
         }
         return ticket;
@@ -10703,7 +10756,8 @@ int DeviceManager::suggestPhoneForCapture(const QString& captureSerial)
     if (const auto waiting = m_probes.find(captureSerial); waiting != m_probes.end()) {
         const int replaced = std::exchange(waiting->second.ticket, ticket);
         QMetaObject::invokeMethod(
-            this, [this, replaced, captureSerial] { emit phoneSuggested(replaced, captureSerial, {}, 0.0); },
+            this,
+            [this, replaced, captureSerial] { emit captureProbeFailed(replaced, captureSerial, QStringLiteral("replaced")); },
             Qt::QueuedConnection);
         return ticket;
     }
@@ -10713,10 +10767,11 @@ int DeviceManager::suggestPhoneForCapture(const QString& captureSerial)
             this, [this, captureSerial, event] { captureEvent(captureSerial, event); }, Qt::QueuedConnection);
     });
     if (!card.capture->feed->start(captureOptionsOf(wanted))) {
+        const QString reason = card.capture->feed->problem();
         qWarning("capture card %s cannot open to compare its picture: %s", qUtf8Printable(card.name()),
-                 qUtf8Printable(card.capture->feed->problem()));
+                 qUtf8Printable(reason));
         QMetaObject::invokeMethod(
-            this, [this, ticket, captureSerial] { emit phoneSuggested(ticket, captureSerial, {}, 0.0); },
+            this, [this, ticket, captureSerial] { emit captureProbeFailed(ticket, captureSerial, QStringLiteral("openFailed")); },
             Qt::QueuedConnection);
         return ticket;
     }
@@ -10765,6 +10820,7 @@ void DeviceManager::finishProbe(const QString& captureSerial, bool compare)
     const bool settled = probe->second.state.ready;
     m_probes.erase(probe);
     bool asked = false;
+    QString failure = QStringLiteral("noPicture");
     const int index = indexOf(captureSerial);
     if (index >= 0 && m_rows[static_cast<std::size_t>(index)].capture != nullptr &&
         m_rows[static_cast<std::size_t>(index)].capture->feed != nullptr) {
@@ -10774,6 +10830,8 @@ void DeviceManager::finishProbe(const QString& captureSerial, bool compare)
             card.capture->feed->stop();
             qInfo("capture card %s is closed again after comparing its picture", qUtf8Printable(card.name()));
         }
+    } else {
+        failure = QStringLiteral("gone");
     }
     if (asked) {
         return;
@@ -10784,7 +10842,7 @@ void DeviceManager::finishProbe(const QString& captureSerial, bool compare)
         emit captureProbeUnstable(ticket, captureSerial);
         return;
     }
-    emit phoneSuggested(ticket, captureSerial, {}, 0.0);
+    emit captureProbeFailed(ticket, captureSerial, failure);
 }
 
 void DeviceManager::matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId,

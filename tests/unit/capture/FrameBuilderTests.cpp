@@ -126,6 +126,11 @@ public:
     void ended(const std::string& problem) override { endedWith = problem; }
 
     [[nodiscard]] std::string problem() const { return m_builder.problem(); }
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> problemSince() const
+    {
+        return m_builder.problemSince();
+    }
+    [[nodiscard]] std::uint64_t dropped() const { return m_builder.dropped(); }
     [[nodiscard]] std::uint16_t session() const noexcept { return m_builder.session(); }
 
     std::vector<VideoFrame> frames;
@@ -415,5 +420,94 @@ TEST_CASE("a card picture that is already a GPU texture is shown without a copy 
         CHECK(planes->u(5, 3) == 90);
         feed.frames.clear();
         CHECK(watched.expired());
+    }
+}
+
+TEST_CASE("R11: a full H.264 queue keeps the newest key frame and drops only the packets before it")
+{
+    using gs::capture::h264QueueTrim;
+    CHECK(h264QueueTrim(0, std::nullopt, false, false, 60).drop == 0);
+
+    const gs::capture::H264QueueTrim kept = h264QueueTrim(60, std::size_t{40}, false, false, 60);
+    CHECK(kept.drop == 40);
+    CHECK_FALSE(kept.waitForKey);
+    CHECK_FALSE(kept.dropArrival);
+
+    const gs::capture::H264QueueTrim newest = h264QueueTrim(60, std::size_t{0}, false, false, 60);
+    CHECK(newest.drop == 0);
+    CHECK(newest.dropArrival);
+
+    const gs::capture::H264QueueTrim none = h264QueueTrim(60, std::nullopt, false, false, 60);
+    CHECK(none.drop == 60);
+    CHECK(none.waitForKey);
+
+    const gs::capture::H264QueueTrim keyArrives = h264QueueTrim(60, std::size_t{10}, true, false, 60);
+    CHECK(keyArrives.drop == 60);
+    CHECK_FALSE(keyArrives.waitForKey);
+    CHECK_FALSE(keyArrives.dropArrival);
+
+    const gs::capture::H264QueueTrim waiting = h264QueueTrim(3, std::nullopt, false, true, 60);
+    CHECK(waiting.dropArrival);
+    CHECK(waiting.drop == 0);
+
+    const gs::capture::H264QueueTrim waitingOnKey = h264QueueTrim(3, std::nullopt, true, true, 60);
+    CHECK_FALSE(waitingOnKey.dropArrival);
+    CHECK(waitingOnKey.drop == 0);
+}
+
+TEST_CASE("R11: the H.264 path counts the packets it drops while it waits for a key frame")
+{
+    const ComPtr<ID3D11Device> gpu = graphicsDevice();
+    for (ID3D11Device* device : devicesToTry(gpu)) {
+        CAPTURE(device != nullptr);
+        FakeSource source(offeredFormats());
+        Feed feed(device);
+        REQUIRE(source.start(feed, {}));
+        CHECK(feed.dropped() == 0);
+        for (int index = 0; index < 5; ++index) {
+            source.deliver({.kind = SampleKind::H264,
+                            .width = kWidth,
+                            .height = kHeight,
+                            .bytes = {std::uint8_t{0}, std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{0x41}},
+                            .ptsUs = 1'000 + index,
+                            .keyFrame = false});
+        }
+        CHECK(feed.dropped() == 5);
+    }
+}
+
+TEST_CASE("R11: a capture problem goes away when pictures come again, and says how long it has lasted")
+{
+    const Apartment apartment;
+    const ComPtr<ID3D11Device> gpu = graphicsDevice();
+    for (ID3D11Device* device : devicesToTry(gpu)) {
+        CAPTURE(device != nullptr);
+        FakeSource source(offeredFormats());
+        Feed feed(device);
+        REQUIRE(source.start(feed, "32x16@30/MJPG"));
+        CHECK(feed.problem().empty());
+        CHECK_FALSE(feed.problemSince().has_value());
+
+        source.deliver({.kind = SampleKind::Mjpg,
+                        .width = 32,
+                        .height = 16,
+                        .bytes = {std::uint8_t{0xFF}, std::uint8_t{0xD8}, std::uint8_t{0xFF}, std::uint8_t{0xD9}},
+                        .ptsUs = 1'000});
+        if (feed.problem().empty()) {
+            MESSAGE("no MJPEG decoder failure to see on this system: skipped");
+            return;
+        }
+        REQUIRE(feed.problemSince().has_value());
+
+        const Nv12Picture picture = nv12Halves(32, 16, 32);
+        source.deliver({.kind = SampleKind::Nv12,
+                        .width = 32,
+                        .height = 16,
+                        .bytes = picture.bytes,
+                        .pitch = picture.pitch,
+                        .chromaOffset = picture.pitch * 16,
+                        .ptsUs = 2'000});
+        CHECK(feed.problem().empty());
+        CHECK_FALSE(feed.problemSince().has_value());
     }
 }

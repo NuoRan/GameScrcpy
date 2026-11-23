@@ -155,6 +155,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QVariantList taskHistory READ taskHistory NOTIFY taskRunsChanged FINAL)
     Q_PROPERTY(gs::app::DeviceBatch* batch READ batch CONSTANT FINAL)
     Q_PROPERTY(QVariantList otherVideoDevices READ otherVideoDevices NOTIFY capturesChanged FINAL)
+    Q_PROPERTY(QString captureDevicesProblem READ captureDevicesProblem NOTIFY capturesChanged FINAL)
     Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
     Q_PROPERTY(int backgroundRevision READ backgroundRevision NOTIFY backgroundsChanged FINAL)
     Q_PROPERTY(int linkRevision READ linkRevision NOTIFY linkRevisionChanged FINAL)
@@ -362,6 +363,7 @@ public:
 
     bool addDemoCapture(const QString& recording);
     [[nodiscard]] QVariantList otherVideoDevices() const { return m_otherVideoDevices; }
+    [[nodiscard]] QString captureDevicesProblem() const;
     [[nodiscard]] QVariantList hiddenCaptureCards() const;
     Q_INVOKABLE void setCaptureOption(const QString& serial, const QString& key, const QVariant& value);
     Q_INVOKABLE void hideCaptureCard(const QString& serial);
@@ -429,6 +431,7 @@ signals:
     void rebootRequested(const QString& serial, const QString& name, int mode);
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
     void captureProbeUnstable(int ticket, const QString& captureSerial);
+    void captureProbeFailed(int ticket, const QString& captureSerial, const QString& reason);
 
 private:
     struct TaskRun {
@@ -785,6 +788,7 @@ private:
     [[nodiscard]] std::string touchDeviceOptions(std::string_view key, std::string_view device) const;
     [[nodiscard]] QVariantMap captureState(const Row& row) const;
     [[nodiscard]] std::optional<Advice> captureAdviceOf(const Row& row) const;
+    [[nodiscard]] QString captureRecovery(const Row& row) const;
     [[nodiscard]] int phoneIndexOf(const QString& deviceId) const;
     [[nodiscard]] int cardIndexOf(const QString& deviceId) const;
     [[nodiscard]] PhoneLinks phoneLinksOf(const QString& deviceId, const settings::Touch& touch) const;

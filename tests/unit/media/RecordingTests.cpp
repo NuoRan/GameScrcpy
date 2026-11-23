@@ -439,6 +439,37 @@ TEST_CASE("recording: the recorder appends the video packets it gets byte for by
     CHECK(readBytes(root.path() / "late.gsrec" / "video.media") == expected);
 }
 
+TEST_CASE("R11: a recording reports a picture only after a frame really reached it, and takes a failed encoder's word")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    const auto described = std::ranges::find_if(
+        packets, [](const MediaPacket& packet) { return packet.header.kind == MediaKind::Session; });
+    REQUIRE(described != packets.end());
+    const auto configured = std::find_if(described, packets.end(), [](const MediaPacket& packet) {
+        return packet.header.kind == MediaKind::Config;
+    });
+    REQUIRE(configured != packets.end());
+    const auto framed = std::find_if(configured, packets.end(), [](const MediaPacket& packet) {
+        return packet.header.kind == MediaKind::Frame;
+    });
+    REQUIRE(framed != packets.end());
+
+    const Folder root;
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "head.gsrec"});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    recorder->video(*described);
+    recorder->video(*configured);
+    CHECK_FALSE(recorder->hasVideo());
+    recorder->video(*framed);
+    CHECK(recorder->hasVideo());
+    recorder->failed("the encoder refused a picture: 0x80004005");
+    CHECK(recorder->problem() == "the encoder refused a picture: 0x80004005");
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problem == "the encoder refused a picture: 0x80004005");
+}
+
 TEST_CASE("ADR-0114: a recording asks for a key frame every ten seconds of video and again while one is late")
 {
     const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));

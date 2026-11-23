@@ -68,6 +68,7 @@ public:
 
     [[nodiscard]] bool running() const noexcept { return m_running.load(std::memory_order_acquire); }
     [[nodiscard]] QString problem() const;
+    [[nodiscard]] std::optional<Clock::time_point> problemSince() const;
     [[nodiscard]] std::shared_ptr<render::FrameSlot> frames() const noexcept { return m_slot; }
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_bench; }
     [[nodiscard]] const std::shared_ptr<media::FrameSnapshots>& snapshots() const noexcept { return m_snapshots; }
@@ -83,6 +84,8 @@ public:
     [[nodiscard]] media::AudioStats audioStats() const;
     [[nodiscard]] std::uint64_t droppedFrames() const;
     [[nodiscard]] QString formatNote() const;
+    [[nodiscard]] QString soundProblem() const;
+    [[nodiscard]] std::optional<bool> recordingHardware() const;
     [[nodiscard]] std::uint64_t framesShown() const noexcept { return m_published.load(std::memory_order_relaxed); }
     [[nodiscard]] std::optional<media::Thumbnail> takeThumbnail();
 
@@ -128,7 +131,9 @@ private:
     Listener m_listener;
     CaptureOptions m_options;
     QString m_problem;
+    Clock::time_point m_problemAt;
     QString m_formatNote;
+    QString m_soundProblem;
     std::vector<capture::CaptureFormat> m_formats;
     std::optional<capture::CaptureFormat> m_chosen;
     std::optional<capture::CropBox> m_autoCrop;

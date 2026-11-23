@@ -26,7 +26,10 @@ extern "C" {
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <format>
 #include <mutex>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -136,24 +139,30 @@ HRESULT pullOutput(Transform& transform, DWORD fallbackSize, const Use& use)
 }
 
 template <typename Use>
-void drainSync(Transform& transform, DWORD fallbackSize, const Use& use)
+HRESULT drainSync(Transform& transform, DWORD fallbackSize, const Use& use)
 {
     for (;;) {
         const HRESULT pulled = pullOutput(transform, fallbackSize, use);
+        if (pulled == S_FALSE) {
+            continue;
+        }
+        if (pulled == MF_E_TRANSFORM_NEED_MORE_INPUT) {
+            return S_OK;
+        }
         if (FAILED(pulled)) {
-            return;
+            return pulled;
         }
     }
 }
 
 template <typename Use>
-bool pump(Transform& transform, DWORD fallbackSize, const Use& use)
+HRESULT pump(Transform& transform, DWORD fallbackSize, bool& drained, const Use& use)
 {
-    bool drained = false;
+    drained = false;
     for (;;) {
         ComPtr<IMFMediaEvent> event;
         if (FAILED(transform.events->GetEvent(MF_EVENT_FLAG_NO_WAIT, &event))) {
-            return drained;
+            return S_OK;
         }
         MediaEventType type = MEUnknown;
         if (FAILED(event->GetType(&type))) {
@@ -162,9 +171,17 @@ bool pump(Transform& transform, DWORD fallbackSize, const Use& use)
         if (type == METransformNeedInput) {
             ++transform.credits;
         } else if (type == METransformHaveOutput) {
-            static_cast<void>(pullOutput(transform, fallbackSize, use));
+            const HRESULT pulled = pullOutput(transform, fallbackSize, use);
+            if (pulled == MF_E_TRANSFORM_NEED_MORE_INPUT) {
+                continue;
+            }
+            if (FAILED(pulled)) {
+                return pulled;
+            }
         } else if (type == METransformDrainComplete) {
             drained = true;
+        } else if (type == METransformError) {
+            return E_FAIL;
         }
     }
 }
@@ -284,15 +301,23 @@ bool openVideo(Transform& transform, IMFDXGIDeviceManager* manager, int width, i
 }
 
 template <typename Make>
-void emitEncoded(const VideoEncoder::Output& output, const Make& make)
+std::optional<std::string> emitEncoded(const VideoEncoder::Output& output, const Make& make)
 {
     const auto encoded = make();
-    if (!encoded || !output) {
-        return;
+    if (!encoded) {
+        return std::string("the encoder's packet cannot be built: ") +
+               std::string(protocol::errorName(encoded.error()));
     }
-    if (const auto packet = protocol::decodeMediaPacket(protocol::MediaChannel::Video, *encoded)) {
-        output(*packet);
+    if (!output) {
+        return std::nullopt;
     }
+    const auto packet = protocol::decodeMediaPacket(protocol::MediaChannel::Video, *encoded);
+    if (!packet) {
+        return std::string("the encoder's packet cannot be read back: ") +
+               std::string(protocol::errorName(packet.error()));
+    }
+    output(*packet);
+    return std::nullopt;
 }
 
 }
@@ -366,21 +391,30 @@ struct VideoEncoder::State {
 
     ID3D11Device* device = nullptr;
     Output output;
+    Failure failure;
     mutable std::mutex mutex;
     std::condition_variable_any wake;
     std::deque<Job> jobs;
     std::string problem;
     bool hardwareUsed = false;
     std::uint64_t dropped = 0;
+    std::uint64_t encoded = 0;
     std::chrono::steady_clock::time_point dropLoggedAt;
     std::uint16_t lastSession = 0;
     std::jthread worker;
 
     void fail(std::string reason)
     {
-        const std::scoped_lock lock(mutex);
-        if (problem.empty()) {
-            problem = std::move(reason);
+        Failure notice;
+        {
+            const std::scoped_lock lock(mutex);
+            if (problem.empty()) {
+                problem = reason;
+                notice = failure;
+            }
+        }
+        if (notice && !reason.empty()) {
+            notice(std::move(reason));
         }
     }
 
@@ -388,10 +422,12 @@ struct VideoEncoder::State {
     {
         ComPtr<IMFMediaBuffer> buffer;
         if (FAILED(sample.ConvertToContiguousBuffer(&buffer))) {
+            fail("the encoder's picture cannot be read out of the sample it produced");
             return;
         }
         const BufferLock lock(buffer.Get(), Layout::Bytes, 0, 0);
         if (!lock.locked()) {
+            fail("the encoder's picture cannot be locked for reading");
             return;
         }
         const std::span<const std::uint8_t> bytes(lock.planes().data, lock.planes().length);
@@ -406,15 +442,38 @@ struct VideoEncoder::State {
             }
             const std::vector<std::uint8_t> config = h264ParameterSets(bytes);
             const std::uint16_t id = session.id;
-            emitEncoded(output, [&] { return protocol::encodeMediaConfig(protocol::MediaChannel::Video, id, config); });
+            if (const auto failed = emitEncoded(
+                    output, [&] { return protocol::encodeMediaConfig(protocol::MediaChannel::Video, id, config); })) {
+                fail(*failed);
+                return;
+            }
             session.configured = true;
         }
         const std::uint16_t id = session.id;
         const std::int64_t ptsUs = session.firstUs + time / 10;
-        emitEncoded(output, [&] {
-            return protocol::encodeMediaFrame(protocol::MediaChannel::Video, id, protocol::MediaFrameFlags{.keyFrame = key},
-                                              ptsUs, 0, bytes);
-        });
+        if (const auto failed = emitEncoded(output, [&] {
+                return protocol::encodeMediaFrame(protocol::MediaChannel::Video, id,
+                                                  protocol::MediaFrameFlags{.keyFrame = key}, ptsUs, 0, bytes);
+            })) {
+            fail(*failed);
+            return;
+        }
+        const std::scoped_lock lock(mutex);
+        ++encoded;
+    }
+
+[[nodiscard]] std::uint64_t encodedCount() const
+    {
+        const std::scoped_lock lock(mutex);
+        return encoded;
+    }
+
+    void clearWhenEncoded(std::uint64_t before)
+    {
+        const std::scoped_lock lock(mutex);
+        if (encoded > before) {
+            problem.clear();
+        }
     }
 
     void feed(Session& session, IMFSample& sample)
@@ -423,25 +482,40 @@ struct VideoEncoder::State {
         const auto use = [this, &session](IMFSample& produced) { emit(session, produced); };
         const auto fallback = static_cast<DWORD>(session.width * session.height * 3 / 2);
         if (transform.async) {
-            static_cast<void>(pump(transform, fallback, use));
+            bool drained = false;
+            if (const HRESULT pulled = pump(transform, fallback, drained, use); FAILED(pulled)) {
+                fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
+                return;
+            }
             if (transform.credits <= 0) {
                 return;
             }
             --transform.credits;
-            if (FAILED(transform.mft->ProcessInput(0, &sample, 0))) {
+            if (const HRESULT accepted = transform.mft->ProcessInput(0, &sample, 0); FAILED(accepted)) {
                 ++transform.credits;
+                fail(std::format("the encoder refused a picture: 0x{:08X}", static_cast<unsigned>(accepted)));
                 return;
             }
-            static_cast<void>(pump(transform, fallback, use));
+            const HRESULT pulled = pump(transform, fallback, drained, use);
+            if (FAILED(pulled)) {
+                fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
+            }
             return;
         }
         HRESULT accepted = transform.mft->ProcessInput(0, &sample, 0);
         if (accepted == MF_E_NOTACCEPTING) {
-            drainSync(transform, fallback, use);
+            if (const HRESULT pulled = drainSync(transform, fallback, use); FAILED(pulled)) {
+                fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
+                return;
+            }
             accepted = transform.mft->ProcessInput(0, &sample, 0);
         }
-        if (SUCCEEDED(accepted)) {
-            drainSync(transform, fallback, use);
+        if (FAILED(accepted)) {
+            fail(std::format("the encoder refused a picture: 0x{:08X}", static_cast<unsigned>(accepted)));
+            return;
+        }
+        if (const HRESULT pulled = drainSync(transform, fallback, use); FAILED(pulled)) {
+            fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
         }
     }
 
@@ -453,10 +527,11 @@ struct VideoEncoder::State {
             const auto fallback = static_cast<DWORD>(session.width * session.height * 3 / 2);
             static_cast<void>(transform.mft->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0));
             static_cast<void>(transform.mft->ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0));
+            bool drained = false;
             if (transform.async) {
-                static_cast<void>(pump(transform, fallback, use));
+                static_cast<void>(pump(transform, fallback, drained, use));
             } else {
-                drainSync(transform, fallback, use);
+                static_cast<void>(drainSync(transform, fallback, use));
             }
             static_cast<void>(transform.mft->ProcessMessage(MFT_MESSAGE_NOTIFY_END_STREAMING, 0));
         }
@@ -466,12 +541,13 @@ struct VideoEncoder::State {
     bool open(Session& session, IMFDXGIDeviceManager* manager, int width, int height)
     {
         finish(session);
-        bool opened = manager != nullptr && openVideo(session.transform, manager, width, height, true);
-        if (!opened) {
-            opened = openVideo(session.transform, nullptr, width, height, false);
-        }
-        if (!opened) {
-            return false;
+        const bool hardwareTried = manager != nullptr && openVideo(session.transform, manager, width, height, true);
+        if (!hardwareTried) {
+            if (!openVideo(session.transform, nullptr, width, height, false)) {
+                return false;
+            }
+            log::info(kLog, "the recording uses software encoding: no hardware encoder could be started for {} × {}",
+                      width, height);
         }
         {
             const std::scoped_lock lock(mutex);
@@ -488,12 +564,16 @@ struct VideoEncoder::State {
         info.displayWidth = info.frameWidth;
         info.displayHeight = info.frameHeight;
         const std::uint16_t id = session.id;
-        emitEncoded(output, [&] { return protocol::encodeVideoSession(id, info); });
+        if (const auto failed = emitEncoded(output, [&] { return protocol::encodeVideoSession(id, info); })) {
+            session = Session{};
+            fail(*failed);
+            return false;
+        }
         return true;
     }
 
     ComPtr<IMFSample> gpuInput(Session& session, ID3D11DeviceContext& context, ID3D11Texture2D& source,
-                               UINT subresource, const PixelBox& region)
+                               UINT subresource, const PixelBox& region, std::string& problem)
     {
         ComPtr<ID3D11Texture2D>& texture = session.inputs[static_cast<std::size_t>(session.nextInput)];
         session.nextInput = (session.nextInput + 1) % kInputTextures;
@@ -507,7 +587,9 @@ struct VideoEncoder::State {
             layout.SampleDesc.Count = 1;
             layout.Usage = D3D11_USAGE_DEFAULT;
             layout.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-            if (FAILED(device->CreateTexture2D(&layout, nullptr, &texture))) {
+            const HRESULT made = device->CreateTexture2D(&layout, nullptr, &texture);
+            if (FAILED(made)) {
+                problem = std::format("the encoder's input texture cannot be made: 0x{:08X}", static_cast<unsigned>(made));
                 return nullptr;
             }
         }
@@ -516,8 +598,10 @@ struct VideoEncoder::State {
         context.CopySubresourceRegion(texture.Get(), 0, 0, 0, 0, &source, subresource, &box);
         ComPtr<IMFMediaBuffer> buffer;
         ComPtr<IMFSample> sample;
-        if (FAILED(MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), texture.Get(), 0, FALSE, &buffer)) ||
-            FAILED(MFCreateSample(&sample)) || FAILED(sample->AddBuffer(buffer.Get()))) {
+        const HRESULT wrapped = MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), texture.Get(), 0, FALSE, &buffer);
+        if (FAILED(wrapped) || FAILED(MFCreateSample(&sample)) || FAILED(sample->AddBuffer(buffer.Get()))) {
+            problem = std::format("the encoder's input picture cannot be wrapped for Media Foundation: 0x{:08X}",
+                                  static_cast<unsigned>(wrapped));
             return nullptr;
         }
         ComPtr<IMF2DBuffer> surface;
@@ -529,17 +613,19 @@ struct VideoEncoder::State {
     }
 
     ComPtr<IMFSample> memoryInput(Session& session, ID3D11DeviceContext* context, const AVFrame& frame,
-                                  const PixelBox& region)
+                                  const PixelBox& region, std::string& problem)
     {
         const auto lumaBytes = static_cast<DWORD>(region.width * region.height);
         ComPtr<IMFMediaBuffer> buffer;
         ComPtr<IMFSample> sample;
         if (FAILED(MFCreateMemoryBuffer(lumaBytes + lumaBytes / 2, &buffer)) || FAILED(MFCreateSample(&sample)) ||
             FAILED(sample->AddBuffer(buffer.Get()))) {
+            problem = "the encoder's input picture cannot be allocated in memory";
             return nullptr;
         }
         BYTE* out = nullptr;
         if (FAILED(buffer->Lock(&out, nullptr, nullptr))) {
+            problem = "the encoder's input picture cannot be locked for writing";
             return nullptr;
         }
         bool copied = false;
@@ -582,16 +668,30 @@ struct VideoEncoder::State {
                 context->CopySubresourceRegion(session.staging.Get(), 0, 0, 0, 0, texture,
                                                D3D11CalcSubresource(0, slice, description.MipLevels), &box);
                 D3D11_MAPPED_SUBRESOURCE mapped{};
-                if (SUCCEEDED(context->Map(session.staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
+                const HRESULT mappedResult = context->Map(session.staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+                if (SUCCEEDED(mappedResult)) {
                     const auto* pixels = static_cast<const std::uint8_t*>(mapped.pData);
                     const auto pitch = static_cast<std::ptrdiff_t>(mapped.RowPitch);
                     rows(pixels, pitch, pixels + pitch * region.height, pitch, 0, 0);
                     context->Unmap(session.staging.Get(), 0);
+                } else {
+                    problem = std::format("the encoder's input picture cannot be read back from the GPU: 0x{:08X}",
+                                          static_cast<unsigned>(mappedResult));
                 }
+            } else {
+                problem = "the encoder's staging texture for reading the picture back cannot be made";
             }
+        } else if (frame.format == AV_PIX_FMT_D3D11) {
+            problem = "the encoder cannot copy the picture without the graphics device";
+        } else {
+            problem = std::format("the encoder cannot read a picture in the pixel format {}",
+                                  static_cast<int>(frame.format));
         }
         buffer->Unlock();
         if (!copied) {
+            if (problem.empty()) {
+                problem = "the encoder's input picture could not be copied";
+            }
             return nullptr;
         }
         static_cast<void>(buffer->SetCurrentLength(lumaBytes + lumaBytes / 2));
@@ -640,31 +740,36 @@ struct VideoEncoder::State {
                 session.firstUs = job.atUs;
             }
             ComPtr<IMFSample> sample;
+            std::string sampleProblem;
+            const std::uint64_t before = encodedCount();
             if (session.transform.hardware && frame->format == AV_PIX_FMT_D3D11 && context) {
                 auto* texture = reinterpret_cast<ID3D11Texture2D*>(frame->data[0]);
                 const auto slice = static_cast<UINT>(reinterpret_cast<std::intptr_t>(frame->data[1]));
                 D3D11_TEXTURE2D_DESC description{};
                 texture->GetDesc(&description);
                 sample = gpuInput(session, *context.Get(), *texture,
-                                  D3D11CalcSubresource(0, slice, description.MipLevels), job.region);
+                                  D3D11CalcSubresource(0, slice, description.MipLevels), job.region, sampleProblem);
             } else {
-                sample = memoryInput(session, context.Get(), *frame, job.region);
+                sample = memoryInput(session, context.Get(), *frame, job.region, sampleProblem);
             }
             if (!sample) {
+                fail(sampleProblem);
                 continue;
             }
             static_cast<void>(sample->SetSampleTime((job.atUs - session.firstUs) * 10));
             static_cast<void>(sample->SetSampleDuration(kHundredNanosecondsPerSecond / kNominalRate));
             feed(session, *sample.Get());
+            clearWhenEncoded(before);
         }
         finish(session);
     }
 };
 
-VideoEncoder::VideoEncoder(ID3D11Device* device, Output output) : m_state(std::make_unique<State>())
+VideoEncoder::VideoEncoder(ID3D11Device* device, Output output, Failure failure) : m_state(std::make_unique<State>())
 {
     m_state->device = device;
     m_state->output = std::move(output);
+    m_state->failure = std::move(failure);
     State* const state = m_state.get();
     m_state->worker = std::jthread([state](const std::stop_token& stop) { state->run(stop); });
 }
@@ -721,8 +826,15 @@ std::uint64_t VideoEncoder::dropped() const
     return m_state->dropped;
 }
 
+std::uint64_t VideoEncoder::encoded() const
+{
+    const std::scoped_lock lock(m_state->mutex);
+    return m_state->encoded;
+}
+
 struct AudioEncoder::State {
     Output output;
+    Failure failure;
     MediaFoundation foundation;
     Transform transform;
     SwrContext* resampler = nullptr;
@@ -732,6 +844,7 @@ struct AudioEncoder::State {
     std::int64_t baseUs = 0;
     std::int64_t written = 0;
     std::vector<std::int16_t> pcm;
+    std::uint64_t encoded = 0;
     mutable std::mutex mutex;
     std::string problem;
 
@@ -742,9 +855,16 @@ struct AudioEncoder::State {
 
     void fail(std::string reason)
     {
-        const std::scoped_lock lock(mutex);
-        if (problem.empty()) {
-            problem = std::move(reason);
+        Failure notice;
+        {
+            const std::scoped_lock lock(mutex);
+            if (problem.empty()) {
+                problem = reason;
+                notice = failure;
+            }
+        }
+        if (notice && !reason.empty()) {
+            notice(std::move(reason));
         }
     }
 
@@ -819,10 +939,15 @@ struct AudioEncoder::State {
     {
         ComPtr<IMFMediaBuffer> buffer;
         if (FAILED(sample.ConvertToContiguousBuffer(&buffer))) {
+            fail("the AAC encoder's packet cannot be read out of the sample it produced");
             return;
         }
         const BufferLock lock(buffer.Get(), Layout::Bytes, 0, 0);
-        if (!lock.locked() || !output) {
+        if (!lock.locked()) {
+            fail("the AAC encoder's packet cannot be locked for reading");
+            return;
+        }
+        if (!output) {
             return;
         }
         LONGLONG time = 0;
@@ -832,12 +957,15 @@ struct AudioEncoder::State {
                             .channels = static_cast<std::uint8_t>(channels),
                             .ptsUs = baseUs + time / 10,
                             .bytes = std::span<const std::uint8_t>(lock.planes().data, lock.planes().length)});
+        const std::scoped_lock guarded(mutex);
+        ++encoded;
     }
 };
 
-AudioEncoder::AudioEncoder(Output output) : m_state(std::make_unique<State>())
+AudioEncoder::AudioEncoder(Output output, Failure failure) : m_state(std::make_unique<State>())
 {
     m_state->output = std::move(output);
+    m_state->failure = std::move(failure);
 }
 
 AudioEncoder::~AudioEncoder() = default;
@@ -868,7 +996,11 @@ void AudioEncoder::encode(std::span<const float> interleaved, int channels, int 
     auto* out = reinterpret_cast<std::uint8_t*>(state.pcm.data());
     const auto* in = reinterpret_cast<const std::uint8_t*>(interleaved.data());
     const int converted = swr_convert(state.resampler, &out, capacity, &in, frames);
-    if (converted <= 0) {
+    if (converted < 0) {
+        state.fail("the recording's sound cannot be resampled");
+        return;
+    }
+    if (converted == 0) {
         return;
     }
     const auto bytes = static_cast<DWORD>(converted * state.channels * static_cast<int>(sizeof(std::int16_t)));
@@ -877,6 +1009,7 @@ void AudioEncoder::encode(std::span<const float> interleaved, int channels, int 
     BYTE* data = nullptr;
     if (FAILED(MFCreateMemoryBuffer(bytes, &buffer)) || FAILED(MFCreateSample(&sample)) ||
         FAILED(sample->AddBuffer(buffer.Get())) || FAILED(buffer->Lock(&data, nullptr, nullptr))) {
+        state.fail("the recording's sound cannot be handed to the AAC encoder");
         return;
     }
     std::memcpy(data, state.pcm.data(), bytes);
@@ -888,11 +1021,18 @@ void AudioEncoder::encode(std::span<const float> interleaved, int channels, int 
     const auto use = [&state](IMFSample& produced) { state.emit(produced); };
     HRESULT accepted = state.transform.mft->ProcessInput(0, sample.Get(), 0);
     if (accepted == MF_E_NOTACCEPTING) {
-        drainSync(state.transform, 4096, use);
+        if (const HRESULT pulled = drainSync(state.transform, 4096, use); FAILED(pulled)) {
+            state.fail(std::format("the AAC encoder did not give its packet: 0x{:08X}", static_cast<unsigned>(pulled)));
+            return;
+        }
         accepted = state.transform.mft->ProcessInput(0, sample.Get(), 0);
     }
-    if (SUCCEEDED(accepted)) {
-        drainSync(state.transform, 4096, use);
+    if (FAILED(accepted)) {
+        state.fail(std::format("the AAC encoder refused sound: 0x{:08X}", static_cast<unsigned>(accepted)));
+        return;
+    }
+    if (const HRESULT pulled = drainSync(state.transform, 4096, use); FAILED(pulled)) {
+        state.fail(std::format("the AAC encoder did not give its packet: 0x{:08X}", static_cast<unsigned>(pulled)));
     }
 }
 

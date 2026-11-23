@@ -449,6 +449,27 @@ TEST_CASE("the device list names each device with its details, state and latest 
           std::vector<std::string>{"R58M12345AB", "192.168.31.47:5555", "aid:ab3f31256ae3d44c"});
 }
 
+TEST_CASE("R11: the device list names a capture card's picture delay for what it measures")
+{
+    QStandardItemModel model;
+    model.setItemRoleNames({{Qt::UserRole + 1, "serial"},
+                            {Qt::UserRole + 2, "name"},
+                            {Qt::UserRole + 4, "deviceState"},
+                            {Qt::UserRole + 7, "stats"}});
+    auto* card = new QStandardItem;
+    card->setData(QStringLiteral("capture-1a2b3c4d"), Qt::UserRole + 1);
+    card->setData(QStringLiteral("USB3 Video"), Qt::UserRole + 2);
+    card->setData(QStringLiteral("Online"), Qt::UserRole + 4);
+    card->setData(QVariantMap{{QStringLiteral("fps"), 60.0},
+                              {QStringLiteral("megabits"), 12.5},
+                              {QStringLiteral("pictureMs"), 22.4}},
+                  Qt::UserRole + 7);
+    model.appendRow(card);
+    const std::string text = describeDevices(model);
+    CHECK(text.find("60.0 fps, 12.5 Mb/s, 22 ms from the card's picture arriving to the screen") != std::string::npos);
+    CHECK(text.find("from input to picture") == std::string::npos);
+}
+
 TEST_CASE("an export is saved where asked as a zip of scrubbed files, and a path that is no local file is refused "
           "(REL-009)")
 {

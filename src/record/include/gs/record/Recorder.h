@@ -58,6 +58,8 @@ public:
 
     [[nodiscard]] bool takeKeyFrameRequest();
 
+    void failed(std::string reason);
+
     [[nodiscard]] Microseconds elapsed() const;
     [[nodiscard]] std::size_t operationCount() const;
     [[nodiscard]] bool hasVideo() const;

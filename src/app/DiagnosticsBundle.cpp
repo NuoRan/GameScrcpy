@@ -948,6 +948,10 @@ std::string describeDevices(const QAbstractItemModel& devices)
                 metrics += std::format(", {:.0f} ms from input to picture",
                                        stats.value(QStringLiteral("latencyMs")).toDouble());
             }
+            if (stats.contains(QStringLiteral("pictureMs"))) {
+                metrics += std::format(", {:.0f} ms from the card's picture arriving to the screen",
+                                       stats.value(QStringLiteral("pictureMs")).toDouble());
+            }
             line("latest: ", QString::fromStdString(metrics));
         }
     }

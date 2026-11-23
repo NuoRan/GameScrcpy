@@ -23,8 +23,9 @@ class VideoEncoder
 {
 public:
     using Output = std::function<void(const protocol::MediaPacket& packet)>;
+    using Failure = std::function<void(std::string reason)>;
 
-    VideoEncoder(ID3D11Device* device, Output output);
+    VideoEncoder(ID3D11Device* device, Output output, Failure failure = {});
     ~VideoEncoder();
     VideoEncoder(const VideoEncoder&) = delete;
     VideoEncoder& operator=(const VideoEncoder&) = delete;
@@ -33,6 +34,7 @@ public:
     [[nodiscard]] std::string problem() const;
     [[nodiscard]] bool hardware() const;
     [[nodiscard]] std::uint64_t dropped() const;
+    [[nodiscard]] std::uint64_t encoded() const;
 
 private:
     struct State;
@@ -51,8 +53,9 @@ class AudioEncoder
 {
 public:
     using Output = std::function<void(const EncodedSound& sound)>;
+    using Failure = std::function<void(std::string reason)>;
 
-    explicit AudioEncoder(Output output);
+    explicit AudioEncoder(Output output, Failure failure = {});
     ~AudioEncoder();
     AudioEncoder(const AudioEncoder&) = delete;
     AudioEncoder& operator=(const AudioEncoder&) = delete;
