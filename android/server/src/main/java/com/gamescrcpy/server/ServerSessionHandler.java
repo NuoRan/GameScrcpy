@@ -26,6 +26,7 @@ import com.gamescrcpy.protocol.Messages.SetMaxFps;
 import com.gamescrcpy.protocol.Messages.SetShowTouches;
 import com.gamescrcpy.protocol.Messages.SetVideoBitrate;
 import com.gamescrcpy.protocol.Messages.SetVideoPaused;
+import com.gamescrcpy.protocol.Messages.SetVideoPriority;
 import com.gamescrcpy.protocol.Messages.StartApp;
 import com.gamescrcpy.protocol.Messages.StartHome;
 import com.gamescrcpy.protocol.Messages.SubscribeStatus;
@@ -332,6 +333,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             video.requestKeyFrame();
         } else if (message instanceof SetVideoPaused paused) {
             video.setPaused(paused.paused);
+        } else if (message instanceof SetVideoPriority priority) {
+            video.setPriority(priority.priority);
         } else if (message instanceof ConfigureAudio configure) {
             audio.configure(configure.enabled, configure.bitrate);
         } else if (message instanceof SetClipboard set) {

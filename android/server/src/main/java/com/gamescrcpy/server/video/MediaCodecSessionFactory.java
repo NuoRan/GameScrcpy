@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.view.Surface;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.MediaClock;
 import com.gamescrcpy.server.Options;
@@ -74,23 +75,29 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         }
     }
 
-    record EncoderSetup(boolean lowLatency, boolean highProfile) {
+    record EncoderSetup(boolean operatingRate, boolean lowLatencyKey, boolean highProfile) {
     }
 
-    static List<EncoderSetup> encoderSetups(boolean qualcomm, boolean highProfile) {
+    static boolean lowLatencyKeyWanted(VideoPriority priority) {
+        return priority != VideoPriority.QUALITY;
+    }
+
+    static List<EncoderSetup> encoderSetups(boolean qualcomm, boolean highProfile, boolean lowLatencyKey) {
         final List<EncoderSetup> setups = new ArrayList<>();
         if (qualcomm) {
-            setups.add(new EncoderSetup(true, highProfile));
             if (highProfile) {
-                setups.add(new EncoderSetup(true, false));
+                setups.add(new EncoderSetup(true, lowLatencyKey, true));
+                setups.add(new EncoderSetup(true, lowLatencyKey, false));
+            } else {
+                setups.add(new EncoderSetup(true, lowLatencyKey, false));
             }
-            setups.add(new EncoderSetup(false, false));
+            setups.add(new EncoderSetup(false, false, false));
             return setups;
         }
         if (highProfile) {
-            setups.add(new EncoderSetup(false, true));
+            setups.add(new EncoderSetup(false, false, true));
         }
-        setups.add(new EncoderSetup(false, false));
+        setups.add(new EncoderSetup(false, false, false));
         return setups;
     }
 
@@ -334,14 +341,17 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 ? EncoderCatalog.highestLevel(attempt.encoder(), attempt.codec(),
                         MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
                 : null;
-        final List<EncoderSetup> setups = encoderSetups(qualcomm(attempt.encoder()), highLevel != null);
+        final List<EncoderSetup> setups = encoderSetups(qualcomm(attempt.encoder()), highLevel != null,
+                lowLatencyKeyWanted(settings.priority()));
         for (int i = 0; i < setups.size(); ++i) {
             final EncoderSetup setup = setups.get(i);
             final MediaFormat mediaFormat = format(attempt, display, settings, Build.VERSION.SDK_INT,
                     keyFramesOnRequest, setup.highProfile() ? highLevel : null);
-            if (setup.lowLatency()) {
-                mediaFormat.setInteger(KEY_QTI_LOW_LATENCY, 1);
+            if (setup.operatingRate()) {
                 mediaFormat.setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE);
+            }
+            if (setup.lowLatencyKey()) {
+                mediaFormat.setInteger(KEY_QTI_LOW_LATENCY, 1);
             }
             try {
                 if (callback != null) {
@@ -353,13 +363,21 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 if (i == setups.size() - 1) {
                     throw e;
                 }
-                final String refused = setup.lowLatency()
-                        ? (setup.highProfile() ? "its low-latency mode or H.264 High profile" : "its low-latency mode")
-                        : "its H.264 High profile";
-                Log.i(attempt.encoder() + " refused " + refused + " (" + e.getMessage() + "); configuring without it");
+                Log.i(attempt.encoder() + " refused " + refusedFeatures(setup) + " (" + e.getMessage()
+                        + "); configuring without it");
                 codec.reset();
             }
         }
+    }
+
+    private static String refusedFeatures(EncoderSetup setup) {
+        if (setup.lowLatencyKey()) {
+            return setup.highProfile() ? "its low-latency mode or H.264 High profile" : "its low-latency mode";
+        }
+        if (setup.operatingRate()) {
+            return setup.highProfile() ? "its operating rate or H.264 High profile" : "its operating rate";
+        }
+        return "its H.264 High profile";
     }
 
     static EncoderFormat formatKeys(DisplaySnapshot display, VideoSettings settings, int sdkInt,

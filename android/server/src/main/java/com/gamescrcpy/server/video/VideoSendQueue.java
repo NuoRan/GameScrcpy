@@ -2,6 +2,7 @@ package com.gamescrcpy.server.video;
 
 import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Enums.MediaKind;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Media;
 import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.ThreadPriority;
@@ -14,9 +15,19 @@ import java.util.function.LongSupplier;
 final class VideoSendQueue implements VideoPackets.Sink {
 
     static final long LIMIT_US = 150_000;
+    static final long QUALITY_LIMIT_US = 400_000;
+    static final long LATENCY_LIMIT_US = 100_000;
     static final long KEY_FRAME_SPACING_US = 1_000_000;
     static final long WINDOW_STALE_US = 400_000;
     static final long KEY_FRAME_ALLOWANCE_US = 1_000_000;
+
+    static long limitFor(VideoPriority priority) {
+        return switch (priority) {
+            case QUALITY -> QUALITY_LIMIT_US;
+            case LATENCY -> LATENCY_LIMIT_US;
+            case BALANCED -> LIMIT_US;
+        };
+    }
 
     private static final class Entry {
         final byte[] header = new byte[Constants.MEDIA_HEADER_SIZE];
@@ -30,6 +41,7 @@ final class VideoSendQueue implements VideoPackets.Sink {
     private final Runnable keyFrameRequest;
     private final long discardableAfterUs;
     private final LongSupplier clock;
+    private long frameLimitUs;
     private final Thread sender;
     private final ArrayDeque<Entry> queue = new ArrayDeque<>();
     private final ArrayDeque<Entry> spare = new ArrayDeque<>();
@@ -49,12 +61,22 @@ final class VideoSendQueue implements VideoPackets.Sink {
     private long windowSetUs;
 
     VideoSendQueue(VideoPackets.Sink channel, Runnable keyFrameRequest, long discardableAfterUs, LongSupplier clock) {
+        this(channel, keyFrameRequest, discardableAfterUs, clock, LIMIT_US);
+    }
+
+    VideoSendQueue(VideoPackets.Sink channel, Runnable keyFrameRequest, long discardableAfterUs, LongSupplier clock,
+                   long frameLimitUs) {
         this.channel = channel;
         this.keyFrameRequest = keyFrameRequest;
         this.discardableAfterUs = discardableAfterUs;
         this.clock = clock;
+        this.frameLimitUs = frameLimitUs;
         this.sender = new Thread(this::send, "gs-video-out");
         sender.start();
+    }
+
+    synchronized void setFrameLimitUs(long limitUs) {
+        frameLimitUs = limitUs;
     }
 
     @Override
@@ -76,7 +98,7 @@ final class VideoSendQueue implements VideoPackets.Sink {
                 final long behindUs = oldestFrameAgeLocked(nowUs);
                 if (awaitingKeyFrame) {
                     drop = !keyFrame;
-                } else if (behindUs > LIMIT_US) {
+                } else if (behindUs > frameLimitUs) {
                     final int cleared = clearFramesLocked();
                     droppedFrames += cleared;
                     drop = !keyFrame;

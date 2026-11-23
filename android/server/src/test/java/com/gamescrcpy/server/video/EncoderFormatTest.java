@@ -1,11 +1,14 @@
 package com.gamescrcpy.server.video;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.media.MediaCodecInfo;
 import android.os.Build;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -89,20 +92,40 @@ class EncoderFormatTest {
     @Test
     void r10ARejectedHighProfileKeepsTheLowLatencyFallbackAndEndsWithoutAProfile() {
         assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(true, true),
-                new MediaCodecSessionFactory.EncoderSetup(true, false),
-                new MediaCodecSessionFactory.EncoderSetup(false, false)),
-                MediaCodecSessionFactory.encoderSetups(true, true));
+                new MediaCodecSessionFactory.EncoderSetup(true, true, true),
+                new MediaCodecSessionFactory.EncoderSetup(true, true, false),
+                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
+                MediaCodecSessionFactory.encoderSetups(true, true, true));
         assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(true, false),
-                new MediaCodecSessionFactory.EncoderSetup(false, false)),
-                MediaCodecSessionFactory.encoderSetups(true, false));
+                new MediaCodecSessionFactory.EncoderSetup(true, true, false),
+                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
+                MediaCodecSessionFactory.encoderSetups(true, false, true));
         assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(false, true),
-                new MediaCodecSessionFactory.EncoderSetup(false, false)),
-                MediaCodecSessionFactory.encoderSetups(false, true));
-        assertEquals(List.of(new MediaCodecSessionFactory.EncoderSetup(false, false)),
-                MediaCodecSessionFactory.encoderSetups(false, false));
+                new MediaCodecSessionFactory.EncoderSetup(false, false, true),
+                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
+                MediaCodecSessionFactory.encoderSetups(false, true, true));
+        assertEquals(List.of(new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
+                MediaCodecSessionFactory.encoderSetups(false, false, true));
+    }
+
+    @Test
+    void r10QualcommKeepsTheOperatingRateButNotTheLowLatencyKeyForPictureQuality() {
+        assertTrue(MediaCodecSessionFactory.lowLatencyKeyWanted(VideoPriority.BALANCED));
+        assertFalse(MediaCodecSessionFactory.lowLatencyKeyWanted(VideoPriority.QUALITY));
+        assertTrue(MediaCodecSessionFactory.lowLatencyKeyWanted(VideoPriority.LATENCY));
+        assertEquals(List.of(
+                new MediaCodecSessionFactory.EncoderSetup(true, false, true),
+                new MediaCodecSessionFactory.EncoderSetup(true, false, false),
+                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
+                MediaCodecSessionFactory.encoderSetups(true, true, false));
+        assertEquals(List.of(
+                new MediaCodecSessionFactory.EncoderSetup(true, false, false),
+                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
+                MediaCodecSessionFactory.encoderSetups(true, false, false));
+        assertEquals(List.of(
+                new MediaCodecSessionFactory.EncoderSetup(false, false, true),
+                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
+                MediaCodecSessionFactory.encoderSetups(false, true, false));
     }
 
     @Test

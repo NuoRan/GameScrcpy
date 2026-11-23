@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.protocol.Enums.MediaKind;
 import com.gamescrcpy.protocol.Enums.TouchAction;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Messages.ClientHello;
 import com.gamescrcpy.protocol.Messages.DeviceStatus;
 import com.gamescrcpy.protocol.Messages.Display;
@@ -194,6 +195,24 @@ class RobustnessTest {
             assertSame(type, MessageType.fromCode(type.code()));
         }
         assertNull(MessageType.fromCode(0x01FF));
+    }
+
+    @Test
+    void r10ThePicturePriorityMessageIsOneByteLongAndAnUnknownLevelIsRefused() {
+        for (final VideoPriority priority : VideoPriority.values()) {
+            final Messages.SetVideoPriority message = new Messages.SetVideoPriority();
+            message.priority = priority;
+            final byte[] frame = Codec.encodeFrame(message);
+            assertEquals(Constants.FRAME_HEADER_SIZE + 1, frame.length);
+            final Message decoded = Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, frame, 0,
+                    frame.length);
+            assertEquals(priority, ((Messages.SetVideoPriority) decoded).priority);
+        }
+
+        final DecodeException unknown = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                        Json.fromHex("02060000000103"), 0, 7));
+        assertEquals(DecodeError.INVALID_ENUM, unknown.error());
     }
 
     @Test
