@@ -25,6 +25,24 @@ struct PhoneMatch {
     double score = 0;
 };
 
+struct CaptureProbeState {
+    static constexpr int kCropsToSettle = 2;
+
+    int cropped = 0;
+    bool ready = false;
+
+    explicit CaptureProbeState(bool manualCrop = false) noexcept
+        : ready(manualCrop)
+    {
+    }
+
+    void croppedOnce() noexcept
+    {
+        ++cropped;
+        ready = ready || cropped >= kCropsToSettle;
+    }
+};
+
 [[nodiscard]] std::optional<PhoneMatch> bestPhoneMatch(const QImage& capture, const std::vector<PhoneCandidate>& phones,
                                                        double threshold = 0.8, double margin = 0.1);
 
