@@ -30,7 +30,7 @@ struct H264QueueTrim {
                                                     bool arrivalIsKey, bool awaitingKey, std::size_t limit) noexcept
 {
     if (awaitingKey && !arrivalIsKey) {
-        return {.dropArrival = true};
+        return {.dropArrival = true, .waitForKey = true};
     }
     if (queued < limit) {
         return {};

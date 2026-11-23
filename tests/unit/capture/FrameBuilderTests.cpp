@@ -448,10 +448,12 @@ TEST_CASE("R11: a full H.264 queue keeps the newest key frame and drops only the
 
     const gs::capture::H264QueueTrim waiting = h264QueueTrim(3, std::nullopt, false, true, 60);
     CHECK(waiting.dropArrival);
+    CHECK(waiting.waitForKey);
     CHECK(waiting.drop == 0);
 
     const gs::capture::H264QueueTrim waitingOnKey = h264QueueTrim(3, std::nullopt, true, true, 60);
     CHECK_FALSE(waitingOnKey.dropArrival);
+    CHECK_FALSE(waitingOnKey.waitForKey);
     CHECK(waitingOnKey.drop == 0);
 }
 
