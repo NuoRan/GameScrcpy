@@ -57,18 +57,13 @@ class CursorOverlay(context: Context, private val report: (OverlayInfo) -> Unit)
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> measure() }
     }
 
-    fun attach(): Boolean {
+    fun attach() {
         if (attached) {
-            return true
+            return
         }
-        try {
-            windowManager.addView(root, layoutParams())
-        } catch (e: RuntimeException) {
-            return false
-        }
+        windowManager.addView(root, layoutParams())
         attached = true
         displays.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
-        return true
     }
 
     fun detach() {

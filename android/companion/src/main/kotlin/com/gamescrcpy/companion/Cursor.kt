@@ -68,3 +68,18 @@ data class OverlayInfo(val granted: Boolean, val width: Int, val height: Int, va
         val NONE = OverlayInfo(granted = false, width = 0, height = 0, rotation = 0)
     }
 }
+
+sealed interface OverlayFailure {
+    data object PermissionDenied : OverlayFailure
+
+    data class Failed(val error: String) : OverlayFailure
+}
+
+object OverlayFailures {
+    fun of(granted: Boolean, error: Throwable): OverlayFailure =
+        if (!granted || error is SecurityException) OverlayFailure.PermissionDenied
+        else OverlayFailure.Failed(describe(error))
+
+    fun describe(error: Throwable): String =
+        error.javaClass.simpleName + (error.message?.let { ": $it" } ?: "")
+}
