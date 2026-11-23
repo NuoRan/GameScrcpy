@@ -99,6 +99,7 @@ private:
 
 struct AppAvailability {
     QString name;
+    bool online = false;
     bool connected = false;
     bool apps = false;
     bool bulk = false;
@@ -115,6 +116,8 @@ class AppCatalog final : public QObject
     Q_PROPERTY(QAbstractItemModel* apps READ apps CONSTANT FINAL)
     Q_PROPERTY(bool loading READ loading NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool ready READ ready NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool canInstall READ canInstall NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool needsMirror READ needsMirror NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool independentDisplays READ independentDisplays NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool canRetry READ canRetry NOTIFY stateChanged FINAL)
@@ -162,6 +165,8 @@ public:
     [[nodiscard]] const AppListModel& model() const noexcept { return m_model; }
     [[nodiscard]] bool loading() const;
     [[nodiscard]] bool ready() const;
+    [[nodiscard]] bool canInstall() const;
+    [[nodiscard]] bool needsMirror() const;
     [[nodiscard]] bool independentDisplays() const { return ready() && m_availability.independent; }
     [[nodiscard]] QString problem() const;
     [[nodiscard]] bool canRetry() const { return m_listFailed; }

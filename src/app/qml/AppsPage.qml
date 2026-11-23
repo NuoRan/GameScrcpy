@@ -19,6 +19,7 @@ Item {
     readonly property int cellMinimum: Theme.size.componentTile + Theme.space.x3l
     readonly property bool canLaunch: selected !== "" && AppCatalog.ready && AppCatalog.currentApp.enabled === true
     readonly property bool canManage: selected !== "" && AppCatalog.ready && !AppCatalog.busy
+    readonly property bool canInstall: AppCatalog.canInstall
 
     signal back()
 
@@ -162,7 +163,7 @@ Item {
             visible: !AppCatalog.selecting
             iconName: "import"
             text: qsTr("Install APK…")
-            enabled: AppCatalog.ready
+            enabled: page.canInstall
             onClicked: DialogFolders.open(apkDialog, "apps")
         }
 
@@ -298,6 +299,7 @@ Item {
     InlineAlert {
         id: alert
 
+        objectName: "appsProblem"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: tabs.bottom
@@ -307,8 +309,14 @@ Item {
         visible: AppCatalog.problem !== ""
         tone: "warn"
         title: AppCatalog.problem
-        actionText: AppCatalog.canRetry ? qsTr("Try again") : ""
-        onActionTriggered: AppCatalog.reload()
+        actionText: AppCatalog.needsMirror ? qsTr("Start mirroring")
+                                           : AppCatalog.canRetry ? qsTr("Try again") : ""
+        onActionTriggered: {
+            if (AppCatalog.needsMirror)
+                DeviceManager.connectDevice(page.serial)
+            else
+                AppCatalog.reload()
+        }
     }
 
     Item {
@@ -729,7 +737,7 @@ Item {
         objectName: "apkDrop"
         anchors.fill: parent
         onEntered: drag => {
-            if (!AppCatalog.ready || AppCatalog.selecting || page.apksIn(drag.urls) === 0)
+            if (!page.canInstall || AppCatalog.selecting || page.apksIn(drag.urls) === 0)
                 drag.accepted = false
             else
                 drag.accept(Qt.CopyAction)

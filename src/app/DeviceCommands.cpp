@@ -472,7 +472,7 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .title = GS_TRANSLATE_NOOP("Commands", "Apps"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "applications games launch start open independent display"),
          .icon = "layout-grid",
-         .enabled = [](const DeviceFacts& facts) { return facts.apps; },
+         .enabled = [](const DeviceFacts& facts) { return facts.apps || facts.files; },
          .run = [request](const DeviceFacts& facts) { request(QStringLiteral("device.apps"), facts.serial); }});
     add(table, host,
         {.id = "device.appsHere",
