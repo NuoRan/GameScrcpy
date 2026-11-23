@@ -51,10 +51,12 @@ public:
     bool setReceiveBufferSize(std::size_t bytes) noexcept;
     bool markAsVideo(const UdpEndpoint& to) noexcept;
     [[nodiscard]] Marking marking() const noexcept;
+    [[nodiscard]] Marking waitForMarking(std::chrono::milliseconds timeout) const noexcept;
 
     [[nodiscard]] bool sendTo(const UdpEndpoint& to, std::span<const std::uint8_t> datagram) noexcept;
     [[nodiscard]] std::optional<Received> receive(std::span<std::uint8_t> buffer) noexcept;
     [[nodiscard]] bool receiveTimedOut() const noexcept { return m_receiveTimedOut; }
+    [[nodiscard]] bool receiving() const noexcept { return m_receiving.load(std::memory_order_acquire); }
 
     void interrupt() noexcept;
 
@@ -69,6 +71,7 @@ private:
     std::uintptr_t m_socket = kInvalid;
     bool m_v6 = false;
     std::atomic<bool> m_interrupted{false};
+    std::atomic<bool> m_receiving{false};
     bool m_receiveTimedOut = false;
     std::shared_ptr<VideoFlow> m_videoFlow;
 };
