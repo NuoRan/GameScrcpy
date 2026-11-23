@@ -49,6 +49,8 @@ struct NodeSpec {
     bool event = false;
     bool fixed = false;
     bool removable = true;
+    bool deprecated = false;
+    std::string deprecatedNote;
     std::string apiMember;
     std::vector<PinSpec> inputs;
     std::vector<PinSpec> outputs;
@@ -72,6 +74,7 @@ struct CatalogEntry {
     std::string api;
     std::string controlTitle;
     bool latent = false;
+    bool deprecated = false;
     Node node;
     std::string pin;
     std::string description;

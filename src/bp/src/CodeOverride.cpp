@@ -1,5 +1,7 @@
 #include "gs/bp/Context.h"
 
+#include "JsDoc.h"
+
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
 #include "gs/bp/Blueprint.h"
@@ -47,74 +49,12 @@ std::vector<std::string_view> splitLines(std::string_view text)
 
 std::vector<std::string> docLines(const std::vector<std::string_view>& lines, std::size_t before)
 {
-    std::size_t at = before;
-    while (at > 0) {
-        const std::string_view previous = trimmed(lines[at - 1]);
-        if (previous.empty()) {
-            --at;
-            continue;
-        }
-        if (!previous.ends_with("*/")) {
-            return {};
-        }
-        std::size_t start = at - 1;
-        bool opened = trimmed(lines[start]).starts_with("/**");
-        while (!opened) {
-            if (start == 0) {
-                return {};
-            }
-            --start;
-            opened = trimmed(lines[start]).starts_with("/**");
-        }
-        std::vector<std::string> made;
-        for (std::size_t index = start; index < at; ++index) {
-            std::string_view line = trimmed(lines[index]);
-            if (index == start) {
-                line.remove_prefix(3);
-            }
-            if (line.ends_with("*/")) {
-                line.remove_suffix(2);
-            }
-            if (!line.empty() && line.front() == '*') {
-                line.remove_prefix(1);
-            }
-            line = trimmed(line);
-            if (!line.empty()) {
-                made.emplace_back(line);
-            }
-        }
-        return made;
-    }
-    return {};
-}
-
-bool wordStart(std::string_view line, std::size_t at) noexcept
-{
-    if (at == 0) {
-        return true;
-    }
-    const char before = line[at - 1];
-    return before == ' ' || before == '\t' || before == '*';
-}
-
-bool wordEnd(std::string_view line, std::size_t at) noexcept
-{
-    if (at >= line.size()) {
-        return true;
-    }
-    const char after = line[at];
-    return after == ' ' || after == '\t' || after == '.' || after == ',' || after == ')';
+    return jsdoc::linesBefore(lines, before);
 }
 
 bool hasTag(const std::vector<std::string>& doc, std::string_view tag)
 {
-    for (const std::string& line : doc) {
-        const std::size_t at = line.find(tag);
-        if (at != std::string::npos && wordStart(line, at) && wordEnd(line, at + tag.size())) {
-            return true;
-        }
-    }
-    return false;
+    return jsdoc::hasTag(doc, tag);
 }
 
 std::string joined(const std::vector<tsstrip::CodeToken>& tokens, std::size_t from, std::size_t to)
@@ -424,6 +364,7 @@ std::vector<CodeMethod> codeOverrideMethods(std::string_view typescript)
                 if (hasTag(doc, "@blueprintEvent")) {
                     CodeMethod method;
                     method.name = std::string(tokens[nameAt].text);
+                    method.description = jsdoc::sentence(doc);
                     if (!validName(method.name)) {
                         at = close + 1;
                         continue;

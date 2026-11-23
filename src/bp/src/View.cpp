@@ -727,6 +727,8 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                          {"latent", spec.latent},
                          {"pure", spec.pure},
                          {"fixed", spec.fixed},
+                         {"deprecated", spec.deprecated},
+                         {"deprecatedNote", spec.deprecatedNote},
                          {"ghost", isGhost(node)}});
     }
 
@@ -1212,6 +1214,7 @@ Ordered Blueprint::catalog(std::string_view page, std::string_view node, std::st
                         {"controlTitle", item.controlTitle},
                         {"api", item.api},
                         {"latent", item.latent},
+                        {"deprecated", item.deprecated},
                         {"pin", item.pin},
                         {"description", item.description}});
     }

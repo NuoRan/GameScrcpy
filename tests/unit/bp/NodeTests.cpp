@@ -738,6 +738,7 @@ TEST_CASE("R10: a code function's tags reach the picker, its block and its pins"
         "\n"
         "/**\n"
         " * Old block.\n"
+        " * @category Combat|Bosses\n"
         " * @deprecated use beam instead\n"
         " */\n"
         "export function stale(): void {}\n";
@@ -765,7 +766,20 @@ TEST_CASE("R10: a code function's tags reach the picker, its block and its pins"
     CHECK(hasEntry(byCategory, "call.library:library.ts:beam"));
     const std::vector<gs::bp::CatalogEntry> byName = gs::bp::catalog(asset, *graph, context, "", "", "beam");
     CHECK(hasEntry(byName, "call.library:library.ts:beam"));
-    CHECK_FALSE(hasEntry(all, "call.library:library.ts:stale"));
+    REQUIRE(hasEntry(all, "call.library:library.ts:stale"));
+    const auto indexOf = [&all](std::string_view id) {
+        for (std::size_t at = 0; at < all.size(); ++at) {
+            if (all[at].id == id) {
+                return at;
+            }
+        }
+        return all.size();
+    };
+    CHECK(indexOf("call.library:library.ts:stale") > indexOf("call.library:library.ts:beam"));
+    const gs::bp::CatalogEntry* stale = entryOf("call.library:library.ts:stale");
+    REQUIRE(stale != nullptr);
+    CHECK(stale->deprecated);
+    CHECK(stale->groupTitle == "Bosses");
 
     gs::bp::Node node;
     node.id = "n1";
@@ -791,6 +805,62 @@ TEST_CASE("R10: a code function's tags reach the picker, its block and its pins"
     }
     CHECK(joinIds(made.outputs) == "result");
     CHECK_FALSE(made.outputs.front().exec);
+
+    gs::bp::Node old;
+    old.id = "n3";
+    old.type = "call.library";
+    old.data = nlohmann::json{{"file", "library.ts"}, {"name", "stale"}};
+    old.values = nlohmann::json::object();
+    graph->nodes.push_back(old);
+    const gs::bp::NodeSpec staleSpec = gs::bp::specOf(asset, *graph, graph->nodes.back(), context);
+    CHECK(staleSpec.deprecated);
+    CHECK(staleSpec.deprecatedNote == "use beam instead");
+}
+
+TEST_CASE("R10: JSDoc tags work on one line as they do on separate lines")
+{
+    const std::string oneLine =
+        "/** Says hello. @displayName Say Hello @category Talk|Greetings @keywords hi hey @pure */\n"
+        "export function greet(name: string): string { return name; }\n"
+        "\n"
+        "/** Adds the old way. @deprecated Use Add Two. */\n"
+        "export function oldAdd(a: number, b: number): number { return a + b; }\n";
+    const std::string severalLines =
+        "/**\n"
+        " * Says hello.\n"
+        " * @displayName Say Hello\n"
+        " * @category Talk|Greetings\n"
+        " * @keywords hi hey\n"
+        " * @pure\n"
+        " */\n"
+        "export function greet(name: string): string { return name; }\n"
+        "\n"
+        "/**\n"
+        " * Adds the old way.\n"
+        " * @deprecated Use Add Two.\n"
+        " */\n"
+        "export function oldAdd(a: number, b: number): number { return a + b; }\n";
+    const std::vector<gs::bp::External> one = gs::bp::codeLibraryFunctions(oneLine);
+    const std::vector<gs::bp::External> many = gs::bp::codeLibraryFunctions(severalLines);
+    REQUIRE(one.size() == 2);
+    REQUIRE(many.size() == 2);
+    for (std::size_t at = 0; at < 2; ++at) {
+        CHECK(one[at].name == many[at].name);
+        CHECK(one[at].signature.description == many[at].signature.description);
+        CHECK(one[at].signature.displayName == many[at].signature.displayName);
+        CHECK(one[at].signature.category == many[at].signature.category);
+        CHECK(one[at].signature.keywords == many[at].signature.keywords);
+        CHECK(one[at].signature.pure == many[at].signature.pure);
+        CHECK(one[at].signature.deprecated == many[at].signature.deprecated);
+        CHECK(one[at].signature.deprecatedNote == many[at].signature.deprecatedNote);
+    }
+    CHECK(one[0].signature.description == "Says hello");
+    CHECK(one[0].signature.displayName == "Say Hello");
+    CHECK(one[0].signature.category == "Talk|Greetings");
+    CHECK(one[0].signature.keywords == std::vector<std::string>{"hi", "hey"});
+    CHECK(one[0].signature.pure);
+    CHECK(one[1].signature.deprecated);
+    CHECK(one[1].signature.deprecatedNote == "Use Add Two.");
 }
 
 TEST_CASE("R10: the context reads the profile, the resources, the library and the blueprints")

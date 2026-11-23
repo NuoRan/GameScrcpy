@@ -1,5 +1,7 @@
 #include "Families.h"
 
+#include "JsDoc.h"
+
 #include <gs/tsstrip/Strip.h>
 #include <gs/tsstrip/Tokens.h>
 
@@ -13,17 +15,6 @@
 namespace gs::bp {
 
 namespace {
-
-std::string_view trimmedText(std::string_view text)
-{
-    while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r')) {
-        text.remove_prefix(1);
-    }
-    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r')) {
-        text.remove_suffix(1);
-    }
-    return text;
-}
 
 std::vector<std::string_view> splitLines(std::string_view text)
 {
@@ -42,86 +33,17 @@ std::vector<std::string_view> splitLines(std::string_view text)
 
 std::vector<std::string> docLines(const std::vector<std::string_view>& lines, std::size_t before)
 {
-    std::size_t at = before;
-    while (at > 0) {
-        const std::string_view previous = trimmedText(lines[at - 1]);
-        if (previous.empty()) {
-            --at;
-            continue;
-        }
-        if (!previous.ends_with("*/")) {
-            return {};
-        }
-        std::size_t start = at - 1;
-        bool opened = trimmedText(lines[start]).starts_with("/**");
-        while (!opened) {
-            if (start == 0) {
-                return {};
-            }
-            --start;
-            opened = trimmedText(lines[start]).starts_with("/**");
-        }
-        std::vector<std::string> made;
-        for (std::size_t index = start; index < at; ++index) {
-            std::string_view line = trimmedText(lines[index]);
-            if (index == start) {
-                line.remove_prefix(3);
-            }
-            if (line.ends_with("*/")) {
-                line.remove_suffix(2);
-            }
-            if (!line.empty() && line.front() == '*') {
-                line.remove_prefix(1);
-            }
-            line = trimmedText(line);
-            if (!line.empty()) {
-                made.emplace_back(line);
-            }
-        }
-        return made;
-    }
-    return {};
+    return jsdoc::linesBefore(lines, before);
 }
 
 std::string sentenceOf(const std::vector<std::string>& doc)
 {
-    std::string text;
-    for (const std::string& line : doc) {
-        if (!line.empty() && line.front() == '@') {
-            break;
-        }
-        if (!text.empty()) {
-            text.push_back(' ');
-        }
-        text.append(line);
-        const std::size_t stop = text.find(". ");
-        if (stop != std::string::npos) {
-            text.resize(stop);
-            break;
-        }
-        if (text.ends_with('.')) {
-            text.pop_back();
-            break;
-        }
-    }
-    return text;
+    return jsdoc::sentence(doc);
 }
 
 std::string tagOf(const std::vector<std::string>& doc, std::string_view tag)
 {
-    for (const std::string& line : doc) {
-        if (!line.starts_with(tag)) {
-            continue;
-        }
-        if (line.size() == tag.size()) {
-            return {};
-        }
-        if (line[tag.size()] != ' ' && line[tag.size()] != '\t') {
-            continue;
-        }
-        return std::string(trimmedText(std::string_view(line).substr(tag.size())));
-    }
-    return {};
+    return jsdoc::tag(doc, tag);
 }
 
 bool opensBracket(std::string_view text) noexcept
