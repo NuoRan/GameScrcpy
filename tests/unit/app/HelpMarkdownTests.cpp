@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QString>
 #include <QStringList>
@@ -276,4 +277,56 @@ TEST_CASE("each function of the script API reference becomes a card with signatu
     const QVariantList sections = helpReferenceSections(blocks);
     CHECK(sections.size() >= 2);
     CHECK(field(at(sections, 0), "title") == QStringLiteral("touch.tap(x, y?, durationMs?)"));
+}
+
+namespace {
+
+qint64 plainMicros(qsizetype run)
+{
+    const QString text = QString(run, u'[') + QStringLiteral("]x(\n");
+    qint64 total = 0;
+    for (int round = 0; round < 5; ++round) {
+        QElapsedTimer timer;
+        timer.start();
+        const QString plain = helpPlain(text);
+        total += timer.nsecsElapsed();
+        if (plain.isEmpty()) {
+            return -1;
+        }
+    }
+    return total / 5000;
+}
+
+qint64 headingMicros(qsizetype run)
+{
+    const QString text = QStringLiteral("## a ") + QStringLiteral("{}").repeated(run / 2) + u'\n';
+    qint64 total = 0;
+    for (int round = 0; round < 5; ++round) {
+        QElapsedTimer timer;
+        timer.start();
+        const HelpDocument document = parseHelpMarkdown(text);
+        total += timer.nsecsElapsed();
+        if (document.blocks.size() != 1) {
+            return -1;
+        }
+    }
+    return total / 5000;
+}
+
+}
+
+TEST_CASE("R11: an extension's help is read in time that grows with its length, whatever brackets or braces it "
+          "repeats")
+{
+    const qint64 plainHalf = plainMicros(100'000);
+    const qint64 plainFull = plainMicros(200'000);
+    REQUIRE(plainHalf > 0);
+    REQUIRE(plainFull > 0);
+    CHECK_MESSAGE(plainFull < 3 * plainHalf + 2000, "plain: " << plainHalf << " us and " << plainFull << " us");
+    const qint64 headingHalf = headingMicros(100'000);
+    const qint64 headingFull = headingMicros(200'000);
+    REQUIRE(headingHalf > 0);
+    REQUIRE(headingFull > 0);
+    CHECK_MESSAGE(headingFull < 3 * headingHalf + 2000,
+                  "heading: " << headingHalf << " us and " << headingFull << " us");
 }
