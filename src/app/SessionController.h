@@ -141,6 +141,7 @@ signals:
     void phoneClipboardRead(bool ok, const QString& text);
     void deviceStatusArrived(const gs::protocol::DeviceStatus& status);
     void screenStateChanged();
+    void screenAsleepRefused();
     void padLinkChanged();
     void uhidOutput(quint16 id, const QByteArray& data);
     void uhidStatus(quint16 id, bool recognized, bool vibration);

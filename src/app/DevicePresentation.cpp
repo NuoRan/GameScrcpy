@@ -25,7 +25,7 @@ int stageOf(SessionPhase phase)
 }
 
 DevicePresentation DevicePresentation::of(SessionPhase phase, const std::optional<session::SessionFailure>& failure,
-                                          bool listed, adb::DeviceState state, bool reconnecting)
+                                          DeviceReach reach, adb::DeviceState state)
 {
     switch (phase) {
     case SessionPhase::Streaming:
@@ -45,11 +45,13 @@ DevicePresentation DevicePresentation::of(SessionPhase phase, const std::optiona
     case SessionPhase::Stopped:
         break;
     }
-    if (!listed) {
-        return {tr("Not detected"), Tone::Idle, -1, false, 4};
-    }
-    if (reconnecting) {
+    switch (reach) {
+    case DeviceReach::Reconnecting:
         return {tr("Reconnecting"), Tone::Warn, -1, false, 2};
+    case DeviceReach::Offline:
+        return {tr("Not detected"), Tone::Idle, -1, false, 4};
+    case DeviceReach::Online:
+        break;
     }
     switch (state) {
     case adb::DeviceState::Device:
@@ -81,18 +83,18 @@ QString DevicePresentation::toneName(Tone tone)
 }
 
 DevicePresentation DevicePresentation::ofAoa(SessionPhase phase, const std::optional<session::SessionFailure>& failure,
-                                             bool listed, bool driverReady)
+                                             DeviceReach reach, bool driverReady)
 {
     if (phase != SessionPhase::Idle && phase != SessionPhase::Stopped) {
-        return of(phase, failure, listed, adb::DeviceState::Device);
+        return of(phase, failure, reach, adb::DeviceState::Device);
     }
-    if (!listed) {
-        return of(phase, failure, false, adb::DeviceState::Unknown);
+    if (reach != DeviceReach::Online) {
+        return of(phase, failure, reach, adb::DeviceState::Unknown);
     }
     if (!driverReady) {
         return {tr("Needs a driver"), Tone::Warn, -1, false, 3};
     }
-    return of(phase, failure, true, adb::DeviceState::Device);
+    return of(phase, failure, reach, adb::DeviceState::Device);
 }
 
 QString DevicePresentation::nameOf(const QString& marketName, const QString& manufacturer, const QString& model)

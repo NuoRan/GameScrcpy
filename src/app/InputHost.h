@@ -75,7 +75,7 @@ public:
     InputHost& operator=(const InputHost&) = delete;
 
     void setChannel(std::shared_ptr<ControlChannel> channel, Microseconds now);
-    void setProfile(std::shared_ptr<const input::Profile> profile, Microseconds now, bool revision = false);
+    void setProfile(std::shared_ptr<const input::Profile> profile, Microseconds now, bool sameProfile = false);
     void setLockKey(std::optional<input::Chord> key, Microseconds now);
     void setModules(std::shared_ptr<input::ModuleFactory> modules, Microseconds now);
     void setActive(bool on, Microseconds now);

@@ -847,6 +847,24 @@ TEST_CASE("a phone remembers how its control window was held and its screen size
     CHECK_FALSE(wrong.diagnostics.empty());
 }
 
+TEST_CASE("R11: a phone keeps the USB serial it was first seen on, so its identity survives the AOA transport")
+{
+    DeviceSettings phone;
+    phone.usbSerial = "R58M123ABC";
+    Devices devices;
+    devices.byId["ab3f31256ae3d44c"] = phone;
+    const std::string json = save(devices);
+    CHECK(json.find("\"usbSerial\": \"R58M123ABC\"") != std::string::npos);
+    const Loaded<Devices> loaded = load<Devices>(json);
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document.byId.at("ab3f31256ae3d44c").usbSerial == "R58M123ABC");
+
+    CHECK(deviceIdForUsbSerial(loaded.document.byId, "R58M123ABC") == "ab3f31256ae3d44c");
+    CHECK(deviceIdForUsbSerial(loaded.document.byId, "other").empty());
+    CHECK(deviceIdForUsbSerial(loaded.document.byId, "").empty());
+    CHECK(save(Devices{}).find("usbSerial") == std::string::npos);
+}
+
 TEST_CASE("the status capsule is automatic until changed, which survives a save and a load (UI-007)")
 {
     CHECK(Settings{}.display.statusCapsule == StatusCapsule::Auto);

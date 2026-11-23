@@ -83,6 +83,7 @@ struct ScreenPlan {
 };
 
 [[nodiscard]] QDateTime lastDueTime(const TaskEntry& entry, const QDateTime& now);
+[[nodiscard]] QDateTime nextDueTime(const TaskEntry& entry, const QDateTime& now);
 [[nodiscard]] ScheduleCheck checkSchedule(const TaskEntry& entry, const QDateTime& previous, const QDateTime& now);
 [[nodiscard]] bool hasSchedule(const TaskEntry& entry) noexcept;
 [[nodiscard]] ScreenPlan screenPlanFor(bool scheduledRun, bool connectedForRun) noexcept;

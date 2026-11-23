@@ -25,6 +25,7 @@
 
 using gs::app::checkSchedule;
 using gs::app::lastDueTime;
+using gs::app::nextDueTime;
 using gs::app::ScheduleCheck;
 using gs::app::ScheduleVerdict;
 using gs::app::ScreenPlan;
@@ -273,6 +274,28 @@ TEST_CASE("ADR-0091: a scheduled start wakes the phone, and puts back to sleep o
     CHECK(sleepsWhenDone(true, 0));
     CHECK_FALSE(sleepsWhenDone(true, 1));
     CHECK_FALSE(sleepsWhenDone(false, 0));
+}
+
+TEST_CASE("R11: a schedule names the exact moment it is next due, and a day it already ran is skipped")
+{
+    TaskEntry daily = timedTask(QStringLiteral("daily"), QStringLiteral("08:00"));
+    CHECK(nextDueTime(daily, utc(2026, 11, 6, 7, 0)) == utc(2026, 11, 6, 8, 0));
+    CHECK(nextDueTime(daily, utc(2026, 11, 6, 8, 0, 1)) == utc(2026, 11, 7, 8, 0));
+    daily.lastScheduled = QStringLiteral("2026-11-06");
+    CHECK(nextDueTime(daily, utc(2026, 11, 6, 7, 0)) == utc(2026, 11, 7, 8, 0));
+
+    const TaskEntry weekly = timedTask(QStringLiteral("weekly"), QStringLiteral("21:30"), {4});
+    CHECK(nextDueTime(weekly, utc(2026, 11, 5, 22, 0)) == utc(2026, 11, 12, 21, 30));
+
+    TaskEntry once = timedTask(QStringLiteral("once"), QStringLiteral("09:15"));
+    CHECK(nextDueTime(once, utc(2026, 11, 6, 9, 0)) == utc(2026, 11, 6, 9, 15));
+    once.lastScheduled = QStringLiteral("2026-11-06");
+    CHECK_FALSE(nextDueTime(once, utc(2026, 11, 6, 9, 0)).isValid());
+
+    CHECK_FALSE(nextDueTime(timedTask(QStringLiteral("manual"), QStringLiteral("08:00")), utc(2026, 11, 6, 7, 0))
+                    .isValid());
+    CHECK_FALSE(nextDueTime(timedTask(QStringLiteral("daily"), QStringLiteral("25:00")), utc(2026, 11, 6, 7, 0))
+                    .isValid());
 }
 
 TEST_CASE("R10: a new task is a blueprint by default and a code task when asked for one")

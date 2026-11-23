@@ -106,12 +106,11 @@ constexpr int kStepAside = 32;
 constexpr int kMostSteps = 8;
 constexpr int kRecordingThumbnail = 160;
 constexpr std::chrono::milliseconds kOfflineGrace{3000};
-constexpr int kTaskClockMs = 20000;
 constexpr int kTaskIdShift = 40;
 constexpr qsizetype kMostTaskHistory = 50;
-constexpr int kScheduleWaitMs = 1000;
-constexpr int kScheduledConnectTries = 2;
+constexpr qint64 kMostScheduleWaitMs = 60LL * 60 * 1000;
 constexpr int kKeyWakeup = 224;
+constexpr int kScheduledWakeSeconds = 3;
 constexpr int kKeySleep = 223;
 constexpr quint64 kTaskGestureSlots = 255;
 constexpr int kTaskGestureShift = 56;
@@ -402,15 +401,18 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
             QMetaObject::invokeMethod(
                 this,
                 [this, serial = QString::fromStdString(serial),
-                 info = info ? std::optional<adb::DeviceInfo>(*info) : std::nullopt] { identified(serial, info); },
+                 info = info ? std::optional<adb::DeviceInfo>(*info) : std::nullopt,
+                 problem = info ? QString() : QString::fromStdString(info.error().message)] {
+                    identified(serial, info, problem);
+                },
                 Qt::QueuedConnection);
         });
     describeRendering();
     m_statsTimer.setInterval(500); // source-rule-allow R9: device CPU and memory are read every half second; adb has no subscription
     connect(&m_statsTimer, &QTimer::timeout, this, &DeviceManager::refreshStats);
-    m_offlineGrace.setSingleShot(true); // source-rule-allow R9: a grace period; wireless adb drops for under a second and comes back
+    m_offlineGrace.setSingleShot(true); // source-rule-allow R9: a wireless phone that drops off adb for a moment is not disconnected at once; the 3 s window is the behaviour and its expiry only settles the rows it holds
     m_offlineGrace.setInterval(kOfflineGrace);
-    connect(&m_offlineGrace, &QTimer::timeout, this, [this] { devicesChanged(m_lastDevices); });
+    connect(&m_offlineGrace, &QTimer::timeout, this, &DeviceManager::offlineGraceExpired);
     connect(&m_settings, &AppSettings::wirelessChanged, this, &DeviceManager::nameConnections);
     connect(&m_settings, &AppSettings::valuesChanged, this, &DeviceManager::applyLiveSettings);
     connect(&m_settings, &AppSettings::devicesChanged, this, &DeviceManager::applyLiveSettings);
@@ -702,7 +704,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case NameRole:
         return row.name();
     case DeviceStateRole:
-        if (!row.listed) {
+        if (row.reach == DeviceReach::Offline) {
             return tr("Not detected");
         }
         if (row.aoaOnly) {
@@ -716,7 +718,7 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         if (row.transported) {
             return tr("Online");
         }
-        if (row.reconnecting) {
+        if (row.reach == DeviceReach::Reconnecting) {
             return tr("Reconnecting");
         }
         switch (row.state) {
@@ -770,11 +772,10 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case RankRole: {
         const DevicePresentation shown =
             row.provided    ? providedPresentation(row)
-            : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session.failure, row.listed,
+            : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session.failure, row.reach,
                                                         row.usb && row.usb->driver == platform::UsbDriver::Ready)
-            : row.transported ? DevicePresentation::of(phase, row.session.failure, row.listed, adb::DeviceState::Device)
-                            : DevicePresentation::of(phase, row.session.failure, row.listed, row.state,
-                                                     row.reconnecting);
+            : row.transported ? DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Device)
+                            : DevicePresentation::of(phase, row.session.failure, row.reach, row.state);
         switch (role) {
         case PillRole:
             return shown.pill;
@@ -895,10 +896,17 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
     if (!row.refusalProblem.isEmpty() && phase == session::SessionPhase::Streaming) {
         return Advice{row.refusalProblem, row.refusalAction};
     }
-    if (row.listed && row.state == adb::DeviceState::Unauthorized) {
+    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         session::SessionFailure failure;
         failure.kind = session::FailureKind::DeviceUnauthorized;
         return FailureAdvice::forFailure(failure);
+    }
+    if (!row.reconnectProblem.isEmpty()) {
+        return Advice{row.reconnectProblem, tr("Choose Mirror to try again")};
+    }
+    if (!row.identifyProblem.isEmpty()) {
+        return Advice{tr("GameScrcpy could not read this phone's identity (%1)").arg(row.identifyProblem),
+                      tr("Its own settings are not in use until it can; choose Mirror to try again")};
     }
     return std::nullopt;
 }
@@ -918,7 +926,7 @@ QString DeviceManager::guideOf(const Row& row)
     if (phase == session::SessionPhase::Streaming && row.refusalCode == protocol::ErrorCode::InjectionDenied) {
         return vendorOf(row) + QStringLiteral("/input");
     }
-    if (row.listed && row.state == adb::DeviceState::Unauthorized) {
+    if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         return vendorOf(row) + QStringLiteral("/allow");
     }
     if (phase == session::SessionPhase::Failed && row.session.failure) {
@@ -954,8 +962,10 @@ QVariantMap DeviceManager::leadDevice() const
         state = QStringLiteral("failed");
     } else if (canConnect(*lead)) {
         state = QStringLiteral("ready");
-    } else if (lead->listed && lead->state == adb::DeviceState::Unauthorized) {
+    } else if (lead->reach == DeviceReach::Online && lead->state == adb::DeviceState::Unauthorized) {
         state = QStringLiteral("unauthorized");
+    } else if (lead->reach == DeviceReach::Reconnecting) {
+        state = QStringLiteral("reconnecting");
     } else {
         state = QStringLiteral("offline");
     }
@@ -970,13 +980,18 @@ QVariantMap DeviceManager::leadDevice() const
             {QStringLiteral("action"), advice ? advice->action : QString()}};
 }
 
+bool DeviceManager::online(const Row& row)
+{
+    return row.reach == DeviceReach::Online;
+}
+
 bool DeviceManager::canConnect(const Row& row) const
 {
     if (row.demo != nullptr) {
         return !active(row.session.phase);
     }
     if (row.capture != nullptr) {
-        return row.listed && row.capture->feed != nullptr && row.capture->drivenBy.isEmpty() &&
+        return row.reach == DeviceReach::Online && row.capture->feed != nullptr && row.capture->drivenBy.isEmpty() &&
                !active(row.session.phase);
     }
     if (row.aoaOnly) {
@@ -984,16 +999,17 @@ bool DeviceManager::canConnect(const Row& row) const
         const bool card = m_settings.effective(row.deviceId.toStdString()).picture.source ==
                               settings::PictureSource::Capture &&
                           cardIndexOf(row.deviceId) >= 0;
-        return row.listed && (driver || card) && !active(row.session.phase);
+        return row.reach == DeviceReach::Online && (driver || card) && !active(row.session.phase);
     }
     if (row.provided) {
-        return row.listed && row.provided->state == u"ready" && !row.provided->touchMethod.empty() &&
-               !active(row.session.phase);
+        return row.reach == DeviceReach::Online && row.provided->state == u"ready" &&
+               !row.provided->touchMethod.empty() && !active(row.session.phase);
     }
     if (row.transported) {
-        return row.listed && !active(row.session.phase);
+        return row.reach == DeviceReach::Online && !active(row.session.phase);
     }
-    return m_package && m_adbReady && row.listed && row.state == adb::DeviceState::Device && !active(row.session.phase);
+    return m_package && m_adbReady && row.reach == DeviceReach::Online &&
+           row.state == adb::DeviceState::Device && !active(row.session.phase);
 }
 
 bool DeviceManager::streaming(const Row& row)
@@ -1034,6 +1050,7 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.canConnect = canConnect(row);
     facts.connected = streaming(row);
     facts.busy = connecting(row);
+    facts.reconnecting = row.reach == DeviceReach::Reconnecting;
     facts.audio = streaming(row) && !row.silent && !isBoxRow(row);
     facts.muted = row.muted;
     facts.volume = row.volume;
@@ -1045,9 +1062,9 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.transport = static_cast<int>(row.transport);
     facts.transportChoice = row.capture == nullptr && !isBoxRow(row) && !row.transported;
     facts.wireless = isWireless(row.serial);
-    facts.usbDebugging = row.host.isEmpty() && row.state == adb::DeviceState::Device && !facts.wireless &&
-                         !row.serial.isEmpty() && !row.serial.startsWith(u"emulator-") && row.demo == nullptr &&
-                         row.capture == nullptr && !row.aoaOnly && !isBoxRow(row);
+    facts.usbDebugging = row.host.isEmpty() && row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device &&
+                         !facts.wireless && !row.serial.isEmpty() && !row.serial.startsWith(u"emulator-") &&
+                         row.demo == nullptr && row.capture == nullptr && !row.aoaOnly && !isBoxRow(row);
     facts.fullScreen = row.mirror != nullptr && row.mirror->fullScreen();
     facts.mini = row.mirror != nullptr && row.mirror->mini();
     facts.editing = row.mirror != nullptr && row.mirror->editing();
@@ -1116,7 +1133,8 @@ QStringList DeviceManager::onlineSerials() const
 {
     QStringList serials;
     for (const Row& row : m_rows) {
-        if (row.listed && row.state == adb::DeviceState::Device && row.demo == nullptr && row.capture == nullptr) {
+        if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device && row.demo == nullptr &&
+            row.capture == nullptr) {
             serials.append(row.serial);
         }
     }
@@ -1804,6 +1822,7 @@ bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
     Row row;
     row.serial = serial;
     row.listed = true;
+    row.reach = DeviceReach::Online;
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
     row.demoNumber = number > 1 ? number : 0;
@@ -2059,6 +2078,22 @@ void DeviceManager::connectDevice(const QString& serial)
         connectApps(serial, row.controller);
         connect(row.controller, &SessionController::deviceStatusArrived, this,
                 [this, serial](const protocol::DeviceStatus& status) { phoneStatusArrived(serial, status); });
+        connect(row.controller, &SessionController::screenAsleepRefused, this, [this, serial] {
+            const int at = indexOf(serial);
+            if (at < 0) {
+                return;
+            }
+            Row& refused = m_rows[static_cast<std::size_t>(at)];
+            refused.screenOff = false;
+            refused.refusalProblem = tr("The phone did not turn its screen off while mirroring");
+            refused.refusalAction = tr("Turn the screen off on the phone itself, or choose another phone");
+            refused.refusalCode = protocol::ErrorCode::None;
+            if (refused.mirror != nullptr) {
+                refused.mirror->showToast(refused.refusalProblem, QStringLiteral("triangle-alert"));
+                refused.mirror->setScreenAsleep(false);
+            }
+            rowChanged(at);
+        });
         connect(row.controller, &SessionController::screenStateChanged, this, [this, serial] {
             const int at = indexOf(serial);
             if (at < 0) {
@@ -2077,12 +2112,15 @@ void DeviceManager::connectDevice(const QString& serial)
             rowChanged(at);
         });
     }
-    if (!row.controller->active()) {
-        row.screenOff = false;
-        row.phoneAwake = true;
-        row.phoneDisplayOff = false;
-        row.orientation = 0;
-        row.controller->setPictureSource(usePicture(row));
+    row.controller->setPictureSource(usePicture(row));
+    row.controller->setUsbPhone(row.usb);
+    row.controller->setHostFactory(row.transported ? transportHost(*row.transported) : SessionController::HostFactory{});
+    const settings::Settings chosen = m_settings.effective(row.deviceId.toStdString());
+    if (row.controller->active()) {
+        qInfo("%s is asked to connect while it is %s; the request waits for the session to stop", qUtf8Printable(row.name()),
+              qUtf8Printable(FailureAdvice::phase(row.session.phase)));
+        row.controller->start(row.transport, chosen);
+        return;
     }
     row.refusalProblem.clear();
     row.refusalAction.clear();
@@ -2090,9 +2128,7 @@ void DeviceManager::connectDevice(const QString& serial)
     row.silent = false;
     row.link.reset();
     qInfo("connecting to %s (%s)", qUtf8Printable(row.name()), qUtf8Printable(serial));
-    row.controller->setUsbPhone(row.usb);
-    row.controller->setHostFactory(row.transported ? transportHost(*row.transported) : SessionController::HostFactory{});
-    row.controller->start(row.transport, m_settings.effective(row.deviceId.toStdString()));
+    row.controller->start(row.transport, chosen);
     row.session = {session::SessionPhase::Deploying, std::nullopt};
     rowChanged(index);
 }
@@ -2445,7 +2481,6 @@ void DeviceManager::setTransport(const QString& serial, int transport)
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
     row.transport = static_cast<session::TransportChoice>(transport);
-    row.transportChosen = true;
     if (row.demo != nullptr) {
         qInfo("demo device: transport %d, not saved", transport);
     } else if (!row.deviceId.isEmpty()) {
@@ -2453,6 +2488,9 @@ void DeviceManager::setTransport(const QString& serial, int transport)
         settings::DeviceSettings device = m_settings.device(id);
         device.transport = static_cast<settings::Transport>(row.transport);
         m_settings.setDevice(id, device);
+        row.transportChosen = false;
+    } else {
+        row.transportChosen = true;
     }
     rowChanged(index);
 }
@@ -2893,7 +2931,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         m_adbRestarted = true;
         m_wirelessBeforeOutage.clear();
         for (const Row& row : m_rows) {
-            if (row.listed && row.state == adb::DeviceState::Device && isWireless(row.serial) &&
+            if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device && isWireless(row.serial) &&
                 !row.serial.contains(u"._adb-tls-connect._tcp")) {
                 m_wirelessBeforeOutage.append(row.serial);
             }
@@ -2917,7 +2955,8 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     }
 
     for (Row& row : m_rows) {
-        if (row.demo == nullptr && !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) && !row.transported) {
+        if (row.demo == nullptr && !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) && !row.transported &&
+            !row.provided) {
             row.listed = false;
         }
     }
@@ -2959,43 +2998,40 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
             continue;
         }
         if (row.listed && row.state == adb::DeviceState::Device) {
-            if (!row.wasOnline) {
+            if (row.reach != DeviceReach::Online) {
                 publishPhoneEvent(AppTopic::DeviceConnected, row.serial, row.name());
             }
-            row.wasOnline = true;
+            row.reach = DeviceReach::Online;
             row.graceUntil = {};
-            row.reconnecting = false;
+            row.reconnectProblem.clear();
             continue;
         }
-        if (row.wasOnline && isWireless(row.serial) && update.serverAvailable) {
+        if (row.reach == DeviceReach::Online && isWireless(row.serial) && update.serverAvailable) {
             if (row.graceUntil == std::chrono::steady_clock::time_point{}) {
                 row.graceUntil = now + kOfflineGrace;
-                qWarning("wireless phone %s went off adb's list; it is shown as reconnecting for %lld ms before it is "
-                         "marked disconnected",
+                qWarning("wireless phone %s left adb's list; it stays in the reconnecting stage for %lld ms before it "
+                         "counts as disconnected",
                          qUtf8Printable(row.name()), static_cast<long long>(kOfflineGrace.count()));
             }
             if (now < row.graceUntil) {
-                row.listed = true;
-                row.state = adb::DeviceState::Device;
-                row.reconnecting = true;
+                row.reach = DeviceReach::Reconnecting;
                 graced = true;
                 continue;
             }
         }
-        if (row.wasOnline) {
+        if (row.reach == DeviceReach::Online) {
             publishPhoneEvent(AppTopic::DeviceDisconnected, row.serial, row.name());
         }
-        row.wasOnline = false;
+        row.reach = DeviceReach::Offline;
         row.graceUntil = {};
-        row.reconnecting = false;
     }
     if (graced && !m_offlineGrace.isActive()) {
         m_offlineGrace.start();
     }
     for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
         const Row& row = m_rows[static_cast<std::size_t>(i)];
-        if (!row.listed && !active(row.session.phase) && row.demo == nullptr && !row.aoaOnly &&
-            row.capture == nullptr && !isBoxRow(row) && !row.transported) {
+        if (!row.listed && row.reach == DeviceReach::Offline && !active(row.session.phase) && row.demo == nullptr &&
+            !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) && !row.transported && !row.provided) {
             removeRow(i);
         }
     }
@@ -3005,8 +3041,45 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
     nameConnections();
     usbChanged();
     autoMirrorArrivals();
+    advanceScheduledStarts();
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
+    }
+    emit countsChanged();
+}
+
+void DeviceManager::offlineGraceExpired()
+{
+    const auto now = std::chrono::steady_clock::now();
+    bool pending = false;
+    for (Row& row : m_rows) {
+        if (row.reach != DeviceReach::Reconnecting) {
+            continue;
+        }
+        if (now < row.graceUntil) {
+            pending = true;
+            continue;
+        }
+        row.reach = DeviceReach::Offline;
+        row.graceUntil = {};
+        publishPhoneEvent(AppTopic::DeviceDisconnected, row.serial, row.name());
+        qWarning("wireless phone %s did not come back on adb within the reconnecting stage", qUtf8Printable(row.name()));
+        const int at = indexOf(row.serial);
+        if (at >= 0) {
+            rowChanged(at);
+        }
+        refreshBatchPhones();
+        refreshTrayTip();
+    }
+    if (pending) {
+        m_offlineGrace.start();
+    }
+    for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
+        const Row& row = m_rows[static_cast<std::size_t>(i)];
+        if (!row.listed && row.reach == DeviceReach::Offline && !active(row.session.phase) && row.demo == nullptr &&
+            !row.aoaOnly && row.capture == nullptr && !isBoxRow(row) && !row.transported && !row.provided) {
+            removeRow(i);
+        }
     }
     emit countsChanged();
 }
@@ -3052,13 +3125,14 @@ void DeviceManager::autoMirrorArrivals()
 void DeviceManager::nameConnections()
 {
     for (const Row& row : m_rows) {
-        if (row.listed && isWireless(row.serial)) {
+        if (row.reach != DeviceReach::Offline && isWireless(row.serial)) {
             m_settings.nameConnection(row.serial, row.name());
         }
     }
 }
 
-void DeviceManager::identified(const QString& serial, const std::optional<adb::DeviceInfo>& info)
+void DeviceManager::identified(const QString& serial, const std::optional<adb::DeviceInfo>& info,
+                               const QString& problem)
 {
     const int index = indexOf(serial);
     if (index < 0) {
@@ -3067,8 +3141,19 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
     Row& row = m_rows[static_cast<std::size_t>(index)];
     row.identifying = false;
     if (!info) {
+        const QString& reason = problem;
+        row.identifyProblem = reason;
+        qWarning("the identity of %s could not be read: %s", qUtf8Printable(row.name()), qUtf8Printable(reason));
+        if (row.mirror != nullptr) {
+            row.mirror->showToast(tr("GameScrcpy could not read this phone's identity (%1); its own settings wait until "
+                                     "it can")
+                                      .arg(reason),
+                                  QStringLiteral("triangle-alert"));
+        }
+        rowChanged(index);
         return;
     }
+    row.identifyProblem.clear();
     row.androidRelease = QString::fromStdString(info->androidRelease);
     row.marketName = QString::fromStdString(info->marketName);
     if (!info->model.empty()) {
@@ -3082,10 +3167,28 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
         settings::DeviceSettings device = m_settings.device(key);
         if (row.transportChosen) {
             device.transport = static_cast<settings::Transport>(row.transport);
+            row.transportChosen = false;
             m_settings.setDevice(key, device);
         } else if (device.transport != settings::Transport::Default) {
             row.transport = static_cast<session::TransportChoice>(device.transport);
         }
+        if (!row.closedStarts.isEmpty()) {
+            bool stored = false;
+            for (const QString& package : std::exchange(row.closedStarts, {})) {
+                stored = settings::rememberClosedStart(device, package.toStdString()) || stored;
+            }
+            if (stored) {
+                m_settings.setDevice(key, device);
+            }
+        }
+        if (row.unsavedPhoneStatus) {
+            device.overrides.erase("display.phoneStatus");
+            if (settings::setOverride(device, "display.phoneStatus", settings::Value{row.unsavedPhoneStatus})) {
+                m_settings.setDevice(key, device);
+            }
+            row.unsavedPhoneStatus = false;
+        }
+        adoptDeviceIdMapping(serial, row.deviceId);
         if (row.mirror != nullptr) {
             row.mirror->setSharpness(m_settings.effective(key).display.sharpness / 100.0);
             applyFilters(row);
@@ -3118,11 +3221,71 @@ void DeviceManager::identified(const QString& serial, const std::optional<adb::D
 
 void DeviceManager::identify(Row& row)
 {
-    if (row.demo == nullptr && row.listed && row.state == adb::DeviceState::Device && row.deviceId.isEmpty() &&
-        !row.identifying) {
-        row.identifying = true;
-        m_identifier->identify(row.serial.toStdString());
+    if (row.demo != nullptr || row.reach != DeviceReach::Online || row.state != adb::DeviceState::Device ||
+        !row.deviceId.isEmpty() || row.identifying) {
+        return;
     }
+    if (const auto known = m_knownDeviceIds.find(row.serial); known != m_knownDeviceIds.end()) {
+        adoptIdentity(row, known->second);
+        return;
+    }
+    row.identifying = true;
+    m_identifier->identify(row.serial.toStdString());
+}
+
+void DeviceManager::adoptIdentity(Row& row, const QString& deviceId)
+{
+    if (deviceId.isEmpty() || row.deviceId == deviceId) {
+        return;
+    }
+    row.deviceId = deviceId;
+    adoptDeviceIdMapping(row.serial, deviceId);
+    const int index = indexOf(row.serial);
+    if (index >= 0) {
+        rowChanged(index);
+    }
+}
+
+void DeviceManager::adoptDeviceIdMapping(const QString& serial, const QString& deviceId)
+{
+    if (serial.isEmpty() || deviceId.isEmpty()) {
+        return;
+    }
+    const QString aoa = aoaSerialOf(serial);
+    m_knownDeviceIds.insert_or_assign(serial, deviceId);
+    m_knownDeviceIds.insert_or_assign(aoa, deviceId);
+    const std::string& key = deviceId.toStdString();
+    settings::DeviceSettings phone = m_settings.device(key);
+    bool stored = false;
+    if (!serial.startsWith(u"aoa-") && phone.usbSerial != serial.toStdString()) {
+        phone.usbSerial = serial.toStdString();
+        stored = true;
+    }
+    if (key != serial.toStdString()) {
+        const settings::DeviceSettings bySerial = m_settings.device(serial.toStdString());
+        if (bySerial != settings::DeviceSettings{}) {
+            if (phone == settings::DeviceSettings{}) {
+                phone = bySerial;
+                phone.usbSerial = serial.toStdString();
+            }
+            m_settings.setDevice(serial.toStdString(), settings::DeviceSettings{});
+            stored = true;
+            qInfo("the settings kept under %s moved to its Android identity", qUtf8Printable(serial));
+        }
+    }
+    if (stored) {
+        m_settings.setDevice(key, phone);
+    }
+}
+
+QString DeviceManager::deviceIdOf(const QString& serial) const
+{
+    if (const auto known = m_knownDeviceIds.find(serial); known != m_knownDeviceIds.end()) {
+        return known->second;
+    }
+    const QString usbSerial = serial.startsWith(u"aoa-") ? serial.mid(4) : serial;
+    const std::string known = settings::deviceIdForUsbSerial(m_settings.devices(), usbSerial.toStdString());
+    return known.empty() ? serial : QString::fromStdString(known);
 }
 
 void DeviceManager::sessionChanged(const QString& serial, const session::SessionState& state)
@@ -3207,6 +3370,9 @@ void DeviceManager::sessionChanged(const QString& serial, const session::Session
         return;
     }
     rowChanged(index);
+    if (streaming) {
+        advanceScheduledStarts();
+    }
     if (!active(state.phase) && std::exchange(row.reconnectWhenStopped, false)) {
         QMetaObject::invokeMethod(this, [this, serial] {
             const int at = indexOf(serial);
@@ -5097,8 +5263,8 @@ std::vector<platform::TrayMenuItem> DeviceManager::trayMenu()
 {
     std::vector<TrayPhone> phones;
     for (const Row& row : m_rows) {
-        const bool online = row.listed && row.state == adb::DeviceState::Device && row.demo == nullptr &&
-                            row.capture == nullptr;
+        const bool online = row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device &&
+                            row.demo == nullptr && row.capture == nullptr;
         if (row.mirror == nullptr && !online) {
             continue;
         }
@@ -5855,11 +6021,11 @@ void DeviceManager::setTaskLibrary(TaskLibrary* tasks)
             m_taskHistory.removeLast();
         }
     }
-    m_taskClock.setInterval(kTaskClockMs); // source-rule-allow R9: scheduled tasks fire against the wall clock
-    connect(&m_taskClock, &QTimer::timeout, this, &DeviceManager::checkSchedules, Qt::UniqueConnection);
-    m_taskClock.start();
-    m_scheduleWait.setInterval(kScheduleWaitMs); // source-rule-allow R9: a scheduled start waits for the phone's own clock to reach its time
-    connect(&m_scheduleWait, &QTimer::timeout, this, &DeviceManager::advanceScheduledStarts, Qt::UniqueConnection);
+    m_scheduleClock.setSingleShot(true); // source-rule-allow R9: firing at the next due time is the behaviour of a task schedule
+    connect(&m_scheduleClock, &QTimer::timeout, this, &DeviceManager::scheduleClockFired, Qt::UniqueConnection);
+    connect(m_tasks, &TaskLibrary::tasksChanged, this, &DeviceManager::armScheduleClock, Qt::UniqueConnection);
+    m_lastScheduleCheck = QDateTime::currentDateTime();
+    armScheduleClock();
 }
 
 QVariantList DeviceManager::taskRuns() const
@@ -6228,6 +6394,43 @@ void DeviceManager::checkSchedules()
     advanceScheduledStarts();
 }
 
+void DeviceManager::armScheduleClock()
+{
+    const auto now = std::chrono::steady_clock::now();
+    std::optional<std::chrono::steady_clock::time_point> next;
+    if (m_tasks != nullptr) {
+        const QDateTime wall = QDateTime::currentDateTime();
+        QDateTime due;
+        for (const TaskEntry& entry : m_tasks->entries()) {
+            const QDateTime at = nextDueTime(entry, wall);
+            if (at.isValid() && (!due.isValid() || at < due)) {
+                due = at;
+            }
+        }
+        if (due.isValid()) {
+            next = now + std::chrono::milliseconds(std::max<qint64>(0, wall.msecsTo(due)));
+        }
+    }
+    for (const ScheduledStart& start : m_scheduledStarts) {
+        const std::chrono::steady_clock::time_point at = start.woke ? start.wakeDeadline : start.deadline;
+        if (!next || at < *next) {
+            next = at;
+        }
+    }
+    if (!next) {
+        m_scheduleClock.stop();
+        return;
+    }
+    const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(*next - now).count();
+    m_scheduleClock.setInterval(static_cast<int>(std::clamp<qint64>(wait, 0, kMostScheduleWaitMs))); // source-rule-allow R9: the wait to the next due time is the schedule itself, and it is re-armed whenever that time changes
+    m_scheduleClock.start();
+}
+
+void DeviceManager::scheduleClockFired()
+{
+    checkSchedules();
+}
+
 void DeviceManager::queueScheduledStart(const TaskEntry& entry, const QString& serial)
 {
     const bool waiting = std::ranges::any_of(m_scheduledStarts, [&](const ScheduledStart& start) {
@@ -6236,24 +6439,13 @@ void DeviceManager::queueScheduledStart(const TaskEntry& entry, const QString& s
     if (waiting || taskRunning(entry.id, serial)) {
         return;
     }
-    const int index = indexOf(serial);
-    if (index >= 0 && m_rows[static_cast<std::size_t>(index)].mirror != nullptr) {
-        startScheduled(entry.id, serial, false);
-        return;
-    }
-    qInfo("task %s: connecting %s for its scheduled start", qUtf8Printable(entry.name), qUtf8Printable(serial));
+    qInfo("task %s: %s is due for its scheduled start", qUtf8Printable(entry.name), qUtf8Printable(serial));
     m_scheduledStarts.push_back(ScheduledStart{
         .task = entry.id,
         .serial = serial,
-        .deadline = std::chrono::steady_clock::now() + std::chrono::seconds(kScheduledConnectSeconds)});
-    const bool present = index >= 0 && m_rows[static_cast<std::size_t>(index)].listed &&
-                         m_rows[static_cast<std::size_t>(index)].state == adb::DeviceState::Device;
-    if (!present && isWireless(serial) && !serial.contains(u"._adb-tls-connect._tcp")) {
-        connectWireless(serial);
-    }
-    if (!m_scheduleWait.isActive()) {
-        m_scheduleWait.start();
-    }
+        .deadline = std::chrono::steady_clock::now() + std::chrono::seconds(kScheduledConnectSeconds),
+        .wakes = entry.wake});
+    advanceScheduledStarts();
 }
 
 void DeviceManager::advanceScheduledStarts()
@@ -6262,72 +6454,91 @@ void DeviceManager::advanceScheduledStarts()
     std::vector<ScheduledStart> waiting;
     std::vector<ScheduledStart> ready;
     std::vector<ScheduledStart> lost;
-    std::vector<QString> toConnect;
     for (ScheduledStart start : m_scheduledStarts) {
-        if (m_tasks == nullptr || m_tasks->find(start.task) == nullptr) {
+        const TaskEntry* entry = m_tasks != nullptr ? m_tasks->find(start.task) : nullptr;
+        if (entry == nullptr) {
             continue;
         }
         const int index = indexOf(start.serial);
-        if (index >= 0 && m_rows[static_cast<std::size_t>(index)].mirror != nullptr &&
-            channelOf(m_rows[static_cast<std::size_t>(index)]) != nullptr) {
+        if (index < 0) {
+            lost.push_back(start);
+            continue;
+        }
+        const Row& row = m_rows[static_cast<std::size_t>(index)];
+        const bool mirroring = row.mirror != nullptr && channelOf(row) != nullptr;
+        if (mirroring && (!start.wakes || row.phoneAwake)) {
             ready.push_back(start);
+            continue;
+        }
+        if (mirroring) {
+            if (!start.woke) {
+                start.woke = true;
+                start.wakeDeadline = now + std::chrono::seconds(kScheduledWakeSeconds);
+                waiting.push_back(start);
+                pressKey(start.serial, kKeyWakeup);
+                continue;
+            }
+            if (now < start.wakeDeadline) {
+                waiting.push_back(start);
+            } else {
+                lost.push_back(start);
+            }
             continue;
         }
         if (now >= start.deadline) {
             lost.push_back(start);
             continue;
         }
-        if (index >= 0 && canConnect(m_rows[static_cast<std::size_t>(index)]) &&
-            start.tries < kScheduledConnectTries) {
-            ++start.tries;
-            toConnect.push_back(start.serial);
+        if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device) {
+            if (!active(row.session.phase)) {
+                start.connecting = true;
+                qInfo("task %s: connecting %s for its scheduled start", qUtf8Printable(entry->name),
+                      qUtf8Printable(start.serial));
+                connectDevice(start.serial);
+            }
+        } else if (!start.connecting && isWireless(start.serial) &&
+                   !start.serial.contains(u"._adb-tls-connect._tcp")) {
+            start.connecting = true;
+            connectWireless(start.serial);
         }
         waiting.push_back(start);
     }
     m_scheduledStarts = std::move(waiting);
-    if (m_scheduledStarts.empty()) {
-        m_scheduleWait.stop();
-    }
-    for (const QString& serial : toConnect) {
-        connectDevice(serial);
-    }
     for (const ScheduledStart& start : ready) {
-        startScheduled(start.task, start.serial, start.tries > 0);
+        startScheduled(start);
     }
     for (const ScheduledStart& start : lost) {
         scheduledUnreachable(start);
     }
+    armScheduleClock();
 }
 
-void DeviceManager::startScheduled(const QString& task, const QString& serial, bool connected)
+void DeviceManager::startScheduled(const ScheduledStart& start)
 {
-    const TaskEntry* entry = m_tasks != nullptr ? m_tasks->find(task) : nullptr;
-    if (entry == nullptr || taskRunning(task, serial)) {
+    const TaskEntry* entry = m_tasks != nullptr ? m_tasks->find(start.task) : nullptr;
+    if (entry == nullptr || taskRunning(start.task, start.serial)) {
         return;
     }
     const QString name = entry->name;
-    const ScreenPlan plan = screenPlanFor(true, connected);
-    if (plan.wake && taskEntryMessage(*entry).isEmpty()) {
-        pressKey(serial, kKeyWakeup);
-    }
-    const QString problem = launchTask(task, serial, 0, true, plan.sleepAfter);
+    const ScreenPlan plan = screenPlanFor(true, start.connecting);
+    const QString problem = launchTask(start.task, start.serial, 0, true, plan.sleepAfter);
     if (problem.isEmpty()) {
         return;
     }
-    const int index = indexOf(serial);
-    const QString phone = index >= 0 ? m_rows[static_cast<std::size_t>(index)].name() : serial;
-    recordTaskRun(QVariantMap{{QStringLiteral("task"), task},
-                              {QStringLiteral("serial"), serial},
+    const int index = indexOf(start.serial);
+    const QString phone = index >= 0 ? m_rows[static_cast<std::size_t>(index)].name() : start.serial;
+    recordTaskRun(QVariantMap{{QStringLiteral("task"), start.task},
+                              {QStringLiteral("serial"), start.serial},
                               {QStringLiteral("name"), name},
                               {QStringLiteral("phone"), phone},
                               {QStringLiteral("result"), QStringLiteral("failed")},
                               {QStringLiteral("message"), problem},
                               {QStringLiteral("whenMs"), QDateTime::currentMSecsSinceEpoch()},
                               {QStringLiteral("durationMs"), 0}});
-    noticeTaskEnd(task, name, phone, QStringLiteral("failed"), problem);
-    if (sleepsWhenDone(plan.sleepAfter, runsOn(serial))) {
-        pressKey(serial, kKeySleep);
-        disconnectDevice(serial);
+    noticeTaskEnd(start.task, name, phone, QStringLiteral("failed"), problem);
+    if (sleepsWhenDone(plan.sleepAfter, runsOn(start.serial))) {
+        pressKey(start.serial, kKeySleep);
+        disconnectDevice(start.serial);
     }
 }
 
@@ -6366,17 +6577,37 @@ void DeviceManager::connectWireless(const QString& address, bool afterRestart)
         }
         QMetaObject::invokeMethod(
             this,
-            [this, address, afterRestart, connected = serial.has_value()] {
+            [this, address, afterRestart,
+             problem = serial ? std::optional<adb::AdbError>() : std::optional<adb::AdbError>(serial.error())] {
                 m_wirelessCalls.erase(address);
-                if (!afterRestart) {
-                    qInfo("adb connect %s for a scheduled task: %s", qUtf8Printable(address),
-                          connected ? "connected" : "did not connect");
+                if (!problem) {
+                    qInfo("adb connect %s: connected", qUtf8Printable(address));
+                    if (afterRestart) {
+                        if (MirrorWindow* mirror = mirrorOf(address); mirror != nullptr) {
+                            mirror->showToast(tr("The adb server restarted; reconnected"), QStringLiteral("plug"));
+                        }
+                    }
                     return;
                 }
-                qInfo("adb connect %s after the adb server restarted: %s", qUtf8Printable(address),
-                      connected ? "connected" : "did not connect");
-                if (MirrorWindow* mirror = mirrorOf(address); mirror != nullptr && connected) {
-                    mirror->showToast(tr("The adb server restarted; reconnected"), QStringLiteral("plug"));
+                qWarning("adb connect %s did not work: %s", qUtf8Printable(address),
+                         problem->message.c_str());
+                if (!afterRestart) {
+                    return;
+                }
+                const Advice advice = FailureAdvice::forWirelessConnect(*problem);
+                showNotice(tr("The adb server restarted, but %1 did not reconnect").arg(address),
+                           tr("%1 %2").arg(advice.problem, advice.action),
+                           NoticeTarget{.kind = NoticeTarget::Kind::Main});
+                for (Row& row : m_rows) {
+                    if (row.serial != address) {
+                        continue;
+                    }
+                    row.reconnectProblem = tr("%1 %2").arg(advice.problem, advice.action);
+                    const int at = indexOf(address);
+                    if (at >= 0) {
+                        rowChanged(at);
+                    }
+                    break;
                 }
             },
             Qt::QueuedConnection);
@@ -6606,8 +6837,8 @@ void DeviceManager::refreshBatchPhones()
         }
         phones.push_back({.serial = row.serial,
                           .name = row.name(),
-                          .online = row.listed && row.state == adb::DeviceState::Device && row.demo == nullptr &&
-                                    !row.aoaOnly,
+                          .online = row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device &&
+                                    row.demo == nullptr && !row.aoaOnly,
                           .mirroring = row.mirror != nullptr && channelOf(row) != nullptr,
                           .apps = row.controller != nullptr && hasCapability(row, protocol::Welcome::kApps),
                           .shot = row.controller != nullptr &&
@@ -7043,6 +7274,7 @@ void DeviceManager::usbChanged()
             Row& row = m_rows[static_cast<std::size_t>(at)];
             row.usb = usb;
             row.listed = true;
+            row.reach = DeviceReach::Online;
             continue;
         }
         if (!wantsAoa(serial) && cardIndexOf(serial) < 0) {
@@ -7055,13 +7287,18 @@ void DeviceManager::usbChanged()
         row.aoaOnly = true;
         row.usb = usb;
         row.listed = true;
+        row.reach = DeviceReach::Online;
         row.state = adb::DeviceState::Unknown;
-        row.deviceId = serial;
+        row.deviceId = deviceIdOf(serial);
         row.model = QString::fromStdString(usb.name);
         if (const auto known = m_knownNames.find(serial); known != m_knownNames.end()) {
             row.marketName = known->second[0];
             row.manufacturer = known->second[1];
             row.model = known->second[2];
+        }
+        if (const int existing = indexOf(row.deviceId); existing >= 0 && row.deviceId != serial) {
+            const Row& phone = m_rows[static_cast<std::size_t>(existing)];
+            row.androidRelease = phone.androidRelease;
         }
         qInfo("%s is on USB without adb: it can be controlled over AOA (%s)", qUtf8Printable(row.name()),
               usb.driver == platform::UsbDriver::Ready ? "the WinUSB driver is installed" : "it needs the WinUSB driver");
@@ -7075,6 +7312,7 @@ void DeviceManager::usbChanged()
         }
         const bool present = alone.contains(row.serial);
         row.listed = present;
+        row.reach = present ? DeviceReach::Online : DeviceReach::Offline;
         if ((!present || (!wantsAoa(row.deviceId) && cardIndexOf(row.deviceId) < 0)) && !active(row.session.phase)) {
             removeRow(i);
         }
@@ -7117,11 +7355,10 @@ void DeviceManager::syncInputProfile()
         return;
     }
     const Row& row = m_rows[static_cast<std::size_t>(index)];
-    const QString key = row.serial + QLatin1Char('\n') + row.profileId + QLatin1Char('\n')
-                        + (m_override != nullptr ? QString::fromStdString(m_override->meta.name) : QString());
-    const bool revision = key == m_inputProfileKey;
-    m_inputProfileKey = key;
-    m_input->setProfile(effectiveProfile(row), revision);
+    std::shared_ptr<const input::Profile> next = effectiveProfile(row);
+    const bool same = next == m_inputProfile;
+    m_inputProfile = std::move(next);
+    m_input->setProfile(m_inputProfile, same);
 }
 
 void DeviceManager::refreshProfiles(const QString& changed)
@@ -8572,6 +8809,14 @@ bool DeviceManager::isTwin(const Row& row, const Row& other) noexcept
            other.host.isEmpty() && other.deviceId == row.deviceId;
 }
 
+QString DeviceManager::identityOf(const Row& row) const
+{
+    if (!row.deviceId.isEmpty()) {
+        return row.deviceId;
+    }
+    return row.aoaOnly ? deviceIdOf(row.serial) : QString();
+}
+
 bool DeviceManager::carded(const Row& row) const
 {
     if (!row.host.isEmpty()) {
@@ -8580,19 +8825,26 @@ bool DeviceManager::carded(const Row& row) const
     if (row.capture != nullptr) {
         return captureListingOf(row).listed || active(row.session.phase) || row.mirror != nullptr;
     }
-    if (row.deviceId.isEmpty() || row.demo != nullptr) {
+    if (row.demo != nullptr) {
         return true;
     }
-    const auto chosen = m_chosenLink.find(row.deviceId);
+    const QString identity = identityOf(row);
+    if (identity.isEmpty()) {
+        return row.listed || active(row.session.phase);
+    }
+    const auto chosen = m_chosenLink.find(identity);
     const auto score = [&](const Row& candidate) {
-        const bool online = candidate.listed && candidate.state == adb::DeviceState::Device;
-        return std::tuple(active(candidate.session.phase),
+        const bool online = candidate.reach == DeviceReach::Online && candidate.state == adb::DeviceState::Device;
+        return std::tuple(active(candidate.session.phase), online && candidate.deviceId == identity,
                           online && chosen != m_chosenLink.end() && chosen->second == candidate.serial, online,
                           !candidate.aoaOnly, !isWireless(candidate.serial));
     };
     const Row* best = nullptr;
     for (const Row& candidate : m_rows) {
-        if (isTwin(row, candidate) && (best == nullptr || score(candidate) > score(*best))) {
+        if (identityOf(candidate) != identity || (best != nullptr && &candidate == best)) {
+            continue;
+        }
+        if (best == nullptr || score(candidate) > score(*best)) {
             best = &candidate;
         }
     }
@@ -8602,16 +8854,17 @@ bool DeviceManager::carded(const Row& row) const
 QVariantList DeviceManager::linksOf(const Row& row) const
 {
     QVariantList links;
-    if (row.deviceId.isEmpty() || row.demo != nullptr || row.aoaOnly) {
+    const QString identity = identityOf(row);
+    if (identity.isEmpty() || row.demo != nullptr || row.aoaOnly) {
         return links;
     }
     for (const bool wireless : {false, true}) {
         for (const Row& candidate : m_rows) {
-            if (isTwin(row, candidate) && !candidate.aoaOnly && isWireless(candidate.serial) == wireless) {
+            if (identityOf(candidate) == identity && !candidate.aoaOnly && isWireless(candidate.serial) == wireless) {
                 links.append(QVariantMap{{QStringLiteral("serial"), candidate.serial},
                                          {QStringLiteral("name"), attachmentName(candidate.serial)},
                                          {QStringLiteral("wireless"), wireless},
-                                         {QStringLiteral("online"), candidate.listed &&
+                                         {QStringLiteral("online"), candidate.reach == DeviceReach::Online &&
                                                                         candidate.state == adb::DeviceState::Device},
                                          {QStringLiteral("chosen"), &candidate == &row}});
             }
@@ -8803,7 +9056,7 @@ QString DeviceManager::adbRefusal(const QString& serial) const
     if (row.demo != nullptr || row.aoaOnly || !row.host.isEmpty()) {
         return tr("This connection cannot install apps");
     }
-    if (!row.listed || row.state != adb::DeviceState::Device) {
+    if (row.reach != DeviceReach::Online || row.state != adb::DeviceState::Device) {
         return tr("The phone is not connected");
     }
     return {};
@@ -8868,6 +9121,7 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     row.appPackage = package;
     row.appLabel = label.isEmpty() ? package : label;
     row.listed = false;
+    row.reach = DeviceReach::Offline;
     row.state = adb::DeviceState::Device;
     row.model = phone.model;
     row.manufacturer = phone.manufacturer;
@@ -8989,8 +9243,8 @@ void DeviceManager::endAppDisplay(const QString& key)
 
 bool DeviceManager::filesOnline(const Row& row) const
 {
-    return m_adbReady && row.host.isEmpty() && row.demo == nullptr && !row.aoaOnly && row.listed &&
-           row.state == adb::DeviceState::Device;
+    return m_adbReady && row.host.isEmpty() && row.demo == nullptr && !row.aoaOnly &&
+           row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device;
 }
 
 void DeviceManager::pushFiles(const QStringList& serials, const QStringList& localPaths, const QString& remoteDir)
@@ -9186,6 +9440,7 @@ void DeviceManager::captureDevicesChanged()
         const bool present = std::ranges::find(plan.removed, row.serial) == plan.removed.end();
         const bool was = row.listed;
         row.listed = present;
+        row.reach = present ? DeviceReach::Online : DeviceReach::Offline;
         if (present) {
             row.capture->goneShown = false;
             if (!was && !row.capture->drivenBy.isEmpty()) {
@@ -9251,6 +9506,7 @@ void DeviceManager::addCaptureRow(const QString& serial, const QString& name, co
     Row row;
     row.serial = serial;
     row.listed = true;
+    row.reach = DeviceReach::Online;
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
     row.capture = std::move(state);
@@ -10084,12 +10340,12 @@ PhoneLinks DeviceManager::phoneLinksOf(const QString& deviceId, const settings::
             links.adb = true;
             links.demo = true;
         } else if (row.aoaOnly) {
-            links.online = links.online || row.listed;
-        } else if (row.listed && row.state == adb::DeviceState::Device) {
+            links.online = links.online || row.reach == DeviceReach::Online;
+        } else if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device) {
             links.online = true;
             links.adb = true;
         }
-        if (row.listed && row.usb && row.usb->driver == platform::UsbDriver::Ready) {
+        if (row.reach == DeviceReach::Online && row.usb && row.usb->driver == platform::UsbDriver::Ready) {
             links.aoa = true;
         }
     }
@@ -10575,8 +10831,8 @@ QVariantList DeviceManager::phonesForCapture(const QString& captureSerial) const
         if (row.demo != nullptr) {
             add(row.deviceId, row.serial, row.name(), true, QStringLiteral("demo"));
         } else if (row.aoaOnly) {
-            add(row.deviceId, row.serial, row.name(), row.listed, QStringLiteral("aoa"));
-        } else if (row.listed && row.state == adb::DeviceState::Device) {
+            add(row.deviceId, row.serial, row.name(), row.reach == DeviceReach::Online, QStringLiteral("aoa"));
+        } else if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Device) {
             add(row.deviceId, row.serial, row.name(), true, QStringLiteral("adb"));
         } else {
             continue;
@@ -10652,7 +10908,8 @@ std::vector<PhoneSource> DeviceManager::phoneSources() const
                 }
             }
         }
-        const bool reachable = row.demo == nullptr && row.listed && row.state == adb::DeviceState::Device;
+        const bool reachable = row.demo == nullptr && row.reach == DeviceReach::Online &&
+                               row.state == adb::DeviceState::Device;
         if (current.isNull() && !reachable) {
             continue;
         }
@@ -10829,6 +11086,7 @@ void DeviceManager::syncProvided()
             const bool was = row.listed;
             row.provided = device;
             row.listed = listed;
+            row.reach = listed ? DeviceReach::Online : DeviceReach::Offline;
             if (ready && !was) {
                 returned.push_back(serial);
             }
@@ -10842,6 +11100,7 @@ void DeviceManager::syncProvided()
         row.deviceId = serial;
         row.provided = device;
         row.listed = listed;
+        row.reach = listed ? DeviceReach::Online : DeviceReach::Offline;
         row.state = adb::DeviceState::Unknown;
         qInfo("%s adds %s to the devices page", qUtf8Printable(device.extensionName), qUtf8Printable(device.name));
         m_rows.push_back(std::move(row));
@@ -10856,6 +11115,7 @@ void DeviceManager::syncProvided()
             continue;
         }
         row.listed = false;
+        row.reach = DeviceReach::Offline;
         if (!active(row.session.phase)) {
             removeRow(i);
         } else {
@@ -10908,6 +11168,7 @@ void DeviceManager::syncSources()
         const bool present = std::ranges::find(plan.removed, row.serial) == plan.removed.end();
         const bool was = row.listed;
         row.listed = present;
+        row.reach = present ? DeviceReach::Online : DeviceReach::Offline;
         if (present) {
             const auto listed = std::ranges::find_if(sources, [&row](const MediaSourceDevice& source) {
                 return source.kind == exthost::MediaKind::Video && extensionSourceSerial(source) == row.serial;
@@ -10994,6 +11255,7 @@ void DeviceManager::addSourceRow(const QString& serial, const MediaSourceDevice&
     Row row;
     row.serial = serial;
     row.listed = true;
+    row.reach = DeviceReach::Online;
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
     row.capture = std::move(state);
@@ -11206,10 +11468,10 @@ DevicePresentation DeviceManager::providedPresentation(const Row& row) const
         return {tr("Controlling"), DevicePresentation::Tone::Live, -1, false, 0};
     }
     if (phase != session::SessionPhase::Idle && phase != session::SessionPhase::Stopped) {
-        return DevicePresentation::of(phase, row.session.failure, row.listed, adb::DeviceState::Device);
+        return DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Device);
     }
-    if (!row.listed) {
-        return DevicePresentation::of(phase, row.session.failure, false, adb::DeviceState::Unknown);
+    if (row.reach != DeviceReach::Online) {
+        return DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Unknown);
     }
     if (const QString holder = claimedBy(*row.provided); !holder.isEmpty()) {
         return {tr("In use by %1").arg(holder), DevicePresentation::Tone::Warn, -1, false, 2};
@@ -11221,7 +11483,7 @@ DevicePresentation DeviceManager::providedPresentation(const Row& row) const
         return {row.provided->stateText.isEmpty() ? tr("Needs attention") : row.provided->stateText,
                 DevicePresentation::Tone::Warn, -1, false, 2};
     }
-    return DevicePresentation::of(phase, row.session.failure, true, adb::DeviceState::Device);
+    return DevicePresentation::of(phase, row.session.failure, row.reach, adb::DeviceState::Device);
 }
 
 void DeviceManager::syncTransportPhones()
@@ -11239,6 +11501,7 @@ void DeviceManager::syncTransportPhones()
             Row& row = m_rows[static_cast<std::size_t>(found)];
             row.transported = phone;
             row.listed = true;
+            row.reach = DeviceReach::Online;
             rowChanged(found);
             continue;
         }
@@ -11249,6 +11512,7 @@ void DeviceManager::syncTransportPhones()
         row.deviceId = serial;
         row.transported = phone;
         row.listed = true;
+        row.reach = DeviceReach::Online;
         row.state = adb::DeviceState::Unknown;
         qInfo("%s reaches %s through %s", qUtf8Printable(phone.extensionName), qUtf8Printable(phone.name),
               qUtf8Printable(phone.transportTitle));
@@ -11261,6 +11525,7 @@ void DeviceManager::syncTransportPhones()
             continue;
         }
         row.listed = false;
+        row.reach = DeviceReach::Offline;
         if (!active(row.session.phase)) {
             removeRow(i);
         } else {

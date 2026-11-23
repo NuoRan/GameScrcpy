@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,7 +28,7 @@ struct DeviceEntry {
     std::string product;
     std::string model;
     std::string device;
-    std::uint64_t transportId = 0;
+    std::optional<std::uint64_t> transportId;
 
     friend bool operator==(const DeviceEntry&, const DeviceEntry&) = default;
 };

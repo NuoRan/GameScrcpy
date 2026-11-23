@@ -19,6 +19,7 @@ struct DeviceFacts {
     bool canConnect = false;
     bool connected = false;
     bool busy = false;
+    bool reconnecting = false;
     bool audio = false;
     bool muted = false;
     double volume = 1.0;

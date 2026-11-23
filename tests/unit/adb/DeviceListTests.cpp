@@ -31,7 +31,7 @@ TEST_CASE("device list: several devices, states and the short format")
     CHECK(devices[1].transportId == 9);
     CHECK(devices[2].serial == "0123456789");
     CHECK(devices[2].state == DeviceState::Device);
-    CHECK(devices[2].transportId == 0);
+    CHECK_FALSE(devices[2].transportId.has_value());
     CHECK(devices[3].serial == "adb-R58M-abc._adb-tls-connect._tcp");
 }
 
@@ -45,7 +45,7 @@ TEST_CASE("device list: multi-word states and malformed lines")
     CHECK(devices[0].state == DeviceState::NoPermissions);
     CHECK(devices[0].transportId == 3);
     CHECK(devices[1].state == DeviceState::Unknown);
-    CHECK(devices[1].transportId == 0);
+    CHECK_FALSE(devices[1].transportId.has_value());
 }
 
 TEST_CASE("device list: empty list")
