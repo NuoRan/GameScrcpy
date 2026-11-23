@@ -27,6 +27,19 @@ Column {
                                                             : faq.questions.filter(question => question.group === faq.category)
 
     signal linkActivated(string link)
+    signal anchorRegistered(string anchor)
+
+    function register(anchor: string, item: Item) {
+        if (anchor === "")
+            return
+        faq.rows[anchor] = item
+        faq.anchorRegistered(anchor)
+    }
+
+    function forget(anchor: string, item: Item) {
+        if (faq.rows[anchor] === item)
+            delete faq.rows[anchor]
+    }
 
     function setOpen(anchor: string, open: bool) {
         const next = Object.assign({}, faq.opened)
@@ -120,11 +133,8 @@ Column {
                     objectName: "helpQuestion"
                     width: list.width
 
-                    Component.onCompleted: faq.rows[row.modelData.anchor] = row
-                    Component.onDestruction: {
-                        if (faq.rows[row.modelData.anchor] === row)
-                            delete faq.rows[row.modelData.anchor]
-                    }
+                    Component.onCompleted: faq.register(row.modelData.anchor, row)
+                    Component.onDestruction: faq.forget(row.modelData.anchor, row)
 
                     Rectangle {
                         visible: row.index > 0

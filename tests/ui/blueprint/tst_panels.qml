@@ -441,7 +441,7 @@ Item {
             const tab = findChild(renameTabs, "bpPage_g1")
             verify(tab !== null)
             mouseDoubleClickSequence(tab, tab.width / 2, tab.height / 2)
-            const field = findChild(renameTabs, "bpPageRename_g1")
+            const field = findChild(renameTabs, "bpPageRename")
             verify(field !== null)
             tryVerify(() => field.visible && field.activeFocus)
             field.text = "Arena"
@@ -460,12 +460,31 @@ Item {
             tryVerify(() => menu.opened, 5000, "menu opened")
             waitForPolish(menu.contentItem)
             mouseClick(findChild(menu.contentItem, "bpPageMenuRename"))
-            const field = findChild(renameTabs, "bpPageRename_g1")
+            const field = findChild(renameTabs, "bpPageRename")
             tryVerify(() => field.visible && field.activeFocus)
             field.text = "Nope"
             keyClick(Qt.Key_Escape)
             tryVerify(() => !field.visible)
             compare(renamedPages.count, 0)
+        }
+
+        function test_R11_theTabRenameSurvivesThePagesBeingReplaced() {
+            const field = findChild(renameTabs, "bpPageRename")
+            verify(field !== null)
+            renameTabs.startRename(renameTabs.pages[0])
+            tryVerify(() => field.visible && field.activeFocus)
+            field.text = "Kept"
+            renameTabs.pages = [{ key: "fresh", title: "Events", icon: "workflow", kind: "events" }]
+                .concat(renameTabs.pages.slice(1))
+            wait(0)
+            verify(field.visible)
+            compare(field.text, "Kept")
+            renameTabs.pages = [{ key: "g1", title: "Events", icon: "workflow", kind: "events" },
+                                { key: "g2", title: "Battle", icon: "workflow", kind: "events" },
+                                { key: "m1", title: "Idle", icon: "workflow", kind: "machine" }]
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !field.visible)
+            compare(renamedPages.signalArguments[renamedPages.count - 1][1], "Kept")
         }
 
         function test_r10_theSidebarOffersAndActivatesAnOverridePage() {
@@ -482,7 +501,7 @@ Item {
             const tab = findChild(switchingTabs, "bpPage_s2")
             verify(tab !== null)
             mouseDoubleClickSequence(tab, tab.width / 2, tab.height / 2)
-            const field = findChild(switchingTabs, "bpPageRename_s2")
+            const field = findChild(switchingTabs, "bpPageRename")
             verify(field !== null)
             tryVerify(() => field.visible && field.activeFocus)
             field.text = "Arena"
@@ -518,7 +537,7 @@ Item {
             verify(tab !== null)
             tab.forceActiveFocus()
             keyClick(Qt.Key_F2)
-            const field = findChild(renameTabs, "bpPageRename_g2")
+            const field = findChild(renameTabs, "bpPageRename")
             tryVerify(() => field.visible && field.activeFocus)
             keyClick(Qt.Key_Escape)
             tryVerify(() => !field.visible)
@@ -1267,6 +1286,25 @@ Item {
                                                      detail: "hold the key", here: false }] })
             referenceRows.clear()
             searches.clear()
+        }
+
+        function test_R11_aFindBarThatIsClosedAgainLeavesTheFocusAlone() {
+            const field = findChild(findBar, "bpFindField")
+            const other = findChild(sidebar, "bpItem_controls_control:fire")
+            verify(other !== null)
+            findBar.visible = false
+            wait(0)
+            other.forceActiveFocus()
+            verify(other.activeFocus)
+            findBar.open()
+            tryVerify(() => field.activeFocus)
+            findBar.visible = false
+            verify(!field.visible)
+            compare(field.selectedText, "")
+            findBar.visible = true
+            wait(0)
+            verify(field.activeFocus)
+            field.text = ""
         }
 
         function test_theFindBarOffersEveryBlueprintOfTheProfile() {

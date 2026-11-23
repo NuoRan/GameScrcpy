@@ -14,6 +14,8 @@ Item {
     property string current
     property string section
     property bool apiOpen: false
+    property string pendingAnchor: ""
+    property Item pendingTarget: null
     readonly property bool searching: HelpLibrary.query.trim() !== ""
     readonly property bool reading: page.current !== ""
     readonly property var shown: page.visible && page.reading ? HelpLibrary.article(page.current, HelpLibrary.language) : ({})
@@ -64,17 +66,53 @@ Item {
         content.contentY = 0
         if (slug.startsWith("api"))
             page.apiOpen = true
-        if (anchor !== "")
-            Qt.callLater(page.reveal, anchor)
+        page.pendingTarget = null
+        page.pendingAnchor = anchor
+        page.settleAnchor()
     }
 
     function reveal(anchor: string) {
         const item = articleView.target(anchor)
-        if (item === null)
+        if (item === null) {
+            page.pendingAnchor = anchor
+            page.settleAnchor()
             return
+        }
         page.section = anchor
-        Qt.callLater(page.scrollTo, item)
+        page.pendingTarget = item
+        page.pendingAnchor = ""
+        page.settleAnchor()
     }
+
+    function settleAnchor() {
+        if (page.pendingAnchor !== "") {
+            const item = articleView.target(page.pendingAnchor)
+            if (item === null)
+                return
+            page.section = page.pendingAnchor
+            page.pendingTarget = item
+            page.pendingAnchor = ""
+        }
+        const target = page.pendingTarget
+        if (target === null)
+            return
+        if (target.height <= 0 || content.contentHeight <= 0 || !page.shownIn(target))
+            return
+        page.pendingTarget = null
+        page.scrollTo(target)
+    }
+
+    function shownIn(item: Item): bool {
+        let node = item
+        while (node !== null && node !== undefined) {
+            if (!node.visible || node.height <= 0)
+                return false
+            node = node.parent
+        }
+        return true
+    }
+
+    onShownChanged: page.settleAnchor()
 
     function scrollTo(item: Item) {
         const point = item.mapToItem(column, 0, 0)
@@ -491,7 +529,10 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         onContentYChanged: page.track()
-        onContentHeightChanged: Qt.callLater(page.track)
+        onContentHeightChanged: {
+            page.track()
+            page.settleAnchor()
+        }
 
         T.ScrollBar.vertical: ScrollBar {}
 
@@ -520,6 +561,7 @@ Item {
                 width: Math.min(parent.width, Theme.size.helpArticle)
                 shown: page.shown
                 onLinkActivated: link => page.follow(link)
+                onAnchorRegistered: anchor => page.settleAnchor()
             }
         }
     }

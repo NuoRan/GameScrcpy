@@ -228,9 +228,16 @@ Item {
     Flickable {
         id: view
 
+        property bool revealWanted: false
+        property rect revealArea
+
         function reveal(area: rect) {
-            if (view.width <= 0 || view.height <= 0)
+            if (view.width <= 0 || view.height <= 0) {
+                view.revealWanted = true
+                view.revealArea = area
                 return
+            }
+            view.revealWanted = false
             const left = edit.x + area.x
             const top = edit.y + area.y
             if (left - editor.gutterWidth - Theme.space.md < view.contentX)
@@ -241,6 +248,15 @@ Item {
                 view.contentY = Math.max(0, top - Theme.space.sm)
             else if (top + area.height > view.contentY + view.height)
                 view.contentY = top + area.height + Theme.space.sm - view.height
+        }
+
+        onWidthChanged: view.settleReveal()
+        onHeightChanged: view.settleReveal()
+        onContentHeightChanged: view.settleReveal()
+
+        function settleReveal() {
+            if (view.revealWanted)
+                view.reveal(view.revealArea)
         }
 
         objectName: "codeView"

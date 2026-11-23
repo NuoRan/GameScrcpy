@@ -941,6 +941,64 @@ TEST_CASE("R10 BP-APP-113 an asynchronous model lands the same graph as a synchr
     CHECK(model.problem() == plain.problem());
 }
 
+TEST_CASE("R11 BP-APP-1131 a pause and a pin value sent before the blueprint loads are applied when it does")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    CHECK(model.loading());
+    CHECK(model.pausedNode().isEmpty());
+    CHECK(model.pinValues().isEmpty());
+
+    model.pausedAt(QStringLiteral("n2"), QVariantMap{{QStringLiteral("duration"), QStringLiteral("0.5 s")}});
+
+    REQUIRE(waitUntilLoaded(model));
+    REQUIRE(model.ready());
+    CHECK(model.pausedNode() == QStringLiteral("n2"));
+    CHECK(model.pinValues().value(QStringLiteral("n2")).toMap().value(QStringLiteral("duration")).toString()
+          == QStringLiteral("0.5 s"));
+    CHECK(model.graphText().contains(QStringLiteral("0.5 s")));
+}
+
+TEST_CASE("R11 BP-APP-1132 a page and a node asked for before the blueprint loads are honoured afterwards")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    CHECK(model.pages().isEmpty());
+
+    model.page = QStringLiteral("f1");
+    QString focused;
+    QObject::connect(&model, &BlueprintModel::focusRequested,
+                     [&focused](const QString& key) { focused = key; });
+    model.focusNode(QStringLiteral("n3"));
+
+    REQUIRE(waitUntilLoaded(model));
+    REQUIRE(model.ready());
+    CHECK(model.page() == QStringLiteral("f1"));
+    CHECK(focused == QStringLiteral("n3"));
+    CHECK(model.selection() == QStringList{QStringLiteral("n3")});
+}
+
+TEST_CASE("R11 BP-APP-1133 a pause sent before the load is dropped once the model is told it resumed")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    model.pausedAt(QStringLiteral("n2"), QVariantMap{{QStringLiteral("duration"), QStringLiteral("0.5 s")}});
+    model.resumed();
+    REQUIRE(waitUntilLoaded(model));
+    REQUIRE(model.ready());
+    CHECK(model.pausedNode().isEmpty());
+    CHECK(model.pinValues().isEmpty());
+}
+
 #include "BlueprintModelTests.moc"
 
 namespace {

@@ -15,6 +15,14 @@ Item {
     property string parentTitle: ""
     property string renaming: ""
     readonly property bool nested: (crumbs ?? []).length > 1
+    readonly property var renamingPage: {
+        if (strip.renaming === "")
+            return null
+        const key = strip.renaming.substring(5)
+        return (strip.pages ?? []).find(page => String(page.key ?? "") === key) ?? null
+    }
+    property var tabRects: ({})
+    property bool renameScrolled: false
 
     signal pageChosen(string key)
     signal crumbChosen(string key)
@@ -42,6 +50,8 @@ Item {
         if (strip.renaming === "")
             return
         strip.renaming = ""
+        if (page === null)
+            return
         const typed = name.trim()
         if (typed !== "" && typed !== String(page.title ?? ""))
             strip.pageRenamed(String(page.key ?? ""), typed)
@@ -52,6 +62,62 @@ Item {
             return
         pageMenu.page = page
         pageMenu.popup(at.x, at.y)
+    }
+
+    function renameAnchor(item: Item): rect {
+        const spot = item.mapToItem(strip, 0, 0)
+        return Qt.rect(Math.round(spot.x), Math.round(spot.y), Math.round(item.width), Math.round(item.height))
+    }
+
+    function noteTab(key: string, item: Item) {
+        tabRects[key] = strip.renameAnchor(item)
+        if (strip.renaming === "page:" + key)
+            strip.settleRename()
+    }
+
+    function forgetTab(key: string) {
+        delete tabRects[key]
+    }
+
+    function settleRename() {
+        const page = strip.renamingPage
+        if (page === null) {
+            renameField.visible = false
+            return
+        }
+        const key = String(page.key ?? "")
+        let spot = tabRects[key]
+        if (spot === undefined && !strip.renameScrolled) {
+            const index = (strip.pages ?? []).findIndex(entry => String(entry.key ?? "") === key)
+            if (index >= 0) {
+                strip.renameScrolled = true
+                tabs.positionViewAtIndex(index, ListView.Contain)
+                spot = tabRects[key]
+            }
+        }
+        if (spot === undefined) {
+            renameField.visible = false
+            return
+        }
+        renameField.width = Math.max(Theme.size.bpTabRename, spot.width - Theme.space.xs)
+        renameField.x = Math.max(0, Math.min(spot.x, tabs.width - renameField.width))
+        renameField.y = spot.y + (spot.height - renameField.height) / 2
+        if (!renameField.visible) {
+            renameField.text = String(page.title ?? "")
+            renameField.visible = true
+            renameField.forceActiveFocus()
+            renameField.selectAll()
+        }
+    }
+
+    onRenamingChanged: {
+        strip.renameScrolled = false
+        if (strip.renaming === "") {
+            renameField.visible = false
+            renameField.text = ""
+            return
+        }
+        strip.settleRename()
     }
 
     ListModel {
@@ -91,6 +157,11 @@ Item {
         clip: true
         model: tabRows
 
+        onContentXChanged: {
+            if (strip.renaming !== "")
+                strip.settleRename()
+        }
+
         delegate: T.AbstractButton {
             id: tab
 
@@ -116,6 +187,10 @@ Item {
                     strip.pageChosen(key)
             }
             onDoubleClicked: strip.startRename(tab.page)
+            onXChanged: strip.noteTab(key, tab)
+            onWidthChanged: strip.noteTab(key, tab)
+            Component.onCompleted: strip.noteTab(key, tab)
+            Component.onDestruction: strip.forgetTab(key)
             Keys.onPressed: event => {
                 if (tab.renamingHere || !strip.canEditPage(tab.page))
                     return
@@ -194,36 +269,6 @@ Item {
                         strip.openPageMenu(tab.page, at)
                     }
                 }
-
-                TextField {
-                    id: renameField
-
-                    objectName: "bpPageRename_" + tab.key
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    height: Theme.size.tab - Theme.space.xxs
-                    visible: tab.renamingHere
-                    dense: true
-                    font.pixelSize: Theme.type.caption.size
-                    Accessible.name: qsTr("New name")
-                    onVisibleChanged: {
-                        if (!visible)
-                            return
-                        text = tab.title
-                        forceActiveFocus()
-                        selectAll()
-                    }
-                    onAccepted: strip.finishRename(tab.page, text)
-                    onActiveFocusChanged: {
-                        if (!activeFocus && tab.renamingHere)
-                            strip.finishRename(tab.page, text)
-                    }
-                    Keys.onEscapePressed: {
-                        strip.renaming = ""
-                        tab.forceActiveFocus()
-                    }
-                }
             }
         }
     }
@@ -234,13 +279,15 @@ Item {
         objectName: "bpPageMenu"
 
         property var page: null
-        property var renameAfter: null
+        property bool renameWanted: false
 
         onClosed: {
-            const pending = pageMenu.renameAfter
-            pageMenu.renameAfter = null
-            if (pending !== null)
-                Qt.callLater(() => strip.startRename(pending))
+            const pending = pageMenu.page
+            const rename = pageMenu.renameWanted
+            pageMenu.page = null
+            pageMenu.renameWanted = false
+            if (pending !== null && rename)
+                strip.startRename(pending)
         }
 
         MenuItem {
@@ -248,7 +295,10 @@ Item {
             iconName: "type"
             shortcut: "F2"
             text: qsTr("Rename")
-            onTriggered: pageMenu.renameAfter = pageMenu.page
+            onTriggered: {
+                pageMenu.renameWanted = true
+                pageMenu.close()
+            }
         }
 
         MenuItem {
@@ -259,9 +309,37 @@ Item {
             text: qsTr("Delete")
             onTriggered: {
                 const key = String((pageMenu.page ?? {}).key ?? "")
+                pageMenu.page = null
                 strip.renaming = ""
                 strip.pageDeleted(key)
             }
+        }
+    }
+
+    TextField {
+        id: renameField
+
+        objectName: "bpPageRename"
+        height: Theme.size.tab - Theme.space.xxs
+        visible: false
+        dense: true
+        z: 1
+        font.pixelSize: Theme.type.caption.size
+        Accessible.name: qsTr("New name")
+        onAccepted: strip.finishRename(strip.renamingPage, text)
+        onActiveFocusChanged: {
+            if (!activeFocus && visible)
+                strip.finishRename(strip.renamingPage, text)
+        }
+        Keys.onEscapePressed: {
+            const key = strip.renaming
+            strip.renaming = ""
+            const index = (strip.pages ?? []).findIndex(page => "page:" + String(page.key ?? "") === key)
+            const tab = index >= 0 ? tabs.itemAtIndex(index) : null
+            if (tab !== null)
+                tab.forceActiveFocus()
+            else
+                strip.forceActiveFocus()
         }
     }
 

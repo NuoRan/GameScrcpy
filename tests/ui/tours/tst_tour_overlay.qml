@@ -328,11 +328,21 @@ Item {
             compare(overlay.step, 0)
         }
 
-        function test_doingTheLastStepAsThePageGoesAwayCounts() {
+        function test_R11_cancellingNeverMovesTheTourOn() {
+            overlay.start()
+            compare(overlay.step, 0)
+            test.actionDone = true
+            overlay.cancel()
+            verify(!overlay.running)
+            compare(overlay.step, -1)
+            compare(store.seen, [])
+        }
+
+        function test_R11_theLastStepFinishingAsThePageGoesAwayStillCounts() {
             overlay.steps = [{ target: spot, text: "Open the editor" }]
             overlay.start()
             test.actionDone = true
-            overlay.cancel()
+            tryCompare(store.seen, "length", 1)
             verify(!overlay.running)
             compare(store.seen, ["devices"])
         }

@@ -239,12 +239,6 @@ Item {
     function cancel() {
         if (!tour.running)
             return
-        if (tour.pendingNext) {
-            tour.pendingNext = false
-            tour.next()
-            if (!tour.running)
-                return
-        }
         tour.running = false
         tour.pendingNext = false
         tour.held = false
@@ -289,7 +283,9 @@ Item {
         if (!tour.pendingNext)
             return
         tour.pendingNext = false
-        if (tour.running && tour.advance && !tour.held)
+        if (!tour.running)
+            return
+        if (tour.advance && !tour.held)
             tour.next()
     }
 

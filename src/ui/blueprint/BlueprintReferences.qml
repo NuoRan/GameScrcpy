@@ -44,27 +44,19 @@ FocusScope {
     signal textSearched(string query)
     signal closed()
 
-    property bool ready: false
-
     objectName: "blueprintReferences"
 
     Accessible.role: Accessible.Pane
     Accessible.name: title.text !== "" ? title.text : emptyState.text
 
     onVisibleChanged: {
-        if (ready && visible)
-            Qt.callLater(() => {
-                if (panel.visible && panel.textMode)
-                    panel.focusSearch()
-            })
+        if (visible)
+            panel.focusSearch()
     }
 
-    Component.onCompleted: {
-        ready = true
-        sync()
+    function open() {
+        panel.focusSearch()
     }
-
-    onReferencesChanged: sync()
 
     function sync() {
         current = rows.length > 0 ? 0 : -1
@@ -72,7 +64,13 @@ FocusScope {
             search.text = query
     }
 
+    onReferencesChanged: panel.sync()
+
+    Component.onCompleted: panel.sync()
+
     function focusSearch() {
+        if (!panel.visible)
+            return
         if (textMode) {
             search.forceActiveFocus(Qt.ShortcutFocusReason)
             search.selectAll()

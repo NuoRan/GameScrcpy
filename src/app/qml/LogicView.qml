@@ -21,7 +21,8 @@ Item {
     readonly property int tourWires: (view.graphData.wires ?? []).length
     property ProfileEditor preview: null
     property var debugPause: null
-    property var replayStates: []
+    property var pendingJump: null
+    property bool focusWaiting: false
     property int closing: -1
     property bool finding: false
     property string timelineKey: ""
@@ -77,30 +78,60 @@ Item {
         if (view.blueprint || !view.visible)
             return
         const editor = view.editorAt(view.bench.current)
-        if (editor !== null)
-            editor.focusText()
+        if (editor === null) {
+            view.focusWaiting = true
+            return
+        }
+        if (!editor.visible || editor.width <= 0) {
+            view.focusWaiting = true
+            return
+        }
+        view.focusWaiting = false
+        editor.focusText()
+    }
+
+    function focusWantedOn(item: Item) {
+        if (!view.focusWaiting || item === null)
+            return
+        view.focusCurrent()
     }
 
     function jump(path: string, line: int, column: int) {
         const index = view.bench.open(path)
-        if (index < 0)
+        if (index < 0) {
+            view.report(qsTr("%1 is not in this profile").arg(path))
             return
-        Qt.callLater(() => {
-            const editor = view.editorAt(index)
-            if (editor !== null)
-                editor.jumpTo(line, column)
-        })
+        }
+        view.applyJump(index, line, column)
     }
 
     function jumpRecorded(path: string, line: int, column: int) {
         const index = view.bench.openRecorded(path)
-        if (index < 0)
+        if (index < 0) {
+            view.report(qsTr("%1 is not in this recording").arg(path))
             return
-        Qt.callLater(() => {
-            const editor = view.editorAt(index)
-            if (editor !== null)
-                editor.jumpTo(line, column)
-        })
+        }
+        view.applyJump(index, line, column)
+    }
+
+    function applyJump(index: int, line: int, column: int) {
+        const editor = view.editorAt(index)
+        if (editor !== null) {
+            editor.jumpTo(line, column)
+            return
+        }
+        view.pendingJump = { index: index, line: line, column: column }
+    }
+
+    function settleJump() {
+        const jump = view.pendingJump
+        if (jump === null)
+            return
+        const editor = view.editorAt(jump.index)
+        if (editor === null)
+            return
+        view.pendingJump = null
+        editor.jumpTo(jump.line, jump.column)
     }
 
     function reference(id: string) {
@@ -277,11 +308,11 @@ Item {
         const current = view.blueprintDocument
         if (file !== "" && (current === null || file !== current.path)) {
             const index = view.bench.open(file)
-            if (index < 0)
+            if (index < 0) {
+                view.report(qsTr("%1 is not in this profile").arg(file))
                 return
+            }
             view.bench.current = index
-            Qt.callLater(() => view.focusReference(page, node))
-            return
         }
         view.focusReference(page, node)
     }
@@ -308,7 +339,7 @@ Item {
         if (!view.blueprint)
             return
         blueprintModel.findInProfile("")
-        Qt.callLater(() => blueprintReferences.focusSearch())
+        blueprintReferences.open()
     }
 
     function referenceWhat(section: string, key: string): string {
@@ -497,15 +528,12 @@ Item {
 
     function goToNode(node: string) {
         blueprintModel.focusNode(node)
-        Qt.callLater(() => {
-            if (blueprintCanvas !== null)
-                blueprintCanvas.forceActiveFocus(Qt.OtherFocusReason)
-        })
+        blueprintCanvas.forceActiveFocus(Qt.OtherFocusReason)
     }
 
     function openFind() {
         view.finding = true
-        Qt.callLater(findBar.focusField)
+        findBar.open()
     }
 
     function closeFind() {
@@ -585,17 +613,6 @@ Item {
         }
     }
 
-    function applyReplayStates() {
-        if (view.blueprintDocument === null || view.replayStates.length === 0)
-            return
-        blueprintModel.resetMachines()
-        for (const state of view.replayStates) {
-            if (state.file === view.blueprintDocument.path)
-                blueprintModel.machineState(String(state.node ?? "") !== "" ? String(state.node) : String(state.line),
-                                            state.state, state.reason, 0, state.at)
-        }
-    }
-
     function debugTitle(pause: var): string {
         if (pause === null)
             return ""
@@ -624,8 +641,7 @@ Item {
                            ? view.bench.current : view.bench.open(file)
             if (target >= 0)
                 view.bench.current = target
-            view.blueprint = true
-            Qt.callLater(() => blueprintModel.focusNode(node))
+            blueprintModel.focusNode(node)
             return
         }
         const split = place.lastIndexOf(":")
@@ -681,14 +697,13 @@ Item {
 
     function openLibrary(page: string) {
         const index = view.bench.openLibrary()
-        if (index < 0)
+        if (index < 0) {
+            view.report(qsTr("This profile has no function library yet"))
             return
+        }
         view.bench.current = index
-        if (page !== "")
-            Qt.callLater(() => {
-                if (blueprintModel.page !== page)
-                    blueprintModel.page = page
-            })
+        if (page !== "" && blueprintModel.page !== page)
+            blueprintModel.page = page
     }
 
     function addTo(section: string) {
@@ -701,13 +716,12 @@ Item {
     }
 
     onCodeColorsChanged: view.bench.setColors(view.codeColors)
-    onBlueprintDocumentChanged: {
-        view.finding = false
-        Qt.callLater(view.applyReplayStates)
-    }
+    onBlueprintDocumentChanged: view.finding = false
     onVisibleChanged: {
         if (view.visible)
-            Qt.callLater(view.focusCurrent)
+            view.focusCurrent()
+        else
+            view.focusWaiting = false
     }
 
     Connections {
@@ -726,19 +740,18 @@ Item {
         }
 
         function onCurrentChanged() {
-            Qt.callLater(view.focusCurrent)
+            view.focusCurrent()
         }
 
         function onMachineState(state: var) {
-            view.replayStates = []
+            blueprintModel.replayMachines([])
             if (view.blueprintDocument !== null && view.blueprintDocument.path === state.file)
                 blueprintModel.machineState(String(state.node ?? "") !== "" ? String(state.node) : String(state.line),
                                             state.state, state.reason, state.since)
         }
 
         function onReplayMachines(states: var) {
-            view.replayStates = states
-            view.applyReplayStates()
+            blueprintModel.replayMachines(states ?? [])
         }
 
         function onDebugChanged() {
@@ -769,7 +782,7 @@ Item {
                 if (index >= 0)
                     view.bench.current = index
             }
-            Qt.callLater(() => blueprintModel.pausedAt(pause.position, pause.values))
+            blueprintModel.pausedAt(pause.position, pause.values)
         }
 
         function onDebugResumed(pause: var) {
@@ -1258,7 +1271,18 @@ Item {
 
                     anchors.fill: parent
                     visible: index === view.bench.current && !view.blueprint
+                    Component.onCompleted: {
+                        view.settleJump()
+                        view.focusWantedOn(view.editorAt(index))
+                    }
+                    onVisibleChanged: {
+                        view.settleJump()
+                        view.focusWantedOn(view.editorAt(index))
+                    }
+                    onWidthChanged: view.focusWantedOn(view.editorAt(index))
                 }
+
+                onCountChanged: view.settleJump()
             }
 
             Column {
@@ -1609,7 +1633,7 @@ Item {
             const item = sidebarMenu.renameAfter
             sidebarMenu.renameAfter = null
             if (item !== null)
-                Qt.callLater(() => blueprintSidebar.startRename(item))
+                blueprintSidebar.startRename(item)
         }
     }
 
@@ -1762,7 +1786,7 @@ Item {
     Component.onCompleted: {
         view.bench.setColors(view.codeColors)
         if (view.bench.count === 0 && view.bench.hasLogic)
-            Qt.callLater(view.openInitial)
+            view.openInitial()
     }
 
     function openInitial() {
