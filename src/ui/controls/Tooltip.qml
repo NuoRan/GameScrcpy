@@ -7,6 +7,10 @@ T.ToolTip {
 
     property string shortcut
     property string detail
+    readonly property Item hitMask: Item {
+        width: 0
+        height: 0
+    }
 
     x: parent ? (parent.width - width) / 2 : 0
     y: -height - Theme.space.xs
@@ -88,4 +92,6 @@ T.ToolTip {
             easing.bezierCurve: Theme.motion.exit
         }
     }
+
+    Component.onCompleted: control.contentItem.parent.containmentMask = control.hitMask
 }
