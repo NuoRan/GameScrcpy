@@ -158,7 +158,9 @@ Item {
         if (result.problem !== "") {
             view.report(result.problem)
         } else if (result.key !== "") {
-            blueprintModel.selection = [result.key]
+            const made = (view.graphData.nodes ?? []).some(node => node.key === result.key)
+            if (made)
+                blueprintModel.selection = [result.key]
             Qt.callLater(() => {
                 if (blueprintCanvas !== null)
                     blueprintCanvas.keepInView(result.key)
@@ -670,7 +672,7 @@ Item {
         } else if (key.startsWith("event:"))
             blueprintModel.focusNode(key.substring(6))
         else if (key.startsWith("override:"))
-            view.placed(blueprintModel.add(String(item.place ?? ""), 0, 0, "", ""))
+            view.report(String(blueprintModel.add(String(item.place ?? ""), 0, 0, "", "").problem ?? ""))
         else if (key.startsWith("variable:") || key.startsWith("local:"))
             blueprintModel.editVariable(key.substring(key.indexOf(":") + 1))
         else if (section === "functions" || section === "graphs")

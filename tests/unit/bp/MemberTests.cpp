@@ -331,6 +331,49 @@ Json valuesOf(const gs::bp::Asset& asset, std::string_view id)
     return node != nullptr ? Json(node->values) : Json();
 }
 
+TEST_CASE("R10: an event block names its event in words and a keyless event says what a screen press means")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["Component.onEnabled"] = "On Enabled";
+    labels.texts["detail:consume"] = "When the key is pressed";
+    labels.texts["detail:consumeScreen"] = "Screen press";
+    const char* asset = R"json({
+      "format": "gamescrcpy.blueprint", "version": 1, "kind": "component",
+      "component": { "name": "View", "description": "", "icon": "pointer", "category": "", "base": "builtin:Component" },
+      "graphs": [ { "id": "g1", "kind": "event", "name": "Events",
+        "nodes": [ { "id": "n1", "type": "event.control", "x": 40, "y": 60,
+                     "data": { "event": "onEnabled" }, "values": {}, "comment": "" } ],
+        "wires": [], "comments": [] } ]
+    })json";
+    Fixture fixture(asset);
+    fixture.context->labels = &labels;
+    fixture.context->baseShape = "Component";
+
+    const Json details = fixture.blueprint->details("g1", "n1");
+    const Json* event = detailField(details, "event");
+    REQUIRE(event != nullptr);
+    CHECK((*event)["value"] == "onEnabled");
+    bool named = false;
+    for (const Json& choice : (*event)["choices"]) {
+        if (choice["value"] == "onEnabled") {
+            named = choice["text"] == "On Enabled";
+        }
+    }
+    CHECK(named);
+
+    const Json* consume = detailField(details, "consume");
+    REQUIRE(consume != nullptr);
+    CHECK((*consume)["label"] == "Screen press");
+
+    Fixture keyed;
+    keyed.context->labels = &labels;
+    const Json pressed = keyed.blueprint->details("g1", "n1");
+    const Json* actions = detailField(pressed, "consume");
+    REQUIRE(actions != nullptr);
+    CHECK((*actions)["label"] == "When the key is pressed");
+}
+
 TEST_CASE("R10: a custom event shows and changes its name, parameters and public flag")
 {
     Fixture fixture;

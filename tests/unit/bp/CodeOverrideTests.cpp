@@ -275,6 +275,65 @@ TEST_CASE("R10: a function page named after a code method becomes its override")
     CHECK(code.find("strength: (...__a) => super.strength(...__a),") != std::string::npos);
 }
 
+TEST_CASE("R10: the sidebar and the picker offer the override page of a method that returns a value")
+{
+    const std::shared_ptr<gs::bp::Context> context = componentContext();
+    const nlohmann::json graphs = nlohmann::json::array(
+        {graph("g1", "event", nlohmann::json::array({node("n1", "event.ready")}), nlohmann::json::array())});
+    const std::shared_ptr<const gs::bp::Asset> asset =
+        std::make_shared<const gs::bp::Asset>(bp_test::parse(componentFile(graphs).dump()));
+    const gs::bp::Blueprint blueprint(asset, context);
+
+    const nlohmann::ordered_json bar = blueprint.sidebar("g1");
+    const nlohmann::ordered_json* functions = nullptr;
+    for (const nlohmann::ordered_json& section : bar) {
+        if (section.value("key", std::string()) == "functions") {
+            functions = &section;
+        }
+    }
+    REQUIRE(functions != nullptr);
+    bool listed = false;
+    for (const nlohmann::ordered_json& item : (*functions)["items"]) {
+        if (item.value("key", std::string()) != "override:strength") {
+            continue;
+        }
+        listed = true;
+        CHECK(item.value("title", std::string()) == "strength");
+        CHECK(item.value("place", std::string()) == "override:strength");
+        CHECK(item.value("kind", std::string()) == "function");
+    }
+    CHECK(listed);
+
+    const gs::bp::Graph* page = gs::bp::findGraph(*asset, "g1");
+    REQUIRE(page != nullptr);
+    const auto entry = gs::bp::catalogEntry(*asset, *page, *context, "override:strength");
+    REQUIRE(entry.has_value());
+    CHECK(entry->title.find("strength") != std::string::npos);
+    CHECK_FALSE(gs::bp::catalogEntry(*asset, *page, *context, "override:onCombo").has_value());
+
+    const gs::bp::Outcome made = blueprint.add("g1", "override:strength", 0, 0, "", "");
+    REQUIRE(made.ok());
+    CHECK(made.page == made.key);
+    const gs::bp::Blueprint after(made.asset, context);
+    bool replaced = false;
+    bool stillListed = false;
+    for (const nlohmann::ordered_json& section : after.sidebar("g1")) {
+        if (section.value("key", std::string()) != "functions") {
+            continue;
+        }
+        for (const nlohmann::ordered_json& item : section["items"]) {
+            replaced = replaced || item.value("key", std::string()) == made.key;
+            stillListed = stillListed || item.value("key", std::string()) == "override:strength";
+        }
+    }
+    CHECK(replaced);
+    CHECK_FALSE(stillListed);
+    const gs::bp::Graph* strength = gs::bp::findGraph(*made.asset, made.page);
+    REQUIRE(strength != nullptr);
+    CHECK(strength->name == "strength");
+    CHECK(gs::bp::codeOverrideOf(*strength) == "strength");
+}
+
 TEST_CASE("R10: Call Parent is refused outside an override and on a method without a default")
 {
     const std::shared_ptr<gs::bp::Context> context = componentContext();

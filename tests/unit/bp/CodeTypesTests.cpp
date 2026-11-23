@@ -5,6 +5,7 @@
 #include <gs/bp/Compile.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Nodes.h>
+#include <gs/bp/Rules.h>
 #include <gs/bp/Types.h>
 
 #include <doctest/doctest.h>
@@ -321,6 +322,30 @@ TEST_CASE("R10: a variable of a code type has a default, and the picker lists ma
     CHECK(hasEntry(entries, "flow.switch:code:Mode"));
     CHECK(hasEntry(entries, "compare.select:enum:code:Mode"));
     CHECK(hasEntry(entries, "struct.setMembers:code:Loot"));
+}
+
+TEST_CASE("R10: a value of a code structure made by Make connects to Break")
+{
+    const CodeFixture fixture;
+    const gs::bp::Asset asset =
+        assetOf({nodeOf("n1", "struct.make", {{"struct", "code:Loot"}}),
+                 nodeOf("n2", "struct.break", {{"struct", "code:Loot"}})});
+    const gs::bp::Graph& graph = asset.graphs.front();
+    const gs::bp::Connection checked =
+        gs::bp::checkConnection(asset, graph, fixture.context(), {"n1", "value"}, {"n2", "value"});
+    CHECK(checked.join != gs::bp::Join::Refused);
+    CHECK(checked.fromType == "struct:code:Loot");
+    CHECK(checked.toType == "struct:code:Loot");
+
+    const gs::bp::Blueprint bp(std::make_shared<const gs::bp::Asset>(asset), fixture.shared());
+    CHECK(bp.check("n1", "value", "n2", "value").empty());
+    const gs::bp::Outcome joined = bp.connect("n1", "value", "n2", "value");
+    REQUIRE(joined.ok());
+    const gs::bp::Graph* after = gs::bp::findGraph(*joined.asset, "g1");
+    REQUIRE(after != nullptr);
+    REQUIRE(after->wires.size() == 1);
+    CHECK(after->wires.front().from.node == "n1");
+    CHECK(after->wires.front().to.node == "n2");
 }
 
 TEST_CASE("R10: the picker lists Break right after Make for a code structure")

@@ -243,6 +243,7 @@ constexpr Entry kEntries[] = {
     {"detail:holdFor", QT_TRANSLATE_NOOP("Blueprint", "Hold for")},
     {"detail:interval", QT_TRANSLATE_NOOP("Blueprint", "Every")},
     {"detail:consume", QT_TRANSLATE_NOOP("Blueprint", "When the key is pressed")},
+    {"detail:consumeScreen", QT_TRANSLATE_NOOP("Blueprint", "Screen press")},
     {"detail:consumeCaption",
      QT_TRANSLATE_NOOP("Blueprint", "With only the logic, the component no longer presses the screen by itself; put its "
                                     "press or tap block where it should press")},
@@ -361,6 +362,7 @@ constexpr Entry kEntries[] = {
     {"reason:timelineKeyPoint", QT_TRANSLATE_NOOP("Blueprint", "The key at %1 s of “%2” needs x and y")},
     {"reason:timelineEventValue", QT_TRANSLATE_NOOP("Blueprint", "An event key cannot have a value")},
     {"reason:notFound", QT_TRANSLATE_NOOP("Blueprint", "That block is no longer there")},
+    {"reason:notReady", QT_TRANSLATE_NOOP("Blueprint", "The blueprint is not ready")},
     {"reason:noPin", QT_TRANSLATE_NOOP("Blueprint", "Those pins cannot be connected")},
     {"reason:defaultFirst", QT_TRANSLATE_NOOP("Blueprint", "The default action always comes first in its event")},
     {"reason:cases",
@@ -1096,6 +1098,9 @@ constexpr Entry kEntries[] = {
     {"ref:value", QT_TRANSLATE_NOOP("Blueprint", "Value")},
     {"ref:make", QT_TRANSLATE_NOOP("Blueprint", "Make")},
     {"ref:break", QT_TRANSLATE_NOOP("Blueprint", "Break")},
+    {"ref:structMake", QT_TRANSLATE_NOOP("Blueprint", "Make")},
+    {"ref:structBreak", QT_TRANSLATE_NOOP("Blueprint", "Split")},
+    {"ref:structSet", QT_TRANSLATE_NOOP("Blueprint", "Set members")},
     {"bookmark:default", QT_TRANSLATE_NOOP("Blueprint", "Bookmark %1")},
     {"bookmark:gone", QT_TRANSLATE_NOOP("Blueprint", "This page no longer exists")},
 

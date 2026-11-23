@@ -1219,7 +1219,9 @@ TEST_CASE("R10: BP-APP-127 an event graph is renamed and deleted through the mod
 
     CHECK(model.deleteMember(QStringLiteral("graph:g2")).isEmpty());
     CHECK(model.pages().size() == 1);
-    CHECK_FALSE(model.deleteMember(QStringLiteral("graph:g1")).isEmpty());
+    const QString refusal = model.deleteMember(QStringLiteral("graph:g1"));
+    CHECK_FALSE(refusal.isEmpty());
+    CHECK(refusal.contains(QStringLiteral("event graph")));
     CHECK(text.text().contains(QStringLiteral("\"id\": \"g1\"")));
 }
 
@@ -1874,4 +1876,77 @@ TEST_CASE("R10 BP-APP-182 a component blueprint names the class it is based on")
     four.setDocument(&logic);
     REQUIRE(four.ready());
     CHECK(four.parentClass().isEmpty());
+}
+
+TEST_CASE("R10: BP-APP-128 a block placed on one page survives page changes and one undo removes it")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    const QString eventPage = pageWith(model, 2);
+    REQUIRE_FALSE(eventPage.isEmpty());
+    REQUIRE(model.page() == eventPage);
+
+    const QVariantMap added = model.add(QStringLiteral("flow.stop"), 300, 300, QString(), QString());
+    CHECK(added.value(QStringLiteral("problem")).toString().isEmpty());
+    const QString key = added.value(QStringLiteral("key")).toString();
+    REQUIRE_FALSE(key.isEmpty());
+    CHECK(text.edits() == 1);
+    CHECK(text.text().contains(QStringLiteral("\"type\": \"flow.stop\"")));
+    REQUIRE_FALSE(nodeKeyed(model, key).isEmpty());
+
+    model.setPage(QStringLiteral("f1"));
+    CHECK(model.page() == QStringLiteral("f1"));
+    model.setPage(eventPage);
+    CHECK(model.page() == eventPage);
+    REQUIRE_FALSE(nodeKeyed(model, key).isEmpty());
+    CHECK(model.canUndo());
+
+    text.save();
+    CHECK(parsed(text.text()).value(QStringLiteral("graphs")).toArray().at(0).toObject()
+              .value(QStringLiteral("nodes")).toArray().size() == 3);
+
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(text.text() == kBlueprint);
+    CHECK(nodeKeyed(model, key).isEmpty());
+    CHECK_FALSE(model.canUndo());
+}
+
+TEST_CASE("R10: BP-APP-129 the value pins of a math block are shown even before they are filled")
+{
+    const Application application;
+    const QString math = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[],"structs":[],"enums":[],"dispatchers":[],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"math.add","x":40,"y":60,"data":{"count":2},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+    FakeText text(math);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(model.page() == QStringLiteral("g1"));
+    const QVariantMap node = nodeKeyed(model, QStringLiteral("n1"));
+    REQUIRE_FALSE(node.isEmpty());
+    const QVariantList inputs = node.value(QStringLiteral("inputs")).toList();
+    REQUIRE(inputs.size() == 2);
+    QStringList names;
+    for (const QVariant& value : inputs) {
+        const QVariantMap pin = value.toMap();
+        names.push_back(pin.value(QStringLiteral("name")).toString());
+        CHECK(pin.value(QStringLiteral("optional")).toBool());
+        CHECK(pin.value(QStringLiteral("alwaysShown")).toBool());
+    }
+    CHECK(names == QStringList{QStringLiteral("a"), QStringLiteral("b")});
+    CHECK(text.edits() == 0);
+}
+
+TEST_CASE("R10: BP-APP-183 an edit on a model with no document says the blueprint is not ready")
+{
+    const Application application;
+    BlueprintModel model;
+    const QVariantMap made = model.add(QStringLiteral("flow.stop"), 0, 0, QString(), QString());
+    CHECK(made.value(QStringLiteral("key")).toString().isEmpty());
+    CHECK(made.value(QStringLiteral("problem")).toString() == QStringLiteral("The blueprint is not ready"));
+    const QVariantMap dropped = model.drop(QVariantList{}, 0, 0, QString(), QString());
+    CHECK(dropped.value(QStringLiteral("problem")).toString() == QStringLiteral("The blueprint is not ready"));
 }

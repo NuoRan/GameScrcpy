@@ -908,14 +908,16 @@ Item {
             compare(canvas.selection, [])
         }
 
-        function test_r10_keepInViewMovesABlockBackIntoSight() {
+        function test_r10_keepInViewScrollsABlockBackIntoSight() {
             canvas.applyView(2000, 0, 1)
             wait(0)
+            views.clear()
+            moves.clear()
             canvas.keepInView("fTap")
-            compare(moves.count, 1)
-            compare(moves.signalArguments[0][0], ["fTap"])
-            compare(moves.signalArguments[0][1], 1960)
-            compare(moves.signalArguments[0][2], 0)
+            compare(moves.count, 0)
+            tryVerify(() => views.count == 1)
+            compare(canvas.viewState.x, 40)
+            compare(canvas.viewState.y, 0)
         }
 
         function test_r10_aPinIsStillReachableWhenZoomedOut() {
@@ -1049,12 +1051,74 @@ Item {
             canvas.definitionOf = null
         }
 
+        function test_r10_doubleClickingACustomEventCallAMacroAMachineAndACodeBlockGoesToItsDefinition() {
+            canvas.definitionOf = key => ({ kind: "page", page: "f1" })
+            const nodes = [
+                mock.block("eventCall", "action", "action", "zap", "调用 新事件", 200, 200, [mock.exec("exec", "")],
+                           [mock.exec("exec", "")]),
+                mock.block("macroCall", "macro", "custom", "layout-grid", "新宏", 200, 320, [mock.exec("exec", "")],
+                           [mock.exec("exec", "")]),
+                mock.block("machine", "action", "flow", "workflow", "状态机", 200, 440, [mock.exec("exec", "")],
+                           [mock.exec("exec", "")]),
+                mock.block("codeCall", "action", "code", "code-xml", "Add Two · 代码", 200, 560,
+                           [mock.exec("exec", "")], [mock.exec("exec", "")])
+            ]
+            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: nodes, wires: [],
+                             comments: [], problem: "", problemLine: 0 }
+            const opened = createTemporaryObject(spyComponent, root, { signalName: "opened" })
+            for (const key of ["eventCall", "macroCall", "machine", "codeCall"]) {
+                const node = findChild(canvas, "bpNode_" + key)
+                verify(node !== null, key)
+                mouseDoubleClickSequence(node, node.width / 2, Theme.size.bpHeader / 2)
+            }
+            compare(opened.count, 4)
+            const keys = opened.signalArguments.map(args => args[0])
+            compare(keys, ["eventCall", "macroCall", "machine", "codeCall"])
+            canvas.definitionOf = null
+        }
+
+        function test_r10_aCodeStructValueConnectsFromMakeToBreak() {
+            const make = mock.block("make", "pure", "pure", "square", "构建 Score", 200, 200,
+                                    [mock.pin("name", "名字", "text", { editor: "text", value: "Ada", raw: "Ada" }),
+                                     mock.pin("points", "分数", "float", { editor: "number", value: "3", raw: 3 })],
+                                    [mock.pin("value", "", "struct:code:Score", {})])
+            const split = mock.block("split", "pure", "pure", "square", "拆分 Score", 560, 200,
+                                     [mock.pin("value", "Score", "struct:code:Score", {})],
+                                     [mock.pin("name", "名字", "text", {}),
+                                      mock.pin("points", "分数", "float", {})])
+            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [make, split],
+                             wires: [], comments: [], problem: "", problemLine: 0 }
+            wait(0)
+            const out = pinItem("make", "value", true)
+            const into = pinItem("split", "value", false)
+            compare(out.Accessible.name, "Output: value")
+            compare(into.Accessible.name, "Input: Score")
+            dragBetween(centerOf(out), centerOf(into))
+            compare(connects.count, 1)
+            compare(argsOf(connects, 0), ["make", "value", "split", "value"])
+        }
+
         Component {
             id: spyComponent
 
             SignalSpy {
                 target: canvas
             }
+        }
+
+        function test_r10_aPinThatIsAlwaysShownIsInTheTreeEvenWhenEmpty() {
+            const add = mock.block("add", "pure", "pure", "sliders-horizontal", "加", 200, 200,
+                                   [mock.pin("a", "A", "any", { optional: true, alwaysShown: true, editor: "number" }),
+                                    mock.pin("b", "B", "any", { optional: true, alwaysShown: true, editor: "number" })],
+                                   [mock.pin("result", "结果", "any", {})])
+            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [add], wires: [],
+                             comments: [], problem: "", problemLine: 0 }
+            wait(0)
+            compare(pinItem("add", "a", false).Accessible.name, "Input: A")
+            compare(pinItem("add", "b", false).Accessible.name, "Input: B")
+            const more = findChild(findChild(canvas, "bpNode_add"), "bpMore_add")
+            verify(more !== null)
+            verify(!more.visible)
         }
 
         function test_r10_aGhostBlockIsFadedUntilABlockConnectsToIt() {

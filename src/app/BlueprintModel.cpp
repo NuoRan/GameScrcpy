@@ -1109,6 +1109,10 @@ void BlueprintModel::setPage(const QString& page)
     if (page == m_page) {
         return;
     }
+    BlueprintText* source = text();
+    if (m_bp == nullptr || (source != nullptr && source->text() != m_parsedText)) {
+        parse();
+    }
     if (m_bp == nullptr || !m_bp->hasPage(utf8(page))) {
         return;
     }
@@ -1213,6 +1217,9 @@ QVariantMap BlueprintModel::add(const QString& id, double x, double y, const QSt
     QVariantMap result{{QStringLiteral("key"), QString()}, {QStringLiteral("problem"), QString()}};
     gs::bp::Blueprint* edited = blueprint();
     if (edited == nullptr) {
+        result.insert(QStringLiteral("problem"), m_problem.isEmpty()
+                                                      ? label(m_labels, "reason:notReady", "The blueprint is not ready")
+                                                      : m_problem);
         return result;
     }
     const bp::Outcome outcome = edited->add(utf8(m_page), utf8(id), x, y, utf8(fromNode), utf8(fromPin));
@@ -1229,6 +1236,9 @@ QVariantMap BlueprintModel::drop(const QVariant& item, double x, double y, const
     QVariantMap result{{QStringLiteral("key"), QString()}, {QStringLiteral("problem"), QString()}};
     gs::bp::Blueprint* edited = blueprint();
     if (edited == nullptr) {
+        result.insert(QStringLiteral("problem"), m_problem.isEmpty()
+                                                      ? label(m_labels, "reason:notReady", "The blueprint is not ready")
+                                                      : m_problem);
         return result;
     }
     const bp::Outcome outcome = edited->drop(utf8(m_page), jsonOf(item), x, y, utf8(node), utf8(pin));

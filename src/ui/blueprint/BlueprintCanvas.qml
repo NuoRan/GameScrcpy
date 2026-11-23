@@ -150,15 +150,19 @@ FocusScope {
         let dx = 0
         let dy = 0
         if (item.x + item.width > right)
-            dx = right - item.x - item.width
-        if (item.x + dx < left)
-            dx = left - item.x
+            dx = item.x + item.width - right
+        if (item.x - dx < left)
+            dx = item.x - left
         if (item.y + item.height > bottom)
-            dy = bottom - item.y - item.height
-        if (item.y + dy < top)
-            dy = top - item.y
-        if (dx !== 0 || dy !== 0)
-            canvas.moved([key], Math.round(dx), Math.round(dy))
+            dy = item.y + item.height - bottom
+        if (item.y - dy < top)
+            dy = item.y - top
+        if (dx === 0 && dy === 0)
+            return
+        viewMotion.stop()
+        view.x += dx
+        view.y += dy
+        Qt.callLater(internal.commitView)
     }
 
     function showToast(message: string) {

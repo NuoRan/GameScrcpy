@@ -26,6 +26,7 @@ struct PinSpec {
     bool exec = false;
     std::string type;
     bool optional = false;
+    bool alwaysShown = false;
     bool advanced = false;
     nlohmann::json defaultValue;
     std::string editor;

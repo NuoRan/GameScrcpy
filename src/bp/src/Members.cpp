@@ -333,8 +333,9 @@ Json eventChoicesOf(const Context& context, const ControlInfo* control, const st
             if (member == nullptr || !isEventMember(*context.api, *member)) {
                 continue;
             }
-            const std::string text = member->label.empty() ? member->name : member->label;
-            choices.push_back(choiceOf(member->name, text));
+            const std::string label = member->label.empty() ? member->name : member->label;
+            const std::string translated = say(context, label);
+            choices.push_back(choiceOf(member->name, translated.empty() ? label : translated));
         }
     }
     bool found = false;
@@ -669,7 +670,8 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         event["choices"] = eventChoicesOf(context, info, textMember(node.data, "event"));
         fields.push_back(std::move(event));
         named.insert("consume");
-        Json consume = field("consume", say(context, "detail:consume"), "choice",
+        const bool keyed = info != nullptr && !info->key.empty();
+        Json consume = field("consume", say(context, keyed ? "detail:consume" : "detail:consumeScreen"), "choice",
                              pressesFirst(graph, node) ? "both" : "logic");
         consume["choices"].push_back(choiceOf("logic", say(context, "consume:logic")));
         consume["choices"].push_back(choiceOf("both", say(context, "consume:both")));

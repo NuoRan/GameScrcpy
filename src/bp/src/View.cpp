@@ -645,6 +645,7 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                       {"type", pin.exec ? std::string("exec") : canvasType(pin.type)},
                       {"connected", isInput ? fed.contains(node.id + "\n" + pin.id) : taken.contains(node.id + "\n" + pin.id)},
                       {"optional", pin.optional},
+                      {"alwaysShown", pin.alwaysShown},
                       {"value", shown},
                       {"editor", pin.editor},
                       {"raw", raw},
