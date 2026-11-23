@@ -214,6 +214,7 @@ class VideoControllerTest {
         changed.bitrate = 2_000_000;
         video.configure(changed);
         assertEquals(2, pipe.nextPacket().header.session);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
         assertEquals(2_000_000, factory.awaitOpened().settings.bitrate());
     }
 
