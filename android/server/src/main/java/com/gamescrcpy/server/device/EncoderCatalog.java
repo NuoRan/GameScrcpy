@@ -55,6 +55,42 @@ public final class EncoderCatalog {
         }
     }
 
+    public static synchronized Integer highestLevel(Encoder encoder, int profile) {
+        available();
+        final MediaCodecInfo info = INFOS.get(encoder.name());
+        if (info == null) {
+            return null;
+        }
+        final MediaCodecInfo.CodecProfileLevel[] levels;
+        try {
+            levels = info.getCapabilitiesForType(mimeType(encoder.codec())).profileLevels;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        if (levels == null) {
+            return null;
+        }
+        final int[] profiles = new int[levels.length];
+        final int[] values = new int[levels.length];
+        for (int i = 0; i < levels.length; ++i) {
+            if (levels[i] != null) {
+                profiles[i] = levels[i].profile;
+                values[i] = levels[i].level;
+            }
+        }
+        return highestLevel(profile, profiles, values);
+    }
+
+    static Integer highestLevel(int profile, int[] profiles, int[] levels) {
+        int best = 0;
+        for (int i = 0; i < profiles.length && i < levels.length; ++i) {
+            if (profiles[i] == profile && levels[i] > best) {
+                best = levels[i];
+            }
+        }
+        return best > 0 ? Integer.valueOf(best) : null;
+    }
+
     public static List<Encoder> forCodec(List<Encoder> encoders, VideoCodec codec) {
         final List<Encoder> result = new ArrayList<>();
         for (Encoder encoder : encoders) {

@@ -2,8 +2,10 @@ package com.gamescrcpy.server.device;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import android.media.MediaCodecInfo;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
 import com.gamescrcpy.server.device.EncoderCatalog.CodecDescription;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
@@ -77,5 +79,15 @@ class EncoderCatalogTest {
         assertEquals(List.of(
                 new Encoder(VideoCodec.H264, "c2.mtk.avc.encoder", true),
                 new Encoder(VideoCodec.H265, "c2.qti.hevc.encoder", true)), encoders);
+    }
+
+    @Test
+    void r10TheHighestHighProfileLevelIsPickedFromTheEncodersProfileLevels() {
+        final int high = MediaCodecInfo.CodecProfileLevel.AVCProfileHigh;
+        final int main = MediaCodecInfo.CodecProfileLevel.AVCProfileMain;
+        assertEquals(Integer.valueOf(0x2000),
+                EncoderCatalog.highestLevel(high, new int[] {main, high, high}, new int[] {0x1000, 0x1000, 0x2000}));
+        assertNull(EncoderCatalog.highestLevel(high, new int[] {main}, new int[] {0x2000}));
+        assertNull(EncoderCatalog.highestLevel(high, new int[0], new int[0]));
     }
 }
