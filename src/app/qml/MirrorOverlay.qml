@@ -345,6 +345,11 @@ Item {
         property int convertTicket: 0
         property string convertGame
 
+        function forgetToolbarWidths() {
+            fullToolbarWidth = 0
+            compactToolbarWidth = 0
+        }
+
         function hintFirstRun() {
             if (!overlay.firstRun || hinted || overlay.Window.visibility === Window.Hidden
                     || overlay.toolbarMode !== "dwell")
@@ -935,6 +940,7 @@ Item {
     FloatingToolbar {
         id: toolbar
 
+        readonly property int buttons: overlay.toolbarButtons.length
         readonly property bool compact: overlay.width < internal.fullToolbarWidth + 2 * Theme.space.sm
         readonly property bool tight: compact && overlay.width < internal.compactToolbarWidth + 2 * Theme.space.sm
 
@@ -946,6 +952,7 @@ Item {
             else if (!tight)
                 internal.compactToolbarWidth = implicitWidth
         }
+        onButtonsChanged: internal.forgetToolbarWidths()
 
         x: {
             const centered = Math.max(Theme.space.xs, (overlay.width - width) / 2)
