@@ -181,6 +181,18 @@ class DirectMediaTest {
     }
 
     @Test
+    void r10WriteAudioAcceptsTheLargestPacketOneDirectDatagramHolds() {
+        assertEquals(1_185, DirectMedia.MAX_AUDIO_PACKET_SIZE);
+        final byte[] out = new byte[Reliable.DATAGRAM_LIMIT];
+        final byte[] packet = new byte[DirectMedia.MAX_AUDIO_PACKET_SIZE];
+        assertEquals(Reliable.DATAGRAM_LIMIT, DirectMedia.writeAudio(out, 1, 0, packet, packet.length, null, 0));
+        final byte[] tooBig = new byte[DirectMedia.MAX_AUDIO_PACKET_SIZE + 1];
+        final EncodeException error = assertThrows(EncodeException.class,
+                () -> DirectMedia.writeAudio(out, 1, 0, tooBig, tooBig.length, null, 0));
+        assertEquals(EncodeError.VALUE_OUT_OF_RANGE, error.error());
+    }
+
+    @Test
     void malformedMediaDatagramsReportTheErrorTheSpecificationOrders() throws IOException {
         final JSONObject vector = vector();
         final JSONArray video = vector.getJSONArray("videoMalformed");
