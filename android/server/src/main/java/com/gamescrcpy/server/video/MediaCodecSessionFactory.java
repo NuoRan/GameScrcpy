@@ -24,10 +24,10 @@ import com.gamescrcpy.server.wrappers.DisplayMirror;
 import com.gamescrcpy.server.wrappers.PlatformException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public final class MediaCodecSessionFactory implements EncodingSession.Factory {
@@ -41,7 +41,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     static final int MAX_BLOCK_MODEL_FAILURES = 16;
     private static final long REPEAT_FRAME_AFTER_US = 100_000;
     private static final String KEY_MAX_FPS_TO_ENCODER = "max-fps-to-encoder";
-    private static final String KEY_QTI_LOW_LATENCY = "vendor.qti-ext-enc-low-latency.enable";
+    static final String KEY_QTI_LOW_LATENCY = "vendor.qti-ext-enc-low-latency.enable";
     private static final int NOMINAL_FPS = 60;
     private static final int MAX_FPS = 240;
     private static final int PRIORITY = 0;
@@ -75,30 +75,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         }
     }
 
-    record EncoderSetup(boolean operatingRate, boolean lowLatencyKey, boolean highProfile) {
-    }
-
     static boolean lowLatencyKeyWanted(VideoPriority priority) {
         return priority != VideoPriority.QUALITY;
-    }
-
-    static List<EncoderSetup> encoderSetups(boolean qualcomm, boolean highProfile, boolean lowLatencyKey) {
-        final List<EncoderSetup> setups = new ArrayList<>();
-        if (qualcomm) {
-            if (highProfile) {
-                setups.add(new EncoderSetup(true, lowLatencyKey, true));
-                setups.add(new EncoderSetup(true, lowLatencyKey, false));
-            } else {
-                setups.add(new EncoderSetup(true, lowLatencyKey, false));
-            }
-            setups.add(new EncoderSetup(false, false, false));
-            return setups;
-        }
-        if (highProfile) {
-            setups.add(new EncoderSetup(false, false, true));
-        }
-        setups.add(new EncoderSetup(false, false, false));
-        return setups;
     }
 
     private final NewDisplays independent;
@@ -153,27 +131,36 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 return block;
             }
         }
-        MediaCodec codec = null;
+        MediaCodec codec;
+        try {
+            codec = MediaCodec.createByCodecName(attempt.encoder());
+        } catch (IOException | RuntimeException e) {
+            throw encoderFailure(attempt, "create", e);
+        }
         Surface surface = null;
         Runnable projection = null;
         try {
-            codec = MediaCodec.createByCodecName(attempt.encoder());
-            configure(codec, attempt, display, settings, keyFramesOnRequest);
+            configure(codec, attempt, display, settings, keyFramesOnRequest, supportedVendorParameters(codec));
             surface = codec.createInputSurface();
             projection = project(display, attempt, surface);
             codec.start();
             return new Session(codec, surface, projection, intervalSeconds);
-        } catch (IOException | RuntimeException | PlatformException e) {
-            if (projection != null) {
-                projection.run();
-            }
-            if (codec != null) {
-                codec.release();
-            }
-            if (surface != null) {
-                surface.release();
-            }
-            throw new EncoderException("cannot start the encoder", e);
+        } catch (EncoderException e) {
+            release(projection, surface, codec);
+            throw e;
+        } catch (RuntimeException | PlatformException e) {
+            release(projection, surface, codec);
+            throw encoderFailure(attempt, "start", e);
+        }
+    }
+
+    private static void release(Runnable projection, Surface surface, MediaCodec codec) {
+        if (projection != null) {
+            projection.run();
+        }
+        codec.release();
+        if (surface != null) {
+            surface.release();
         }
     }
 
@@ -190,6 +177,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         Runnable projection = null;
         try {
             codec = MediaCodec.createByCodecName(attempt.encoder());
+            final List<String> vendorParameters = supportedVendorParameters(codec);
             inputThread = new HandlerThread("gs-block-input");
             inputThread.start();
             final Handler inputHandler = new Handler(inputThread.getLooper());
@@ -202,15 +190,15 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                     BLOCK_MODEL_IMAGE_COUNT, BLOCK_MODEL_USAGE);
             session = new BlockModelSession(attempt.encoder(), codec, reader, inputThread, inputHandler, codecThread,
                     intervalSeconds, settings.maxFps(), BLOCK_MODEL_MAX_IN_FLIGHT);
-            configureBlockModel(codec, attempt, display, settings, keyFramesOnRequest, session.callback(),
-                    codecHandler);
+            configureBlockModel(codec, attempt, display, settings, keyFramesOnRequest, vendorParameters,
+                    session.callback(), codecHandler);
             session.start();
             projection = project(display, attempt, reader.getSurface());
             session.attach(projection);
             Log.i(attempt.encoder() + " hands frames to the encoder through the block model");
             return session;
-        } catch (IOException | RuntimeException | PlatformException e) {
-            Log.i(attempt.encoder() + " cannot use the block model (" + e + "); using the input surface");
+        } catch (IOException | RuntimeException | PlatformException | EncoderException e) {
+            Log.i(attempt.encoder() + " cannot use the block model (" + describe(e) + "); using the input surface");
             noteBlockModelFailed(attempt.encoder());
             if (projection != null) {
                 projection.run();
@@ -241,8 +229,9 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     @SuppressLint({"NewApi", "InlinedApi"})
     private static void configureBlockModel(MediaCodec codec, EncoderLadder.Attempt attempt, DisplaySnapshot display,
                                             VideoSettings settings, boolean keyFramesOnRequest,
-                                            MediaCodec.Callback callback, Handler handler) {
-        configure(codec, attempt, display, settings, keyFramesOnRequest,
+                                            List<String> vendorParameters, MediaCodec.Callback callback, Handler handler)
+            throws EncoderException {
+        configure(codec, attempt, display, settings, keyFramesOnRequest, vendorParameters,
                 MediaCodec.CONFIGURE_FLAG_ENCODE | MediaCodec.CONFIGURE_FLAG_USE_BLOCK_MODEL, callback, handler);
     }
 
@@ -324,60 +313,87 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         }
     }
 
-    static boolean qualcomm(String encoder) {
-        final String name = encoder.toLowerCase(Locale.ROOT);
-        return name.startsWith("c2.qti.") || name.startsWith("omx.qcom.");
+    @SuppressLint("NewApi")
+    static List<String> supportedVendorParameters(MediaCodec codec) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return List.of();
+        }
+        try {
+            final List<String> names = codec.getSupportedVendorParameters();
+            return names == null || names.isEmpty() ? List.of() : List.copyOf(names);
+        } catch (RuntimeException e) {
+            Log.d("cannot list the vendor parameters of the encoder: " + e.getMessage());
+            return List.of();
+        }
+    }
+
+    private static String describe(Throwable error) {
+        return error instanceof EncoderException encoder ? encoder.describe() : String.valueOf(error);
     }
 
     private static void configure(MediaCodec codec, EncoderLadder.Attempt attempt, DisplaySnapshot display,
-                                  VideoSettings settings, boolean keyFramesOnRequest) {
-        configure(codec, attempt, display, settings, keyFramesOnRequest, MediaCodec.CONFIGURE_FLAG_ENCODE, null, null);
+                                  VideoSettings settings, boolean keyFramesOnRequest, List<String> vendorParameters)
+            throws EncoderException {
+        configure(codec, attempt, display, settings, keyFramesOnRequest, vendorParameters,
+                MediaCodec.CONFIGURE_FLAG_ENCODE, null, null);
     }
 
     private static void configure(MediaCodec codec, EncoderLadder.Attempt attempt, DisplaySnapshot display,
-                                  VideoSettings settings, boolean keyFramesOnRequest, int flags,
-                                  MediaCodec.Callback callback, Handler handler) {
-        final Integer highLevel = attempt.codec() == VideoCodec.H264 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                                  VideoSettings settings, boolean keyFramesOnRequest, List<String> vendorParameters,
+                                  int flags, MediaCodec.Callback callback, Handler handler) throws EncoderException {
+        final int sdkInt = Build.VERSION.SDK_INT;
+        final Integer highLevel = attempt.codec() == VideoCodec.H264 && sdkInt >= Build.VERSION_CODES.Q
                 ? EncoderCatalog.highestLevel(attempt.encoder(), attempt.codec(),
                         MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
                 : null;
-        final List<EncoderSetup> setups = encoderSetups(qualcomm(attempt.encoder()), highLevel != null,
-                lowLatencyKeyWanted(settings.priority()));
-        for (int i = 0; i < setups.size(); ++i) {
-            final EncoderSetup setup = setups.get(i);
-            final MediaFormat mediaFormat = format(attempt, display, settings, Build.VERSION.SDK_INT,
-                    keyFramesOnRequest, setup.highProfile() ? highLevel : null);
-            if (setup.operatingRate()) {
-                mediaFormat.setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE);
+        final EncoderFormat keys = formatKeys(display, settings, sdkInt, keyFramesOnRequest, attempt.codec(),
+                highLevel);
+        final Map<String, Object> values = encoderKeys(vendorParameters, sdkInt, settings.priority(), keys);
+        Log.i(attempt.encoder() + ": vendor parameters " + vendorParameters + (values.containsKey(KEY_QTI_LOW_LATENCY)
+                ? "; setting the low-latency key" : "; not setting the low-latency key"));
+        final MediaFormat mediaFormat = format(attempt, settings, values);
+        try {
+            if (callback != null) {
+                codec.setCallback(callback, handler);
             }
-            if (setup.lowLatencyKey()) {
-                mediaFormat.setInteger(KEY_QTI_LOW_LATENCY, 1);
-            }
-            try {
-                if (callback != null) {
-                    codec.setCallback(callback, handler);
-                }
-                codec.configure(mediaFormat, null, null, flags);
-                return;
-            } catch (IllegalArgumentException | IllegalStateException e) {
-                if (i == setups.size() - 1) {
-                    throw e;
-                }
-                Log.i(attempt.encoder() + " refused " + refusedFeatures(setup) + " (" + e.getMessage()
-                        + "); configuring without it");
-                codec.reset();
-            }
+            codec.configure(mediaFormat, null, null, flags);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            Log.w(attempt.encoder() + " rejected the format: " + e.getMessage());
+            throw encoderFailure(attempt, "configure", e);
         }
     }
 
-    private static String refusedFeatures(EncoderSetup setup) {
-        if (setup.lowLatencyKey()) {
-            return setup.highProfile() ? "its low-latency mode or H.264 High profile" : "its low-latency mode";
+    static EncoderException encoderFailure(EncoderLadder.Attempt attempt, String stage, Throwable cause) {
+        return new EncoderException(attempt.encoder() + " cannot " + stage + " " + attempt.size(), cause);
+    }
+
+    @SuppressLint("InlinedApi")
+    static Map<String, Object> encoderKeys(List<String> vendorParameters, int sdkInt, VideoPriority priority,
+                                           EncoderFormat keys) {
+        final Map<String, Object> values = new LinkedHashMap<>();
+        values.put(MediaFormat.KEY_FRAME_RATE, keys.frameRate);
+        values.put(MediaFormat.KEY_I_FRAME_INTERVAL, keys.keyFrameIntervalSeconds);
+        values.put(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, keys.repeatAfterUs);
+        values.put(MediaFormat.KEY_PRIORITY, keys.priority);
+        if (keys.maxBFrames != null) {
+            values.put(MediaFormat.KEY_MAX_B_FRAMES, keys.maxBFrames);
         }
-        if (setup.operatingRate()) {
-            return setup.highProfile() ? "its operating rate or H.264 High profile" : "its operating rate";
+        values.put(MediaFormat.KEY_LATENCY, keys.latency);
+        if (keys.maxFpsToEncoder != null) {
+            values.put(KEY_MAX_FPS_TO_ENCODER, keys.maxFpsToEncoder);
         }
-        return "its H.264 High profile";
+        if (keys.intraRefreshPeriod != null) {
+            values.put(MediaFormat.KEY_INTRA_REFRESH_PERIOD, keys.intraRefreshPeriod);
+        }
+        if (keys.profile != null) {
+            values.put(MediaFormat.KEY_PROFILE, keys.profile);
+            values.put(MediaFormat.KEY_LEVEL, keys.level);
+        }
+        if (lowLatencyKeyWanted(priority) && sdkInt >= Build.VERSION_CODES.S
+                && vendorParameters.contains(KEY_QTI_LOW_LATENCY)) {
+            values.put(KEY_QTI_LOW_LATENCY, 1);
+        }
+        return Map.copyOf(values);
     }
 
     static EncoderFormat formatKeys(DisplaySnapshot display, VideoSettings settings, int sdkInt,
@@ -399,34 +415,29 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 high ? avcHighLevel : null);
     }
 
-    private static MediaFormat format(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
-                                      int sdkInt, boolean keyFramesOnRequest, Integer avcHighLevel) {
+    private static MediaFormat format(EncoderLadder.Attempt attempt, VideoSettings settings,
+                                      Map<String, Object> values) {
         final MediaFormat format = MediaFormat.createVideoFormat(EncoderCatalog.mimeType(attempt.codec()),
                 attempt.size().width(), attempt.size().height());
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         format.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
         format.setInteger(MediaFormat.KEY_BIT_RATE, (int) Math.min(settings.bitrate(), Integer.MAX_VALUE));
-        final EncoderFormat keys = formatKeys(display, settings, sdkInt, keyFramesOnRequest, attempt.codec(),
-                avcHighLevel);
-        format.setInteger(MediaFormat.KEY_FRAME_RATE, keys.frameRate);
-        format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, keys.keyFrameIntervalSeconds);
-        format.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, keys.repeatAfterUs);
-        format.setInteger(MediaFormat.KEY_PRIORITY, keys.priority);
-        if (keys.profile != null) {
-            format.setInteger(MediaFormat.KEY_PROFILE, keys.profile);
-            format.setInteger(MediaFormat.KEY_LEVEL, keys.level);
-        }
-        if (keys.maxBFrames != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            format.setInteger(MediaFormat.KEY_MAX_B_FRAMES, keys.maxBFrames);
-        }
-        format.setInteger(MediaFormat.KEY_LATENCY, keys.latency);
-        if (keys.maxFpsToEncoder != null) {
-            format.setFloat(KEY_MAX_FPS_TO_ENCODER, keys.maxFpsToEncoder);
-        }
-        if (keys.intraRefreshPeriod != null) {
-            format.setInteger(MediaFormat.KEY_INTRA_REFRESH_PERIOD, keys.intraRefreshPeriod);
+        for (Map.Entry<String, Object> value : values.entrySet()) {
+            setKey(format, value.getKey(), value.getValue());
         }
         return format;
+    }
+
+    private static void setKey(MediaFormat format, String name, Object value) {
+        if (value instanceof Integer integer) {
+            format.setInteger(name, integer.intValue());
+        } else if (value instanceof Long number) {
+            format.setLong(name, number.longValue());
+        } else if (value instanceof Float number) {
+            format.setFloat(name, number.floatValue());
+        } else {
+            throw new IllegalArgumentException("no MediaFormat setter for " + name);
+        }
     }
 
     private static final class Session implements EncodingSession {
