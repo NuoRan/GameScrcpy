@@ -4,6 +4,8 @@
 
 #include <gs/bp/Blueprint.h>
 
+#include <nlohmann/json.hpp>
+
 #include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QObject>
@@ -72,8 +74,8 @@ class BlueprintModel : public QObject
     Q_PROPERTY(QVariantList pages READ pages NOTIFY graphChanged FINAL)
     Q_PROPERTY(QString page READ page WRITE setPage NOTIFY pageChanged FINAL)
     Q_PROPERTY(QVariantList crumbs READ crumbs NOTIFY graphChanged FINAL)
-    Q_PROPERTY(QString graphText READ graphText NOTIFY graphChanged FINAL)
-    Q_PROPERTY(QString sidebarText READ sidebarText NOTIFY graphChanged FINAL)
+    Q_PROPERTY(QVariantMap graph READ graph NOTIFY graphChanged FINAL)
+    Q_PROPERTY(QVariantList sidebar READ sidebar NOTIFY graphChanged FINAL)
     Q_PROPERTY(QVariantMap viewState READ viewState NOTIFY viewStateChanged FINAL)
     Q_PROPERTY(QStringList selection READ selection WRITE setSelection NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QVariantMap details READ details NOTIFY detailsChanged FINAL)
@@ -111,6 +113,9 @@ public:
     [[nodiscard]] bool asynchronous() const noexcept { return m_asynchronous; }
     void setAsynchronous(bool on);
     [[nodiscard]] bool loading() const noexcept { return m_loading; }
+    [[nodiscard]] int apiReads() const noexcept { return m_apiReads; }
+    using ApiSource = std::shared_ptr<const gs::bp::Api> (*)(const nlohmann::json& spaces);
+    void setApiSource(ApiSource source);
     [[nodiscard]] bool ready() const noexcept { return m_ready; }
     [[nodiscard]] QString problem() const { return m_problem; }
     [[nodiscard]] QString problemDetail() const { return m_problemDetail; }
@@ -121,8 +126,6 @@ public:
     [[nodiscard]] QVariantList crumbs() const { return m_crumbs; }
     [[nodiscard]] QVariantMap graph() const { return m_graph; }
     [[nodiscard]] QVariantList sidebar() const { return m_sidebar; }
-    [[nodiscard]] QString graphText() const { return m_graphText; }
-    [[nodiscard]] QString sidebarText() const { return m_sidebarText; }
     [[nodiscard]] QVariantMap viewState() const { return m_viewState; }
     [[nodiscard]] QStringList selection() const { return m_selection; }
     void setSelection(const QStringList& keys);
@@ -320,7 +323,9 @@ private:
 
     struct ApiRead {
         std::shared_ptr<const gs::bp::Api> api;
+        std::string spaces;
         qint64 ms = -1;
+        bool failed = false;
     };
 
     struct EnvironmentRead {
@@ -343,6 +348,10 @@ private:
     void applyEnvironment(const EnvironmentRead& read);
     void scheduleEnvironment();
     void requestApi();
+    [[nodiscard]] bool apiFailedFor(const std::string& spaces) const
+    {
+        return m_apiFailed && spaces == m_apiFailedSpaces;
+    }
     void requestEnvironment();
     void apiRead();
     void environmentRead();
@@ -381,6 +390,10 @@ private:
     bool m_loading = true;
     bool m_asynchronous = false;
     bool m_apiQueued = false;
+    bool m_apiFailed = false;
+    std::string m_apiFailedSpaces;
+    int m_apiReads = 0;
+    ApiSource m_apiSource = &blueprintApiFor;
     bool m_environmentWanted = false;
     bool m_environmentScheduled = false;
     bool m_environmentWaitingForApi = false;
@@ -404,8 +417,6 @@ private:
     QVariantList m_crumbs;
     QVariantMap m_graph;
     QVariantList m_sidebar;
-    QString m_graphText = QStringLiteral("{}");
-    QString m_sidebarText = QStringLiteral("[]");
     QVariantMap m_viewState;
     QStringList m_selection;
     QVariantMap m_details;

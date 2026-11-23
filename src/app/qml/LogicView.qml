@@ -15,10 +15,8 @@ Item {
     required property ScriptWorkbench bench
     property int tourBaseNodes: 0
     property int tourBaseWires: 0
-    readonly property var graphData: JSON.parse(blueprintModel.graphText)
-    readonly property var sidebarData: JSON.parse(blueprintModel.sidebarText)
-    readonly property int tourNodes: (view.graphData.nodes ?? []).length
-    readonly property int tourWires: (view.graphData.wires ?? []).length
+    readonly property int tourNodes: (blueprintModel.graph.nodes ?? []).length
+    readonly property int tourWires: (blueprintModel.graph.wires ?? []).length
     property ProfileEditor preview: null
     property var debugPause: null
     property var replayStates: []
@@ -54,7 +52,7 @@ Item {
     readonly property var missingBlocks: {
         if (!view.blueprint)
             return []
-        return (view.graphData.nodes ?? []).filter(node => (node.fix ?? "") === "missing")
+        return (blueprintModel.graph.nodes ?? []).filter(node => (node.fix ?? "") === "missing")
     }
     readonly property int breakpointCount: {
         if (!view.blueprint)
@@ -158,7 +156,7 @@ Item {
         if (result.problem !== "") {
             view.report(result.problem)
         } else if (result.key !== "") {
-            const made = (view.graphData.nodes ?? []).some(node => node.key === result.key)
+            const made = (blueprintModel.graph.nodes ?? []).some(node => node.key === result.key)
             if (made)
                 blueprintModel.selection = [result.key]
             Qt.callLater(() => {
@@ -169,7 +167,7 @@ Item {
     }
 
     function openNode(node: string) {
-        const found = (view.graphData.nodes ?? []).find(item => item.key === node)
+        const found = (blueprintModel.graph.nodes ?? []).find(item => item.key === node)
         if (found !== undefined && (found.type ?? "") === "flow.timeline") {
             view.openTimeline(node)
             return
@@ -332,7 +330,7 @@ Item {
     }
 
     function graphKindOf(key: string): string {
-        for (const section of view.sidebarData ?? []) {
+        for (const section of blueprintModel.sidebar ?? []) {
             if (String(section.key ?? "") !== "graphs")
                 continue
             for (const item of section.items ?? []) {
@@ -466,7 +464,7 @@ Item {
             return
         }
         Qt.callLater(() => {
-            const section = (view.sidebarData ?? []).find(entry => String(entry.key ?? "") === "bookmarks")
+            const section = (blueprintModel.sidebar ?? []).find(entry => String(entry.key ?? "") === "bookmarks")
             const items = section !== undefined ? (section.items ?? []) : []
             if (items.length === 0)
                 return
@@ -603,7 +601,7 @@ Item {
         const node = String(pause.position ?? "")
         if (!file.toLowerCase().endsWith(".gsbp"))
             return qsTr("%1, line %2").arg(file).arg(node.split(":")[0])
-        const found = (view.graphData.nodes ?? []).find(item => item.key === node)
+        const found = (blueprintModel.graph.nodes ?? []).find(item => item.key === node)
         return qsTr("%1 · %2").arg(file).arg(found !== undefined ? (found.title ?? node) : node)
     }
 
@@ -638,7 +636,7 @@ Item {
     }
 
     function pick(node: string, pin: string, kind: string) {
-        const found = (view.graphData.nodes ?? []).find(item => item.key === node)
+        const found = (blueprintModel.graph.nodes ?? []).find(item => item.key === node)
         const input = found !== undefined ? (found.inputs ?? []).find(item => item.name === pin) : undefined
         const where = qsTr("%1 · %2").arg(found?.title ?? "").arg(input?.label ?? pin)
         const prompt = kind === "point" ? qsTr("Click the picture to fill in %1").arg(where)
@@ -912,7 +910,7 @@ Item {
                 objectName: "blueprintSidebar"
                 anchors.fill: parent
                 visible: view.blueprint
-                sections: view.sidebarData
+                sections: blueprintModel.sidebar
                 model: blueprintModel
                 onItemActivated: item => view.activateItem(item)
                 onItemContextRequested: (item, at) => view.showItemMenu(item, at)
@@ -1316,7 +1314,7 @@ Item {
             anchors.top: missingNotice.visible ? missingNotice.bottom + Theme.space.sm : tabStrip.bottom
             anchors.bottom: timelineBar.top
             visible: view.blueprint && view.blueprintDocument !== null
-            graph: view.graphData
+            graph: blueprintModel.graph
             selection: blueprintModel.selection
             viewState: blueprintModel.viewState
             debugging: blueprintModel.debugging

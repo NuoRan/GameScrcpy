@@ -28,7 +28,6 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
 #include <QJSValue>
 #include <QRegularExpression>
 #include <QTextDocument>
@@ -233,6 +232,11 @@ void BlueprintModel::setAsynchronous(bool on)
     }
     m_asynchronous = on;
     emit asynchronousChanged();
+}
+
+void BlueprintModel::setApiSource(ApiSource source)
+{
+    m_apiSource = source != nullptr ? source : &blueprintApiFor;
 }
 
 BlueprintModel::~BlueprintModel() = default;
@@ -567,7 +571,13 @@ void BlueprintModel::refreshEnvironment()
     timer.start();
     ++m_environmentGeneration;
     if (m_api == nullptr) {
-        m_api = blueprintApi();
+        nlohmann::json spaces = installedApiSpaces();
+        std::string key = spaces.dump();
+        if (!apiFailedFor(key)) {
+            m_api = m_apiSource(spaces);
+            m_apiFailed = m_api == nullptr;
+            m_apiFailedSpaces = m_apiFailed ? std::move(key) : std::string();
+        }
         m_apiMs = timer.restart();
     }
     read.context = readEnvironment();
@@ -597,13 +607,21 @@ void BlueprintModel::requestApi()
     if (m_api != nullptr || m_apiQueued) {
         return;
     }
-    m_apiQueued = true;
     nlohmann::json spaces = installedApiSpaces();
-    m_apiWatch.setFuture(QtConcurrent::run([spaces = std::move(spaces)] {
+    std::string key = spaces.dump();
+    if (apiFailedFor(key)) {
+        return;
+    }
+    m_apiQueued = true;
+    ++m_apiReads;
+    const ApiSource source = m_apiSource;
+    m_apiWatch.setFuture(QtConcurrent::run([spaces = std::move(spaces), key = std::move(key), source] {
         QElapsedTimer timer;
         timer.start();
         ApiRead read;
-        read.api = blueprintApiFor(spaces);
+        read.spaces = key;
+        read.api = source(spaces);
+        read.failed = read.api == nullptr;
         read.ms = timer.elapsed();
         return read;
     }));
@@ -614,7 +632,11 @@ void BlueprintModel::requestEnvironment()
     if (m_api == nullptr) {
         m_environmentWaitingForApi = true;
         requestApi();
-        return;
+        if (m_api == nullptr && !m_apiQueued) {
+            m_environmentWaitingForApi = false;
+        } else {
+            return;
+        }
     }
     m_environmentWaitingForApi = false;
     const quint64 generation = ++m_environmentGeneration;
@@ -637,7 +659,9 @@ void BlueprintModel::apiRead()
 {
     m_apiQueued = false;
     const ApiRead read = m_apiWatch.result();
-    m_api = read.api != nullptr ? read.api : blueprintApi();
+    m_api = read.api;
+    m_apiFailed = read.failed;
+    m_apiFailedSpaces = read.failed ? read.spaces : std::string();
     m_apiMs = read.ms;
     if (m_environmentWaitingForApi || m_context == nullptr) {
         requestEnvironment();
@@ -699,9 +723,9 @@ void BlueprintModel::applyEnvironment(const EnvironmentRead& read)
     }
     if (!m_timingLogged) {
         m_timingLogged = true;
-        qInfo("blueprint model for %s: api %lld ms, environment %lld ms, usable %lld ms, asynchronous %s",
+        qInfo("blueprint model for %s: api %lld ms in %d reads, environment %lld ms, usable %lld ms, asynchronous %s",
               qUtf8Printable(documentPath().isEmpty() ? folder() : documentPath()),
-              static_cast<long long>(m_apiMs), static_cast<long long>(m_environmentMs),
+              static_cast<long long>(m_apiMs), m_apiReads, static_cast<long long>(m_environmentMs),
               static_cast<long long>(m_modelClock.elapsed()), m_asynchronous ? "yes" : "no");
     }
 }
@@ -949,10 +973,6 @@ void BlueprintModel::publish()
             m_graph.insert(QStringLiteral("problemDetail"), m_problemDetail);
         }
         m_sidebar.clear();
-        m_graphText = m_graph.isEmpty()
-                          ? QStringLiteral("{}")
-                          : QString::fromUtf8(QJsonDocument::fromVariant(m_graph).toJson(QJsonDocument::Compact));
-        m_sidebarText = QStringLiteral("[]");
         m_viewState.clear();
         m_results.clear();
         m_compileState = QStringLiteral("ok");
@@ -1002,7 +1022,6 @@ void BlueprintModel::publish()
         sidebar.push_back(bookmarkSection());
     }
     m_sidebar = variantOf(sidebar).toList();
-    m_sidebarText = qs(sidebar.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     PageView view;
     if (const FileState* state = savedState(); state != nullptr) {
         if (const auto found = state->views.find(page); found != state->views.end()) {
@@ -1026,7 +1045,6 @@ void BlueprintModel::publish()
         emit viewStateChanged();
     }
     publishDiff(page);
-    m_graphText = QString::fromUtf8(QJsonDocument::fromVariant(m_graph).toJson(QJsonDocument::Compact));
     std::set<QString> present;
     for (const QVariant& value : m_graph.value(QStringLiteral("nodes")).toList()) {
         present.insert(value.toMap().value(QStringLiteral("key")).toString());
