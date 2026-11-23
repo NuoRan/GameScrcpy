@@ -29,7 +29,18 @@ Item {
 
     signal notify(string message, string tone)
 
-    onTaskIdChanged: scroll.contentY = 0
+    onTaskIdChanged: {
+        scroll.contentY = 0
+        settings.tickOnlyPhone()
+    }
+
+    onMirrorsChanged: settings.tickOnlyPhone()
+
+    function tickOnlyPhone() {
+        if (settings.task === null || settings.readOnly)
+            return
+        TaskLibrary.tickOnlyPhoneWhenAlone(settings.task.id, settings.mirrors.map(mirror => mirror.serial))
+    }
 
     function confirmRemoval() {
         if (settings.task !== null && !settings.readOnly)
@@ -460,13 +471,25 @@ Item {
             Button {
                 objectName: "editTaskLogic"
                 small: true
-                enabled: !settings.readOnly
+                property bool opening: false
+                enabled: !settings.readOnly && !editTaskLogic.opening
                 iconName: "code-xml"
-                text: qsTr("Edit logic")
+                text: editTaskLogic.opening ? qsTr("Opening…") : qsTr("Edit logic")
                 onClicked: {
-                    const problem = DeviceManager.openTaskLogic(settings.task.id)
-                    if (problem !== "")
-                        settings.notify(problem, "warn")
+                    if (settings.task === null)
+                        return
+                    editTaskLogic.opening = true
+                    Qt.callLater(editTaskLogic.openNow)
+                }
+
+                function openNow() {
+                    try {
+                        const problem = DeviceManager.openTaskLogic(settings.task.id)
+                        if (problem !== "")
+                            settings.notify(problem, "warn")
+                    } finally {
+                        editTaskLogic.opening = false
+                    }
                 }
             }
 

@@ -56,15 +56,13 @@ Item {
         return (page.mirrors.find(mirror => mirror.serial === serial) ?? {}).name ?? serial
     }
 
-    function mirroring(serial: string): bool {
-        return page.mirrors.some(mirror => mirror.serial === serial)
+    function runPhones(task: var): var {
+        return TaskLibrary.phonesToRun(task.phones, page.mirrors.map(mirror => mirror.serial))
     }
 
     function start(task: var) {
         page.chosen = task.id
-        let phones = task.phones.filter(serial => page.mirroring(serial))
-        if (phones.length === 0 && page.mirrors.length === 1)
-            phones = [page.mirrors[0].serial]
+        const phones = page.runPhones(task)
         if (phones.length === 0) {
             page.notify(page.mirrors.length === 0 ? qsTr("Mirror a phone first, then start the task on it")
                                                   : qsTr("Tick the phones to run %1 on").arg(task.name), "warn")
@@ -339,8 +337,12 @@ Item {
                             Button {
                                 objectName: "startStop"
                                 anchors.verticalCenter: parent.verticalCenter
+                                readonly property bool runnable: card.running.length > 0
+                                                                 || page.runPhones(card.modelData).length > 0
                                 small: true
                                 tone: "secondary"
+                                enabled: runnable
+                                toolTip: runnable ? "" : qsTr("Choose a phone to run it on")
                                 iconName: card.running.length > 0 ? "square" : "play"
                                 text: card.running.length > 0 ? qsTr("Stop") : qsTr("Start")
                                 onClicked: {
