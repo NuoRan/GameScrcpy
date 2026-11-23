@@ -97,7 +97,7 @@ Item {
 
     implicitWidth: drawing.drawn ? drawing.logicalWidth : 0
     implicitHeight: drawing.drawn
-                    ? (heading.visible ? heading.implicitHeight + Theme.space.xs : 0)
+                    ? (heading.text !== "" ? heading.implicitHeight + Theme.space.xs : 0)
                       + drawing.logicalHeight * drawing.fit
                     : 0
 
@@ -138,7 +138,7 @@ Item {
     Canvas {
         id: surface
 
-        y: heading.visible ? heading.implicitHeight + Theme.space.xs : 0
+        y: heading.text !== "" ? heading.implicitHeight + Theme.space.xs : 0
         width: drawing.logicalWidth * drawing.fit
         height: drawing.logicalHeight * drawing.fit
         onWidthChanged: surface.requestPaint()
