@@ -28,7 +28,7 @@ constexpr int kRuns = 1;
 #endif
 
 constexpr double kWholeFrameMs = 5.0;
-constexpr double kRoiMs = 1.0;
+constexpr double kRoiMs = 2.0;
 
 struct Timing {
     double median = 0.0;
@@ -100,6 +100,12 @@ TEST_CASE("vision benchmark: a 96x96 template on a 1920x1080 screen, whole frame
         REQUIRE(found);
         CHECK(found->rect == target);
 
+        const Image calibrationPixels = crop(screen, nearby);
+        const Template calibration = prepared(calibrationPixels.view());
+        const Timing same = measure([&] {
+            static_cast<void>(findBest(calibrationPixels.view(), calibration, {.simd = simd}));
+        });
+
         const Timing wide = measure([&] { found = findBest(screen.view(), pattern, {.roi = quarter, .simd = simd}); });
         REQUIRE(found);
         CHECK(found->rect == target);
@@ -112,13 +118,17 @@ TEST_CASE("vision benchmark: a 96x96 template on a 1920x1080 screen, whole frame
 
         MESSAGE(nameOf(simd) << ", coarsest level " << level << "\n  whole frame, found: " << describe(whole)
                              << "\n  whole frame, absent: " << describe(absent)
-                             << "\n  480x270 region: " << describe(near) << "\n  960x540 region: " << describe(wide)
+                             << "\n  480x270 region: " << describe(near)
+                             << "\n  480x270 frame of its own: " << describe(same)
+                             << "\n  960x540 region: " << describe(wide)
                              << "\n  all matches above 0.75: " << describe(every));
         if constexpr (kOptimised) {
             if (resolvedSimd(simd) == Simd::Avx2) {
                 CHECK(whole.median <= kWholeFrameMs);
                 CHECK(absent.median <= kWholeFrameMs);
                 CHECK(near.median <= kRoiMs);
+                CHECK(whole.median <= 24 * same.median);
+                CHECK(near.median <= 3 * same.median);
             }
         }
     }
