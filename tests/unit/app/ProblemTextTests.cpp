@@ -148,8 +148,14 @@ TEST_CASE("R10: a recording failure is recognised from the recorder's own words"
     CHECK(ProblemText::forRecordingRun(QStringLiteral("the disk does not keep up with the recording")).code ==
           QStringLiteral("record.disk-slow"));
     CHECK(ProblemText::forRecordingRun(QStringLiteral("something else")).code == QStringLiteral("record.failed"));
-    CHECK(ProblemText::forRecordingRead(QStringLiteral("session.json: $.version: must be 1 or 2")).code ==
-          QStringLiteral("record.read-failed"));
+    CHECK(ProblemText::forRecordingRead(QStringLiteral("session.json: $.version: must be 1 or 2"),
+                                        QStringLiteral("session.json"))
+              .code == QStringLiteral("record.read-failed"));
+    const ProblemText::Message unreadable =
+        ProblemText::forRecordingRead(QStringLiteral("session.json: $: the session is not a JSON object"),
+                                      QStringLiteral("session.json"));
+    CHECK(unreadable.summary.contains(QStringLiteral("session.json")));
+    CHECK(unreadable.detail.startsWith(QStringLiteral("session.json")));
 }
 
 TEST_CASE("R10: a capture failure is recognised from the capture card's own words")

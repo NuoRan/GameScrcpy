@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -987,12 +988,22 @@ void AiChats::spillArchive(const QString& id, const AiChatSpill& spill)
 {
     QJsonArray items;
     QJsonArray history;
-    if (std::string bytes; !platform::readFile(archiveOf(id), kMostFileBytes, bytes)) {
-        const QJsonObject found = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
-        if (found.value(u"format"_s).toString() == kArchiveFormat) {
-            items = found.value(u"items"_s).toArray();
-            history = found.value(u"history"_s).toArray();
+    std::error_code sized;
+    const std::uintmax_t saved = std::filesystem::file_size(archiveOf(id), sized);
+    if (!sized && saved > 0) {
+        std::string bytes;
+        if (const std::error_code failed =
+                platform::readFile(archiveOf(id), static_cast<std::size_t>(saved), bytes)) {
+            log::warning(kCategory, "the archive of the conversation cannot be read: {}", failed.message());
+            return;
         }
+        const QJsonObject found = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
+        if (found.value(u"format"_s).toString() != kArchiveFormat) {
+            log::warning(kCategory, "the archive of the conversation is not an archive this program wrote");
+            return;
+        }
+        items = found.value(u"items"_s).toArray();
+        history = found.value(u"history"_s).toArray();
     }
     for (const QJsonValue& each : spill.items) {
         items.append(each);
@@ -1003,13 +1014,7 @@ void AiChats::spillArchive(const QString& id, const AiChatSpill& spill)
     const QJsonObject archive{{u"format"_s, kArchiveFormat.toString()}, {u"version"_s, kVersion},
                               {u"id"_s, id},                        {u"items"_s, items},
                               {u"history"_s, history}};
-    QByteArray bytes = QJsonDocument(archive).toJson(QJsonDocument::Compact);
-    if (bytes.size() > static_cast<qsizetype>(kMostFileBytes)) {
-        const AiChatSpill again = aiSpillChat(archive, static_cast<qsizetype>(kMostFileBytes));
-        log::warning(kCategory, "the archive of a conversation is full; its oldest {} turns and {} rows were left out",
-                     again.history.size(), again.items.size());
-        bytes = QJsonDocument(again.kept).toJson(QJsonDocument::Compact);
-    }
+    const QByteArray bytes = QJsonDocument(archive).toJson(QJsonDocument::Compact);
     std::error_code made;
     std::filesystem::create_directories(m_folder, made);
     if (const std::error_code failed =

@@ -211,7 +211,9 @@ TEST_CASE("ADR-0106: a recording whose session cannot be read is listed as broke
     REQUIRE(list.size() == 1);
     const QVariantMap entry = list[0].toMap();
     CHECK(entry.value(QStringLiteral("broken")).toBool());
-    CHECK(entry.value(QStringLiteral("reason")).toString().startsWith(QStringLiteral("session.json")));
+    CHECK(entry.value(QStringLiteral("reason")).toString().contains(QStringLiteral("session.json")));
+    CHECK(entry.value(QStringLiteral("reasonDetail")).toString().startsWith(QStringLiteral("session.json")));
+    CHECK(entry.value(QStringLiteral("reasonDetail")).toString().contains(QStringLiteral("record.read-failed")));
     CHECK(entry.value(QStringLiteral("profileName")).toString() == QStringLiteral("Shooter"));
     CHECK(entry.value(QStringLiteral("when")).toString() == QStringLiteral("2026-11-07 10:00"));
 }

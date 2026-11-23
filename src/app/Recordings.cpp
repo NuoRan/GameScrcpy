@@ -457,8 +457,10 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
         entry.insert(QStringLiteral("broken"), false);
     } else {
         entry.insert(QStringLiteral("broken"), true);
+        const QString sessionFile =
+            QString::fromLatin1(record::kSessionFile.data(), static_cast<qsizetype>(record::kSessionFile.size()));
         const ProblemText::Message message =
-            ProblemText::forRecordingRead(QString::fromStdString(opened.error()));
+            ProblemText::forRecordingRead(QString::fromStdString(opened.error()), sessionFile);
         entry.insert(QStringLiteral("reason"), message.summary);
         entry.insert(QStringLiteral("reasonDetail"), message.detail);
     }

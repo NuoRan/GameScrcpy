@@ -392,6 +392,31 @@ TEST_CASE("R10: a conversation over the file limit keeps its oldest turns in an 
     CHECK_FALSE(QFile::exists(archivePath));
 }
 
+TEST_CASE("R11: a conversation that spills a second time adds to the archive it already has, however large that is")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    const QString huge(17'000'000, u'x');
+    const QJsonObject saved{
+        {u"items"_s, QJsonArray{QJsonObject{{u"kind"_s, u"user"_s}, {u"text"_s, u"Hello"_s}}}},
+        {u"history"_s, QJsonArray{QJsonObject{{u"role"_s, u"user"_s}, {u"text"_s, huge}}}}};
+    rig.chats.conversation()->restore(saved);
+    REQUIRE(rig.chats.send(u"First question"_s, {}));
+    const QString id = rig.chats.current();
+    REQUIRE(!id.isEmpty());
+    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.json"_s);
+
+    rig.chats.conversation()->restore(saved);
+    REQUIRE(rig.chats.send(u"Second question"_s, {}));
+
+    const QJsonArray archived = readJson(archivePath).value(u"history"_s).toArray();
+    REQUIRE(archived.size() == 2);
+    CHECK(archived.at(0).toObject().value(u"text"_s).toString() == huge);
+    CHECK(archived.at(1).toObject().value(u"text"_s).toString() == huge);
+}
+
 TEST_CASE("ADR-0099 2026-11-10: the list of conversations comes from a small index that mends itself")
 {
     gs::test::McpApplication application;
