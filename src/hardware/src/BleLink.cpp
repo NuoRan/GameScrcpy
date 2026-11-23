@@ -366,9 +366,10 @@ public:
     ~BleLink() override
     {
         m_session->ended.store(true, std::memory_order_release);
-        const auto closed = [session = std::move(m_session)]() mutable { session.reset(); };
-        if (!m_control->post(closed, closed)) {
-            closed();
+        const auto held = std::make_shared<std::shared_ptr<Session>>(std::move(m_session));
+        const auto release = [held] { held->reset(); };
+        if (!m_control->post(release, release)) {
+            release();
         }
     }
 

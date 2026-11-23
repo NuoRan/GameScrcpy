@@ -1,6 +1,6 @@
 .pragma library
 
-function same(a, b): bool {
+function same(a, b) {
     const left = a ?? ({})
     const right = b ?? ({})
     const keys = Object.keys(left)

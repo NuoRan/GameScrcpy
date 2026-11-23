@@ -141,8 +141,8 @@ std::error_code rememberPublisher(const fs::path& root, std::string_view id, con
     if (error) {
         return error;
     }
-    if (error = platform::writeFileAtomically(file, minisignPublicKeyFile(key))) {
-        return error;
+    if (const std::error_code written = platform::writeFileAtomically(file, minisignPublicKeyFile(key))) {
+        return written;
     }
     return platform::writeFileAtomically(pinned, minisignKeyId(key) + "\n");
 }

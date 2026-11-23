@@ -217,7 +217,7 @@ private:
     void refresh(Microseconds now);
     void releaseEntry(std::size_t entry, Microseconds now, bool deliverRelease);
     void followCursor(Microseconds now);
-    void syncPauses(Microseconds now);
+    void syncPauses();
     void settle(Microseconds now);
 
     [[nodiscard]] Component makeBehavior(const Control& control, const BehaviorControl& behavior, std::size_t index,

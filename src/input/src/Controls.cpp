@@ -164,13 +164,13 @@ void JoystickComponent::signal(Slot slot, TriggerSignal signal, Microseconds now
     if (on && (slot == Slot::Up || slot == Slot::Down || slot == Slot::Left || slot == Slot::Right)) {
         stopWalking();
     }
-    update(now, out);
+    update(out);
 }
 
 void JoystickComponent::follow(Microseconds now, TouchOutput& out)
 {
     if (m_walkHeld && walkTowardCursor(now)) {
-        update(now, out);
+        update(out);
     }
 }
 
@@ -199,7 +199,7 @@ void JoystickComponent::walkToward(Vec2 point, Microseconds now, TouchOutput& ou
 {
     if (aimWalk(point, now)) {
         m_walkHeld = false;
-        update(now, out);
+        update(out);
     }
 }
 
@@ -210,14 +210,14 @@ void JoystickComponent::stopWalking() noexcept
     m_walkUntil.reset();
 }
 
-void JoystickComponent::setFrozen(bool frozen, Microseconds now, TouchOutput& out)
+void JoystickComponent::setFrozen(bool frozen, TouchOutput& out)
 {
     if (frozen == m_frozen) {
         return;
     }
     m_frozen = frozen;
     if (!frozen) {
-        update(now, out);
+        update(out);
     }
 }
 
@@ -226,13 +226,13 @@ std::optional<Microseconds> JoystickComponent::nextDeadline() const noexcept
     return m_walking && !m_walkHeld ? m_walkUntil : std::nullopt;
 }
 
-void JoystickComponent::axis(Slot slot, Vec2 value, Microseconds now, TouchOutput& out)
+void JoystickComponent::axis(Slot slot, Vec2 value, Microseconds, TouchOutput& out)
 {
     if (slot != Slot::Stick) {
         return;
     }
     m_stick = clampToUnitCircle(value);
-    update(now, out);
+    update(out);
 }
 
 Vec2 JoystickComponent::target() const noexcept
@@ -244,7 +244,7 @@ Vec2 JoystickComponent::target() const noexcept
     return scale(direction, factor);
 }
 
-void JoystickComponent::update(Microseconds now, TouchOutput& out)
+void JoystickComponent::update(TouchOutput& out)
 {
     if (m_frozen) {
         return;
@@ -283,7 +283,7 @@ void JoystickComponent::tick(Microseconds now, TouchOutput& out)
         return;
     }
     stopWalking();
-    update(now, out);
+    update(out);
 }
 
 void JoystickComponent::reset(TouchOutput& out)

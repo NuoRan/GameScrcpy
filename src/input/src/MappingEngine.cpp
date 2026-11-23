@@ -1049,11 +1049,11 @@ void MappingEngine::followCursor(Microseconds now)
     }
 }
 
-void MappingEngine::syncPauses(Microseconds now)
+void MappingEngine::syncPauses()
 {
     for (const auto& [aim, stick] : m_pauses) {
         const bool engaged = std::get<AimComponent>(m_controls[aim].component).engaged();
-        std::get<JoystickComponent>(m_controls[stick].component).setFrozen(engaged, now, outOf(stick));
+        std::get<JoystickComponent>(m_controls[stick].component).setFrozen(engaged, outOf(stick));
     }
 }
 
@@ -1564,7 +1564,7 @@ void MappingEngine::cursor(CursorPhase phase, Vec2 position, Microseconds now)
 void MappingEngine::settle(Microseconds now)
 {
     syncPeek(now);
-    syncPauses(now);
+    syncPauses();
     releaseWheelPresses(now);
     m_builder.flush(now, m_sink);
     for (int round = 0; round < 8; ++round) {
@@ -1594,7 +1594,7 @@ void MappingEngine::settle(Microseconds now)
         if (!ran) {
             break;
         }
-        syncPauses(now);
+        syncPauses();
         m_builder.flush(now, m_sink);
     }
     bool changed = false;

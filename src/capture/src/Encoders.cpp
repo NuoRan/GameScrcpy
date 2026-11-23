@@ -180,8 +180,9 @@ HRESULT pump(Transform& transform, DWORD fallbackSize, bool& drained, const Use&
             }
         } else if (type == METransformDrainComplete) {
             drained = true;
-        } else if (type == METransformError) {
-            return E_FAIL;
+        } else if (type == MEError) {
+            HRESULT status = S_OK;
+            return SUCCEEDED(event->GetStatus(&status)) && FAILED(status) ? status : E_FAIL;
         }
     }
 }
@@ -425,12 +426,12 @@ struct VideoEncoder::State {
             fail("the encoder's picture cannot be read out of the sample it produced");
             return;
         }
-        const BufferLock lock(buffer.Get(), Layout::Bytes, 0, 0);
-        if (!lock.locked()) {
+        const BufferLock picture(buffer.Get(), Layout::Bytes, 0, 0);
+        if (!picture.locked()) {
             fail("the encoder's picture cannot be locked for reading");
             return;
         }
-        const std::span<const std::uint8_t> bytes(lock.planes().data, lock.planes().length);
+        const std::span<const std::uint8_t> bytes(picture.planes().data, picture.planes().length);
         LONGLONG time = 0;
         static_cast<void>(sample.GetSampleTime(&time));
         UINT32 clean = 0;
@@ -462,7 +463,7 @@ struct VideoEncoder::State {
         ++encoded;
     }
 
-[[nodiscard]] std::uint64_t encodedCount() const
+    [[nodiscard]] std::uint64_t encodedCount() const
     {
         const std::scoped_lock lock(mutex);
         return encoded;
@@ -576,7 +577,7 @@ struct VideoEncoder::State {
     }
 
     ComPtr<IMFSample> gpuInput(Session& session, ID3D11DeviceContext& context, ID3D11Texture2D& source,
-                               UINT subresource, const PixelBox& region, std::string& problem)
+                               UINT subresource, const PixelBox& region, std::string& reason)
     {
         ComPtr<ID3D11Texture2D>& texture = session.inputs[static_cast<std::size_t>(session.nextInput)];
         session.nextInput = (session.nextInput + 1) % kInputTextures;
@@ -592,7 +593,7 @@ struct VideoEncoder::State {
             layout.BindFlags = D3D11_BIND_SHADER_RESOURCE;
             const HRESULT made = device->CreateTexture2D(&layout, nullptr, &texture);
             if (FAILED(made)) {
-                problem = std::format("the encoder's input texture cannot be made: 0x{:08X}", static_cast<unsigned>(made));
+                reason = std::format("the encoder's input texture cannot be made: 0x{:08X}", static_cast<unsigned>(made));
                 return nullptr;
             }
         }
@@ -603,8 +604,8 @@ struct VideoEncoder::State {
         ComPtr<IMFSample> sample;
         const HRESULT wrapped = MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), texture.Get(), 0, FALSE, &buffer);
         if (FAILED(wrapped) || FAILED(MFCreateSample(&sample)) || FAILED(sample->AddBuffer(buffer.Get()))) {
-            problem = std::format("the encoder's input picture cannot be wrapped for Media Foundation: 0x{:08X}",
-                                  static_cast<unsigned>(wrapped));
+            reason = std::format("the encoder's input picture cannot be wrapped for Media Foundation: 0x{:08X}",
+                                 static_cast<unsigned>(wrapped));
             return nullptr;
         }
         ComPtr<IMF2DBuffer> surface;
@@ -616,19 +617,19 @@ struct VideoEncoder::State {
     }
 
     ComPtr<IMFSample> memoryInput(Session& session, ID3D11DeviceContext* context, const AVFrame& frame,
-                                  const PixelBox& region, std::string& problem)
+                                  const PixelBox& region, std::string& reason)
     {
         const auto lumaBytes = static_cast<DWORD>(region.width * region.height);
         ComPtr<IMFMediaBuffer> buffer;
         ComPtr<IMFSample> sample;
         if (FAILED(MFCreateMemoryBuffer(lumaBytes + lumaBytes / 2, &buffer)) || FAILED(MFCreateSample(&sample)) ||
             FAILED(sample->AddBuffer(buffer.Get()))) {
-            problem = "the encoder's input picture cannot be allocated in memory";
+            reason = "the encoder's input picture cannot be allocated in memory";
             return nullptr;
         }
         BYTE* out = nullptr;
         if (FAILED(buffer->Lock(&out, nullptr, nullptr))) {
-            problem = "the encoder's input picture cannot be locked for writing";
+            reason = "the encoder's input picture cannot be locked for writing";
             return nullptr;
         }
         bool copied = false;
@@ -678,22 +679,22 @@ struct VideoEncoder::State {
                     rows(pixels, pitch, pixels + pitch * region.height, pitch, 0, 0);
                     context->Unmap(session.staging.Get(), 0);
                 } else {
-                    problem = std::format("the encoder's input picture cannot be read back from the GPU: 0x{:08X}",
-                                          static_cast<unsigned>(mappedResult));
+                    reason = std::format("the encoder's input picture cannot be read back from the GPU: 0x{:08X}",
+                                         static_cast<unsigned>(mappedResult));
                 }
             } else {
-                problem = "the encoder's staging texture for reading the picture back cannot be made";
+                reason = "the encoder's staging texture for reading the picture back cannot be made";
             }
         } else if (frame.format == AV_PIX_FMT_D3D11) {
-            problem = "the encoder cannot copy the picture without the graphics device";
+            reason = "the encoder cannot copy the picture without the graphics device";
         } else {
-            problem = std::format("the encoder cannot read a picture in the pixel format {}",
-                                  static_cast<int>(frame.format));
+            reason = std::format("the encoder cannot read a picture in the pixel format {}",
+                                 static_cast<int>(frame.format));
         }
         buffer->Unlock();
         if (!copied) {
-            if (problem.empty()) {
-                problem = "the encoder's input picture could not be copied";
+            if (reason.empty()) {
+                reason = "the encoder's input picture could not be copied";
             }
             return nullptr;
         }

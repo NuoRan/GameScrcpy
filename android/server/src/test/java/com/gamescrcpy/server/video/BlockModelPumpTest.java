@@ -354,7 +354,7 @@ class BlockModelPumpTest {
     }
 
     @Test
-    void r10ClosingReleasesEveryFrameWaitingForAnOutput() {
+    void r10ClosingReleasesEveryFrameWaitingForAnOutput() throws EncoderException {
         final BlockModelPump pump = pump(0);
         final List<FakeImage> images = new ArrayList<>();
         pump.slotAvailable(0);

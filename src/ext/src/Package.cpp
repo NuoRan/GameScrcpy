@@ -220,7 +220,10 @@ PackageCheck checkFiles(const ArchiveListing& listing, const Reader& reader, con
         return !packablePath(entry.path);
     });
     if (leftOut != listing.files.end()) {
-        const PackageContents contents{.files = listing.files, .problems = {}, .read = reader};
+        const PackageContents contents{
+            .files = listing.files,
+            .problems = {},
+            .read = [&reader](const std::string& path) { return reader(path, ArchiveLimits{}.maxFileBytes); }};
         if (checkSignature(contents, loaded.manifest.authorKey).state == SignatureState::Unsigned) {
             add(check.diagnostics, Code::SignatureMissing, leftOut->path,
                 "an unsigned package cannot carry a file or folder whose name starts with a dot");

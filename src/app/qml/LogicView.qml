@@ -337,7 +337,7 @@ Item {
         if (!view.blueprint)
             return
         blueprintModel.findInProfile("")
-        blueprintReferences.open()
+        blueprintReferences.focusSearch()
     }
 
     function referenceWhat(section: string, key: string): string {

@@ -265,7 +265,8 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             listener.queued.push(extra);
         }
     };
-    const reactAll = (key, extra) => {
+)js",
+    R"js(    const reactAll = (key, extra) => {
         const list = lists.get(key);
         if (list !== undefined) {
             for (const listener of [...list]) {
@@ -2680,7 +2681,8 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             hardwareEnded(state, String(value.reason ?? "failed"), String(value.message ?? ""));
         }
     });
-    const hardwareKinds = ["serial", "hid", "ble"];
+)js",
+    R"js(    const hardwareKinds = ["serial", "hid", "ble"];
     const hardwareInfos = (list) => freeze((Array.isArray(list) ? list : []).map((entry) => {
         const info = { id: String(entry?.id ?? ""), kind: String(entry?.kind ?? ""), name: String(entry?.name ?? "") };
         if (typeof entry?.present === "boolean") {

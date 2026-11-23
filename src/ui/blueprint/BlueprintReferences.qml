@@ -54,10 +54,6 @@ FocusScope {
             panel.focusSearch()
     }
 
-    function open() {
-        panel.focusSearch()
-    }
-
     function sync() {
         current = rows.length > 0 ? 0 : -1
         if (textMode && search.text !== query)

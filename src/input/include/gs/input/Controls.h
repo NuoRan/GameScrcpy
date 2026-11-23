@@ -128,7 +128,7 @@ public:
     void walkToward(Vec2 point, Microseconds now, TouchOutput& out);
     void tick(Microseconds now, TouchOutput& out);
     [[nodiscard]] std::optional<Microseconds> nextDeadline() const noexcept;
-    void setFrozen(bool frozen, Microseconds now, TouchOutput& out);
+    void setFrozen(bool frozen, TouchOutput& out);
     void reset(TouchOutput& out);
     void retune(const JoystickComponent& other) noexcept { m_config = other.m_config; }
     [[nodiscard]] bool touching() const noexcept { return m_pointer.has_value(); }
@@ -138,7 +138,7 @@ public:
 private:
     [[nodiscard]] Vec2 target() const noexcept;
     [[nodiscard]] bool holding() const noexcept;
-    void update(Microseconds now, TouchOutput& out);
+    void update(TouchOutput& out);
     void moveTo(Vec2 offset, TouchOutput& out);
     bool walkTowardCursor(Microseconds now);
     bool aimWalk(Vec2 point, Microseconds now);
