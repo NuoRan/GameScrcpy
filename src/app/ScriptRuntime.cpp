@@ -795,7 +795,7 @@ private:
     {
         if (m_snapshots == nullptr) {
             if (taken) {
-                taken(nullptr, "GS-API-001 no phone is connected to this script");
+                taken(nullptr, "GS-API-021 no new picture came: this script has no phone picture to look at");
             } else {
                 m_answer(id, nothing(query));
             }
