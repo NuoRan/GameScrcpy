@@ -3612,6 +3612,63 @@ void renameStructField(Asset& asset, const std::string& structId, const std::str
     }
 }
 
+void resetStructFieldValues(Asset& asset, const std::string& structId, const Param& field,
+                            const Context& context)
+{
+    const std::string& name = field.name;
+    if (name.empty()) {
+        return;
+    }
+    const std::string type = "struct:" + structId;
+    const nlohmann::json made = defaultValue(asset, field.type, &context);
+    const auto reset = [&type, &name, &made](const std::string& held, nlohmann::json& value) {
+        if (held != type || !value.is_object()) {
+            return;
+        }
+        const auto found = value.find(name);
+        if (found != value.end()) {
+            *found = made;
+        }
+    };
+    for (Variable& variable : asset.variables) {
+        reset(variable.type, variable.defaultValue);
+    }
+    for (StructDef& def : asset.structs) {
+        for (Param& each : def.fields) {
+            reset(each.type, each.defaultValue);
+        }
+    }
+    for (Dispatcher& dispatcher : asset.dispatchers) {
+        for (Param& param : dispatcher.params) {
+            reset(param.type, param.defaultValue);
+        }
+    }
+    const std::string pin = field.id.empty() ? field.name : field.id;
+    for (Graph& graph : asset.graphs) {
+        for (Param& param : graph.inputs) {
+            reset(param.type, param.defaultValue);
+        }
+        for (Param& param : graph.outputs) {
+            reset(param.type, param.defaultValue);
+        }
+        for (Variable& local : graph.locals) {
+            reset(local.type, local.defaultValue);
+        }
+        for (Node& node : graph.nodes) {
+            if (node.type != "struct.make" && node.type != "struct.setMembers") {
+                continue;
+            }
+            if (textMember(node.data, "struct") != structId || !node.values.is_object()) {
+                continue;
+            }
+            const auto found = node.values.find(pin);
+            if (found != node.values.end()) {
+                *found = made;
+            }
+        }
+    }
+}
+
 }
 
 Outcome Blueprint::editType(std::string_view name, std::string_view field, const nlohmann::json& value) const
@@ -3714,10 +3771,16 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 return changed(std::move(next), id);
             }
             if (property == "type") {
-                if (!parseType(text).has_value()) {
+                const std::optional<Type> parsed = parseType(text);
+                if (!parsed.has_value()) {
                     return refuse(fill(say(context, "reason:typeName"), {text}));
                 }
-                param->type = text;
+                const std::optional<Type> previous = parseType(param->type);
+                if (!previous.has_value() || *previous != *parsed) {
+                    param->type = text;
+                    param->defaultValue = defaultValue(next, text, &context);
+                    resetStructFieldValues(next, id, *param, context);
+                }
                 return changed(std::move(next), id);
             }
             if (property == "default") {
@@ -3965,7 +4028,13 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                 return changed(std::move(next), id);
             }
             if (property == "type") {
-                param->type = parseType(text).has_value() ? text : std::string("any");
+                const std::optional<Type> parsed = parseType(text);
+                const std::string type = parsed.has_value() ? text : std::string("any");
+                const std::optional<Type> previous = parseType(param->type);
+                if (!parsed.has_value() || !previous.has_value() || *previous != *parsed) {
+                    param->type = type;
+                    param->defaultValue = defaultValue(next, type, &context);
+                }
                 return changed(std::move(next), id);
             }
             if (property == "default") {

@@ -1102,6 +1102,97 @@ TEST_CASE("R10: a structure's field types take the names the type list offers an
     CHECK(fixture.blueprint->typeInfo("Target")["fields"][0]["base"] == "point");
 }
 
+TEST_CASE("R10: a structure field type change resets the default and every value of that structure")
+{
+    Fixture fixture(R"json({
+      "format": "gamescrcpy.blueprint",
+      "version": 1,
+      "kind": "profile",
+      "variables": [
+        { "id": "v1", "name": "stats", "type": "struct:t1", "default": { "hp": 1.5, "name": 7 } },
+        { "id": "v2", "name": "many", "type": "list<struct:t1>",
+          "default": [ { "hp": 2.0, "name": 8 } ] }
+      ],
+      "structs": [
+        { "id": "t1", "name": "Stats", "fields": [
+          { "id": "p1", "name": "hp", "type": "float", "default": 0.0 },
+          { "id": "p2", "name": "name", "type": "int", "default": 0 } ] }
+      ],
+      "enums": [],
+      "dispatchers": [ { "id": "d1", "name": "changed", "params": [
+        { "id": "p3", "name": "next", "type": "struct:t1", "default": { "hp": 3.0, "name": 9 } } ],
+        "public": false } ],
+      "graphs": [
+        { "id": "g1", "kind": "event", "name": "Events", "nodes": [
+          { "id": "n1", "type": "struct.make", "data": { "struct": "t1" },
+            "values": { "p1": 4.0, "p2": 5 } },
+          { "id": "n2", "type": "struct.setMembers",
+            "data": { "struct": "t1", "expose": [ "p1", "p2" ] },
+            "values": { "p1": 6.0, "p2": 7 } },
+          { "id": "n3", "type": "struct.break", "data": { "struct": "t1" }, "values": {} } ],
+          "wires": [] },
+        { "id": "f1", "kind": "function", "name": "Combo",
+          "inputs": [ { "id": "p4", "name": "first", "type": "struct:t1",
+                        "default": { "hp": 8.0, "name": 10 } } ],
+          "outputs": [ { "id": "p5", "name": "last", "type": "struct:t1",
+                         "default": { "hp": 9.0, "name": 11 } } ],
+          "locals": [ { "id": "v4", "name": "held", "type": "struct:t1",
+                        "default": { "hp": 10.0, "name": 12 } } ],
+          "nodes": [], "wires": [] }
+      ]
+    })json");
+
+    gs::bp::Outcome outcome = fixture.blueprint->editType("Stats", "field.p2.type", "text");
+    REQUIRE(outcome.ok());
+    const gs::bp::StructDef* def = gs::bp::findStruct(*outcome.asset, "t1");
+    REQUIRE(def != nullptr);
+    CHECK(def->fields[1].type == "text");
+    CHECK(def->fields[1].defaultValue == "");
+
+    const gs::bp::Variable* stats = gs::bp::findVariable(*outcome.asset, "v1");
+    REQUIRE(stats != nullptr);
+    CHECK(stats->defaultValue["name"] == "");
+    CHECK(stats->defaultValue["hp"] == 1.5);
+    const gs::bp::Variable* many = gs::bp::findVariable(*outcome.asset, "v2");
+    REQUIRE(many != nullptr);
+    CHECK(many->defaultValue == nlohmann::json::parse(R"([ { "hp": 2.0, "name": 8 } ])"));
+
+    const gs::bp::Dispatcher* dispatcher = gs::bp::findDispatcher(*outcome.asset, "d1");
+    REQUIRE(dispatcher != nullptr);
+    CHECK(dispatcher->params[0].defaultValue["name"] == "");
+
+    const gs::bp::Node* make = gs::bp::findNode(*outcome.asset, "n1");
+    REQUIRE(make != nullptr);
+    CHECK(make->values["p1"] == 4.0);
+    CHECK(make->values["p2"] == "");
+    const gs::bp::Node* members = gs::bp::findNode(*outcome.asset, "n2");
+    REQUIRE(members != nullptr);
+    CHECK(members->values["p1"] == 6.0);
+    CHECK(members->values["p2"] == "");
+
+    const gs::bp::Graph* function = gs::bp::findGraph(*outcome.asset, "f1");
+    REQUIRE(function != nullptr);
+    CHECK(function->inputs[0].defaultValue["name"] == "");
+    CHECK(function->outputs[0].defaultValue["name"] == "");
+    CHECK(function->locals[0].defaultValue["name"] == "");
+
+    fixture.adopt(outcome);
+    outcome = fixture.blueprint->editType("Stats", "field.p2.default", "kept");
+    REQUIRE(outcome.ok());
+    fixture.adopt(outcome);
+    outcome = fixture.blueprint->editType("Stats", "field.p2.type", "text");
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findStruct(*outcome.asset, "t1")->fields[1].defaultValue == "kept");
+    CHECK(gs::bp::findVariable(*outcome.asset, "v1")->defaultValue["name"] == "");
+
+    fixture.adopt(outcome);
+    outcome = fixture.blueprint->editType("changed", "param.p3.type", "text");
+    REQUIRE(outcome.ok());
+    REQUIRE(gs::bp::findDispatcher(*outcome.asset, "d1") != nullptr);
+    CHECK(gs::bp::findDispatcher(*outcome.asset, "d1")->params[0].type == "text");
+    CHECK(gs::bp::findDispatcher(*outcome.asset, "d1")->params[0].defaultValue == "");
+}
+
 TEST_CASE("R10: two new structure fields get different names and no duplicate-name error")
 {
     Fixture fixture;
