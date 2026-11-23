@@ -333,12 +333,12 @@ void codeEventsFields(const Asset&, const Graph&, const Node& node, const Contex
     if (!dispatcherNodeType(node.type)) {
         return;
     }
-    named.insert("name");
+    named.insert("dispatcher");
     named.insert("file");
     if (node.type == kBindType || node.type == kUnbindType) {
         named.insert("event");
     }
-    nlohmann::ordered_json which = detailField("name", nodeText(context, "detail:codeDispatcher", "Event dispatcher"),
+    nlohmann::ordered_json which = detailField("dispatcher", nodeText(context, "detail:codeDispatcher", "Event dispatcher"),
                                                "choice", textData(node, "name"));
     which["choices"].push_back(detailChoice("", nodeText(context, "detail:codeDispatcherNone", "None")));
     for (const External& external : context.external) {
@@ -353,7 +353,7 @@ FamilyEdit codeEventsEdit(Asset&, Graph&, Node& node, const std::string& field, 
                           const Context& context)
 {
     FamilyEdit result;
-    if (!dispatcherNodeType(node.type) || field != "name") {
+    if (!dispatcherNodeType(node.type) || field != "dispatcher") {
         return result;
     }
     result.handled = true;

@@ -839,6 +839,56 @@ Item {
             typeEditorProbe.info = {}
         }
 
+        function test_r10_theEnumRemoveButtonFollowsARenamedOption() {
+            typeEditorProbe.info = {
+                kind: "enum", name: "Mode", options: ["选项", "选项2"], readOnly: false,
+                fields: [], types: [], containers: [], members: [], params: [], paramField: {}, bases: []
+            }
+            typeEditorProbe.open()
+            tryVerify(() => typeEditorProbe.opened)
+            const nameField = findChild(typeEditorProbe, "bpTypeOptionName_1")
+            const remove = findChild(typeEditorProbe, "bpTypeOptionRemove_1")
+            verify(nameField !== null)
+            verify(remove !== null)
+            compare(remove.description, "Remove the option “选项2”")
+            nameField.text = "绿"
+            compare(remove.description, "Remove the option “绿”")
+            typeEditorProbe.close()
+            tryVerify(() => !typeEditorProbe.opened)
+            typeEditorProbe.info = {}
+        }
+
+        function test_r10_theVariableTypeChooserGroupsCodeTypes() {
+            variableEditor.spec = {
+                key: "", name: "", kind: "bool", type: "bool", container: "single", keyKind: "text",
+                value: "false", category: "", description: "", keep: false, editable: false, constant: false,
+                scope: "file", pageTitle: "", canBeEditable: false,
+                types: [{ value: "bool", text: "开关" }, { value: "int", text: "整数" },
+                        { value: "struct:code:Score", text: "Score" }, { value: "enum:code:Mode", text: "Mode" }],
+                containers: [{ value: "single", text: "一个" }],
+                keyKinds: [{ value: "text", text: "文字" }]
+            }
+            compare(variableEditor.typeRows.length, 5)
+            compare(variableEditor.typeRows[2].heading, true)
+            compare(variableEditor.typeRows[2].text, "Code types")
+            compare(variableEditor.typeRows[3].value, "struct:code:Score")
+            compare(variableEditor.typeRowOf("enum:code:Mode"), 4)
+            const popup = findChild(variableEditor, "bpVarTypePopup")
+            verify(popup !== null)
+            popup.open()
+            tryVerify(() => popup.opened)
+            let heading = null
+            tryVerify(() => {
+                heading = findChild(popup.contentItem, "bpVarTypeHeading")
+                return heading !== null
+            })
+            compare(heading.Accessible.name, "Code types")
+            verify(findChild(popup.contentItem, "bpVarTypeRow_struct:code:Score") !== null)
+            popup.close()
+            tryVerify(() => !popup.opened)
+            variableEditor.spec = {}
+        }
+
         function test_variableEditorSendsTheChosenTypeAndValue() {
             variableEditor.spec = {
                 key: "", name: "", kind: "bool", type: "bool", container: "single", keyKind: "text",

@@ -438,6 +438,7 @@ T.Popup {
                         TextField {
                             id: optionName
 
+                            objectName: "bpTypeOptionName_" + optionRow.index
                             width: parent.width - removeOption.width - parent.spacing
                             text: optionRow.modelData ?? ""
                             Accessible.name: qsTr("Option")
@@ -447,10 +448,11 @@ T.Popup {
                         Button {
                             id: removeOption
 
+                            objectName: "bpTypeOptionRemove_" + optionRow.index
                             tone: "ghost"
                             small: true
                             iconName: "trash-2"
-                            description: qsTr("Remove the option “%1”").arg(optionRow.modelData ?? "")
+                            description: qsTr("Remove the option “%1”").arg(optionName.text)
                             onClicked: editor.edit("removeOption." + optionRow.modelData, "")
                         }
                     }
