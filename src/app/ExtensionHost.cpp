@@ -2852,15 +2852,6 @@ void ExtensionHost::resolve()
     pushGlobals();
     const std::vector<ext::Diagnostic> nativeProblems = m_native->problems();
     m_problems.insert(m_problems.end(), nativeProblems.begin(), nativeProblems.end());
-    if (m_health->unreadable()) {
-        m_problems.push_back({ext::Severity::Warning, ext::Code::FolderUnreadable, "extension-health.json",
-                              "the record of what extensions did cannot be read, so it is kept as it is and nothing is "
-                              "written over it"});
-    }
-    if (m_health->saveProblem() != SaveProblem::None && !m_health->unreadable()) {
-        m_problems.push_back({ext::Severity::Warning, ext::Code::ArchiveWriteFailed, "extension-health.json",
-                              "the record of what extensions did could not be saved"});
-    }
     std::set<std::string, std::less<>> turnedOff;
     for (const Extension& extension : m_extensions) {
         if (!extension.manifest || extension.superseded || !turnedOff.insert(extension.manifest->id).second) {
