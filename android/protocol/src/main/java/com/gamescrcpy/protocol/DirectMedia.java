@@ -12,8 +12,12 @@ public final class DirectMedia {
     public static final int SHARDS_PER_GROUP = 64;
     public static final int MAX_PACKET_SIZE = (16 << 20) + 20;
     public static final int AUDIO_HEADER_SIZE = 5;
-    public static final int MAX_AUDIO_PACKET_SIZE =
+    public static final int AUDIO_FRAGMENT_HEADER_SIZE = 8;
+    public static final int AUDIO_FRAGMENT_PAYLOAD =
+            Reliable.DATAGRAM_LIMIT - Datagram.HEADER_SIZE - AUDIO_HEADER_SIZE - AUDIO_FRAGMENT_HEADER_SIZE;
+    public static final int MAX_WHOLE_AUDIO_PACKET_SIZE =
             Reliable.DATAGRAM_LIMIT - Datagram.HEADER_SIZE - AUDIO_HEADER_SIZE - 2;
+    public static final int AUDIO_PACKET_LIMIT = Constants.MEDIA_HEADER_SIZE + Constants.AUDIO_PAYLOAD_LIMIT;
     public static final int CLOSED_SIZE = Datagram.HEADER_SIZE + 1;
 
     private DirectMedia() {
@@ -160,7 +164,7 @@ public final class DirectMedia {
     public static int writeAudio(byte[] out, long connection, long number, byte[] current, int currentLength,
                                  byte[] previous, int previousLength) {
         final int single = Datagram.HEADER_SIZE + AUDIO_HEADER_SIZE + 2 + currentLength;
-        if (currentLength < 1 || currentLength > MAX_AUDIO_PACKET_SIZE) {
+        if (currentLength < 1 || currentLength > MAX_WHOLE_AUDIO_PACKET_SIZE) {
             throw new EncodeException(EncodeError.VALUE_OUT_OF_RANGE);
         }
         final boolean both = previous != null && number > 0 && single + 2 + previousLength <= Reliable.DATAGRAM_LIMIT;
@@ -177,6 +181,23 @@ public final class DirectMedia {
             at += 2 + previousLength;
         }
         return at;
+    }
+
+    public static int writeAudioFragment(byte[] out, long connection, long number, int total, int offset,
+                                         byte[] packet) {
+        if (total < 1 || total > AUDIO_PACKET_LIMIT || offset < 0 || offset >= total
+                || offset % AUDIO_FRAGMENT_PAYLOAD != 0) {
+            throw new EncodeException(EncodeError.VALUE_OUT_OF_RANGE);
+        }
+        final int size = Math.min(AUDIO_FRAGMENT_PAYLOAD, total - offset);
+        final int at = Datagram.HEADER_SIZE + AUDIO_HEADER_SIZE;
+        Datagram.writeHeader(out, 0, AUDIO_CHANNEL, connection);
+        ByteOrder.writeU32(out, Datagram.HEADER_SIZE, number);
+        ByteOrder.writeU8(out, Datagram.HEADER_SIZE + 4, 0);
+        ByteOrder.writeU32(out, at, total);
+        ByteOrder.writeU32(out, at + 4, offset);
+        System.arraycopy(packet, offset, out, at + AUDIO_FRAGMENT_HEADER_SIZE, size);
+        return at + AUDIO_FRAGMENT_HEADER_SIZE + size;
     }
 
     public static final class VideoShard {
@@ -269,5 +290,45 @@ public final class DirectMedia {
             throw new DecodeException(DecodeError.TRAILING_BYTES);
         }
         return audio;
+    }
+
+    public static final class AudioFragment {
+        public long packet;
+        public int total;
+        public int offset;
+        public int dataOffset;
+        public int size;
+    }
+
+    public static AudioFragment decodeAudioFragment(byte[] data, int length) {
+        if (length < Datagram.HEADER_SIZE + AUDIO_HEADER_SIZE) {
+            throw new DecodeException(DecodeError.TRUNCATED);
+        }
+        final AudioFragment fragment = new AudioFragment();
+        fragment.packet = ByteOrder.readU32(data, Datagram.HEADER_SIZE);
+        if (ByteOrder.readU8(data, Datagram.HEADER_SIZE + 4) != 0) {
+            throw new DecodeException(DecodeError.OUT_OF_RANGE);
+        }
+        if (length < Datagram.HEADER_SIZE + AUDIO_HEADER_SIZE + AUDIO_FRAGMENT_HEADER_SIZE) {
+            throw new DecodeException(DecodeError.TRUNCATED);
+        }
+        final int at = Datagram.HEADER_SIZE + AUDIO_HEADER_SIZE;
+        final long total = ByteOrder.readU32(data, at);
+        final long offset = ByteOrder.readU32(data, at + 4);
+        if (total == 0 || total > AUDIO_PACKET_LIMIT || offset >= total || offset % AUDIO_FRAGMENT_PAYLOAD != 0) {
+            throw new DecodeException(DecodeError.OUT_OF_RANGE);
+        }
+        fragment.total = (int) total;
+        fragment.offset = (int) offset;
+        fragment.size = (int) Math.min(AUDIO_FRAGMENT_PAYLOAD, total - offset);
+        final int size = length - at - AUDIO_FRAGMENT_HEADER_SIZE;
+        if (size < fragment.size) {
+            throw new DecodeException(DecodeError.TRUNCATED);
+        }
+        if (size > fragment.size) {
+            throw new DecodeException(DecodeError.TRAILING_BYTES);
+        }
+        fragment.dataOffset = at + AUDIO_FRAGMENT_HEADER_SIZE;
+        return fragment;
     }
 }

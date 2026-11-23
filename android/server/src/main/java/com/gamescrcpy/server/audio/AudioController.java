@@ -48,12 +48,7 @@ public final class AudioController {
             return;
         }
         session = session % 65535 + 1;
-        final MediaEndpoint target = channel;
-        final int rate = AudioBitrate.limit(bitrate, target.packetLimit());
-        if (rate < bitrate) {
-            Log.i("audio bitrate limited from " + bitrate + " to " + rate + " bps to fit one direct datagram");
-        }
-        streamer = new AudioStreamer(new AudioPackets(target::writePacket), session, rate, notifier::notice);
+        streamer = new AudioStreamer(new AudioPackets(channel::writePacket), session, bitrate, notifier::notice);
         try {
             streamer.start();
         } catch (AudioException e) {
@@ -62,7 +57,8 @@ public final class AudioController {
             notifier.notice(e.code, cause == null ? e.getMessage() : e.getMessage() + ": " + cause);
         } catch (IOException e) {
             streamer = null;
-            Log.d("audio channel closed: " + e.getMessage());
+            Log.w("the audio channel closed while starting: " + e.getMessage());
+            notifier.notice(ErrorCode.CHANNEL_UNAVAILABLE, "the audio channel closed: " + e.getMessage());
         }
     }
 

@@ -3,6 +3,7 @@
 #include "ReliableStream.h"
 #include "fakes/VideoShards.h"
 
+#include "gs/base/ByteOrder.h"
 #include "gs/platform/UdpSocket.h"
 #include "gs/protocol/Codec.h"
 #include "gs/protocol/Datagram.h"
@@ -51,6 +52,29 @@ std::vector<std::uint8_t> frameOf(const M& message)
     return *protocol::encodeFrame(message);
 }
 
+std::vector<std::vector<std::uint8_t>> audioFragments(std::uint32_t number,
+                                                      const std::vector<std::uint8_t>& packet)
+{
+    std::vector<std::vector<std::uint8_t>> out;
+    for (std::size_t offset = 0; offset < packet.size(); offset += protocol::kAudioFragmentPayload) {
+        const std::size_t size = std::min(protocol::kAudioFragmentPayload, packet.size() - offset);
+        std::vector<std::uint8_t> datagram(protocol::kDatagramHeaderSize + protocol::kAudioHeaderSize +
+                                           protocol::kAudioFragmentHeaderSize + size);
+        const auto media = protocol::encodeDatagramHeader(
+            {.channel = protocol::kAudioChannel, .connection = kConnection});
+        std::ranges::copy(media, datagram.begin());
+        const auto header = std::span<std::uint8_t>(datagram).subspan(protocol::kDatagramHeaderSize);
+        storeBigEndian<std::uint32_t>(number, header.first<4>());
+        header[4] = 0;
+        storeBigEndian<std::uint32_t>(static_cast<std::uint32_t>(packet.size()), header.subspan<5, 4>());
+        storeBigEndian<std::uint32_t>(static_cast<std::uint32_t>(offset), header.subspan<9, 4>());
+        std::ranges::copy(std::span<const std::uint8_t>(packet).subspan(offset, size),
+                          header.begin() + protocol::kAudioFragmentHeaderSize);
+        out.push_back(std::move(datagram));
+    }
+    return out;
+}
+
 class FakeUdpServer
 {
 public:
@@ -61,6 +85,7 @@ public:
         bool dropOneShard = true;
         bool closeVideo = false;
         bool openAudio = false;
+        std::vector<std::vector<std::uint8_t>> audio;
     };
 
     explicit FakeUdpServer(double loss = 0, bool closeVideo = false)
@@ -71,7 +96,7 @@ public:
     explicit FakeUdpServer(const Script& script, double loss = 0)
         : m_loss(loss), m_closeVideo(script.closeVideo), m_openAudio(script.openAudio),
           m_video(script.video.empty() ? videoPackets() : script.video), m_shardSize(script.shardSize),
-          m_parity(script.parity), m_dropOneShard(script.dropOneShard)
+          m_parity(script.parity), m_dropOneShard(script.dropOneShard), m_audio(script.audio)
     {
         m_thread = std::jthread([this](std::stop_token stop) { run(stop); });
     }
@@ -138,6 +163,11 @@ private:
                 const auto opened =
                     protocol::encodeDatagramHeader({.channel = protocol::kAudioChannel, .connection = kConnection});
                 static_cast<void>(m_socket.sendTo(m_peer, opened));
+                for (std::uint32_t number = 0; number < m_audio.size(); ++number) {
+                    for (const auto& fragment : audioFragments(number, m_audio[number])) {
+                        static_cast<void>(m_socket.sendTo(m_peer, fragment));
+                    }
+                }
             } else if (m_control && received->from == m_peer && header->connection == kConnection &&
                        header->channel == protocol::kVideoChannel && protocol::isMediaClosed(datagram)) {
                 m_closedAcknowledgements.fetch_add(1);
@@ -289,6 +319,7 @@ private:
     bool m_closeVideo;
     bool m_openAudio = false;
     std::vector<std::vector<std::uint8_t>> m_video;
+    std::vector<std::vector<std::uint8_t>> m_audio;
     std::uint16_t m_shardSize = 1000;
     std::uint8_t m_parity = 1;
     bool m_dropOneShard = true;
@@ -453,6 +484,28 @@ TEST_CASE("a media channel opens with an empty datagram and hands out whole pack
     CHECK(audio.error().kind == FailureKind::HandshakeRejected);
     CHECK(audio.error().code == protocol::ErrorCode::ChannelUnavailable);
     CHECK(SteadyClock::now() - before >= 1400ms);
+}
+
+TEST_CASE("R11: an audio packet split into fragments arrives whole and in order over the direct transport (ADR-0135)")
+{
+    FakeUdpServer::Script script;
+    script.openAudio = true;
+    std::vector<std::uint8_t> packet(3828);
+    for (std::size_t i = 0; i < packet.size(); ++i) {
+        packet[i] = static_cast<std::uint8_t>(i * 17 + 3);
+    }
+    script.audio = {packet};
+    FakeUdpServer server(script);
+    detail::DirectTransport transport(server.endpoint());
+    auto link = transport.establish(token, "test", {});
+    REQUIRE(link.has_value());
+
+    auto audio = (*link)->openMedia(protocol::MediaChannel::Audio, {});
+    REQUIRE(audio.has_value());
+    const auto received = (*audio)->receive();
+    REQUIRE(received.has_value());
+    CHECK(received->lostBefore == 0);
+    CHECK(std::vector<std::uint8_t>(received->bytes.begin(), received->bytes.end()) == packet);
 }
 
 TEST_CASE("\"closed\" ends a media channel after its whole packets, and each one is acknowledged (SPEC 10.5)")

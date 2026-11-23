@@ -441,11 +441,12 @@ bool intactFrame(const protocol::MediaPacket& packet, std::size_t frameBytes)
 
 constexpr std::uint32_t kInteropAudioPackets = 50;
 
-bool intactAudio(const protocol::MediaPacket& packet)
+bool intactAudio(const protocol::MediaPacket& packet, std::size_t audioBytes = 0)
 {
     const auto index = static_cast<std::size_t>(packet.header.ptsUs / 20'000);
+    const std::size_t size = audioBytes != 0 ? audioBytes : 60 + index % 40;
     if (packet.header.kind != protocol::MediaKind::Frame || packet.header.session != 1 ||
-        packet.payload.size() != 60 + index % 40) {
+        packet.payload.size() != size) {
         return false;
     }
     for (std::size_t j = 0; j < packet.payload.size(); ++j) {
@@ -502,11 +503,12 @@ MediaRun readFrames(MediaChannel& video, std::chrono::milliseconds limit, std::u
         [frameBytes](const protocol::MediaPacket& packet) { return intactFrame(packet, frameBytes); });
 }
 
-MediaRun readAudio(MediaChannel& audio, std::chrono::milliseconds limit)
+MediaRun readAudio(MediaChannel& audio, std::chrono::milliseconds limit, std::size_t audioBytes = 0)
 {
     return readPackets(
         audio, protocol::MediaChannel::Audio, limit, kInteropAudioPackets,
-        [](const protocol::MediaPacket& packet) { return packet.header.ptsUs / 20'000; }, intactAudio);
+        [](const protocol::MediaPacket& packet) { return packet.header.ptsUs / 20'000; },
+        [audioBytes](const protocol::MediaPacket& packet) { return intactAudio(packet, audioBytes); });
 }
 
 }
@@ -562,6 +564,24 @@ TEST_CASE("the Java server's audio reaches the C++ client in order, each packet 
     REQUIRE(audio.has_value());
 
     const MediaRun run = readAudio(**audio, 5s);
+    CHECK(run.delivered == kInteropAudioPackets);
+    CHECK(run.lost == 0);
+    CHECK(run.intact);
+    REQUIRE((*link)->control().send(frameOf(protocol::Goodbye{})));
+    (*link)->control().drain(Clock::now() + 2s);
+}
+
+TEST_CASE("an audio packet too large for one datagram reaches the client whole through its fragments (ADR-0135)")
+{
+    const Token token = randomToken();
+    JavaServer server(token, L"audioBytes=3828");
+    detail::DirectTransport transport(platform::UdpEndpoint::loopback(server.ready()));
+    auto link = transport.establish(token, "interop", {});
+    REQUIRE_MESSAGE(link.has_value(), failureOf(link));
+    auto audio = (*link)->openMedia(protocol::MediaChannel::Audio, {});
+    REQUIRE(audio.has_value());
+
+    const MediaRun run = readAudio(**audio, 5s, 3828);
     CHECK(run.delivered == kInteropAudioPackets);
     CHECK(run.lost == 0);
     CHECK(run.intact);

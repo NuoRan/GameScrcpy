@@ -97,6 +97,39 @@ Expected<AudioDatagram, DecodeError> decodeAudioDatagram(std::span<const std::ui
     return audio;
 }
 
+Expected<AudioFragment, DecodeError> decodeAudioFragment(std::span<const std::uint8_t> datagram) noexcept
+{
+    if (datagram.size() < kDatagramHeaderSize + kAudioHeaderSize) {
+        return makeUnexpected(DecodeError::Truncated);
+    }
+    AudioFragment fragment;
+    fragment.packet = loadBigEndian<std::uint32_t>(datagram.subspan(kDatagramHeaderSize, 4));
+    if (datagram[kAudioCountOffset] != 0) {
+        return makeUnexpected(DecodeError::OutOfRange);
+    }
+    if (datagram.size() < kDatagramHeaderSize + kAudioHeaderSize + kAudioFragmentHeaderSize) {
+        return makeUnexpected(DecodeError::Truncated);
+    }
+    const auto header = datagram.subspan(kDatagramHeaderSize + kAudioHeaderSize, kAudioFragmentHeaderSize);
+    fragment.total = loadBigEndian<std::uint32_t>(header.first<4>());
+    fragment.offset = loadBigEndian<std::uint32_t>(header.subspan<4, 4>());
+    if (fragment.total == 0 || fragment.total > kAudioPacketLimit || fragment.offset >= fragment.total ||
+        fragment.offset % kAudioFragmentPayload != 0) {
+        return makeUnexpected(DecodeError::OutOfRange);
+    }
+    const std::size_t expected =
+        std::min<std::size_t>(kAudioFragmentPayload, fragment.total - fragment.offset);
+    const auto bytes = datagram.subspan(kDatagramHeaderSize + kAudioHeaderSize + kAudioFragmentHeaderSize);
+    if (bytes.size() < expected) {
+        return makeUnexpected(DecodeError::Truncated);
+    }
+    if (bytes.size() > expected) {
+        return makeUnexpected(DecodeError::TrailingBytes);
+    }
+    fragment.bytes = bytes;
+    return fragment;
+}
+
 void VideoAssembler::add(const VideoShard& shard)
 {
     if (shard.packet < m_next) {
@@ -277,6 +310,73 @@ std::optional<MediaDelivery> AudioAssembler::next()
     MediaDelivery delivery = std::move(m_ready.front());
     m_ready.pop_front();
     return delivery;
+}
+
+void AudioAssembler::addPacket(std::uint32_t number, std::span<const std::uint8_t> bytes)
+{
+    AudioDatagram single;
+    single.packet = number;
+    single.count = 1;
+    single.packets[0] = bytes;
+    add(single);
+}
+
+void AudioFragmentAssembler::add(const AudioFragment& fragment, AudioAssembler& audio)
+{
+    if (fragment.total == 0 || fragment.total > kAudioPacketLimit || fragment.offset >= fragment.total ||
+        fragment.offset % kAudioFragmentPayload != 0 || fragment.packet < m_next) {
+        return;
+    }
+    const std::size_t index = fragment.offset / kAudioFragmentPayload;
+    auto [entry, created] = m_pending.try_emplace(fragment.packet);
+    Pending& pending = entry->second;
+    if (created) {
+        pending.total = fragment.total;
+        pending.bytes.assign(fragment.total, 0);
+        pending.received.assign((fragment.total + kAudioFragmentPayload - 1) / kAudioFragmentPayload, false);
+        while (m_pending.size() > kMaxPending) {
+            m_pending.erase(m_pending.begin());
+        }
+        if (!m_pending.contains(fragment.packet)) {
+            return;
+        }
+    } else if (pending.total != fragment.total) {
+        return;
+    }
+    if (pending.received[index]) {
+        return;
+    }
+    std::ranges::copy(fragment.bytes, pending.bytes.begin() + fragment.offset);
+    pending.received[index] = true;
+    if (++pending.receivedCount < pending.received.size()) {
+        return;
+    }
+    dropIncompleteBefore(fragment.packet);
+    deliverReady(audio);
+}
+
+void AudioFragmentAssembler::dropIncompleteBefore(std::uint32_t packet)
+{
+    for (auto it = m_pending.begin(); it != m_pending.end();) {
+        if (it->first < packet && it->second.receivedCount < it->second.received.size()) {
+            it = m_pending.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void AudioFragmentAssembler::deliverReady(AudioAssembler& audio)
+{
+    while (!m_pending.empty()) {
+        auto first = m_pending.begin();
+        if (first->second.receivedCount < first->second.received.size()) {
+            return;
+        }
+        audio.addPacket(first->first, first->second.bytes);
+        m_next = first->first + 1;
+        m_pending.erase(first);
+    }
 }
 
 }

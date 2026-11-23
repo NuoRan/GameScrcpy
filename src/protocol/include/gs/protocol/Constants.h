@@ -5,7 +5,7 @@
 
 namespace gs::protocol {
 
-inline constexpr std::uint16_t kProtocolVersion = 1;
+inline constexpr std::uint16_t kProtocolVersion = 2;
 inline constexpr std::uint32_t kMagic = 0x47534350;
 
 inline constexpr std::size_t kFrameHeaderSize = 6;
