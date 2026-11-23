@@ -28,10 +28,14 @@ Item {
             verify(root.tree !== null)
             const fileMenu = findChild(root.tree, "fileMenu")
             const newMenu = findChild(root.tree, "newFileMenu")
-            if (fileMenu.visible)
+            if (fileMenu.visible) {
                 fileMenu.close()
-            if (newMenu.visible)
+                tryCompare(fileMenu, "visible", false)
+            }
+            if (newMenu.visible) {
                 newMenu.close()
+                tryCompare(newMenu, "visible", false)
+            }
             bench.files = [
                 { path: "library.ts", name: "library.ts", folder: false, depth: 0, open: true, kind: "code" },
                 { path: "logic.gsbp", name: "logic.gsbp", folder: false, depth: 0, open: true, kind: "blueprint" }
@@ -44,6 +48,11 @@ Item {
             tryCompare(list, "count", 2)
             tryVerify(() => list.itemAtIndex(0) !== null)
             list.forceActiveFocus()
+        }
+
+        function typeText(text) {
+            for (const character of text)
+                keyClick(character)
         }
 
         function test_R10_aRightClickOnAFileOpensOnlyItsMenu() {
@@ -78,7 +87,7 @@ Item {
             tryCompare(field, "visible", true)
             verify(field.activeFocus)
             field.selectAll()
-            keyClicks("mylib.ts")
+            typeText("mylib.ts")
             keyClick(Qt.Key_Return)
             tryCompare(root.tree, "renaming", "")
             compare(bench.renameCalls.length, 1)
@@ -95,7 +104,7 @@ Item {
             keyClick(Qt.Key_F2)
             tryCompare(root.tree, "renaming", "library.ts")
             findChild(list.contentItem, "renameFileName").selectAll()
-            keyClicks("mylib.ts")
+            typeText("mylib.ts")
             keyClick(Qt.Key_Return)
             tryCompare(root.tree, "renaming", "")
             tryVerify(() => list.itemAtIndex(0) !== null && list.itemAtIndex(0).modelData.name === "mylib.ts")
@@ -103,7 +112,7 @@ Item {
             keyClick(Qt.Key_F2)
             tryCompare(root.tree, "renaming", "mylib.ts")
             findChild(list.contentItem, "renameFileName").selectAll()
-            keyClicks("library.ts")
+            typeText("library.ts")
             keyClick(Qt.Key_Return)
             tryCompare(root.tree, "renaming", "")
             compare(bench.renameCalls.length, 2)

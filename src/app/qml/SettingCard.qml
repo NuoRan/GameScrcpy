@@ -29,8 +29,7 @@ Card {
     readonly property bool matched: card.built && settingRows.some(row => row.matched)
     readonly property bool restorable: card.built && !SettingsCatalog.searching
                                       && settingRows.some(row => row.matched && row.changed)
-    readonly property bool shown: !SettingsCatalog.searching && card.built
-                                  && (card.custom || settingRows.some(row => row.matched))
+    readonly property bool shown: card.custom ? card.built && !SettingsCatalog.searching : card.matched
 
     function restoreAll() {
         for (const row of settingRows) {
