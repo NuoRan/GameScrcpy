@@ -7,6 +7,7 @@
 
 #include <doctest/doctest.h>
 
+#include <QByteArray>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -175,6 +176,20 @@ bool writeJson(const QString& path, const QJsonObject& object)
 {
     QFile file(path);
     return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(QJsonDocument(object).toJson()) > 0;
+}
+
+QStringList jsonLines(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return QString::fromUtf8(file.readAll()).split(u'\n', Qt::SkipEmptyParts);
+}
+
+QJsonObject jsonOf(const QString& line)
+{
+    return QJsonDocument::fromJson(line.toUtf8()).object();
 }
 
 }
@@ -366,15 +381,16 @@ TEST_CASE("R10: a conversation over the file limit keeps its oldest turns in an 
     REQUIRE(rig.chats.send(u"One more question"_s, {}));
     const QString id = rig.chats.current();
     REQUIRE(!id.isEmpty());
-    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.json"_s);
+    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.jsonl"_s);
     REQUIRE(QFile::exists(archivePath));
-    const QJsonObject archive = readJson(archivePath);
-    CHECK(archive.value(u"format"_s).toString() == u"gamescrcpy.ai-chat-archive");
-    CHECK(archive.value(u"id"_s).toString() == id);
-    const QJsonArray archived = archive.value(u"history"_s).toArray();
-    REQUIRE(archived.size() == 1);
-    CHECK(archived.first().toObject().value(u"text"_s).toString() == huge);
-    CHECK(archive.value(u"items"_s).toArray().isEmpty());
+    const QStringList lines = jsonLines(archivePath);
+    REQUIRE(lines.size() == 2);
+    const QJsonObject header = jsonOf(lines.at(0));
+    CHECK(header.value(u"format"_s).toString() == u"gamescrcpy.ai-chat-archive");
+    CHECK(header.value(u"id"_s).toString() == id);
+    const QJsonObject entry = jsonOf(lines.at(1));
+    CHECK(entry.value(u"kind"_s).toString() == u"turn");
+    CHECK(entry.value(u"value"_s).toObject().value(u"text"_s).toString() == huge);
 
     const QJsonObject chat = readJson(QDir(folder.path()).filePath(id + u".json"_s));
     for (const QJsonValue& each : chat.value(u"history"_s).toArray()) {
@@ -392,7 +408,46 @@ TEST_CASE("R10: a conversation over the file limit keeps its oldest turns in an 
     CHECK_FALSE(QFile::exists(archivePath));
 }
 
-TEST_CASE("R11: a conversation that spills a second time adds to the archive it already has, however large that is")
+TEST_CASE("R11: spills add to the archive line by line, with both batches in the order they were taken out")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    const QString huge(17'000'000, u'x');
+    const QJsonObject first{
+        {u"items"_s, QJsonArray{QJsonObject{{u"kind"_s, u"user"_s}, {u"text"_s, u"Hello"_s}}}},
+        {u"history"_s, QJsonArray{QJsonObject{{u"role"_s, u"user"_s}, {u"text"_s, huge}}}}};
+    rig.chats.conversation()->restore(first);
+    REQUIRE(rig.chats.send(u"First question"_s, {}));
+    const QString id = rig.chats.current();
+    REQUIRE(!id.isEmpty());
+    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.jsonl"_s);
+    REQUIRE(QFile::exists(archivePath));
+
+    const QJsonObject second{
+        {u"items"_s, QJsonArray{QJsonObject{{u"kind"_s, u"user"_s}, {u"text"_s, u"Hello"_s}}}},
+        {u"history"_s, QJsonArray{QJsonObject{{u"role"_s, u"user"_s}, {u"text"_s, u"An earlier question"_s}},
+                                   QJsonObject{{u"role"_s, u"user"_s}, {u"text"_s, huge}}}}};
+    rig.chats.conversation()->restore(second);
+    REQUIRE(rig.chats.send(u"Second question"_s, {}));
+
+    const QStringList lines = jsonLines(archivePath);
+    REQUIRE(lines.size() == 4);
+    const QJsonObject header = jsonOf(lines.at(0));
+    CHECK(header.value(u"format"_s).toString() == u"gamescrcpy.ai-chat-archive");
+    CHECK(header.value(u"version"_s).toInt() == 1);
+    CHECK(header.value(u"id"_s).toString() == id);
+    CHECK(jsonOf(lines.at(1)).value(u"kind"_s).toString() == u"turn");
+    CHECK(jsonOf(lines.at(1)).value(u"value"_s).toObject().value(u"text"_s).toString() == huge);
+    CHECK(jsonOf(lines.at(2)).value(u"kind"_s).toString() == u"turn");
+    CHECK(jsonOf(lines.at(2)).value(u"value"_s).toObject().value(u"text"_s).toString() ==
+          u"An earlier question");
+    CHECK(jsonOf(lines.at(3)).value(u"kind"_s).toString() == u"turn");
+    CHECK(jsonOf(lines.at(3)).value(u"value"_s).toObject().value(u"text"_s).toString() == huge);
+}
+
+TEST_CASE("R11: an archive with damaged lines still takes the next spill as a complete line of its own")
 {
     gs::test::McpApplication application;
     const QTemporaryDir folder;
@@ -406,15 +461,113 @@ TEST_CASE("R11: a conversation that spills a second time adds to the archive it 
     REQUIRE(rig.chats.send(u"First question"_s, {}));
     const QString id = rig.chats.current();
     REQUIRE(!id.isEmpty());
-    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.json"_s);
+    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.jsonl"_s);
+    REQUIRE(QFile::exists(archivePath));
+
+    QFile damaged(archivePath);
+    REQUIRE(damaged.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    REQUIRE(damaged.write(QByteArrayLiteral("not an archive")) > 0);
+    damaged.close();
 
     rig.chats.conversation()->restore(saved);
     REQUIRE(rig.chats.send(u"Second question"_s, {}));
 
-    const QJsonArray archived = readJson(archivePath).value(u"history"_s).toArray();
-    REQUIRE(archived.size() == 2);
-    CHECK(archived.at(0).toObject().value(u"text"_s).toString() == huge);
-    CHECK(archived.at(1).toObject().value(u"text"_s).toString() == huge);
+    const QStringList lines = jsonLines(archivePath);
+    REQUIRE(lines.size() == 2);
+    CHECK(lines.at(0) == u"not an archive");
+    CHECK(jsonOf(lines.at(1)).value(u"kind"_s).toString() == u"turn");
+    CHECK(jsonOf(lines.at(1)).value(u"value"_s).toObject().value(u"text"_s).toString() == huge);
+}
+
+TEST_CASE("R11: a spill whose archive cannot be written keeps its turns in the conversation file and says so")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString huge(17'000'000, u'x');
+    const QJsonObject saved{
+        {u"items"_s, QJsonArray{QJsonObject{{u"kind"_s, u"user"_s}, {u"text"_s, u"Hello"_s}}}},
+        {u"history"_s, QJsonArray{QJsonObject{{u"role"_s, u"user"_s}, {u"text"_s, huge}}}}};
+    QString id;
+    {
+        Rig rig(folder.path());
+        rig.chats.conversation()->restore(saved);
+        REQUIRE(rig.chats.send(u"First question"_s, {}));
+        id = rig.chats.current();
+        REQUIRE(!id.isEmpty());
+        const QString archivePath = QDir(folder.path()).filePath(id + u".archive.jsonl"_s);
+        REQUIRE(QFile::exists(archivePath));
+        REQUIRE(QFile::remove(archivePath));
+        REQUIRE(QDir(folder.path()).mkpath(id + u".archive.jsonl"_s));
+
+        rig.chats.conversation()->restore(saved);
+        REQUIRE(rig.chats.send(u"Second question"_s, {}));
+
+        const QModelIndex last = rig.chats.conversation()->index(rig.chats.conversation()->count() - 1);
+        CHECK(last.data(AiConversation::KindRole).toString() == u"notice");
+        CHECK(last.data(AiConversation::TextRole).toString().startsWith(u"Earlier messages could not be archived"));
+    }
+
+    const QString chatPath = QDir(folder.path()).filePath(id + u".json"_s);
+    CHECK(QFileInfo(chatPath).size() > static_cast<qint64>(AiChats::kMostFileBytes));
+    bool kept = false;
+    for (const QJsonValue& each : readJson(chatPath).value(u"history"_s).toArray()) {
+        kept = kept || each.toObject().value(u"text"_s).toString() == huge;
+    }
+    CHECK(kept);
+
+    Rig reopened(folder.path());
+    REQUIRE(reopened.chats.open(id));
+    bool readable = false;
+    for (const gs::app::AiTurn& turn : reopened.chats.conversation()->history()) {
+        readable = readable || turn.text == huge;
+    }
+    CHECK(readable);
+}
+
+TEST_CASE("R11: an archive in the old single-file form is still found, and deleting the conversation deletes it")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString id = QStringLiteral("legacy-chat");
+    const QString chatPath = QDir(folder.path()).filePath(id + u".json"_s);
+    REQUIRE(writeJson(chatPath, QJsonObject{
+                                    {u"format"_s, u"gamescrcpy.ai-chat"_s},
+                                    {u"version"_s, 1},
+                                    {u"id"_s, id},
+                                    {u"title"_s, u"Old"_s},
+                                    {u"updated"_s, 1.0},
+                                    {u"items"_s,
+                                     QJsonArray{QJsonObject{{u"kind"_s, u"user"_s}, {u"text"_s, u"Hello"_s}}}},
+                                    {u"history"_s, QJsonArray{}}}));
+    const QString legacyPath = QDir(folder.path()).filePath(id + u".archive.json"_s);
+    REQUIRE(writeJson(legacyPath, QJsonObject{{u"format"_s, u"gamescrcpy.ai-chat-archive"_s},
+                                              {u"version"_s, 1},
+                                              {u"id"_s, id},
+                                              {u"items"_s, QJsonArray{}},
+                                              {u"history"_s, QJsonArray{}}}));
+
+    Rig rig(folder.path());
+    REQUIRE(rig.chats.open(id));
+    CHECK(rig.chats.conversation()->archiveNoted());
+    CHECK(rig.chats.remove(id).isEmpty());
+    CHECK_FALSE(QFile::exists(chatPath));
+    CHECK_FALSE(QFile::exists(legacyPath));
+}
+
+TEST_CASE("R11: deleting a conversation reports an archive that could not be deleted")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    REQUIRE(rig.chats.send(u"Hello"_s, {}));
+    const QString id = rig.chats.current();
+    REQUIRE(!id.isEmpty());
+    REQUIRE(QDir(folder.path()).mkpath(id + u".archive.json"_s));
+    CHECK(rig.chats.remove(id) == QStringLiteral("The archive of the conversation could not be deleted"));
+    CHECK_FALSE(QFile::exists(QDir(folder.path()).filePath(id + u".json"_s)));
 }
 
 TEST_CASE("ADR-0099 2026-11-10: the list of conversations comes from a small index that mends itself")

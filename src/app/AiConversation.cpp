@@ -761,6 +761,19 @@ void AiConversation::noteArchived(const QString& text)
     }
 }
 
+void AiConversation::noteArchiveProblem(const QString& text)
+{
+    if (text.isEmpty()) {
+        return;
+    }
+    const bool shown = std::ranges::any_of(m_items, [&text](const Item& item) {
+        return item.kind == Item::Kind::Notice && item.title == kArchiveProblemMark && item.text == text;
+    });
+    if (!shown) {
+        append(Item{.kind = Item::Kind::Notice, .text = text, .title = kArchiveProblemMark});
+    }
+}
+
 bool AiConversation::archiveNoted() const
 {
     return std::ranges::any_of(m_items, [](const Item& item) {
