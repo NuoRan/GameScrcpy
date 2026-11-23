@@ -8179,8 +8179,8 @@ QString DeviceManager::moduleNotice(const Row& row) const
 {
     if (!m_logicStopped.empty()) {
         QStringList stopped;
-        for (const auto& [id, text] : m_logicStopped) {
-            stopped.append(text);
+        for (const auto& entry : m_logicStopped) {
+            stopped.append(entry.second);
         }
         return stopped.join(QStringLiteral(" "));
     }
