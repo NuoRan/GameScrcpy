@@ -11,6 +11,7 @@ Item {
     readonly property real logicalHeight: Math.max(1, drawing.node?.height ?? 1)
     readonly property real fit: drawing.width > 0 ? Math.min(1, drawing.width / drawing.logicalWidth) : 1
     readonly property string title: drawing.node?.title ?? ""
+    readonly property bool drawn: (drawing.node?.shapes ?? []).length > 0 || drawing.title !== ""
 
     Text {
         id: fontProbe
@@ -94,9 +95,11 @@ Item {
         }
     }
 
-    implicitWidth: drawing.logicalWidth
-    implicitHeight: (heading.visible ? heading.implicitHeight + Theme.space.xs : 0)
-                    + drawing.logicalHeight * drawing.fit
+    implicitWidth: drawing.drawn ? drawing.logicalWidth : 0
+    implicitHeight: drawing.drawn
+                    ? (heading.visible ? heading.implicitHeight + Theme.space.xs : 0)
+                      + drawing.logicalHeight * drawing.fit
+                    : 0
 
     Accessible.role: Accessible.Graphic
     Accessible.name: drawing.title

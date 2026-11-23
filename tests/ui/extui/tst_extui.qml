@@ -306,5 +306,34 @@ Item {
             compare(body[3].Accessible.name, "Off")
             drop(node)
         }
+
+        function test_R10_aCanvasWithoutShapesOrTitleTakesNoRoom() {
+            const bare = make({ type: "canvas", width: 40, height: 40 })
+            compare(bare.visible, false)
+            compare(bare.implicitHeight, 0)
+            const titled = settle(make({ type: "canvas", title: "Radar", width: 40, height: 40 }))
+            compare(titled.visible, true)
+            verify(titled.implicitHeight > 0)
+            drop(bare)
+            drop(titled)
+        }
+
+        function test_R10_anImageWithoutASourceTakesNoRoomEvenWithATitle() {
+            const node = make({ type: "image", title: "Map" })
+            compare(node.visible, false)
+            compare(node.implicitHeight, 0)
+            drop(node)
+        }
+
+        function test_R10_aGroupHidesAgainWhenItsLastChildEmpties() {
+            const node = settle(make({ type: "group", children: [{ type: "text", text: "One" }] }))
+            compare(node.visible, true)
+            node.host.tree = { type: "group", children: [{ type: "text", text: "" }] }
+            tryVerify(() => !node.visible, 2000)
+            compare(node.implicitHeight, 0)
+            node.host.tree = { type: "group", children: [{ type: "text", text: "Two" }] }
+            tryVerify(() => node.visible, 2000)
+            drop(node)
+        }
     }
 }
