@@ -15,7 +15,8 @@ SettingRow {
 
         model: row.choices.map(name => row.labels[name] ?? name)
         currentIndex: row.choices.indexOf(row.value)
-        Accessible.name: row.title
+        Accessible.name: select.displayText !== "" ? select.displayText : row.title
+        Accessible.description: row.title
         onActivated: index => {
             if (!row.commit(row.choices[index]))
                 select.currentIndex = Qt.binding(() => row.choices.indexOf(row.value))

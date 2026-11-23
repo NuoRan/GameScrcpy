@@ -93,6 +93,8 @@ Item {
                             color: Theme.colors.textPrimary
                             font.pixelSize: Theme.type.heading.size
                             font.weight: Theme.type.heading.weight
+                            Accessible.role: Accessible.Heading
+                            Accessible.name: text
                         }
 
                         Text {

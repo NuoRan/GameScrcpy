@@ -37,6 +37,20 @@ function escaped(text) {
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
+function links(raw) {
+    if (!raw)
+        return []
+    const found = []
+    const pattern = /<a\s[^>]*href=["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi
+    let match
+    while ((match = pattern.exec(String(raw))) !== null) {
+        const label = plain(match[2])
+        if (label !== "" && match[1] !== "")
+            found.push({ target: match[1], label: label })
+    }
+    return found
+}
+
 function part(text, colors) {
     const strong = "<span style=\"color:" + String(colors.textPrimary) + ";font-weight:500\">"
     const quiet = "<span style=\"color:" + String(colors.textTertiary) + "\">&nbsp;›&nbsp;</span>"

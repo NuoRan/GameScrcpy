@@ -50,9 +50,11 @@ SettingRow {
                     implicitHeight: implicitWidth
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
+                    checked: selected
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: row.labels[modelData] ?? modelData
-                    Accessible.checked: selected
+                    Accessible.selectable: true
+                    Accessible.checked: checked
                     onClicked: row.select(index)
 
                     background: Rectangle {

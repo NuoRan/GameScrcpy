@@ -97,9 +97,11 @@ SettingRow {
                     padding: Theme.space.sm
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
+                    checked: selected
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: row.labels[modelData] ?? modelData
-                    Accessible.checked: selected
+                    Accessible.selectable: true
+                    Accessible.checked: checked
                     onClicked: row.commit(modelData)
 
                     background: Rectangle {
