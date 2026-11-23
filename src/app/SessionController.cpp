@@ -917,7 +917,8 @@ void SessionController::pollLatency()
         endLatencyTest();
         return;
     }
-    if (!m_latency || progress.measured != m_latency->measured || progress.missed != m_latency->missed) {
+    if (!m_latency || progress.measured != m_latency->measured || progress.missed != m_latency->missed ||
+        progress.slow != m_latency->slow) {
         m_latency = progress;
         emit latencyTestChanged();
     }
@@ -943,9 +944,15 @@ void SessionController::endLatencyTest()
     }
     m_latency = ended->progress();
     if (m_latency->result) {
-        qInfo("real latency of %s: %.1f ms, the median of %d (%.1f to %.1f ms)", qUtf8Printable(m_serial),
-              m_latency->result->medianMs, m_latency->result->samples, m_latency->result->lowMs,
-              m_latency->result->highMs);
+        const LatencyResult& result = *m_latency->result;
+        if (result.overRange) {
+            qInfo("real latency of %s: over %.1f s, %d of %d presses were slower", qUtf8Printable(m_serial),
+                  result.slowAfterMs / 1000.0, result.slow, result.slow + result.samples);
+        } else {
+            qInfo("real latency of %s: %.1f ms, the median of %d (%.1f to %.1f ms), %d slower than %.1f s",
+                  qUtf8Printable(m_serial), result.medianMs, result.samples, result.lowMs, result.highMs, result.slow,
+                  result.slowAfterMs / 1000.0);
+        }
     } else {
         qInfo("the real latency of %s was not measured: %d seen, %d not seen", qUtf8Printable(m_serial),
               m_latency->measured, m_latency->missed);

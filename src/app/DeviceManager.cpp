@@ -2408,12 +2408,13 @@ DeviceManager::Measures DeviceManager::measure(Row& row)
     if (measures.sample.captureToReceiptMs && measures.arrivalToRender) {
         measures.captureToRender = *measures.sample.captureToReceiptMs + *measures.arrivalToRender;
     }
-    if (measures.captureToRender && measures.sample.inputMs) {
+    if (measures.captureToRender && measures.sample.inputMs && measures.sample.frameWaitMs) {
         measures.inputToRender =
-            *measures.sample.inputMs + measures.sample.frameWaitMs.value_or(0.0) + *measures.captureToRender;
+            *measures.sample.inputMs + *measures.sample.frameWaitMs + *measures.captureToRender;
     }
-    if (measures.screen && measures.sample.captureToReceiptMs && measures.sample.inputMs) {
-        measures.inputToScreen = *measures.sample.inputMs + measures.sample.frameWaitMs.value_or(0.0) +
+    if (measures.screen && measures.sample.captureToReceiptMs && measures.sample.inputMs &&
+        measures.sample.frameWaitMs) {
+        measures.inputToScreen = *measures.sample.inputMs + *measures.sample.frameWaitMs +
                                  *measures.sample.captureToReceiptMs + measures.screen->arrivalToScreenMs;
     }
     if (feed != nullptr && measures.arrivalToRender) {
@@ -2436,6 +2437,7 @@ QStringList DeviceManager::describe(const Measures& measures)
     const std::optional<double>& captureToRender = measures.captureToRender;
 
     const auto number = [](double value, int decimals) { return QString::number(value, 'f', decimals); };
+    const auto seconds = [](double valueMs) { return QString::number(valueMs / 1000.0, 'g', 3); };
     const auto maybe = [&](const std::optional<double>& value) {
         return value ? number(*value, 1) : QStringLiteral("–");
     };
@@ -2471,10 +2473,21 @@ QStringList DeviceManager::describe(const Measures& measures)
                 "(estimate); waiting for the next frame: %3 ms")
                  .arg(maybe(sample.inputMs), maybe(sample.inputBestMs), maybe(sample.frameWaitMs));
     if (measures.touchDots) {
-        lines << tr("Measured with touch dots: %1 ms, the median of %2 presses (%3 to %4 ms)")
-                     .arg(number(measures.touchDots->medianMs, 0))
-                     .arg(measures.touchDots->samples)
-                     .arg(number(measures.touchDots->lowMs, 0), number(measures.touchDots->highMs, 0));
+        const LatencyResult& dots = *measures.touchDots;
+        const QString after = seconds(dots.slowAfterMs);
+        if (dots.overRange) {
+            lines << tr("Measured with touch dots: over %1 s, %2 of %3 presses were slower")
+                         .arg(after, QString::number(dots.slow), QString::number(dots.slow + dots.samples));
+        } else if (dots.slow > 0) {
+            lines << tr("Measured with touch dots: %1 ms, the median of %2 presses (%3 to %4 ms); %5 slower than %6 s")
+                         .arg(number(dots.medianMs, 0), QString::number(dots.samples), number(dots.lowMs, 0),
+                              number(dots.highMs, 0), QString::number(dots.slow), after);
+        } else {
+            lines << tr("Measured with touch dots: %1 ms, the median of %2 presses (%3 to %4 ms)")
+                         .arg(number(dots.medianMs, 0))
+                         .arg(dots.samples)
+                         .arg(number(dots.lowMs, 0), number(dots.highMs, 0));
+        }
     }
     lines << tr("Capture to render: %1 ms").arg(maybe(captureToRender));
     lines << tr("Capture to encoder output: %1 ms").arg(maybe(sample.encodeMs));
@@ -3582,12 +3595,15 @@ void DeviceManager::showLatencyTest(Row& row)
         state.insert(QStringLiteral("measured"), progress->measured);
         state.insert(QStringLiteral("target"), progress->target);
         state.insert(QStringLiteral("missed"), progress->missed);
+        state.insert(QStringLiteral("slow"), progress->slow);
+        state.insert(QStringLiteral("slowAfterMs"), progress->slowAfterMs);
         state.insert(QStringLiteral("refused"), progress->touchesRefused);
         if (progress->result) {
             state.insert(QStringLiteral("samples"), progress->result->samples);
             state.insert(QStringLiteral("medianMs"), progress->result->medianMs);
             state.insert(QStringLiteral("lowMs"), progress->result->lowMs);
             state.insert(QStringLiteral("highMs"), progress->result->highMs);
+            state.insert(QStringLiteral("overRange"), progress->result->overRange);
         }
     }
     if (row.mirror != nullptr) {

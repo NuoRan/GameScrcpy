@@ -11,24 +11,38 @@ Item {
     readonly property bool shown: progress.running !== undefined
     readonly property bool running: progress.running === true
     readonly property bool measured: progress.medianMs !== undefined
-    readonly property string tone: running ? "info" : measured ? "ok" : "warn"
+    readonly property bool overRange: progress.overRange === true
+    readonly property real slowAfterSeconds: Math.round((progress.slowAfterMs ?? 0) / 100) / 10
+    readonly property string tone: running ? "info" : overRange ? "warn" : measured ? "ok" : "warn"
     readonly property string headline: {
         if (running)
             return qsTr("Measuring the real latency: press keys or tap the picture as usual")
+        if (overRange)
+            return qsTr("Real latency over %1 s").arg(card.slowAfterSeconds)
         if (measured)
             return qsTr("Real latency %1 ms").arg(Math.round(progress.medianMs))
         if (progress.refused === true)
             return qsTr("This phone does not allow touch dots, so the real latency cannot be measured")
-        if ((progress.missed ?? 0) > (progress.measured ?? 0))
+        if ((progress.missed ?? 0) > (progress.measured ?? 0) + (progress.slow ?? 0))
             return qsTr("The touch dots could not be seen; try keys over darker parts of the picture")
         return qsTr("Too few presses to measure")
     }
     readonly property string detail: {
         if (running)
-            return qsTr("%1 of %2").arg(progress.measured ?? 0).arg(progress.target ?? 0)
+            return qsTr("%1 of %2").arg((progress.measured ?? 0) + (progress.slow ?? 0)).arg(progress.target ?? 0)
+        if (overRange)
+            return qsTr("%1 of %2 presses were slower than %3 s").arg(progress.slow ?? 0)
+                .arg((progress.slow ?? 0) + (progress.measured ?? 0)).arg(card.slowAfterSeconds)
         if (measured)
-            return qsTr("median of %1 presses, %2 to %3 ms").arg(progress.samples)
-                .arg(Math.round(progress.lowMs)).arg(Math.round(progress.highMs))
+            return (progress.slow ?? 0) > 0
+                    ? qsTr("median of %1 presses, %2 to %3 ms; %4 slower than %5 s").arg(progress.samples)
+                      .arg(Math.round(progress.lowMs)).arg(Math.round(progress.highMs)).arg(progress.slow)
+                      .arg(card.slowAfterSeconds)
+                    : qsTr("median of %1 presses, %2 to %3 ms").arg(progress.samples)
+                      .arg(Math.round(progress.lowMs)).arg(Math.round(progress.highMs))
+        if ((progress.slow ?? 0) > 0)
+            return qsTr("%1 of %2 presses were slower than %3 s").arg(progress.slow ?? 0)
+                .arg((progress.slow ?? 0) + (progress.measured ?? 0)).arg(card.slowAfterSeconds)
         return ""
     }
     readonly property real widest: parent ? Math.min(Theme.size.toastMaxWidth, parent.width - 2 * Theme.space.sm)

@@ -52,7 +52,7 @@ struct World {
         meter.touched(touch(action, pointer, u, v), nowUs);
     }
 
-    void frame(LumaReading look, std::int64_t gapUs = kFrameUs)
+    void frame(LumaReading look, std::int64_t gapUs = kFrameUs, std::int64_t renderUs = kRenderUs, bool shown = true)
     {
         nowUs += gapUs;
         ptsUs += gapUs;
@@ -62,7 +62,9 @@ struct World {
         const std::vector<LumaReading> fresh(plan.fresh.size(), previous);
         const std::vector<LumaReading> watched(plan.watched.size(), look);
         meter.observe(plan, fresh, watched, ptsUs, nowUs);
-        meter.shown(ptsUs, nowUs + kRenderUs);
+        if (shown) {
+            meter.shown(ptsUs, nowUs + renderUs);
+        }
         previous = look;
     }
 
@@ -78,6 +80,16 @@ struct World {
         act(TouchAction::Down, u, v);
         frames(framesUntilDot, kBackground);
         frames(2, kDot);
+        act(TouchAction::Up, u, v);
+        frames(2, kBackground);
+    }
+
+    void measureLate(int framesUntilDot, double u, double v, std::int64_t renderUs)
+    {
+        act(TouchAction::Down, u, v);
+        frames(framesUntilDot, kBackground);
+        frame(kDot, kFrameUs, renderUs);
+        frame(kDot);
         act(TouchAction::Up, u, v);
         frames(2, kBackground);
     }
@@ -210,4 +222,98 @@ TEST_CASE("latency meter: when the dots cannot be seen again and again, it gives
     CHECK_FALSE(progress.running);
     CHECK(progress.missed == 3);
     CHECK_FALSE(progress.result);
+}
+
+TEST_CASE("R10: latency meter: a press slower than twice the range is counted, and the median still comes from the rest")
+{
+    LatencyMeterOptions options;
+    options.target = 4;
+    World world(options);
+    world.frame(kBackground);
+    world.measureOnce(1, 0.2, 0.2);
+    world.measureOnce(1, 0.5, 0.2);
+    world.measureOnce(1, 0.8, 0.2);
+    const auto before = world.meter.progress();
+    CHECK(before.measured == 3);
+    CHECK(before.slow == 0);
+
+    world.measureLate(1, 0.5, 0.8, 2'000'000);
+    const auto progress = world.meter.progress();
+    CHECK_FALSE(progress.running);
+    CHECK(progress.slow == 1);
+    CHECK(progress.measured == 3);
+    CHECK(progress.slowAfterMs == doctest::Approx(2000));
+    REQUIRE(progress.result);
+    CHECK_FALSE(progress.result->overRange);
+    CHECK(progress.result->samples == 3);
+    CHECK(progress.result->slow == 1);
+    CHECK(progress.result->medianMs == doctest::Approx(expectedMs(1)));
+    CHECK(progress.result->highMs == doctest::Approx(expectedMs(1)));
+}
+
+TEST_CASE("R10: latency meter: when more than half the presses are over the range, the result says so and gives no median")
+{
+    LatencyMeterOptions options;
+    options.target = 5;
+    World world(options);
+    world.frame(kBackground);
+    world.measureOnce(1, 0.2, 0.2);
+    world.measureOnce(1, 0.8, 0.2);
+    world.measureLate(1, 0.2, 0.8, 2'000'000);
+    world.measureLate(1, 0.5, 0.8, 2'500'000);
+    world.measureLate(1, 0.8, 0.8, 3'000'000);
+    const auto progress = world.meter.progress();
+    CHECK_FALSE(progress.running);
+    CHECK(progress.slow == 3);
+    CHECK(progress.measured == 2);
+    REQUIRE(progress.result);
+    CHECK(progress.result->overRange);
+    CHECK(progress.result->slow == 3);
+    CHECK(progress.result->samples == 2);
+    CHECK(progress.result->medianMs == doctest::Approx(0));
+}
+
+TEST_CASE("R10: latency meter: presses over the range alone still say the latency is over the range")
+{
+    LatencyMeterOptions options;
+    options.target = 3;
+    World world(options);
+    world.frame(kBackground);
+    world.measureLate(1, 0.2, 0.2, 2'500'000);
+    world.measureLate(1, 0.5, 0.2, 2'500'000);
+    world.measureLate(1, 0.8, 0.2, 2'500'000);
+    const auto progress = world.meter.progress();
+    CHECK_FALSE(progress.running);
+    REQUIRE(progress.result);
+    CHECK(progress.result->overRange);
+    CHECK(progress.result->slow == 3);
+    CHECK(progress.result->samples == 0);
+}
+
+TEST_CASE("R10: latency meter: a press whose picture never comes is counted as over the range")
+{
+    LatencyMeterOptions options;
+    options.target = 3;
+    World world(options);
+    world.frame(kBackground);
+    for (int i = 0; i < 3; ++i) {
+        const double u = 0.2 + 0.3 * i;
+        CHECK(world.meter.progress().running);
+        world.act(TouchAction::Down, u, 0.3);
+        world.frame(kBackground, kFrameUs, 0, false);
+        world.frame(kDot, kFrameUs, 0, false);
+        world.frame(kDot, kFrameUs, 0, false);
+        for (int spent = 0; spent < 130; ++spent) {
+            world.frame(kBackground, kFrameUs, 0, false);
+        }
+        world.act(TouchAction::Up, u, 0.3);
+    }
+    const auto progress = world.meter.progress();
+    CHECK_FALSE(progress.running);
+    CHECK(progress.slow == 3);
+    CHECK(progress.measured == 0);
+    REQUIRE(progress.result);
+    CHECK(progress.result->overRange);
+    CHECK(progress.result->slow == 3);
+    CHECK(progress.result->samples == 0);
 }
