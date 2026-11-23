@@ -22,7 +22,7 @@ flowchart LR
     IN --> SS
     LG --> SS
     IN --> HW
-    SS <-->|"协议 v1：adb 隧道或 WiFi 直连"| SV
+    SS <-->|"协议 v2：adb 隧道或 WiFi 直连"| SV
     SV -->|"视频、声音"| SS
     SS --> MD --> UI
     SS <--> CP
@@ -49,7 +49,7 @@ ESP32 触控盒（固件、刷写与板子的协议）在 2.1 改为社区扩展
 |:--|:--|
 | `base` | 只用标准库的基础设施：`Expected` 错误类型、日志、时钟、字节序、单生产者单消费者队列、线程检查 |
 | `platform` | Windows 相关的最底层：套接字、CNG 加密、文件、USB（libusb，AOA 用）；公开头文件里不出现 Windows 头文件 |
-| `protocol` | 通信协议 v1 的编解码，与安卓端 `android/protocol` 共用 `protocol/vectors/` 里的金标准测试向量 |
+| `protocol` | 通信协议 v2 的编解码，与安卓端 `android/protocol` 共用 `protocol/vectors/` 里的金标准测试向量 |
 | `adb` | 原生的 adb 主机协议客户端：设备跟踪、shell、推送文件、端口转发；除启动 adb 服务外不调用 `adb.exe` |
 | `session` | 设备会话：推送并启动服务端、握手、打开各个通道、保活与续连；传输方式有 adb 隧道和 WiFi 直连（画面走 UDP 加纠错，控制走自研的轻量可靠通道） |
 | `media` | 用 FFmpeg 解码视频（D3D11VA 硬件解码，失败时软解）与声音，声音经 WASAPI 播放 |

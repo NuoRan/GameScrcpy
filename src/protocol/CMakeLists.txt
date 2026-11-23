@@ -1,4 +1,4 @@
-# gs_protocol: GameScrcpy wire protocol v1 (protocol/SPEC.md). Pure C++, no Qt, no platform headers.
+# gs_protocol: GameScrcpy wire protocol v2 (protocol/SPEC.md). Pure C++, no Qt, no platform headers.
 
 add_library(gs_protocol STATIC
     include/gs/protocol/Codec.h

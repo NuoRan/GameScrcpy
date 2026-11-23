@@ -22,7 +22,7 @@ python protocol/tools/gen_vectors.py
 ```json
 {
   "format": "gamescrcpy.protocol-vectors",
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "family": "input",
   "vectors": [
     {
