@@ -1,4 +1,5 @@
 module GameScrcpy.App
 singleton AppInfo 1.0 AppInfo.qml
+singleton AppSettings 1.0 AppSettings.qml
 singleton Commands 1.0 Commands.qml
 singleton DiagnosticsBundle 1.0 DiagnosticsBundle.qml

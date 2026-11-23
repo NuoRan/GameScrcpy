@@ -1019,7 +1019,8 @@ if(GS_BUILD_APP)
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/extui/standin")
     set_tests_properties(gs_extui_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/app/tst_about.qml ui/app/tst_disclaimer.qml)
+    add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/app/tst_about.qml ui/app/tst_disclaimer.qml
+                                   ui/app/tst_settings_save_bar.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

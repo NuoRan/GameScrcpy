@@ -210,3 +210,65 @@ TEST_CASE("a save that another program blocks is reported once and kept, then wr
     CHECK(busy == 1);
     CHECK(load<Settings>(readFile(path)).document.appearance.theme == ThemeMode::Dark);
 }
+
+TEST_CASE("R10: a save that fails says why, and the next save that works takes the word back")
+{
+    const TemporaryDirectory directory;
+    const auto path = directory.file("settings.json");
+    {
+        SettingsFile first(path, 20ms);
+        first.update(withTheme(first.document(), ThemeMode::Light));
+        first.flush();
+        REQUIRE(first.writes() == 1);
+    }
+    std::atomic<int> changes = 0;
+    {
+        SettingsFile file(path, 20ms, {}, [&] { ++changes; });
+        CHECK(file.saveProblem() == gs::app::SaveProblem::None);
+        HANDLE reader = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        REQUIRE(reader != INVALID_HANDLE_VALUE);
+        file.update(withTheme(file.document(), ThemeMode::Dark));
+        file.flush();
+        CHECK(file.saveProblem() == gs::app::SaveProblem::Busy);
+        CHECK(changes == 1);
+        ::CloseHandle(reader);
+        file.update(withTheme(file.document(), ThemeMode::Light));
+        file.flush();
+        CHECK(file.saveProblem() == gs::app::SaveProblem::None);
+        CHECK(changes == 2);
+        CHECK(file.writes() == 1);
+    }
+    CHECK(load<Settings>(readFile(path)).document.appearance.theme == ThemeMode::Light);
+}
+
+TEST_CASE("R10: a file from a newer GameScrcpy says why nothing is saved, and trying again writes once it is gone")
+{
+    const TemporaryDirectory directory;
+    const auto path = directory.file("settings.json");
+    const std::string newer = R"({"format": "gamescrcpy.settings", "version": 2})";
+    writeFile(path, newer);
+    std::atomic<int> changes = 0;
+    {
+        SettingsFile file(path, 20ms, {}, [&] { ++changes; });
+        CHECK(file.saveProblem() == gs::app::SaveProblem::ReadOnly);
+        CHECK(changes == 1);
+        file.update(withTheme(file.document(), ThemeMode::Light));
+        CHECK(file.saveProblem() == gs::app::SaveProblem::ReadOnly);
+        CHECK(changes == 1);
+        file.retry();
+        file.flush();
+        CHECK(file.readOnly());
+        CHECK(file.writes() == 0);
+        CHECK(readFile(path) == newer);
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        file.retry();
+        file.flush();
+        CHECK_FALSE(file.readOnly());
+        CHECK(file.writes() == 1);
+        CHECK(file.saveProblem() == gs::app::SaveProblem::None);
+        CHECK(changes == 2);
+    }
+    CHECK(load<Settings>(readFile(path)).document.appearance.theme == ThemeMode::Light);
+}
