@@ -75,6 +75,10 @@ Item {
             compare(restart.count, 3)
             const more = findChild(test.card, "deviceMoreMenu")
             verify(more !== null)
+            verify(!more.visible)
+            more.open()
+            tryVerify(() => more.opened)
+            verify(!restart.visible)
             let entry = null
             for (let at = 0; at < more.count; ++at) {
                 const item = more.itemAt(at)
@@ -85,6 +89,8 @@ Item {
             verify(entry.visible)
             verify(entry.enabled)
             compare(entry.text, "Restart the phone")
+            more.close()
+            tryVerify(() => !more.visible)
         }
     }
 }
