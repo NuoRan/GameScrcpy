@@ -67,5 +67,24 @@ Item {
             verify(apps.visible)
             verify(files.visible)
         }
+
+        function test_R11_theRestartSubmenuIsListedInTheMoreMenuAndStaysClosed() {
+            const restart = findChild(test.card, "deviceRebootMenu")
+            verify(restart !== null)
+            verify(!restart.visible)
+            compare(restart.count, 3)
+            const more = findChild(test.card, "deviceMoreMenu")
+            verify(more !== null)
+            let entry = null
+            for (let at = 0; at < more.count; ++at) {
+                const item = more.itemAt(at)
+                if (item !== null && item.subMenu === restart)
+                    entry = item
+            }
+            verify(entry !== null)
+            verify(entry.visible)
+            verify(entry.enabled)
+            compare(entry.text, "Restart the phone")
+        }
     }
 }
