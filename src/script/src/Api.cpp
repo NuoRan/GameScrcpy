@@ -2279,7 +2279,10 @@ JSValue serviceCallNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
         if (services == nullptr) {
             return JS_EXCEPTION;
         }
+        Engine& engine = Engine::of(ctx);
+        const Microseconds asked = engine.now();
         const ServiceAnswer answer = services->callService(service, json);
+        engine.excuse(engine.now() - asked);
         if (!answer.code.empty()) {
             return throwCoded(ctx, answer.code, answer.problem, false);
         }
@@ -2303,8 +2306,14 @@ JSValue serviceRequestNative(JSContext* ctx, JSValueConst, int argc, JSValueCons
         if (services == nullptr) {
             return JS_EXCEPTION;
         }
-        return Engine::of(ctx).request(
-            ctx, [services, &service, &json](std::uint64_t id) { services->requestService(id, service, json); },
+        Engine& engine = Engine::of(ctx);
+        return engine.request(
+            ctx,
+            [services, &service, &json, &engine](std::uint64_t id) {
+                const Microseconds asked = engine.now();
+                services->requestService(id, service, json);
+                engine.excuse(engine.now() - asked);
+            },
             [services](std::uint64_t id) { services->dropService(id); });
     } catch (...) {
         return JS_ThrowOutOfMemory(ctx);
