@@ -22,6 +22,7 @@ extern "C" {
 #include <QVector4D>
 #include <rhi/qrhi.h>
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
@@ -580,7 +581,8 @@ bool VideoRenderNode::bindSurface(ID3D11Device* device, ID3D11DeviceContext* con
                                   "through the CPU like a software frame",
                          static_cast<unsigned>(description.Format));
         }
-        return surface == HardwareSurface::Staged && stageSurface(device, context, *texture, slice, description);
+        return surface == HardwareSurface::Staged && stageSurface(device, context, *texture, slice, description,
+                                                                  frame->width, frame->height);
     }
     if (m_frame.session() != m_surfacesSession || m_surfaces.size() >= kMaxCachedSurfaces) {
         m_surfaces.clear();
@@ -617,7 +619,8 @@ bool VideoRenderNode::bindSurface(ID3D11Device* device, ID3D11DeviceContext* con
 }
 
 bool VideoRenderNode::stageSurface(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D& texture,
-                                   UINT slice, const D3D11_TEXTURE2D_DESC& source)
+                                   UINT slice, const D3D11_TEXTURE2D_DESC& source, int visibleWidth,
+                                   int visibleHeight)
 {
     const bool wide = source.Format == DXGI_FORMAT_P010;
     D3D11_TEXTURE2D_DESC staging = source;
@@ -642,12 +645,16 @@ bool VideoRenderNode::stageSurface(ID3D11Device* device, ID3D11DeviceContext* co
     if (FAILED(context->Map(m_staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
         return false;
     }
-    const int width = static_cast<int>(staging.Width);
-    const int height = static_cast<int>(staging.Height);
+    const int width = std::min(visibleWidth > 0 ? visibleWidth : static_cast<int>(staging.Width),
+                              static_cast<int>(staging.Width));
+    const int height = std::min(visibleHeight > 0 ? visibleHeight : static_cast<int>(staging.Height),
+                               static_cast<int>(staging.Height));
+    const auto rowPitch = static_cast<std::size_t>(mapped.RowPitch);
     const auto* base = static_cast<const std::uint8_t*>(mapped.pData);
+    const std::uint8_t* chromaBase = base + rowPitch * static_cast<std::size_t>(staging.Height);
     bool uploaded = false;
     if (!wide) {
-        const std::uint8_t* data[3] = {base, base + static_cast<std::size_t>(mapped.RowPitch) * height, nullptr};
+        const std::uint8_t* data[3] = {base, chromaBase, nullptr};
         const int lines[3] = {static_cast<int>(mapped.RowPitch), static_cast<int>(mapped.RowPitch), 0};
         uploaded = writePlanes(device, context, data, lines, width, height, true);
     } else {
@@ -655,8 +662,8 @@ bool VideoRenderNode::stageSurface(ID3D11Device* device, ID3D11DeviceContext* co
         const auto chromaHeight = static_cast<std::size_t>(height + 1) / 2;
         m_staged.resize(lumaRow * static_cast<std::size_t>(height) + lumaRow * chromaHeight);
         for (int row = 0; row < height; ++row) {
-            const auto* from = reinterpret_cast<const std::uint16_t*>(base + static_cast<std::size_t>(row) *
-                                                                                 mapped.RowPitch);
+            const auto* from =
+                reinterpret_cast<const std::uint16_t*>(base + static_cast<std::size_t>(row) * rowPitch);
             std::uint8_t* to = m_staged.data() + static_cast<std::size_t>(row) * lumaRow;
             for (int column = 0; column < width; ++column) {
                 to[column] = static_cast<std::uint8_t>(from[column] >> 8U);
@@ -664,8 +671,7 @@ bool VideoRenderNode::stageSurface(ID3D11Device* device, ID3D11DeviceContext* co
         }
         std::uint8_t* chroma = m_staged.data() + lumaRow * static_cast<std::size_t>(height);
         for (std::size_t row = 0; row < chromaHeight; ++row) {
-            const auto* from = reinterpret_cast<const std::uint16_t*>(
-                base + (static_cast<std::size_t>(height) + row) * mapped.RowPitch);
+            const auto* from = reinterpret_cast<const std::uint16_t*>(chromaBase + row * rowPitch);
             std::uint8_t* to = chroma + row * lumaRow;
             for (int column = 0; column < width; ++column) {
                 to[column] = static_cast<std::uint8_t>(from[column] >> 8U);

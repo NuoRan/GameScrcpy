@@ -94,7 +94,7 @@ private:
     void readGpuSamples(ID3D11DeviceContext* context);
     bool bindSurface(ID3D11Device* device, ID3D11DeviceContext* context);
     bool stageSurface(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D& texture, UINT slice,
-                      const D3D11_TEXTURE2D_DESC& source);
+                      const D3D11_TEXTURE2D_DESC& source, int visibleWidth, int visibleHeight);
     bool uploadPlanes(ID3D11Device* device, ID3D11DeviceContext* context);
     bool writePlanes(ID3D11Device* device, ID3D11DeviceContext* context, const std::uint8_t* const data[3],
                      const int lines[3], int width, int height, bool interleaved);
