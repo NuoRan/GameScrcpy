@@ -29,7 +29,10 @@ TextFieldBase {
             control.edited(entered)
     }
 
-    text: shownText
+    Component.onCompleted: {
+        if (control.shownText !== "")
+            control.text = control.shownText
+    }
     onTextEdited: typed = true
     onEditingFinished: submit()
     onActiveFocusChanged: {

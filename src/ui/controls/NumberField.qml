@@ -68,7 +68,7 @@ TextFieldBase {
     horizontalAlignment: TextInput.AlignRight
     inputMethodHints: Qt.ImhFormattedNumbersOnly
     color: automatic && !activeFocus ? Theme.colors.textSecondary : Theme.colors.textPrimary
-    text: shownText
+    Component.onCompleted: text = shownText
     onTextEdited: typed = true
     onEditingFinished: submit()
     onActiveFocusChanged: {

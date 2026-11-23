@@ -992,6 +992,19 @@ Item {
             compare(spy.count, 0)
         }
 
+        function test_R11_aNumberFieldKeepsATypedNumberWhileItsValueMoves() {
+            const { field, spy } = numberField()
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick(Qt.Key_9)
+            compare(field.text, "9")
+            field.value = 120
+            compare(field.text, "9")
+            keyClick(Qt.Key_Escape)
+            compare(field.text, "120")
+            compare(spy.count, 0)
+        }
+
         function test_R10_numberFieldClampsATypedNumberIntoTheRange() {
             const field = createTemporaryQmlObject('import GameScrcpy.Controls\nNumberField { x: 40; y: 120; unit: "fps"; value: 60; clampInput: true; numbers: NumberScale { minimum: 0; maximum: 240 } }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "submitted" }', root)
@@ -1290,7 +1303,7 @@ Item {
             keyClick("x")
             compare(field.text, "x")
             panel.stored = "Beta"
-            compare(field.text, "X")
+            compare(field.text, "x")
             keyClick(Qt.Key_Return)
             compare(spy.count, 0)
             compare(field.text, "Beta")
