@@ -137,6 +137,7 @@ T.Control {
 
                     Accessible.role: Accessible.PageTab
                     Accessible.name: text !== "" ? text : plain ? "" : modelData.description ?? ""
+                    Accessible.selectable: true
                     Accessible.selected: selected
 
                     onClicked: control.select(index)

@@ -15,6 +15,11 @@ T.CheckBox {
     opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: Theme.type.label.size
 
+    Accessible.role: Accessible.CheckBox
+    Accessible.checkable: true
+    Accessible.checked: checked
+    Accessible.checkStateMixed: checkState === Qt.PartiallyChecked
+
     Accessible.onToggleAction: {
         if (!control.enabled)
             return

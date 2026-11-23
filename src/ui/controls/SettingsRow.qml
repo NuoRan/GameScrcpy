@@ -49,6 +49,8 @@ Item {
     implicitHeight: stacked ? headHeight + Theme.space.sm + belowArea.implicitHeight + 2 * Theme.space.md
                             : Math.max(Theme.size.settingsRow, headHeight + 2 * Theme.space.md)
 
+    Accessible.role: Accessible.Grouping
+    Accessible.name: title
     Accessible.description: description
 
     Rectangle {
@@ -90,6 +92,7 @@ Item {
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.body.size
                 font.weight: Font.Medium
+                Accessible.ignored: true
             }
 
             Row {
@@ -147,6 +150,8 @@ Item {
             color: Theme.colors.textTertiary
             font.pixelSize: Theme.type.caption.size
             wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
+            Accessible.name: row.description
         }
 
         Text {
@@ -158,6 +163,8 @@ Item {
             color: Theme.colors.textTertiary
             font.pixelSize: Theme.type.caption.size
             wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
+            Accessible.name: row.note
         }
     }
 
