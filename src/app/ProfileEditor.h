@@ -168,6 +168,7 @@ signals:
     void handedOverChanged();
     void previewChanged();
     void deleteAsked(int uses);
+    void editRefused(const QString& id, const QString& field, const QString& reason);
 
 private:
     QVariantMap addPlaced(const QString& ref, double x, double y);

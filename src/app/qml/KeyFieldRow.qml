@@ -18,12 +18,25 @@ Item {
 
     readonly property real topSpace: first ? Theme.space.lg : Theme.space.md + Theme.space.xxs
     readonly property real gap: Theme.space.sm
+    property string refused: ""
 
     function write(key: string, value: var): bool {
-        return editor !== null && keyId !== "" && key !== "" && editor.setField(keyId, key, value)
+        const done = editor !== null && keyId !== "" && key !== "" && editor.setField(keyId, key, value)
+        if (done)
+            row.refused = ""
+        return done
     }
 
-    implicitHeight: topSpace + cells.height + (last ? Theme.space.lg : 0)
+    Connections {
+        target: row.editor
+
+        function onEditRefused(id, field, reason) {
+            if (id === row.keyId)
+                row.refused = reason
+        }
+    }
+
+    implicitHeight: topSpace + cells.height + (last ? Theme.space.lg : 0) + (refusal.visible ? refusal.height : 0)
     height: implicitHeight
 
     Rectangle {
@@ -465,5 +478,21 @@ Item {
                 }
             }
         }
+    }
+
+    Text {
+        id: refusal
+
+        objectName: "fieldRefusal"
+
+        x: Theme.space.lg
+        y: cells.y + cells.height + Theme.space.xs
+        width: row.width - 2 * Theme.space.lg
+        visible: row.refused !== ""
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        text: row.refused
+        color: Theme.colors.danger
+        font.pixelSize: Theme.type.caption.size
     }
 }

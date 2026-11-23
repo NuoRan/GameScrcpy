@@ -2443,14 +2443,25 @@ bool ProfileEditor::setPlacedProp(const QString& id, const QString& name, const 
         bool ok = false;
         double number = value.toDouble(&ok);
         if (!ok || !std::isfinite(number)) {
+            emit editRefused(id, name, tr("This value is not a number"));
             return false;
         }
-        number = std::clamp(number, spec->min.value_or(-1000000.0), spec->max.value_or(1000000.0));
+        const double low = spec->min.value_or(-1000000.0);
+        const double high = spec->max.value_or(1000000.0);
+        if (number < low || number > high) {
+            emit editRefused(id, name, tr("Enter a number from %1 to %2").arg(low).arg(high));
+            return false;
+        }
         stored = number;
     } else if (spec->kind == u"toggle") {
         stored = value.toBool();
     } else if (spec->kind == u"text") {
-        stored = value.toString().left(static_cast<qsizetype>(input::kPropTextLength));
+        const QString text = value.toString();
+        if (text.size() > static_cast<qsizetype>(input::kPropTextLength)) {
+            emit editRefused(id, name, tr("Use at most %1 characters").arg(input::kPropTextLength));
+            return false;
+        }
+        stored = text;
     } else if (spec->kind == u"component") {
         const QString target = value.toString();
         const auto found = target.isEmpty() ? std::optional<std::size_t>() : indexOf(target);
