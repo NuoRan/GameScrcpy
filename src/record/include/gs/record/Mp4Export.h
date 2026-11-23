@@ -15,6 +15,7 @@ struct ExportedVideo {
     int width = 0;
     int height = 0;
     bool audio = false;
+    bool truncated = false;
 };
 
 [[nodiscard]] std::vector<std::uint8_t> opusSilencePacket(int channels);

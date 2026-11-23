@@ -9,6 +9,7 @@
 #include "TaskLibrary.h"
 
 #include <gs/media/FrameSnapshot.h>
+#include <gs/record/MediaFile.h>
 #include <gs/record/Mp4Export.h>
 #include <gs/record/Operations.h>
 #include <gs/record/Recorder.h>
@@ -404,6 +405,15 @@ QString clockText(qint64 milliseconds)
 
 namespace {
 
+qint64 exportedMilliseconds(const std::vector<record::ExportedVideo>& made)
+{
+    qint64 microseconds = 0;
+    for (const record::ExportedVideo& each : made) {
+        microseconds += each.durationUs;
+    }
+    return microseconds / 1000;
+}
+
 QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, const QString& serial, qint64& at)
 {
     const QString folder = info.absoluteFilePath();
@@ -418,6 +428,7 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
     entry.insert(QStringLiteral("profileName"), recorded.value(QStringLiteral("profileName")).toString());
     entry.insert(QStringLiteral("size"), sizeText(folderBytes(folder)));
     entry.insert(QStringLiteral("problem"), QString());
+    entry.insert(QStringLiteral("truncated"), false);
     at = folderTime(info);
     const auto opened = record::openRecording(pathOf(folder));
     if (opened) {
@@ -429,8 +440,11 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
         entry.insert(QStringLiteral("width"), session.device.width);
         entry.insert(QStringLiteral("height"), session.device.height);
         entry.insert(QStringLiteral("operations"), static_cast<int>(session.operations.size()));
-        entry.insert(QStringLiteral("video"), !opened->video.empty());
+        const bool filmed = !opened->video.empty();
+        entry.insert(QStringLiteral("video"), filmed);
         entry.insert(QStringLiteral("sound"), !opened->audio.empty());
+        entry.insert(QStringLiteral("truncated"),
+                     filmed && !record::endsAtPacketBoundary(opened->video, protocol::MediaChannel::Video));
         entry.insert(QStringLiteral("broken"), false);
     } else {
         entry.insert(QStringLiteral("broken"), true);
@@ -688,12 +702,19 @@ void Recordings::exportVideo(const QString& folder, const QString& serial)
                 const QString first = QString::fromStdWString(made->front().file.wstring());
                 qInfo("exported %s into %zu MP4 file(s)", qUtf8Printable(QDir::toNativeSeparators(clean)),
                       made->size());
-                const QString text =
+                QString text =
                     made->size() == 1
                         ? tr("Saved the video %1").arg(QFileInfo(first).fileName())
                         : tr("Saved %n video(s): the picture changed size while recording, so each part is a video of "
                              "its own",
                              "", static_cast<int>(made->size()));
+                if (made->back().truncated) {
+                    const qint64 lengthMs = exportedMilliseconds(*made);
+                    qWarning("exporting %s: the recording is incomplete, so only %lld ms of it were exported",
+                             qUtf8Printable(QDir::toNativeSeparators(clean)), static_cast<long long>(lengthMs));
+                    text += u' ';
+                    text += tr("The recording is incomplete: only the first %1 could be saved.").arg(clockText(lengthMs));
+                }
                 emit self->exported(serial, true, text, QDir::toNativeSeparators(first));
             },
             Qt::QueuedConnection);
@@ -708,6 +729,8 @@ struct Recordings::ExportRun {
     std::string exporter;
     std::vector<std::pair<std::string, QString>> parts;
     std::size_t next = 0;
+    bool truncated = false;
+    qint64 lengthMs = 0;
 };
 
 QVariantList Recordings::exporters() const
@@ -781,6 +804,8 @@ void Recordings::exportWith(const QString& folder, const QString& serial, const 
                     run->parts.emplace_back(std::string(reinterpret_cast<const char*>(input.data()), input.size()),
                                             part);
                 }
+                run->truncated = made->back().truncated;
+                run->lengthMs = exportedMilliseconds(*made);
                 self->exportNext(run);
             },
             Qt::QueuedConnection);
@@ -793,14 +818,17 @@ void Recordings::exportNext(const std::shared_ptr<ExportRun>& run)
         m_exporting.remove(run->folder);
         const QString first = run->parts.empty() ? QString() : QDir::toNativeSeparators(run->parts.front().second);
         qInfo("exported %s with %s", qUtf8Printable(QDir::toNativeSeparators(run->folder)), qUtf8Printable(run->title));
-        emit exported(run->serial, true,
-                      run->parts.size() == 1
-                          ? tr("Saved %1 as %2").arg(QFileInfo(first).fileName(), run->title)
-                          : tr("Saved %n file(s) as %1: the picture changed size while recording, so each part is a "
-                               "file of its own",
-                               "", static_cast<int>(run->parts.size()))
-                                .arg(run->title),
-                      first);
+        QString text = run->parts.size() == 1
+                           ? tr("Saved %1 as %2").arg(QFileInfo(first).fileName(), run->title)
+                           : tr("Saved %n file(s) as %1: the picture changed size while recording, so each part is a "
+                                "file of its own",
+                                "", static_cast<int>(run->parts.size()))
+                                 .arg(run->title);
+        if (run->truncated) {
+            text += u' ';
+            text += tr("The recording is incomplete: only the first %1 could be saved.").arg(clockText(run->lengthMs));
+        }
+        emit exported(run->serial, true, text, first);
         return;
     }
     const auto& [input, output] = run->parts[run->next++];

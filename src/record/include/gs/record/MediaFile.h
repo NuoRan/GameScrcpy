@@ -21,6 +21,7 @@ inline constexpr std::size_t kAudioSessionSize = 6;
 [[nodiscard]] protocol::AudioSessionInfo aacSessionInfo(std::uint32_t sampleRate, std::uint8_t channels) noexcept;
 [[nodiscard]] std::optional<protocol::MediaPacket> decodeRecorded(protocol::MediaChannel channel,
                                                                   std::span<const std::uint8_t> bytes);
+[[nodiscard]] bool endsAtPacketBoundary(const std::filesystem::path& file, protocol::MediaChannel channel);
 
 class MediaHead
 {

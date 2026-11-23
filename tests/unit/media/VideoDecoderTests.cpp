@@ -26,6 +26,7 @@ using namespace gs;
 using gs::media::FrameSink;
 using gs::media::VideoDecoder;
 using gs::media::VideoDecodeErrorKind;
+using gs::media::VideoDecoderOptions;
 using gs::media::VideoFrame;
 using Microsoft::WRL::ComPtr;
 
@@ -118,11 +119,11 @@ struct Outcome {
     std::vector<std::uint64_t> luma;
 };
 
-Outcome decodeRecording(std::string_view name, ID3D11Device* device)
+Outcome decodeRecording(std::string_view name, ID3D11Device* device, VideoDecoderOptions options = {})
 {
     const auto recording = readRecording(name);
     const auto packets = packetsOf(recording);
-    VideoDecoder decoder(device);
+    VideoDecoder decoder(device, options);
     Recorder recorder;
     std::vector<protocol::MediaPacket> frames;
     std::vector<std::pair<std::int64_t, std::int64_t>> pushedAt;
@@ -199,6 +200,22 @@ TEST_CASE("video decoder: a renderer on WARP, as without a GPU (R12), gets softw
     const Outcome outcome = decodeRecording("emulator_h264.media", warp.Get());
     CHECK(outcome.hardwarePictures == 0);
     CHECK(outcome.luma == decodeRecording("emulator_h264.media", nullptr).luma);
+}
+
+TEST_CASE("R10: a hardware decoder that cannot open gives way to software right away")
+{
+    ComPtr<ID3D11Device> warp;
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &warp,
+                                 nullptr, nullptr))) {
+        MESSAGE("no D3D11 device: the fallback is not tested");
+        return;
+    }
+    const Outcome software = decodeRecording("emulator_h264.media", nullptr);
+    const Outcome outcome =
+        decodeRecording("emulator_h264.media", warp.Get(), VideoDecoderOptions{.hardwareFails = true});
+    CHECK(outcome.framePackets == software.framePackets);
+    CHECK(outcome.hardwarePictures == 0);
+    CHECK(outcome.luma == software.luma);
 }
 
 TEST_CASE("video decoder: packets out of order are reported")
