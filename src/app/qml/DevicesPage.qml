@@ -7,6 +7,7 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
 import GameScrcpy.App
+import "TabOrder.js" as TabOrder
 
 Item {
     id: page
@@ -15,6 +16,7 @@ Item {
     property string appsTarget
     property string filesSerial
     readonly property bool listShown: appsSerial === "" && filesSerial === ""
+    readonly property Item headerLast: headerMore
 
     onListShownChanged: {
         if (!page.listShown)
@@ -73,6 +75,8 @@ Item {
 
         topPadding: footer.listed && footer.others.length > 0 ? Theme.space.sm + Theme.space.xxs : 0
         spacing: Theme.space.xxl + Theme.space.xxs
+
+        onHeightChanged: list.chainFooter()
 
         Card {
             id: otherVideo
@@ -334,15 +338,23 @@ Item {
     ListView {
         id: list
 
-        function keepTabOrder() {
-            const last = list.footerItem
-            if (!last)
-                return
-            for (let index = 0; index < list.count; ++index) {
-                const card = list.itemAtIndex(index)
-                if (card)
-                    ItemOrder.placeBefore(card, last)
-            }
+        function chainCard(card: Item) {
+            const first = TabOrder.firstStop(card)
+            const last = TabOrder.lastStop(card)
+            const before = card.index > 0 ? list.itemAtIndex(card.index - 1) : null
+            const after = card.index + 1 < list.count ? list.itemAtIndex(card.index + 1) : null
+            if (before !== null)
+                TabOrder.link(TabOrder.lastStop(before), first)
+            else if (first !== null)
+                TabOrder.link(page.headerLast, first)
+            TabOrder.link(last, after !== null ? TabOrder.firstStop(after) : TabOrder.firstStop(list.footerItem))
+        }
+
+        function chainFooter() {
+            const first = TabOrder.firstStop(list.footerItem)
+            const last = list.count > 0 ? list.itemAtIndex(list.count - 1) : null
+            if (first !== null)
+                TabOrder.link(last !== null ? TabOrder.lastStop(last) : page.headerLast, first)
         }
 
         anchors.left: parent.left
@@ -360,8 +372,8 @@ Item {
 
         T.ScrollBar.vertical: ScrollBar {}
 
-        onCountChanged: Qt.callLater(list.keepTabOrder)
-        onFooterItemChanged: Qt.callLater(list.keepTabOrder)
+        onCountChanged: list.chainFooter()
+        onFooterItemChanged: list.chainFooter()
 
         delegate: DeviceCard {
             id: deviceCard
@@ -369,7 +381,7 @@ Item {
             width: ListView.view.width
             onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
             onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)
-            Component.onCompleted: Qt.callLater(list.keepTabOrder)
+            Component.onCompleted: list.chainCard(deviceCard)
         }
 
         header: Item {
