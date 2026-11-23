@@ -3531,8 +3531,6 @@ constexpr Failure kWatchFailures[] = {
                    "from vision.capture()",
      "Use a name made in the vision workbench, or a relative path such as \"res/chest.png\"."},
     {"GS-API-018", "there is no template or region with that name", "Use a name from res/resources.json."},
-    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
-     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kPickColorParams[] = {
@@ -3609,8 +3607,6 @@ constexpr Failure kOnChangeFailures[] = {
     {"GS-API-002", "the region is outside the picture", "Regions are picture ratios."},
     {"GS-API-018", "there is no region with that name", "Use a name from res/resources.json."},
     {"GS-API-017", "the threshold is not from 0 to 1", "Use a ratio."},
-    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
-     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kReadTextParams[] = {
