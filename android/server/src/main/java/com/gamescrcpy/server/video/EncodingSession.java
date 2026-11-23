@@ -30,11 +30,11 @@ public interface EncodingSession extends AutoCloseable {
 
     void interrupt();
 
-    void setBitrate(long bitrate);
+    boolean setBitrate(long bitrate);
 
-    void requestKeyFrame();
+    boolean requestKeyFrame();
 
-    void setPaused(boolean paused);
+    boolean setPaused(boolean paused);
 
     String outputFormatSummary();
 

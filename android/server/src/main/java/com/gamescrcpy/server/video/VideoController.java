@@ -31,7 +31,6 @@ public final class VideoController {
     private static final long DEFAULT_FRAME_US = 16_667;
     private static final long WINDOW_DIVISOR = 32;
     private static final long MIN_WINDOW_BYTES = 16 * 1024;
-    private static final int MAX_UPRIGHT_TURNS = 2;
     private static final int INDEPENDENT_ALIGNMENT = 8;
 
     private final EncodingSession.Factory factory;
@@ -75,7 +74,6 @@ public final class VideoController {
     }
 
     private Independent shown;
-    private int uprightTurns;
     private VideoSettings settings;
     private VideoPriority priority = VideoPriority.BALANCED;
     private RateController rate;
@@ -188,7 +186,6 @@ public final class VideoController {
                     synchronized (this) {
                         released = shown;
                         shown = created;
-                        uprightTurns = 0;
                     }
                     displayId = created.displayId();
                 }
@@ -316,9 +313,20 @@ public final class VideoController {
             return;
         }
         settings = settings.withBitrate(bitrate);
+        rate.releaseBitrate();
         rate.setCeiling(settings.bitrate());
         if (streamer != null) {
-            streamer.setBitrate(rate.rate());
+            setEncoderBitrate(streamer, rate.rate());
+        }
+    }
+
+    private void setEncoderBitrate(VideoStreamer target, long bitrate) {
+        if (target.setBitrate(bitrate)) {
+            return;
+        }
+        if (!rate.bitrateHeld()) {
+            rate.holdBitrate();
+            Log.w("the encoder does not take bit rate changes; the rate control stops until the next session");
         }
     }
 
@@ -374,7 +382,7 @@ public final class VideoController {
             } else {
                 announcement = null;
                 if (after != before) {
-                    streamer.setBitrate(after);
+                    setEncoderBitrate(streamer, after);
                 }
             }
             if (after < before) {
@@ -420,16 +428,9 @@ public final class VideoController {
         if (shown == null || snapshot.displayId() != shown.displayId()) {
             return false;
         }
-        if ((snapshot.rotation() & 1) == 0) {
-            uprightTurns = 0;
+        if (snapshot.width() == shown.width() && snapshot.height() == shown.height()) {
             return false;
         }
-        if (uprightTurns >= MAX_UPRIGHT_TURNS) {
-            Log.i("independent display " + shown.displayId() + " turned to rotation " + snapshot.rotation() + " again; "
-                    + "keeping its " + snapshot.width() + "x" + snapshot.height() + " size");
-            return false;
-        }
-        ++uprightTurns;
         Log.i("independent display " + shown.displayId() + " turned to rotation " + snapshot.rotation() + " at "
                 + snapshot.width() + "x" + snapshot.height() + " at " + shown.densityDpi()
                 + " dpi; resizing it so the picture stays upright");
@@ -586,6 +587,9 @@ public final class VideoController {
                     return;
                 }
                 current = new Current(session, info);
+                if (rate != null) {
+                    rate.releaseBitrate();
+                }
                 if (fallback.level() == 0) {
                     encodedLongSide = Math.max(info.frameWidth, info.frameHeight);
                 }

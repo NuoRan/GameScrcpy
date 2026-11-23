@@ -219,11 +219,24 @@ class VideoStreamerTest {
         final FakeEncoding.Session session = factory.awaitOpened();
         assertEquals(EncodingSession.NO_DEADLINE, session.awaitDeadline());
 
-        streamer.setBitrate(4_000_000);
+        assertTrue(streamer.setBitrate(4_000_000));
         streamer.requestKeyFrame();
         streamer.setPaused(false);
         assertEquals(List.of("paused true", "bitrate 4000000", "keyFrame", "paused false", "keyFrame"),
                 List.copyOf(session.calls));
+    }
+
+    @Test
+    void r10AnEncoderThatRefusesABitRateChangeTellsTheCaller() throws Exception {
+        factory.then(new Script());
+        start(settings(VideoCodec.H264), FakeEncoding.ENCODERS, true);
+        expectSession(1);
+        final FakeEncoding.Session session = factory.awaitOpened();
+        assertEquals(EncodingSession.NO_DEADLINE, session.awaitDeadline());
+
+        session.refusesBitrate = true;
+        assertFalse(streamer.setBitrate(4_000_000));
+        assertTrue(session.calls.contains("bitrate 4000000"), session.calls.toString());
     }
 
     @Test

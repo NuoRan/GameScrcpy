@@ -91,6 +91,7 @@ final class FakeEncoding {
         final BlockingQueue<Long> deadlines = new LinkedBlockingQueue<>();
         final boolean keyFramesOnRequest;
         volatile boolean closed;
+        volatile boolean refusesBitrate;
 
         long awaitDeadline() throws InterruptedException {
             final Long deadline = deadlines.poll(WAIT_SECONDS, TimeUnit.SECONDS);
@@ -141,18 +142,21 @@ final class FakeEncoding {
         }
 
         @Override
-        public void setBitrate(long bitrate) {
+        public boolean setBitrate(long bitrate) {
             calls.add("bitrate " + bitrate);
+            return !refusesBitrate;
         }
 
         @Override
-        public void requestKeyFrame() {
+        public boolean requestKeyFrame() {
             calls.add("keyFrame");
+            return true;
         }
 
         @Override
-        public void setPaused(boolean paused) {
+        public boolean setPaused(boolean paused) {
             calls.add("paused " + paused);
+            return true;
         }
 
         @Override

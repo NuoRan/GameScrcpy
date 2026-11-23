@@ -3,6 +3,7 @@ package com.gamescrcpy.server.input;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.InputDevice;
+import android.view.InputEvent;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -28,6 +29,7 @@ public final class InputController {
     private final Supplier<TouchGeometry> geometry;
     private final BooleanSupplier screenOn;
     private final TouchPlanner planner;
+    private final InjectionReports reports;
     private final MotionEvent.PointerProperties[] properties = new MotionEvent.PointerProperties[POINTERS];
     private final MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[POINTERS];
     private final MotionEvent.PointerProperties[] scrollProperties = {new MotionEvent.PointerProperties()};
@@ -36,11 +38,12 @@ public final class InputController {
     private long backDownTime = -1;
 
     public InputController(InputInjector injector, TextInjector text, Supplier<TouchGeometry> geometry,
-                           BooleanSupplier screenOn, int touchLeadMillis) {
+                           BooleanSupplier screenOn, int touchLeadMillis, InjectionReports reports) {
         this.injector = injector;
         this.text = text;
         this.geometry = geometry;
         this.screenOn = screenOn;
+        this.reports = reports;
         this.planner = new TouchPlanner(touchLeadMillis);
         for (int i = 0; i < POINTERS; ++i) {
             properties[i] = new MotionEvent.PointerProperties();
@@ -92,7 +95,7 @@ public final class InputController {
         final long now = SystemClock.uptimeMillis();
         final MotionEvent event = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, scrollProperties,
                 scrollCoords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0);
-        injector.inject(event, current.displayId(), InputInjector.MODE_ASYNC);
+        inject(event, current.displayId());
         event.recycle();
     }
 
@@ -138,8 +141,12 @@ public final class InputController {
         final int flags = planned.canceled && Build.VERSION.SDK_INT >= 33 ? FLAG_CANCELED : 0;
         final MotionEvent event = MotionEvent.obtain(planned.downTime, planned.eventTime, planned.action,
                 planned.pointerCount, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flags);
-        injector.inject(event, planned.displayId, InputInjector.MODE_ASYNC);
+        inject(event, planned.displayId);
         event.recycle();
+    }
+
+    private boolean inject(InputEvent event, int displayId) {
+        return reports.check(injector.inject(event, displayId, InputInjector.MODE_ASYNC));
     }
 
     private void injectKey(long downTime, long eventTime, int action, int keyCode, int repeat, int metaState,
@@ -148,9 +155,9 @@ public final class InputController {
                 KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags, InputDevice.SOURCE_KEYBOARD);
         final int displayId = keyDisplay();
         if (text.busy()) {
-            text.submit(() -> injector.inject(event, displayId, InputInjector.MODE_ASYNC));
+            text.submit(() -> inject(event, displayId));
         } else {
-            injector.inject(event, displayId, InputInjector.MODE_ASYNC);
+            inject(event, displayId);
         }
     }
 

@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import java.io.IOException
 import kotlin.concurrent.thread
 
@@ -277,21 +278,37 @@ class CompanionService : Service(), ProjectionHost {
         if (overlay != null) {
             return
         }
-        val created = try {
-            CursorOverlay(this, ::overlayChanged)
+        var created: CursorOverlay? = null
+        val attached = try {
+            val attempt = CursorOverlay(this, ::overlayChanged)
+            created = attempt
+            attempt.attach()
+            true
         } catch (e: RuntimeException) {
-            null
+            reportOverlayFailure(e)
+            runCatching { created?.detach() }
+            false
         }
-        if (created != null && created.attach()) {
-            created.showHints(hintItems)
-            created.hintState(hintState)
-            created.cursorLook(options.cursorSize, options.cursorStyle)
-            overlay = created
+        val shown = if (attached) created else null
+        if (shown != null) {
+            shown.showHints(hintItems)
+            shown.hintState(hintState)
+            shown.cursorLook(options.cursorSize, options.cursorStyle)
+            overlay = shown
             overlayChanged(OverlayInfo(granted = true, width = 0, height = 0, rotation = rotation()))
         } else {
             overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = rotation()))
         }
         refreshTopHint()
+    }
+
+    private fun reportOverlayFailure(error: RuntimeException) {
+        when (val failure = OverlayFailures.of(PhonePermissions.overlay(this), error)) {
+            OverlayFailure.PermissionDenied -> Log.w(TAG,
+                "the cursor overlay was refused: ${OverlayFailures.describe(error)}", error)
+            is OverlayFailure.Failed -> Log.w(TAG,
+                "the cursor overlay cannot be shown although the permission is granted: ${failure.error}", error)
+        }
     }
 
     private fun applyOptions() {
@@ -486,6 +503,7 @@ class CompanionService : Service(), ProjectionHost {
         const val ACTION_PAIR = "com.gamescrcpy.companion.action.PAIR"
         const val ACTION_CONNECT = "com.gamescrcpy.companion.action.CONNECT"
         const val ACTION_STOP = "com.gamescrcpy.companion.action.STOP"
+        private const val TAG = "GameScrcpy"
         private const val SOCKET = "gamescrcpy-companion"
         private const val CHANNEL = "companion"
         private const val NOTIFICATION_ID = 1

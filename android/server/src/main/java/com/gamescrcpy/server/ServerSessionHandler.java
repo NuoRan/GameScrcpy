@@ -51,6 +51,7 @@ import com.gamescrcpy.server.device.ScreenshotService;
 import com.gamescrcpy.server.device.ShowTouches;
 import com.gamescrcpy.server.device.SystemPanels;
 import com.gamescrcpy.server.device.DisplaySnapshot;
+import com.gamescrcpy.server.input.InjectionReports;
 import com.gamescrcpy.server.input.InputController;
 import com.gamescrcpy.server.input.TextInjector;
 import com.gamescrcpy.server.input.TouchGeometry;
@@ -117,10 +118,13 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             final InputInjector injector = InputInjector.create(reason -> notice(ErrorCode.INJECTION_DENIED,
                     "input injection is not permitted (INJECT_EVENTS): " + reason));
+            final InjectionReports refusals = new InjectionReports(
+                    message -> notice(NoticeLevel.WARNING, ErrorCode.INJECTION_DENIED, message),
+                    android.os.SystemClock::uptimeMillis);
             final TextInjector text = new TextInjector(injector, clipboard,
-                    reason -> notice(ErrorCode.CLIPBOARD_DENIED, reason));
+                    reason -> notice(ErrorCode.CLIPBOARD_DENIED, reason), refusals);
             created = new InputController(injector, text, this::touchGeometry, PowerState::interactive,
-                    touchLeadMillis);
+                    touchLeadMillis, refusals);
         } catch (PlatformException e) {
             Log.w("input will not be injected", e);
         }

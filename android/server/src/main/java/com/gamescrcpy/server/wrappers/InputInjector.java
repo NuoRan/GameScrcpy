@@ -19,6 +19,8 @@ public final class InputInjector {
     private final Method setDisplayId;
     private final Consumer<String> permissionDenied;
     private boolean permissionReported;
+    private boolean failureReported;
+    private boolean displayReported;
 
     private InputInjector(InputManager manager, Method inject, Method setDisplayId, Consumer<String> permissionDenied) {
         this.manager = manager;
@@ -48,6 +50,11 @@ public final class InputInjector {
             if (setDisplayId != null) {
                 setDisplayId.invoke(event, displayId);
             } else if (displayId != 0) {
+                if (!displayReported) {
+                    displayReported = true;
+                    Log.w("this phone cannot send input to display " + displayId
+                            + "; input for displays other than the main one is dropped");
+                }
                 return false;
             }
             final boolean injected = (boolean) inject.invoke(manager, event, mode);
@@ -56,13 +63,33 @@ public final class InputInjector {
             }
             return injected;
         } catch (InvocationTargetException e) {
-            if (e.getCause() instanceof SecurityException denied && !permissionReported) {
-                permissionReported = true;
-                permissionDenied.accept(String.valueOf(denied.getMessage()));
+            final Throwable cause = e.getCause() != null ? e.getCause() : e;
+            if (cause instanceof SecurityException denied) {
+                deny(denied);
+            } else {
+                reportFailure(cause);
             }
             return false;
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (SecurityException denied) {
+            deny(denied);
             return false;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            reportFailure(e);
+            return false;
+        }
+    }
+
+    private void deny(SecurityException denied) {
+        if (!permissionReported) {
+            permissionReported = true;
+            permissionDenied.accept(String.valueOf(denied.getMessage()));
+        }
+    }
+
+    private void reportFailure(Throwable error) {
+        if (!failureReported) {
+            failureReported = true;
+            Log.w("the phone refuses injected input", error);
         }
     }
 }

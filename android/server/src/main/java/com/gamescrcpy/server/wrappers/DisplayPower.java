@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.os.Build;
 import android.os.IBinder;
 import android.system.Os;
+import com.gamescrcpy.server.Log;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,50 +14,82 @@ public final class DisplayPower {
     private static final int POWER_MODE_OFF = 0;
     private static final int POWER_MODE_NORMAL = 2;
 
-    private interface Tokens {
-        List<IBinder> get() throws ReflectiveOperationException;
+    interface Screen {
+        String name();
+
+        void setPowerMode(boolean on) throws ReflectiveOperationException;
     }
 
-    private final Method setPowerMode;
-    private final Tokens tokens;
+    interface Screens {
+        List<Screen> get() throws ReflectiveOperationException;
+    }
 
-    private DisplayPower(Method setPowerMode, Tokens tokens) {
-        this.setPowerMode = setPowerMode;
-        this.tokens = tokens;
+    private final Screens screens;
+    private final Screen builtIn;
+
+    DisplayPower(Screens screens, Screen builtIn) {
+        this.screens = screens;
+        this.builtIn = builtIn;
     }
 
     public static DisplayPower create() throws PlatformException {
         try {
             final Class<?> surfaceControl = Class.forName("android.view.SurfaceControl");
-            return new DisplayPower(surfaceControl.getMethod("setDisplayPowerMode", IBinder.class, int.class),
-                    tokens(surfaceControl));
+            final Method setPowerMode = surfaceControl.getMethod("setDisplayPowerMode", IBinder.class, int.class);
+            return new DisplayPower(screens(surfaceControl, setPowerMode), builtIn(surfaceControl, setPowerMode));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             throw new PlatformException("the screen cannot be turned off here", e);
         }
     }
 
     public void set(boolean on) throws PlatformException {
-        final int mode = on ? POWER_MODE_NORMAL : POWER_MODE_OFF;
+        final List<Screen> targets;
         try {
-            for (IBinder token : tokens.get()) {
-                setPowerMode.invoke(null, token, mode);
-            }
+            targets = screens.get();
         } catch (ReflectiveOperationException | RuntimeException e) {
-            throw new PlatformException("cannot turn the screen " + (on ? "on" : "off"), e);
+            throw new PlatformException("cannot list the displays to turn " + (on ? "on" : "off"), e);
+        }
+        int switched = 0;
+        Throwable failure = null;
+        boolean fallbackTried = false;
+        for (Screen screen : targets) {
+            try {
+                screen.setPowerMode(on);
+                ++switched;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                failure = e;
+                final boolean fallback = !fallbackTried && builtIn != null;
+                Log.w("cannot switch " + screen.name() + (on ? " on" : " off")
+                        + (fallback ? "; trying the built-in display" : ""), e);
+                if (fallback) {
+                    fallbackTried = true;
+                    try {
+                        builtIn.setPowerMode(on);
+                        ++switched;
+                    } catch (ReflectiveOperationException | RuntimeException fallbackFailure) {
+                        failure = fallbackFailure;
+                        Log.w("cannot switch the built-in display " + (on ? "on" : "off"), fallbackFailure);
+                    }
+                }
+            }
+        }
+        if (targets.isEmpty() && builtIn != null) {
+            try {
+                builtIn.setPowerMode(on);
+                ++switched;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                failure = e;
+                Log.w("cannot switch the built-in display " + (on ? "on" : "off"), e);
+            }
+        }
+        if (switched == 0) {
+            throw new PlatformException("cannot turn the screen " + (on ? "on" : "off"), failure);
         }
     }
 
-    private static Tokens tokens(Class<?> surfaceControl) throws ReflectiveOperationException {
+    private static Screens screens(Class<?> surfaceControl, Method setPowerMode) throws ReflectiveOperationException {
         if (Build.VERSION.SDK_INT < 29) {
-            final Method builtIn = surfaceControl.getMethod("getBuiltInDisplay", int.class);
-            return () -> List.of((IBinder) builtIn.invoke(null, 0));
-        }
-        if (Build.VERSION.SDK_INT >= 34 && "honor".equalsIgnoreCase(Build.BRAND)) {
-            try {
-                final Method internal = surfaceControl.getMethod("getInternalDisplayToken");
-                return () -> List.of((IBinder) internal.invoke(null));
-            } catch (NoSuchMethodException e) {
-            }
+            return List::of;
         }
         Method ids;
         Method token;
@@ -74,11 +107,38 @@ public final class DisplayPower {
         final Method idsMethod = ids;
         final Method tokenMethod = token;
         return () -> {
-            final List<IBinder> result = new ArrayList<>();
+            final List<Screen> result = new ArrayList<>();
             for (long id : (long[]) idsMethod.invoke(null)) {
-                result.add((IBinder) tokenMethod.invoke(null, id));
+                result.add(screen("display " + id, setPowerMode, tokenMethod, id));
             }
             return result;
+        };
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Screen builtIn(Class<?> surfaceControl, Method setPowerMode) {
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                return screen("the built-in display", setPowerMode, surfaceControl.getMethod("getInternalDisplayToken"));
+            }
+            return screen("the built-in display", setPowerMode, surfaceControl.getMethod("getBuiltInDisplay", int.class),
+                    0);
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    private static Screen screen(String name, Method setPowerMode, Method token, Object... tokenArguments) {
+        return new Screen() {
+            @Override
+            public String name() {
+                return name;
+            }
+
+            @Override
+            public void setPowerMode(boolean on) throws ReflectiveOperationException {
+                setPowerMode.invoke(null, token.invoke(null, tokenArguments), on ? POWER_MODE_NORMAL : POWER_MODE_OFF);
+            }
         };
     }
 

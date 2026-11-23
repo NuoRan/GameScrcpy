@@ -276,6 +276,33 @@ class VideoControllerTest {
     }
 
     @Test
+    void r10AnEncoderThatRefusesABitRateChangeStopsTheRateControl() throws Exception {
+        factory.then(new Script().frame(1, true, 0x65));
+        video.configure(configure(VideoSource.DISPLAY));
+        final Pipe pipe = new Pipe();
+        video.videoChannelOpened(new StreamEndpoint(pipe));
+        pipe.nextPacket();
+        pipe.nextPacket();
+        final FakeEncoding.Session session = factory.awaitOpened();
+        session.refusesBitrate = true;
+
+        video.receiverReport(report(50_000, 51_000, 100_000));
+        video.receiverReport(report(50_000, 160_000, 50_000));
+        assertTrue(bitratesOf(session).contains("bitrate 3400000"), session.calls.toString());
+
+        for (int i = 0; i < 12; ++i) {
+            video.receiverReport(report(50_000, 400_000, 0));
+        }
+        assertEquals(1, bitratesOf(session).size(), session.calls.toString());
+    }
+
+    private static List<String> bitratesOf(FakeEncoding.Session session) {
+        synchronized (session.calls) {
+            return session.calls.stream().filter(call -> call.startsWith("bitrate")).toList();
+        }
+    }
+
+    @Test
     void anEncoderTheLinkCannotCarryAtItsFloorStreamsSmallerWithANotice() throws Exception {
         final AtomicLong now = new AtomicLong(1_000_000);
         final VideoController stepping = controller(FakeEncoding.ENCODERS, now::get, (e, w, h) -> Math.max(w, h) <= 1920);
@@ -436,16 +463,28 @@ class VideoControllerTest {
     }
 
     @Test
-    void aDisplayThatKeepsTurningSidewaysIsStreamedAsItIs() {
+    void r10AnIndependentDisplayKeepsFollowingEveryTurn() {
         final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
         apps.configure(independent(0, 0, 0));
         apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
         apps.displayChanged(snapshot(7, 1080, 2400, 3, 420));
         apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
-        assertEquals(2, screens.calls.stream().filter(call -> call.startsWith("resize")).count());
-        apps.displayChanged(snapshot(7, 2400, 1080, 0, 420));
-        apps.displayChanged(snapshot(7, 1080, 2400, 1, 420));
-        assertEquals(3, screens.calls.stream().filter(call -> call.startsWith("resize")).count());
+        apps.displayChanged(snapshot(7, 1080, 2400, 3, 420));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        assertEquals(List.of("resize 7 2400x1080 420", "resize 7 1080x2400 420", "resize 7 2400x1080 420",
+                "resize 7 1080x2400 420", "resize 7 2400x1080 420"),
+                List.copyOf(screens.calls.subList(1, screens.calls.size())));
+        apps.close();
+    }
+
+    @Test
+    void r10ADisplayThatAlreadyHasTheSnapshotsSizeIsNotResizedAgain() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(0, 0, 0));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        assertEquals(1, screens.calls.stream().filter(call -> call.startsWith("resize")).count());
         apps.close();
     }
 

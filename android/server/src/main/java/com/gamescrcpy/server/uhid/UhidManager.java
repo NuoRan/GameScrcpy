@@ -16,6 +16,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 public final class UhidManager {
 
@@ -27,29 +31,24 @@ public final class UhidManager {
         List<InputDevices.Device> list();
 
         boolean vibrates(int id);
-    }
 
-    public interface Pause {
-        void pause(long millis) throws InterruptedException;
+        AutoCloseable watch(Consumer<InputDevices.Device> added);
     }
 
     public static final int MAX_DEVICES = 8;
     public static final int MAX_FEATURES = 16;
     public static final long STATUS_LIMIT_MS = 1500;
-    public static final long STATUS_STEP_MS = 100;
 
     private final UhidFile.Opener opener;
     private final Client client;
     private final Inputs inputs;
-    private final Pause pause;
     private final Map<Integer, UhidDevice> devices = new LinkedHashMap<>();
     private final Map<Integer, Map<Integer, byte[]>> features = new LinkedHashMap<>();
 
-    public UhidManager(UhidFile.Opener opener, Client client, Inputs inputs, Pause pause) {
+    public UhidManager(UhidFile.Opener opener, Client client, Inputs inputs) {
         this.opener = opener;
         this.client = client;
         this.inputs = inputs;
-        this.pause = pause;
     }
 
     public static UhidManager onPhone(UhidFile.Opener opener, Client client) {
@@ -66,11 +65,16 @@ public final class UhidManager {
                 public boolean vibrates(int id) {
                     return devices.vibrates(id);
                 }
+
+                @Override
+                public AutoCloseable watch(Consumer<InputDevices.Device> added) {
+                    return devices.watch(added);
+                }
             };
         } catch (PlatformException e) {
-            Log.w("input devices cannot be listed: new UHID devices are taken as recognized", e);
+            Log.w("input devices cannot be listed: new UHID devices stay unconfirmed", e);
         }
-        return new UhidManager(opener, client, inputs, millis -> Thread.sleep(millis)); // source-rule-allow R9: the phone gets 1.5 s to show a new UHID device, looked for every 100 ms
+        return new UhidManager(opener, client, inputs);
     }
 
     public static boolean available(UhidFile.Opener opener) {
@@ -168,44 +172,72 @@ public final class UhidManager {
     }
 
     private void watch(UhidDevice device, int vendorId, int productId, Set<Integer> before) {
-        final Thread watcher = new Thread(ThreadPriority.atDefault(() -> lookFor(device, vendorId, productId, before)),
+        if (inputs == null) {
+            reportUnlessGone(device, false, false);
+            return;
+        }
+        final BlockingQueue<InputDevices.Device> added = new LinkedBlockingQueue<>();
+        final AutoCloseable registration;
+        try {
+            registration = inputs.watch(added::offer);
+        } catch (RuntimeException e) {
+            Log.w("cannot hear of new input devices on this phone: UHID device " + device.id()
+                    + " stays unconfirmed", e);
+            reportUnlessGone(device, false, false);
+            return;
+        }
+        final Thread watcher = new Thread(ThreadPriority.atDefault(
+                () -> lookFor(device, vendorId, productId, before, added, registration)),
                 "gs-uhid-status-" + device.id());
         watcher.setDaemon(true);
         watcher.start();
     }
 
-    private void lookFor(UhidDevice device, int vendorId, int productId, Set<Integer> before) {
-        if (inputs == null) {
-            reportUnlessGone(device, true, false);
-            return;
-        }
-        long waited = 0;
-        while (!device.destroyed()) {
-            final Integer found = appeared(vendorId, productId, before);
-            if (found != null) {
-                reportUnlessGone(device, true, vibrates(found));
+    private void lookFor(UhidDevice device, int vendorId, int productId, Set<Integer> before,
+                         BlockingQueue<InputDevices.Device> added, AutoCloseable registration) {
+        try {
+            final InputDevices.Device existing = appeared(vendorId, productId, before);
+            if (existing != null) {
+                reportUnlessGone(device, true, vibrates(existing.id()));
                 return;
             }
-            if (waited >= STATUS_LIMIT_MS) {
-                Log.w("UHID device " + device.id() + " did not show up among the phone's input devices");
-                reportUnlessGone(device, false, false);
-                return;
+            final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STATUS_LIMIT_MS);
+            while (!device.destroyed()) {
+                final long remaining = deadline - System.nanoTime();
+                final InputDevices.Device found = remaining > 0 ? added.poll(remaining, TimeUnit.NANOSECONDS) : null;
+                if (found == null) {
+                    if (!device.destroyed()) {
+                        Log.w("UHID device " + device.id() + " did not show up among the phone's input devices within "
+                                + STATUS_LIMIT_MS + " ms");
+                        reportUnlessGone(device, false, false);
+                    }
+                    return;
+                }
+                if (!before.contains(found.id()) && found.vendorId() == vendorId && found.productId() == productId) {
+                    reportUnlessGone(device, true, vibrates(found.id()));
+                    return;
+                }
             }
-            try {
-                pause.pause(STATUS_STEP_MS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-            waited += STATUS_STEP_MS;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            close(registration);
         }
     }
 
-    private Integer appeared(int vendorId, int productId, Set<Integer> before) {
+    private static void close(AutoCloseable registration) {
+        try {
+            registration.close();
+        } catch (Exception e) {
+            Log.w("cannot stop hearing of new input devices", e);
+        }
+    }
+
+    private InputDevices.Device appeared(int vendorId, int productId, Set<Integer> before) {
         try {
             for (InputDevices.Device each : inputs.list()) {
                 if (!before.contains(each.id()) && each.vendorId() == vendorId && each.productId() == productId) {
-                    return each.id();
+                    return each;
                 }
             }
         } catch (RuntimeException e) {

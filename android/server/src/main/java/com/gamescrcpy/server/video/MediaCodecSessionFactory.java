@@ -436,6 +436,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         private final int keyFrameIntervalSeconds;
         private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         private final Output output = new Output();
+        private final ParameterFailures failures = new ParameterFailures();
         private boolean endPending;
 
         Session(MediaCodec codec, Surface surface, Runnable projection, int keyFrameIntervalSeconds) {
@@ -517,24 +518,24 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         }
 
         @Override
-        public void setBitrate(long bitrate) {
+        public boolean setBitrate(long bitrate) {
             final Bundle parameters = new Bundle();
             parameters.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, (int) Math.min(bitrate, Integer.MAX_VALUE));
-            setParameters(parameters);
+            return setParameters(ParameterFailures.Parameter.BIT_RATE, parameters);
         }
 
         @Override
-        public void requestKeyFrame() {
+        public boolean requestKeyFrame() {
             final Bundle parameters = new Bundle();
             parameters.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-            setParameters(parameters);
+            return setParameters(ParameterFailures.Parameter.KEY_FRAME, parameters);
         }
 
         @Override
-        public void setPaused(boolean paused) {
+        public boolean setPaused(boolean paused) {
             final Bundle parameters = new Bundle();
             parameters.putInt(MediaCodec.PARAMETER_KEY_SUSPEND, paused ? 1 : 0);
-            setParameters(parameters);
+            return setParameters(ParameterFailures.Parameter.PAUSE, parameters);
         }
 
         @Override
@@ -542,10 +543,15 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
             return formatSummary(codec, keyFrameIntervalSeconds);
         }
 
-        private void setParameters(Bundle parameters) {
+        private boolean setParameters(ParameterFailures.Parameter parameter, Bundle parameters) {
             try {
                 codec.setParameters(parameters);
-            } catch (IllegalStateException ignored) {
+                return true;
+            } catch (IllegalStateException e) {
+                if (failures.first(parameter)) {
+                    Log.w("the encoder did not take " + parameter.description(), e);
+                }
+                return false;
             }
         }
 
