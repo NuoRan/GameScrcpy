@@ -302,6 +302,7 @@ Item {
                         font.weight: Theme.type.micro.weight
                         Accessible.role: Accessible.Heading
                         Accessible.name: entry.modelData.label ?? ""
+                        Accessible.ignored: !entry.heading
                     }
 
                     GroupItem {
