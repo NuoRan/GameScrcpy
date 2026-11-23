@@ -598,8 +598,7 @@ controls.jump.onPress(async () => {
     log.info("filled", 0);
 });
 controls.fire.onPress(async () => {
-    log.info("kept", await vision.changed(area(1)));
-    log.info("gone", await vision.changed(area(0)));
+    log.info("kept", await vision.changed(area(1)), "evicted", await vision.changed(area(0)));
 });
 )";
 
@@ -1493,8 +1492,7 @@ TEST_CASE("R11: vision.changed keeps the newest regions and forgets only the one
     rig.press(kKeyF);
     REQUIRE(rig.until([&] {
         feed();
-        return setup.lines.has(id, QStringLiteral("kept true")) &&
-               setup.lines.has(id, QStringLiteral("gone false"));
+        return setup.lines.has(id, QStringLiteral("kept true evicted false"));
     }));
     CHECK(logic.failures.isEmpty());
 }
