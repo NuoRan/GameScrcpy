@@ -389,7 +389,6 @@ private:
     void startCheck();
     void checkFinished();
     void checkRanTooLong();
-    void stopCheck();
     void setProblems(std::vector<ScriptProblem> problems);
     void rebuildProblems();
     void startTypes();

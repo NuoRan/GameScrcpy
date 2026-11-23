@@ -2190,7 +2190,7 @@ void ScriptWorkbench::checkRanTooLong()
     m_check.kill();
 }
 
-void ScriptWorkbench::stopCheck()
+void ScriptWorkbench::cancelCheck()
 {
     m_checkLimit.stop();
     m_checkAgain = false;
@@ -2201,11 +2201,6 @@ void ScriptWorkbench::stopCheck()
     }
     m_checkNotice = tr("The check was stopped before it finished");
     emit checkingChanged();
-}
-
-void ScriptWorkbench::cancelCheck()
-{
-    stopCheck();
 }
 
 void ScriptWorkbench::setProblems(std::vector<ScriptProblem> problems)

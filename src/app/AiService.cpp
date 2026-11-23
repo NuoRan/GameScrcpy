@@ -910,9 +910,8 @@ QString saidBy(const QString& sentence, const QString& message)
 
 bool picturesRefused(const ServiceError& said)
 {
-    static const QRegularExpression picture(
-        uR"(\b(image|images|picture|pictures|vision|multimodal|image_url|image-input)\b)"_s,
-        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression picture(uR"(\b(image|picture|vision|multimodal))"_s,
+                                            QRegularExpression::CaseInsensitiveOption);
     return picture.match(said.message).hasMatch() || picture.match(said.code).hasMatch();
 }
 
