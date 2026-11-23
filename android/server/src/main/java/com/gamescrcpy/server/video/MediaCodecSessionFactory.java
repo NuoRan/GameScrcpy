@@ -31,7 +31,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     static final int KEY_FRAME_INTERVAL_SECONDS = 3600;
     static final int FALLBACK_KEY_FRAME_INTERVAL_SECONDS = 10;
     static final int BLOCK_MODEL_MAX_IN_FLIGHT = 4;
-    static final int BLOCK_MODEL_IMAGE_COUNT = BLOCK_MODEL_MAX_IN_FLIGHT + 3;
+    static final int BLOCK_MODEL_AWAITING_MAX = 4;
+    static final int BLOCK_MODEL_IMAGE_COUNT = BLOCK_MODEL_MAX_IN_FLIGHT + 3 + BLOCK_MODEL_AWAITING_MAX;
     static final int INPUT_SURFACE_FPS_LIMIT = 100;
     static final int MAX_BLOCK_MODEL_FAILURES = 16;
     private static final long REPEAT_FRAME_AFTER_US = 100_000;
@@ -95,16 +96,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 || failedBefore) {
             return false;
         }
-        if (choice == Options.BLOCK_INPUT_ON) {
-            return true;
-        }
-        return encoder.startsWith("c2.qti.") && peakFps > INPUT_SURFACE_FPS_LIMIT;
-    }
-
-    private boolean blockModelDeclined(String encoder, int peakFps) {
-        return blockInput == Options.BLOCK_INPUT_AUTOMATIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                && encoder.startsWith("c2.") && !encoder.startsWith("c2.qti.") && !blockModelFailed(encoder)
-                && peakFps > INPUT_SURFACE_FPS_LIMIT;
+        return choice == Options.BLOCK_INPUT_ON || peakFps > INPUT_SURFACE_FPS_LIMIT;
     }
 
     static int peakFrameRate(DisplaySnapshot display, VideoSettings settings) {
@@ -119,17 +111,13 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     public EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
                                 boolean keyFramesOnRequest) throws EncoderException {
         final int intervalSeconds = keyFrameIntervalSeconds(keyFramesOnRequest);
-        final int peakFps = peakFrameRate(display, settings);
         if (blockModelWanted(attempt.encoder(), blockInput, Build.VERSION.SDK_INT,
-                blockModelFailed(attempt.encoder()), peakFps)) {
+                blockModelFailed(attempt.encoder()), peakFrameRate(display, settings))) {
             final EncodingSession block = openBlockModel(attempt, display, settings, keyFramesOnRequest,
                     intervalSeconds);
             if (block != null) {
                 return block;
             }
-        } else if (blockModelDeclined(attempt.encoder(), peakFps)) {
-            Log.i(attempt.encoder()
-                    + " uses the input surface: the block model is chosen on its own only for Qualcomm encoders");
         }
         MediaCodec codec = null;
         Surface surface = null;
