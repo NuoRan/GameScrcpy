@@ -126,6 +126,10 @@ private:
     void networkEnabled(std::uint64_t attempt, const std::string& id, const std::optional<adb::AdbError>& problem);
     void networkTick();
     void probe();
+    void startProbes();
+    void expireProbes(std::chrono::steady_clock::time_point now);
+    void finishProbe(QTcpSocket* socket);
+    [[nodiscard]] std::vector<std::uint32_t> takeConnectedProbes();
     void dropProbes();
     void identify(std::vector<std::uint32_t> open);
     void identified(std::uint64_t attempt, const QString& found, const std::vector<std::uint32_t>& rejected);
@@ -169,7 +173,14 @@ private:
     std::string m_networkId;
     QTimer m_networkRounds;
     std::chrono::steady_clock::time_point m_networkDeadline;
-    std::vector<QTcpSocket*> m_probes;
+    struct Probe {
+        QTcpSocket* socket = nullptr;
+        std::chrono::steady_clock::time_point startedAt;
+    };
+    std::vector<Probe> m_probes;
+    std::vector<std::uint32_t> m_probeQueue;
+    std::vector<std::uint32_t> m_answered;
+    std::size_t m_probeCount = 0;
     std::vector<std::uint32_t> m_rejected;
     bool m_identifying = false;
     std::mutex m_postMutex;

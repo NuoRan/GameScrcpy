@@ -29,9 +29,11 @@ namespace gs::app {
 namespace {
 
 constexpr std::chrono::milliseconds kDiscoveryInterval{2000};
-constexpr std::chrono::milliseconds kNetworkRound{3000};
+constexpr std::chrono::milliseconds kDeadlineCheck{250};
+constexpr std::chrono::milliseconds kProbeBudget{4000};
 constexpr std::chrono::minutes kNetworkSearch{5};
 constexpr std::size_t kMostLanHosts = 1024;
+constexpr std::size_t kMostProbes = 128;
 
 std::vector<LanAddress> ownAddresses()
 {
@@ -64,7 +66,7 @@ WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings
     s_instance = this;
     m_discovery.setInterval(kDiscoveryInterval); // source-rule-allow R9: wireless adb services are looked up again; adb has no discovery event
     connect(&m_discovery, &QTimer::timeout, this, &WirelessController::poll);
-    m_networkRounds.setInterval(kNetworkRound); // source-rule-allow R9: the probe round is the measurement itself
+    m_networkRounds.setInterval(kDeadlineCheck); // source-rule-allow R9: the search watches its own deadline; probe results arrive on the socket signals
     connect(&m_networkRounds, &QTimer::timeout, this, &WirelessController::networkTick);
 }
 
@@ -477,47 +479,101 @@ void WirelessController::networkEnabled(std::uint64_t attempt, const std::string
 
 void WirelessController::networkTick()
 {
-    std::vector<std::uint32_t> open;
-    for (QTcpSocket* socket : m_probes) {
-        if (socket->state() == QAbstractSocket::ConnectedState) {
-            open.push_back(socket->peerAddress().toIPv4Address());
-        }
-    }
-    dropProbes();
     if (m_networkState != u"searching") {
         m_networkRounds.stop();
+        dropProbes();
         return;
     }
-    if (!open.empty() && !m_identifying) {
-        identify(std::move(open));
-    }
-    if (std::chrono::steady_clock::now() >= m_networkDeadline) {
+    const auto now = std::chrono::steady_clock::now();
+    if (now >= m_networkDeadline) {
         m_networkRounds.stop();
         m_identifyTask.request_stop();
+        dropProbes();
         setNetwork(QStringLiteral("notFound"));
         return;
     }
-    probe();
+    expireProbes(now);
+    const std::vector<std::uint32_t> open = takeConnectedProbes();
+    if (!open.empty() && !m_identifying) {
+        identify(open);
+    }
 }
 
 void WirelessController::probe()
 {
-    const std::vector<LanAddress> own = ownAddresses();
-    for (const std::uint32_t host : lanHosts(own, kMostLanHosts)) {
-        if (std::ranges::find(m_rejected, host) != m_rejected.end()) {
-            continue;
+    m_probeQueue.clear();
+    for (const std::uint32_t host : lanHosts(ownAddresses(), kMostLanHosts)) {
+        const bool seen = std::ranges::find(m_rejected, host) != m_rejected.end() ||
+                          std::ranges::find(m_probeQueue, host) != m_probeQueue.end();
+        if (!seen) {
+            m_probeQueue.push_back(host);
         }
-        auto* socket = new QTcpSocket(this);
-        socket->connectToHost(QHostAddress(host), kNetworkPort);
-        m_probes.push_back(socket);
     }
+    startProbes();
+}
+
+void WirelessController::startProbes()
+{
+    while (!m_probeQueue.empty() && m_probeCount < kMostProbes) {
+        const std::uint32_t host = m_probeQueue.front();
+        m_probeQueue.erase(m_probeQueue.begin());
+        QTcpSocket* socket = new QTcpSocket(this);
+        m_probes.push_back({socket, std::chrono::steady_clock::now()});
+        ++m_probeCount;
+        connect(socket, &QTcpSocket::connected, this, [this, socket, host] {
+            m_answered.push_back(host);
+            finishProbe(socket);
+        });
+        connect(socket, &QTcpSocket::errorOccurred, this, [this, socket] { finishProbe(socket); });
+        socket->connectToHost(QHostAddress(host), kNetworkPort);
+    }
+}
+
+void WirelessController::expireProbes(std::chrono::steady_clock::time_point now)
+{
+    std::vector<QTcpSocket*> silent;
+    for (const Probe& probe : m_probes) {
+        if (now - probe.startedAt >= kProbeBudget) {
+            silent.push_back(probe.socket);
+        }
+    }
+    if (silent.empty()) {
+        return;
+    }
+    qInfo().noquote() << silent.size() << "address(es) did not answer within"
+                      << std::chrono::milliseconds(kProbeBudget).count() << "ms while looking for" << m_networkPhone;
+    for (QTcpSocket* socket : silent) {
+        socket->abort();
+    }
+}
+
+void WirelessController::finishProbe(QTcpSocket* socket)
+{
+    const auto found = std::ranges::find(m_probes, socket, &Probe::socket);
+    if (found == m_probes.end()) {
+        return;
+    }
+    m_probes.erase(found);
+    if (m_probeCount > 0) {
+        --m_probeCount;
+    }
+    socket->deleteLater();
+    startProbes();
+}
+
+std::vector<std::uint32_t> WirelessController::takeConnectedProbes()
+{
+    return std::exchange(m_answered, {});
 }
 
 void WirelessController::dropProbes()
 {
-    for (QTcpSocket* socket : std::exchange(m_probes, {})) {
-        socket->abort();
-        socket->deleteLater();
+    m_probeQueue.clear();
+    m_probeCount = 0;
+    m_answered.clear();
+    for (const Probe& probe : std::exchange(m_probes, {})) {
+        probe.socket->abort();
+        probe.socket->deleteLater();
     }
 }
 
@@ -528,17 +584,12 @@ void WirelessController::identify(std::vector<std::uint32_t> open)
     base::Reaper::shared().retireThread(m_identifyTask);
     m_identifyTask = std::jthread([this, attempt, open = std::move(open), id = m_networkId,
                                    client = m_adb](const std::stop_token& stop) {
-        std::vector<std::string> known;
-        if (const adb::AdbResult<std::vector<adb::DeviceEntry>> devices = client.devices(); devices) {
-            for (const adb::DeviceEntry& device : *devices) {
-                known.push_back(device.serial);
-            }
-        }
         QString found;
         std::vector<std::uint32_t> rejected;
+        std::vector<std::string> connected;
         for (const std::uint32_t host : open) {
             if (stop.stop_requested()) {
-                return;
+                break;
             }
             const std::string address =
                 std::format("{}:{}", QHostAddress(host).toString().toStdString(), kNetworkPort);
@@ -546,17 +597,22 @@ void WirelessController::identify(std::vector<std::uint32_t> open)
             if (!serial) {
                 continue;
             }
+            connected.push_back(*serial);
+            bool mine = false;
             if (client.waitForDevice(*serial, stop)) {
                 const adb::AdbResult<adb::DeviceInfo> info = adb::readDeviceInfo(client, *serial);
-                if (info && info->id == id) {
-                    found = QString::fromStdString(*serial);
-                    break;
-                }
+                mine = info && info->id == id;
             }
-            if (std::ranges::find(known, *serial) == known.end()) {
-                (void)client.disconnect(*serial);
+            if (mine) {
+                found = QString::fromStdString(*serial);
+                break;
             }
             rejected.push_back(host);
+        }
+        for (const std::string& serial : connected) {
+            if (found != QString::fromStdString(serial)) {
+                (void)client.disconnect(serial, stop);
+            }
         }
         post([this, attempt, found, rejected = std::move(rejected)] { identified(attempt, found, rejected); });
     });
