@@ -39,6 +39,8 @@ namespace gs::app {
 
 class InputController;
 
+[[nodiscard]] QString problemTextOf(const script::Report& report, bool sandboxed);
+
 class LaneAccess
 {
 public:

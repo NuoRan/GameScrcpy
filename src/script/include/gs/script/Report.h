@@ -13,6 +13,8 @@ namespace gs::script {
 using ScriptId = std::uint32_t;
 using TaskId = std::uint64_t;
 
+inline constexpr std::string_view kBlueprintNotCompiled = "script.blueprint-not-compiled";
+
 enum class ReportKind : std::uint8_t {
     Log,
     ScriptLoaded,
@@ -50,6 +52,8 @@ struct Report {
     ScriptId script = 0;
     TaskId task = 0;
     std::string handler;
+    std::string code;
+    std::string subject;
     std::string message;
     SourceLocation location;
     std::string stack;

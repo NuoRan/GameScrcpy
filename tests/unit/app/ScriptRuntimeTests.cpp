@@ -1710,6 +1710,35 @@ TEST_CASE("logic hears the mirror window gain and lose the focus, and window.foc
     CHECK(logic.failures.isEmpty());
 }
 
+TEST_CASE("R10: a blueprint that could not be compiled says so from its report code, not from its English text")
+{
+    const Application application;
+    script::Report compiled;
+    compiled.kind = script::ReportKind::ScriptFailed;
+    compiled.message = "The blueprint other.gsbp could not be compiled";
+    compiled.code = std::string(script::kBlueprintNotCompiled);
+    compiled.subject = "logic.gsbp";
+    compiled.location.module = "logic.gsbp";
+    CHECK(problemTextOf(compiled, false) ==
+          QStringLiteral("Logic error: The blueprint logic.gsbp could not be compiled"));
+
+    script::Report imported;
+    imported.kind = script::ReportKind::ScriptFailed;
+    imported.message = "Cannot import './library.gsbp' from main.ts: The blueprint library.gsbp could not be compiled";
+    imported.code = std::string(script::kBlueprintNotCompiled);
+    imported.subject = "library.gsbp";
+    imported.location = {.module = "main.ts", .line = 1};
+    CHECK(problemTextOf(imported, false) ==
+          QStringLiteral("Logic error: main.ts line 1: The blueprint library.gsbp could not be compiled"));
+
+    script::Report other;
+    other.kind = script::ReportKind::ScriptFailed;
+    other.message = "The blueprint logic.gsbp could not be compiled";
+    other.location.module = "logic.gsbp";
+    CHECK(problemTextOf(other, false) ==
+          QStringLiteral("Logic error: The blueprint logic.gsbp could not be compiled"));
+}
+
 TEST_CASE("logic retunes a component on the phone's engine, offers the change to profile.save and puts it back when "
           "it stops (ADR-0091)")
 {

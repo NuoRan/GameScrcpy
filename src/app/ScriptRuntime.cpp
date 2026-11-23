@@ -3299,40 +3299,46 @@ void ScriptRuntime::handle(const script::Report& report)
     }
 }
 
-QString ScriptRuntime::problemOf(const script::Report& report) const
+QString problemTextOf(const script::Report& report, bool sandboxed)
 {
+    const auto translated = [](const char* text) {
+        return QCoreApplication::translate("ScriptRuntime", text);
+    };
     if (report.kind == script::ReportKind::MemoryLimit) {
-        return tr("Logic error: it used too much memory and was stopped");
+        return translated("Logic error: it used too much memory and was stopped");
     }
-    if (m_sandboxed && report.kind == script::ReportKind::ScriptFailed && report.message == scripthost::kStoppedText) {
-        return tr("The extension's logic stopped unexpectedly");
+    if (sandboxed && report.kind == script::ReportKind::ScriptFailed && report.message == scripthost::kStoppedText) {
+        return translated("The extension's logic stopped unexpectedly");
     }
     const bool tooLong = report.kind == script::ReportKind::TaskInterrupted ||
                          (report.kind == script::ReportKind::ScriptFailed && report.limit.count() > 0);
-    QString message = tooLong ? tr("it ran too long without waiting and was stopped")
+    QString message = tooLong ? translated("it ran too long without waiting and was stopped")
                               : QString::fromStdString(report.message).simplified();
-    if (message.startsWith(QStringLiteral("The blueprint ")) &&
-        message.endsWith(QStringLiteral(" could not be compiled"))) {
-        QString name = QFileInfo(QString::fromStdString(report.location.module)).fileName();
+    if (std::string_view(report.code) == script::kBlueprintNotCompiled) {
+        const std::string& named = report.subject.empty() ? report.location.module : report.subject;
+        QString name = QFileInfo(QString::fromStdString(named)).fileName();
         if (name.isEmpty()) {
-            name = message.sliced(QStringLiteral("The blueprint ").size(),
-                                  message.size() - QStringLiteral("The blueprint ").size()
-                                      - QStringLiteral(" could not be compiled").size());
+            name = QString::fromStdString(named);
         }
-        message = tr("The blueprint %1 could not be compiled").arg(name);
+        message = translated("The blueprint %1 could not be compiled").arg(name);
     }
     if (message.size() > kMostProblemChars) {
         message = message.left(kMostProblemChars - 1) + QChar(0x2026);
     }
     const QString file = QFileInfo(QString::fromStdString(report.location.module)).fileName();
     if (!file.isEmpty() && !report.location.node.empty()) {
-        return tr("Logic error: %1 node %2: %3")
+        return translated("Logic error: %1 node %2: %3")
             .arg(file, QString::fromStdString(report.location.node), message);
     }
     if (file.isEmpty() || report.location.line <= 0) {
-        return tr("Logic error: %1").arg(message);
+        return translated("Logic error: %1").arg(message);
     }
-    return tr("Logic error: %1 line %2: %3").arg(file, QString::number(report.location.line), message);
+    return translated("Logic error: %1 line %2: %3").arg(file, QString::number(report.location.line), message);
+}
+
+QString ScriptRuntime::problemOf(const script::Report& report) const
+{
+    return problemTextOf(report, m_sandboxed);
 }
 
 void ScriptRuntime::announce(const script::Report& report)

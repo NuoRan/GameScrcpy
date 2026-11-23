@@ -25,6 +25,7 @@
 #include <vector>
 
 using gs::script::ControlInfo;
+using gs::script::kBlueprintNotCompiled;
 using gs::script::DeviceInfo;
 using gs::script::LogicHost;
 using gs::script::Point;
@@ -414,11 +415,14 @@ TEST_CASE("a blueprint module that the host did not compile fails to load with t
     REQUIRE(entry.has_value());
     CHECK(entry->kind == ReportKind::ScriptFailed);
     CHECK(entry->message == "The blueprint logic.gsbp could not be compiled");
+    CHECK(std::string_view(entry->code) == kBlueprintNotCompiled);
+    CHECK(entry->subject == "logic.gsbp");
 
     const auto onDisk = loadScript(host, recorder, ScriptSource{.folder = disk.path(), .entry = "logic.gsbp"});
     REQUIRE(onDisk.has_value());
     CHECK(onDisk->kind == ReportKind::ScriptFailed);
     CHECK(onDisk->message == "The blueprint logic.gsbp could not be compiled");
+    CHECK(std::string_view(onDisk->code) == kBlueprintNotCompiled);
 
     auto importing = std::make_shared<ScriptFiles>();
     importing->emplace("main.ts", "import \"./logic.gsbp\";\n");
@@ -429,6 +433,8 @@ TEST_CASE("a blueprint module that the host did not compile fails to load with t
     CHECK(imported->kind == ReportKind::ScriptFailed);
     CHECK(imported->message.find("The blueprint logic.gsbp could not be compiled") != std::string::npos);
     CHECK(imported->location.module == "main.ts");
+    CHECK(std::string_view(imported->code) == kBlueprintNotCompiled);
+    CHECK(imported->subject == "logic.gsbp");
 }
 
 TEST_CASE("an extension's logic gets GS-API-072 for what it was not allowed and GS-API-073 without a phone, and "
