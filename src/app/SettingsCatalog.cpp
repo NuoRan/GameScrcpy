@@ -359,9 +359,8 @@ bool SettingsCatalog::scoped() const
     return m_scoped;
 }
 
-void SettingsCatalog::setScoped(bool scoped)
+void SettingsCatalog::applyScope(bool scoped)
 {
-    scoped = scoped && !m_scopeDevice.isEmpty();
     if (scoped == m_scoped) {
         return;
     }
@@ -391,14 +390,24 @@ int SettingsCatalog::hitCount() const
     return static_cast<int>(m_hits.size());
 }
 
-void SettingsCatalog::openForDevice(const QString& id, const QString& name)
+void SettingsCatalog::enterGlobal()
 {
+    applyScope(false);
+}
+
+void SettingsCatalog::enterDevice(const QString& id, const QString& name)
+{
+    const bool named = id != m_scopeDevice || name != m_scopeDeviceName;
+    const bool scoped = !id.isEmpty();
+    const bool wasScoped = m_scoped;
     m_scopeDevice = id;
     m_scopeDeviceName = name;
-    m_scoped = !id.isEmpty();
-    emit scopeChanged();
-    refilter();
-    recount();
+    m_scoped = scoped;
+    if (named || scoped != wasScoped) {
+        emit scopeChanged();
+        refilter();
+        recount();
+    }
     emit openRequested();
 }
 

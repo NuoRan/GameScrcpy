@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    property var panels: []
+
     function iconOf(name) {
         return ""
     }

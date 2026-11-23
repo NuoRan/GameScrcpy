@@ -8,7 +8,8 @@ SettingsRow {
     required property string path
     readonly property bool extension: path.startsWith("ext:")
     readonly property var entry: SettingsCatalog.entries[path]
-    readonly property string device: SettingsCatalog.device
+    property string scopeDevice: SettingsCatalog.device
+    readonly property string device: scopeDevice
     readonly property var deviceValues: device === "" ? undefined
                                         : extension ? ExtensionHost.overrides[device] : AppSettings.overrides[device]
     readonly property var globalValue: extension ? ExtensionHost.values[path] : AppSettings.values[path]

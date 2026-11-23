@@ -32,7 +32,6 @@ SettingsSheet {
     readonly property bool restorable: sheet.settingRows.some(row => row.changed)
 
     function openFor(item: var) {
-        SettingsCatalog.scoped = false
         sheet.entryKey = item.key ?? ""
         sheet.open()
     }
@@ -79,6 +78,7 @@ SettingsSheet {
                         required property var modelData
 
                         path: modelData.path
+                        scopeDevice: ""
                         visible: true
                         highlight: ""
                     }
@@ -92,6 +92,7 @@ SettingsSheet {
                         required property var modelData
 
                         path: modelData.path
+                        scopeDevice: ""
                         visible: true
                         highlight: ""
                         labels: choiceRow.entry?.choiceLabels ?? ({})
@@ -106,6 +107,7 @@ SettingsSheet {
                         required property var modelData
 
                         path: modelData.path
+                        scopeDevice: ""
                         visible: true
                         highlight: ""
                         step: sliderRow.entry?.step ?? 1
@@ -121,6 +123,7 @@ SettingsSheet {
                         required property var modelData
 
                         path: modelData.path
+                        scopeDevice: ""
                         visible: true
                         highlight: ""
                         decimals: numberRow.entry?.decimals ?? 0
@@ -133,6 +136,7 @@ SettingsSheet {
                         required property var modelData
 
                         path: modelData.path
+                        scopeDevice: ""
                         visible: true
                         highlight: ""
                     }

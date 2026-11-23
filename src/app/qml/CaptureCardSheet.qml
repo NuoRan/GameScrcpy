@@ -66,7 +66,7 @@ SettingsSheet {
         const target = entry?.serial ?? ""
         sheet.close()
         if (target === "" || !Commands.trigger("device.settings", target))
-            SettingsCatalog.openForDevice(phone, sheet.phoneName)
+            SettingsCatalog.enterDevice(phone, sheet.phoneName)
     }
 
     function formatLabel(name: string): string {

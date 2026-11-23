@@ -66,13 +66,8 @@ Item {
 
     function open(name: string) {
         search.clear()
-        page.resetScope()
         current = name === "assistant" ? "ai" : name
         content.contentY = 0
-    }
-
-    function resetScope() {
-        SettingsCatalog.scoped = false
     }
 
     function pagesOf(name: string): var {
@@ -400,11 +395,17 @@ Item {
             SegmentedControl {
                 id: scopeChoice
 
+                objectName: "scopeChoice"
                 model: [qsTr("Global default"), { text: deviceName.elidedText, icon: "smartphone" }]
                 currentIndex: SettingsCatalog.scoped ? 1 : 0
                 Accessible.name: SettingsCatalog.scoped ? deviceName.text : qsTr("Global default")
                 Accessible.description: qsTr("Applies to")
-                onActivated: index => SettingsCatalog.scoped = index === 1
+                onActivated: index => {
+                    if (index === 1)
+                        SettingsCatalog.enterDevice(SettingsCatalog.scopeDevice, SettingsCatalog.scopeDeviceName)
+                    else
+                        SettingsCatalog.enterGlobal()
+                }
             }
         }
 
@@ -1325,7 +1326,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: SettingsCatalog.device !== ""
                     text: qsTr("Search the global defaults")
-                    onClicked: SettingsCatalog.scoped = false
+                    onClicked: SettingsCatalog.enterGlobal()
                 }
             }
         }

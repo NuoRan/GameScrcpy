@@ -5,6 +5,11 @@ import QtQuick
 QtObject {
     property var calls: []
     property var mirrors: []
+    property var hiddenCaptureCards: []
+    property int linkRevision: 0
+    property int mirroringCount: 0
+    property var phones: []
+    property var pictures: ({})
 
     property QtObject batch: QtObject {
         property bool selecting: false
@@ -19,6 +24,26 @@ QtObject {
                 list.splice(at, 1)
             selected = list
         }
+    }
+
+    function phoneDetails(serial) {
+        return phones.find(phone => phone.serial === serial) ?? ({})
+    }
+
+    function pictureAndTouch(device) {
+        return pictures[device] ?? ({})
+    }
+
+    function noPictureLimits() {
+        return []
+    }
+
+    function unhideCaptureDevice(serial) {
+        calls = calls.concat([{ call: "unhideCaptureDevice", serial: serial }])
+    }
+
+    function phonesForCapture(serial) {
+        return []
     }
 
     function stopTask(id, serial) {
@@ -57,4 +82,6 @@ QtObject {
     function hideCaptureDevice(serial) {
         calls = calls.concat([{ call: "hideCaptureDevice", serial: serial }])
     }
+
+    signal detailsChanged()
 }

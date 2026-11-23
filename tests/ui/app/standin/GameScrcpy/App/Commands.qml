@@ -6,6 +6,22 @@ QtObject {
     property var calls: []
     property var shortcuts: ({})
     property var conflictsOf: ({})
+    property bool customized: false
+    property var disabled: []
+
+    function isEnabled(id, target) {
+        return disabled.indexOf(id) < 0
+    }
+
+    function resetAllShortcuts() {
+        shortcuts = ({})
+        customized = false
+        calls = calls.concat([{ call: "resetAllShortcuts" }])
+    }
+
+    function shortcutCaps(command) {
+        return []
+    }
 
     function trigger(id, target) {
         calls = calls.concat([[id, target]])

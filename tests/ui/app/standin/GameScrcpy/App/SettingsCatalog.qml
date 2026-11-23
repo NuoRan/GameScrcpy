@@ -8,5 +8,36 @@ QtObject {
     property var hits: ({})
     property var entries: ({})
     property var extensionGroups: []
-    property bool scoped: false
+    property bool scopedState: false
+    readonly property bool scoped: scopedState
+    property string scopeDevice: ""
+    property string scopeDeviceName: ""
+    property var perDevicePages: []
+    property var pageHits: ({})
+    property var pageOverrides: ({})
+    property int hitCount: 0
+    property string query: ""
+
+    function enterGlobal() {
+        if (!scopedState)
+            return
+        scopedState = false
+        device = ""
+        scopeChanged()
+    }
+
+    function enterDevice(id, name) {
+        const named = id !== scopeDevice || name !== scopeDeviceName
+        const wasScoped = scopedState
+        scopeDevice = id
+        scopeDeviceName = name
+        scopedState = id !== ""
+        device = scopedState ? id : ""
+        if (named || scopedState !== wasScoped)
+            scopeChanged()
+        openRequested()
+    }
+
+    signal scopeChanged()
+    signal openRequested()
 }

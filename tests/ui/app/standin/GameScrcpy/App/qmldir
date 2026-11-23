@@ -1,6 +1,8 @@
 module GameScrcpy.App
 singleton AppInfo 1.0 AppInfo.qml
 singleton AppSettings 1.0 AppSettings.qml
+singleton AiAssistant 1.0 AiAssistant.qml
+singleton AiChats 1.0 AiChats.qml
 singleton Commands 1.0 Commands.qml
 singleton DiagnosticsBundle 1.0 DiagnosticsBundle.qml
 singleton TaskLibrary 1.0 TaskLibrary.qml
@@ -10,6 +12,15 @@ singleton SettingsCatalog 1.0 SettingsCatalog.qml
 singleton ProfileLibrary 1.0 ProfileLibrary.qml
 singleton AppCatalog 1.0 AppCatalog.qml
 singleton ExtensionPanels 1.0 ExtensionPanels.qml
+singleton ExtensionHost 1.0 ExtensionHost.qml
+singleton ExtensionLinks 1.0 ExtensionLinks.qml
+singleton FileAccess 1.0 FileAccess.qml
+singleton HardwareAccess 1.0 HardwareAccess.qml
+singleton LanguagePacks 1.0 LanguagePacks.qml
+singleton McpServer 1.0 McpServer.qml
+singleton Recordings 1.0 Recordings.qml
+singleton ScreenshotFiles 1.0 ScreenshotFiles.qml
+singleton SpeechEngines 1.0 SpeechEngines.qml
 singleton SetupGuide 1.0 SetupGuide.qml
 ScriptWorkbench 1.0 ScriptWorkbench.qml
 KeyCapture 1.0 KeyCapture.qml
@@ -20,3 +31,5 @@ ExportPackageDialog 1.0 ExportPackageDialog.qml
 ConvertExportDialog 1.0 ConvertExportDialog.qml
 CopyToMineDialog 1.0 CopyToMineDialog.qml
 ConvertMenuItems 1.0 ConvertMenuItems.qml
+ShortcutModel 1.0 ShortcutModel.qml
+UiPanelBlock 1.0 UiPanelBlock.qml
