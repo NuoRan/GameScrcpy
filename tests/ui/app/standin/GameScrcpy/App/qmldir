@@ -5,6 +5,12 @@ singleton Commands 1.0 Commands.qml
 singleton DiagnosticsBundle 1.0 DiagnosticsBundle.qml
 singleton TaskLibrary 1.0 TaskLibrary.qml
 singleton DeviceManager 1.0 DeviceManager.qml
+singleton AppCatalog 1.0 AppCatalog.qml
+singleton ExtensionPanels 1.0 ExtensionPanels.qml
+singleton SetupGuide 1.0 SetupGuide.qml
+CommandState 1.0 CommandState.qml
+ThumbnailView 1.0 ThumbnailView.qml
+UiCardMenuItems 1.0 UiCardMenuItems.qml
 ExportPackageDialog 1.0 ExportPackageDialog.qml
 ConvertExportDialog 1.0 ConvertExportDialog.qml
 CopyToMineDialog 1.0 CopyToMineDialog.qml

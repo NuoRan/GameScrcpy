@@ -308,6 +308,34 @@ Card {
                     }
                 }
 
+                Row {
+                    objectName: "deviceQuickPages"
+                    Layout.topMargin: Theme.space.xxs
+                    Layout.leftMargin: -Theme.space.md
+                    visible: card.isPhone && (appsCommand.enabled || filesCommand.enabled)
+                    spacing: Theme.space.xs
+
+                    Button {
+                        objectName: "deviceAppsQuick"
+                        small: true
+                        tone: "ghost"
+                        iconName: appsCommand.icon
+                        text: appsCommand.title
+                        visible: appsCommand.enabled
+                        onClicked: appsCommand.trigger()
+                    }
+
+                    Button {
+                        objectName: "deviceFilesQuick"
+                        small: true
+                        tone: "ghost"
+                        iconName: filesCommand.icon
+                        text: filesCommand.title
+                        visible: filesCommand.enabled
+                        onClicked: filesCommand.trigger()
+                    }
+                }
+
                 RowLayout {
                     objectName: "captureAsk"
                     Layout.fillWidth: true
