@@ -33,6 +33,7 @@ struct LanguagePack {
 
 [[nodiscard]] std::vector<LanguagePack> extensionLanguagePacks(const ExtensionHost& host, const QString& language);
 [[nodiscard]] bool loadTranslationFile(QTranslator& translator, QByteArray& data, const QString& path);
+[[nodiscard]] bool loadQtTranslation(QTranslator& translator, const QString& language, const QString& folder);
 
 class LanguagePacks : public QObject
 {
@@ -79,6 +80,7 @@ private:
     QByteArray m_packData;
     QTranslator m_builtin;
     QTranslator m_pack;
+    QTranslator m_qt;
     QString m_language;
     QString m_source;
     QString m_loaded;

@@ -11,6 +11,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QJSEngine>
+#include <QLibraryInfo>
 #include <QStringList>
 
 #include <algorithm>
@@ -78,6 +79,11 @@ bool loadTranslationFile(QTranslator& translator, QByteArray& data, const QStrin
     }
     data = std::move(read);
     return true;
+}
+
+bool loadQtTranslation(QTranslator& translator, const QString& language, const QString& folder)
+{
+    return translator.load(QStringLiteral("qt_") + language, folder);
 }
 
 LanguagePacks::LanguagePacks(AppSettings& settings, QObject* parent)
@@ -174,6 +180,12 @@ void LanguagePacks::apply()
     m_loaded.clear();
     QCoreApplication::removeTranslator(&m_pack);
     QCoreApplication::removeTranslator(&m_builtin);
+    QCoreApplication::removeTranslator(&m_qt);
+    const QString qtLanguage = pack != nullptr ? QStringLiteral("en") : language;
+    if (loadQtTranslation(m_qt, qtLanguage, QCoreApplication::applicationDirPath() + QStringLiteral("/translations")) ||
+        loadQtTranslation(m_qt, qtLanguage, QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+        QCoreApplication::installTranslator(&m_qt);
+    }
     if (m_builtin.load(u"gamescrcpy_"_s + (pack != nullptr ? u"en"_s : language), u":/i18n"_s)) {
         QCoreApplication::installTranslator(&m_builtin);
     }
