@@ -707,6 +707,9 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         if (row.reach == DeviceReach::Offline) {
             return tr("Not detected");
         }
+        if (row.reach == DeviceReach::Reconnecting) {
+            return tr("Reconnecting");
+        }
         if (row.aoaOnly) {
             return row.usb && row.usb->driver == platform::UsbDriver::Ready ? tr("Online") : tr("Needs a driver");
         }
@@ -717,9 +720,6 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         }
         if (row.transported) {
             return tr("Online");
-        }
-        if (row.reach == DeviceReach::Reconnecting) {
-            return tr("Reconnecting");
         }
         switch (row.state) {
         case adb::DeviceState::Device:
@@ -978,11 +978,6 @@ QVariantMap DeviceManager::leadDevice() const
             {QStringLiteral("guide"), guideOf(*lead)},
             {QStringLiteral("problem"), advice ? advice->problem : QString()},
             {QStringLiteral("action"), advice ? advice->action : QString()}};
-}
-
-bool DeviceManager::online(const Row& row)
-{
-    return row.reach == DeviceReach::Online;
 }
 
 bool DeviceManager::canConnect(const Row& row) const
@@ -6461,7 +6456,15 @@ void DeviceManager::advanceScheduledStarts()
         }
         const int index = indexOf(start.serial);
         if (index < 0) {
-            lost.push_back(start);
+            if (now >= start.deadline) {
+                lost.push_back(start);
+                continue;
+            }
+            if (!start.connecting && isWireless(start.serial) && !start.serial.contains(u"._adb-tls-connect._tcp")) {
+                start.connecting = true;
+                connectWireless(start.serial);
+            }
+            waiting.push_back(start);
             continue;
         }
         const Row& row = m_rows[static_cast<std::size_t>(index)];
@@ -6550,9 +6553,16 @@ void DeviceManager::scheduledUnreachable(const ScheduledStart& start)
     }
     const int index = indexOf(start.serial);
     const QString phone = index >= 0 ? m_rows[static_cast<std::size_t>(index)].name() : start.serial;
-    qInfo("task %s: %s did not connect within %d seconds", qUtf8Printable(entry->name), qUtf8Printable(phone),
-          kScheduledConnectSeconds);
-    const QString reason = tr("It did not connect within %1 seconds").arg(kScheduledConnectSeconds);
+    QString reason;
+    if (start.woke) {
+        qInfo("task %s: the screen of %s did not report that it woke within %d seconds", qUtf8Printable(entry->name),
+              qUtf8Printable(phone), kScheduledWakeSeconds);
+        reason = tr("The phone did not report that its screen woke within %1 seconds").arg(kScheduledWakeSeconds);
+    } else {
+        qInfo("task %s: %s did not connect within %d seconds", qUtf8Printable(entry->name), qUtf8Printable(phone),
+              kScheduledConnectSeconds);
+        reason = tr("It did not connect within %1 seconds").arg(kScheduledConnectSeconds);
+    }
     recordTaskRun(QVariantMap{{QStringLiteral("task"), entry->id},
                               {QStringLiteral("serial"), start.serial},
                               {QStringLiteral("name"), entry->name},
@@ -6561,7 +6571,9 @@ void DeviceManager::scheduledUnreachable(const ScheduledStart& start)
                               {QStringLiteral("message"), reason},
                               {QStringLiteral("whenMs"), QDateTime::currentMSecsSinceEpoch()},
                               {QStringLiteral("durationMs"), 0}});
-    showTaskNotice(entry->id, tr("Task did not start"), tr("%1 could not connect to %2").arg(entry->name, phone));
+    showTaskNotice(entry->id, tr("Task did not start"),
+                   start.woke ? tr("%1 could not tell that %2 woke up").arg(entry->name, phone)
+                              : tr("%1 could not connect to %2").arg(entry->name, phone));
 }
 
 void DeviceManager::connectWireless(const QString& address, bool afterRestart)

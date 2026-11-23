@@ -608,7 +608,6 @@ private:
     };
 
     [[nodiscard]] bool canConnect(const Row& row) const;
-    [[nodiscard]] static bool online(const Row& row);
     [[nodiscard]] static bool syncable(const Row& row);
     [[nodiscard]] static bool streaming(const Row& row);
     [[nodiscard]] static bool connecting(const Row& row);
