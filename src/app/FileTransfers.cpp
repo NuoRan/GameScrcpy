@@ -1,5 +1,7 @@
 #include "FileTransfers.h"
 
+#include "ProblemText.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -49,20 +51,20 @@ QString failureText(const adb::AdbError& error)
     case adb::AdbErrorKind::ServerUnavailable:
     case adb::AdbErrorKind::ServerTooOld:
     case adb::AdbErrorKind::LaunchFailed:
-        return FileTransfers::tr("adb is not running");
+        return ProblemText::of("adb.not-running").summary;
     case adb::AdbErrorKind::Rejected:
         return error.message.empty()
-                   ? FileTransfers::tr("The phone refused the transfer")
-                   : FileTransfers::tr("The phone refused: %1").arg(QString::fromStdString(error.message));
+                   ? ProblemText::of("adb.refused").summary
+                   : ProblemText::of("adb.refused", {}, QString::fromStdString(error.message)).summary;
     case adb::AdbErrorKind::Protocol:
-        return FileTransfers::tr("The phone answered something unexpected");
+        return ProblemText::of("adb.unexpected").summary;
     case adb::AdbErrorKind::Io:
         break;
     }
     if (error.message.find("local file") != std::string::npos) {
-        return FileTransfers::tr("The file on this computer could not be read or written");
+        return ProblemText::of("adb.local-file").summary;
     }
-    return FileTransfers::tr("The connection to the phone was lost");
+    return ProblemText::of("adb.connection-lost").summary;
 }
 
 std::optional<std::filesystem::path> freeLocalPath(const std::filesystem::path& folder, const QString& name,
@@ -400,7 +402,7 @@ FileTransfers::Outcome FileTransfers::pushItem(const Pending& pending, TransferJ
     std::error_code error;
     const std::filesystem::file_status status = std::filesystem::status(source, error);
     if (error || !std::filesystem::exists(status)) {
-        return {TransferState::Failed, tr("The file is no longer on this computer")};
+        return {TransferState::Failed, ProblemText::of("files.local-gone").summary};
     }
     const bool folder = std::filesystem::is_directory(status);
     const std::string serial = pending.serial.toStdString();
@@ -436,7 +438,7 @@ FileTransfers::Outcome FileTransfers::pushItem(const Pending& pending, TransferJ
         }
     }
     if (error) {
-        return {TransferState::Failed, tr("The folder could not be read on this computer")};
+        return {TransferState::Failed, ProblemText::of("files.local-unreadable").summary};
     }
     progress(0, total);
     if (const adb::AdbResult<void> made = m_adb.makeFolders(serial, folders); !made) {
@@ -457,7 +459,9 @@ FileTransfers::Outcome FileTransfers::pushItem(const Pending& pending, TransferJ
             stop);
         if (!pushed) {
             return {TransferState::Failed,
-                    tr("%1: %2").arg(QString::fromStdWString(file.filename().wstring()), failureText(pushed.error()))};
+                    ProblemText::of("files.upload-failed-why",
+                                    {QString::fromStdWString(file.filename().wstring()), failureText(pushed.error())})
+                        .summary};
         }
         offset += fileSize;
     }
@@ -474,18 +478,18 @@ FileTransfers::Outcome FileTransfers::pullItem(const Pending& pending, TransferJ
         return {TransferState::Failed, failureText(info.error())};
     }
     if (!info->has_value()) {
-        return {TransferState::Failed, tr("The file is no longer on the phone")};
+        return {TransferState::Failed, ProblemText::of("files.remote-gone").summary};
     }
     const bool folder = ((*info)->mode & kTypeMask) == kDirectoryType;
     const std::filesystem::path destination = toPath(pending.local);
     std::error_code error;
     std::filesystem::create_directories(destination, error);
     if (error) {
-        return {TransferState::Failed, tr("The folder on this computer cannot be written")};
+        return {TransferState::Failed, ProblemText::of("files.local-unwritable").summary};
     }
     const std::optional<std::filesystem::path> target = freeLocalPath(destination, pending.name, folder);
     if (!target) {
-        return {TransferState::Failed, tr("No free name is left for %1").arg(pending.name)};
+        return {TransferState::Failed, ProblemText::of("files.no-free-name", {pending.name}).summary};
     }
     job.local = fromPath(*target);
     if (!folder) {
@@ -527,7 +531,7 @@ FileTransfers::Outcome FileTransfers::pullItem(const Pending& pending, TransferJ
     for (const std::filesystem::path& each : folders) {
         std::filesystem::create_directories(each, error);
         if (error) {
-            return {TransferState::Failed, tr("The folder on this computer cannot be written")};
+            return {TransferState::Failed, ProblemText::of("files.local-unwritable").summary};
         }
     }
     progress(0, total);
@@ -540,8 +544,10 @@ FileTransfers::Outcome FileTransfers::pullItem(const Pending& pending, TransferJ
             serial, item.remote, item.local,
             [&](std::uint64_t done, std::uint64_t) { progress(offset + done, std::max(total, offset + done)); }, stop);
         if (!pulled) {
-            return {TransferState::Failed, tr("%1: %2").arg(remoteName(QString::fromStdString(item.remote)),
-                                                            failureText(pulled.error()))};
+            return {TransferState::Failed,
+                    ProblemText::of("files.download-failed-why",
+                                    {remoteName(QString::fromStdString(item.remote)), failureText(pulled.error())})
+                        .summary};
         }
         offset += item.size;
     }

@@ -398,6 +398,7 @@ Item {
         visible: PhoneFiles.problem !== ""
         tone: "warn"
         title: PhoneFiles.problem
+        technicalDetail: PhoneFiles.problemDetail
         actionText: PhoneFiles.online ? qsTr("Try again") : ""
         onActionTriggered: PhoneFiles.refresh()
     }

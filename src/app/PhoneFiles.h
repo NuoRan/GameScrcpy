@@ -152,6 +152,7 @@ class PhoneFiles final : public QObject
     Q_PROPERTY(bool loading READ loading NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY stateChanged FINAL)
     Q_PROPERTY(int itemCount READ itemCount NOTIFY stateChanged FINAL)
     Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectionChanged FINAL)
     Q_PROPERTY(double selectedBytes READ selectedBytes NOTIFY selectionChanged FINAL)
@@ -200,6 +201,7 @@ public:
     [[nodiscard]] bool loading() const noexcept { return m_loading; }
     [[nodiscard]] bool busy() const noexcept { return m_busy > 0; }
     [[nodiscard]] QString problem() const;
+    [[nodiscard]] QString problemDetail() const;
     [[nodiscard]] int itemCount() const { return m_model.rowCount(); }
     [[nodiscard]] int selectedCount() const { return static_cast<int>(m_model.selected().size()); }
     [[nodiscard]] double selectedBytes() const { return static_cast<double>(m_model.selectedBytes()); }

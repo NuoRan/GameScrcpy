@@ -228,15 +228,13 @@ Dialog {
         width: parent.width
         spacing: Theme.space.md
 
-        Text {
+        InlineAlert {
             objectName: "recordingProblem"
             width: parent.width
             visible: (dialog.info.problem ?? "") !== ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: qsTr("The recording stopped early: %1").arg(dialog.info.problem ?? "")
-            color: Theme.colors.dangerText
-            font.pixelSize: Theme.type.caption.size
+            tone: "bad"
+            title: dialog.info.problem ?? ""
+            technicalDetail: dialog.info.problemDetail ?? ""
         }
 
         Row {

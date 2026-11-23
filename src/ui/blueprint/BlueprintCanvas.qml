@@ -37,6 +37,7 @@ FocusScope {
     readonly property bool readOnly: graph.readOnly === true
     readonly property bool machine: internal.machinePage
     readonly property string problem: graph.problem ?? ""
+    readonly property string problemDetail: graph.problemDetail ?? ""
     readonly property real zoom: view.zoom
     readonly property real pinZoom: zoom >= 1 ? 1 : zoom >= 0.75 ? 0.75 : zoom >= 0.5 ? 0.5 : 0.25
     readonly property string selectedWire: internal.selectedWire
@@ -2053,6 +2054,7 @@ FocusScope {
             visible: canvas.problem !== ""
             tone: "bad"
             title: canvas.problem
+            technicalDetail: canvas.problemDetail
         }
 
         Loader {

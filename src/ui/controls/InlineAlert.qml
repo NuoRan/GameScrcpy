@@ -9,8 +9,13 @@ T.Pane {
     property string tone: "info"
     property string title
     property string detail
+    property string technicalDetail
+    property bool detailsShown: false
+    property bool copiedDetails: false
     property string actionText
     property bool actionEnabled: true
+
+    readonly property bool hasTechnicalDetail: technicalDetail !== ""
 
     readonly property color toneColor: {
         switch (tone) {
@@ -90,6 +95,57 @@ T.Pane {
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
             }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: control.hasTechnicalDetail
+                spacing: Theme.space.sm
+
+                Button {
+                    objectName: "details"
+
+                    tone: "ghost"
+                    small: true
+                    text: control.detailsShown ? qsTr("Hide details") : qsTr("Details")
+                    onClicked: {
+                        control.detailsShown = !control.detailsShown
+                        control.copiedDetails = false
+                    }
+                }
+
+                Button {
+                    objectName: "copyDetails"
+
+                    tone: "ghost"
+                    small: true
+                    iconName: control.copiedDetails ? "check" : "copy"
+                    text: control.copiedDetails ? qsTr("Copied") : qsTr("Copy")
+                    onClicked: {
+                        detailClipboard.text = control.technicalDetail
+                        detailClipboard.selectAll()
+                        detailClipboard.copy()
+                        detailClipboard.deselect()
+                        control.copiedDetails = true
+                    }
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: control.hasTechnicalDetail && control.detailsShown
+                textFormat: Text.PlainText
+                text: control.technicalDetail
+                color: Theme.colors.textTertiary
+                font.family: Theme.type.monoFamily
+                font.pixelSize: Theme.type.caption.size
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
         }
 
         Button {
@@ -99,5 +155,12 @@ T.Pane {
             text: control.actionText
             onClicked: control.actionTriggered()
         }
+    }
+
+    TextEdit {
+        id: detailClipboard
+
+        visible: false
+        textFormat: TextEdit.PlainText
     }
 }

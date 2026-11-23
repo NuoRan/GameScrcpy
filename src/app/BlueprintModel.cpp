@@ -6,6 +6,7 @@
 #include "DraftDiff.h"
 #include "KeyLabels.h"
 #include "NativeExtensions.h"
+#include "ProblemText.h"
 #include "QtConversions.h"
 #include "ScriptWorkbenchApi.h"
 
@@ -498,6 +499,7 @@ void BlueprintModel::setDocument(QObject* document)
     m_bp.reset();
     m_parsedText.clear();
     m_problem.clear();
+    m_problemDetail.clear();
     m_problemLine = 0;
     m_selection.clear();
     m_references.clear();
@@ -683,6 +685,7 @@ void BlueprintModel::parse()
         m_bp.reset();
         m_parsedText.clear();
         m_problem.clear();
+        m_problemDetail.clear();
         m_problemLine = 0;
         publish();
         return;
@@ -694,12 +697,16 @@ void BlueprintModel::parse()
     m_parsedText = current;
     bp::ReadResult read = bp::readAsset(utf8(current));
     if (!read.asset) {
-        m_problem = qs(read.error);
+        const QString english = qs(read.error);
+        const ProblemText::Message message = ProblemText::of(read.code, {}, english);
+        m_problem = message.summary;
+        m_problemDetail = message.detail;
         m_problemLine = 0;
         publish();
         return;
     }
     m_problem.clear();
+    m_problemDetail.clear();
     m_problemLine = 0;
     rebuild(std::make_shared<const bp::Asset>(std::move(*read.asset)));
 }
@@ -746,6 +753,7 @@ QString BlueprintModel::apply(const bp::Outcome& outcome)
     if (target->text() == next) {
         m_parsedText = next;
         m_problem.clear();
+        m_problemDetail.clear();
         m_problemLine = 0;
         rebuild(outcome.asset);
         if (!outcome.page.empty() && qs(outcome.page) != m_page) {
@@ -791,8 +799,14 @@ void BlueprintModel::publish()
         m_pages.clear();
         m_crumbs.clear();
         m_graph.clear();
+        if (!m_problem.isEmpty()) {
+            m_graph.insert(QStringLiteral("problem"), m_problem);
+            m_graph.insert(QStringLiteral("problemDetail"), m_problemDetail);
+        }
         m_sidebar.clear();
-        m_graphText = QStringLiteral("{}");
+        m_graphText = m_graph.isEmpty()
+                          ? QStringLiteral("{}")
+                          : QString::fromUtf8(QJsonDocument::fromVariant(m_graph).toJson(QJsonDocument::Compact));
         m_sidebarText = QStringLiteral("[]");
         m_viewState.clear();
         m_results.clear();

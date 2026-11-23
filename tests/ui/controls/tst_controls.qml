@@ -1131,6 +1131,18 @@ Item {
             compare(alertActions.count, 1)
         }
 
+        function test_inlineAlertShowsAndCopiesTheTechnicalDetail() {
+            const made = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nInlineAlert { width: 480; tone: "bad"; title: "The folder could not be read"; technicalDetail: "adb: device offline" }',
+                root)
+            verify(findChild(made, "details").visible)
+            verify(!made.detailsShown)
+            mouseClick(findChild(made, "details"))
+            verify(made.detailsShown)
+            mouseClick(findChild(made, "copyDetails"))
+            verify(made.copiedDetails)
+        }
+
         function test_menuItemOfAChoiceMarksTheChosenOne() {
             const menu = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { choice: true; chosen: true; text: "Portrait" } MenuItem { choice: true; text: "Landscape" } }',

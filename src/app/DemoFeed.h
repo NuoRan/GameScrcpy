@@ -36,6 +36,7 @@ struct DemoDevice {
 
 [[nodiscard]] QString demoSerialOf(int number);
 [[nodiscard]] std::vector<DemoDevice> demoDevicesOf(const QStringList& recordings, const QStringList& games);
+[[nodiscard]] QString demoDecodeProblem(const QString& reason);
 
 class DemoFeed final
 {

@@ -6,6 +6,8 @@
 #include <gs/record/Recorder.h>
 #include <gs/render/GraphicsDevice.h>
 
+#include <QCoreApplication>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -110,6 +112,11 @@ private:
 QString demoSerialOf(int number)
 {
     return number > 1 ? QStringLiteral("gs-demo-%1").arg(number) : QStringLiteral("gs-demo");
+}
+
+QString demoDecodeProblem(const QString& reason)
+{
+    return QCoreApplication::translate("DemoFeed", "The recording cannot be decoded: %1.").arg(reason);
 }
 
 std::vector<DemoDevice> demoDevicesOf(const QStringList& recordings, const QStringList& games)
@@ -323,8 +330,7 @@ void DemoFeed::run(const std::stop_token& token, std::promise<QString>& opened)
     std::size_t next = 0;
     for (; next < m_packets.size() && m_packets[next].header.kind != protocol::MediaKind::Frame; ++next) {
         if (const auto pushed = deliver(m_packets[next]); !pushed) {
-            opened.set_value(QStringLiteral("The recording cannot be decoded: %1.")
-                                 .arg(QString::fromStdString(pushed.error().message)));
+            opened.set_value(demoDecodeProblem(QString::fromStdString(pushed.error().message)));
             return;
         }
     }
@@ -341,8 +347,7 @@ void DemoFeed::run(const std::stop_token& token, std::promise<QString>& opened)
                 }
             }
             if (const auto pushed = deliver(packet); !pushed) {
-                setProblem(QStringLiteral("The recording cannot be decoded: %1.")
-                               .arg(QString::fromStdString(pushed.error().message)));
+                setProblem(demoDecodeProblem(QString::fromStdString(pushed.error().message)));
                 return;
             }
         }
