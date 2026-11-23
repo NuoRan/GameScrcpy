@@ -50,6 +50,7 @@ qt_add_qml_module(gs_ui_controls
         Switch.qml
         Tabs.qml
         TextField.qml
+        TextFieldBase.qml
         Tile.qml
         Toast.qml
         ToolbarButton.qml
