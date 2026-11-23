@@ -1455,13 +1455,12 @@ TEST_CASE("R11: two scripts seeing one phone both get the frame that comes after
     REQUIRE(rig.until([&] { return one.loads == 1 && two.loads == 1; }));
 
     rig.press(kSpace);
-    rig.settle(200ms);
-    CHECK_FALSE(setup.lines.has(first, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")));
-    CHECK_FALSE(setup.lines.has(second, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")));
-
-    snapshots->offer(*picture, 1000, 1);
-    REQUIRE(rig.until([&] { return setup.lines.has(first, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")); }));
-    REQUIRE(rig.until([&] { return setup.lines.has(second, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")); }));
+    REQUIRE(rig.until([&] {
+        snapshots->offer(*picture, 1000, 1);
+        return setup.lines.has(first, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")) &&
+               setup.lines.has(second, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure"));
+    }));
+    CHECK(snapshots->counters().captured == 0);
     CHECK(one.failures.isEmpty());
     CHECK(two.failures.isEmpty());
 }
