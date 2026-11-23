@@ -516,6 +516,9 @@ MediaChannel::LossCounts DirectMediaChannel::takeLossCounts() noexcept
 {
     const std::lock_guard lock(m_link.m_mutex);
     MediaState& media = m_link.m_media[m_channel];
+    if (m_channel != protocol::kVideoChannel) {
+        return {};
+    }
     const auto& stats = media.video.stats();
     const LossCounts counts{static_cast<std::uint32_t>(stats.shardsLost - media.lostTaken),
                             static_cast<std::uint32_t>(stats.shardsRecovered - media.rebuiltTaken)};

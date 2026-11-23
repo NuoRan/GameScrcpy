@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.protocol.Codec;
+import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Datagram;
 import com.gamescrcpy.protocol.Direction;
 import com.gamescrcpy.protocol.Enums.ChannelId;
@@ -81,7 +82,7 @@ class UdpHandshakeTest {
 
     private static byte[] clientHello(byte[] proof) {
         final ClientHello hello = new ClientHello();
-        hello.protocolVersion = 1;
+        hello.protocolVersion = Constants.PROTOCOL_VERSION;
         hello.clientVersion = "2.0.0";
         hello.proof = proof;
         return datagram(Datagram.HANDSHAKE_CHANNEL, 0, Codec.encodeFrame(hello));
