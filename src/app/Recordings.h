@@ -109,6 +109,7 @@ struct RecordingStart {
     script::DeviceInfo device;
     double frameRate = 60.0;
     std::function<QImage()> thumbnail;
+    std::function<std::uint64_t()> dropped;
 };
 
 [[nodiscard]] QImage snapshotThumbnail(const media::LumaSnapshot& shot, int longSide);
@@ -117,6 +118,7 @@ struct RecordingStart {
 [[nodiscard]] QString recordingFolderName(const QString& phone, const QDateTime& when);
 [[nodiscard]] QString sizeText(quint64 bytes);
 [[nodiscard]] QString clockText(qint64 milliseconds);
+[[nodiscard]] QString droppedFramesNote(qint64 frames);
 [[nodiscard]] QVariantList recordingEntries(const QString& location, const QString& serial, const QString& phone,
                                             int most);
 
