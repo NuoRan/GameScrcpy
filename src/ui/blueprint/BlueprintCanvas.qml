@@ -114,6 +114,16 @@ FocusScope {
         internal.animateTo(Geometry.union(rects))
     }
 
+    function revealTopLeft() {
+        const bounds = Geometry.union(internal.rectsOf(Object.keys(internal.nodeItems)))
+        if (bounds === null)
+            return
+        viewMotion.stop()
+        view.x = bounds.x - Theme.space.xl / view.zoom
+        view.y = bounds.y - Theme.space.xl / view.zoom
+        Qt.callLater(internal.commitView)
+    }
+
     function revealNode(key: string) {
         if (key === "")
             return
