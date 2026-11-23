@@ -499,11 +499,11 @@ AdbResult<void> AdbClient::waitForDevice(std::string_view serial, std::stop_toke
 
 AdbResult<void> AdbClient::reboot(std::string_view serial, RebootMode mode) const
 {
-    AdbResult<TcpStream> stream = openService(m_port, serial, rebootService(mode));
-    if (!stream) {
-        return makeUnexpected(std::move(stream.error()));
+    AdbResult<TcpStream> accepted = openService(m_port, serial, rebootService(mode));
+    if (!accepted) {
+        return makeUnexpected(std::move(accepted.error()));
     }
-    return readStatus(*stream);
+    return {};
 }
 
 AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_view command, std::stop_token stop) const

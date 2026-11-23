@@ -965,3 +965,26 @@ TEST_CASE("R10: a phone that refuses to restart reports why")
     CHECK(restarted.error().kind == AdbErrorKind::Rejected);
     CHECK(restarted.error().message == "device is offline");
 }
+
+TEST_CASE("R11: a phone that is not there cannot be restarted")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        (void)c.readRequest();
+        c.write("FAIL" + FakeConnection::prefixed("device not found"));
+    });
+    const AdbResult<void> restarted = AdbClient(server.port()).reboot("emulator-5556", RebootMode::Normal);
+    REQUIRE_FALSE(restarted.has_value());
+    CHECK(restarted.error().kind == AdbErrorKind::Rejected);
+    CHECK(restarted.error().message == "device not found");
+}
+
+TEST_CASE("R11: a restart the adb server never answers fails")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        acceptTransport(c);
+        (void)c.readRequest();
+    });
+    const AdbResult<void> restarted = AdbClient(server.port()).reboot("emulator-5556", RebootMode::Bootloader);
+    REQUIRE_FALSE(restarted.has_value());
+    CHECK(restarted.error().kind == AdbErrorKind::Io);
+}
