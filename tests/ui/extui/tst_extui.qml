@@ -335,5 +335,16 @@ Item {
             tryVerify(() => node.visible, 2000)
             drop(node)
         }
+
+        function test_R11_aTitledChartAndATitledToggleTakeTheirRoom() {
+            const chart = settle(make({ type: "chart", title: "Speed" }))
+            compare(chart.visible, true)
+            verify(chart.implicitHeight >= Theme.size.extensionChart)
+            const toggle = settle(make({ type: "toggle", title: "Wifi" }))
+            compare(toggle.visible, true)
+            verify(toggle.implicitHeight > 0)
+            drop(toggle)
+            drop(chart)
+        }
     }
 }

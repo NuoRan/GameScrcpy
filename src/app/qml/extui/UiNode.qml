@@ -20,6 +20,51 @@ Item {
     readonly property bool usable: root.node?.enabled !== false
     readonly property var blocks: ["column", "row", "group", "list", "table", "chart", "separator", "deviceItem", "steps",
                                    "keyValue"]
+    readonly property bool drawn: root.draws(root.node)
+
+    function draws(subject: var): bool {
+        if (subject === null || typeof subject !== "object")
+            return false
+        const children = subject.children ?? []
+        switch (subject.type ?? "") {
+        case "column":
+        case "row":
+            return children.some(each => root.draws(each))
+        case "group":
+            return (subject.title ?? "") !== "" || children.some(each => root.draws(each))
+        case "text": {
+            const said = subject.text ?? ""
+            const shown = (subject.format ?? "plain") === "markdown" ? UiMarkdown.styled(said, "") : said
+            return shown !== ""
+        }
+        case "list":
+            return (subject.items ?? []).length > 0
+        case "steps":
+            return (subject.steps ?? []).length > 0
+        case "keyValue":
+            return (subject.rows ?? []).length > 0
+        case "image":
+            return (subject.source ?? "") !== ""
+        case "table":
+            return (subject.columns ?? []).length > 0
+        case "canvas":
+            return (subject.shapes ?? []).length > 0 || (subject.title ?? "") !== ""
+        case "button":
+        case "field":
+        case "number":
+        case "toggle":
+        case "choice":
+        case "slider":
+        case "chart":
+        case "progress":
+        case "separator":
+        case "deviceItem":
+        case "qr":
+            return true
+        default:
+            return false
+        }
+    }
 
     function send(kind: string, value: var) {
         if (root.host === null)
@@ -66,9 +111,9 @@ Item {
         return Math.min(4, most)
     }
 
-    implicitWidth: content.implicitWidth
-    implicitHeight: content.implicitHeight
-    visible: content.implicitHeight > 0
+    implicitWidth: root.drawn ? content.implicitWidth : 0
+    implicitHeight: root.drawn ? content.implicitHeight : 0
+    visible: root.drawn
 
     component Child: Loader {
         id: child
@@ -233,8 +278,8 @@ Item {
         id: textPart
 
         Item {
-            implicitWidth: words.visible ? words.implicitWidth : 0
-            implicitHeight: words.visible ? words.implicitHeight : 0
+            implicitWidth: words.text !== "" ? words.implicitWidth : 0
+            implicitHeight: words.text !== "" ? words.implicitHeight : 0
 
             Text {
                 id: words
@@ -437,8 +482,8 @@ Item {
 
         Item {
             implicitWidth: Theme.size.switchWidth
-                           + (toggleLabel.visible ? Theme.space.md + toggleLabel.implicitWidth : 0)
-            implicitHeight: Math.max(Theme.size.switchHeight, toggleLabel.visible ? toggleLabel.implicitHeight : 0)
+                           + (root.title !== "" ? Theme.space.md + toggleLabel.implicitWidth : 0)
+            implicitHeight: Math.max(Theme.size.switchHeight, root.title !== "" ? toggleLabel.implicitHeight : 0)
 
             Switch {
                 id: toggle
@@ -658,7 +703,7 @@ Item {
 
             implicitWidth: imageBox.sourced ? imageBox.wantedWidth : 0
             implicitHeight: imageBox.sourced
-                            ? (imageTitle.visible ? imageTitle.implicitHeight + Theme.space.xs : 0)
+                            ? (root.title !== "" ? imageTitle.implicitHeight + Theme.space.xs : 0)
                               + imageBox.wantedHeight * imageBox.fit
                             : 0
 
@@ -673,7 +718,7 @@ Item {
             Image {
                 id: picture
 
-                y: imageTitle.visible ? imageTitle.implicitHeight + Theme.space.xs : 0
+                y: imageBox.sourced && root.title !== "" ? imageTitle.implicitHeight + Theme.space.xs : 0
                 width: imageBox.wantedWidth * imageBox.fit
                 height: imageBox.wantedHeight * imageBox.fit
                 source: root.node?.source ?? ""
@@ -715,7 +760,7 @@ Item {
                     Text {
                         id: progressTitle
 
-                        width: parent.width - (percent.visible ? percent.implicitWidth + Theme.space.sm : 0)
+                        width: parent.width - (bar.known ? percent.implicitWidth + Theme.space.sm : 0)
                         textFormat: Text.PlainText
                         text: root.title
                         elide: Text.ElideRight
@@ -803,7 +848,7 @@ Item {
 
             Accessible.role: device.clickable ? Accessible.Button : Accessible.ListItem
             Accessible.name: root.title
-            Accessible.description: devicePill.visible ? devicePill.text : ""
+            Accessible.description: device.deviceState !== "" ? devicePill.text : ""
             Keys.onSpacePressed: root.send("click", null)
             Keys.onReturnPressed: root.send("click", null)
 
@@ -833,7 +878,7 @@ Item {
 
                 anchors.left: deviceTile.right
                 anchors.leftMargin: Theme.space.md
-                anchors.right: devicePill.visible ? devicePill.left : parent.right
+                anchors.right: device.deviceState !== "" ? devicePill.left : parent.right
                 anchors.rightMargin: Theme.space.sm
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.space.xxs
@@ -915,7 +960,7 @@ Item {
             readonly property int modules: root.node?.modules ?? 0
 
             implicitWidth: qrCode.implicitWidth
-            implicitHeight: (qrTitle.visible ? qrTitle.implicitHeight + Theme.space.xs : 0) + qrCode.implicitHeight
+            implicitHeight: (root.title !== "" ? qrTitle.implicitHeight + Theme.space.xs : 0) + qrCode.implicitHeight
 
             Caption {
                 id: qrTitle
@@ -927,7 +972,7 @@ Item {
             QrCodeView {
                 id: qrCode
 
-                y: qrTitle.visible ? qrTitle.implicitHeight + Theme.space.xs : 0
+                y: root.title !== "" ? qrTitle.implicitHeight + Theme.space.xs : 0
                 modules: qrBox.modules
                 path: root.node?.path ?? ""
                 moduleSize: Math.max(2, Math.min(5, Math.floor(Math.max(qrBox.width, Theme.size.fieldWidth)

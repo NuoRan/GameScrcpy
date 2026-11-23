@@ -114,8 +114,8 @@ Item {
     }
 
     implicitWidth: Theme.size.extensionPanel
-    implicitHeight: (heading.visible ? heading.implicitHeight + Theme.space.xs : 0) + chart.plotHeight
-                    + (legend.visible ? legend.implicitHeight + Theme.space.xs : 0)
+    implicitHeight: (heading.text !== "" ? heading.implicitHeight + Theme.space.xs : 0) + chart.plotHeight
+                    + (chart.named ? legend.implicitHeight + Theme.space.xs : 0)
 
     Accessible.role: Accessible.Chart
     Accessible.name: chart.title
@@ -154,7 +154,7 @@ Item {
     Canvas {
         id: plot
 
-        y: heading.visible ? heading.implicitHeight + Theme.space.xs : 0
+        y: heading.text !== "" ? heading.implicitHeight + Theme.space.xs : 0
         width: chart.width
         height: chart.plotHeight
         onWidthChanged: plot.requestPaint()
