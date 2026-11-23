@@ -97,23 +97,26 @@ public:
 
     [[nodiscard]] std::uint16_t port() const noexcept { return m_port; }
 
-    [[nodiscard]] AdbResult<int> serverVersion() const;
-    [[nodiscard]] AdbResult<std::vector<DeviceEntry>> devices() const;
-    [[nodiscard]] AdbResult<std::vector<std::string>> features(std::string_view serial) const;
+    [[nodiscard]] AdbResult<int> serverVersion(std::stop_token stop = {}) const;
+    [[nodiscard]] AdbResult<std::vector<DeviceEntry>> devices(std::stop_token stop = {}) const;
+    [[nodiscard]] AdbResult<std::vector<std::string>> features(std::string_view serial,
+                                                               std::stop_token stop = {}) const;
 
     [[nodiscard]] AdbResult<std::string> connect(std::string_view address, std::stop_token stop = {}) const;
-    [[nodiscard]] AdbResult<void> disconnect(std::string_view address) const;
+    [[nodiscard]] AdbResult<void> disconnect(std::string_view address, std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<std::string> pair(std::string_view address, std::string_view code,
                                               std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<std::vector<WirelessService>> wirelessServices(std::stop_token stop = {}) const;
-    [[nodiscard]] AdbResult<std::string> tcpip(std::string_view serial, std::uint16_t port) const;
+    [[nodiscard]] AdbResult<std::string> tcpip(std::string_view serial, std::uint16_t port,
+                                              std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<void> waitForDevice(std::string_view serial, std::stop_token stop = {}) const;
 
     [[nodiscard]] AdbResult<void> reboot(std::string_view serial, RebootMode mode) const;
 
     [[nodiscard]] AdbResult<ShellResult> shell(std::string_view serial, std::string_view command,
                                                std::stop_token stop = {}) const;
-    [[nodiscard]] AdbResult<ShellProcess> spawn(std::string_view serial, std::string_view command) const;
+    [[nodiscard]] AdbResult<ShellProcess> spawn(std::string_view serial, std::string_view command,
+                                                std::stop_token stop = {}) const;
 
     [[nodiscard]] AdbResult<void> push(std::string_view serial, std::span<const std::uint8_t> content,
                                        std::string_view remotePath, std::uint32_t permissions = 0644,

@@ -2,6 +2,7 @@
 
 #include <gs/adb/ShellProtocol.h>
 #include <gs/base/Log.h>
+#include <gs/base/Reaper.h>
 #include <gs/platform/Crypto.h>
 #include <gs/platform/Thread.h>
 #include <gs/protocol/Codec.h>
@@ -376,6 +377,7 @@ CompanionLink::~CompanionLink()
     }
     m_wake.notify_all();
     if (m_worker.joinable()) {
+        const Reaper::Step step("waiting for the companion thread to end");
         m_worker.join();
     }
 }
@@ -574,10 +576,10 @@ void CompanionLink::run(const std::stop_token& stop)
 {
     platform::setCurrentThreadName("gs-companion");
     auto connected = m_lan ? admitted(std::move(m_given), m_welcome) : establish(stop);
-    CompanionNotice end = connected ? converse(std::move(*connected))
+    CompanionNotice end = connected ? converse(std::move(*connected), stop)
                                     : stopping() ? noticeOf(CompanionEvent::Ended)
                                                  : std::move(connected.error());
-    finish(end);
+    finish(end, stop);
     if (end.event == CompanionEvent::Ended) {
         log::info(kLog, "[{}] the companion is off", m_serial);
     } else {
@@ -648,7 +650,7 @@ std::optional<CompanionNotice> CompanionLink::install(const std::stop_token& sto
         return noticeOf(CompanionEvent::InstallFailed,
                         std::format("the app could not be copied to the phone: {}", pushed.error().message));
     }
-    const auto result = runLong(std::format("pm install -r {}", kRemoteApk));
+    const auto result = runLong(std::format("pm install -r {}", kRemoteApk), stop);
     static_cast<void>(m_client.shell(m_serial, std::format("rm -f {}", kRemoteApk), stop));
     if (!result) {
         return stopping() ? noticeOf(CompanionEvent::Ended)
@@ -662,9 +664,9 @@ std::optional<CompanionNotice> CompanionLink::install(const std::stop_token& sto
     return std::nullopt;
 }
 
-adb::AdbResult<adb::ShellResult> CompanionLink::runLong(std::string_view command)
+adb::AdbResult<adb::ShellResult> CompanionLink::runLong(std::string_view command, const std::stop_token& stop)
 {
-    auto process = m_client.spawn(m_serial, command);
+    auto process = m_client.spawn(m_serial, command, stop);
     if (!process) {
         return makeUnexpected(std::move(process.error()));
     }
@@ -707,10 +709,10 @@ void CompanionLink::grantOverlay(const std::stop_token& stop)
         return;
     }
     log::info(kLog, "[{}] the overlay permission could not be granted over adb", m_serial);
-    openPermissionPage();
+    openPermissionPage(stop);
 }
 
-void CompanionLink::openPermissionPage()
+void CompanionLink::openPermissionPage(const std::stop_token& stop)
 {
     if (std::exchange(m_permissionPageOpened, true)) {
         return;
@@ -718,7 +720,8 @@ void CompanionLink::openPermissionPage()
     if (!m_lan) {
         static_cast<void>(m_client.shell(
             m_serial, std::format("am start -a android.settings.action.MANAGE_OVERLAY_PERMISSION -d package:{}",
-                                  kCompanionPackage)));
+                                  kCompanionPackage),
+            stop));
     }
     notify(noticeOf(CompanionEvent::PermissionNeeded));
 }
@@ -852,12 +855,12 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::admi
     return std::move(channel);
 }
 
-CompanionNotice CompanionLink::converse(std::unique_ptr<CompanionChannel> channel)
+CompanionNotice CompanionLink::converse(std::unique_ptr<CompanionChannel> channel, const std::stop_token& stop)
 {
     channel->setTimeouts(m_timing.silence, m_timing.reply);
     CompanionChannel& open = *channel;
     std::jthread reader([this, &open] { listen(open); });
-    const CompanionNotice end = talk(open);
+    const CompanionNotice end = talk(open, stop);
     if (end.event == CompanionEvent::Ended) {
         std::unique_lock lock(m_mutex);
         m_wake.wait_until(lock, Clock::now() + m_timing.drain, [this] { return m_readerEnd.has_value() || m_hurry; });
@@ -877,7 +880,7 @@ CompanionNotice CompanionLink::converse(std::unique_ptr<CompanionChannel> channe
     return end;
 }
 
-CompanionNotice CompanionLink::talk(CompanionChannel& channel)
+CompanionNotice CompanionLink::talk(CompanionChannel& channel, const std::stop_token& stop)
 {
     std::optional<protocol::CursorState> sent;
     std::optional<protocol::KeyHintLayout> sentHints;
@@ -954,14 +957,14 @@ CompanionNotice CompanionLink::talk(CompanionChannel& channel)
             return noticeOf(CompanionEvent::Ended);
         }
         if (permission) {
-            openPermissionPage();
+            openPermissionPage(stop);
         }
         if (ime) {
             m_imeApplied = *ime;
             if (*ime) {
-                switchIme();
+                switchIme(stop);
             } else {
-                restoreIme();
+                restoreIme(stop);
             }
         }
         if (settings) {
@@ -1092,31 +1095,31 @@ void CompanionLink::listen(CompanionChannel& channel)
     m_wake.notify_all();
 }
 
-void CompanionLink::switchIme()
+void CompanionLink::switchIme(const std::stop_token& stop)
 {
-    const auto current = m_client.shell(m_serial, kCurrentIme);
+    const auto current = m_client.shell(m_serial, kCurrentIme, stop);
     if (!current) {
         log::warning(kLog, "[{}] the phone's input method could not be read: {}", m_serial, current.error().message);
         return;
     }
     std::string previous = previousInputMethod(current->out, {});
     if (previous.empty()) {
-        if (const auto listed = m_client.shell(m_serial, kEnabledImes)) {
+        if (const auto listed = m_client.shell(m_serial, kEnabledImes, stop)) {
             previous = previousInputMethod(current->out, listed->out);
         }
     }
-    const auto enabled = m_client.shell(m_serial, std::format("ime enable {}", kCompanionIme));
+    const auto enabled = m_client.shell(m_serial, std::format("ime enable {}", kCompanionIme), stop);
     if (!enabled || !imeEnabled(outputOf(*enabled))) {
         log::info(kLog, "[{}] the phone refused to turn on the companion input method: {}", m_serial,
                   enabled ? outputOf(*enabled) : enabled.error().message);
-        openImeSettings();
+        openImeSettings(stop);
         return;
     }
-    const auto selected = m_client.shell(m_serial, std::format("ime set {}", kCompanionIme));
+    const auto selected = m_client.shell(m_serial, std::format("ime set {}", kCompanionIme), stop);
     if (!selected || !imeSelected(outputOf(*selected))) {
         log::info(kLog, "[{}] the phone refused to switch to the companion input method: {}", m_serial,
                   selected ? outputOf(*selected) : selected.error().message);
-        openImeSettings();
+        openImeSettings(stop);
         return;
     }
     if (!m_imeSwitched) {
@@ -1128,40 +1131,40 @@ void CompanionLink::switchIme()
     notify(noticeOf(CompanionEvent::ImeSwitched));
 }
 
-void CompanionLink::restoreIme()
+void CompanionLink::restoreIme(const std::stop_token& stop)
 {
     if (!std::exchange(m_imeSwitched, false)) {
         return;
     }
-    const auto current = m_client.shell(m_serial, kCurrentIme);
+    const auto current = m_client.shell(m_serial, kCurrentIme, stop);
     if (!current || trimmed(current->out) != kCompanionIme || m_previousIme.empty()) {
         return;
     }
-    const auto restored = m_client.shell(m_serial, std::format("ime set {}", m_previousIme));
+    const auto restored = m_client.shell(m_serial, std::format("ime set {}", m_previousIme), stop);
     log::info(kLog, "[{}] the phone's input method is {} again{}", m_serial, m_previousIme,
               restored && imeSelected(outputOf(*restored)) ? "" : ", or it could not be switched back");
 }
 
-void CompanionLink::openImeSettings()
+void CompanionLink::openImeSettings(const std::stop_token& stop)
 {
     if (!std::exchange(m_imePageOpened, true)) {
-        static_cast<void>(m_client.shell(m_serial, kImeSettings));
+        static_cast<void>(m_client.shell(m_serial, kImeSettings, stop));
     }
     notify(noticeOf(CompanionEvent::ImeRefused));
 }
 
-void CompanionLink::finish(const CompanionNotice& end)
+void CompanionLink::finish(const CompanionNotice& end, const std::stop_token& stop)
 {
     if (m_lan) {
         return;
     }
     m_imeApplied = false;
-    restoreIme();
+    restoreIme(stop);
     if (m_serviceStarted && end.event != CompanionEvent::StoppedOnPhone) {
-        static_cast<void>(m_client.shell(m_serial, std::format("am stop-service -n {}", kService)));
+        static_cast<void>(m_client.shell(m_serial, std::format("am stop-service -n {}", kService), stop));
     }
     if (m_port != 0) {
-        static_cast<void>(m_client.removeForward(m_serial, m_port));
+        static_cast<void>(m_client.removeForward(m_serial, m_port, stop));
         m_port = 0;
     }
 }

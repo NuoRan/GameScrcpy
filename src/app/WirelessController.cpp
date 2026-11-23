@@ -79,7 +79,7 @@ WirelessController::~WirelessController()
     dropProbes();
     for (std::jthread* task : {&m_connecting, &m_pairingTask, &m_lookup, &m_networkTask, &m_identifyTask,
                                &m_disconnecting}) {
-        base::Reaper::shared().retireThread(*task);
+        base::Reaper::shared().retireThread(*task, "a wireless adb call");
     }
     s_instance = nullptr;
 }
@@ -106,7 +106,7 @@ void WirelessController::connectTo(const QString& address)
     m_connected.clear();
     emit stateChanged();
     clearPairProblem();
-    base::Reaper::shared().retireThread(m_connecting);
+    base::Reaper::shared().retireThread(m_connecting, "connecting over the network");
     m_connecting = std::jthread([this, attempt, target, client = m_adb](const std::stop_token& stop) {
         adb::AdbResult<std::string> serial = client.connect(target.toStdString(), stop);
         if (stop.stop_requested()) {
@@ -129,9 +129,9 @@ void WirelessController::cancel()
 
 void WirelessController::disconnectDevice(const QString& serial)
 {
-    base::Reaper::shared().retireThread(m_disconnecting);
-    m_disconnecting = std::jthread([serial = serial.toStdString(), client = m_adb] {
-        (void)client.disconnect(serial);
+    base::Reaper::shared().retireThread(m_disconnecting, "disconnecting a phone");
+    m_disconnecting = std::jthread([serial = serial.toStdString(), client = m_adb](const std::stop_token& stop) {
+        (void)client.disconnect(serial, stop);
     });
 }
 
@@ -155,7 +155,7 @@ void WirelessController::startPairing(const QString& address, const QString& cod
     m_paired.clear();
     emit pairingChanged();
     clearProblem();
-    base::Reaper::shared().retireThread(m_pairingTask);
+    base::Reaper::shared().retireThread(m_pairingTask, "pairing with a phone");
     m_pairingTask = std::jthread([this, attempt, target, code, byQrCode, client = m_adb](const std::stop_token& stop) {
         adb::AdbResult<std::string> result = client.pair(target.toStdString(), code.toStdString(), stop);
         if (stop.stop_requested()) {
@@ -322,7 +322,7 @@ void WirelessController::poll()
     }
     m_querying = true;
     const std::uint64_t attempt = ++m_lookupAttempt;
-    base::Reaper::shared().retireThread(m_lookup);
+    base::Reaper::shared().retireThread(m_lookup, "looking for wireless adb services");
     m_lookup = std::jthread([this, attempt, client = m_adb](const std::stop_token& stop) {
         adb::AdbResult<std::vector<adb::WirelessService>> services = client.wirelessServices(stop);
         if (stop.stop_requested()) {
@@ -424,17 +424,21 @@ void WirelessController::connectOverNetwork(const QString& serial, const QString
     m_networkAddress.clear();
     m_networkId.clear();
     setNetwork(QStringLiteral("enabling"));
-    base::Reaper::shared().retireThread(m_networkTask);
-    m_networkTask = std::jthread([this, attempt, serial = serial.toStdString(), client = m_adb] {
+    base::Reaper::shared().retireThread(m_networkTask, "turning on network debugging");
+    m_networkTask = std::jthread([this, attempt, serial = serial.toStdString(), client = m_adb](
+                                    const std::stop_token& stop) {
         std::string id;
         std::optional<adb::AdbError> problem;
-        if (const adb::AdbResult<adb::DeviceInfo> info = adb::readDeviceInfo(client, serial); info) {
+        if (const adb::AdbResult<adb::DeviceInfo> info = adb::readDeviceInfo(client, serial, stop); info) {
             id = info->id;
-            if (const adb::AdbResult<std::string> switched = client.tcpip(serial, kNetworkPort); !switched) {
+            if (const adb::AdbResult<std::string> switched = client.tcpip(serial, kNetworkPort, stop); !switched) {
                 problem = switched.error();
             }
         } else {
             problem = info.error();
+        }
+        if (stop.stop_requested()) {
+            return;
         }
         post([this, attempt, id = std::move(id), problem = std::move(problem)] {
             networkEnabled(attempt, id, problem);
@@ -447,7 +451,7 @@ void WirelessController::stopNetworkSearch()
     ++m_networkAttempt;
     m_networkRounds.stop();
     dropProbes();
-    m_identifyTask.request_stop();
+    base::Reaper::shared().retireThread(m_identifyTask, "finding the phone on the network");
     m_identifying = false;
     m_rejected.clear();
     if (!m_networkState.isEmpty()) {
@@ -493,7 +497,7 @@ void WirelessController::networkTick()
     }
     if (std::chrono::steady_clock::now() >= m_networkDeadline) {
         m_networkRounds.stop();
-        m_identifyTask.request_stop();
+        base::Reaper::shared().retireThread(m_identifyTask, "finding the phone on the network");
         setNetwork(QStringLiteral("notFound"));
         return;
     }
@@ -525,11 +529,11 @@ void WirelessController::identify(std::vector<std::uint32_t> open)
 {
     m_identifying = true;
     const std::uint64_t attempt = m_networkAttempt;
-    base::Reaper::shared().retireThread(m_identifyTask);
+    base::Reaper::shared().retireThread(m_identifyTask, "finding the phone on the network");
     m_identifyTask = std::jthread([this, attempt, open = std::move(open), id = m_networkId,
                                    client = m_adb](const std::stop_token& stop) {
         std::vector<std::string> known;
-        if (const adb::AdbResult<std::vector<adb::DeviceEntry>> devices = client.devices(); devices) {
+        if (const adb::AdbResult<std::vector<adb::DeviceEntry>> devices = client.devices(stop); devices) {
             for (const adb::DeviceEntry& device : *devices) {
                 known.push_back(device.serial);
             }
@@ -547,14 +551,14 @@ void WirelessController::identify(std::vector<std::uint32_t> open)
                 continue;
             }
             if (client.waitForDevice(*serial, stop)) {
-                const adb::AdbResult<adb::DeviceInfo> info = adb::readDeviceInfo(client, *serial);
+                const adb::AdbResult<adb::DeviceInfo> info = adb::readDeviceInfo(client, *serial, stop);
                 if (info && info->id == id) {
                     found = QString::fromStdString(*serial);
                     break;
                 }
             }
             if (std::ranges::find(known, *serial) == known.end()) {
-                (void)client.disconnect(*serial);
+                (void)client.disconnect(*serial, stop);
             }
             rejected.push_back(host);
         }

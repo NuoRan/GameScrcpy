@@ -147,9 +147,9 @@ private:
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> establish(const std::stop_token& stop);
     [[nodiscard]] bool awaitInstall();
     [[nodiscard]] std::optional<CompanionNotice> install(const std::stop_token& stop);
-    [[nodiscard]] adb::AdbResult<adb::ShellResult> runLong(std::string_view command);
+    [[nodiscard]] adb::AdbResult<adb::ShellResult> runLong(std::string_view command, const std::stop_token& stop);
     void grantOverlay(const std::stop_token& stop);
-    void openPermissionPage();
+    void openPermissionPage(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> launch(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> handshake(
         std::unique_ptr<CompanionChannel> channel, std::span<const std::uint8_t> token);
@@ -158,13 +158,13 @@ private:
                                                                            std::uint16_t version);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> admitted(
         std::unique_ptr<CompanionChannel> channel, const protocol::ToClientMessage& reply);
-    [[nodiscard]] CompanionNotice converse(std::unique_ptr<CompanionChannel> channel);
-    [[nodiscard]] CompanionNotice talk(CompanionChannel& channel);
+    [[nodiscard]] CompanionNotice converse(std::unique_ptr<CompanionChannel> channel, const std::stop_token& stop);
+    [[nodiscard]] CompanionNotice talk(CompanionChannel& channel, const std::stop_token& stop);
     void listen(CompanionChannel& channel);
-    void switchIme();
-    void restoreIme();
-    void openImeSettings();
-    void finish(const CompanionNotice& end);
+    void switchIme(const std::stop_token& stop);
+    void restoreIme(const std::stop_token& stop);
+    void openImeSettings(const std::stop_token& stop);
+    void finish(const CompanionNotice& end, const std::stop_token& stop);
     void notify(const CompanionNotice& notice);
     [[nodiscard]] bool stopping();
 

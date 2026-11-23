@@ -5,6 +5,8 @@
 #include <windows.h>
 
 #include <format>
+#include <memory>
+#include <stop_token>
 #include <string>
 
 namespace gs::adb {
@@ -22,7 +24,7 @@ AdbResult<int> checkVersion(int version)
 }
 
 AdbResult<void> startServer(const std::filesystem::path& adbExecutable, std::uint16_t port,
-                            std::chrono::milliseconds timeout)
+                            std::chrono::milliseconds timeout, const std::stop_token& stop)
 {
     std::wstring commandLine = std::format(L"\"{}\" -P {} start-server", adbExecutable.native(), port);
     STARTUPINFOW startup{};
@@ -34,10 +36,15 @@ AdbResult<void> startServer(const std::filesystem::path& adbExecutable, std::uin
                                std::format("cannot run the bundled adb (error {})", GetLastError()));
     }
     CloseHandle(process.hThread);
-    const DWORD waited = WaitForSingleObject(process.hProcess, static_cast<DWORD>(timeout.count()));
+    HANDLE const raw = process.hProcess;
+    const auto closer = std::unique_ptr<void, decltype(&CloseHandle)>(raw, &CloseHandle);
+    const std::stop_callback cancel(stop, [handle = raw] { ::TerminateProcess(handle, 1); });
+    const DWORD waited = WaitForSingleObject(raw, static_cast<DWORD>(timeout.count()));
     DWORD exitCode = 0;
-    GetExitCodeProcess(process.hProcess, &exitCode);
-    CloseHandle(process.hProcess);
+    GetExitCodeProcess(raw, &exitCode);
+    if (stop.stop_requested()) {
+        return detail::failure(AdbErrorKind::Io, "adb start-server was cancelled");
+    }
     if (waited != WAIT_OBJECT_0) {
         return detail::failure(AdbErrorKind::LaunchFailed, "adb start-server did not finish in time");
     }
@@ -50,19 +57,22 @@ AdbResult<void> startServer(const std::filesystem::path& adbExecutable, std::uin
 }
 
 AdbResult<int> ensureServer(const AdbClient& client, const std::filesystem::path& adbExecutable,
-                            std::chrono::milliseconds timeout)
+                            std::chrono::milliseconds timeout, const std::stop_token& stop)
 {
-    AdbResult<int> running = client.serverVersion();
+    AdbResult<int> running = client.serverVersion(stop);
     if (running) {
         return checkVersion(*running);
     }
     if (running.error().kind != AdbErrorKind::ServerUnavailable) {
         return running;
     }
-    if (AdbResult<void> started = startServer(adbExecutable, client.port(), timeout); !started) {
+    if (stop.stop_requested()) {
+        return detail::failure(AdbErrorKind::Io, "starting the adb server was cancelled");
+    }
+    if (AdbResult<void> started = startServer(adbExecutable, client.port(), timeout, stop); !started) {
         return makeUnexpected(std::move(started.error()));
     }
-    AdbResult<int> version = client.serverVersion();
+    AdbResult<int> version = client.serverVersion(stop);
     if (!version) {
         return version;
     }

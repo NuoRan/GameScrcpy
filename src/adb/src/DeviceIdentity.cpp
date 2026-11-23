@@ -51,7 +51,7 @@ std::string stableDeviceId(std::string_view serialNo, std::string_view bootSeria
     return std::string(serialNo);
 }
 
-AdbResult<DeviceInfo> readDeviceInfo(const AdbClient& client, std::string_view serial)
+AdbResult<DeviceInfo> readDeviceInfo(const AdbClient& client, std::string_view serial, std::stop_token stop)
 {
     const auto result = client.shell(
         serial, "echo \"serialno=$(getprop ro.serialno)\"; echo \"bootserialno=$(getprop ro.boot.serialno)\"; "
@@ -60,7 +60,8 @@ AdbResult<DeviceInfo> readDeviceInfo(const AdbClient& client, std::string_view s
                 "echo \"manufacturer=$(getprop ro.product.manufacturer)\"; "
                 "echo \"model=$(getprop ro.product.model)\"; "
                 "echo \"marketname=$(getprop ro.product.marketname)\"; "
-                "echo \"booted=$(getprop sys.boot_completed)\"");
+                "echo \"booted=$(getprop sys.boot_completed)\"",
+        stop);
     if (!result) {
         return makeUnexpected(result.error());
     }

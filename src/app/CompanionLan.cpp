@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <gs/base/Log.h>
+#include <gs/base/Reaper.h>
 #include <gs/platform/Crypto.h>
 #include <gs/platform/Thread.h>
 #include <gs/protocol/Codec.h>
@@ -641,6 +642,7 @@ CompanionLan::~CompanionLan()
 {
     stop();
     if (m_acceptor.joinable()) {
+        const Reaper::Step step("waiting for the companion listener to end");
         m_acceptor.join();
     }
     std::vector<std::shared_ptr<Slot>> taken;
@@ -650,6 +652,7 @@ CompanionLan::~CompanionLan()
     }
     for (const std::shared_ptr<Slot>& slot : taken) {
         if (slot->thread.joinable()) {
+            const Reaper::Step step("waiting for a companion connection to end");
             slot->thread.join();
         }
     }

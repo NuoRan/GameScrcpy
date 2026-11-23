@@ -22,6 +22,7 @@ struct DeviceInfo {
     friend bool operator==(const DeviceInfo&, const DeviceInfo&) = default;
 };
 
-[[nodiscard]] AdbResult<DeviceInfo> readDeviceInfo(const AdbClient& client, std::string_view serial);
+[[nodiscard]] AdbResult<DeviceInfo> readDeviceInfo(const AdbClient& client, std::string_view serial,
+                                                  std::stop_token stop = {});
 
 }

@@ -33,6 +33,7 @@ constexpr std::string_view kLog = "session";
 constexpr std::string_view kServerLog = "server";
 constexpr std::chrono::seconds kLaunchTimeout{10};
 constexpr std::chrono::seconds kComebackWait{10};
+constexpr std::chrono::milliseconds kForwardDropNotice{100};
 constexpr std::size_t kTailLines = 20;
 constexpr std::size_t kMaxLine = 64 * 1024;
 
@@ -363,7 +364,7 @@ public:
             }
         }
         if (m_port != 0) {
-            (void)m_client.removeForward(m_serial, m_port);
+            dropForward();
             m_port = 0;
         }
         m_attemptTransport.reset();
@@ -415,7 +416,7 @@ private:
     Expected<void, SessionFailure> checkDevice()
     {
         m_attemptTransport.reset();
-        const auto devices = m_client.devices();
+        const auto devices = m_client.devices(m_stop);
         if (!devices) {
             return makeUnexpected(adbFailure(FailureKind::AdbUnavailable, devices.error()));
         }
@@ -477,7 +478,7 @@ private:
                                        ? std::string()
                                        : std::format(" transport=udp udpPort={}", m_direct.devicePort);
         const std::string command = serverCommand(*m_package, m_params, direct);
-        auto process = m_client.spawn(m_serial, command);
+        auto process = m_client.spawn(m_serial, command, m_stop);
         if (!process) {
             return makeUnexpected(adbFailure(FailureKind::LaunchFailed, process.error()));
         }
@@ -563,7 +564,7 @@ private:
 
     std::optional<std::uint64_t> onlineTransport() const
     {
-        const auto devices = m_client.devices();
+        const auto devices = m_client.devices(m_stop);
         if (!devices) {
             return std::nullopt;
         }
@@ -577,7 +578,7 @@ private:
     void release()
     {
         if (m_port != 0) {
-            (void)m_client.removeForward(m_serial, m_port);
+            dropForward();
             m_port = 0;
         }
         if (m_process) {
@@ -585,6 +586,22 @@ private:
         }
         m_output = {};
         m_process.reset();
+    }
+
+    void dropForward()
+    {
+        const auto started = std::chrono::steady_clock::now();
+        const auto port = m_client.removeForward(m_serial, m_port);
+        const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                                                started);
+        if (!port) {
+            log::warning(kLog, "[{}] the adb forward to the server may be left behind after {} ms: {}", m_id,
+                         spent.count(), port.error().message);
+            return;
+        }
+        if (spent > kForwardDropNotice) {
+            log::info(kLog, "[{}] removing the adb forward took {} ms", m_id, spent.count());
+        }
     }
 
     void readOutput()
