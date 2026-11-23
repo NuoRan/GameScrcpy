@@ -245,6 +245,7 @@ public:
     ScriptWorkbench& operator=(const ScriptWorkbench&) = delete;
 
     [[nodiscard]] QQuickWindow* openWindow(QQmlEngine& engine);
+    void prepare();
     Q_INVOKABLE void logicShown();
 
     [[nodiscard]] QString name() const { return m_name; }
