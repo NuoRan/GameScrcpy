@@ -20,7 +20,7 @@ namespace gs::app {
 
 enum class PadNotice : std::uint8_t { Handed, FellBack, NeedsUhid, Unavailable, Lost };
 
-enum class PadState : std::uint8_t { Unknown = 0, Recognized = 1, Refused = 2, Failed = 3 };
+enum class PhonePadState : std::uint8_t { Unknown = 0, Recognized = 1, Refused = 2, Failed = 3 };
 
 inline constexpr std::uint16_t kPadIdFirst = 0x0100;
 inline constexpr std::uint16_t kPadIdLast = 0x01FF;
@@ -47,7 +47,7 @@ public:
     void gamepad(const platform::PadState& state, Microseconds now);
     void linkChanged(const ControlChannel* channel, Microseconds now);
     void output(const ControlChannel* channel, std::uint16_t id, std::span<const std::uint8_t> data);
-    void status(const ControlChannel* channel, std::uint16_t id, PadState state, bool vibration, Microseconds now);
+    void status(const ControlChannel* channel, std::uint16_t id, PhonePadState state, bool vibration, Microseconds now);
     void forget(const ControlChannel* channel);
     void wake(Microseconds now);
 

@@ -465,7 +465,7 @@ void InputController::padOutput(const std::shared_ptr<ControlChannel>& channel, 
     });
 }
 
-void InputController::padStatus(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, PadState state,
+void InputController::padStatus(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, PhonePadState state,
                                 bool vibration)
 {
     if (channel == nullptr) {

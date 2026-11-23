@@ -80,7 +80,7 @@ public:
     void post(std::function<void(InputHost& host, Microseconds now)> task);
     void padLinkChanged(const std::shared_ptr<ControlChannel>& channel);
     void padOutput(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, const QByteArray& data);
-    void padStatus(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, PadState state, bool vibration);
+    void padStatus(const std::shared_ptr<ControlChannel>& channel, std::uint16_t id, PhonePadState state, bool vibration);
 
 signals:
     void keymapChanged(bool on);

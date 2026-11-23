@@ -942,7 +942,7 @@ void InputHost::padOutput(const ControlChannel* channel, std::uint16_t id, std::
     m_passthrough.output(channel, id, data);
 }
 
-void InputHost::padStatus(const ControlChannel* channel, std::uint16_t id, PadState state, bool vibration,
+void InputHost::padStatus(const ControlChannel* channel, std::uint16_t id, PhonePadState state, bool vibration,
                           Microseconds now)
 {
     m_passthrough.status(channel, id, state, vibration, now);

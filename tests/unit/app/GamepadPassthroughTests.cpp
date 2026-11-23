@@ -159,12 +159,12 @@ TEST_CASE("a DualShock 4 on the computer becomes a DualShock 4 on the phone, fea
     CHECK(rig.pad.family() == input::PadFamily::DualShock4);
     CHECK(rig.notices.empty());
 
-    rig.pad.status(rig.channel.get(), kPadIdFirst, PadState::Recognized, true, 2000us);
+    rig.pad.status(rig.channel.get(), kPadIdFirst, PhonePadState::Recognized, true, 2000us);
     REQUIRE(rig.notices.size() == 1);
     CHECK(rig.notices[0].notice == PadNotice::Handed);
     CHECK(rig.notices[0].family == input::PadFamily::DualShock4);
     CHECK(rig.notices[0].channel == rig.channel.get());
-    rig.pad.status(rig.channel.get(), kPadIdFirst, PadState::Recognized, true, 3000us);
+    rig.pad.status(rig.channel.get(), kPadIdFirst, PhonePadState::Recognized, true, 3000us);
     CHECK(rig.notices.size() == 1);
 }
 
@@ -252,13 +252,13 @@ TEST_CASE("a phone that does not recognise the DualSense gets a generic gamepad 
     rig.pad.setActive(true, 0us);
     rig.pad.gamepad(padOf(platform::PadKind::PlayStation5), 0us);
     REQUIRE(rig.pad.deviceId() == std::optional<std::uint16_t>(kPadIdFirst));
-    rig.pad.status(rig.channel.get(), static_cast<std::uint16_t>(kPadIdFirst + 7), PadState::Refused, false,
+    rig.pad.status(rig.channel.get(), static_cast<std::uint16_t>(kPadIdFirst + 7), PhonePadState::Refused, false,
                    1000us);
-    rig.pad.status(nullptr, kPadIdFirst, PadState::Refused, false, 1000us);
+    rig.pad.status(nullptr, kPadIdFirst, PhonePadState::Refused, false, 1000us);
     CHECK(rig.pad.family() == input::PadFamily::DualSense);
     rig.sink.messages.clear();
 
-    rig.pad.status(rig.channel.get(), kPadIdFirst, PadState::Refused, false, 1'500'000us);
+    rig.pad.status(rig.channel.get(), kPadIdFirst, PhonePadState::Refused, false, 1'500'000us);
     REQUIRE_FALSE(rig.sink.messages.empty());
     const auto* destroy = std::get_if<protocol::UhidDestroy>(&rig.sink.messages.front());
     REQUIRE(destroy != nullptr);
@@ -273,7 +273,7 @@ TEST_CASE("a phone that does not recognise the DualSense gets a generic gamepad 
     CHECK(rig.notices[0].notice == PadNotice::FellBack);
     CHECK(rig.notices[0].family == input::PadFamily::DualSense);
 
-    rig.pad.status(rig.channel.get(), static_cast<std::uint16_t>(kPadIdFirst + 1), PadState::Recognized, false,
+    rig.pad.status(rig.channel.get(), static_cast<std::uint16_t>(kPadIdFirst + 1), PhonePadState::Recognized, false,
                    1'600'000us);
     REQUIRE(rig.notices.size() == 2);
     CHECK(rig.notices[1].notice == PadNotice::Handed);
@@ -284,7 +284,7 @@ TEST_CASE("a phone that does not recognise the DualSense gets a generic gamepad 
     CHECK(rig.pad.family() == input::PadFamily::Generic);
 
     rig.sink.messages.clear();
-    rig.pad.status(rig.channel.get(), *rig.pad.deviceId(), PadState::Refused, false, 4'000'000us);
+    rig.pad.status(rig.channel.get(), *rig.pad.deviceId(), PhonePadState::Refused, false, 4'000'000us);
     CHECK(rig.sink.sent<protocol::UhidDestroy>().empty());
     CHECK(rig.sink.sent<protocol::UhidCreate>().empty());
     CHECK(rig.pad.family() == input::PadFamily::Generic);
@@ -299,7 +299,7 @@ TEST_CASE("R11: a phone that cannot confirm the pad keeps it, and a pad the phon
     REQUIRE(rig.pad.deviceId() == std::optional<std::uint16_t>(kPadIdFirst));
     rig.sink.messages.clear();
 
-    rig.pad.status(rig.channel.get(), kPadIdFirst, PadState::Unknown, false, 1000us);
+    rig.pad.status(rig.channel.get(), kPadIdFirst, PhonePadState::Unknown, false, 1000us);
     CHECK(rig.pad.family() == input::PadFamily::DualSense);
     CHECK(rig.pad.deviceId() == std::optional<std::uint16_t>(kPadIdFirst));
     CHECK(rig.sink.sent<protocol::UhidCreate>().empty());
@@ -308,7 +308,7 @@ TEST_CASE("R11: a phone that cannot confirm the pad keeps it, and a pad the phon
     CHECK(rig.notices[0].notice == PadNotice::Handed);
     CHECK(rig.notices[0].family == input::PadFamily::DualSense);
 
-    rig.pad.status(rig.channel.get(), kPadIdFirst, PadState::Failed, false, 2000us);
+    rig.pad.status(rig.channel.get(), kPadIdFirst, PhonePadState::Failed, false, 2000us);
     CHECK(rig.pad.family() == input::PadFamily::DualSense);
     CHECK(rig.pad.deviceId() == std::optional<std::uint16_t>(kPadIdFirst + 1));
     REQUIRE(rig.notices.size() == 2);
@@ -319,7 +319,7 @@ TEST_CASE("R11: a phone that cannot confirm the pad keeps it, and a pad the phon
     CHECK(created[0].id == kPadIdFirst + 1);
     CHECK(rig.sink.sent<protocol::UhidDestroy>().empty());
 
-    rig.pad.status(rig.channel.get(), kPadIdFirst, PadState::Failed, false, 3000us);
+    rig.pad.status(rig.channel.get(), kPadIdFirst, PhonePadState::Failed, false, 3000us);
     CHECK(rig.notices.size() == 2);
 }
 
