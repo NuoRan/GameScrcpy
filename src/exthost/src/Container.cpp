@@ -30,6 +30,11 @@ namespace {
 constexpr wchar_t kProfileDescription[] =
     L"Runs the restricted DLL of a GameScrcpy extension without the user's files, the network or other programs";
 constexpr DWORD kReadExecute = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
+constexpr DWORD kUiRestrictions =
+    JOB_OBJECT_UILIMIT_HANDLES | JOB_OBJECT_UILIMIT_READCLIPBOARD |
+    JOB_OBJECT_UILIMIT_WRITECLIPBOARD | JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS |
+    JOB_OBJECT_UILIMIT_DISPLAYSETTINGS | JOB_OBJECT_UILIMIT_GLOBALATOMS |
+    JOB_OBJECT_UILIMIT_DESKTOP | JOB_OBJECT_UILIMIT_EXITWINDOWS;
 constexpr std::size_t kMostProgramFiles = 64;
 constexpr std::uintmax_t kMostImageBytes = std::uintmax_t{64} << 20;
 constexpr std::size_t kNameBytes = 16;
@@ -266,7 +271,7 @@ HANDLE containerJob(bool restrictUi)
     limits.BasicLimitInformation.ActiveProcessLimit = 1;
     limits.JobMemoryLimit = kContainerMemoryBytes;
     JOBOBJECT_BASIC_UI_RESTRICTIONS restrictions{};
-    restrictions.UIRestrictionsClass = JOB_OBJECT_UILIMIT_ALL;
+    restrictions.UIRestrictionsClass = kUiRestrictions;
     if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) ||
         (restrictUi &&
          !SetInformationJobObject(job, JobObjectBasicUIRestrictions, &restrictions, sizeof(restrictions)))) {
