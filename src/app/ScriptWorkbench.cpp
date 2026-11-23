@@ -2195,11 +2195,12 @@ void ScriptWorkbench::stopCheck()
     m_checkLimit.stop();
     m_checkAgain = false;
     m_checkDelay.stop();
-    if (m_check.state() == QProcess::NotRunning) {
-        return;
+    if (m_check.state() != QProcess::NotRunning) {
+        m_checkAsked = true;
+        m_check.kill();
     }
-    m_checkAsked = true;
-    m_check.kill();
+    m_checkNotice = tr("The check was stopped before it finished");
+    emit checkingChanged();
 }
 
 void ScriptWorkbench::cancelCheck()
