@@ -51,7 +51,7 @@ public:
     bool setReceiveBufferSize(std::size_t bytes) noexcept;
     bool markAsVideo(const UdpEndpoint& to) noexcept;
     [[nodiscard]] Marking marking() const noexcept;
-    [[nodiscard]] Marking waitForMarking(std::chrono::milliseconds timeout) const noexcept;
+    [[nodiscard]] Marking waitForMarking(std::chrono::milliseconds timeout) const;
 
     [[nodiscard]] bool sendTo(const UdpEndpoint& to, std::span<const std::uint8_t> datagram) noexcept;
     [[nodiscard]] std::optional<Received> receive(std::span<std::uint8_t> buffer) noexcept;

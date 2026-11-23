@@ -200,7 +200,7 @@ struct UdpSocket::VideoFlow {
     void attach(const UdpEndpoint& to) noexcept;
     void fail(std::string_view what, DWORD error) noexcept;
     void release() noexcept;
-    [[nodiscard]] Marking settled(std::chrono::milliseconds timeout) noexcept;
+    [[nodiscard]] Marking settled(std::chrono::milliseconds timeout);
 
     const SOCKET socket;
     std::mutex mutex;
@@ -211,7 +211,7 @@ struct UdpSocket::VideoFlow {
     QOS_FLOWID flow = 0;
 };
 
-UdpSocket::Marking UdpSocket::VideoFlow::settled(std::chrono::milliseconds timeout) noexcept
+UdpSocket::Marking UdpSocket::VideoFlow::settled(std::chrono::milliseconds timeout)
 {
     std::unique_lock lock(mutex);
     static_cast<void>(settledChanged.wait_for(lock, timeout, [this] { return state != Marking::Pending; }));
@@ -397,7 +397,7 @@ UdpSocket::Marking UdpSocket::marking() const noexcept
     return m_videoFlow->state;
 }
 
-UdpSocket::Marking UdpSocket::waitForMarking(std::chrono::milliseconds timeout) const noexcept
+UdpSocket::Marking UdpSocket::waitForMarking(std::chrono::milliseconds timeout) const
 {
     if (m_videoFlow == nullptr) {
         return Marking::None;
