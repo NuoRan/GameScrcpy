@@ -225,6 +225,13 @@ Item {
                 text: settings.task !== null ? settings.task.exampleNote ?? "" : ""
             }
 
+            TaskEntryChoice {
+                width: body.width
+                task: settings.task
+                readOnly: settings.readOnly
+                onNotify: (message, tone) => settings.notify(message, tone)
+            }
+
             SectionTitle {
                 text: qsTr("Phones to run on")
             }

@@ -22,6 +22,7 @@ struct ExportedTask {
     QString id;
     QString name;
     std::filesystem::path folder;
+    QString entry;
     QVariantMap values;
     QString onError;
     bool wake = false;

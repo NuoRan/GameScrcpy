@@ -750,6 +750,59 @@ Json defaultOf(const Asset& asset, const Type& type, int depth, const Context* c
     return nullptr;
 }
 
+bool usableDefault(const Asset& asset, const Type& type, int depth, const Context* context)
+{
+    if (depth > 8) {
+        return false;
+    }
+    switch (type.container) {
+    case Container::List:
+    case Container::Set:
+    case Container::Dict:
+        return true;
+    case Container::None:
+        break;
+    }
+    switch (type.base) {
+    case Base::Bool:
+    case Base::Int:
+    case Base::Float:
+    case Base::Duration:
+    case Base::Text:
+    case Base::Color:
+    case Base::Point:
+        return true;
+    case Base::Enum: {
+        const EnumDef* choices = typeEnum(asset, context, type.name);
+        return choices != nullptr && !choices->options.empty();
+    }
+    case Base::Struct: {
+        const StructDef* shape = typeStruct(asset, context, type.name);
+        if (shape == nullptr) {
+            return false;
+        }
+        for (const Param& field : shape->fields) {
+            if (!field.defaultValue.is_null()) {
+                continue;
+            }
+            const std::optional<Type> fieldType = parseType(field.type);
+            if (!fieldType || !usableDefault(asset, *fieldType, depth + 1, context)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    case Base::Image:
+    case Base::Region:
+    case Base::Key:
+    case Base::Component:
+    case Base::Any:
+    case Base::Object:
+        return false;
+    }
+    return false;
+}
+
 }
 
 namespace {
@@ -1276,6 +1329,12 @@ nlohmann::json defaultValue(const Asset& asset, std::string_view type, const Con
 {
     const std::optional<Type> parsed = parseType(type);
     return parsed ? defaultOf(asset, *parsed, 0, context) : nlohmann::json(nullptr);
+}
+
+bool typeHasDefault(const Asset& asset, std::string_view type, const Context* context)
+{
+    const std::optional<Type> parsed = parseType(type);
+    return parsed && usableDefault(asset, *parsed, 0, context);
 }
 
 }

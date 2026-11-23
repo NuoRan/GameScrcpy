@@ -1097,6 +1097,9 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context, 
             if (hasWireInto(graph, node.id, pin.id) || hasValue(node, pin.id)) {
                 continue;
             }
+            if (typeHasDefault(asset, pin.type, &context)) {
+                continue;
+            }
             const std::string label = pin.label.empty() ? pin.id : pin.label;
             add(out, Severity::Error, "bp.requiredPin", graph.id, node.id, pin.id,
                 say.fill("diag:requiredPin", label));

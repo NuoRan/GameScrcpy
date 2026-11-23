@@ -128,6 +128,7 @@ qt_add_qml_module(GameScrcpy
         qml/StartPanel.qml
         qml/SwitchSetting.qml
         qml/SyncDialog.qml
+        qml/TaskEntryChoice.qml
         qml/TaskExampleDialog.qml
         qml/TaskSettings.qml
         qml/TasksPage.qml

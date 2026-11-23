@@ -556,7 +556,11 @@ std::optional<ConvertInput> Converters::sourceOf(const ConverterEntry& entry, co
             problem = tr("the task is not there");
             return std::nullopt;
         }
-        file = std::filesystem::path(task->folder.toStdWString()) / TaskLibrary::entryIn(task->folder).toStdWString();
+        if (const QString missing = taskEntryMessage(*task); !missing.isEmpty()) {
+            problem = missing;
+            return std::nullopt;
+        }
+        file = std::filesystem::path(task->folder.toStdWString()) / task->entry.toStdWString();
         name = source.section(u'/', -1)
              + (file.extension() == std::filesystem::path(L".gsbp") ? QStringLiteral(".gsbp")
                                                                     : QStringLiteral(".ts"));

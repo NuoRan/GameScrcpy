@@ -4,6 +4,8 @@
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
+#include <nlohmann/json.hpp>
+
 #include <windows.h>
 
 #include <fstream>
@@ -62,9 +64,72 @@ bool isProfileFolder(const fs::path& folder)
     return fs::is_regular_file(folder / pathOf(kProfileFile), error);
 }
 
+namespace {
+
+constexpr std::string_view kTaskFile = "task.json";
+constexpr std::string_view kTaskBlueprint = "task.gsbp";
+constexpr std::string_view kTaskCode = "task.ts";
+
+bool taskFolder(const fs::path& folder)
+{
+    std::error_code error;
+    return fs::is_regular_file(folder / pathOf(kTaskFile), error);
+}
+
+bool taskEntryName(std::string_view name)
+{
+    return name == kTaskCode || name == kTaskBlueprint;
+}
+
+std::optional<std::string> namedTaskEntry(const fs::path& folder)
+{
+    const std::optional<std::string> text = readText(folder / pathOf(kTaskFile));
+    if (!text) {
+        return std::nullopt;
+    }
+    const nlohmann::json root = nlohmann::json::parse(*text, nullptr, false);
+    if (root.is_discarded() || !root.is_object()) {
+        return std::nullopt;
+    }
+    const auto chosen = root.find("entry");
+    if (chosen == root.end() || !chosen->is_string()) {
+        return std::nullopt;
+    }
+    const std::string name = chosen->get<std::string>();
+    std::error_code error;
+    if (!taskEntryName(name) || !fs::is_regular_file(folder / pathOf(name), error)) {
+        return std::nullopt;
+    }
+    return name;
+}
+
+std::vector<std::string> taskEntriesIn(const fs::path& folder)
+{
+    std::vector<std::string> found;
+    for (const std::string_view name : {kTaskBlueprint, kTaskCode}) {
+        std::error_code error;
+        if (fs::is_regular_file(folder / pathOf(name), error)) {
+            found.emplace_back(name);
+        }
+    }
+    return found;
+}
+
+}
+
+bool taskEntryClash(const fs::path& folder)
+{
+    return taskFolder(folder) && taskEntriesIn(folder).size() > 1 && !namedTaskEntry(folder).has_value();
+}
+
 std::optional<std::string> entryOf(const fs::path& folder)
 {
     const bool profile = isProfileFolder(folder);
+    if (!profile) {
+        if (const std::optional<std::string> chosen = namedTaskEntry(folder)) {
+            return chosen;
+        }
+    }
     const std::string_view candidates[] = {profile ? "logic.ts" : "src/main.ts", profile ? "logic.js" : "src/main.js",
                                            "task.ts", "component.ts", profile ? "logic.gsbp" : "task.gsbp",
                                            "component.gsbp"};

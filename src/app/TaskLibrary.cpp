@@ -370,6 +370,23 @@ bool sleepsWhenDone(bool woke, int otherRunsOnPhone) noexcept
     return woke && otherRunsOnPhone == 0;
 }
 
+QString taskEntryClashText()
+{
+    return QCoreApplication::translate(
+        "TaskLibrary", "This task has both task.gsbp and task.ts. Choose one of them as its entry in the task settings.");
+}
+
+QString taskEntryMessage(const TaskEntry& entry)
+{
+    if (!entry.entry.isEmpty()) {
+        return {};
+    }
+    if (entry.entries.size() > 1) {
+        return taskEntryClashText();
+    }
+    return QCoreApplication::translate("TaskLibrary", "This task has no task.gsbp or task.ts to run");
+}
+
 TaskLibrary::TaskLibrary(std::filesystem::path directory, QObject* parent)
     : QObject(parent), m_directory(std::move(directory))
 {
@@ -413,10 +430,36 @@ const TaskEntry* TaskLibrary::find(const QString& id) const
 
 QString TaskLibrary::entryIn(const QString& folder)
 {
-    if (QFileInfo(QDir(folder).filePath(blueprintEntryName())).isFile()) {
-        return blueprintEntryName();
+    const QStringList present = entriesIn(folder);
+    const QString named = namedEntry(folder);
+    if (present.contains(named)) {
+        return named;
     }
-    return entryName();
+    return present.size() == 1 ? present.front() : QString();
+}
+
+QStringList TaskLibrary::entriesIn(const QString& folder)
+{
+    QStringList present;
+    for (const QString& name : {blueprintEntryName(), entryName()}) {
+        if (QFileInfo(QDir(folder).filePath(name)).isFile()) {
+            present.append(name);
+        }
+    }
+    return present;
+}
+
+QString TaskLibrary::namedEntry(const QString& folder)
+{
+    const QJsonObject object = QJsonDocument::fromJson(readText(toPath(folder) / "task.json").toUtf8()).object();
+    const QString named = object.value(QStringLiteral("entry")).toString();
+    if (named != entryName() && named != blueprintEntryName()) {
+        return {};
+    }
+    if (!QFileInfo(QDir(folder).filePath(named)).isFile()) {
+        return {};
+    }
+    return named;
 }
 
 TaskEntry* TaskLibrary::entryOf(const QString& id)
@@ -454,6 +497,7 @@ QString TaskLibrary::add(const QString& name, const QString& kind)
     TaskEntry entry{.id = id, .name = title, .folder = pathText(folder)};
     const bool blueprint = kind == u"blueprint";
     entry.blueprint = blueprint;
+    entry.entry = blueprint ? blueprintEntryName() : entryName();
     const QString starter =
         blueprint ? blueprintStarter(gs::bp::AssetKind::Task, pathText(folder), blueprintEntryName())
                   : starterTask(tr("Rounds"));
@@ -484,6 +528,7 @@ QString TaskLibrary::addWithCode(const QString& name, const QString& code, const
         return {};
     }
     TaskEntry entry{.id = id, .name = title, .folder = pathText(folder)};
+    entry.entry = entryName();
     if (platform::writeFileAtomically(folder / "task.ts", code.toStdString()) ||
         platform::writeFileAtomically(folder / "tsconfig.json", script::profileTsconfig()) ||
         (!declarations.isEmpty() &&
@@ -587,6 +632,34 @@ bool TaskLibrary::setDays(const QString& id, const QList<int>& days)
     return write(*entry);
 }
 
+bool TaskLibrary::setEntry(const QString& id, const QString& name)
+{
+    TaskEntry* entry = entryOf(id);
+    if (entry == nullptr || (name != entryName() && name != blueprintEntryName())) {
+        return false;
+    }
+    if (!QFileInfo(QDir(entry->folder).filePath(name)).isFile()) {
+        return false;
+    }
+    if (entry->entry != name) {
+        const std::filesystem::path folder = toPath(entry->folder);
+        const QString code = readText(folder / toPath(entryName()));
+        const QString blueprint = readText(folder / toPath(blueprintEntryName()));
+        entry->entry = name;
+        entry->entryClash = false;
+        entry->blueprint = name == blueprintEntryName();
+        entry->params = entry->blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
+    } else {
+        return true;
+    }
+    return write(*entry);
+}
+
+QString TaskLibrary::entryClashText() const
+{
+    return gs::app::taskEntryClashText();
+}
+
 bool TaskLibrary::setValue(const QString& id, const QString& name, const QVariant& value)
 {
     TaskEntry* entry = entryOf(id);
@@ -662,6 +735,7 @@ QString TaskLibrary::copyToMine(const QString& id)
     entry.wake = source->wake;
     entry.sleepAfter = source->sleepAfter;
     entry.values = source->values;
+    entry.entry = entryIn(pathText(folder));
     if (error || !write(entry)) {
         std::error_code ignored;
         std::filesystem::remove_all(folder, ignored);
@@ -682,6 +756,7 @@ bool TaskLibrary::exportPackage(const QString& id, const QString& fileOrUrl) con
     const ExportedTask task{.id = entry->id,
                             .name = entry->name,
                             .folder = toPath(entry->folder),
+                            .entry = entry->entry,
                             .values = entry->values,
                             .onError = entry->onError,
                             .wake = entry->wake,
@@ -736,6 +811,9 @@ bool TaskLibrary::write(const TaskEntry& entry)
     if (!entry.example.isEmpty()) {
         object.insert(QStringLiteral("example"), entry.example);
     }
+    if (!entry.entry.isEmpty()) {
+        object.insert(QStringLiteral("entry"), entry.entry);
+    }
     const std::string bytes = QJsonDocument(object).toJson(QJsonDocument::Indented).toStdString();
     if (platform::writeFileAtomically(toPath(entry.folder) / "task.json", bytes)) {
         return false;
@@ -782,7 +860,10 @@ void TaskLibrary::reload()
         entry.values = object.value(QStringLiteral("values")).toObject().toVariantMap();
         entry.lastScheduled = object.value(QStringLiteral("lastScheduled")).toString();
         entry.example = object.value(QStringLiteral("example")).toString();
-        entry.blueprint = !blueprint.isEmpty();
+        entry.entries = entriesIn(entry.folder);
+        entry.entry = entryIn(entry.folder);
+        entry.entryClash = entry.entries.size() > 1 && entry.entry.isEmpty();
+        entry.blueprint = entry.entry.isEmpty() ? !blueprint.isEmpty() : entry.entry == blueprintEntryName();
         entry.params = entry.blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
         entries.push_back(std::move(entry));
     }
@@ -804,7 +885,10 @@ void TaskLibrary::reload()
         entry.wake = object.value(QStringLiteral("wake")).toBool();
         entry.sleepAfter = object.value(QStringLiteral("sleepAfter")).toBool();
         entry.values = object.value(QStringLiteral("values")).toObject().toVariantMap();
-        entry.blueprint = !blueprint.isEmpty();
+        entry.entries = entriesIn(entry.folder);
+        entry.entry = entryIn(entry.folder);
+        entry.entryClash = entry.entries.size() > 1 && entry.entry.isEmpty();
+        entry.blueprint = entry.entry.isEmpty() ? !blueprint.isEmpty() : entry.entry == blueprintEntryName();
         entry.params = entry.blueprint ? blueprintParamsIn(blueprint.toStdString()) : taskParamsIn(code);
         entry.readOnly = true;
         entry.extensionId = task.extensionId;
@@ -855,6 +939,9 @@ void TaskLibrary::refreshList()
                                 {QStringLiteral("wake"), entry.wake},
                                 {QStringLiteral("sleepAfter"), entry.sleepAfter},
                                 {QStringLiteral("blueprint"), entry.blueprint},
+                                {QStringLiteral("entry"), entry.entry},
+                                {QStringLiteral("entries"), entry.entries},
+                                {QStringLiteral("entryClash"), entry.entryClash},
                                 {QStringLiteral("params"), params},
                                 {QStringLiteral("readOnly"), entry.readOnly},
                                 {QStringLiteral("extension"), entry.extensionName},
@@ -962,6 +1049,7 @@ QString TaskLibrary::copyExample(const QString& id)
     entry.time = example->time;
     entry.days = example->days;
     entry.example = example->id;
+    entry.entry = entryIn(pathText(folder));
     if (error || !write(entry)) {
         std::error_code ignored;
         std::filesystem::remove_all(folder, ignored);

@@ -388,11 +388,11 @@ TEST_CASE("R10: a pure node takes the events of the impure nodes around it")
     CHECK(analysis.eventsOf.at("n4").empty());
 }
 
-TEST_CASE("R10: a required pin without a value is an error")
+TEST_CASE("R10: a required pin without a value is an error only when its type has no default")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
-    addNode(sheet, apiNode("n2", "ui.toast"));
+    addNode(sheet, apiNode("n2", "vision.find"));
     addWire(sheet, wire("n1", "then", "n2", "exec"));
     const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
     const gs::bp::Diagnostic* found = findCode(list, "bp.requiredPin");
@@ -400,8 +400,53 @@ TEST_CASE("R10: a required pin without a value is an error")
     CHECK(found->severity == gs::bp::Severity::Error);
     CHECK(found->graph == "g1");
     CHECK(found->node == "n2");
-    CHECK(found->pin == "message");
+    CHECK(found->pin == "image");
     CHECK(!found->text.empty());
+}
+
+TEST_CASE("R10: an input whose type has a default needs no wire and no value")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "ui.toast"));
+    addNode(sheet, node("n3", "flow.branch"));
+    addNode(sheet, node("n4", "math.add", Json{{"count", 2}}));
+    addNode(sheet, apiNode("n5", "vision.findColor"));
+    addNode(sheet, node("n6", "struct.break", Json{{"struct", "s1"}}));
+    addNode(sheet, node("n7", "struct.make", Json{{"struct", "s1"}}));
+    addNode(sheet, node("n8", "flow.switch", Json{{"on", "enum:e1"}}));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    Json full = document({sheet});
+    const Json fields = Json::array(
+        {Json{{"id", "name"}, {"name", "name"}, {"type", "text"}, {"default", ""}},
+         Json{{"id", "points"}, {"name", "points"}, {"type", "float"}, {"default", 0.0}}});
+    full["structs"].push_back(Json{{"id", "s1"}, {"name", "Score"}, {"fields", fields}});
+    full["enums"].push_back(Json{{"id", "e1"}, {"name", "Mode"}, {"options", Json::array({"Easy", "Hard"})}});
+    const std::vector<gs::bp::Diagnostic> list = diagnose(full);
+    for (const gs::bp::Diagnostic& diagnostic : list) {
+        INFO(diagnostic.code << " " << diagnostic.node << "/" << diagnostic.pin);
+        CHECK(diagnostic.code != "bp.requiredPin");
+    }
+    for (const gs::bp::Diagnostic& diagnostic : list) {
+        INFO(diagnostic.code << " " << diagnostic.text);
+        CHECK(diagnostic.severity != gs::bp::Severity::Error);
+    }
+}
+
+TEST_CASE("R10: an input whose type has no default still needs a value")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, apiNode("n2", "vision.onChange"));
+    addNode(sheet, node("n3", "struct.break", Json{{"struct", "s1"}}));
+    Json full = document({sheet});
+    full["structs"].push_back(
+        Json{{"id", "s1"},
+             {"name", "Loose"},
+             {"fields", Json::array({Json{{"id", "picture"}, {"name", "picture"}, {"type", "image"}}})}});
+    const std::vector<gs::bp::Diagnostic> list = diagnose(full);
+    CHECK(hasCode(list, "bp.requiredPin", "n2"));
+    CHECK(hasCode(list, "bp.requiredPin", "n3"));
 }
 
 TEST_CASE("R10: a missing component is an error")
@@ -714,7 +759,7 @@ TEST_CASE("R10: a wire between two inputs is an error")
 TEST_CASE("R10: diagnostics keep graph and node order")
 {
     Json first = graph("g1");
-    addNode(first, apiNode("n1", "ui.toast"));
+    addNode(first, apiNode("n1", "vision.find"));
     addNode(first, node("n2", "zeta.nope"));
     Json second = graph("g2");
     addNode(second, node("n3", "event.load"));
@@ -736,7 +781,7 @@ TEST_CASE("R10: diagnostic texts come from the labels")
 {
     Json sheet = graph("g1");
     addNode(sheet, node("n1", "event.load"));
-    addNode(sheet, apiNode("n2", "ui.toast"));
+    addNode(sheet, apiNode("n2", "vision.find"));
     addWire(sheet, wire("n1", "then", "n2", "exec"));
     const gs::bp::Asset made = make(document({sheet}));
     auto context = bp_test::context();

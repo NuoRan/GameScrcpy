@@ -4,6 +4,8 @@ import QtQuick
 
 QtObject {
     property var calls: []
+    property string clashText: "This task has both task.gsbp and task.ts. Choose one of them as its entry in the "
+                               + "task settings."
 
     function remember(what: var) {
         calls = calls.concat([what])
@@ -37,6 +39,15 @@ QtObject {
     function setOption(id, key, value) {
         remember({ call: "setOption", id: id, key: key, value: value })
         return true
+    }
+
+    function setEntry(id, name) {
+        remember({ call: "setEntry", id: id, name: name })
+        return true
+    }
+
+    function entryClashText() {
+        return clashText
     }
 
     function remove(id) {

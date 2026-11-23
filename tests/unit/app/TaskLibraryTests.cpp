@@ -367,6 +367,28 @@ QList<int> daysInFile(const TaskLibrary& library, const QString& id)
     return days;
 }
 
+bool storeTaskJson(const TaskLibrary& library, const QString& id, const QJsonObject& object)
+{
+    const TaskEntry* entry = library.find(id);
+    if (entry == nullptr) {
+        return false;
+    }
+    QFile file(QDir(entry->folder).filePath(QStringLiteral("task.json")));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return false;
+    }
+    return file.write(QJsonDocument(object).toJson(QJsonDocument::Indented)) > 0;
+}
+
+bool writeInto(const QString& folder, const QString& name, const QByteArray& bytes)
+{
+    QFile file(QDir(folder).filePath(name));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return false;
+    }
+    return file.write(bytes) == bytes.size();
+}
+
 }
 
 TEST_CASE("R10: a code task's own settings reach task.json from the panel's controls")
@@ -459,4 +481,152 @@ TEST_CASE("R10: a task runs on the phones that are ticked and mirroring, and the
     CHECK(reread.find(id)->phones.isEmpty());
     CHECK(reread.phonesToRun(reread.find(id)->phones, {QStringLiteral("gs-demo")})
           == QStringList{QStringLiteral("gs-demo")});
+}
+
+namespace {
+
+const char* kTwoFileBlueprint = R"({"format":"gamescrcpy.blueprint","version":1,"kind":"task",
+        "variables":[{"id":"v1","name":"轮数","type":"int","default":4,"category":"","description":"",
+                      "keep":false,"editable":true,"public":false}],
+        "graphs":[]})";
+
+const char* kTwoFileCode = R"(export default class MyTask extends Task {
+    static params = {
+        rounds: param.number(2, { label: "Rounds", min: 1 }),
+    };
+
+    async run() {}
+}
+)";
+
+QString twoFileTask(QTemporaryDir& root)
+{
+    const std::filesystem::path folder = pathOf(root) / "farm";
+    std::filesystem::create_directories(folder);
+    const QString shown = QDir::fromNativeSeparators(QString::fromStdWString(folder.wstring()));
+    if (!writeInto(shown, QStringLiteral("task.gsbp"), kTwoFileBlueprint) ||
+        !writeInto(shown, QStringLiteral("task.ts"), kTwoFileCode) ||
+        !writeInto(shown, QStringLiteral("task.json"), R"({"name":"Farm"})")) {
+        return {};
+    }
+    return shown;
+}
+
+}
+
+TEST_CASE("R10: task.json keeps the entry, and a task with one file runs it without one")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+
+    const QString blueprint = library.add(QStringLiteral("Farm loop"), QStringLiteral("blueprint"));
+    REQUIRE_FALSE(blueprint.isEmpty());
+    const TaskEntry* made = library.find(blueprint);
+    REQUIRE(made != nullptr);
+    CHECK(made->entry == QStringLiteral("task.gsbp"));
+    CHECK(made->entries == QStringList{QStringLiteral("task.gsbp")});
+    CHECK_FALSE(made->entryClash);
+    CHECK(gs::app::taskEntryMessage(*made).isEmpty());
+    CHECK(taskJsonOf(library, blueprint).value(QStringLiteral("entry")).toString() == QStringLiteral("task.gsbp"));
+    CHECK(TaskLibrary::entryIn(made->folder) == QStringLiteral("task.gsbp"));
+
+    const QString code = library.add(QStringLiteral("Farm loop"), QStringLiteral("code"));
+    REQUIRE_FALSE(code.isEmpty());
+    CHECK(library.find(code)->entry == QStringLiteral("task.ts"));
+    CHECK(taskJsonOf(library, code).value(QStringLiteral("entry")).toString() == QStringLiteral("task.ts"));
+
+    QJsonObject object = taskJsonOf(library, blueprint);
+    object.remove(QStringLiteral("entry"));
+    REQUIRE(storeTaskJson(library, blueprint, object));
+
+    const TaskLibrary reread(pathOf(root));
+    REQUIRE(reread.find(blueprint) != nullptr);
+    CHECK(reread.find(blueprint)->entry == QStringLiteral("task.gsbp"));
+    CHECK_FALSE(reread.find(blueprint)->entryClash);
+    CHECK(gs::app::taskEntryMessage(*reread.find(blueprint)).isEmpty());
+    CHECK(TaskLibrary::namedEntry(reread.find(blueprint)->folder).isEmpty());
+}
+
+TEST_CASE("R10: a task with both files and no entry does not run until one is chosen")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QString folder = twoFileTask(root);
+    REQUIRE_FALSE(folder.isEmpty());
+
+    TaskLibrary library(pathOf(root));
+    const TaskEntry* entry = library.find(QStringLiteral("farm"));
+    REQUIRE(entry != nullptr);
+    CHECK(entry->entries
+          == QStringList{QStringLiteral("task.gsbp"), QStringLiteral("task.ts")});
+    CHECK(entry->entry.isEmpty());
+    CHECK(entry->entryClash);
+    CHECK(TaskLibrary::entryIn(folder).isEmpty());
+    CHECK(TaskLibrary::namedEntry(folder).isEmpty());
+    CHECK(gs::app::taskEntryMessage(*entry) == gs::app::taskEntryClashText());
+    CHECK_FALSE(gs::app::taskEntryMessage(*entry).isEmpty());
+
+    CHECK(library.setEntry(QStringLiteral("farm"), QStringLiteral("task.ts")));
+    CHECK(library.find(QStringLiteral("farm"))->entry == QStringLiteral("task.ts"));
+    CHECK_FALSE(library.find(QStringLiteral("farm"))->entryClash);
+    CHECK_FALSE(library.find(QStringLiteral("farm"))->blueprint);
+    CHECK(library.find(QStringLiteral("farm"))->params.size() == 1);
+    CHECK(library.find(QStringLiteral("farm"))->params.front().name == QStringLiteral("rounds"));
+    CHECK(gs::app::taskEntryMessage(*library.find(QStringLiteral("farm"))).isEmpty());
+    CHECK(taskJsonOf(library, QStringLiteral("farm")).value(QStringLiteral("entry")).toString()
+          == QStringLiteral("task.ts"));
+
+    const TaskLibrary afterCode(pathOf(root));
+    REQUIRE(afterCode.find(QStringLiteral("farm")) != nullptr);
+    CHECK(afterCode.find(QStringLiteral("farm"))->entry == QStringLiteral("task.ts"));
+    CHECK(TaskLibrary::entryIn(folder) == QStringLiteral("task.ts"));
+
+    REQUIRE(afterCode.setEntry(QStringLiteral("farm"), QStringLiteral("task.gsbp")));
+    CHECK(afterCode.find(QStringLiteral("farm"))->blueprint);
+    CHECK(afterCode.find(QStringLiteral("farm"))->params.size() == 1);
+    CHECK(afterCode.find(QStringLiteral("farm"))->params.front().name == QString::fromUtf8("轮数"));
+    CHECK(taskJsonOf(afterCode, QStringLiteral("farm")).value(QStringLiteral("entry")).toString()
+          == QStringLiteral("task.gsbp"));
+
+    CHECK_FALSE(afterCode.setEntry(QStringLiteral("farm"), QStringLiteral("logic.ts")));
+    CHECK_FALSE(afterCode.setEntry(QStringLiteral("missing"), QStringLiteral("task.ts")));
+}
+
+TEST_CASE("R10: an entry that names a file that is gone falls back to the one that is there")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QString folder = twoFileTask(root);
+    REQUIRE_FALSE(folder.isEmpty());
+    QFile gone(QDir(folder).filePath(QStringLiteral("task.gsbp")));
+    REQUIRE(gone.remove());
+    REQUIRE(writeInto(folder, QStringLiteral("task.json"), R"({"name":"Farm","entry":"task.gsbp"})"));
+
+    TaskLibrary library(pathOf(root));
+    const TaskEntry* entry = library.find(QStringLiteral("farm"));
+    REQUIRE(entry != nullptr);
+    CHECK(entry->entries == QStringList{QStringLiteral("task.ts")});
+    CHECK(entry->entry == QStringLiteral("task.ts"));
+    CHECK_FALSE(entry->entryClash);
+    CHECK(gs::app::taskEntryMessage(*entry).isEmpty());
+    CHECK_FALSE(entry->blueprint);
+}
+
+TEST_CASE("R10: a task with no file to run says so")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path folder = pathOf(root) / "empty";
+    std::filesystem::create_directories(folder);
+    const QString shown = QDir::fromNativeSeparators(QString::fromStdWString(folder.wstring()));
+    REQUIRE(writeInto(shown, QStringLiteral("task.json"), R"({"name":"Empty"})"));
+
+    const TaskLibrary library(pathOf(root));
+    const TaskEntry* entry = library.find(QStringLiteral("empty"));
+    REQUIRE(entry != nullptr);
+    CHECK(entry->entries.isEmpty());
+    CHECK(entry->entry.isEmpty());
+    CHECK_FALSE(entry->entryClash);
+    CHECK(gs::app::taskEntryMessage(*entry) == QStringLiteral("This task has no task.gsbp or task.ts to run"));
 }
