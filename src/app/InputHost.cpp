@@ -266,7 +266,7 @@ InputHost::~InputHost()
 {
     for (const std::unique_ptr<Lane>& lane : m_lanes) {
         if (lane->channel != nullptr) {
-            lane->channel->setScreenObserver({});
+            lane->channel->setScreenObserver(nullptr);
         }
     }
 }
@@ -1267,7 +1267,7 @@ void InputHost::erase(Lane& lane, Microseconds now)
     release(lane, now);
     lane.engine.reset();
     if (lane.channel != nullptr) {
-        lane.channel->setScreenObserver({});
+        lane.channel->setScreenObserver(nullptr);
     }
     const Lane* gone = &lane;
     for (const std::unique_ptr<Lane>& each : m_lanes) {
