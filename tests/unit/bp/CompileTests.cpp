@@ -179,6 +179,32 @@ TEST_CASE("R10: declarations list the public functions, events and dispatchers")
     CHECK(result.javascript.find("function __bpFf1(__f, 次数) {") != std::string::npos);
 }
 
+TEST_CASE("R10: a public dispatcher compiles to a callable that also has emit, on and off")
+{
+    nlohmann::json file = fileOf(nlohmann::json::array({eventGraph("g1", logNodes(), logWires())}));
+    file["dispatchers"] = nlohmann::json::array(
+        {{{"id", "d1"},
+          {"name", "changed"},
+          {"public", true},
+          {"params",
+           {{{"id", "p1"}, {"name", "on"}, {"type", "bool"}}, {{"id", "p2"}, {"name", "by"}, {"type", "text"}}}}},
+         {{"id", "d2"}, {"name", "pinged"}, {"public", true}, {"params", nlohmann::json::array()}},
+         {{"id", "d3"}, {"name", "hidden"}, {"public", false}, {"params", nlohmann::json::array()}}});
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("const __bpPd1 = __bp.publicDispatcher(__bpD1);") != std::string::npos);
+    CHECK(result.javascript.find("const __bpPd2 = __bp.publicDispatcher(__bpD2);") != std::string::npos);
+    CHECK(result.javascript.find("__bpPd3") == std::string::npos);
+    CHECK(result.javascript.find("export { __bpPd1 as changed };") != std::string::npos);
+    CHECK(result.declarations.find("export declare const changed: ((on: boolean, by: string) => void) & "
+                                   "Dispatcher<[on: boolean, by: string]>;")
+          != std::string::npos);
+    CHECK(result.declarations.find("export declare const pinged: (() => void) & Dispatcher<[]>;")
+          != std::string::npos);
+    CHECK(result.declarations.find("hidden") == std::string::npos);
+}
+
 TEST_CASE("R10: a function without a latent node is not async and one with it is")
 {
     nlohmann::json plain = {{"id", "f1"},

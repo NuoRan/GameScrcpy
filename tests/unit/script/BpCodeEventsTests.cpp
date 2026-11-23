@@ -220,6 +220,11 @@ nlohmann::json dispatcherNode(std::string id, std::string type)
     return bpn(id, type, {{"file", "library.ts"}, {"name", "bossFound"}});
 }
 
+nlohmann::json publicDispatcher(std::string name, nlohmann::json params)
+{
+    return {{"id", "d1"}, {"name", std::move(name)}, {"params", std::move(params)}, {"public", true}};
+}
+
 std::shared_ptr<gs::bp::Context> codeContext(std::string_view module, std::string_view library)
 {
     auto context = std::make_shared<gs::bp::Context>(*bp_test::context(std::string(module)));
@@ -387,4 +392,140 @@ after(200, async () => {
     harness.runTimers();
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.toasts()) == "early");
+}
+
+TEST_CASE("R10: a public dispatcher runs a code handler for a blueprint's Call, for emit and for a direct call")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array(
+        {bpg("g1", "event",
+             nlohmann::json::array({bpn("n1", "event.load"),
+                                    bpn("n2", "dispatcher.call", {{"dispatcher", "d1"}})}),
+             nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+    file["dispatchers"] = nlohmann::json::array(
+        {publicDispatcher("hit", {{{"id", "p1"}, {"name", "level"}, {"type", "int"}}})});
+    file["graphs"][0]["nodes"][1]["values"] = {{"p1", 3}};
+    gs::script::ScriptFiles modules;
+    modules["logic.gsbp"] = compiled(file, "logic.gsbp", *bp_test::context("logic.gsbp"));
+
+    Harness harness;
+    harness.write("logic.ts", R"ts(import { hit } from "./logic.gsbp";
+
+hit.on((level) => log.info("code", level));
+
+export async function fire(): Promise<void> {
+    hit(7);
+    await hit.emit(9);
+}
+)ts");
+    harness.load("logic.ts", modules, {"logic.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "code 3");
+    harness.start("fire");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "code 3|code 7|code 9");
+}
+
+TEST_CASE("R10: off and a Subscription remove code handlers from a public dispatcher")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array(
+        {bpg("g1", "event", nlohmann::json::array({bpn("n1", "event.load")}), nlohmann::json::array())}));
+    file["dispatchers"] = nlohmann::json::array(
+        {publicDispatcher("hit", {{{"id", "p1"}, {"name", "level"}, {"type", "int"}}})});
+    gs::script::ScriptFiles modules;
+    modules["logic.gsbp"] = compiled(file, "logic.gsbp", *bp_test::context("logic.gsbp"));
+
+    Harness harness;
+    harness.write("logic.ts", R"ts(import { hit } from "./logic.gsbp";
+
+const first = (level) => log.info("first", level);
+const second = (level) => log.info("second", level);
+const subscription = hit.on(first);
+
+hit.on(second);
+
+export async function fire(): Promise<void> {
+    await hit.emit(1);
+    subscription.dispose();
+    await hit.emit(2);
+    hit.off(second);
+    await hit.emit(3);
+}
+)ts");
+    harness.load("logic.ts", modules, {"logic.gsbp"});
+    harness.start("fire");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "first 1|second 1|second 2");
+}
+
+TEST_CASE("R10: a blueprint's Unbind All takes the handlers code added to its public dispatcher")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array(
+        {bpg("g1", "event",
+             nlohmann::json::array({bpn("n1", "event.load"),
+                                    bpn("n2", "dispatcher.call", {{"dispatcher", "d1"}}),
+                                    bpn("n3", "dispatcher.unbindAll", {{"dispatcher", "d1"}})}),
+             nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
+    file["dispatchers"] = nlohmann::json::array(
+        {publicDispatcher("hit", {{{"id", "p1"}, {"name", "level"}, {"type", "int"}}})});
+    file["graphs"][0]["nodes"][1]["values"] = {{"p1", 1}};
+    gs::script::ScriptFiles modules;
+    modules["logic.gsbp"] = compiled(file, "logic.gsbp", *bp_test::context("logic.gsbp"));
+
+    Harness harness;
+    harness.write("logic.ts", R"ts(import { hit } from "./logic.gsbp";
+
+hit.on((level) => log.info("code", level));
+
+export async function fire(): Promise<void> {
+    await hit.emit(2);
+}
+)ts");
+    harness.load("logic.ts", modules, {"logic.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    harness.start("fire");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "code 1");
+}
+
+TEST_CASE("R10: code and blueprint handlers of a public dispatcher run in the order they were added")
+{
+    const nlohmann::json function = bpg(
+        "f1", "function",
+        nlohmann::json::array({bpn("e1", "function.entry"),
+                               bpn("l1", "call.api", {{"member", "log.info"}}, {{"values", {"blue"}}}),
+                               bpn("r1", "function.return")}),
+        nlohmann::json::array({bpw("e1", "then", "l1", "exec"), bpw("l1", "then", "r1", "exec")}),
+        {{"name", "say"},
+         {"public", false},
+         {"inputs", nlohmann::json::array()},
+         {"outputs", nlohmann::json::array()},
+         {"locals", nlohmann::json::array()}});
+    nlohmann::json file = bpfile(nlohmann::json::array(
+        {bpg("g1", "event",
+             nlohmann::json::array({bpn("n1", "event.load"), bpn("n2", "delegate.create", {{"target", "function:f1"}}),
+                                    bpn("n3", "dispatcher.bind", {{"dispatcher", "d1"}}),
+                                    bpn("n4", "dispatcher.call", {{"dispatcher", "d1"}})}),
+             nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "delegate", "n3", "event"),
+                                    bpw("n3", "then", "n4", "exec")})),
+         function}));
+    file["dispatchers"] = nlohmann::json::array(
+        {publicDispatcher("hit", {{{"id", "p1"}, {"name", "word"}, {"type", "text"}}})});
+    file["graphs"][0]["nodes"][3]["values"] = {{"p1", "x"}};
+    gs::script::ScriptFiles modules;
+    modules["logic.gsbp"] = compiled(file, "logic.gsbp", *bp_test::context("logic.gsbp"));
+
+    Harness harness;
+    harness.write("logic.ts", R"ts(import { hit } from "./logic.gsbp";
+
+hit.on((word) => log.info("code", word));
+)ts");
+    harness.load("logic.ts", modules, {"logic.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "code x|blue");
 }

@@ -149,6 +149,8 @@ std::vector<std::string> declaredNames(const std::string& declarations)
     for (const std::string& line : linesOf(declarations)) {
         if (line.starts_with("export declare function ")) {
             names.push_back(after(line, "export declare function ", "("));
+        } else if (line.starts_with("export declare const ")) {
+            names.push_back(after(line, "export declare const ", ":"));
         }
     }
     std::ranges::sort(names);
@@ -266,7 +268,7 @@ TEST_CASE("R10: declaration types come from the blueprint's own types")
           != std::string::npos);
 }
 
-TEST_CASE("R10: a dispatcher is declared as a plain function with its parameters")
+TEST_CASE("R10: a dispatcher is declared as a callable Dispatcher with its parameters")
 {
     const nlohmann::json dispatchers = nlohmann::json::array(
         {{{"id", "d1"},
@@ -280,7 +282,8 @@ TEST_CASE("R10: a dispatcher is declared as a plain function with its parameters
                "profile", nlohmann::json::array(), nlohmann::json::array(), nlohmann::json::array(), dispatchers));
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
-    CHECK(result.declarations.find("export declare function changed(on: boolean, label: string): void;")
+    CHECK(result.declarations.find("export declare const changed: ((on: boolean, label: string) => void) & "
+                                   "Dispatcher<[on: boolean, label: string]>;")
           != std::string::npos);
 }
 

@@ -6654,8 +6654,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         }
         return handler(made);
     };
-    const bpCreateDispatcher = () => {
-        const inner = bpDispatcher();
+    const bpDispatcherHandlers = (inner) => {
         const handlers = new Map();
         const drop = (handler) => {
             const wrapped = handlers.get(handler);
@@ -6665,16 +6664,14 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             handlers.delete(handler);
             inner.unbind(wrapped);
         };
-        return freeze({
+        return {
             on: (handler) => {
                 const callable = bpExtra.delegates.callable(handler);
                 if (callable === undefined) {
                     throw new TypeError("GS-API-008 the handler must be a function");
                 }
-                if (!handlers.has(handler)) {
-                    handlers.set(handler, callable);
-                    inner.bind(callable);
-                }
+                handlers.set(handler, callable);
+                inner.bind(callable);
                 const dispose = () => drop(handler);
                 own(dispose);
                 return disposable(dispose);
@@ -6683,9 +6680,21 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 drop(handler);
             },
             emit: (...args) => inner.emit(args),
-        });
+        };
+    };
+    const bpCreateDispatcher = () => freeze(bpDispatcherHandlers(bpDispatcher()));
+    const bpPublicDispatcher = (inner) => {
+        const handlers = bpDispatcherHandlers(inner);
+        const fired = (...args) => {
+            inner.emit(args);
+        };
+        defineProperty(fired, "emit", { value: handlers.emit });
+        defineProperty(fired, "on", { value: handlers.on });
+        defineProperty(fired, "off", { value: handlers.off });
+        return freeze(fired);
     };
     bpExtra.eventArgs = bpEventArgs;
+    bpExtra.publicDispatcher = bpPublicDispatcher;
 )js",
     R"js(    const bpProgress = (text) => {
         appCall("taskProgress", String(text));

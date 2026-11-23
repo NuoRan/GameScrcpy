@@ -685,11 +685,8 @@ void emitDispatchers(Build& b)
     for (const Dispatcher& dispatcher : b.asset.dispatchers) {
         put(b, "const " + detail::dispatcherName(dispatcher.id) + " = __bp.dispatcher();");
         if (dispatcher.isPublic) {
-            put(b, "const __bpPd" + dispatcher.id + " = (...__a) => {");
-            ++b.depth;
-            put(b, detail::dispatcherName(dispatcher.id) + ".emit(__a);");
-            --b.depth;
-            put(b, "};");
+            put(b, "const __bpPd" + dispatcher.id + " = __bp.publicDispatcher("
+                    + detail::dispatcherName(dispatcher.id) + ");");
         }
     }
 }
@@ -1355,7 +1352,9 @@ void declarations(Build& b, std::string& out)
         if (!dispatcher.isPublic || !validName(dispatcher.name)) {
             continue;
         }
-        line("export declare function " + dispatcher.name + "(" + paramList(b, dispatcher.params) + "): void;");
+        const std::string params = paramList(b, dispatcher.params);
+        line("export declare const " + dispatcher.name + ": ((" + params + ") => void) & Dispatcher<[" + params
+             + "]>;");
         named = true;
     }
     if (!named) {
