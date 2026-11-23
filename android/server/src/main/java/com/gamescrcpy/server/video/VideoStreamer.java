@@ -109,12 +109,10 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    public void setBitrate(long bitrate) {
+    public boolean setBitrate(long bitrate) {
         synchronized (lock) {
             settings = settings.withBitrate(bitrate);
-            if (current != null) {
-                current.setBitrate(settings.bitrate());
-            }
+            return current == null || current.setBitrate(settings.bitrate());
         }
     }
 

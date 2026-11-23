@@ -27,6 +27,7 @@ final class BlockModelSession implements EncodingSession {
     private final HandlerThread codecThread;
     private final int keyFrameIntervalSeconds;
     private final BlockModelPump pump;
+    private final ParameterFailures failures = new ParameterFailures();
     private final Callback callback = new Callback();
     private Runnable projection = () -> {
     };
@@ -96,26 +97,28 @@ final class BlockModelSession implements EncodingSession {
     }
 
     @Override
-    public void setBitrate(long bitrate) {
+    public boolean setBitrate(long bitrate) {
         final Bundle parameters = new Bundle();
         parameters.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, (int) Math.min(bitrate, Integer.MAX_VALUE));
-        setParameters(parameters);
+        return setParameters(ParameterFailures.Parameter.BIT_RATE, parameters);
     }
 
     @Override
-    public void requestKeyFrame() {
+    public boolean requestKeyFrame() {
         final Bundle parameters = new Bundle();
         parameters.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-        setParameters(parameters);
+        final boolean applied = setParameters(ParameterFailures.Parameter.KEY_FRAME, parameters);
         pump.requestKeyFrame();
+        return applied;
     }
 
     @Override
-    public void setPaused(boolean paused) {
+    public boolean setPaused(boolean paused) {
         final Bundle parameters = new Bundle();
         parameters.putInt(MediaCodec.PARAMETER_KEY_SUSPEND, paused ? 1 : 0);
-        setParameters(parameters);
+        final boolean applied = setParameters(ParameterFailures.Parameter.PAUSE, parameters);
         pump.pause(paused);
+        return applied;
     }
 
     @Override
@@ -163,10 +166,15 @@ final class BlockModelSession implements EncodingSession {
         }
     }
 
-    private void setParameters(Bundle parameters) {
+    private boolean setParameters(ParameterFailures.Parameter parameter, Bundle parameters) {
         try {
             codec.setParameters(parameters);
-        } catch (IllegalStateException ignored) {
+            return true;
+        } catch (IllegalStateException e) {
+            if (failures.first(parameter)) {
+                Log.w(encoder + " did not take " + parameter.description(), e);
+            }
+            return false;
         }
     }
 

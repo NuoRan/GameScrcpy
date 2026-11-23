@@ -276,6 +276,33 @@ class VideoControllerTest {
     }
 
     @Test
+    void r10AnEncoderThatRefusesABitRateChangeStopsTheRateControl() throws Exception {
+        factory.then(new Script().frame(1, true, 0x65));
+        video.configure(configure(VideoSource.DISPLAY));
+        final Pipe pipe = new Pipe();
+        video.videoChannelOpened(new StreamEndpoint(pipe));
+        pipe.nextPacket();
+        pipe.nextPacket();
+        final FakeEncoding.Session session = factory.awaitOpened();
+        session.refusesBitrate = true;
+
+        video.receiverReport(report(50_000, 51_000, 100_000));
+        video.receiverReport(report(50_000, 160_000, 50_000));
+        assertTrue(bitratesOf(session).contains("bitrate 3400000"), session.calls.toString());
+
+        for (int i = 0; i < 12; ++i) {
+            video.receiverReport(report(50_000, 400_000, 0));
+        }
+        assertEquals(1, bitratesOf(session).size(), session.calls.toString());
+    }
+
+    private static List<String> bitratesOf(FakeEncoding.Session session) {
+        synchronized (session.calls) {
+            return session.calls.stream().filter(call -> call.startsWith("bitrate")).toList();
+        }
+    }
+
+    @Test
     void anEncoderTheLinkCannotCarryAtItsFloorStreamsSmallerWithANotice() throws Exception {
         final AtomicLong now = new AtomicLong(1_000_000);
         final VideoController stepping = controller(FakeEncoding.ENCODERS, now::get, (e, w, h) -> Math.max(w, h) <= 1920);

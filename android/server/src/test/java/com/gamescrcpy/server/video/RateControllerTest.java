@@ -276,6 +276,28 @@ class RateControllerTest {
         assertEquals(held, controller.rate());
     }
 
+    @Test
+    void r10AHeldBitRateStaysPutUntilTheNextSession() {
+        final RateController controller = new RateController(8_000_000);
+        long now = SECOND;
+        controller.report(report(12, 200_000, 50_000, 52_000), now, 0, 200_000);
+        now += REPORT_US;
+        controller.report(report(0, 0, 0, 0), now, 60_000, 0);
+        now += REPORT_US;
+        final long reduced = controller.report(report(0, 0, 0, 0), now, 60_000, 0);
+        assertEquals(6_800_000, reduced);
+
+        controller.holdBitrate();
+        for (int i = 0; i < 5; ++i) {
+            now += REPORT_US;
+            assertEquals(reduced, controller.report(report(0, 0, 0, 0), now, 120_000, 0));
+        }
+        assertTrue(controller.bitrateHeld());
+        controller.releaseBitrate();
+        now += REPORT_US;
+        assertTrue(controller.report(report(0, 0, 0, 0), now, 120_000, 0) < reduced);
+    }
+
     private static long overloaded(long ceiling) {
         final RateController controller = new RateController(ceiling);
         long now = SECOND;

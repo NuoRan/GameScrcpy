@@ -313,9 +313,20 @@ public final class VideoController {
             return;
         }
         settings = settings.withBitrate(bitrate);
+        rate.releaseBitrate();
         rate.setCeiling(settings.bitrate());
         if (streamer != null) {
-            streamer.setBitrate(rate.rate());
+            setEncoderBitrate(streamer, rate.rate());
+        }
+    }
+
+    private void setEncoderBitrate(VideoStreamer target, long bitrate) {
+        if (target.setBitrate(bitrate)) {
+            return;
+        }
+        if (!rate.bitrateHeld()) {
+            rate.holdBitrate();
+            Log.w("the encoder does not take bit rate changes; the rate control stops until the next session");
         }
     }
 
@@ -371,7 +382,7 @@ public final class VideoController {
             } else {
                 announcement = null;
                 if (after != before) {
-                    streamer.setBitrate(after);
+                    setEncoderBitrate(streamer, after);
                 }
             }
             if (after < before) {
@@ -576,6 +587,9 @@ public final class VideoController {
                     return;
                 }
                 current = new Current(session, info);
+                if (rate != null) {
+                    rate.releaseBitrate();
+                }
                 if (fallback.level() == 0) {
                     encodedLongSide = Math.max(info.frameWidth, info.frameHeight);
                 }
