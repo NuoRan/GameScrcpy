@@ -40,6 +40,9 @@ struct TaskEntry {
     bool wake = false;
     bool sleepAfter = false;
     bool blueprint = false;
+    QString entry;
+    QStringList entries;
+    bool entryClash = false;
     QVariantMap values;
     std::vector<TaskParamSpec> params;
     QString lastScheduled;
@@ -85,6 +88,9 @@ struct ScreenPlan {
 [[nodiscard]] ScreenPlan screenPlanFor(bool scheduledRun, bool connectedForRun) noexcept;
 [[nodiscard]] bool sleepsWhenDone(bool woke, int otherRunsOnPhone) noexcept;
 
+[[nodiscard]] QString taskEntryClashText();
+[[nodiscard]] QString taskEntryMessage(const TaskEntry& entry);
+
 class TaskLibrary final : public QObject
 {
     Q_OBJECT
@@ -108,6 +114,8 @@ public:
     [[nodiscard]] QString paramsJson(const QString& id) const;
     [[nodiscard]] static QString entryName() { return QStringLiteral("task.ts"); }
     [[nodiscard]] static QString blueprintEntryName() { return QStringLiteral("task.gsbp"); }
+    [[nodiscard]] static QStringList entriesIn(const QString& folder);
+    [[nodiscard]] static QString namedEntry(const QString& folder);
     [[nodiscard]] static QString entryIn(const QString& folder);
 
     Q_INVOKABLE QString add(const QString& name, const QString& kind = {});
@@ -118,6 +126,8 @@ public:
     Q_INVOKABLE QStringList phonesToRun(const QStringList& ticked, const QStringList& mirroring) const;
     Q_INVOKABLE bool setSchedule(const QString& id, const QString& mode, const QString& time);
     Q_INVOKABLE bool setDays(const QString& id, const QList<int>& days);
+    Q_INVOKABLE bool setEntry(const QString& id, const QString& name);
+    [[nodiscard]] Q_INVOKABLE QString entryClashText() const;
     Q_INVOKABLE bool setValue(const QString& id, const QString& name, const QVariant& value);
     Q_INVOKABLE bool setOption(const QString& id, const QString& key, const QVariant& value);
     Q_INVOKABLE void reveal(const QString& id) const;

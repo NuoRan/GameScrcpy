@@ -143,6 +143,10 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
     if (!haveSession) {
         return runUsage();
     }
+    if (taskEntryClash(request.folder)) {
+        std::cerr << "gs run: " << kTaskEntryClash << '\n';
+        return kProblems;
+    }
     request.entry = entryOf(request.folder).value_or(std::string());
     std::vector<BlueprintProblem> blueprintProblems;
     request.compiled = compileBlueprints(request.folder, false, blueprintProblems);
@@ -208,6 +212,10 @@ int runTestCommand(const std::vector<std::wstring_view>& args)
     const std::vector<fs::path> files = script::testFiles(folder);
     if (files.empty()) {
         std::cerr << "gs test: no tests in " << utf8(folder / "tests") << " (files named <name>.test.json)\n";
+        return kProblems;
+    }
+    if (taskEntryClash(folder)) {
+        std::cerr << "gs test: " << kTaskEntryClash << '\n';
         return kProblems;
     }
     const std::string entry = entryOf(folder).value_or(std::string());

@@ -8,6 +8,7 @@
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
+#include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -32,6 +33,7 @@ namespace gs::app {
 namespace {
 
 constexpr std::size_t kMostTreeEntries = 2000;
+constexpr std::size_t kMostTaskJsonBytes = std::size_t{1} << 16;
 constexpr int kMostTreeDepth = 12;
 constexpr qsizetype kMostWatchedFolders = 256;
 
@@ -225,6 +227,20 @@ QStringList watchedFolders(const QString& folder)
 
 QString logicEntryIn(const QString& folder)
 {
+    std::string bytes;
+    const QString taskFile = QDir(folder).filePath(QStringLiteral("task.json"));
+    const std::error_code read =
+        platform::readFile(toPath(taskFile), kMostTaskJsonBytes, bytes, platform::WhenBusy::GiveUp);
+    if (!read) {
+        const QString chosen = QJsonDocument::fromJson(QByteArray::fromStdString(bytes))
+                                   .object()
+                                   .value(QStringLiteral("entry"))
+                                   .toString();
+        if ((chosen == u"task.ts" || chosen == u"task.gsbp") &&
+            QFileInfo(QDir(folder).filePath(chosen)).isFile()) {
+            return chosen;
+        }
+    }
     for (const QString& name : {QStringLiteral("logic.ts"), QStringLiteral("logic.js"), QStringLiteral("logic.gsbp"),
                                 QStringLiteral("task.ts"), QStringLiteral("task.gsbp"),
                                 QStringLiteral("component.ts"), QStringLiteral("component.gsbp")}) {
@@ -379,6 +395,9 @@ QString localizedCheckMessage(const QString& code, const QString& message)
         {"GS-CHECK-004", QT_TRANSLATE_NOOP("ScriptCheck", "the file cannot be read")},
         {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the profile folder has no logic.ts, logic.js or logic.gsbp")},
         {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the project has no src/main.ts or src/main.js")},
+        {"GS-CHECK-008",
+         QT_TRANSLATE_NOOP("ScriptCheck", "This task has both task.gsbp and task.ts. Choose one of them as its entry "
+                                          "in the task settings.")},
         {"GS-CHECK-101", QT_TRANSLATE_NOOP("ScriptCheck", "this loop never awaits, so it blocks the script until the watchdog stops it; await sleep() or nextFrame() inside it")},
         {"GS-CHECK-102", QT_TRANSLATE_NOOP("ScriptCheck", "a fixed sleep before looking for a picture waits too long or not long enough; wait for the picture with the action's .until(), such as await touch.tap(x, y).until(() => vision.find(\"res/next.png\"))")},
         {"GS0001", QT_TRANSLATE_NOOP("ScriptCheck", "enum is not erasable; use a const object instead")},

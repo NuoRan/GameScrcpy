@@ -1947,6 +1947,9 @@ void ScriptWorkbench::watch()
     if (const QString profile = root.filePath(QStringLiteral("profile.json")); QFileInfo::exists(profile)) {
         paths.append(profile);
     }
+    if (const QString task = root.filePath(QStringLiteral("task.json")); QFileInfo::exists(task)) {
+        paths.append(task);
+    }
     for (const ScriptDocument* document : m_documents.all()) {
         const QString file = root.filePath(document->path());
         if (QFileInfo::exists(file) && !paths.contains(file, Qt::CaseInsensitive)) {

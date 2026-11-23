@@ -5662,6 +5662,9 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     if (taskRunning(id, serial)) {
         return {};
     }
+    if (const QString problem = taskEntryMessage(*entry); !problem.isEmpty()) {
+        return problem;
+    }
     const int index = indexOf(serial);
     const std::shared_ptr<ControlChannel> channel =
         index >= 0 && m_rows[static_cast<std::size_t>(index)].mirror != nullptr
@@ -5677,7 +5680,7 @@ QString DeviceManager::launchTask(const QString& id, const QString& serial, int 
     }
     LogicSource source;
     source.folder = std::filesystem::path(entry->folder.toStdWString());
-    source.entry = entryModule(source.folder, TaskLibrary::entryName().toStdString(), "task.gsbp");
+    source.entry = entry->entry.toStdString();
     source.profile = effectiveProfile(row);
     source.id = QStringLiteral("task-") + id;
     source.name = entry->name;
@@ -6067,7 +6070,7 @@ void DeviceManager::startScheduled(const QString& task, const QString& serial, b
     }
     const QString name = entry->name;
     const ScreenPlan plan = screenPlanFor(true, connected);
-    if (plan.wake) {
+    if (plan.wake && taskEntryMessage(*entry).isEmpty()) {
         pressKey(serial, kKeyWakeup);
     }
     const QString problem = launchTask(task, serial, 0, true, plan.sleepAfter);

@@ -764,6 +764,9 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
                                           : "the project has no src/main.ts or src/main.js",
                             "check"});
     }
+    if (taskEntryClash(folder)) {
+        problems.push_back({"task.json", 0, 0, "error", "GS-CHECK-008", std::string(kTaskEntryClash), "check"});
+    }
     std::optional<std::string> profileTypes;
     if (profileFolder) {
         const auto loaded = loadProjectProfile(folder / pathOf(kProfileFile));
