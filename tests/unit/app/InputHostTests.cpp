@@ -194,9 +194,11 @@ TEST_CASE("R11: a session change rebuilds the held fingers on the new session wi
     rig.host.setActive(true, 0us);
     rig.host.key(kSpace, 1000us);
     REQUIRE(rig.host.activeTouches() == 1);
+    CHECK_FALSE(rig.host.nextWakeup() == Microseconds{0});
 
     rig.channel->setVideo(8, 1080, 2400);
-    rig.host.screenChanged(2000us);
+    CHECK(rig.host.nextWakeup() == Microseconds{0});
+    rig.host.wake(2000us);
     REQUIRE(rig.sink.frames.size() == 3);
     CHECK(rig.sink.frames[1].videoSession == 7);
     CHECK(rig.sink.frames[1].points[0].action == protocol::TouchAction::Cancel);
@@ -219,7 +221,7 @@ TEST_CASE("a new video session releases held touches and rebuilds, a detached ch
     REQUIRE(rig.host.activeTouches() == 1);
 
     rig.channel->setVideo(8, 1080, 2400);
-    rig.host.screenChanged(2000us);
+    rig.host.wake(2000us);
     REQUIRE(rig.sink.frames.size() == 3);
     CHECK(rig.sink.frames[1].videoSession == 7);
     CHECK(rig.sink.frames[1].points[0].action == protocol::TouchAction::Cancel);

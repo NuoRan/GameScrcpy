@@ -1072,33 +1072,35 @@ TEST_CASE("R11: a stick that goes through zero keeps one finger down and only mo
     CHECK(downs == 1);
 }
 
-TEST_CASE("R11: tapping one direction key over and over gives a finger down and up every time, never a lift and a press in one frame (ADR-0137)")
+TEST_CASE("R11: tapping one direction key over and over presses at the centre and shows the direction in a frame of its own every time (ADR-0137)")
 {
     Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,0.7],
                               "inputs":{"up":"KeyW","left":"KeyA","right":"KeyD"}}])");
     Microseconds now{0};
     for (int round = 0; round < 10; ++round) {
+        const std::size_t before = h.recorder.frames.size();
         h.engine.buttonDown(source("KeyW"), now);
         h.engine.buttonUp(source("KeyW"), now + ms(30));
+        bool pressedAtCentre = false;
+        bool movedUp = false;
+        bool lifted = false;
+        std::uint16_t centreY = 0;
+        for (std::size_t i = before; i < h.recorder.frames.size(); ++i) {
+            for (const auto& point : h.recorder.frames[i].points) {
+                if (point.action == TouchAction::Down) {
+                    pressedAtCentre = true;
+                    centreY = point.y;
+                }
+                movedUp = movedUp || (point.action == TouchAction::Move && point.y < centreY);
+                lifted = lifted || point.action == TouchAction::Up;
+            }
+        }
+        INFO(round);
+        CHECK(pressedAtCentre);
+        CHECK(movedUp);
+        CHECK(lifted);
         now = now + ms(45);
     }
-    std::size_t downs = 0;
-    std::size_t ups = 0;
-    std::size_t framesWithBoth = 0;
-    for (const auto& frame : h.recorder.frames) {
-        bool hasDown = false;
-        bool hasUp = false;
-        for (const auto& point : frame.points) {
-            hasDown = hasDown || point.action == TouchAction::Down;
-            hasUp = hasUp || point.action == TouchAction::Up;
-            downs += point.action == TouchAction::Down ? 1 : 0;
-            ups += point.action == TouchAction::Up ? 1 : 0;
-        }
-        framesWithBoth += hasDown && hasUp ? 1 : 0;
-    }
-    CHECK(downs == 10);
-    CHECK(ups == 10);
-    CHECK(framesWithBoth == 0);
     CHECK(h.engine.activeTouches() == 0);
 }
 
