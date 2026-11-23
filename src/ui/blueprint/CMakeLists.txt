@@ -25,6 +25,7 @@ qt_add_qml_module(gs_ui_blueprint
         BlueprintStatusChip.qml
         BlueprintWire.qml
         CommentBox.qml
+        Compare.js
         DebugBar.qml
         DebugMoment.qml
         DebugTimeline.qml
@@ -33,6 +34,7 @@ qt_add_qml_module(gs_ui_blueprint
         Geometry.js
         GridDots.qml
         NodePin.qml
+        NodeHolder.qml
         ParamEditor.qml
         PinEditor.qml
         StateNode.qml

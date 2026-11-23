@@ -312,6 +312,42 @@ Item {
             }
         }
 
+        function test_r11_aWireFollowsItsBlockOnTheSameFrame() {
+            const line = findChild(canvas, "bpWire_w1")
+            verify(line !== null)
+            verify(line.visible)
+            const from = findChild(canvas, "bpNode_fTap")
+            verify(from !== null)
+            const before = line.start
+            from.modelX = from.modelX + 40
+            tryVerify(() => line.start.x !== before.x)
+            fuzzyCompare(line.start.x - before.x, 40, 0.5)
+        }
+
+        function test_r11_aWireThatAppearsWithANewBlockIsVisibleAtOnce() {
+            canvas.graph = {
+                key: "fresh",
+                kind: "events",
+                nodes: [
+                    mock.block("one", "action", "action", "terminal", "一", 40, 60, [mock.exec("exec", "")],
+                               [mock.exec("exec", "")]),
+                    mock.block("two", "action", "action", "terminal", "二", 300, 60, [mock.exec("exec", "")],
+                               [mock.exec("exec", "")])
+                ],
+                wires: [mock.line("wFresh", "one", "exec", "two", "exec", "exec")],
+                comments: []
+            }
+            const line = findChild(canvas, "bpWire_wFresh")
+            verify(line !== null)
+            compare(line.visible, true)
+            const one = findChild(canvas, "bpNode_one")
+            const two = findChild(canvas, "bpNode_two")
+            verify(one !== null)
+            verify(two !== null)
+            fuzzyCompare(line.start.x, one.x + one.outX, 0.5)
+            fuzzyCompare(line.end.x, two.x + two.inX, 0.5)
+        }
+
         function test_dragFromAConnectedOutputToAnotherInputAsksForASecondWire() {
             dragBetween(centerOf(pinItem("pick", "exec", true)), centerOf(pinItem("flash", "exec", false)))
             compare(connects.count, 1)

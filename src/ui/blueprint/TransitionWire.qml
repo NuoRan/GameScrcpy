@@ -6,13 +6,13 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 
 import "Geometry.js" as Geometry
+import "Compare.js" as Compare
 
 Shape {
     id: arrow
 
     required property string key
     property var info: ({})
-    property string shape: ""
     property rect fromRect: Qt.rect(0, 0, 0, 0)
     property rect toRect: Qt.rect(0, 0, 0, 0)
     property int lane: 0
@@ -77,9 +77,7 @@ Shape {
     signal renameFinished()
 
     function apply(next: var) {
-        const text = JSON.stringify(next)
-        if (text !== shape) {
-            shape = text
+        if (!Compare.same(next, info)) {
             info = next
         }
     }

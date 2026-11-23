@@ -8,13 +8,14 @@ import GameScrcpy.Icons
 import GameScrcpy.Controls
 
 import "Geometry.js" as Geometry
+import "Compare.js" as Compare
 
 Item {
     id: card
 
     required property string key
     property var info: ({})
-    property string shape: ""
+    property var shapeData: ({})
     property real modelX: 0
     property real modelY: 0
     property real moveX: 0
@@ -47,9 +48,8 @@ Item {
         const copy = Object.assign({}, next)
         delete copy.x
         delete copy.y
-        const text = JSON.stringify(copy)
-        if (text !== shape) {
-            shape = text
+        if (!Compare.same(copy, shapeData)) {
+            shapeData = copy
             info = next
         }
         modelX = next.x ?? 0
