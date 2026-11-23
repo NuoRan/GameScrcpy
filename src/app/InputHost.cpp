@@ -771,6 +771,7 @@ void InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, inpu
     touch.next = moves ? std::min(now + touch.step, touch.end) : touch.end;
     if (!sendTouch(*lane, protocol::TouchAction::Down, touch.pointer, touch.videoSession, from)) {
         lane->usedPointers = static_cast<std::uint8_t>(lane->usedPointers & ~pointerBit(touch.pointer));
+        lane->nextPointer = static_cast<std::uint8_t>(touch.pointer - kEnginePointers);
         warnTouch(*lane, now,
                   "the phone refused a script press, so that finger is not on the screen and the rest of the gesture is "
                   "skipped");
