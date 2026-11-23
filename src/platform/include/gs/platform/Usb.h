@@ -22,6 +22,7 @@ struct UsbPhone {
     UsbDriver driver = UsbDriver::Missing;
     bool debugging = false;
     bool temporarySerial = false;
+    std::vector<std::uint8_t> portNumbers;
 
     friend bool operator==(const UsbPhone&, const UsbPhone&) = default;
 };
@@ -43,6 +44,7 @@ struct UsbFunctions {
 
 [[nodiscard]] std::optional<UsbInstance> usbInstanceOf(std::wstring_view instanceId);
 [[nodiscard]] bool mayBeUsbPhone(const UsbFunctions& functions, bool accessory) noexcept;
+[[nodiscard]] std::optional<std::vector<std::uint8_t>> usbPortChainOf(std::wstring_view locationPath);
 [[nodiscard]] std::vector<UsbPhone> listUsbPhones();
 [[nodiscard]] std::string usbLibraryVersion();
 

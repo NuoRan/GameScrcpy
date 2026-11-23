@@ -162,6 +162,16 @@ void describe(DEVINST node, UsbFunctions& functions, bool child)
     }
 }
 
+std::optional<std::vector<std::uint8_t>> portChainOf(DEVINST node)
+{
+    for (const std::wstring& path : nodeTexts(node, CM_DRP_LOCATION_PATHS)) {
+        if (std::optional<std::vector<std::uint8_t>> chain = usbPortChainOf(path)) {
+            return chain;
+        }
+    }
+    return std::nullopt;
+}
+
 UsbFunctions functionsOf(DEVINST device)
 {
     UsbFunctions functions;
@@ -227,6 +237,42 @@ bool mayBeUsbPhone(const UsbFunctions& functions, bool accessory) noexcept
     return functions.adb || functions.mtp || accessory || (functions.vendor && functions.winUsb);
 }
 
+std::optional<std::vector<std::uint8_t>> usbPortChainOf(std::wstring_view locationPath)
+{
+    std::vector<std::uint8_t> chain;
+    std::wstring_view rest = locationPath;
+    while (!rest.empty()) {
+        const std::size_t at = rest.rfind(L"#USB(");
+        if (at == std::wstring_view::npos) {
+            break;
+        }
+        const std::wstring_view tail = rest.substr(at + 5);
+        const std::size_t close = tail.find(L')');
+        if (close == std::wstring_view::npos || close == 0) {
+            return std::nullopt;
+        }
+        unsigned number = 0;
+        for (const wchar_t digit : tail.substr(0, close)) {
+            if (digit < L'0' || digit > L'9') {
+                return std::nullopt;
+            }
+            number = number * 10 + static_cast<unsigned>(digit - L'0');
+            if (number > 0xFF) {
+                return std::nullopt;
+            }
+        }
+        if (number == 0) {
+            return std::nullopt;
+        }
+        chain.insert(chain.begin(), static_cast<std::uint8_t>(number));
+        rest = rest.substr(0, at);
+    }
+    if (chain.empty()) {
+        return std::nullopt;
+    }
+    return chain;
+}
+
 std::vector<UsbPhone> listUsbPhones()
 {
     std::vector<UsbPhone> phones;
@@ -266,6 +312,14 @@ std::vector<UsbPhone> listUsbPhones()
                        narrow(id.data()));
             continue;
         }
+        std::optional<std::vector<std::uint8_t>> portChain = portChainOf(info.DevInst);
+        if (temporary && !portChain) {
+            log::warning(kLog, "USB device {} (VID_{:04X} PID_{:04X}) has no serial number and Windows reports no USB "
+                               "port path for it, so it cannot be told apart from another phone of the same model; it "
+                               "is left out",
+                         narrow(id.data()), instance->vendorId, instance->productId);
+            continue;
+        }
         std::wstring name = deviceText(set, info, DEVPKEY_Device_BusReportedDeviceDesc);
         if (name.empty()) {
             name = deviceText(set, info, DEVPKEY_Device_FriendlyName);
@@ -284,7 +338,8 @@ std::vector<UsbPhone> listUsbPhones()
                           .productId = instance->productId,
                           .driver = functions.winUsb ? UsbDriver::Ready : UsbDriver::Missing,
                           .debugging = functions.adb,
-                          .temporarySerial = temporary});
+                          .temporarySerial = temporary,
+                          .portNumbers = portChain.value_or(std::vector<std::uint8_t>{})});
     }
     SetupDiDestroyDeviceInfoList(set);
     std::ranges::sort(phones, {}, &UsbPhone::serial);
@@ -340,6 +395,14 @@ std::unique_ptr<UsbDevice> UsbDevice::open(const UsbPhone& phone, UsbFailure& fa
         }
         if ((descriptor.iSerialNumber != 0) == phone.temporarySerial) {
             continue;
+        }
+        if (phone.temporarySerial) {
+            std::array<std::uint8_t, 8> ports{};
+            const int depth = libusb_get_port_numbers(devices[at], ports.data(), static_cast<int>(ports.size()));
+            if (depth < 0 || ports.size() < static_cast<std::size_t>(depth) ||
+                phone.portNumbers != std::vector<std::uint8_t>(ports.begin(), ports.begin() + depth)) {
+                continue;
+            }
         }
         libusb_device_handle* handle = nullptr;
         if (const int result = libusb_open(devices[at], &handle); result != LIBUSB_SUCCESS) {
