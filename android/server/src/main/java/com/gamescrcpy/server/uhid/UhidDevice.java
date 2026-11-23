@@ -49,10 +49,13 @@ final class UhidDevice {
         }
         final UhidDevice device = new UhidDevice(message.id, file, descriptor, new HashMap<>(features), client,
                 failures);
-        final Thread reader = new Thread(ThreadPriority.atDefault(device::readEvents), "gs-uhid-" + message.id);
+        return device;
+    }
+
+    void start() {
+        final Thread reader = new Thread(ThreadPriority.atDefault(this::readEvents), "gs-uhid-" + id);
         reader.setDaemon(true);
         reader.start();
-        return device;
     }
 
     int id() {

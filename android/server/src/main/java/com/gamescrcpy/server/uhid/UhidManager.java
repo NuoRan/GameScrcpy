@@ -145,6 +145,7 @@ public final class UhidManager {
             devices.put(message.id, device);
         }
         Log.i("UHID device " + message.id + " made: " + message.name);
+        device.start();
         watch(device, message.vendorId, message.productId, before);
     }
 
