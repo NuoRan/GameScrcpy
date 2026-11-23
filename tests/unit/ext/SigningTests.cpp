@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -213,4 +214,26 @@ TEST_CASE("ADR-0112: an unsigned extension may start signing, and a package whos
     CHECK_FALSE(refused.ok());
     CHECK(reports(refused.diagnostics, Code::SignatureInvalid));
     CHECK_FALSE(fs::exists(root / "alice.signed/1.2.0"));
+}
+
+TEST_CASE("R10: a publisher key that cannot be written leaves a warning and the install still succeeds")
+{
+    Scratch scratch;
+    const fs::path root = scratch / "extensions";
+    const MinisignSecretKey key = keyFrom(9);
+    const fs::path archive = packageFor(scratch, "blocked", "1.0.0", &key);
+    fs::create_directories(root / ".publishers/alice.signed.pub");
+
+    const InstalledExtension installed = installPackage(archive, root);
+    INFO(listed(installed.diagnostics));
+    CHECK(installed.ok());
+    CHECK(installed.directory == root / "alice.signed/1.0.0");
+    const auto found = std::ranges::find_if(installed.diagnostics, [](const Diagnostic& diagnostic) {
+        return diagnostic.code == Code::PublisherNotRemembered;
+    });
+    REQUIRE(found != installed.diagnostics.end());
+    CHECK(found->severity == Severity::Warning);
+    CHECK(found->path == ".publishers/alice.signed.pub");
+    CHECK(found->detail.find("remembered") != std::string::npos);
+    CHECK_FALSE(rememberedPublisher(root, kId).has_value());
 }

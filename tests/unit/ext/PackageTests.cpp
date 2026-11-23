@@ -390,6 +390,23 @@ TEST_CASE("the installed list covers every version folder and flags folders that
     CHECK(scanInstalled(scratch / "nowhere").empty());
 }
 
+TEST_CASE("R10: a folder that cannot be listed is reported instead of skipped")
+{
+    Scratch scratch;
+    writeFile(scratch / "not-a-folder", "x");
+    std::vector<Diagnostic> problems;
+    CHECK(scanInstalled(scratch / "not-a-folder", {}, &problems).empty());
+    REQUIRE(problems.size() == 1);
+    CHECK(problems.front().severity == Severity::Error);
+    CHECK(problems.front().code == Code::FolderUnreadable);
+    CHECK(problems.front().path == (scratch / "not-a-folder").generic_string());
+    CHECK_FALSE(problems.front().detail.empty());
+
+    problems.clear();
+    CHECK(scanInstalled(scratch / "nowhere", {}, &problems).empty());
+    CHECK(problems.empty());
+}
+
 TEST_CASE("removing an installed version deletes its folder, and the id folder once it is empty")
 {
     Scratch scratch;
