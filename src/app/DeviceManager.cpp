@@ -9494,7 +9494,6 @@ std::optional<Advice> DeviceManager::captureAdviceOf(const Row& row) const
         const QString detail = row.capture->feed != nullptr ? row.capture->feed->problem() : QString();
         const ProblemText::Message message =
             detail.isEmpty() ? ProblemText::of("capture.card-not-opened") : ProblemText::forCapture(detail);
-        qWarning("capture card failed: %s", qUtf8Printable(detail));
         return Advice{message.summary, ProblemText::of("capture.close-others").summary};
     }
     if (row.session.phase == session::SessionPhase::Reconnecting) {
