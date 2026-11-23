@@ -570,6 +570,7 @@ Card {
                     Menu {
                         id: more
 
+                        objectName: "deviceMoreMenu"
                         x: moreButton.width - width
                         y: moreButton.height + Theme.space.xs
 
@@ -623,7 +624,6 @@ Card {
                             objectName: "deviceRebootMenu"
                             title: qsTr("Restart the phone")
                             enabled: rebootCommand.enabled
-                            visible: rebootCommand.enabled
 
                             MenuItem {
                                 objectName: "deviceReboot"
