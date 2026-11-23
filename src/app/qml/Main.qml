@@ -174,27 +174,27 @@ Window {
         case "devices":
             AppSettings.resetTour(key)
             rail.currentIndex = 0
-            Qt.callLater(() => devicesPage.startTour())
+            devicesPage.startTour()
             break
         case "profiles":
             AppSettings.resetTour(key)
             rail.currentIndex = 1
-            Qt.callLater(() => (profilesPage.ensure() as ProfilesPage).startTour())
+            profilesPage.whenReady(item => (item as ProfilesPage).startTour())
             break
         case "tasks":
             AppSettings.resetTour(key)
             rail.currentIndex = 2
-            Qt.callLater(() => (tasksPage.ensure() as TasksPage).startTour())
+            tasksPage.whenReady(item => (item as TasksPage).startTour())
             break
         case "extensions":
             AppSettings.resetTour(key)
             rail.currentIndex = 3
-            Qt.callLater(() => (extensionsPage.ensure() as ExtensionsPage).startTour())
+            extensionsPage.whenReady(item => (item as ExtensionsPage).startTour())
             break
         case "settings":
             AppSettings.resetTour(key)
             rail.currentIndex = 4
-            Qt.callLater(() => (settingsPage.ensure() as SettingsPage).startTour())
+            settingsPage.whenReady(item => (item as SettingsPage).startTour())
             break
         case "assistant":
             AppSettings.resetTour(key)
@@ -931,7 +931,7 @@ Window {
             if (profiles.length > 0) {
                 drop.accept(Qt.CopyAction)
                 rail.currentIndex = 1
-                Qt.callLater(() => (profilesPage.ensure() as ProfilesPage).importUrls(profiles))
+                profilesPage.whenReady(item => (item as ProfilesPage).importUrls(profiles))
                 return
             }
             const found = packageDrop.packagesIn(drop.urls)
