@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 150
     env:
       QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
+      GS_FORCE_WARP: "1"
     steps:
       - uses: actions/checkout@v7
 
