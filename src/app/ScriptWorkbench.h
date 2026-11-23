@@ -317,6 +317,7 @@ public:
     Q_INVOKABLE void copyText(const QString& text) const;
     Q_INVOKABLE QString clipboardText() const;
     Q_INVOKABLE void run();
+    Q_INVOKABLE void cancelCheck();
     Q_INVOKABLE void debug(bool on);
     Q_INVOKABLE void setBreakpoints(const QStringList& places);
     Q_INVOKABLE void resume(quint64 pause, int mode);
@@ -387,6 +388,8 @@ private:
     void scheduleCheck();
     void startCheck();
     void checkFinished();
+    void checkRanTooLong();
+    void stopCheck();
     void setProblems(std::vector<ScriptProblem> problems);
     void rebuildProblems();
     void startTypes();
@@ -422,8 +425,11 @@ private:
     QString m_checkNotice;
     QVariantMap m_references;
     QString m_checkedPrint;
+    QString m_checkPrint;
     bool m_checkAgain = false;
     QProcess m_check;
+    QTimer m_checkLimit;
+    bool m_checkAsked = false;
     QProcess m_types;
     QProcess m_replay;
     QString m_replayNote;

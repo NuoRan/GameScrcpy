@@ -75,6 +75,15 @@ struct CheckOutcome {
 
 [[nodiscard]] CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder);
 
+enum class CheckEnd : std::uint8_t { Ran, Stopped, DidNotFinish };
+
+struct CheckVerdict {
+    CheckEnd end = CheckEnd::DidNotFinish;
+    QString reason;
+};
+
+[[nodiscard]] CheckVerdict checkVerdict(const CheckOutcome& outcome, bool stopped, bool crashed, const QByteArray& errors);
+
 [[nodiscard]] QString starterLogic(const QStringList& controlIds);
 [[nodiscard]] QString starterLibrary();
 [[nodiscard]] QString controlStarter(const QString& id, const QString& shape);

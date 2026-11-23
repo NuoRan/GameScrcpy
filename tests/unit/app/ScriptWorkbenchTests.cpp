@@ -579,6 +579,36 @@ TEST_CASE("problems come from the recorded gs check --json output, placed inside
     CHECK(garbled.failure.isEmpty());
 }
 
+TEST_CASE("R11: a check counts as run only when it parsed and the process ended normally")
+{
+    CheckOutcome clean;
+    clean.ran = true;
+    CHECK(checkVerdict(clean, false, false, {}).end == CheckEnd::Ran);
+    CHECK(checkVerdict(clean, false, false, {}).reason.isEmpty());
+
+    CHECK(checkVerdict(clean, true, true, {}).end == CheckEnd::Stopped);
+
+    CheckOutcome crashed = clean;
+    const CheckVerdict hit = checkVerdict(crashed, false, true, {});
+    CHECK(hit.end == CheckEnd::DidNotFinish);
+    CHECK(hit.reason == QStringLiteral("it stopped unexpectedly"));
+
+    CheckOutcome notRun;
+    notRun.failure = QStringLiteral("cannot create a temporary folder");
+    const CheckVerdict refused = checkVerdict(notRun, false, false, {});
+    CHECK(refused.end == CheckEnd::DidNotFinish);
+    CHECK(refused.reason == QStringLiteral("cannot create a temporary folder"));
+
+    CheckOutcome garbled;
+    const CheckVerdict quiet = checkVerdict(garbled, false, true, QByteArrayLiteral("tsc: something\nmore\n"));
+    CHECK(quiet.end == CheckEnd::DidNotFinish);
+    CHECK(quiet.reason == QStringLiteral("tsc: something"));
+
+    const CheckVerdict unknown = checkVerdict(garbled, false, false, {});
+    CHECK(unknown.end == CheckEnd::DidNotFinish);
+    CHECK(unknown.reason.isEmpty());
+}
+
 TEST_CASE("R10: a blueprint problem from gs check shows the block and the page without its internal ids")
 {
     QTemporaryDir dir;
