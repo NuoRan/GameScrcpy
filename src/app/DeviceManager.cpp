@@ -2655,11 +2655,14 @@ QStringList DeviceManager::describe(const Measures& measures)
         lines << tr("Decoding: %1 ms per frame").arg(maybe(sample.decodeMs));
     }
     if (measures.captureCard) {
+        std::optional<double> captureToScreen;
+        if (measures.screen) {
+            captureToScreen = measures.screen->arrivalToScreenMs;
+        }
         lines << tr("Capture to render: %1 ms, from the card's frame arriving to the picture being drawn")
                      .arg(maybe(captureToRender));
         lines << tr("Capture to screen: %1 ms, from the card's frame arriving to it being on screen")
-                     .arg(maybe(measures.screen ? std::optional<double>(measures.screen->arrivalToScreenMs)
-                                                : std::nullopt));
+                     .arg(maybe(captureToScreen));
     } else {
         lines << tr("Input to render: %1 ms, the game's own reaction not included").arg(maybe(measures.inputToRender));
         if (measures.inputToScreen) {
@@ -10740,7 +10743,8 @@ int DeviceManager::suggestPhoneForCapture(const QString& captureSerial)
         qInfo("no phone can be compared with capture card %s: none is connected or has a picture",
               qUtf8Printable(card.name()));
         QMetaObject::invokeMethod(
-            this, [this, ticket, captureSerial] { emit captureProbeFailed(ticket, captureSerial, QStringLiteral("noPhones")); },
+            this,
+            [this, ticket, captureSerial] { emit captureProbeFailed(ticket, captureSerial, QStringLiteral("noPhones")); },
             Qt::QueuedConnection);
         return ticket;
     }
