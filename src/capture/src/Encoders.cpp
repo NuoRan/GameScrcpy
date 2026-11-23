@@ -476,7 +476,7 @@ struct VideoEncoder::State {
         }
     }
 
-    void feed(Session& session, IMFSample& sample)
+    bool feed(Session& session, IMFSample& sample)
     {
         Transform& transform = session.transform;
         const auto use = [this, &session](IMFSample& produced) { emit(session, produced); };
@@ -485,38 +485,41 @@ struct VideoEncoder::State {
             bool drained = false;
             if (const HRESULT pulled = pump(transform, fallback, drained, use); FAILED(pulled)) {
                 fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
-                return;
+                return false;
             }
             if (transform.credits <= 0) {
-                return;
+                return true;
             }
             --transform.credits;
             if (const HRESULT accepted = transform.mft->ProcessInput(0, &sample, 0); FAILED(accepted)) {
                 ++transform.credits;
                 fail(std::format("the encoder refused a picture: 0x{:08X}", static_cast<unsigned>(accepted)));
-                return;
+                return false;
             }
             const HRESULT pulled = pump(transform, fallback, drained, use);
             if (FAILED(pulled)) {
                 fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
+                return false;
             }
-            return;
+            return true;
         }
         HRESULT accepted = transform.mft->ProcessInput(0, &sample, 0);
         if (accepted == MF_E_NOTACCEPTING) {
             if (const HRESULT pulled = drainSync(transform, fallback, use); FAILED(pulled)) {
                 fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
-                return;
+                return false;
             }
             accepted = transform.mft->ProcessInput(0, &sample, 0);
         }
         if (FAILED(accepted)) {
             fail(std::format("the encoder refused a picture: 0x{:08X}", static_cast<unsigned>(accepted)));
-            return;
+            return false;
         }
         if (const HRESULT pulled = drainSync(transform, fallback, use); FAILED(pulled)) {
             fail(std::format("the encoder did not give its picture: 0x{:08X}", static_cast<unsigned>(pulled)));
+            return false;
         }
+        return true;
     }
 
     void finish(Session& session)
@@ -758,8 +761,9 @@ struct VideoEncoder::State {
             }
             static_cast<void>(sample->SetSampleTime((job.atUs - session.firstUs) * 10));
             static_cast<void>(sample->SetSampleDuration(kHundredNanosecondsPerSecond / kNominalRate));
-            feed(session, *sample.Get());
-            clearWhenEncoded(before);
+            if (feed(session, *sample.Get())) {
+                clearWhenEncoded(before);
+            }
         }
         finish(session);
     }
