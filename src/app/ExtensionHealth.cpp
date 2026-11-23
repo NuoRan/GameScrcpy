@@ -267,7 +267,7 @@ SaveProblem ExtensionHealth::saveProblem() const
 void ExtensionHealth::retrySave()
 {
     if (m_store != nullptr) {
-        static_cast<void>(m_store->retry());
+        m_store->retry();
     }
 }
 

@@ -133,7 +133,7 @@ public:
         return m_problem;
     }
 
-    [[nodiscard]] bool update(const Document& document)
+    bool update(const Document& document)
     {
         if (document == m_document) {
             return true;
@@ -153,7 +153,7 @@ public:
         return true;
     }
 
-    [[nodiscard]] bool retry()
+    bool retry()
     {
         if (m_path.empty() || saveProblem() == SaveProblem::None) {
             return true;
@@ -289,7 +289,7 @@ private:
         }
         if (m_codec.kind != StateFileKind::None) {
             reportStateFile(this, StateFileProblem{.kind = m_codec.kind, .problem = problem},
-                            [this] { static_cast<void>(retry()); });
+                            [this] { retry(); });
         }
         if (m_problemChanged) {
             m_problemChanged();

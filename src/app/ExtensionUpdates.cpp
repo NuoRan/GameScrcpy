@@ -822,7 +822,7 @@ QString ExtensionUpdates::saveProblemText() const
 void ExtensionUpdates::retrySave()
 {
     if (m_store != nullptr) {
-        static_cast<void>(m_store->retry());
+        m_store->retry();
     }
 }
 
@@ -831,7 +831,7 @@ void ExtensionUpdates::save() const
     if (m_store == nullptr) {
         return;
     }
-    static_cast<void>(m_store->update(m_book));
+    m_store->update(m_book);
 }
 
 JsonCodec<UpdateBook> ExtensionUpdates::codecOf()
