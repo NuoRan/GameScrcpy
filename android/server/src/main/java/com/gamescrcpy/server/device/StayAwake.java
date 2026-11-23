@@ -35,16 +35,18 @@ public final class StayAwake {
         Log.i("the phone stays awake while it is plugged in");
     }
 
-    public synchronized void restore() {
+    public synchronized String restore() {
         if (!changed) {
-            return;
+            return null;
         }
         changed = false;
         try {
             store.put(original == null ? OFF : original);
             Log.i("the phone's screen may sleep again");
+            return null;
         } catch (PlatformException e) {
             Log.w("cannot give the phone its screen sleep back", e);
+            return "the phone's screen-sleep setting could not be given back: " + e.getMessage();
         }
     }
 }

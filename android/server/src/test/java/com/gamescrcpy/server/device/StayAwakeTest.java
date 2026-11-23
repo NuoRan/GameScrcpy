@@ -1,7 +1,10 @@
 package com.gamescrcpy.server.device;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.server.wrappers.PlatformException;
 import java.util.ArrayList;
@@ -81,14 +84,23 @@ class StayAwakeTest {
     }
 
     @Test
-    void r10ARefusedRestoreIsLoggedAndNotRetried() throws PlatformException {
+    void r11ARefusedRestoreSaysWhyItFailed() throws PlatformException {
         final FakeStore store = new FakeStore("0");
         final StayAwake awake = new StayAwake(store);
         awake.set(true);
         store.refuseWrites = true;
-        awake.restore();
-        store.refuseWrites = false;
-        awake.restore();
+        final String problem = awake.restore();
+        assertNotNull(problem);
+        assertTrue(problem.contains("screen-sleep"));
         assertEquals(List.of("7"), store.writes);
+    }
+
+    @Test
+    void r11ARestoreThatWorksReportsNothing() throws PlatformException {
+        final FakeStore store = new FakeStore("0");
+        final StayAwake awake = new StayAwake(store);
+        awake.set(true);
+        assertNull(awake.restore());
+        assertNull(awake.restore());
     }
 }

@@ -12,6 +12,7 @@
 #include <gs/platform/CrashHandler.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>

@@ -1,7 +1,10 @@
 package com.gamescrcpy.server.device;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.server.wrappers.PlatformException;
 import java.util.ArrayList;
@@ -82,14 +85,23 @@ class ShowTouchesTest {
     }
 
     @Test
-    void aRefusedRestoreIsLoggedAndNotRetried() throws PlatformException {
+    void r11ARefusedRestoreSaysWhyItFailed() throws PlatformException {
         final FakeStore store = new FakeStore("0");
         final ShowTouches touches = new ShowTouches(store);
         touches.set(true);
         store.refuseWrites = true;
-        touches.restore();
-        store.refuseWrites = false;
-        touches.restore();
+        final String problem = touches.restore();
+        assertNotNull(problem);
+        assertTrue(problem.contains("touch display"));
         assertEquals(List.of("1"), store.writes);
+    }
+
+    @Test
+    void r11ARestoreThatWorksReportsNothing() throws PlatformException {
+        final FakeStore store = new FakeStore("0");
+        final ShowTouches touches = new ShowTouches(store);
+        touches.set(true);
+        assertNull(touches.restore());
+        assertNull(touches.restore());
     }
 }
