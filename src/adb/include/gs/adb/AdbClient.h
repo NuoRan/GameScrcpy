@@ -101,19 +101,22 @@ public:
     [[nodiscard]] AdbResult<void> disconnect(std::string_view address) const;
     [[nodiscard]] AdbResult<std::string> pair(std::string_view address, std::string_view code,
                                               std::stop_token stop = {}) const;
-    [[nodiscard]] AdbResult<std::vector<WirelessService>> wirelessServices() const;
+    [[nodiscard]] AdbResult<std::vector<WirelessService>> wirelessServices(std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<std::string> tcpip(std::string_view serial, std::uint16_t port) const;
     [[nodiscard]] AdbResult<void> waitForDevice(std::string_view serial, std::stop_token stop = {}) const;
 
-    [[nodiscard]] AdbResult<ShellResult> shell(std::string_view serial, std::string_view command) const;
+    [[nodiscard]] AdbResult<ShellResult> shell(std::string_view serial, std::string_view command,
+                                               std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<ShellProcess> spawn(std::string_view serial, std::string_view command) const;
 
     [[nodiscard]] AdbResult<void> push(std::string_view serial, std::span<const std::uint8_t> content,
-                                       std::string_view remotePath, std::uint32_t permissions = 0644) const;
-    [[nodiscard]] AdbResult<std::optional<RemoteFileStat>> stat(std::string_view serial,
-                                                                std::string_view remotePath) const;
+                                       std::string_view remotePath, std::uint32_t permissions = 0644,
+                                       std::stop_token stop = {}) const;
+    [[nodiscard]] AdbResult<std::optional<RemoteFileStat>> stat(std::string_view serial, std::string_view remotePath,
+                                                                std::stop_token stop = {}) const;
 
-    [[nodiscard]] AdbResult<std::vector<RemoteEntry>> list(std::string_view serial, std::string_view remoteDir) const;
+    [[nodiscard]] AdbResult<std::vector<RemoteEntry>> list(std::string_view serial, std::string_view remoteDir,
+                                                           std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<void> pushFile(std::string_view serial, const std::filesystem::path& local,
                                            std::string_view remote, TransferProgress progress = {},
                                            std::stop_token stop = {}) const;
@@ -128,8 +131,10 @@ public:
     [[nodiscard]] static std::string renameCommand(std::string_view from, std::string_view to);
     [[nodiscard]] static std::string makeFoldersCommand(std::span<const std::string> remoteDirs);
 
-    [[nodiscard]] AdbResult<std::uint16_t> forward(std::string_view serial, std::string_view remote) const;
-    [[nodiscard]] AdbResult<void> removeForward(std::string_view serial, std::uint16_t localPort) const;
+    [[nodiscard]] AdbResult<std::uint16_t> forward(std::string_view serial, std::string_view remote,
+                                                   std::stop_token stop = {}) const;
+    [[nodiscard]] AdbResult<void> removeForward(std::string_view serial, std::uint16_t localPort,
+                                                std::stop_token stop = {}) const;
     [[nodiscard]] AdbResult<void> reverse(std::string_view serial, std::string_view remote,
                                           std::uint16_t localPort) const;
     [[nodiscard]] AdbResult<void> removeReverse(std::string_view serial, std::string_view remote) const;

@@ -58,12 +58,13 @@ AdbResult<TcpStream> connectServer(std::uint16_t port)
     return detail::connectServer(port, kRequestTimeout);
 }
 
-AdbResult<std::string> hostQuery(std::uint16_t port, std::string_view text)
+AdbResult<std::string> hostQuery(std::uint16_t port, std::string_view text, const std::stop_token& stop = {})
 {
     AdbResult<TcpStream> stream = connectServer(port);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     if (AdbResult<void> ok = request(*stream, text); !ok) {
         return makeUnexpected(std::move(ok.error()));
     }
@@ -431,9 +432,9 @@ AdbResult<std::string> AdbClient::pair(std::string_view address, std::string_vie
     return failure(AdbErrorKind::Rejected, std::move(*reply));
 }
 
-AdbResult<std::vector<WirelessService>> AdbClient::wirelessServices() const
+AdbResult<std::vector<WirelessService>> AdbClient::wirelessServices(std::stop_token stop) const
 {
-    AdbResult<std::string> text = hostQuery(m_port, "host:mdns:services");
+    AdbResult<std::string> text = hostQuery(m_port, "host:mdns:services", stop);
     if (!text) {
         return makeUnexpected(std::move(text.error()));
     }
@@ -483,12 +484,13 @@ AdbResult<void> AdbClient::waitForDevice(std::string_view serial, std::stop_toke
     return readStatus(*stream);
 }
 
-AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_view command) const
+AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_view command, std::stop_token stop) const
 {
     AdbResult<TcpStream> stream = openService(m_port, serial, std::format("shell,v2,raw:{}", command));
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     ShellResult result;
     ShellPacketParser parser;
     std::array<std::uint8_t, 16 * 1024> buffer{};
@@ -540,12 +542,13 @@ AdbResult<ShellProcess> AdbClient::spawn(std::string_view serial, std::string_vi
 }
 
 AdbResult<void> AdbClient::push(std::string_view serial, std::span<const std::uint8_t> content,
-                                std::string_view remotePath, std::uint32_t permissions) const
+                                std::string_view remotePath, std::uint32_t permissions, std::stop_token stop) const
 {
     AdbResult<TcpStream> stream = openSync(m_port, serial, remotePath);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     const std::string pathAndMode = std::format("{},{}", remotePath, kRegularFile | (permissions & 0777U));
     std::vector<std::uint8_t> message;
     message.reserve(kSyncDataMax + 64);
@@ -585,12 +588,14 @@ AdbResult<void> AdbClient::push(std::string_view serial, std::span<const std::ui
     return failure(AdbErrorKind::Protocol, "unexpected push status");
 }
 
-AdbResult<std::optional<RemoteFileStat>> AdbClient::stat(std::string_view serial, std::string_view remotePath) const
+AdbResult<std::optional<RemoteFileStat>> AdbClient::stat(std::string_view serial, std::string_view remotePath,
+                                                         std::stop_token stop) const
 {
     AdbResult<TcpStream> stream = openSync(m_port, serial, remotePath);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     std::vector<std::uint8_t> message;
     appendSyncHeader(message, "STAT", static_cast<std::uint32_t>(remotePath.size()));
     message.insert(message.end(), remotePath.begin(), remotePath.end());
@@ -613,12 +618,14 @@ AdbResult<std::optional<RemoteFileStat>> AdbClient::stat(std::string_view serial
     return std::optional<RemoteFileStat>{info};
 }
 
-AdbResult<std::uint16_t> AdbClient::forward(std::string_view serial, std::string_view remote) const
+AdbResult<std::uint16_t> AdbClient::forward(std::string_view serial, std::string_view remote,
+                                            std::stop_token stop) const
 {
     AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, std::format("forward:tcp:0;{}", remote));
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     if (AdbResult<void> done = readStatus(*stream); !done) {
         return makeUnexpected(std::move(done.error()));
     }
@@ -633,12 +640,13 @@ AdbResult<std::uint16_t> AdbClient::forward(std::string_view serial, std::string
     return *port;
 }
 
-AdbResult<void> AdbClient::removeForward(std::string_view serial, std::uint16_t localPort) const
+AdbResult<void> AdbClient::removeForward(std::string_view serial, std::uint16_t localPort, std::stop_token stop) const
 {
     AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, std::format("killforward:tcp:{}", localPort));
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     return readStatus(*stream);
 }
 
@@ -683,7 +691,8 @@ AdbResult<std::vector<ForwardEntry>> AdbClient::reverses(std::string_view serial
     return parseReverseList(*text);
 }
 
-AdbResult<std::vector<RemoteEntry>> AdbClient::list(std::string_view serial, std::string_view remoteDir) const
+AdbResult<std::vector<RemoteEntry>> AdbClient::list(std::string_view serial, std::string_view remoteDir,
+                                                     std::stop_token stop) const
 {
     AdbResult<std::vector<std::string>> supported = features(serial);
     if (!supported) {
@@ -694,6 +703,7 @@ AdbResult<std::vector<RemoteEntry>> AdbClient::list(std::string_view serial, std
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     if (!sendSyncRequest(*stream, v2 ? "LIS2" : "LIST", remoteDir)) {
         return failure(AdbErrorKind::Io, "connection closed during list");
     }
