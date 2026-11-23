@@ -540,6 +540,11 @@ Microseconds InputCapture::now() noexcept
     return SteadyClock{}.now();
 }
 
+bool InputCapture::waitingToWake() const noexcept
+{
+    return m_impl->handler.nextWakeup().has_value();
+}
+
 void InputCapture::post(std::function<void()> task)
 {
     {

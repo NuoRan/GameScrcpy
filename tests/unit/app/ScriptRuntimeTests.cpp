@@ -29,6 +29,7 @@ extern "C" {
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -354,7 +355,7 @@ struct Logic {
 
     int loads = 0;
     int fast = 0;
-    int busy = 0;
+    std::atomic<int> busy{0};
     QStringList failures;
     ScriptRuntime runtime;
 };
@@ -997,12 +998,18 @@ TEST_CASE("a broken store file another program holds for a moment is still kept 
     REQUIRE(scanner != INVALID_HANDLE_VALUE);
     Logic logic(rig, setup.phone, folder, setup.profile, id, store);
     REQUIRE(rig.until([&] { return logic.loads == 1; }));
-    const std::jthread letGo([scanner] {
-        std::this_thread::sleep_for(300ms);
+    std::atomic<bool> savedWhileHeld = false;
+    const std::jthread letGo([scanner, &logic, &savedWhileHeld] {
+        const auto deadline = std::chrono::steady_clock::now() + 10s;
+        while (logic.busy == 0 && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::yield();
+        }
+        savedWhileHeld.store(logic.busy > 0);
         ::CloseHandle(scanner);
     });
     rig.press(kSpace);
     REQUIRE(rig.until([&] { return store.number(id, QStringLiteral("presses")) == 1; }));
+    CHECK(savedWhileHeld.load());
     QFile aside(path + QStringLiteral(".bad"));
     REQUIRE(aside.open(QIODevice::ReadOnly));
     CHECK(aside.readAll() == broken);

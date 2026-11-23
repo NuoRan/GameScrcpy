@@ -7,6 +7,8 @@
 
 #include <doctest/doctest.h>
 
+#include <QTemporaryDir>
+
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
@@ -949,9 +951,9 @@ TEST_CASE("R10: JSDoc tags work on one line as they do on separate lines")
 
 TEST_CASE("R10: the context reads the profile, the resources, the library and the blueprints")
 {
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs-bp-r10-context";
-    std::error_code failure;
-    std::filesystem::remove_all(folder, failure);
+    const QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const std::filesystem::path folder(temp.path().toStdWString());
     writeFile(folder / "profile.json",
               R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"T"},
                   "controls":[{"id":"fire","name":"Fire","type":"hold","anchor":"bottomRight",
@@ -1030,7 +1032,6 @@ TEST_CASE("R10: the context reads the profile, the resources, the library and th
     REQUIRE(helper != nullptr);
     CHECK_FALSE(helper->signature.latent);
     CHECK(external("controls/fire.gsbp", "anything") == nullptr);
-    std::filesystem::remove_all(folder, failure);
 }
 
 TEST_CASE("R10: a module name says which control it belongs to")

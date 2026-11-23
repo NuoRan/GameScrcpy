@@ -7,6 +7,8 @@
 
 #include <doctest/doctest.h>
 
+#include <QTemporaryDir>
+
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -389,9 +391,9 @@ TEST_CASE("R10: references find the object blocks that use an API member")
 
 TEST_CASE("R10: references in a folder search every blueprint of a profile")
 {
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs_bp_reference_tests";
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
+    const QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const std::filesystem::path folder(temp.path().toStdWString());
     std::filesystem::create_directories(folder / "controls");
     writeFile(folder / "logic.gsbp", R"json({
   "format": "gamescrcpy.blueprint",
@@ -446,14 +448,13 @@ TEST_CASE("R10: references in a folder search every blueprint of a profile")
     CHECK(referencesInFolder(folder, "", "api:nope", bp_test::api(), &bp_test::labels()).empty());
     CHECK(referencesInFolder(folder, "", "", bp_test::api(), &bp_test::labels()).empty());
     CHECK(referencesInFolder(folder / "missing", "", "api:touch.tap", bp_test::api(), &bp_test::labels()).empty());
-    std::filesystem::remove_all(folder, ignored);
 }
 
 TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
 {
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs_bp_reference_local_tests";
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
+    const QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const std::filesystem::path folder(temp.path().toStdWString());
     std::filesystem::create_directories(folder / "controls");
     writeFile(folder / "library.gsbp", R"json({
   "format": "gamescrcpy.blueprint",
@@ -512,14 +513,13 @@ TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
         CHECK(row["node"] != "n6");
     }
 
-    std::filesystem::remove_all(folder, ignored);
 }
 
 TEST_CASE("R10: references in a folder read the open text of a blueprint that is not saved")
 {
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs_bp_reference_open_tests";
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
+    const QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const std::filesystem::path folder(temp.path().toStdWString());
     std::filesystem::create_directories(folder);
     writeFile(folder / "logic.gsbp", R"json({
   "format": "gamescrcpy.blueprint",
@@ -565,7 +565,6 @@ TEST_CASE("R10: references in a folder read the open text of a blueprint that is
     CHECK(both[1]["file"] == "controls/fresh.gsbp");
     CHECK(both[1]["node"] == "n2");
 
-    std::filesystem::remove_all(folder, ignored);
 }
 
 TEST_CASE("R10: references find a create event block by the function or custom event it makes callable")

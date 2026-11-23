@@ -506,10 +506,7 @@ TEST_CASE("without a server the direct transport gives up after 5 s, and a stop 
     CHECK(took < 6000ms);
 
     std::stop_source stop;
-    std::jthread stopper([&stop] {
-        std::this_thread::sleep_for(100ms);
-        stop.request_stop();
-    });
+    stop.request_stop();
     before = SteadyClock::now();
     link = transport.establish(token, "test", stop.get_token());
     took = SteadyClock::now() - before;

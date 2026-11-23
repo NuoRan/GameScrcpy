@@ -475,7 +475,27 @@ TEST_CASE("the next session finds its server deployed and pushes nothing")
     const auto before = g_adb.stat(g_serial, g_package->remotePath());
     REQUIRE(before);
     REQUIRE(*before);
-    std::this_thread::sleep_for(1100ms);
+
+    struct PushLog final : gs::log::Sink {
+        std::mutex mutex;
+        int pushes = 0;
+
+        void write(const gs::log::Record& record) noexcept override
+        {
+            if (record.message.find("pushed ") == std::string_view::npos) {
+                return;
+            }
+            const std::lock_guard lock(mutex);
+            ++pushes;
+        }
+    } sink;
+    struct Scope {
+        explicit Scope(gs::log::Sink* next) : previous(gs::log::sink()) { gs::log::setSink(next); }
+        ~Scope() { gs::log::setSink(previous); }
+        Scope(const Scope&) = delete;
+        Scope& operator=(const Scope&) = delete;
+        gs::log::Sink* previous = nullptr;
+    } scope(&sink);
 
     RecordingListener listener;
     auto session = makeSession(g_serial, listener, options(false));
@@ -487,6 +507,11 @@ TEST_CASE("the next session finds its server deployed and pushes nothing")
     const auto after = g_adb.stat(g_serial, g_package->remotePath());
     REQUIRE(after);
     REQUIRE(*after);
+    {
+        const std::lock_guard lock(sink.mutex);
+        CHECK(sink.pushes == 0);
+    }
+    CHECK((*after)->size == (*before)->size);
     CHECK((*after)->mtime == (*before)->mtime);
 }
 

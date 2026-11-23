@@ -81,6 +81,7 @@ public:
     void setCaptureTarget(std::uintptr_t window);
     void rumble(std::uint16_t low, std::uint16_t high, std::uint32_t durationMs);
     void rumbleTriggers(std::uint16_t left, std::uint16_t right, std::uint32_t durationMs);
+    [[nodiscard]] bool waitingToWake() const noexcept;
 
 private:
     struct Impl;

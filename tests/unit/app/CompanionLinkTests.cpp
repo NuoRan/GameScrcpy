@@ -8,6 +8,8 @@
 
 #include <doctest/doctest.h>
 
+#include <QTemporaryDir>
+
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -571,8 +573,9 @@ struct Rig {
 
 TEST_CASE("companion link: the bundled package is read whole, and an empty or missing one is not offered")
 {
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gs_companion_apk_read";
-    std::filesystem::create_directories(folder);
+    const QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const std::filesystem::path folder(temp.path().toStdWString());
     std::vector<std::uint8_t> expected(300'000);
     for (std::size_t i = 0; i < expected.size(); ++i) {
         expected[i] = static_cast<std::uint8_t>((i * 131U) ^ (i >> 7U));
@@ -588,8 +591,6 @@ TEST_CASE("companion link: the bundled package is read whole, and an empty or mi
     CHECK_FALSE(whole->versionCode.has_value());
     CHECK(CompanionApk::load(folder / "empty.apk", folder / "none.json") == nullptr);
     CHECK(CompanionApk::load(folder / "missing.apk", folder / "none.json") == nullptr);
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
 }
 
 TEST_CASE("companion link: the installed and the bundled version, the overlay check and the ready reply are read exactly")
