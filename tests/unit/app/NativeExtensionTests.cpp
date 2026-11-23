@@ -1776,7 +1776,7 @@ TEST_CASE("ADR-0112: the registry lists the phones of an extension allowed to pr
     const session::ServerPackage package({1, 2, 3}, fs::path("C:/gs/server.apk"));
     const nlohmann::json described = nlohmann::json::parse(app::streamSession(params, &package));
     CHECK(described["session"] == params.socketName);
-    CHECK(described["protocol"] == 1);
+    CHECK(described["protocol"] == protocol::kProtocolVersion);
     CHECK(described["server"]["file"] == "C:/gs/server.apk");
     CHECK(described["server"]["path"] == package.remotePath());
     CHECK(described["server"]["command"].get<std::string>().find("socket=gamescrcpy_0123456789abcdef") !=

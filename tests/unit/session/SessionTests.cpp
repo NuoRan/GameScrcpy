@@ -643,7 +643,7 @@ TEST_CASE("an input is followed by a Ping that times its injection, at most one 
 TEST_CASE("a protocol version mismatch fails the handshake with a readable reason")
 {
     FakeServerOptions server;
-    server.protocolVersion = 2;
+    server.protocolVersion = protocol::kProtocolVersion + 1;
     Rig rig(server);
     rig.session->start();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Failed));
@@ -651,8 +651,10 @@ TEST_CASE("a protocol version mismatch fails the handshake with a readable reaso
     CHECK(failure.kind == FailureKind::HandshakeRejected);
     CHECK(failure.code == protocol::ErrorCode::VersionMismatch);
     CHECK(failure.phase == SessionPhase::Handshaking);
-    CHECK(failure.detail.find("protocol 2") != std::string::npos);
-    CHECK(failure.detail.find("protocol 1") != std::string::npos);
+    const std::string theirs = "protocol " + std::to_string(protocol::kProtocolVersion + 1);
+    const std::string ours = "protocol " + std::to_string(protocol::kProtocolVersion);
+    CHECK(failure.detail.find(theirs) != std::string::npos);
+    CHECK(failure.detail.find(ours) != std::string::npos);
     CHECK(rig.host->stops() == 1);
 }
 
