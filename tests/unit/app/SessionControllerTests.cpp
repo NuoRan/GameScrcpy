@@ -568,7 +568,7 @@ TEST_CASE("R10: a connect asked for while a session is reconnecting starts a new
 
     controller.stop();
     REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Stopped; }, 20s));
-    gs::base::Reaper::shared().drain();
+    gs::base::Reaper::shared().drain(20s);
     CHECK(stops->load() == 2);
 }
 
@@ -589,6 +589,6 @@ TEST_CASE("R10: destroying a session controller during a reconnect does not wait
     const auto spent = std::chrono::steady_clock::now() - before;
     CHECK(spent < 1500ms);
     CHECK(stops->load() == 0);
-    gs::base::Reaper::shared().drain();
+    gs::base::Reaper::shared().drain(20s);
     CHECK(stops->load() == 1);
 }

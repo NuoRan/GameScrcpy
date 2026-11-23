@@ -751,7 +751,7 @@ SessionController::~SessionController()
     }
     releaseSession();
     if (m_bridge != nullptr) {
-        base::Reaper::shared().retire(std::move(m_bridge));
+        base::Reaper::shared().retire(std::move(m_bridge), "the session bridge of the controller");
     }
 }
 
@@ -776,7 +776,7 @@ void SessionController::releaseSession()
     m_noTouch.reset();
     m_controlSink.reset();
     if (m_session != nullptr) {
-        base::Reaper::shared().retire(std::move(m_session));
+        base::Reaper::shared().retire(std::move(m_session), "the session of the controller");
     }
 }
 

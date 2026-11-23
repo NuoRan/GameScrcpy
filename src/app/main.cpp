@@ -119,6 +119,8 @@ namespace {
 
 constexpr qreal kFastScreenHz = 100.0;
 
+constexpr std::chrono::milliseconds kReaperExitLimit = std::chrono::seconds(15);
+
 QString aiKeyPrefix()
 {
     const QString data = qEnvironmentVariable("GS_DATA_DIR");
@@ -532,7 +534,23 @@ int main(int argc, char* argv[])
     }
     gs::app::UiStallProbe uiStallProbe;
     uiStallProbe.start();
-    const auto drainReaper = qScopeGuard([] { gs::base::Reaper::shared().drain(); });
+    const auto drainReaper = qScopeGuard([] {
+        const std::optional<gs::base::Reaper::Stall> stall =
+            gs::base::Reaper::shared().drain(kReaperExitLimit);
+        if (!stall) {
+            return;
+        }
+        if (stall->step.empty()) {
+            qWarning("GameScrcpy stops while %s is still being destroyed, after %lld ms; %lld more are waiting",
+                     stall->name.c_str(), static_cast<long long>(stall->waited.count()),
+                     static_cast<long long>(stall->pending));
+        } else {
+            qWarning("GameScrcpy stops while %s is still being destroyed, after %lld ms, in \"%s\"; %lld more are "
+                     "waiting",
+                     stall->name.c_str(), static_cast<long long>(stall->waited.count()), stall->step.c_str(),
+                     static_cast<long long>(stall->pending));
+        }
+    });
     std::optional<SmokeWatch> smokeWatch;
     if (parser.isSet(smokeTest)) {
         smokeWatch.emplace();
