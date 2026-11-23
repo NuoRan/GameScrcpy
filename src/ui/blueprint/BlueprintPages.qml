@@ -54,6 +54,33 @@ Item {
         pageMenu.popup(at.x, at.y)
     }
 
+    ListModel {
+        id: tabRows
+
+        function reloadPages() {
+            const list = strip.pages ?? []
+            const count = typeof list.length === "number" ? list.length : 0
+            while (tabRows.count > count)
+                tabRows.remove(tabRows.count - 1)
+            for (let index = 0; index < count; ++index) {
+                const page = list[index] ?? ({})
+                const row = { key: String(page.key ?? ""), title: String(page.title ?? ""),
+                              icon: String(page.icon ?? ""), kind: String(page.kind ?? "") }
+                if (index >= tabRows.count) {
+                    tabRows.append(row)
+                    continue
+                }
+                const old = tabRows.get(index)
+                if (old.key !== row.key || old.title !== row.title || old.icon !== row.icon
+                        || old.kind !== row.kind)
+                    tabRows.set(index, row)
+            }
+        }
+    }
+
+    onPagesChanged: tabRows.reloadPages()
+    Component.onCompleted: tabRows.reloadPages()
+
     ListView {
         id: tabs
 
@@ -62,38 +89,41 @@ Item {
         orientation: ListView.Horizontal
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        model: strip.pages ?? []
+        model: tabRows
 
         delegate: T.AbstractButton {
             id: tab
 
-            required property var modelData
-            readonly property bool selected: (modelData.key ?? "") === strip.current
-            readonly property bool renamingHere: strip.renaming !== ""
-                                                 && strip.renaming === "page:" + (modelData.key ?? "")
+            required property string key
+            required property string title
+            required property string icon
+            required property string kind
+            readonly property var page: ({ key: key, title: title, icon: icon, kind: kind })
+            readonly property bool selected: key === strip.current
+            readonly property bool renamingHere: strip.renaming !== "" && strip.renaming === "page:" + key
 
-            objectName: "bpPage_" + (modelData.key ?? "")
+            objectName: "bpPage_" + key
             height: tabs.height
             implicitWidth: Math.max(label.implicitWidth, tab.renamingHere ? Theme.size.bpTabRename : 0)
                            + 2 * (Theme.space.md + Theme.space.xxs)
             hoverEnabled: true
             focusPolicy: Qt.TabFocus
             Accessible.role: Accessible.PageTab
-            Accessible.name: modelData.title ?? ""
+            Accessible.name: title
             Accessible.selected: selected
             onClicked: {
                 if (!tab.selected)
-                    strip.pageChosen(tab.modelData.key ?? "")
+                    strip.pageChosen(key)
             }
-            onDoubleClicked: strip.startRename(tab.modelData)
+            onDoubleClicked: strip.startRename(tab.page)
             Keys.onPressed: event => {
-                if (tab.renamingHere || !strip.canEditPage(tab.modelData))
+                if (tab.renamingHere || !strip.canEditPage(tab.page))
                     return
                 if (event.key === Qt.Key_F2) {
-                    strip.startRename(tab.modelData)
+                    strip.startRename(tab.page)
                     event.accepted = true
                 } else if (event.key === Qt.Key_Delete) {
-                    strip.pageDeleted(tab.modelData.key ?? "")
+                    strip.pageDeleted(key)
                     event.accepted = true
                 }
             }
@@ -137,8 +167,8 @@ Item {
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: (tab.modelData.icon ?? "") !== ""
-                        name: tab.modelData.icon ?? ""
+                        visible: tab.icon !== ""
+                        name: tab.icon
                         size: Theme.size.iconSmall - Theme.space.xxs
                         color: tab.selected ? Theme.colors.accentText : Theme.colors.textTertiary
                     }
@@ -146,7 +176,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: tab.modelData.title ?? ""
+                        text: tab.title
                         opacity: tab.renamingHere ? 0 : 1
                         color: tab.selected || tab.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
                         font.pixelSize: Theme.type.caption.size
@@ -161,14 +191,14 @@ Item {
                     acceptedButtons: Qt.RightButton
                     onClicked: mouse => {
                         const at = mouseArea.mapToItem(strip, mouse.x, mouse.y)
-                        strip.openPageMenu(tab.modelData, at)
+                        strip.openPageMenu(tab.page, at)
                     }
                 }
 
                 TextField {
                     id: renameField
 
-                    objectName: "bpPageRename_" + (tab.modelData.key ?? "")
+                    objectName: "bpPageRename_" + tab.key
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -180,14 +210,14 @@ Item {
                     onVisibleChanged: {
                         if (!visible)
                             return
-                        text = tab.modelData.title ?? ""
+                        text = tab.title
                         forceActiveFocus()
                         selectAll()
                     }
-                    onAccepted: strip.finishRename(tab.modelData, text)
+                    onAccepted: strip.finishRename(tab.page, text)
                     onActiveFocusChanged: {
                         if (!activeFocus && tab.renamingHere)
-                            strip.finishRename(tab.modelData, text)
+                            strip.finishRename(tab.page, text)
                     }
                     Keys.onEscapePressed: {
                         strip.renaming = ""

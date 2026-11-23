@@ -14,6 +14,9 @@ Item {
 
     readonly property string query: field.text.trim()
 
+    property bool ready: false
+    property bool shown: false
+
     signal nodeChosen(string node)
     signal allRequested()
     signal closed()
@@ -24,6 +27,19 @@ Item {
 
     Accessible.role: Accessible.Pane
     Accessible.name: qsTr("Find in the blueprint")
+
+    onVisibleChanged: {
+        if (!ready)
+            return
+        if (visible && !shown)
+            Qt.callLater(bar.focusField)
+        shown = visible
+    }
+
+    Component.onCompleted: {
+        shown = visible
+        ready = true
+    }
 
     function focusField() {
         field.forceActiveFocus(Qt.ShortcutFocusReason)

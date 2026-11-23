@@ -57,6 +57,24 @@ Item {
         current: "g1"
     }
 
+    BlueprintPages {
+        id: switchingTabs
+
+        objectName: "switchingTabs"
+        x: 440
+        y: 740
+        width: 420
+        property var shownPages: [{ key: "s1", title: "Events", icon: "workflow", kind: "events" },
+                                  { key: "s2", title: "Battle", icon: "workflow", kind: "events" }]
+        property string shownPage: "s1"
+        pages: shownPages
+        current: shownPage
+        onPageChosen: key => {
+            switchingTabs.shownPage = key
+            switchingTabs.shownPages = switchingTabs.shownPages.slice()
+        }
+    }
+
     Connections {
         target: sidebar
 
@@ -169,6 +187,13 @@ Item {
     }
 
     SignalSpy {
+        id: sidebarDeletes
+
+        target: sidebar
+        signalName: "deleteRequested"
+    }
+
+    SignalSpy {
         id: adds
 
         target: sidebar
@@ -208,6 +233,13 @@ Item {
 
         target: renameTabs
         signalName: "pageDeleted"
+    }
+
+    SignalSpy {
+        id: switchedRenames
+
+        target: switchingTabs
+        signalName: "pageRenamed"
     }
 
     SignalSpy {
@@ -259,13 +291,18 @@ Item {
         function init() {
             failOnWarning(/.?/)
             for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
-                               chosenFinds, closedFinds, newFiles, renamedPages, deletedPages])
+                               chosenFinds, closedFinds, newFiles, renamedPages, deletedPages, switchedRenames,
+                               sidebarDeletes])
                 spy.clear()
             sidebar.collapsed = {}
             sidebar.expanded = {}
             modelSidebar.collapsed = {}
             modelSidebar.expanded = {}
             renameTabs.renaming = ""
+            switchingTabs.renaming = ""
+            switchingTabs.shownPage = "s1"
+            switchingTabs.shownPages = [{ key: "s1", title: "Events", icon: "workflow", kind: "events" },
+                                        { key: "s2", title: "Battle", icon: "workflow", kind: "events" }]
             mock.selection = ["fHold"]
             mock.results = []
             mock.compileState = "ok"
@@ -320,6 +357,16 @@ Item {
             compare(sidebar.renaming, "")
             sidebar.canRename = null
             sidebar.renameRequested.disconnect(listen)
+        }
+
+        function test_r10_deleteOnTheSelectedSidebarRowAsksTheView() {
+            const row = findChild(sidebar, "bpItem_graphs_page:g1")
+            verify(row !== null)
+            mouseClick(row, row.width / 2, row.height / 2)
+            verify(sidebar.activeFocus)
+            keyClick(Qt.Key_Delete)
+            compare(sidebarDeletes.count, 1)
+            compare(sidebarDeletes.signalArguments[0][0].item, "page:g1")
         }
 
         function test_membersShowAndActivate() {
@@ -415,6 +462,40 @@ Item {
             compare(renamedPages.count, 0)
         }
 
+        function test_r10_theSidebarOffersAndActivatesAnOverridePage() {
+            const row = findChild(sidebar, "bpItem_functions_override:strength")
+            verify(row !== null)
+            compare(row.Accessible.name, "strength")
+            mouseClick(row, row.width / 2, row.height / 2)
+            compare(activations.count, 1)
+            compare(activations.signalArguments[0][0].section, "functions")
+            compare(activations.signalArguments[0][0].item, "override:strength")
+        }
+
+        function test_r10_aPageTabRenamesAfterAnotherPageWasChosen() {
+            const tab = findChild(switchingTabs, "bpPage_s2")
+            verify(tab !== null)
+            mouseDoubleClickSequence(tab, tab.width / 2, tab.height / 2)
+            const field = findChild(switchingTabs, "bpPageRename_s2")
+            verify(field !== null)
+            tryVerify(() => field.visible && field.activeFocus)
+            field.text = "Arena"
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !field.visible)
+            compare(switchedRenames.count, 1)
+            compare(switchedRenames.signalArguments[0][0], "s2")
+            compare(switchedRenames.signalArguments[0][1], "Arena")
+        }
+
+        function test_r10_showingTheFindBarFocusesItsField() {
+            const field = findChild(findBar, "bpFindField")
+            findBar.visible = false
+            wait(0)
+            findBar.visible = true
+            tryVerify(() => field.activeFocus)
+            findBar.visible = true
+        }
+
         function test_r10_otherPageTabsAreOnlyOpened() {
             const tab = findChild(renameTabs, "bpPage_m1")
             verify(tab !== null)
@@ -446,6 +527,23 @@ Item {
             keyClick(Qt.Key_F2)
             compare(deletedPages.count, 1)
             compare(renameTabs.renaming, "")
+        }
+
+        function test_r10_aTextFieldCommitsWhenEnterIsPressed() {
+            details.details = {
+                icon: "", tone: "", title: "打印文字", subtitle: "", code: "", codeLine: 0,
+                groups: [{ title: "", fields: [{ name: "text", label: "文字", kind: "text", value: "", caption: "",
+                                                 info: "", unit: "", choices: [], items: [], entries: [] }] }]
+            }
+            wait(0)
+            const field = findChild(details, "bpFieldText_text")
+            verify(field !== null)
+            field.text = "unused"
+            field.forceActiveFocus()
+            tryVerify(() => field.activeFocus)
+            keyClick(Qt.Key_Return)
+            compare(edits.count, 1)
+            compare(argsOf(edits, 0), ["text", "unused"])
         }
 
         function test_detailsEditFields() {

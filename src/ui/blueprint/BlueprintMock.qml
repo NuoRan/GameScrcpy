@@ -635,7 +635,9 @@ QtObject {
                   place: "page:g1", members: [] }] },
             { key: "functions", title: "函数", count: "", action: "addType", kind: "function", items: [
                 { key: "fn:combo", icon: "code-xml", title: "一套连招", badge: "", dot: "",
-                  place: "call.function:f1", members: [] }] },
+                  place: "call.function:f1", members: [] },
+                { key: "override:strength", icon: "puzzle", title: "strength", badge: "重写", dot: "",
+                  place: "override:strength", members: [] }] },
             { key: "vars", title: "变量", count: "", action: "newVariable", items: [
                 { key: "variable:health", icon: "gauge", title: "血量", badge: "整数", dot: "variable",
                   category: "战斗", description: "英雄的血量", place: "var.get:v1", placeSet: "var.set:v1",
