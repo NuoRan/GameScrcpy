@@ -252,8 +252,8 @@ struct FrameSnapshots::State {
             ++counters.made;
             notify = listeners;
         }
-        for (const auto& [id, listener] : notify) {
-            listener(shared);
+        for (const auto& entry : notify) {
+            entry.second(shared);
         }
     }
 

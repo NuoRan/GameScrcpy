@@ -795,7 +795,7 @@ private:
     {
         if (m_snapshots == nullptr) {
             if (taken) {
-                taken(nullptr);
+                taken(nullptr, "GS-API-001 no phone is connected to this script");
             } else {
                 m_answer(id, nothing(query));
             }
@@ -899,22 +899,26 @@ private:
     void deliver(const Request& request, const std::shared_ptr<const media::LumaSnapshot>& shot)
     {
         if (request.taken) {
-            request.taken(shot);
+            request.taken(shot, {});
             return;
         }
         serve(request, *shot);
     }
 
+    static std::string noNewFrameProblem(double timeoutMs)
+    {
+        return std::format("GS-API-021 no new picture came within {} ms: the picture has not been updated since the "
+                           "query",
+                           std::lround(timeoutMs));
+    }
+
     void noNewFrame(const Request& request) const
     {
         if (request.taken) {
-            request.taken(nullptr);
+            request.taken(nullptr, noNewFrameProblem(request.timeoutMs));
             return;
         }
-        m_refuse(request.id,
-                 std::format("GS-API-021 no new picture came within {} ms: the picture has not been updated since "
-                             "the query",
-                             std::lround(request.timeoutMs)));
+        m_refuse(request.id, noNewFrameProblem(request.timeoutMs));
     }
 
     void serve(const Request& request, const media::LumaSnapshot& shot)

@@ -218,7 +218,7 @@ struct Fixture {
                     if (holding) {
                         held.push_back(std::move(taken));
                     } else {
-                        taken(shot);
+                        taken(shot, {});
                     }
                     return true;
                 },
@@ -429,13 +429,13 @@ TEST_CASE("ADR-0112: an engine takes at most 16 pictures waiting, a dropped requ
     fixture.engines.dropRequest(kPhone, 1);
     CHECK(fixture.ungrabs == std::vector<quint64>{1});
     CHECK(fixture.engines.pending() == VisionEngines::kMostWaiting - 1);
-    fixture.held[0](fixture.shot);
+    fixture.held[0](fixture.shot, {});
     for (int round = 0; round < 5; ++round) {
         QCoreApplication::processEvents();
     }
     CHECK_FALSE(fixture.settled(1));
 
-    fixture.held[1](fixture.shot);
+    fixture.held[1](fixture.shot, {});
     CHECK(fixture.resultOf(2).size() == 1);
 
     fixture.engines.endLogic(kPhone.logic);
@@ -445,7 +445,7 @@ TEST_CASE("ADR-0112: an engine takes at most 16 pictures waiting, a dropped requ
     fixture.engines.removeEngine(QStringLiteral("alice.finder/boss"));
     CHECK(fixture.refusalOf(200).startsWith(u"GS-API-170 "));
     CHECK(fixture.engines.pending() == 0);
-    fixture.held.back()(fixture.shot);
+    fixture.held.back()(fixture.shot, {});
     for (int round = 0; round < 5; ++round) {
         QCoreApplication::processEvents();
     }

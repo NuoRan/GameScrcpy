@@ -562,9 +562,9 @@ controls.jump.onPress(() => {
 constexpr std::string_view kVisionLogic = R"(const describe = (found) => found
     ? [found.x, found.y, found.width, found.height].map((v) => v.toFixed(4)).join(" ") + (found.score > 0.99 ? " sure" : " unsure")
     : "none";
-const codeOf = async (image) => {
+const codeOf = async (image, options) => {
     try {
-        await vision.find(image);
+        await vision.find(image, options);
         return "none";
     } catch (error) {
         return error.message.split(" ")[0];
@@ -581,9 +581,24 @@ controls.fire.onPress(async () => {
     log.info("bad", await codeOf("res/missing.png"), await codeOf("res/flat.png"), await codeOf("res/clear.png"));
 });
 controls.probe.onPress(async () => {
-    const one = await vision.find("res/patch.png", { timeoutMs: 100 });
-    const all = await vision.findAll("res/patch.png", { timeoutMs: 100 });
-    log.info("blank", describe(one), all.length);
+    log.info("blank", await codeOf("res/patch.png", { timeoutMs: 100 }));
+});
+)";
+
+constexpr std::string_view kChangeLogic = R"(const area = (index) => ({
+    x: (index % 32) / 32,
+    y: Math.floor(index / 32) / 32,
+    width: 1 / 32,
+    height: 1 / 32,
+});
+controls.jump.onPress(async () => {
+    for (let index = 0; index < 257; index += 1) {
+        await vision.changed(area(index));
+    }
+    log.info("filled", 0);
+});
+controls.fire.onPress(async () => {
+    log.info("kept", await vision.changed(area(1)));
 });
 )";
 
@@ -1324,7 +1339,8 @@ TEST_CASE("logic hears the phone's screen turn, and facts that keep the rotation
     CHECK(logic.failures.isEmpty());
 }
 
-TEST_CASE("logic finds a picture in the next frame, in the still picture when none comes, and nothing without one (ADR-0083)")
+TEST_CASE("R11: a vision query uses the frame that comes after it, says when no frame comes, and finds nothing that "
+          "is not there (ADR-0083)")
 {
     const Application app;
     const Store store;
@@ -1351,26 +1367,136 @@ TEST_CASE("logic finds a picture in the next frame, in the still picture when no
     Logic logic(rig, setup.phone, folder, setup.profile, id, store, QStringLiteral("test-phone"), snapshots);
     REQUIRE(rig.until([&] { return logic.loads == 1; }));
 
-    snapshots->offer(*picture, 1000, 1);
-    rig.press(kSpace);
-    REQUIRE(rig.until([&] { return setup.lines.has(id, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")); }));
-    CHECK(snapshots->counters().captured == 1);
-
     std::int64_t pts = 1000;
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] {
+        pts += 1000;
+        snapshots->offer(*picture, pts, 1);
+        return setup.lines.has(id, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure"));
+    }));
+    CHECK(snapshots->counters().captured == 0);
+
+    const std::int64_t before = pts;
     rig.press(kKeyF);
     REQUIRE(rig.until([&] {
         pts += 1000;
         snapshots->offer(*picture, pts, 1);
         return setup.lines.has(id, QStringLiteral("bad GS-API-016 GS-API-016 GS-API-016"));
     }));
+    CHECK(pts > before);
     CHECK(setup.lines.has(id, QStringLiteral("fresh 1 0.4833 0.4500 0.1333 0.1500 sure")));
     CHECK(setup.lines.has(id, QStringLiteral("elsewhere 0")));
-    CHECK(snapshots->counters().captured == 1);
+    CHECK(snapshots->counters().captured == 0);
 
     snapshots->forget();
     rig.press(kKeyR);
-    REQUIRE(rig.until([&] { return setup.lines.has(id, QStringLiteral("blank none 0")); }));
-    CHECK(snapshots->counters().captured == 1);
+    REQUIRE(rig.until([&] { return setup.lines.has(id, QStringLiteral("blank GS-API-021")); }));
+    CHECK(snapshots->counters().captured == 0);
+    CHECK(logic.failures.isEmpty());
+}
+
+TEST_CASE("R11: a vision query waits for a frame newer than itself instead of answering from the picture before it")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kVisionLogic);
+    const FramePtr picture = noisyPicture(240, 160);
+    QImage patch(32, 24, QImage::Format_Grayscale8);
+    for (int y = 0; y < patch.height(); ++y) {
+        for (int x = 0; x < patch.width(); ++x) {
+            patch.scanLine(y)[x] = picture->data[0][(60 + y) * picture->linesize[0] + 100 + x];
+        }
+    }
+    folder.put(QStringLiteral("res/patch.png"), patch);
+    const FramePtr plain = noisyPicture(240, 160);
+    for (int y = 0; y < 40; ++y) {
+        std::fill_n(plain->data[0] + (40 + y) * plain->linesize[0] + 80, 80, std::uint8_t{0});
+    }
+
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("waiting");
+    Logic logic(rig, setup.phone, folder, setup.profile, id, store, QStringLiteral("test-phone"), snapshots);
+    REQUIRE(rig.until([&] { return logic.loads == 1; }));
+
+    snapshots->offer(*plain, 1000, 1);
+    rig.press(kSpace);
+    rig.settle(400ms);
+    CHECK_FALSE(setup.lines.has(id, QStringLiteral("still none")));
+    CHECK_FALSE(setup.lines.has(id, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")));
+
+    snapshots->offer(*picture, 2000, 1);
+    REQUIRE(rig.until([&] { return setup.lines.has(id, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")); }));
+    CHECK(logic.failures.isEmpty());
+}
+
+TEST_CASE("R11: two scripts seeing one phone both get the frame that comes after their queries")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kVisionLogic);
+    const FramePtr picture = noisyPicture(240, 160);
+    QImage patch(32, 24, QImage::Format_Grayscale8);
+    for (int y = 0; y < patch.height(); ++y) {
+        for (int x = 0; x < patch.width(); ++x) {
+            patch.scanLine(y)[x] = picture->data[0][(60 + y) * picture->linesize[0] + 100 + x];
+        }
+    }
+    folder.put(QStringLiteral("res/patch.png"), patch);
+
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString first = QStringLiteral("first-seer");
+    const QString second = QStringLiteral("second-seer");
+    Logic one(rig, setup.phone, folder, setup.profile, first, store, QStringLiteral("test-phone"), snapshots);
+    Logic two(rig, setup.phone, folder, setup.profile, second, store, QStringLiteral("test-phone"), snapshots);
+    REQUIRE(rig.until([&] { return one.loads == 1 && two.loads == 1; }));
+
+    rig.press(kSpace);
+    rig.settle(200ms);
+    CHECK_FALSE(setup.lines.has(first, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")));
+    CHECK_FALSE(setup.lines.has(second, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")));
+
+    snapshots->offer(*picture, 1000, 1);
+    REQUIRE(rig.until([&] { return setup.lines.has(first, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")); }));
+    REQUIRE(rig.until([&] { return setup.lines.has(second, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")); }));
+    CHECK(one.failures.isEmpty());
+    CHECK(two.failures.isEmpty());
+}
+
+TEST_CASE("R11: vision.changed keeps the newest regions and forgets only the one looked at longest ago")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kChangeLogic);
+    const FramePtr picture = noisyPicture(240, 160);
+    const FramePtr moved = noisyPicture(240, 160);
+    for (int y = 0; y < 8; ++y) {
+        std::fill_n(moved->data[0] + y * moved->linesize[0], 20, std::uint8_t{255});
+    }
+
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    Setup setup;
+    Rig& rig = setup.rig;
+    const QString id = QStringLiteral("changing");
+    Logic logic(rig, setup.phone, folder, setup.profile, id, store, QStringLiteral("test-phone"), snapshots);
+    REQUIRE(rig.until([&] { return logic.loads == 1; }));
+
+    bool after = false;
+    const auto feed = [&] { snapshots->offer(*(after ? moved : picture), 1000, 1); };
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] {
+        feed();
+        return setup.lines.has(id, QStringLiteral("filled 0"));
+    }));
+    after = true;
+    rig.press(kKeyF);
+    REQUIRE(rig.until([&] {
+        feed();
+        return setup.lines.has(id, QStringLiteral("kept true"));
+    }));
     CHECK(logic.failures.isEmpty());
 }
 

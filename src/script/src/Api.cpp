@@ -3719,12 +3719,13 @@ constexpr Function kVision[] = {
      kMatchColorFailures},
     {"waitFor", kWaitFindParams, "Promise<Found | null>",
      "Looks for a picture again and again until it appears and resolves with where it is; null when it has not "
-     "appeared within timeoutMs.",
+     "appeared within timeoutMs. A look that finds no new picture is another look; when no new picture comes before "
+     "timeoutMs, it rejects with GS-API-021.",
      "const start = await vision.waitFor(\"res/start.png\", { timeoutMs: 30000 }); if (start) await touch.tap(start);",
      nullptr, 0, kWaitFindFailures},
     {"waitGone", kWaitFindParams, "Promise<boolean>",
      "Looks for a picture again and again until it is gone; true when it went away, false when it was still there "
-     "after timeoutMs.",
+     "after timeoutMs, and rejects with GS-API-021 when no new picture comes before timeoutMs.",
      "await vision.waitGone(\"res/loading.png\", { timeoutMs: 60000 });", nullptr, 0, kWaitFindFailures},
     {"findAndTap", kFindParams, "Promise<Found | null>",
      "Looks for a picture once and taps the middle of the best place; resolves with where it was, or null without "
@@ -3732,7 +3733,7 @@ constexpr Function kVision[] = {
      "await vision.findAndTap(\"res/close.png\");", nullptr, 0, kFindFailures},
     {"watch", kWatchParams, "Subscription",
      "Keeps looking for a picture, starting onAppear each time it appears and onGone each time it goes away, each run "
-     "as its own task; dispose() stops looking.",
+     "as its own task; dispose() stops looking. A look that finds no new picture changes nothing.",
      "vision.watch(\"res/revive.png\", (found) => touch.tap(found), () => log.info(\"gone\"));", nullptr, 0,
      kWatchFailures},
     {"capture", kCaptureParams, "Promise<CapturedImage | null>",
@@ -3749,7 +3750,7 @@ constexpr Function kVision[] = {
      kChangedFailures},
     {"onChange", kOnChangeParams, "Subscription",
      "Keeps looking at part of the picture and starts a task each time it changed since the last look; the first "
-     "look only remembers it. dispose() stops looking.",
+     "look only remembers it, and a look that finds no new picture changes nothing. dispose() stops looking.",
      "vision.onChange(res.region(\"Chat\"), () => ui.notify(\"New message\"));", nullptr, 0, kOnChangeFailures},
     {"readText", kReadTextParams, "Promise<TextResult | null>",
      "Reads the text in the next frame after the call with the text recognition that comes with Windows, and "
