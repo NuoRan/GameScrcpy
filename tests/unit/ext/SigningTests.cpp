@@ -310,7 +310,7 @@ TEST_CASE("R11: a signed package that covers a file whose name starts with a dot
     const fs::path folder = folderFor(scratch, "covered", "1.0.0", &key);
     writeFile(folder / ".hidden/payload.js", "the author signed this\n");
     std::vector<Diagnostic> problems;
-    const std::string sums = checksumsOf(directoryContents(folder), problems);
+    const std::string sums = checksumsOf(directoryContents(folder, true), problems);
     REQUIRE(problems.empty());
     CHECK(sums.find("  .hidden/payload.js\n") != std::string::npos);
     const fs::path archive = scratch / "covered.gsext";
