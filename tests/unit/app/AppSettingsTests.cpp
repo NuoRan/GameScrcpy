@@ -98,6 +98,33 @@ TEST_CASE("a device override is written, reported once, and seen in the effectiv
     CHECK(saved.byId.at(kDevice.toStdString()).overrides.size() == 2);
 }
 
+TEST_CASE("R10: the picture priority is a device setting that survives a reload")
+{
+    const TemporaryDirectory directory;
+    const QString kPriority = QStringLiteral("video.priority");
+    {
+        int changed = 0;
+        AppSettings settings(directory.path());
+        count(settings, &AppSettings::devicesChanged, changed);
+
+        CHECK(settings.setDeviceValue(kDevice, kPriority, QStringLiteral("quality")));
+        CHECK(changed == 1);
+        CHECK(settings.effective(kDevice.toStdString()).video.priority == PicturePriority::Quality);
+        CHECK(settings.effective({}).video.priority == PicturePriority::Balanced);
+
+        CHECK(settings.setDeviceValue(kDevice, kPriority, QStringLiteral("latency")));
+        CHECK(changed == 2);
+        CHECK(settings.effective(kDevice.toStdString()).video.priority == PicturePriority::Latency);
+
+        CHECK_FALSE(settings.setDeviceValue(kDevice, kPriority, QStringLiteral("sharp")));
+        CHECK_FALSE(settings.setDeviceValue(kDevice, kPriority, 1));
+        CHECK(changed == 2);
+    }
+    const Devices saved = savedDevices(directory);
+    REQUIRE(saved.byId.contains(kDevice.toStdString()));
+    CHECK(saved.byId.at(kDevice.toStdString()).overrides.at("video.priority") == Value{std::string("latency")});
+}
+
 TEST_CASE("resetting the last override of a device with default settings removes its entry")
 {
     const TemporaryDirectory directory;

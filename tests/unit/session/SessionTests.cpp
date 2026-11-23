@@ -706,6 +706,33 @@ TEST_CASE("a lost control connection resumes with the same token and the current
     CHECK(rig.listener.videoThreadCorrect());
 }
 
+TEST_CASE("R10: the picture priority is remembered and sent again after a resumption")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.server.waitForVideoOpens(1));
+    protocol::SetVideoPriority priority;
+    priority.priority = protocol::VideoPriority::Quality;
+    CHECK(rig.session->send(priority));
+    REQUIRE(rig.server.waitForReceived<protocol::SetVideoPriority>(1));
+
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
+    REQUIRE(rig.server.waitForVideoOpens(2));
+    REQUIRE(rig.server.waitForReceived<protocol::SetVideoPriority>(2));
+    CHECK(rig.server.received<protocol::SetVideoPriority>().back().priority == protocol::VideoPriority::Quality);
+
+    protocol::SetVideoPriority changed;
+    changed.priority = protocol::VideoPriority::Latency;
+    CHECK(rig.session->send(changed));
+    REQUIRE(rig.server.waitForReceived<protocol::SetVideoPriority>(3));
+    CHECK(rig.server.received<protocol::SetVideoPriority>().back().priority == protocol::VideoPriority::Latency);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
 TEST_CASE("audio streams on a channel of its own, reopened and reconfigured after a loss")
 {
     Rig rig(audioServer(), withAudio());

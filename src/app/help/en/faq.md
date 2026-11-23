@@ -46,6 +46,7 @@ The computer and the phone must be on the same network. Some routers keep their 
 - A USB cable is the steadiest connection.
 - In **Settings > Mirroring & quality**, lower **Maximum resolution** or **Bit rate limit**.
 - **Low-latency mode** in the same place gives the least delay, with occasional tearing.
+- On a weak network, **Picture priority** set to **Picture quality** keeps the picture sharp and accepts more delay; **Low latency** keeps it current instead.
 - The status capsule and the diagnostics overlay show the frame rate and the delay.
 - If the **Devices** page says the video runs without a graphics card, update the graphics driver. In virtual machines and remote desktops the processor draws the picture, which may stutter.
 
