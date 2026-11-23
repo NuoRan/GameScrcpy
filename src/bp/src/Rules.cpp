@@ -1207,8 +1207,22 @@ void checkInterfaces(const Asset& asset, const Context& context, const Say& say,
 
 }
 
-std::vector<Diagnostic> validate(const Asset& asset, const Context& context)
+namespace {
+
+Asset withoutGhosts(const Asset& asset)
 {
+    Asset copy = asset;
+    for (Graph& graph : copy.graphs) {
+        std::erase_if(graph.nodes, [](const Node& node) { return isGhost(node); });
+    }
+    return copy;
+}
+
+}
+
+std::vector<Diagnostic> validate(const Asset& source, const Context& context)
+{
+    const Asset asset = withoutGhosts(source);
     std::vector<Diagnostic> out;
     const Say say(context.labels);
     std::set<std::string, std::less<>> moduleNames;

@@ -627,6 +627,22 @@ TEST_CASE("R10: an event with nothing after it is not a problem")
     CHECK(list.empty());
 }
 
+TEST_CASE("R10: a ghost event is not checked")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.control", Json{{"control", "gone"}, {"event", "onNothing"}, {"ghost", true}}));
+    addNode(sheet, node("n2", "zeta.nope", Json{{"ghost", true}}));
+    const std::vector<gs::bp::Diagnostic> list = diagnose(document({sheet}));
+    CHECK(list.empty());
+
+    Json real = graph("g1");
+    addNode(real, node("n1", "event.control", Json{{"control", "gone"}, {"event", "onNothing"}}));
+    addNode(real, node("n2", "zeta.nope"));
+    const std::vector<gs::bp::Diagnostic> problems = diagnose(document({real}));
+    CHECK(hasCode(problems, "bp.missingControl", "n1"));
+    CHECK(hasCode(problems, "bp.unknownNode", "n2"));
+}
+
 TEST_CASE("R10: a new blueprint opens with no problems")
 {
     for (const gs::bp::AssetKind kind : {gs::bp::AssetKind::Profile, gs::bp::AssetKind::Task,
@@ -640,6 +656,12 @@ TEST_CASE("R10: a new blueprint opens with no problems")
     auto control = bp_test::context("controls/holdF.gsbp");
     const gs::bp::Asset starter = gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *control);
     CHECK(gs::bp::validate(starter, *control).empty());
+    auto camera = bp_test::context("controls/camera.gsbp");
+    const gs::bp::Asset ghosts = gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *camera);
+    REQUIRE_FALSE(ghosts.graphs.empty());
+    CHECK_FALSE(ghosts.graphs.front().nodes.empty());
+    CHECK(gs::bp::isGhost(ghosts.graphs.front().nodes.front()));
+    CHECK(gs::bp::validate(ghosts, *camera).empty());
 }
 
 TEST_CASE("R10: a wire to a node that is gone is an error")

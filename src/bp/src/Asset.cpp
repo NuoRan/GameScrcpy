@@ -1165,6 +1165,22 @@ Node* findNode(Graph& graph, std::string_view id) noexcept
     return found == graph.nodes.end() ? nullptr : &*found;
 }
 
+bool isGhost(const Node& node) noexcept
+{
+    if (!node.data.is_object()) {
+        return false;
+    }
+    const auto found = node.data.find("ghost");
+    return found != node.data.end() && found->is_boolean() && found->get<bool>();
+}
+
+void clearGhost(Node& node)
+{
+    if (node.data.is_object()) {
+        node.data.erase("ghost");
+    }
+}
+
 const Variable* findVariable(const Asset& asset, std::string_view id, const Graph** function) noexcept
 {
     const auto found = std::find_if(asset.variables.begin(), asset.variables.end(),

@@ -143,6 +143,27 @@ std::string profileJson()
 })";
 }
 
+std::string ghostCanvasJson()
+{
+    return R"({
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "control",
+  "control": "camera",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.control", "x": 40, "y": 60,
+          "data": { "event": "onEnabled", "ghost": true }, "values": {}, "comment": "" },
+        { "id": "n2", "type": "event.load", "x": 40, "y": 240, "data": {}, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.doOnce", "x": 300, "y": 240,
+          "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doOnce", "x": 560, "y": 240,
+          "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [ { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] } ], "comments": [] }
+  ]
+})";
+}
+
 std::string chainJson()
 {
     return R"({
@@ -267,6 +288,75 @@ TEST_CASE("R10: the starter writes the default graph of each kind")
     REQUIRE(pressed.graphs.size() == 1);
     CHECK(pressed.graphs.front().nodes.size() == 2);
     CHECK(pressed.graphs.front().nodes[0].data["event"] == "onPress");
+}
+
+TEST_CASE("R10: a component blueprint without a default action starts with ghost events")
+{
+    std::shared_ptr<Context> camera = context("controls/camera.gsbp");
+    const Asset made = Blueprint::starter(AssetKind::Control, *camera);
+    REQUIRE(made.graphs.size() == 1);
+    const Graph& canvas = made.graphs.front();
+    REQUIRE(canvas.nodes.size() == 3);
+    CHECK(canvas.wires.empty());
+    for (const Node& node : canvas.nodes) {
+        CHECK(node.type == "event.control");
+        CHECK(isGhost(node));
+        CHECK(node.x == 40);
+    }
+    CHECK(canvas.nodes[0].id == "n1");
+    CHECK(canvas.nodes[0].data["event"] == "onEnabled");
+    CHECK(canvas.nodes[0].y == 60);
+    CHECK(canvas.nodes[1].data["event"] == "onDisabled");
+    CHECK(canvas.nodes[1].y == 240);
+    CHECK(canvas.nodes[2].id == "n3");
+    CHECK(canvas.nodes[2].data["event"] == "onTurnStart");
+    CHECK(canvas.nodes[2].y == 420);
+
+    std::shared_ptr<Context> stick = context("controls/moveWASD.gsbp");
+    const Asset joystick = Blueprint::starter(AssetKind::Control, *stick);
+    REQUIRE(joystick.graphs.size() == 1);
+    const Graph& stickCanvas = joystick.graphs.front();
+    REQUIRE(stickCanvas.nodes.size() == 3);
+    CHECK(stickCanvas.nodes[0].data["event"] == "onPress");
+    CHECK(stickCanvas.nodes[1].data["event"] == "onRelease");
+    CHECK(stickCanvas.nodes[2].data["event"] == "whileHeld");
+    CHECK(stickCanvas.wires.empty());
+}
+
+TEST_CASE("R10: a wire from a ghost event turns it into a real block")
+{
+    Session current = session(parse(ghostCanvasJson()), "controls/camera.gsbp");
+    REQUIRE(findNode(current.blueprint.asset(), "n1") != nullptr);
+    CHECK(isGhost(*findNode(current.blueprint.asset(), "n1")));
+
+    const Outcome wired = current.blueprint.connect("n1", "then", "n4", "exec");
+    REQUIRE_MESSAGE(wired.ok(), wired.reason);
+    REQUIRE(wired.asset != nullptr);
+    const Node* ghost = findNode(*wired.asset, "n1");
+    REQUIRE(ghost != nullptr);
+    CHECK_FALSE(isGhost(*ghost));
+    CHECK(hasWire(*wired.asset, "g1", "n1", "then", "n4", "exec"));
+    CHECK(isGhost(*findNode(current.blueprint.asset(), "n1")));
+
+    Session other = session(parse(ghostCanvasJson()), "controls/camera.gsbp");
+    const Outcome dropped = other.blueprint.drop("g1", nlohmann::json{{"place", "call.api:ui.toast"}}, 400, 60, "n1",
+                                                 "then");
+    REQUIRE_MESSAGE(dropped.ok(), dropped.reason);
+    REQUIRE(dropped.asset != nullptr);
+    CHECK_FALSE(isGhost(*findNode(*dropped.asset, "n1")));
+    CHECK(hasWire(*dropped.asset, "g1", "n1", "then", dropped.key, "exec"));
+
+    const Outcome moved = other.blueprint.move("g1", {"n1"}, 40, 40);
+    REQUIRE_MESSAGE(moved.ok(), moved.reason);
+    REQUIRE(moved.asset != nullptr);
+    CHECK(isGhost(*findNode(*moved.asset, "n1")));
+
+    const Outcome pasted = other.blueprint.paste("g1", other.blueprint.copy({"n1"}), 700, 60);
+    REQUIRE_MESSAGE(pasted.ok(), pasted.reason);
+    REQUIRE(pasted.asset != nullptr);
+    const Node* copy = findNode(*pasted.asset, pasted.key);
+    REQUIRE(copy != nullptr);
+    CHECK(isGhost(*copy));
 }
 
 TEST_CASE("R10: pages are graph ids and the copy text holds the selected nodes and their wires")

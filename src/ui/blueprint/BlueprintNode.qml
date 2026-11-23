@@ -35,6 +35,7 @@ Item {
     readonly property bool reroute: kind === "reroute"
     readonly property bool latent: info.latent === true
     readonly property bool fixed: info.fixed === true
+    readonly property bool ghost: info.ghost === true
     readonly property string problem: info.problem ?? ""
     readonly property bool fixable: (info.fix ?? "") === "missing"
     readonly property string breakpoint: info.breakpoint ?? ""
@@ -134,7 +135,7 @@ Item {
             total += fixRow.height + Theme.space.xs
         return total + internal.pad
     }
-    opacity: faded ? Theme.fadedOpacity : 1
+    opacity: faded || ghost ? Theme.fadedOpacity : 1
     objectName: "bpNode_" + key
 
     Accessible.role: Accessible.Button
@@ -293,6 +294,19 @@ Item {
         onPositionChanged: mouse => node.bodyMoved(body.mapToItem(null, mouse.x, mouse.y))
         onReleased: mouse => node.bodyReleased(body.mapToItem(null, mouse.x, mouse.y))
         onDoubleClicked: mouse => node.bodyDoubleClicked(mouse.button)
+    }
+
+    HoverHandler {
+        id: ghostHover
+
+        enabled: node.ghost
+        onHoveredChanged: {
+            if (hovered)
+                node.hintShown(qsTr("Not used yet. Connect a block to it to use it."),
+                               ghostHover.point.scenePosition)
+            else
+                node.hintHidden()
+        }
     }
 
     Rectangle {

@@ -1,5 +1,6 @@
 #include "gs/bp/Blueprint.h"
 
+#include "gs/bp/Nodes.h"
 #include "gs/bp/References.h"
 
 #include <algorithm>
@@ -54,6 +55,29 @@ std::vector<std::string> controlEvents(std::string_view type)
         return {"onPress", "onRelease"};
     }
     return {};
+}
+
+std::vector<std::string> ghostEvents(const Asset& asset, const Graph& canvas, const Context& environment)
+{
+    std::vector<std::string> events;
+    if (environment.ownControl.empty() || environment.api == nullptr) {
+        return events;
+    }
+    constexpr std::size_t kMostGhosts = 3;
+    const std::string prefix = "event.control:" + environment.ownControl + ":";
+    for (const CatalogEntry& entry : catalog(asset, canvas, environment, {}, {}, {})) {
+        if (events.size() == kMostGhosts) {
+            break;
+        }
+        if (entry.node.type != "event.control" || !entry.id.starts_with(prefix)) {
+            continue;
+        }
+        const std::string name = dataText(entry.node, "event");
+        if (!name.empty() && std::ranges::find(events, name) == events.end()) {
+            events.push_back(name);
+        }
+    }
+    return events;
 }
 
 void pushNode(Graph& canvas, const char* id, const char* type, double x, double y)
@@ -116,22 +140,37 @@ Asset Blueprint::starter(AssetKind kind, const Context& environment)
         break;
     case AssetKind::Control: {
         std::string type;
+        bool known = false;
         for (const ControlInfo& control : environment.controls) {
             if (!environment.ownControl.empty() && control.id == environment.ownControl) {
                 type = control.type;
+                known = true;
             }
         }
         const std::vector<std::string> events = controlEvents(type);
-        for (std::size_t index = 0; index < events.size(); ++index) {
-            const std::string eventId = "n" + std::to_string(index * 2 + 1);
-            const std::string actionId = "n" + std::to_string(index * 2 + 2);
-            const double y = 60 + static_cast<double>(index) * 180;
-            pushNode(canvas, eventId.c_str(), "event.control", 40, y);
+        if (!events.empty()) {
+            for (std::size_t index = 0; index < events.size(); ++index) {
+                const std::string eventId = "n" + std::to_string(index * 2 + 1);
+                const std::string actionId = "n" + std::to_string(index * 2 + 2);
+                const double y = 60 + static_cast<double>(index) * 180;
+                pushNode(canvas, eventId.c_str(), "event.control", 40, y);
+                Node& event = canvas.nodes.back();
+                event.data = nlohmann::json::object();
+                event.data["event"] = events[index];
+                pushNode(canvas, actionId.c_str(), "default.action", 300, y);
+                pushWire(canvas, eventId.c_str(), "then", actionId.c_str(), "exec");
+            }
+            break;
+        }
+        const std::vector<std::string> ghosts =
+            known ? ghostEvents(asset, canvas, environment) : std::vector<std::string>();
+        for (std::size_t index = 0; index < ghosts.size(); ++index) {
+            const std::string eventId = "n" + std::to_string(index + 1);
+            pushNode(canvas, eventId.c_str(), "event.control", 40, 60 + static_cast<double>(index) * 180);
             Node& event = canvas.nodes.back();
             event.data = nlohmann::json::object();
-            event.data["event"] = events[index];
-            pushNode(canvas, actionId.c_str(), "default.action", 300, y);
-            pushWire(canvas, eventId.c_str(), "then", actionId.c_str(), "exec");
+            event.data["event"] = ghosts[index];
+            event.data["ghost"] = true;
         }
         break;
     }

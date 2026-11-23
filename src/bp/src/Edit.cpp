@@ -211,6 +211,21 @@ std::optional<Wire> findWireIn(const Graph& canvas, std::string_view key)
     return std::nullopt;
 }
 
+void unghostWired(Graph& canvas)
+{
+    for (Node& node : canvas.nodes) {
+        if (!isGhost(node)) {
+            continue;
+        }
+        const bool wired = std::ranges::any_of(canvas.wires, [&node](const Wire& wire) {
+            return wire.from.node == node.id || wire.to.node == node.id;
+        });
+        if (wired) {
+            clearGhost(node);
+        }
+    }
+}
+
 bool applyConnection(Asset& asset, Graph& canvas, const Connection& connection, const Context& context,
                      std::string& notice, std::string& key, std::string& reason)
 {
@@ -454,6 +469,7 @@ Outcome Blueprint::connect(std::string_view from, std::string_view fromPin, std:
     if (!applyConnection(next, *canvas, connection, context(), notice, key, reason)) {
         return refuse(reason);
     }
+    unghostWired(*canvas);
     return outcome(std::make_shared<const Asset>(std::move(next)), key, canvas->id, notice);
 }
 
@@ -520,6 +536,7 @@ Outcome Blueprint::rewire(std::string_view node, std::string_view pin, std::stri
         }
         any = true;
     }
+    unghostWired(*canvas);
     if (!any) {
         return outcome(nullptr, key, owner->id);
     }
@@ -805,6 +822,7 @@ Outcome Blueprint::add(std::string_view page, std::string_view id, double x, dou
             }
         }
     }
+    unghostWired(*canvas);
     return outcome(std::make_shared<const Asset>(std::move(next)), newId, std::string(page));
 }
 
@@ -872,6 +890,7 @@ Outcome Blueprint::insertOnWire(std::string_view wire, std::string_view node) co
     });
     addWire(*canvas, *from, in);
     addWire(*canvas, out, *to);
+    unghostWired(*canvas);
 
     const Node* moved = findNode(*canvas, item->id);
     const double width = widthOf(sizes(), moved->id);

@@ -294,6 +294,31 @@ TEST_CASE("R10: blueprint pages list graphs and nest states")
     CHECK(bp.crumbs("nope").empty());
 }
 
+TEST_CASE("R10: a blueprint graph marks a ghost block")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "control", "control": "holdF",
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "",
+      "nodes": [
+        { "id": "n1", "type": "event.control", "x": 40, "y": 60, "data": { "event": "onEnabled", "ghost": true } },
+        { "id": "n2", "type": "event.control", "x": 40, "y": 240, "data": { "event": "onPress" } }
+      ],
+      "wires": [], "comments": [] }
+  ]
+})");
+    std::shared_ptr<Context> context = viewContext();
+    context->ownControl = "holdF";
+    const Blueprint bp = document(std::make_shared<const Asset>(asset), context);
+    const nlohmann::ordered_json page = bp.graph("g1", ViewState{});
+    const nlohmann::ordered_json* ghost = nodeOf(page, "n1");
+    REQUIRE(ghost != nullptr);
+    CHECK((*ghost)["ghost"] == true);
+    const nlohmann::ordered_json* real = nodeOf(page, "n2");
+    REQUIRE(real != nullptr);
+    CHECK((*real)["ghost"] == false);
+}
+
 TEST_CASE("R10: blueprint graph draws nodes and pins")
 {
     const Blueprint bp = document(canvasAsset(), viewContext());
