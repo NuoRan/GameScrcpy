@@ -13,7 +13,7 @@ In the logic view (**Edit logic** under **More** on the mirror window, **Edit lo
 | File | What it is |
 |---|---|
 | `logic.gsbp` | The profile blueprint: the logic of the whole profile. The load event, key events, timers, custom events, functions and state machines live here. |
-| `controls/<code name>.gsbp` | A component blueprint: the logic of one component on the picture. A tap, hold, long press, turbo, swipe or multi-press component opens with its key events in place, each followed by a **Default Action**. Double-click the component in the **Components** list of the logic editor to open this file. |
+| `controls/<code name>.gsbp` | A component blueprint: the logic of one component on the picture. A tap, hold, long press, turbo, swipe or multi-press component opens with its key events in place, each followed by a **Default Action**. Other components (sticks, the view, skills and so on) start with a few of their own events as faded ghost blocks: they do not run until you connect a block to them. Double-click the component in the **Components** list of the logic editor to open this file. |
 | `component.gsbp` | A blueprint component: a component kept in the component library and placed on the picture. Its editable variables are its properties, and its public custom events are reachable from the component. |
 | `library.gsbp` | A blueprint function library: its functions and macros are available in every blueprint of the profile. |
 | `task.gsbp` | A task blueprint: a task's own logic. Its editable variables show on the right of the Tasks page as the task's settings. |
@@ -37,7 +37,7 @@ In the logic view (**Edit logic** under **More** on the mirror window, **Edit lo
 | Comment box | <kbd>C</kbd>, or **Comment box** at the bottom right, or **Add a comment box** on the canvas menu. It grows around the selected blocks; its title and colour can be changed. |
 | Reroute point | Double-click a wire, or right-click it and choose **Add a reroute point**. A point appears at the bend; drag it to tidy the wire. |
 | Disconnect | Select a wire and press <kbd>Delete</kbd>, or right-click it and choose **Disconnect**. |
-| Arrange | **Arrange** at the bottom right (called **Tidy up** on a state machine page). |
+| Arrange | **Arrange** at the bottom right (called **Tidy up** on a state machine page): each event gets a row, blocks follow the order they run in from left to right, pure blocks sit left of the block that uses them and unwired blocks go below; the zoom stays. |
 | Minimap, grid | **Minimap** and **Snap to the grid** at the bottom right. |
 
 **Place a block**: right-click an empty spot, or double-click it, to open the picker; or drag an item out of the left column.
@@ -58,7 +58,7 @@ The blocks after the insertion move right to make room, and the whole insertion 
 
 | Section | What is in it |
 |---|---|
-| Graphs | The blueprint's event graphs and state machines; a click switches to that page. |
+| Graphs | The blueprint's event graphs and state machines; a click switches to that page. Rename an event graph with <kbd>F2</kbd> and delete it with <kbd>Delete</kbd> (both are in the right-click menu too), or double-click its tab above the canvas to rename it; a blueprint keeps at least one event graph. |
 | Functions | Functions of your own; dragging one onto the canvas places **Call <name>**. |
 | Macros | Your macros and the macros of `library.gsbp` (marked **Library**). |
 | Variables | The blueprint's variables; on a function page, that function's local variables too. Hold <kbd>Ctrl</kbd> while dragging for **Get**, <kbd>Alt</kbd> for **Set**; drop one on a pin to fill it. |
@@ -475,7 +475,7 @@ import { combo } from "./logic.gsbp";
 controls.fire.onPress(() => combo(3));
 ```
 
-  `./logic.gsbp`, `./library.gsbp` and `./controls/fire.gsbp` all work. On saving, the program writes type declarations for the blueprints (under `types/blueprints`, not shown in the file tree), so the code editor completes and checks them; a public waiting function returns a Promise and is awaited. A public event dispatcher is called directly to fire it.
+  `./logic.gsbp`, `./library.gsbp` and `./controls/fire.gsbp` all work. On saving, the program writes type declarations for the blueprints (under `types/blueprints`, not shown in the file tree), so the code editor completes and checks them; a public waiting function returns a Promise and is awaited. A public event dispatcher is called directly (or with `emit`) to fire it; `on` adds a handler and gives a Subscription that removes it, and `off` removes one handler; handlers added in code run together with the ones bound in the blueprint.
 
 - **A blueprint uses code**: the functions of the code function library are blocks (see [Function libraries](help:blueprints#library)). Components written in code can be placed on the picture too, and a blueprint reads their key, switch and position members.
 - **Events declared in code**: as with an Unreal delegate, code declares the event and blueprints handle it.

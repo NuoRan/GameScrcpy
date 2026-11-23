@@ -9,6 +9,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -1364,25 +1365,13 @@ void declarations(Build& b, std::string& out)
 
 }
 
-namespace {
-
-Asset withoutGhosts(const Asset& asset)
-{
-    Asset copy = asset;
-    for (Graph& graph : copy.graphs) {
-        std::erase_if(graph.nodes, [](const Node& node) { return isGhost(node); });
-    }
-    return copy;
-}
-
-}
-
 CompileResult compile(const Asset& asset, const Context& context, const CompileOptions& options)
 {
     std::vector<Diagnostic> expansion;
     const Asset healed = syncCodeOverrides(syncInterfaces(asset, context, nullptr), context, nullptr);
-    const Asset plain = withoutGhosts(healed);
-    const Asset expanded = detail::expandNested(plain, context, expansion);
+    const std::optional<Asset> plain =
+        hasGhosts(healed) ? std::optional<Asset>(withoutGhosts(healed)) : std::nullopt;
+    const Asset expanded = detail::expandNested(plain.has_value() ? *plain : healed, context, expansion);
     detail::Build build(expanded, context, options.module.empty() ? context.fileName : options.module);
     build.debug = options.debug;
     build.instance = healed.kind == AssetKind::Component;

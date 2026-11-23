@@ -460,6 +460,24 @@ Errors:
 await touch.tap(point(0.5, 0.9));
 ```
 
+## createDispatcher()
+
+Declares an event dispatcher in code: blueprints put an “On …” block on it and code emits it, and every handler runs. Use it in library.ts so the blueprint can implement the event.
+
+```ts
+createDispatcher(): Dispatcher<A>
+```
+
+Returns `Dispatcher<A>`. stable since API 1.
+
+Errors:
+
+- `GS-API-008` when the handler is not a function. Pass a function.
+
+```ts
+const bossFound = createDispatcher<[name: string, level: number]>();
+```
+
 ## Component
 
 The base class of components made in logic: extend it, declare static props and set them up in setup(); create them with new at the top level of the logic.

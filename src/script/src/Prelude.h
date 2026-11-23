@@ -6670,6 +6670,10 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 if (callable === undefined) {
                     throw new TypeError("GS-API-008 the handler must be a function");
                 }
+                const previous = handlers.get(handler);
+                if (previous !== undefined && previous !== callable) {
+                    inner.unbind(previous);
+                }
                 handlers.set(handler, callable);
                 inner.bind(callable);
                 const dispose = () => drop(handler);

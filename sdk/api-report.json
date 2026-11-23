@@ -209,6 +209,16 @@
       "errors": [
         "GS-API-002"
       ]
+    },
+    {
+      "name": "createDispatcher",
+      "signature": "createDispatcher(): Dispatcher<A>",
+      "stability": "stable",
+      "since": "1",
+      "permission": "",
+      "errors": [
+        "GS-API-008"
+      ]
     }
   ],
   "values": [

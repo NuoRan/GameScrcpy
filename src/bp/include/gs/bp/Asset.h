@@ -171,6 +171,8 @@ struct ReadResult {
 [[nodiscard]] Node* findNode(Graph& graph, std::string_view id) noexcept;
 [[nodiscard]] bool isGhost(const Node& node) noexcept;
 void clearGhost(Node& node);
+[[nodiscard]] bool hasGhosts(const Asset& asset) noexcept;
+[[nodiscard]] Asset withoutGhosts(const Asset& asset);
 [[nodiscard]] const Variable* findVariable(const Asset& asset, std::string_view id,
                                            const Graph** function = nullptr) noexcept;
 [[nodiscard]] const StructDef* findStruct(const Asset& asset, std::string_view id) noexcept;

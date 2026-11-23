@@ -387,7 +387,7 @@ Item {
         function test_r10_anEventTabRenamesInPlaceOnADoubleClick() {
             const tab = findChild(renameTabs, "bpPage_g1")
             verify(tab !== null)
-            mouseDoubleClick(tab, tab.width / 2, tab.height / 2)
+            mouseDoubleClickSequence(tab, tab.width / 2, tab.height / 2)
             const field = findChild(renameTabs, "bpPageRename_g1")
             verify(field !== null)
             tryVerify(() => field.visible && field.activeFocus)

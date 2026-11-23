@@ -578,6 +578,8 @@ QT_TRANSLATE_NOOP("ScriptApi", "Horizontal position as a ratio of the picture wi
 QT_TRANSLATE_NOOP("ScriptApi", "Vertical position as a ratio of the picture height: 0 is the top edge, 1 the bottom edge.");
 QT_TRANSLATE_NOOP("ScriptApi", "Positions are picture ratios; divide pixels by the picture size.");
 QT_TRANSLATE_NOOP("ScriptApi", "a position is outside 0 to 1");
+QT_TRANSLATE_NOOP("ScriptApi", "Declares an event dispatcher in code: blueprints put an “On …” block on it and code emits it, and every handler runs. Use it in library.ts so the blueprint can implement the event.");
+QT_TRANSLATE_NOOP("ScriptApi", "the handler is not a function");
 QT_TRANSLATE_NOOP("ScriptApi", "The base class of components made in logic: extend it, declare static props and set them up in setup(); create them with new at the top level of the logic.");
 QT_TRANSLATE_NOOP("ScriptApi", "A built-in component class. A class of yours that extends it is placed in the editor as this component, presses the screen just as it does and runs the event methods it writes as well; children are made with this.child(). Components of these classes only come from the profile: new on them throws GS-API-036.");
 QT_TRANSLATE_NOOP("ScriptApi", "Makes an interface, or gives back the one with this name, so components of different kinds can answer the same call: list it in static implements of their classes, then mapping.all(it) or it.all() gives every component that implements it. Throws GS-API-011 for a name that is not a string or is empty.");
@@ -654,7 +656,6 @@ QT_TRANSLATE_NOOP("ScriptApi", "The app in front on the phone, when the phone ha
 QT_TRANSLATE_NOOP("ScriptApi", "Starts a task each time another app comes to the front.");
 QT_TRANSLATE_NOOP("ScriptApi", "What to run when another app comes to the front.");
 QT_TRANSLATE_NOOP("ScriptApi", "What happens when it comes again while the last task is running.");
-QT_TRANSLATE_NOOP("ScriptApi", "the handler is not a function");
 QT_TRANSLATE_NOOP("ScriptApi", "Use one of the five rules.");
 QT_TRANSLATE_NOOP("ScriptApi", "again is not one of ignore, restart, stop, queue or parallel");
 QT_TRANSLATE_NOOP("ScriptApi", "Starts a task each time the phone's screen turns.");

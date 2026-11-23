@@ -147,6 +147,13 @@
     "insertText": "point(${1:x}, ${2:y})"
   },
   {
+    "label": "createDispatcher",
+    "kind": "function",
+    "detail": "createDispatcher(): Dispatcher<A>",
+    "documentation": "Declares an event dispatcher in code: blueprints put an “On …” block on it and code emits it, and every handler runs. Use it in library.ts so the blueprint can implement the event.",
+    "insertText": "createDispatcher()"
+  },
+  {
     "label": "Component",
     "kind": "variable",
     "detail": "Component: ComponentClass",

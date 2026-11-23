@@ -1181,6 +1181,22 @@ void clearGhost(Node& node)
     }
 }
 
+bool hasGhosts(const Asset& asset) noexcept
+{
+    return std::ranges::any_of(asset.graphs, [](const Graph& graph) {
+        return std::ranges::any_of(graph.nodes, [](const Node& node) { return isGhost(node); });
+    });
+}
+
+Asset withoutGhosts(const Asset& asset)
+{
+    Asset copy = asset;
+    for (Graph& graph : copy.graphs) {
+        std::erase_if(graph.nodes, [](const Node& node) { return isGhost(node); });
+    }
+    return copy;
+}
+
 const Variable* findVariable(const Asset& asset, std::string_view id, const Graph** function) noexcept
 {
     const auto found = std::find_if(asset.variables.begin(), asset.variables.end(),

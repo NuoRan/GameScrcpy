@@ -193,10 +193,10 @@ TEST_CASE("R10: a public dispatcher compiles to a callable that also has emit, o
     const gs::bp::CompileResult result = compileOf(file);
     INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
     REQUIRE(result.ok);
-    CHECK(result.javascript.find("const __bpPd1 = __bp.publicDispatcher(__bpD1);") != std::string::npos);
-    CHECK(result.javascript.find("const __bpPd2 = __bp.publicDispatcher(__bpD2);") != std::string::npos);
-    CHECK(result.javascript.find("__bpPd3") == std::string::npos);
-    CHECK(result.javascript.find("export { __bpPd1 as changed };") != std::string::npos);
+    CHECK(result.javascript.find("const __bpPdd1 = __bp.publicDispatcher(__bpDd1);") != std::string::npos);
+    CHECK(result.javascript.find("const __bpPdd2 = __bp.publicDispatcher(__bpDd2);") != std::string::npos);
+    CHECK(result.javascript.find("__bpPdd3") == std::string::npos);
+    CHECK(result.javascript.find("export { __bpPdd1 as changed };") != std::string::npos);
     CHECK(result.declarations.find("export declare const changed: ((on: boolean, by: string) => void) & "
                                    "Dispatcher<[on: boolean, by: string]>;")
           != std::string::npos);
@@ -831,7 +831,11 @@ TEST_CASE("R10: a ghost event block compiles to nothing until a wire reaches it"
     const gs::bp::Outcome wired = blueprint.add("g1", "call.api:ui.toast", 400, 60, ghost, "then");
     REQUIRE_MESSAGE(wired.ok(), wired.reason);
     REQUIRE(wired.asset != nullptr);
-    const gs::bp::CompileResult loud = gs::bp::compile(*wired.asset, *camera, options);
+    const gs::bp::Blueprint toasted(wired.asset, camera);
+    const gs::bp::Outcome filled = toasted.setValue(wired.key, "message", "seen");
+    REQUIRE_MESSAGE(filled.ok(), filled.reason);
+    REQUIRE(filled.asset != nullptr);
+    const gs::bp::CompileResult loud = gs::bp::compile(*filled.asset, *camera, options);
     INFO((loud.diagnostics.empty() ? std::string() : loud.diagnostics.front().text));
     REQUIRE(loud.ok);
     CHECK(loud.javascript.find("globalThis.controls[\"camera\"].onEnabled(") != std::string::npos);

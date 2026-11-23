@@ -6473,6 +6473,10 @@
         <translation>其他</translation>
     </message>
     <message>
+        <source>A blueprint keeps at least one event graph</source>
+        <translation>蓝图至少要保留一个事件图</translation>
+    </message>
+    <message>
         <source>Unbind Event from %1</source>
         <translation>从 %1 解绑事件</translation>
     </message>
@@ -8034,6 +8038,10 @@
         <translation>%1：%2</translation>
     </message>
     <message>
+        <source>Not used yet. Connect a block to it to use it.</source>
+        <translation>还没用上。给它接上方块就会生效。</translation>
+    </message>
+    <message>
         <source>It waits here: this path pauses while the rest goes on</source>
         <translation>会在这里等待：这条路径暂停，其余的照常进行</translation>
     </message>
@@ -8064,6 +8072,18 @@
 </context>
 <context>
     <name>BlueprintPages</name>
+    <message>
+        <source>New name</source>
+        <translation>新名称</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>重命名</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
     <message>
         <source>Parent: %1</source>
         <translation>父类：%1</translation>
@@ -18852,6 +18872,10 @@
     <message>
         <source>What to run the first time.</source>
         <translation>第一次要执行的内容。</translation>
+    </message>
+    <message>
+        <source>Declares an event dispatcher in code: blueprints put an “On …” block on it and code emits it, and every handler runs. Use it in library.ts so the blueprint can implement the event.</source>
+        <translation>在代码里声明事件分派器：蓝图在它上面放“……时”方块，代码触发它，所有处理都会运行。写在 library.ts 里，让蓝图实现这个事件。</translation>
     </message>
     <message>
         <source>Shows the user a list of the connected devices of that kind; the user ticks the ones this logic may use. Resolves with every ticked device, those allowed before included, or with an empty list when the user cancels. Bluetooth devices are looked for while the list is open. In an extension the ticked devices are allowed to the whole extension, so its own DLL can open them too, with device_open of the C header.</source>

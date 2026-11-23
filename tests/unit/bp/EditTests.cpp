@@ -110,7 +110,8 @@ void checkSpreadOut(const Asset& asset, std::string_view graphId, const Sizes& s
                             || other.x + nodeWidth(sizes, other.id) <= one.x
                             || one.y + nodeHeight(sizes, one.id) <= other.y
                             || other.y + nodeHeight(sizes, other.id) <= one.y;
-            CHECK_MESSAGE(apart, one.id + " overlaps " + other.id);
+            const std::string pair = one.id + " overlaps " + other.id;
+            CHECK_MESSAGE(apart, pair);
         }
     }
 }

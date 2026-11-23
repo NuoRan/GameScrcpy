@@ -460,6 +460,35 @@ export async function fire(): Promise<void> {
     CHECK(joined(harness.logs()) == "first 1|second 1|second 2");
 }
 
+TEST_CASE("R10: a handler added twice to a public dispatcher runs once and one off removes it")
+{
+    nlohmann::json file = bpfile(nlohmann::json::array(
+        {bpg("g1", "event", nlohmann::json::array({bpn("n1", "event.load")}), nlohmann::json::array())}));
+    file["dispatchers"] = nlohmann::json::array(
+        {publicDispatcher("hit", {{{"id", "p1"}, {"name", "level"}, {"type", "int"}}})});
+    gs::script::ScriptFiles modules;
+    modules["logic.gsbp"] = compiled(file, "logic.gsbp", *bp_test::context("logic.gsbp"));
+
+    Harness harness;
+    harness.write("logic.ts", R"ts(import { hit } from "./logic.gsbp";
+
+const twice = (level) => log.info("twice", level);
+hit.on(twice);
+hit.on(twice);
+
+export async function fire(): Promise<void> {
+    await hit.emit(1);
+    hit.off(twice);
+    await hit.emit(2);
+}
+)ts");
+    harness.load("logic.ts", modules, {"logic.gsbp"});
+    harness.start("fire");
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "twice 1");
+}
+
 TEST_CASE("R10: a blueprint's Unbind All takes the handlers code added to its public dispatcher")
 {
     nlohmann::json file = bpfile(nlohmann::json::array(
