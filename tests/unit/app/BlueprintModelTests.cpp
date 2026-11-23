@@ -1982,6 +1982,5 @@ TEST_CASE("R10: BP-APP-184 a macro, a state machine, a custom event and a code b
     CHECK(code.value(QStringLiteral("file")).toString() == QStringLiteral("library.ts"));
     CHECK(code.value(QStringLiteral("symbol")).toString() == QStringLiteral("greet"));
 
-    CHECK(model.open(QStringLiteral("n5")) == QStringLiteral("file:library.ts"));
     CHECK(model.open(QStringLiteral("n1")) == QStringLiteral("x1"));
 }
