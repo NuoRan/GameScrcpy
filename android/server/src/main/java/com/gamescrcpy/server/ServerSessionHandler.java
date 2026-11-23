@@ -56,6 +56,7 @@ import com.gamescrcpy.server.input.InjectionReports;
 import com.gamescrcpy.server.input.InputController;
 import com.gamescrcpy.server.input.TextInjector;
 import com.gamescrcpy.server.input.TouchGeometry;
+import com.gamescrcpy.server.session.ControlWriter;
 import com.gamescrcpy.server.session.SessionServer;
 import com.gamescrcpy.server.transport.FrameEndpoint;
 import com.gamescrcpy.server.transport.MediaEndpoint;
@@ -77,7 +78,6 @@ import com.gamescrcpy.server.wrappers.ScreenStateWatcher;
 import com.gamescrcpy.server.wrappers.Screenshots;
 import com.gamescrcpy.server.wrappers.StatusBar;
 import com.gamescrcpy.server.wrappers.SystemSettings;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -106,7 +106,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final SystemPanels panels;
     private final Map<Integer, DisplaySnapshot> reported = new HashMap<>();
     private DisplayWatcher watcher;
-    private volatile FrameEndpoint control;
+    private final ControlWriter control = new ControlWriter();
 
     ServerSessionHandler(VideoController video, int touchLeadMillis, boolean stayAwake) {
         this.video = video;
@@ -260,8 +260,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     @Override
     public void controlConnected(FrameEndpoint newControl) {
-        control = newControl;
-        video.controlConnected(newControl);
+        control.attach(newControl);
+        video.controlConnected(newControl, control);
         if (clipboard != null) {
             clipboard.controlConnected();
         }
@@ -455,7 +455,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             awake.restore();
         }
         status.stop();
-        control = null;
+        control.detach();
         video.connectionLost();
         audio.connectionLost();
         if (clipboard != null) {
@@ -467,14 +467,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final class ClipboardPeer implements ClipboardSync.Peer {
         @Override
         public void send(Message message) {
-            final FrameEndpoint target = control;
-            if (target == null) {
-                return;
-            }
-            try {
-                target.write(message);
-            } catch (IOException e) {
-            }
+            control.write(message);
         }
 
         @Override
@@ -511,18 +504,11 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     private void notice(NoticeLevel level, ErrorCode code, String message) {
         Log.w(message);
-        final FrameEndpoint target = control;
-        if (target == null) {
-            return;
-        }
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
         notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
-        try {
-            target.write(notice);
-        } catch (IOException e) {
-        }
+        control.write(notice);
     }
 
     void shutdown() {
@@ -564,14 +550,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     }
 
     private void send(Message message) {
-        final FrameEndpoint target = control;
-        if (target == null) {
-            return;
-        }
-        try {
-            target.write(message);
-        } catch (IOException e) {
-        }
+        control.write(message);
     }
 
     void restoreDevice() {
@@ -648,14 +627,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             }
             reported.put(displayId, snapshot);
         }
-        final FrameEndpoint target = control;
-        if (target != null) {
-            final DisplayChanged changed = new DisplayChanged();
-            snapshot.fill(changed.display);
-            try {
-                target.write(changed);
-            } catch (IOException e) {
-            }
-        }
+        final DisplayChanged changed = new DisplayChanged();
+        snapshot.fill(changed.display);
+        control.write(changed);
     }
 }

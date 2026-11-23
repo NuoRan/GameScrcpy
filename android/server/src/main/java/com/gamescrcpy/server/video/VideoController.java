@@ -14,6 +14,7 @@ import com.gamescrcpy.server.MediaClock;
 import com.gamescrcpy.server.ThreadPriority;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
+import com.gamescrcpy.server.session.ControlWriter;
 import com.gamescrcpy.server.transport.FrameEndpoint;
 import com.gamescrcpy.server.transport.MediaEndpoint;
 import com.gamescrcpy.server.wrappers.PlatformException;
@@ -83,6 +84,7 @@ public final class VideoController {
     private VideoStreamer streamer;
     private Thread thread;
     private volatile FrameEndpoint control;
+    private volatile ControlWriter writer;
     private volatile Current current;
     private int encodedLongSide;
     private long receivedBytes;
@@ -125,6 +127,17 @@ public final class VideoController {
 
     public void controlConnected(FrameEndpoint newControl) {
         control = newControl;
+        writer = null;
+        announce();
+    }
+
+    public void controlConnected(FrameEndpoint newControl, ControlWriter through) {
+        control = newControl;
+        writer = through;
+        announce();
+    }
+
+    private void announce() {
         final boolean reduced;
         synchronized (this) {
             reduced = fallback.level() > 0;
@@ -446,6 +459,7 @@ public final class VideoController {
                 previous = detach();
                 channel = null;
                 control = null;
+                writer = null;
             }
             awaitEnd(previous);
         }
@@ -552,17 +566,23 @@ public final class VideoController {
         } else {
             Log.w(message);
         }
-        final FrameEndpoint target = control;
-        if (target == null) {
-            return;
-        }
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
         notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
+        final ControlWriter through = writer;
+        if (through != null) {
+            through.write(notice);
+            return;
+        }
+        final FrameEndpoint target = control;
+        if (target == null) {
+            return;
+        }
         try {
             target.write(notice);
         } catch (IOException e) {
+            Log.w("the control channel broke: a notice did not go out (" + e.getMessage() + ")", e);
         }
     }
 
