@@ -1739,7 +1739,11 @@ int serve(int argc, wchar_t** argv)
                     module->deviceEvent(message.id, json);
                 }
             } else if (message.kind == detail::Kind::ClaimWanted) {
-                claims.push(std::move(message));
+                if (const std::uint64_t id = message.id; !claims.push(std::move(message))) {
+                    replyTo(link, id,
+                            {CallStatus::Unavailable, {},
+                             "the extension is busy with " + std::to_string(kMostQueuedCalls) + " earlier claims"});
+                }
             } else if (message.kind == detail::Kind::TapOpen || message.kind == detail::Kind::TapFrame ||
                        message.kind == detail::Kind::TapClose) {
                 taps.push(std::move(message));
