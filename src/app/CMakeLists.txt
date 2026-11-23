@@ -462,6 +462,8 @@ qt_add_qml_module(GameScrcpy
         UhidTouchSink.h
         UhidMouse.cpp
         UhidMouse.h
+        UiStallProbe.cpp
+        UiStallProbe.h
         UsbPhones.cpp
         UsbPhones.h
         VisionEngines.cpp

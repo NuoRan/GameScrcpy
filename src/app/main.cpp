@@ -51,12 +51,14 @@
 #include "ShortcutDispatcher.h"
 #include "SmokeQml.h"
 #include "SpeechEngines.h"
+#include "UiStallProbe.h"
 #include "VisionEngines.h"
 #include "WirelessController.h"
 
 #include <gs/adb/AdbClient.h>
 #include <gs/base/BuildInfo.h>
 #include <gs/base/Log.h>
+#include <gs/base/Reaper.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/hardware/FakeBackend.h>
 #include <gs/input/Profile.h>
@@ -528,6 +530,9 @@ int main(int argc, char* argv[])
         qWarning("crash reports are off: %s cannot hold them",
                  qUtf8Printable(QString::fromStdWString((data / "crashes").wstring())));
     }
+    gs::app::UiStallProbe uiStallProbe;
+    uiStallProbe.start();
+    const auto drainReaper = qScopeGuard([] { gs::base::Reaper::shared().drain(); });
     std::optional<SmokeWatch> smokeWatch;
     if (parser.isSet(smokeTest)) {
         smokeWatch.emplace();

@@ -33,6 +33,7 @@ gs_add_unit_test(gs_base_tests
         unit/base/InplaceVectorTests.cpp
         unit/base/JsonNestingTests.cpp
         unit/base/LogTests.cpp
+        unit/base/ReaperTests.cpp
         unit/base/SpscQueueTests.cpp
         unit/base/ThreadCheckerTests.cpp
     LIBRARIES
@@ -467,6 +468,7 @@ if(GS_BUILD_APP)
             unit/app/CompanionShotsTests.cpp
             unit/app/CompanionSyncTests.cpp
             unit/app/ComponentLibraryTests.cpp
+            unit/app/ControlChannelTests.cpp
             unit/app/CrashReportTests.cpp
             unit/app/DebugRecordTests.cpp
             unit/app/DemoFeedTests.cpp
@@ -548,6 +550,7 @@ if(GS_BUILD_APP)
             unit/app/TrayMenuTests.cpp
             unit/app/TrayNoticesTests.cpp
             unit/app/UhidTouchSinkTests.cpp
+            unit/app/UiStallProbeTests.cpp
             unit/app/UsbPhonesTests.cpp
             unit/app/VisionEnginesTests.cpp
             unit/app/VisionWorkbenchTests.cpp
@@ -940,6 +943,8 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/SessionController.h"
         "${PROJECT_SOURCE_DIR}/src/app/UhidMouse.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/UhidMouse.h"
+        "${PROJECT_SOURCE_DIR}/src/app/UiStallProbe.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/UiStallProbe.h"
     )
     set(GS_APP_TESTS_DATA_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-data/gs_app_tests")
     add_test(NAME gs_app_tests_clean_data COMMAND "${CMAKE_COMMAND}" -E rm -rf "${GS_APP_TESTS_DATA_DIR}")
