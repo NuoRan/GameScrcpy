@@ -2103,3 +2103,21 @@ TEST_CASE("R10: deleting a component the blocks of a blueprint file use asks fir
     REQUIRE(read.asset->graphs[0].nodes.size() == 1);
     CHECK(read.asset->graphs[0].nodes[0].id == "n2");
 }
+
+TEST_CASE("R10: the key list is a property and handing controls to logic counts as a change")
+{
+    ProfileEditor editor(Profile{}, kScreen);
+    const QString fire = editor.addControl(QStringLiteral("hold"), 0.8, 0.8);
+    CHECK(editor.keys() == editor.keyList());
+    const int before = editor.revision();
+    int changes = 0;
+    QObject::connect(&editor, &ProfileEditor::changed, [&changes] { ++changes; });
+    editor.setHandedOver({fire});
+    CHECK(changes == 1);
+    CHECK(editor.revision() > before);
+    CHECK(editor.keys() == editor.keyList());
+    CHECK(editor.keys().size() == 1);
+    editor.setHandedOver({});
+    CHECK(changes == 2);
+    CHECK(editor.revision() == before + 2);
+}

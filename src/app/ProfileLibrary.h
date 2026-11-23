@@ -61,6 +61,7 @@ class ProfileLibrary : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged FINAL)
+    Q_PROPERTY(QVariantMap usage READ usage NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
 
 public:
@@ -73,6 +74,7 @@ public:
     [[nodiscard]] static ProfileLibrary* instance() noexcept { return s_instance; }
 
     [[nodiscard]] QVariantList entries() const;
+    [[nodiscard]] QVariantMap usage() const;
     [[nodiscard]] QString folder() const;
     [[nodiscard]] const std::vector<ProfileEntry>& all() const noexcept { return m_entries; }
     [[nodiscard]] const ProfileEntry* find(const QString& id) const;

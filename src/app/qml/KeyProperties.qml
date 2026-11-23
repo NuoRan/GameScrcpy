@@ -16,8 +16,21 @@ Item {
     property string typeHint
     readonly property string keyId: row !== null ? row.id : ""
     readonly property bool onAtStart: row === null || row.enabled !== false
-    readonly property string component: editor !== null && keyId !== "" && editor.revision >= 0
-                                        ? editor.componentOf(keyId) : ""
+    readonly property var keyData: {
+        if (editor === null || keyId === "")
+            return ({ revision: -1, native: -1, addOns: -1, component: "", cells: [], targets: [], params: [],
+                      attached: [], offers: [] })
+        return ({ revision: editor.revision,
+                  native: ExtensionHost.nativeRevision,
+                  addOns: ExtensionHost.addOnsRevision,
+                  component: editor.componentOf(keyId),
+                  cells: editor.wheelCells(keyId),
+                  targets: editor.wheelTargets(keyId),
+                  params: editor.behaviorParams(keyId),
+                  attached: editor.attachmentsOf(keyId),
+                  offers: editor.attachable(keyId) })
+    }
+    readonly property string component: keyData.component ?? ""
     readonly property string placedRef: row !== null ? row.component ?? "" : ""
 
     signal finished()
@@ -467,10 +480,8 @@ Item {
                 id: wheelGroup
 
                 readonly property bool shown: panel.row !== null && panel.row.type === "actionWheel"
-                readonly property var cells: shown && panel.editor !== null && panel.editor.revision >= 0
-                                             ? panel.editor.wheelCells(panel.keyId) : []
-                readonly property var targets: shown && panel.editor !== null && panel.editor.revision >= 0
-                                               ? panel.editor.wheelTargets(panel.keyId) : []
+                readonly property var cells: wheelGroup.shown ? panel.keyData.cells : []
+                readonly property var targets: wheelGroup.shown ? panel.keyData.targets : []
                 readonly property var actions: ["none", "control", "tap", "logic"]
 
                 objectName: "wheelCells"
@@ -584,9 +595,8 @@ Item {
             Group {
                 id: behaviorGroup
 
-                readonly property var params: panel.row !== null && panel.row.type === "behavior" && panel.editor !== null
-                                              && panel.editor.revision >= 0 && ExtensionHost.nativeBehaviors.length >= 0
-                                              ? panel.editor.behaviorParams(panel.keyId) : []
+                readonly property var params: panel.row !== null && panel.row.type === "behavior"
+                                              ? panel.keyData.params : []
 
                 objectName: "behaviorParams"
                 visible: params.length > 0
@@ -604,14 +614,8 @@ Item {
                 id: addOns
 
                 readonly property bool watching: panel.editor !== null && panel.keyId !== ""
-                readonly property var attached: watching && panel.editor.revision >= 0
-                                                && ExtensionHost.nativeAttachments.length >= 0
-                                                && ExtensionHost.addOnsRevision >= 0
-                                                ? panel.editor.attachmentsOf(panel.keyId) : []
-                readonly property var offers: watching && panel.editor.revision >= 0
-                                              && ExtensionHost.nativeAttachments.length >= 0
-                                              && ExtensionHost.addOnsRevision >= 0
-                                              ? panel.editor.attachable(panel.keyId) : []
+                readonly property var attached: watching ? panel.keyData.attached : []
+                readonly property var offers: watching ? panel.keyData.offers : []
                 readonly property var blank: ({ title: "", extension: "", module: "", enabled: false, available: false,
                                                 fits: false, global: false, place: -1, params: [] })
                 readonly property int own: attached.filter(item => item.global !== true).length

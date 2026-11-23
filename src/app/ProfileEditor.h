@@ -40,6 +40,7 @@ class ProfileEditor : public QObject
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed FINAL)
     Q_PROPERTY(int conflictCount READ conflictCount NOTIFY changed FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList keys READ keyList NOTIFY changed FINAL)
     Q_PROPERTY(QStringList selection READ selection NOTIFY selectionChanged FINAL)
     Q_PROPERTY(bool trying READ trying NOTIFY tryingChanged FINAL)
     Q_PROPERTY(QString logicBlocked READ logicBlocked NOTIFY logicChanged FINAL)

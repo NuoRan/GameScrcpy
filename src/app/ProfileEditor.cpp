@@ -885,6 +885,12 @@ ProfileEditor::ProfileEditor(input::Profile profile, input::ScreenGeometry scree
         m_at = 1;
     }
     m_conflicts = input::inputConflicts(this->profile());
+    if (ComponentLibrary* library = ComponentLibrary::instance()) {
+        connect(library, &ComponentLibrary::componentsChanged, this, [this] {
+            ++m_revision;
+            emit changed();
+        });
+    }
 }
 
 QString ProfileEditor::profileName() const
@@ -2820,7 +2826,9 @@ void ProfileEditor::setHandedOver(const QStringList& controls)
         return;
     }
     m_handedOver = controls;
+    ++m_revision;
     emit handedOverChanged();
+    emit changed();
 }
 
 void ProfileEditor::setPreview(Preview plan)

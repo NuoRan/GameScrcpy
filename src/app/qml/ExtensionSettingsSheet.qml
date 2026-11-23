@@ -10,7 +10,6 @@ SettingsSheet {
     id: sheet
 
     property string entryKey
-    property int revision: 0
     readonly property var entry: ExtensionHost.entries.find(item => item.key === sheet.entryKey) ?? null
     readonly property string extensionId: sheet.entry !== null ? sheet.entry.id : ""
     readonly property string lead: sheet.entry !== null ? ExtensionLook.lead(sheet.entry) : ""
@@ -20,12 +19,9 @@ SettingsSheet {
     readonly property var folders: FileAccess.folders[sheet.extensionId] ?? []
     readonly property var extensionPanels: ExtensionPanels.panels.filter(each => each.where === "extension"
                                                                          && each.extension === sheet.extensionId)
-    readonly property var addOns: ExtensionHost.addOnsRevision >= 0 && ExtensionHost.nativeAttachments.length >= 0
-                                   && sheet.extensionId !== "" ? ExtensionHost.globalAddOns(sheet.extensionId) : []
+    readonly property var addOns: sheet.extensionId !== "" ? ExtensionHost.addOns[sheet.extensionId] ?? [] : []
     readonly property var settingRows: {
         const found = []
-        if (sheet.revision < 0)
-            return found
         for (let i = 0; i < parameterRows.count; ++i) {
             const row = parameterRows.itemAt(i) as SettingRow
             if (row !== null)
@@ -72,8 +68,6 @@ SettingsSheet {
             id: parameterRows
 
             model: sheet.parameters
-            onItemAdded: sheet.revision += 1
-            onItemRemoved: sheet.revision += 1
 
             delegate: DelegateChooser {
                 role: "control"

@@ -17,6 +17,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -992,6 +993,32 @@ QVariantList ProfileLibrary::usersOf(const QString& ref) const
         }
     }
     return users;
+}
+
+QVariantMap ProfileLibrary::usage() const
+{
+    QVariantMap all;
+    for (const ProfileEntry& entry : m_entries) {
+        if (entry.profile == nullptr) {
+            continue;
+        }
+        QHash<QString, int> counts;
+        for (const input::Control& control : entry.profile->controls) {
+            const std::string ref = input::componentRef(control);
+            if (ref.empty()) {
+                continue;
+            }
+            ++counts[QString::fromStdString(ref)];
+        }
+        for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
+            QVariantList users = all.value(it.key()).toList();
+            users.append(QVariantMap{{QStringLiteral("id"), entry.id},
+                                     {QStringLiteral("name"), entry.name},
+                                     {QStringLiteral("count"), it.value()}});
+            all.insert(it.key(), users);
+        }
+    }
+    return all;
 }
 
 void ProfileLibrary::adoptComponents(const std::filesystem::path& folder)

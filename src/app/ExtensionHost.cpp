@@ -955,7 +955,15 @@ ExtensionHost::ExtensionHost(AppSettings& settings, ExtensionRoots roots, QObjec
                       .clock = nullptr,
                       .crashRoot = crashRoot,
                       .logFile = m_roots.log});
-    connect(m_native.get(), &NativeExtensions::changed, this, &ExtensionHost::nativeChanged);
+    connect(m_native.get(), &NativeExtensions::changed, this, [this] {
+        ++m_nativeRevision;
+        emit nativeChanged();
+        emit addOnsChanged();
+    });
+    connect(this, &ExtensionHost::valuesChanged, this, [this] {
+        ++m_addOnsRevision;
+        emit addOnsChanged();
+    });
     connect(this, &ExtensionHost::valuesChanged, this, &ExtensionHost::settleNative);
     connect(m_native.get(), &NativeExtensions::globalsChanged, this, [this] {
         ++m_addOnsRevision;
@@ -1157,6 +1165,19 @@ QVariantList ExtensionHost::globalAddOns(const QString& id) const
             {QStringLiteral("params"), declaredParamMaps(*declared, chosen != nullptr ? chosen->params : std::string())}});
     }
     return list;
+}
+
+QVariantMap ExtensionHost::addOns() const
+{
+    QVariantMap all;
+    for (const Extension& extension : m_extensions) {
+        if (!extension.manifest) {
+            continue;
+        }
+        const QString id = QString::fromStdString(extension.manifest->id);
+        all.insert(id, globalAddOns(id));
+    }
+    return all;
 }
 
 bool ExtensionHost::setGlobalAddOn(const QString& id, const QString& name, bool on)

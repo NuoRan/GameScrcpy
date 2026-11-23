@@ -626,6 +626,15 @@ QVariantMap ComponentLibrary::info(const QString& ref) const
     return entry != nullptr ? itemOf(*entry) : QVariantMap();
 }
 
+QVariantMap ComponentLibrary::details() const
+{
+    QVariantMap all;
+    for (const ComponentEntry& entry : m_entries) {
+        all.insert(entry.ref, itemOf(entry));
+    }
+    return all;
+}
+
 QString ComponentLibrary::add(const QString& name, const QString& base, const QString& made)
 {
     const ComponentEntry* parent = base.contains(u'/') ? find(base) : nullptr;
@@ -891,6 +900,7 @@ void ComponentLibrary::reload()
     m_loaded = true;
     refreshLists();
     watch();
+    ++m_revision;
     emit componentsChanged();
     for (const QString& ref : std::as_const(saved)) {
         emit componentSaved(ref);

@@ -12,9 +12,8 @@ Flickable {
 
     required property string ref
     required property bool locked
-    readonly property var info: ComponentLibrary.mine.length + ComponentLibrary.examples.length >= 0
-                                ? ComponentLibrary.info(settings.ref) : ({})
-    readonly property var users: ProfileLibrary.entries.length >= 0 ? ProfileLibrary.usersOf(settings.ref) : []
+    readonly property var info: ComponentLibrary.details[settings.ref] ?? ({})
+    readonly property var users: ProfileLibrary.usage[settings.ref] ?? []
 
     function store(key: string, field: TextField) {
         if (!ComponentLibrary.setInfo(settings.ref, key, field.text))
