@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
 
 #include "unit/script/ScriptFixture.h"
 
@@ -359,7 +360,8 @@ export async function forever() {
     CHECK(recorder.count(logged("up")) == 2);
 }
 
-TEST_CASE("the sandbox cannot open the user's files, connect to this computer or start other programs")
+TEST_CASE("the sandbox cannot open the user's files or start other programs, and its AppContainer cannot "
+          "connect to this computer")
 {
     const ProbeFile probe;
     const Loopback listener;
@@ -376,7 +378,8 @@ TEST_CASE("the sandbox cannot open the user's files, connect to this computer or
     if (result.mode == SandboxMode::AppContainer) {
         CHECK(result.socket);
     } else {
-        WARN(result.socket);
+        MESSAGE("a restricted token keeps the user's files and other programs out, but it does not cut the "
+                "network");
     }
 
     const gs::scripthost::SelfTestResult restricted =
@@ -387,7 +390,8 @@ TEST_CASE("the sandbox cannot open the user's files, connect to this computer or
     MESSAGE("self-test with a restricted token:\n", restricted.text);
     CHECK(restricted.file);
     CHECK(restricted.process);
-    WARN(restricted.socket);
+    MESSAGE("a restricted token keeps the user's files and other programs out, but only the AppContainer "
+            "cuts the network");
 }
 
 TEST_CASE("200 key presses become taps through the sandbox fast enough")
@@ -433,7 +437,21 @@ TEST_CASE("R10: the sandbox job keeps its UI restrictions unless Windows refuses
     REQUIRE(loaded.has_value());
     REQUIRE(loaded->report.kind == ReportKind::ScriptLoaded);
     CHECK(host.mode() != SandboxMode::None);
-    CHECK(host.uiRestricted());
+
+    const gs::scripthost::UiRestriction ui = host.uiRestriction();
+    CAPTURE(static_cast<int>(ui.state));
+    CAPTURE(ui.error);
+    REQUIRE(ui.state != gs::scripthost::UiRestrictionState::NotApplied);
+    if (ui.state == gs::scripthost::UiRestrictionState::Applied) {
+        CHECK(ui.error == ERROR_SUCCESS);
+        CHECK(host.uiRestricted());
+    } else {
+        CHECK_FALSE(host.uiRestricted());
+        CHECK(ui.error != ERROR_SUCCESS);
+        BOOL joined = FALSE;
+        CHECK(IsProcessInJob(GetCurrentProcess(), nullptr, &joined) != FALSE);
+        CHECK(joined);
+    }
 }
 
 TEST_CASE("a compiled blueprint reaches the sandbox in the load message and runs there")

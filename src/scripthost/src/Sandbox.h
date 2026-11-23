@@ -19,7 +19,7 @@ struct Launched {
     HANDLE fromChild = nullptr;
     DWORD id = 0;
     SandboxMode mode = SandboxMode::None;
-    bool uiRestricted = true;
+    UiRestriction ui;
 };
 
 [[nodiscard]] std::optional<Launched> launch(const std::filesystem::path& program, SandboxMode mode,

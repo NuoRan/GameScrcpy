@@ -32,6 +32,11 @@ constexpr std::size_t kMostProgramFiles = 64;
 constexpr std::uintmax_t kMostImageBytes = std::uintmax_t{64} << 20;
 constexpr DWORD kReadExecute = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
 constexpr UINT kAbandoned = 9;
+constexpr DWORD kUiRestrictions =
+    JOB_OBJECT_UILIMIT_HANDLES | JOB_OBJECT_UILIMIT_READCLIPBOARD |
+    JOB_OBJECT_UILIMIT_WRITECLIPBOARD | JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS |
+    JOB_OBJECT_UILIMIT_DISPLAYSETTINGS | JOB_OBJECT_UILIMIT_GLOBALATOMS |
+    JOB_OBJECT_UILIMIT_DESKTOP | JOB_OBJECT_UILIMIT_EXITWINDOWS;
 
 std::string failure(std::string_view what, DWORD error)
 {
@@ -310,10 +315,11 @@ HANDLE restrictedToken(std::string& problem)
     return restricted;
 }
 
-HANDLE sandboxJob(bool restrictUi)
+HANDLE sandboxJob(DWORD restrictions, DWORD& error)
 {
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     if (job == nullptr) {
+        error = GetLastError();
         return nullptr;
     }
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
@@ -322,14 +328,19 @@ HANDLE sandboxJob(bool restrictUi)
                                               JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_JOB_MEMORY;
     limits.BasicLimitInformation.ActiveProcessLimit = 1;
     limits.JobMemoryLimit = kJobMemoryBytes;
-    JOBOBJECT_BASIC_UI_RESTRICTIONS restrictions{};
-    restrictions.UIRestrictionsClass = JOB_OBJECT_UILIMIT_ALL;
-    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) ||
-        (restrictUi &&
-         !SetInformationJobObject(job, JobObjectBasicUIRestrictions, &restrictions, sizeof(restrictions)))) {
+    bool made =
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
+    if (made && restrictions != 0) {
+        JOBOBJECT_BASIC_UI_RESTRICTIONS ui{};
+        ui.UIRestrictionsClass = restrictions;
+        made = SetInformationJobObject(job, JobObjectBasicUIRestrictions, &ui, sizeof(ui)) != FALSE;
+    }
+    if (!made) {
+        error = GetLastError();
         CloseHandle(job);
         return nullptr;
     }
+    error = ERROR_SUCCESS;
     return job;
 }
 
@@ -430,31 +441,41 @@ std::optional<Launched> launch(const std::filesystem::path& program, SandboxMode
         closeAll({toChild, fromChild});
         return std::nullopt;
     }
-    HANDLE job = sandboxJob(true);
-    bool placed = job != nullptr && AssignProcessToJobObject(job, started.hProcess) != FALSE;
-    DWORD placing = placed ? ERROR_SUCCESS : GetLastError();
-    bool uiRestricted = true;
-    DWORD uiError = 0;
-    if (!placed && placing == ERROR_INVALID_PARAMETER) {
-        uiError = placing;
-        if (job != nullptr) {
-            CloseHandle(job);
-        }
-        job = sandboxJob(false);
-        placed = job != nullptr && AssignProcessToJobObject(job, started.hProcess) != FALSE;
-        placing = placed ? ERROR_SUCCESS : GetLastError();
-        uiRestricted = false;
-    }
-    if (!placed) {
-        problem = failure("gs-scripthost.exe could not be put in its job", placing);
+    DWORD jobError = ERROR_SUCCESS;
+    HANDLE job = sandboxJob(kUiRestrictions, jobError);
+    if (job == nullptr) {
+        problem = failure("the logic sandbox job could not be restricted", jobError);
         TerminateProcess(started.hProcess, kAbandoned);
-        closeAll({started.hThread, started.hProcess, job, toChild, fromChild});
+        closeAll({started.hThread, started.hProcess, toChild, fromChild});
         return std::nullopt;
     }
-    if (!uiRestricted) {
-        log::warning("logic", "the logic sandbox job has no UI restrictions: its windows, the clipboard and desktop "
-                              "switching are not blocked (error {})",
-                     uiError);
+    UiRestriction ui{.state = UiRestrictionState::Applied, .error = ERROR_SUCCESS};
+    DWORD placing = ERROR_SUCCESS;
+    bool placed = AssignProcessToJobObject(job, started.hProcess) != FALSE;
+    if (!placed) {
+        placing = GetLastError();
+        BOOL joined = FALSE;
+        if (!IsProcessInJob(started.hProcess, nullptr, &joined) || !joined) {
+            problem = failure("gs-scripthost.exe could not be put in its job", placing);
+            TerminateProcess(started.hProcess, kAbandoned);
+            closeAll({started.hThread, started.hProcess, job, toChild, fromChild});
+            return std::nullopt;
+        }
+        CloseHandle(job);
+        DWORD plainError = ERROR_SUCCESS;
+        job = sandboxJob(0, plainError);
+        placed = job != nullptr && AssignProcessToJobObject(job, started.hProcess) != FALSE;
+        if (!placed) {
+            problem = failure("gs-scripthost.exe could not be put in its job",
+                              job == nullptr ? plainError : GetLastError());
+            TerminateProcess(started.hProcess, kAbandoned);
+            closeAll({started.hThread, started.hProcess, job, toChild, fromChild});
+            return std::nullopt;
+        }
+        ui = {.state = UiRestrictionState::RefusedByWindows, .error = placing};
+        log::warning("logic", "the logic sandbox job has no UI restrictions: the program already runs in a job "
+                              "with UI restrictions, and Windows does not nest another one (error {})",
+                     placing);
     }
     ResumeThread(started.hThread);
     CloseHandle(started.hThread);
@@ -464,7 +485,7 @@ std::optional<Launched> launch(const std::filesystem::path& program, SandboxMode
                     .fromChild = fromChild,
                     .id = started.dwProcessId,
                     .mode = mode,
-                    .uiRestricted = uiRestricted};
+                    .ui = ui};
 }
 
 void closeLaunched(Launched& launched) noexcept

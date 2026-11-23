@@ -13,6 +13,12 @@
 namespace gs::scripthost {
 
 enum class SandboxMode : std::uint8_t { None, AppContainer, Restricted };
+enum class UiRestrictionState : std::uint8_t { Applied, RefusedByWindows, NotApplied };
+
+struct UiRestriction {
+    UiRestrictionState state = UiRestrictionState::NotApplied;
+    std::uint32_t error = 0;
+};
 
 inline constexpr std::uintmax_t kMostLogicBytes = std::uintmax_t{16} << 20;
 inline constexpr std::string_view kStoppedText = "The extension's logic stopped unexpectedly";
@@ -55,6 +61,7 @@ public:
     void resume(std::uint64_t pause, script::StepMode mode) override;
 
     [[nodiscard]] SandboxMode mode() const;
+    [[nodiscard]] UiRestriction uiRestriction() const;
     [[nodiscard]] bool uiRestricted() const;
     [[nodiscard]] bool alive() const;
     void kill();

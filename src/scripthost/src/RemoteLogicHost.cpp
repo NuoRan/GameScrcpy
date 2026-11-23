@@ -231,7 +231,7 @@ struct RemoteLogicHost::Impl {
     HANDLE job = nullptr;
     DWORD processId = 0;
     SandboxMode mode = SandboxMode::None;
-    bool uiRestricted = true;
+    UiRestriction ui;
     std::uint64_t generation = 0;
     bool ready = false;
     bool alive = false;
@@ -325,11 +325,13 @@ bool RemoteLogicHost::Impl::attempt(SandboxMode wanted, std::string& why)
     if (!launched) {
         return false;
     }
-    if (!launched->uiRestricted) {
+    if (launched->ui.state == UiRestrictionState::RefusedByWindows) {
         script::Report report{.kind = script::ReportKind::Log, .level = log::Level::Warning};
-        report.message =
+        report.message = std::format(
             "the logic sandbox has no UI restrictions: the logic can open windows, change the clipboard and switch "
-            "the desktop";
+            "the desktop (the program already runs in a job with UI restrictions, and Windows does not nest another "
+            "one, error {})",
+            launched->ui.error);
         emit(report);
     }
     auto pipe = std::make_unique<detail::PipeReader>(std::exchange(launched->fromChild, nullptr));
@@ -348,7 +350,7 @@ bool RemoteLogicHost::Impl::attempt(SandboxMode wanted, std::string& why)
         processId = launched->id;
         writer = out;
         mode = wanted;
-        uiRestricted = launched->uiRestricted;
+        ui = launched->ui;
         ready = false;
         alive = true;
         childStarted = false;
@@ -1187,10 +1189,15 @@ SandboxMode RemoteLogicHost::mode() const
     return m_impl->state == Impl::State::Ready ? m_impl->mode : SandboxMode::None;
 }
 
-bool RemoteLogicHost::uiRestricted() const
+UiRestriction RemoteLogicHost::uiRestriction() const
 {
     const std::scoped_lock lock(m_impl->mutex);
-    return m_impl->uiRestricted;
+    return m_impl->ui;
+}
+
+bool RemoteLogicHost::uiRestricted() const
+{
+    return uiRestriction().state == UiRestrictionState::Applied;
 }
 
 bool RemoteLogicHost::alive() const
