@@ -307,7 +307,7 @@ private:
         QString name;
     };
     std::map<std::string, Announced, std::less<>> m_announced;
-    std::map<std::string, ext::MinisignKey, std::less<>> m_publishers;
+    std::map<std::string, ext::PublisherKey, std::less<>> m_publishers;
     std::jthread m_installer;
 };
 

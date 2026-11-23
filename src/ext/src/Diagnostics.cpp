@@ -93,6 +93,8 @@ std::string_view codeName(Code code) noexcept
         return "dependency-conflict";
     case Code::DependencyCycle:
         return "dependency-cycle";
+    case Code::DependencyUnstable:
+        return "dependency-unstable";
     case Code::DependencyOptionalMissing:
         return "dependency-optional-missing";
     case Code::HostApiMissing:
@@ -227,6 +229,8 @@ std::string_view codeName(Code code) noexcept
         return "gamescrcpy-missing";
     case Code::PublisherNotRemembered:
         return "publisher-not-remembered";
+    case Code::InstallRollbackFailed:
+        return "install-rollback-failed";
     case Code::FolderUnreadable:
         return "folder-unreadable";
     }
@@ -333,6 +337,9 @@ std::string_view fixHint(Code code) noexcept
                "one of them.";
     case Code::DependencyCycle:
         return "Break the dependency cycle: extensions cannot depend on each other in a loop.";
+    case Code::DependencyUnstable:
+        return "Two extensions ask for versions of each other that keep changing which one is picked; install one "
+               "version of each, or remove one of them.";
     case Code::DependencyOptionalMissing:
         return "The optional dependency is not available; the extension works without it.";
     case Code::HostApiMissing:
@@ -519,6 +526,9 @@ std::string_view fixHint(Code code) noexcept
         return "Write the GameScrcpy version you built the extension against, such as \"gamescrcpy\": \"2.1\".";
     case Code::PublisherNotRemembered:
         return "Allow writing in the extensions folder, or the next update of this extension asks about its key again.";
+    case Code::InstallRollbackFailed:
+        return "The old version is kept in the staging folder named in the error; move it back into place by hand, or "
+               "install the extension again once the folder can be written.";
     case Code::FolderUnreadable:
         return "Close the program that holds the folder, or start GameScrcpy again.";
     }

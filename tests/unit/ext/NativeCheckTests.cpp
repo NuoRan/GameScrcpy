@@ -464,6 +464,41 @@ TEST_CASE("a package signature over SHA512SUMS is unsigned, valid or invalid, in
     CHECK(checkSignature(directoryContents(edited), kAuthorKey).state == SignatureState::Invalid);
 }
 
+TEST_CASE("R11: a package without native code still has its signature checked")
+{
+    Scratch scratch;
+    const fs::path folder = scratch / "plain";
+    writeFile(folder / "manifest.json", R"({"schemaVersion": 1, "id": "alice.plain", "version": "1.0.0",
+        "name": "Plain", "license": "MIT", "requires": {"theme": "^1.0"},
+        "contributes": {"themes": [{"name": "Ember", "dark": {"accent": "#FF6B3D"}}]}})");
+    writeFile(folder / "SHA512SUMS", "not the checksums of these files\n");
+    writeFile(folder / "SHA512SUMS.minisig", "not a signature\n");
+    Manifest manifest;
+    manifest.authorKey = std::string(kAuthorKey);
+
+    const NativeCheck check = checkNative(directoryContents(folder), manifest, verdict(ScanVerdict::Clean));
+    CHECK_FALSE(check.native);
+    CHECK(check.signature.state == SignatureState::Invalid);
+    CHECK(check.refusal == NativeRefusal::BadSignature);
+    CHECK_FALSE(check.detail.empty());
+}
+
+TEST_CASE("R11: the libraries Windows spells in capitals are read the same way in imports")
+{
+    const std::vector<CapabilityUse> uses = classifyImports({
+        {.module = "WS2_32.dll", .name = "connect"},
+        {.module = "MSVCRT.dll", .name = "_spawnl"},
+        {.module = "KERNEL32.dll", .ordinal = 12, .byOrdinal = true},
+    });
+    CHECK(has(uses, Capability::Network));
+    CHECK(has(uses, Capability::Processes));
+    CHECK(has(uses, Capability::Injection));
+
+    const std::vector<CapabilityUse> redistributable =
+        classifyImports({{.module = "msvcr120.dll", .name = "_spawnl"}});
+    CHECK_FALSE(has(redistributable, Capability::Processes));
+}
+
 TEST_CASE("a new author key or a lost signature on an update counts as a key change")
 {
     const SignatureCheck signedByA{.state = SignatureState::Valid, .key = parseMinisignKey(kAuthorKey)};

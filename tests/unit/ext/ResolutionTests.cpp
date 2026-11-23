@@ -88,6 +88,30 @@ TEST_CASE("the newest installed version that every dependent accepts is chosen")
     CHECK(order(resolution) == "bob.lib@2.4.9 alice.app@1.0.0");
 }
 
+TEST_CASE("R11: versions that never settle are reported instead of one of them being picked in silence")
+{
+    Manifest firstA = extension("alice.a", "1.0.0");
+    needs(firstA, "bob.b", "2.0.0");
+    Manifest secondA = extension("alice.a", "2.0.0");
+    needs(secondA, "bob.b", "1.0.0");
+    Manifest firstB = extension("bob.b", "1.0.0");
+    needs(firstB, "alice.a", "1.0.0");
+    Manifest secondB = extension("bob.b", "2.0.0");
+    needs(secondB, "alice.a", "2.0.0");
+
+    const Resolution resolution = resolveDependencies({firstA, secondA, firstB, secondB}, {"alice.a"});
+    INFO(reports(resolution, Code::DependencyUnstable, "$"));
+    CHECK_FALSE(resolution.ok());
+    CHECK(resolution.order.empty());
+    CHECK(reports(resolution, Code::DependencyUnstable, "$"));
+    const auto unstable = std::ranges::find(resolution.problems, Code::DependencyUnstable, &Diagnostic::code);
+    REQUIRE(unstable != resolution.problems.end());
+    CHECK(unstable->detail.find("alice.a") != std::string::npos);
+    CHECK(unstable->detail.find("bob.b") != std::string::npos);
+    CHECK(codeName(Code::DependencyUnstable) == "dependency-unstable");
+    CHECK_FALSE(fixHint(Code::DependencyUnstable).empty());
+}
+
 TEST_CASE("missing, unsatisfiable, conflicting and cyclic dependencies are reported, and keep their dependents out")
 {
     Manifest app = extension("alice.app", "1.0.0");

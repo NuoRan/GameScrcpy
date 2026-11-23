@@ -13,6 +13,7 @@
 #include <functional>
 #include <iterator>
 #include <random>
+#include <set>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -215,6 +216,16 @@ PackageCheck checkFiles(const ArchiveListing& listing, const Reader& reader, con
     for (std::size_t index = 0; index < loaded.manifest.contributes.locales.size(); ++index) {
         checkLocale(loaded.manifest, index, listing, reader, check.diagnostics);
     }
+    const auto leftOut = std::ranges::find_if(listing.files, [](const ArchiveEntry& entry) {
+        return !packablePath(entry.path);
+    });
+    if (leftOut != listing.files.end()) {
+        const PackageContents contents{.files = listing.files, .problems = {}, .read = reader};
+        if (checkSignature(contents, loaded.manifest.authorKey).state != SignatureState::Valid) {
+            add(check.diagnostics, Code::SignatureMissing, leftOut->path,
+                "a package leaves this file out when it is packed, so SHA512SUMS and its signature have to cover it");
+        }
+    }
     check.manifest = std::move(loaded.manifest);
     return check;
 }
@@ -236,22 +247,67 @@ bool safeRestoreTarget(std::string_view relative)
     return safeFolderName(id) && !id.starts_with('.') && safeFolderName(relative.substr(slash + 1));
 }
 
-void restoreInterrupted(const fs::path& root, const fs::path& staging, std::string_view journalName)
+bool restoreInterrupted(const fs::path& root, const fs::path& staging, std::string_view journalName,
+                        std::vector<Diagnostic>& problems)
 {
-    std::ifstream in(staging / pathOf(journalName), std::ios::binary);
+    const auto keep = [&problems](Code code, const fs::path& where, std::string detail) {
+        problems.push_back({Severity::Error, code, textOf(where), std::move(detail)});
+        return true;
+    };
+    const fs::path journal = staging / pathOf(journalName);
+    std::ifstream in(journal, std::ios::binary);
+    if (!in) {
+        return keep(Code::FolderUnreadable, journal, "the restore record is lost");
+    }
     const std::string relative{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     in.close();
+    if (in.bad()) {
+        return keep(Code::FolderUnreadable, journal, "the restore record is cut short");
+    }
     if (!safeRestoreTarget(relative)) {
-        return;
+        problems.push_back({Severity::Warning, Code::ArchiveUnsafePath, std::string(journalName), relative});
+        return false;
     }
     const fs::path backup = staging / pathOf(journalName.substr(0, journalName.size() - kRestoreSuffix.size()));
     const fs::path target = root / pathOf(relative);
     std::error_code error;
-    if (!fs::is_directory(backup, error) || fs::exists(target, error)) {
-        return;
+    const bool copied = fs::is_directory(backup, error);
+    if (error) {
+        return keep(Code::FolderUnreadable, backup, error.message());
     }
-    fs::create_directories(target.parent_path(), error);
-    fs::rename(backup, target, error);
+    if (!copied) {
+        problems.push_back({Severity::Error, Code::InstallMismatch, std::string(journalName),
+                            "the old version recorded for " + relative + " is gone"});
+        return false;
+    }
+    const fs::path parent = target.parent_path();
+    if (fs::exists(parent, error)) {
+        if (error) {
+            return keep(Code::FolderUnreadable, parent, error.message());
+        }
+        if (!fs::is_directory(parent, error)) {
+            return keep(Code::InstallRollbackFailed, target,
+                        "the old version is kept in " + textOf(backup) + ": a file is in the way of its folder");
+        }
+        if (error) {
+            return keep(Code::FolderUnreadable, parent, error.message());
+        }
+    }
+    if (fs::exists(target, error)) {
+        return false;
+    }
+    if (error) {
+        return keep(Code::FolderUnreadable, target, error.message());
+    }
+    fs::create_directories(parent, error);
+    if (!error) {
+        fs::rename(backup, target, error);
+    }
+    if (error) {
+        return keep(Code::InstallRollbackFailed, target,
+                    "the old version is kept in " + textOf(backup) + ": " + error.message());
+    }
+    return false;
 }
 
 }
@@ -270,6 +326,18 @@ PackageCheck checkDirectory(const std::filesystem::path& directory, const LoadOp
         inspectDirectory(directory),
         [&](std::string_view path, std::uint64_t maxBytes) { return readFrom(directory, path, maxBytes); },
         options);
+}
+
+namespace {
+
+PackageCheck checkStaged(const std::filesystem::path& directory, const LoadOptions& options)
+{
+    return checkFiles(
+        inspectDirectory(directory, ArchiveLimits{}, {}, true),
+        [&](std::string_view path, std::uint64_t maxBytes) { return readFrom(directory, path, maxBytes); },
+        options);
+}
+
 }
 
 bool compiledTranslation(std::string_view bytes) noexcept
@@ -296,11 +364,12 @@ InstalledExtension installPackage(const std::filesystem::path& archive, const st
 {
     InstalledExtension result;
     const fs::path staging = root / pathOf(kStagingFolder) / randomName();
+    const ArchiveListing extracted = inspectArchive(archive);
     result.diagnostics = extractArchive(archive, staging);
     if (hasErrors(result.diagnostics)) {
         return result;
     }
-    PackageCheck check = checkDirectory(staging, options);
+    PackageCheck check = checkStaged(staging, options);
     result.diagnostics = std::move(check.diagnostics);
     result.manifest = std::move(check.manifest);
     std::error_code error;
@@ -309,13 +378,32 @@ InstalledExtension installPackage(const std::filesystem::path& archive, const st
     if (result.manifest && target.empty()) {
         add(result.diagnostics, Code::IdInvalid, "$.id", result.manifest->id);
     }
-    std::optional<MinisignKey> remembered;
+    const PackageContents contents = directoryContents(staging, true);
+    const auto listed = [](const std::vector<ArchiveEntry>& files, std::string_view path) {
+        return std::ranges::any_of(files, [path](const ArchiveEntry& entry) { return entry.path == path; });
+    };
+    for (const ArchiveEntry& file : extracted.files) {
+        if (!listed(contents.files, file.path)) {
+            add(result.diagnostics, Code::ArchiveWriteFailed, file.path, "the package entry did not reach the folder");
+        }
+    }
+    for (const ArchiveEntry& file : contents.files) {
+        if (!listed(extracted.files, file.path)) {
+            add(result.diagnostics, Code::ArchiveUnsafePath, file.path, "the file is not an entry of the package");
+        }
+    }
+    PublisherKey remembered;
     SignatureCheck incoming;
     if (result.ok()) {
-        remembered = publisherOf(root, result.manifest->id);
-        incoming = checkSignature(directoryContents(staging), result.manifest->authorKey);
-        if (std::optional<Diagnostic> refused = publisherProblem(remembered, incoming)) {
-            result.diagnostics.push_back(std::move(*refused));
+        const gs::Expected<PublisherKey, Diagnostic> published = publisherOf(root, result.manifest->id);
+        if (!published) {
+            result.diagnostics.push_back(published.error());
+        } else {
+            remembered = *published;
+            incoming = checkSignature(contents, result.manifest->authorKey);
+            if (std::optional<Diagnostic> refused = publisherProblem(remembered, incoming)) {
+                result.diagnostics.push_back(std::move(*refused));
+            }
         }
     }
     if (!result.ok()) {
@@ -326,6 +414,18 @@ InstalledExtension installPackage(const std::filesystem::path& archive, const st
         add(result.diagnostics, Code::ArchiveWriteFailed, textOf(staging), flushed.message());
         fs::remove_all(staging, error);
         return result;
+    }
+    const bool pinning = incoming.state == SignatureState::Valid && incoming.key && !remembered.key;
+    if (pinning) {
+        const std::error_code kept = rememberPublisher(root, result.manifest->id, *incoming.key);
+        if (kept) {
+            result.diagnostics.push_back({Severity::Error, Code::PublisherNotRemembered,
+                                          std::string(kPublishersFolder) + "/" + result.manifest->id + ".pub",
+                                          "the publisher key could not be kept, so the update is not installed: " +
+                                              kept.message()});
+            fs::remove_all(staging, error);
+            return result;
+        }
     }
     const std::string backupName = randomName();
     const fs::path previous = root / pathOf(kStagingFolder) / pathOf(backupName);
@@ -343,27 +443,34 @@ InstalledExtension installPackage(const std::filesystem::path& archive, const st
     }
     if (error) {
         add(result.diagnostics, Code::ArchiveWriteFailed, textOf(target), error.message());
-        std::error_code ignored;
-        if (replacing && !fs::exists(target, ignored)) {
-            fs::rename(previous, target, ignored);
+        const bool movedOut = replacing && !fs::exists(target, error);
+        std::error_code rollback;
+        if (movedOut) {
+            fs::rename(previous, target, rollback);
         }
-        fs::remove(journal, ignored);
-        fs::remove_all(staging, ignored);
+        if (rollback) {
+            result.diagnostics.push_back({Severity::Error, Code::InstallRollbackFailed, textOf(previous),
+                                          "the old version is kept in " + textOf(previous) +
+                                              " and comes back at the next start: " + rollback.message()});
+        } else {
+            std::error_code ignored;
+            fs::remove(journal, ignored);
+        }
+        fs::remove_all(staging, error);
+        if (pinning) {
+            const std::error_code undone = restorePublisher(root, result.manifest->id, remembered);
+            if (undone) {
+                result.diagnostics.push_back({Severity::Error, Code::PublisherNotRemembered,
+                                              std::string(kPublishersFolder) + "/" + result.manifest->id + ".pub",
+                                              "the publisher key of the failed update could not be taken back: " +
+                                                  undone.message()});
+            }
+        }
         return result;
     }
     if (replacing) {
         fs::remove(journal, error);
         fs::remove_all(previous, error);
-    }
-    if (incoming.state == SignatureState::Valid && incoming.key) {
-        const std::error_code kept = rememberPublisher(root, result.manifest->id, *incoming.key);
-        if (kept) {
-            result.diagnostics.push_back({Severity::Warning, Code::PublisherNotRemembered,
-                                          std::string(kPublishersFolder) + "/" + result.manifest->id + ".pub",
-                                          "the publisher could not be remembered, so the next update asks about its "
-                                          "key again: " +
-                                              kept.message()});
-        }
     }
     result.directory = target;
     return result;
@@ -440,13 +547,48 @@ void clearStaging(const std::filesystem::path& root, std::vector<Diagnostic>* pr
     if (error && error != std::errc::no_such_file_or_directory && problems != nullptr) {
         problems->push_back({Severity::Warning, Code::FolderUnreadable, textOf(staging), error.message()});
     }
+    std::vector<Diagnostic> found;
+    std::set<std::string, std::less<>> kept;
     for (const std::string& name : journals) {
-        restoreInterrupted(root, staging, name);
+        const bool keep = restoreInterrupted(root, staging, name, found);
+        if (keep) {
+            kept.insert(name.substr(0, name.size() - kRestoreSuffix.size()));
+            continue;
+        }
+        std::error_code removed;
+        fs::remove(staging / pathOf(name), removed);
+        if (removed) {
+            found.push_back({Severity::Warning, Code::FolderUnreadable, textOf(staging / pathOf(name)),
+                             removed.message()});
+        }
     }
-    error.clear();
-    fs::remove_all(staging, error);
-    if (error && problems != nullptr) {
-        problems->push_back({Severity::Warning, Code::FolderUnreadable, textOf(staging), error.message()});
-    }}
+    std::error_code listing;
+    for (auto at = fs::directory_iterator(staging, listing); !listing && at != fs::directory_iterator();
+         at.increment(listing)) {
+        const std::string name = textOf(at->path().filename());
+        if (name.ends_with(kRestoreSuffix) || kept.contains(name)) {
+            continue;
+        }
+        std::error_code ignored;
+        fs::remove_all(at->path(), ignored);
+        if (ignored) {
+            found.push_back({Severity::Error, Code::FolderUnreadable, textOf(at->path()),
+                             "the leftover of an interrupted install could not be removed: " + ignored.message()});
+        }
+    }
+    if (listing && listing != std::errc::no_such_file_or_directory) {
+        found.push_back({Severity::Warning, Code::FolderUnreadable, textOf(staging), listing.message()});
+    }
+    if (kept.empty()) {
+        std::error_code gone;
+        fs::remove_all(staging, gone);
+        if (gone) {
+            found.push_back({Severity::Warning, Code::FolderUnreadable, textOf(staging), gone.message()});
+        }
+    }
+    if (problems != nullptr) {
+        problems->insert(problems->end(), found.begin(), found.end());
+    }
+}
 
 }

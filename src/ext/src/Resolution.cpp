@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -99,7 +100,8 @@ bool acceptedByAll(const Choice& chosen, std::string_view id, const Version& ver
     });
 }
 
-Choice choose(const Catalog& catalog, const std::vector<std::string>& enabled)
+std::optional<Choice> choose(const Catalog& catalog, const std::vector<std::string>& enabled,
+                             std::vector<std::string>& changing)
 {
     Choice chosen;
     for (int round = 0; round < kMaxRounds; ++round) {
@@ -115,11 +117,23 @@ Choice choose(const Catalog& catalog, const std::vector<std::string>& enabled)
             next.emplace(id, accepted != found->second.end() ? *accepted : found->second.front());
         }
         if (next == chosen) {
-            break;
+            return chosen;
+        }
+        changing.clear();
+        for (const auto& [id, manifest] : next) {
+            const auto before = chosen.find(id);
+            if (before == chosen.end() || before->second != manifest) {
+                changing.push_back(id);
+            }
+        }
+        for (const auto& [id, manifest] : chosen) {
+            if (!next.contains(id)) {
+                changing.push_back(id);
+            }
         }
         chosen = std::move(next);
     }
-    return chosen;
+    return std::nullopt;
 }
 
 void markCycles(const Choice& chosen, std::set<std::string, std::less<>>& failed, std::vector<Diagnostic>& problems)
@@ -270,7 +284,14 @@ Resolution resolveDependencies(const std::vector<Manifest>& installed, const std
         std::ranges::stable_sort(versions, std::greater<>{}, [](const Manifest* manifest) { return manifest->version; });
     }
 
-    const Choice chosen = choose(catalog, enabled);
+    std::vector<std::string> changing;
+    const std::optional<Choice> chosen = choose(catalog, enabled, changing);
+    if (!chosen) {
+        result.problems.push_back({Severity::Error, Code::DependencyUnstable, "$",
+                                   "no choice of versions settles: " + joined(changing) + " keep changing"});
+        return result;
+    }
+    const Choice& resolved = *chosen;
     std::set<std::string, std::less<>> failed;
     std::set<std::string, std::less<>> reported;
     for (const std::string& id : enabled) {
@@ -279,7 +300,7 @@ Resolution resolveDependencies(const std::vector<Manifest>& installed, const std
         }
     }
 
-    for (const auto& [id, manifest] : chosen) {
+    for (const auto& [id, manifest] : resolved) {
         for (const auto& [dependency, spec] : manifest->dependencies) {
             const std::string path = dependencyPath(id, dependency);
             const auto found = catalog.find(dependency);
@@ -302,9 +323,9 @@ Resolution resolveDependencies(const std::vector<Manifest>& installed, const std
         }
     }
 
-    for (const auto& [id, manifest] : chosen) {
+    for (const auto& [id, manifest] : resolved) {
         std::vector<std::string> unhappy;
-        for (const auto& [requester, other] : chosen) {
+        for (const auto& [requester, other] : resolved) {
             const auto spec = other->dependencies.find(id);
             if (spec == other->dependencies.end() || spec->second.version.contains(manifest->version)) {
                 continue;
@@ -330,16 +351,16 @@ Resolution resolveDependencies(const std::vector<Manifest>& installed, const std
         }
     }
 
-    markCycles(chosen, failed, result.problems);
+    markCycles(resolved, failed, result.problems);
 
     for (bool changed = true; changed;) {
         changed = false;
-        for (const auto& [id, manifest] : chosen) {
+        for (const auto& [id, manifest] : resolved) {
             if (failed.contains(id)) {
                 continue;
             }
             const bool broken = std::ranges::any_of(manifest->dependencies, [&](const auto& entry) {
-                return !entry.second.optional && (failed.contains(entry.first) || !chosen.contains(entry.first));
+                return !entry.second.optional && (failed.contains(entry.first) || !resolved.contains(entry.first));
             });
             if (broken) {
                 failed.insert(id);
@@ -350,13 +371,13 @@ Resolution resolveDependencies(const std::vector<Manifest>& installed, const std
 
     std::map<std::string, int, std::less<>> waiting;
     std::map<std::string, std::vector<std::string>, std::less<>> dependents;
-    for (const auto& [id, manifest] : chosen) {
+    for (const auto& [id, manifest] : resolved) {
         if (!failed.contains(id)) {
             waiting[id] = 0;
         }
     }
     for (const auto& [id, count] : waiting) {
-        for (const auto& [dependency, spec] : chosen.at(id)->dependencies) {
+        for (const auto& [dependency, spec] : resolved.at(id)->dependencies) {
             if (waiting.contains(dependency)) {
                 ++waiting[id];
                 dependents[dependency].push_back(id);
@@ -372,7 +393,7 @@ Resolution resolveDependencies(const std::vector<Manifest>& installed, const std
     while (!ready.empty()) {
         const std::string id = *ready.begin();
         ready.erase(ready.begin());
-        result.order.push_back({id, chosen.at(id)->version});
+        result.order.push_back({id, resolved.at(id)->version});
         for (const std::string& dependent : dependents[id]) {
             if (--waiting[dependent] == 0) {
                 ready.insert(dependent);

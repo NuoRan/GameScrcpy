@@ -123,7 +123,7 @@ struct NativeCheck {
 [[nodiscard]] std::vector<Capability> uncoveredCapabilities(const std::vector<CapabilityUse>& uses,
                                                             const std::vector<Permission>& permissions);
 [[nodiscard]] PackageContents archiveContents(const std::filesystem::path& archive);
-[[nodiscard]] PackageContents directoryContents(const std::filesystem::path& directory);
+[[nodiscard]] PackageContents directoryContents(const std::filesystem::path& directory, bool includeHidden = false);
 [[nodiscard]] SignatureCheck checkSignature(const PackageContents& contents, std::string_view authorKey);
 [[nodiscard]] SignatureCheck checkSignedSums(const PackageContents& contents, std::string_view authorKey);
 [[nodiscard]] bool authorChanged(const SignatureCheck& before, const SignatureCheck& after) noexcept;

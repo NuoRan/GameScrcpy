@@ -821,17 +821,19 @@ QVariantMap securityMap(const ext::NativeCheck& check, const std::optional<ext::
             {QStringLiteral("restricted"), check.restricted}};
 }
 
-QVariantMap publisherMap(const ext::SignatureCheck& signature, const std::optional<ext::MinisignKey>& remembered)
+QVariantMap publisherMap(const ext::SignatureCheck& signature, const ext::PublisherKey& installed)
 {
     const bool valid = signature.state == ext::SignatureState::Valid && signature.key.has_value();
-    const bool same = valid && remembered && *remembered == *signature.key;
     const QString keyId = valid ? QString::fromStdString(ext::minisignKeyId(*signature.key)) : QString();
+    const QString pinnedId = installed.key ? QString::fromStdString(ext::minisignKeyId(*installed.key))
+                                           : QString::fromStdString(installed.keyId.value_or(std::string()));
+    const bool same = valid && installed.pinned && !pinnedId.isEmpty() && keyId == pinnedId;
     QString state;
     QString text;
     if (signature.state == ext::SignatureState::Unsigned) {
         state = QStringLiteral("unsigned");
         text = ExtensionHost::tr("Unsigned");
-    } else if (valid && !remembered) {
+    } else if (valid && !installed.pinned) {
         state = QStringLiteral("signed");
         text = ExtensionHost::tr("Signed with key %1, which this computer has not seen before").arg(keyId);
     } else if (same) {
@@ -846,8 +848,7 @@ QVariantMap publisherMap(const ext::SignatureCheck& signature, const std::option
     }
     return {{QStringLiteral("state"), state},
             {QStringLiteral("keyId"), keyId},
-            {QStringLiteral("previousKeyId"),
-             remembered && !same ? QString::fromStdString(ext::minisignKeyId(*remembered)) : QString()},
+            {QStringLiteral("previousKeyId"), installed.pinned && !same ? pinnedId : QString()},
             {QStringLiteral("text"), text}};
 }
 
@@ -1445,9 +1446,8 @@ QVariantList ExtensionHost::entries() const
             if (!extension->builtin) {
                 const auto remembered = m_publishers.find(manifest.id);
                 row.insert(QStringLiteral("publisher"),
-                           publisherMap(extension->signature,
-                                        remembered != m_publishers.end() ? std::optional(remembered->second)
-                                                                         : std::nullopt));
+                           publisherMap(extension->signature, remembered != m_publishers.end() ? remembered->second
+                                                                                             : ext::PublisherKey{}));
             }
             if (std::ranges::find(manifest.permissions, std::string_view("network.listen"), &ext::Permission::name) !=
                 manifest.permissions.end()) {
@@ -1860,22 +1860,25 @@ QVariantMap ExtensionHost::inspect(const QString& fileOrUrl) const
     bool refused = false;
     if (check.manifest) {
         const ext::PackageContents contents = ext::archiveContents(*package);
-        std::optional<ext::NativeCheck> native;
-        if (ext::hasNativeCode(contents, *check.manifest)) {
-            native = ext::checkNative(contents, *check.manifest, m_scanner);
-            result.insert(QStringLiteral("security"), securityMap(*native, installedSignature(check.manifest->id)));
-            if (native->refused()) {
-                refused = true;
-                problems.prepend(refusedProblem(native->refusal, native->detail));
-            }
+        const ext::NativeCheck security = ext::checkNative(contents, *check.manifest, m_scanner);
+        if (security.native) {
+            result.insert(QStringLiteral("security"), securityMap(security, installedSignature(check.manifest->id)));
         }
-        const ext::SignatureCheck signature =
-            native ? native->signature : ext::checkSignature(contents, check.manifest->authorKey);
-        const std::optional<ext::MinisignKey> remembered =
-            m_roots.user.empty() ? std::nullopt : ext::publisherOf(m_roots.user, check.manifest->id);
-        result.insert(QStringLiteral("publisher"), publisherMap(signature, remembered));
-        const std::optional<ext::Diagnostic> publisher = ext::publisherProblem(remembered, signature);
-        if (publisher && !(native && native->refusal == ext::NativeRefusal::BadSignature)) {
+        if (security.native && security.refused()) {
+            refused = true;
+            problems.prepend(refusedProblem(security.refusal, security.detail));
+        }
+        const gs::Expected<ext::PublisherKey, ext::Diagnostic> remembered =
+            m_roots.user.empty() ? gs::Expected<ext::PublisherKey, ext::Diagnostic>{ext::PublisherKey{}}
+                                 : ext::publisherOf(m_roots.user, check.manifest->id);
+        result.insert(QStringLiteral("publisher"),
+                      publisherMap(security.signature, remembered ? *remembered : ext::PublisherKey{}));
+        if (!remembered) {
+            refused = true;
+            problems.prepend(problemList({remembered.error()}).constFirst());
+        } else if (const std::optional<ext::Diagnostic> publisher =
+                       ext::publisherProblem(*remembered, security.signature);
+                   publisher && security.refusal != ext::NativeRefusal::BadSignature) {
             refused = true;
             problems.prepend(problemList({*publisher}).constFirst());
         }
@@ -1934,8 +1937,10 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
             if (check.manifest) {
                 const ext::NativeCheck native =
                     ext::checkNative(ext::archiveContents(package), *check.manifest, scanner);
-                refusal = native.refusal;
-                detail = native.detail;
+                if (native.native) {
+                    refusal = native.refusal;
+                    detail = native.detail;
+                }
                 checked = std::move(check.manifest);
             }
         }
@@ -2082,21 +2087,22 @@ QVariantMap ExtensionHost::inspectBundle(const QString& fileOrUrl) const
                     }
                     if (package.manifest) {
                         const ext::PackageContents contents = ext::archiveContents(inner);
-                        std::optional<ext::NativeCheck> native;
-                        if (ext::hasNativeCode(contents, *package.manifest)) {
-                            native = ext::checkNative(contents, *package.manifest, m_scanner);
-                            security = securityMap(*native, installedSignature(entry.id));
-                            if (native->refused()) {
-                                refusals.append(refusedProblem(native->refusal,
-                                                               ext::bundlePackagePath(entry) + ": " + native->detail));
-                            }
+                        const ext::NativeCheck native =
+                            ext::checkNative(contents, *package.manifest, m_scanner);
+                        if (native.native) {
+                            security = securityMap(native, installedSignature(entry.id));
                         }
-                        const ext::SignatureCheck signature =
-                            native ? native->signature : ext::checkSignature(contents, package.manifest->authorKey);
-                        const std::optional<ext::MinisignKey> remembered = ext::publisherOf(m_roots.user, entry.id);
-                        publisher = publisherMap(signature, remembered);
-                        std::optional<ext::Diagnostic> refusal = ext::publisherProblem(remembered, signature);
-                        if (refusal && !(native && native->refusal == ext::NativeRefusal::BadSignature)) {
+                        if (native.native && native.refused()) {
+                            refusals.append(refusedProblem(native.refusal,
+                                                           ext::bundlePackagePath(entry) + ": " + native.detail));
+                        }
+                        const gs::Expected<ext::PublisherKey, ext::Diagnostic> remembered =
+                            ext::publisherOf(m_roots.user, entry.id);
+                        publisher = publisherMap(native.signature, remembered ? *remembered : ext::PublisherKey{});
+                        std::optional<ext::Diagnostic> refusal =
+                            remembered ? ext::publisherProblem(*remembered, native.signature)
+                                       : std::optional<ext::Diagnostic>(remembered.error());
+                        if (refusal && native.refusal != ext::NativeRefusal::BadSignature) {
                             refusal->path = ext::bundlePackagePath(entry) + ": " + refusal->path;
                             refusals.append(problemList({*refusal}).constFirst());
                         }
@@ -2177,7 +2183,7 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
                     continue;
                 }
                 const ext::NativeCheck native = ext::checkNative(ext::archiveContents(inner), *package.manifest, scanner);
-                if (native.refused()) {
+                if (native.native && native.refused()) {
                     work.problems.push_back({ext::Severity::Error, ext::Code::NativeRefused,
                                              ext::bundlePackagePath(entry), native.detail});
                     continue;
@@ -2642,7 +2648,7 @@ ext::InstalledExtension ExtensionHost::install(const std::filesystem::path& pack
     const ext::PackageCheck check = ext::checkPackage(package, {.official = false});
     if (check.manifest) {
         const ext::NativeCheck native = ext::checkNative(ext::archiveContents(package), *check.manifest, m_scanner);
-        if (native.refused()) {
+        if (native.native && native.refused()) {
             return {{}, check.manifest, {{ext::Severity::Error, ext::Code::NativeRefused, "$", native.detail}}};
         }
     }
@@ -2735,17 +2741,25 @@ void ExtensionHost::reload()
             continue;
         }
         const std::string& id = extension.manifest->id;
-        std::optional<ext::MinisignKey> remembered = ext::rememberedPublisher(m_roots.user, id);
-        if (!remembered && extension.signature.state == ext::SignatureState::Valid && extension.signature.key) {
-            remembered = extension.signature.key;
-            if (const std::error_code kept = ext::rememberPublisher(m_roots.user, id, *remembered)) {
-                log::warning("ext", "{}: the publisher could not be remembered: {}", id,
-                             kept.message());
+        const gs::Expected<ext::PublisherKey, ext::Diagnostic> remembered = ext::publisherOf(m_roots.user, id);
+        if (!remembered) {
+            log::warning("ext", "{}: the publisher cannot be read: {}", id, remembered.error().detail);
+            continue;
+        }
+        std::optional<ext::MinisignKey> key = remembered->key;
+        if (!key && extension.signature.state == ext::SignatureState::Valid && extension.signature.key) {
+            const std::error_code kept = ext::rememberPublisher(m_roots.user, id, *extension.signature.key);
+            if (kept) {
+                log::warning("ext", "{}: the publisher could not be kept: {}", id, kept.message());
+            } else {
+                key = extension.signature.key;
             }
         }
-        if (remembered) {
-            m_publishers.emplace(id, *remembered);
+        ext::PublisherKey installed = *remembered;
+        if (key) {
+            installed.key = key;
         }
+        m_publishers.emplace(id, std::move(installed));
     }
     resolve();
     emit extensionsChanged();
@@ -3149,12 +3163,11 @@ QString ExtensionHost::textOf(const ext::Manifest& manifest, std::string_view ke
 
 std::optional<ext::SignatureCheck> ExtensionHost::installedSignature(std::string_view id) const
 {
-    const std::optional<ext::MinisignKey> remembered =
-        m_roots.user.empty() ? std::nullopt : ext::publisherOf(m_roots.user, id);
-    if (!remembered) {
+    const auto found = m_publishers.find(id);
+    if (found == m_publishers.end() || !found->second.key) {
         return std::nullopt;
     }
-    return ext::SignatureCheck{.state = ext::SignatureState::Valid, .key = remembered, .problem = {}};
+    return ext::SignatureCheck{.state = ext::SignatureState::Valid, .key = found->second.key, .problem = {}};
 }
 
 void ExtensionHost::markRun() const

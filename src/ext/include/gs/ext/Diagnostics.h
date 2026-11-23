@@ -54,6 +54,7 @@ enum class Code : std::uint8_t {
     DependencyConflict,
     DependencyCycle,
     DependencyOptionalMissing,
+    DependencyUnstable,
     HostApiMissing,
     HostApiVersion,
     HostApiOutdated,
@@ -120,6 +121,7 @@ enum class Code : std::uint8_t {
     PermissionPathsFixed,
     GameScrcpyVersionMissing,
     PublisherNotRemembered,
+    InstallRollbackFailed,
     FolderUnreadable,
 };
 

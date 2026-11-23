@@ -39,9 +39,10 @@ struct PackedFile {
 };
 
 [[nodiscard]] bool safeArchivePath(std::string_view path);
+[[nodiscard]] bool packablePath(std::string_view path);
 [[nodiscard]] ArchiveListing inspectArchive(const std::filesystem::path& archive, const ArchiveLimits& limits = {});
 [[nodiscard]] ArchiveListing inspectDirectory(const std::filesystem::path& directory, const ArchiveLimits& limits = {},
-                                              const std::vector<std::string>& skipped = {});
+                                              const std::vector<std::string>& skipped = {}, bool includeHidden = false);
 [[nodiscard]] std::vector<Diagnostic> extractArchive(const std::filesystem::path& archive,
                                                      const std::filesystem::path& destination,
                                                      const ArchiveLimits& limits = {});

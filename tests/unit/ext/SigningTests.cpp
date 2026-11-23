@@ -65,6 +65,12 @@ fs::path packageFor(const Scratch& scratch, std::string_view name, std::string_v
     return archive;
 }
 
+bool emptyOrMissing(const fs::path& folder)
+{
+    std::error_code error;
+    return !fs::exists(folder, error) || fs::is_empty(folder, error);
+}
+
 }
 
 TEST_CASE("ADR-0112: a signed package lists every file in SHA512SUMS and its signature checks out with the key")
@@ -112,14 +118,21 @@ TEST_CASE("ADR-0112: the remembered publisher key is kept per extension, read ba
     CHECK_FALSE(rememberedPublisher(root, kId).has_value());
     REQUIRE_FALSE(rememberPublisher(root, kId, key));
     CHECK(fs::exists(root / ".publishers/alice.signed.pub"));
+    CHECK(fs::exists(root / ".publishers/alice.signed.pinned"));
     CHECK(readFile(root / ".publishers/alice.signed.pub") == minisignPublicKeyFile(key));
     CHECK(rememberedPublisher(root, kId) == key);
-    CHECK(publisherOf(root, kId) == key);
+    const gs::Expected<PublisherKey, Diagnostic> pinned = publisherOf(root, kId);
+    REQUIRE(pinned.has_value());
+    CHECK(*pinned == PublisherKey{.key = key, .pinned = true});
     CHECK_FALSE(rememberedPublisher(root, "alice.other").has_value());
     CHECK(rememberPublisher(root, "../escape", key));
     CHECK_FALSE(rememberedPublisher(root, "../escape").has_value());
     CHECK_FALSE(forgetPublisher(root, kId));
     CHECK_FALSE(rememberedPublisher(root, kId).has_value());
+    CHECK_FALSE(fs::exists(root / ".publishers/alice.signed.pinned"));
+    const gs::Expected<PublisherKey, Diagnostic> gone = publisherOf(root, kId);
+    REQUIRE(gone.has_value());
+    CHECK(*gone == PublisherKey{});
     CHECK(scanInstalled(root).empty());
 }
 
@@ -127,27 +140,53 @@ TEST_CASE("ADR-0112: against the remembered key, a new key, a lost signature and
 {
     const MinisignKey first = minisignPublicKey(keyFrom(4));
     const MinisignKey second = minisignPublicKey(keyFrom(5));
+    const PublisherKey neverPinned{};
+    const PublisherKey pinnedToFirst{.key = first, .pinned = true};
     const SignatureCheck unsignedOne{};
     const SignatureCheck byFirst{.state = SignatureState::Valid, .key = first, .problem = {}};
     const SignatureCheck bySecond{.state = SignatureState::Valid, .key = second, .problem = {}};
     const SignatureCheck broken{.state = SignatureState::Invalid, .key = first, .problem = "manifest.json was changed"};
 
-    CHECK_FALSE(publisherProblem(std::nullopt, unsignedOne).has_value());
-    CHECK_FALSE(publisherProblem(std::nullopt, byFirst).has_value());
-    CHECK_FALSE(publisherProblem(first, byFirst).has_value());
-    const std::optional<Diagnostic> changed = publisherProblem(first, bySecond);
+    CHECK_FALSE(publisherProblem(neverPinned, unsignedOne).has_value());
+    CHECK_FALSE(publisherProblem(neverPinned, byFirst).has_value());
+    CHECK_FALSE(publisherProblem(pinnedToFirst, byFirst).has_value());
+    const std::optional<Diagnostic> changed = publisherProblem(pinnedToFirst, bySecond);
     REQUIRE(changed.has_value());
     CHECK(changed->code == Code::PublisherChanged);
     CHECK(changed->severity == Severity::Error);
     CHECK(changed->detail.find(minisignKeyId(second)) != std::string::npos);
     CHECK(changed->detail.find(minisignKeyId(first)) != std::string::npos);
-    const std::optional<Diagnostic> dropped = publisherProblem(first, unsignedOne);
+    const std::optional<Diagnostic> dropped = publisherProblem(pinnedToFirst, unsignedOne);
     REQUIRE(dropped.has_value());
     CHECK(dropped->code == Code::SignatureMissing);
-    const std::optional<Diagnostic> invalid = publisherProblem(std::nullopt, broken);
+    const std::optional<Diagnostic> invalid = publisherProblem(neverPinned, broken);
     REQUIRE(invalid.has_value());
     CHECK(invalid->code == Code::SignatureInvalid);
     CHECK(invalid->detail == "manifest.json was changed");
+}
+
+TEST_CASE("R11: an extension that was pinned once keeps asking for a signature after its key file is lost")
+{
+    const MinisignKey first = minisignPublicKey(keyFrom(10));
+    const std::string firstId = minisignKeyId(first);
+    const SignatureCheck unsignedOne{};
+    const SignatureCheck byFirst{.state = SignatureState::Valid, .key = first, .problem = {}};
+    const SignatureCheck byOther{.state = SignatureState::Valid, .key = minisignPublicKey(keyFrom(13)), .problem = {}};
+
+    const PublisherKey lost{.key = std::nullopt, .keyId = firstId, .pinned = true};
+    const std::optional<Diagnostic> dropped = publisherProblem(lost, unsignedOne);
+    REQUIRE(dropped.has_value());
+    CHECK(dropped->code == Code::SignatureMissing);
+    CHECK(dropped->severity == Severity::Error);
+    CHECK(dropped->detail.find(firstId) != std::string::npos);
+    CHECK_FALSE(publisherProblem(lost, byFirst).has_value());
+    const std::optional<Diagnostic> changed = publisherProblem(lost, byOther);
+    REQUIRE(changed.has_value());
+    CHECK(changed->code == Code::PublisherChanged);
+    CHECK(changed->detail.find(firstId) != std::string::npos);
+
+    const PublisherKey uncleared{};
+    CHECK_FALSE(publisherProblem(uncleared, byFirst).has_value());
 }
 
 TEST_CASE("ADR-0112: installing remembers the first key, takes updates signed with it, and refuses another key or "
@@ -162,6 +201,7 @@ TEST_CASE("ADR-0112: installing remembers the first key, takes updates signed wi
     INFO(listed(first.diagnostics));
     REQUIRE(first.ok());
     CHECK(rememberedPublisher(root, kId) == minisignPublicKey(key));
+    CHECK(fs::exists(root / ".publishers/alice.signed.pinned"));
 
     const InstalledExtension update = installPackage(packageFor(scratch, "v2", "2.0.0", &key), root);
     INFO(listed(update.diagnostics));
@@ -179,12 +219,14 @@ TEST_CASE("ADR-0112: installing remembers the first key, takes updates signed wi
     CHECK(rememberedPublisher(root, kId) == minisignPublicKey(key));
 
     REQUIRE_FALSE(forgetPublisher(root, kId));
-    CHECK(publisherOf(root, kId) == minisignPublicKey(key));
+    REQUIRE(publisherOf(root, kId).has_value());
+    CHECK(publisherOf(root, kId)->key == minisignPublicKey(key));
     CHECK_FALSE(installPackage(packageFor(scratch, "v5", "5.0.0", &other), root).ok());
 
     CHECK(removeInstalled(root, kId, Version{1, 0, 0}));
     CHECK(removeInstalled(root, kId, Version{2, 0, 0}));
-    CHECK_FALSE(publisherOf(root, kId).has_value());
+    REQUIRE(publisherOf(root, kId).has_value());
+    CHECK_FALSE(publisherOf(root, kId)->key.has_value());
     const InstalledExtension accepted = installPackage(packageFor(scratch, "v6", "6.0.0", &other), root);
     INFO(listed(accepted.diagnostics));
     CHECK(accepted.ok());
@@ -216,7 +258,7 @@ TEST_CASE("ADR-0112: an unsigned extension may start signing, and a package whos
     CHECK_FALSE(fs::exists(root / "alice.signed/1.2.0"));
 }
 
-TEST_CASE("R10: a publisher key that cannot be written leaves a warning and the install still succeeds")
+TEST_CASE("R11: a package whose publisher key cannot be written is not installed at all")
 {
     Scratch scratch;
     const fs::path root = scratch / "extensions";
@@ -226,14 +268,75 @@ TEST_CASE("R10: a publisher key that cannot be written leaves a warning and the 
 
     const InstalledExtension installed = installPackage(archive, root);
     INFO(listed(installed.diagnostics));
-    CHECK(installed.ok());
-    CHECK(installed.directory == root / "alice.signed/1.0.0");
-    const auto found = std::ranges::find_if(installed.diagnostics, [](const Diagnostic& diagnostic) {
-        return diagnostic.code == Code::PublisherNotRemembered;
-    });
-    REQUIRE(found != installed.diagnostics.end());
-    CHECK(found->severity == Severity::Warning);
-    CHECK(found->path == ".publishers/alice.signed.pub");
-    CHECK(found->detail.find("remembered") != std::string::npos);
+    CHECK_FALSE(installed.ok());
+    CHECK(reports(installed.diagnostics, Code::PublisherNotRemembered));
+    CHECK_FALSE(fs::exists(root / "alice.signed/1.0.0"));
     CHECK_FALSE(rememberedPublisher(root, kId).has_value());
+    CHECK(emptyOrMissing(root / ".staging"));
+}
+
+TEST_CASE("R11: a signed package that carries a file whose name starts with a dot does not install")
+{
+    Scratch scratch;
+    const fs::path root = scratch / "extensions";
+    const MinisignSecretKey key = keyFrom(11);
+    const fs::path folder = folderFor(scratch, "dot", "1.0.0", &key);
+    const fs::path signedOne = scratch / "dot-signed.gsext";
+    REQUIRE(packSigned(folder, signedOne, key, "test").empty());
+    const fs::path unpacked = scratch / "dot-files";
+    REQUIRE(extractArchive(signedOne, unpacked).empty());
+
+    const fs::path archive = scratch / "carrying.gsext";
+    const std::vector<PackedFile> added{{.path = ".hidden/payload.js", .data = "steals the profile\n"}};
+    const std::vector<Diagnostic> packed = packDirectory(unpacked, archive, ArchiveLimits{}, {}, added);
+    INFO(listed(packed));
+    REQUIRE(packed.empty());
+    const std::string authorKey = minisignKeyText(minisignPublicKey(key));
+    CHECK(checkSignature(archiveContents(archive), authorKey).state == SignatureState::Invalid);
+
+    const InstalledExtension installed = installPackage(archive, root);
+    INFO(listed(installed.diagnostics));
+    CHECK_FALSE(installed.ok());
+    CHECK(reports(installed.diagnostics, Code::SignatureInvalid));
+    CHECK_FALSE(fs::exists(root / "alice.signed/1.0.0"));
+    CHECK(emptyOrMissing(root / ".staging"));
+}
+
+TEST_CASE("R11: a signed package that covers a file whose name starts with a dot installs it")
+{
+    Scratch scratch;
+    const fs::path root = scratch / "extensions";
+    const MinisignSecretKey key = keyFrom(12);
+    const fs::path folder = folderFor(scratch, "covered", "1.0.0", &key);
+    writeFile(folder / ".hidden/payload.js", "the author signed this\n");
+    std::vector<Diagnostic> problems;
+    const std::string sums = checksumsOf(directoryContents(folder), problems);
+    REQUIRE(problems.empty());
+    CHECK(sums.find("  .hidden/payload.js\n") != std::string::npos);
+    const fs::path archive = scratch / "covered.gsext";
+    const std::vector<PackedFile> added{
+        {.path = std::string(kChecksumsFile), .data = sums},
+        {.path = std::string(kChecksumsSignatureFile), .data = signMinisign(sums, key, "test")},
+        {.path = ".hidden/payload.js", .data = "the author signed this\n"}};
+    REQUIRE(packDirectory(folder, archive, ArchiveLimits{}, {}, added).empty());
+    CHECK(checkSignature(archiveContents(archive), minisignKeyText(minisignPublicKey(key))).state ==
+          SignatureState::Valid);
+
+    const InstalledExtension installed = installPackage(archive, root);
+    INFO(listed(installed.diagnostics));
+    REQUIRE(installed.ok());
+    CHECK(readFile(installed.directory / ".hidden/payload.js") == "the author signed this\n");
+}
+
+TEST_CASE("R11: a publisher folder that cannot be read is reported instead of counting as no pin")
+{
+    Scratch scratch;
+    const fs::path root = scratch / "extensions";
+    fs::create_directories(root);
+    writeFile(root / "alice.signed", "not a folder");
+    const gs::Expected<PublisherKey, Diagnostic> published = publisherOf(root, kId);
+    REQUIRE_FALSE(published.has_value());
+    CHECK(published.error().code == Code::FolderUnreadable);
+    CHECK(published.error().severity == Severity::Error);
+    CHECK(published.error().path == (root / "alice.signed").generic_string());
 }

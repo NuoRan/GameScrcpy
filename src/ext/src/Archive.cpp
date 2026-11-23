@@ -348,8 +348,26 @@ std::optional<std::string> readArchiveFile(const std::filesystem::path& archive,
     return text;
 }
 
+bool packablePath(std::string_view path)
+{
+    std::size_t start = 0;
+    while (start <= path.size()) {
+        const std::size_t stop = path.find('/', start);
+        const std::string_view segment =
+            path.substr(start, stop == std::string_view::npos ? std::string_view::npos : stop - start);
+        if (segment.starts_with('.')) {
+            return false;
+        }
+        if (stop == std::string_view::npos) {
+            break;
+        }
+        start = stop + 1;
+    }
+    return true;
+}
+
 ArchiveListing inspectDirectory(const std::filesystem::path& directory, const ArchiveLimits& limits,
-                                const std::vector<std::string>& skipped)
+                                const std::vector<std::string>& skipped, bool includeHidden)
 {
     ArchiveListing listing;
     std::error_code error;
@@ -361,7 +379,8 @@ ArchiveListing inspectDirectory(const std::filesystem::path& directory, const Ar
     for (auto at = std::filesystem::recursive_directory_iterator(directory, error);
          !error && at != std::filesystem::recursive_directory_iterator(); at.increment(error)) {
         const std::string leaf = utf8(at->path().filename());
-        if (leaf.starts_with('.') || std::ranges::find(skipped, leaf) != skipped.end()) {
+        if ((!includeHidden && !packablePath(utf8(at->path().lexically_relative(directory)))) ||
+            std::ranges::find(skipped, leaf) != skipped.end()) {
             at.disable_recursion_pending();
             continue;
         }

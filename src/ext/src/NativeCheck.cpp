@@ -107,13 +107,20 @@ bool listed(const std::array<std::string_view, N>& names, std::string_view name)
 
 bool systemModule(std::string_view module)
 {
-    return listed(kSystemModules, module) || module.starts_with("api-ms-win-") || module.starts_with("ext-ms-");
+    const std::string name = lowered(module);
+    return listed(kSystemModules, name) || name.starts_with("api-ms-win-") || name.starts_with("ext-ms-");
 }
 
 bool runtimeModule(std::string_view module)
 {
-    return module == "ucrtbase.dll" || module == "ucrtbased.dll" || module == "msvcrt.dll" ||
-           module.starts_with("api-ms-win-crt-") || (module.starts_with("msvcr") && module.ends_with(".dll"));
+    const std::string name = lowered(module);
+    return name == "ucrtbase.dll" || name == "ucrtbased.dll" || name == "msvcrt.dll" ||
+           name.starts_with("api-ms-win-crt-");
+}
+
+bool networkModule(std::string_view module)
+{
+    return listed(kNetworkModules, lowered(module));
 }
 
 bool hexDigit(char c) noexcept
@@ -579,7 +586,7 @@ std::vector<CapabilityUse> classifyImports(const std::vector<ImportedFunction>& 
             if (systemModule(function.module)) {
                 note(Capability::Injection, label);
             }
-            if (listed(kNetworkModules, function.module)) {
+            if (networkModule(function.module)) {
                 note(Capability::Network, label);
             }
             continue;
@@ -600,7 +607,7 @@ std::vector<CapabilityUse> classifyImports(const std::vector<ImportedFunction>& 
         if (listed(kFileFunctions, name)) {
             note(Capability::Files, label);
         }
-        if ((listed(kNetworkModules, function.module) && !listed(kByteOrderFunctions, name)) ||
+        if ((networkModule(function.module) && !listed(kByteOrderFunctions, name)) ||
             listed(kNetworkFunctions, name)) {
             note(Capability::Network, label);
         }
@@ -651,9 +658,9 @@ PackageContents archiveContents(const std::filesystem::path& archive)
     return contents;
 }
 
-PackageContents directoryContents(const std::filesystem::path& directory)
+PackageContents directoryContents(const std::filesystem::path& directory, bool includeHidden)
 {
-    ArchiveListing listing = inspectDirectory(directory);
+    ArchiveListing listing = inspectDirectory(directory, ArchiveLimits{}, {}, includeHidden);
     PackageContents contents{.files = std::move(listing.files), .problems = std::move(listing.problems), .read = {}};
     contents.read = [directory](const std::string& path) -> std::optional<std::string> {
         if (!safeArchivePath(path)) {
@@ -805,15 +812,19 @@ NativeCheck checkNative(const PackageContents& contents, const Manifest& manifes
 {
     NativeCheck check;
     check.native = hasNativeCode(contents, manifest);
-    if (!check.native) {
-        return check;
-    }
+    check.signature = checkSignature(contents, manifest.authorKey);
     const auto refuse = [&check](NativeRefusal refusal, std::string detail) {
         if (severity(refusal) > severity(check.refusal)) {
             check.refusal = refusal;
             check.detail = std::move(detail);
         }
     };
+    if (check.signature.state == SignatureState::Invalid) {
+        refuse(NativeRefusal::BadSignature, check.signature.problem);
+    }
+    if (!check.native) {
+        return check;
+    }
     if (const auto problem = std::ranges::find(contents.problems, Severity::Error, &Diagnostic::severity);
         problem != contents.problems.end()) {
         refuse(NativeRefusal::Unreadable, std::string(codeName(problem->code)) + " " + problem->path);
@@ -877,10 +888,6 @@ NativeCheck checkNative(const PackageContents& contents, const Manifest& manifes
     check.restricted = manifest.contributes.native && manifest.contributes.native->sandbox == NativeSandbox::Restricted;
     if (check.restricted) {
         check.uncovered.clear();
-    }
-    check.signature = checkSignature(contents, manifest.authorKey);
-    if (check.signature.state == SignatureState::Invalid) {
-        refuse(NativeRefusal::BadSignature, check.signature.problem);
     }
     return check;
 }
