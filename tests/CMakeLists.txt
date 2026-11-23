@@ -535,6 +535,7 @@ if(GS_BUILD_APP)
             unit/app/RecordingSourceTests.cpp
             unit/app/ScriptRuntimeTests.cpp
             unit/app/ScriptWorkbenchTests.cpp
+            unit/app/ScreenshotTests.cpp
             unit/app/ScreenshotWaitsTests.cpp
             unit/app/SessionMetricsTests.cpp
             unit/app/SettingsCatalogExtensionTests.cpp
@@ -810,6 +811,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchConsole.h"
             "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.h"
+            "${PROJECT_SOURCE_DIR}/src/app/Screenshots.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/Screenshots.h"
             "${PROJECT_SOURCE_DIR}/src/app/SessionMetrics.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/SessionMetrics.h"
             "${PROJECT_SOURCE_DIR}/src/app/Settings.cpp"

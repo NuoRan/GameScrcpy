@@ -9,6 +9,7 @@
 #include <QUrl>
 #include <QVariantMap>
 
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -27,6 +28,7 @@ struct Recorder {
     std::vector<QStringList> launches;
     std::vector<std::pair<QStringList, QString>> installs;
     std::vector<std::pair<QStringList, QStringList>> pushes;
+    std::vector<QString> shots;
     QStringList refusing;
 
     DeviceBatch::Actions actions()
@@ -46,6 +48,11 @@ struct Recorder {
                 .pushFiles =
                     [this](const QStringList& serials, const QStringList& paths) {
                         pushes.emplace_back(serials, paths);
+                    },
+                .screenshot =
+                    [this](const QString& serial, std::function<void(bool, const QString&)> done) {
+                        shots.push_back(serial);
+                        done(true, QStringLiteral("D:/Shots/%1.png").arg(serial));
                     }};
     }
 };
@@ -306,4 +313,49 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
                            {QStringLiteral("state"), QStringLiteral("cancelled")}});
     CHECK(text(batch, 0, "status") == QStringLiteral("Cancelled"));
     CHECK(batch.running() == 2);
+}
+
+TEST_CASE("R10: a batch screenshot saves one picture for each selected phone that can take one")
+{
+    Recorder recorder;
+    DeviceBatch batch(recorder.actions());
+    batch.setPhones({{.serial = kA, .name = QStringLiteral("Pixel"), .online = true, .mirroring = true, .shot = true},
+                     {.serial = kB, .name = QStringLiteral("Mate"), .online = true},
+                     {.serial = kC, .name = QStringLiteral("Demo device"), .mirroring = true}});
+    CHECK_FALSE(batch.canScreenshot());
+    batch.setSelected(kA, true);
+    CHECK(batch.canScreenshot());
+    batch.setSelected(kB, true);
+    batch.setSelected(kC, true);
+    batch.screenshot();
+    CHECK(recorder.shots == std::vector<QString>{kA});
+    REQUIRE(batch.jobs().size() == 3);
+    CHECK(text(batch, 0, "kind") == QStringLiteral("screenshot"));
+    CHECK(text(batch, 0, "state") == QStringLiteral("done"));
+    CHECK(text(batch, 0, "name") == QStringLiteral("A.png"));
+    CHECK(text(batch, 0, "status") == QStringLiteral("Saved"));
+    CHECK(text(batch, 1, "state") == QStringLiteral("failed"));
+    CHECK(text(batch, 1, "status") == QStringLiteral("Not mirroring"));
+    CHECK(text(batch, 2, "state") == QStringLiteral("failed"));
+    CHECK(text(batch, 2, "status") == QStringLiteral("This phone cannot take screenshots"));
+    batch.setSelected(kA, false);
+    batch.setSelected(kC, false);
+    CHECK_FALSE(batch.canScreenshot());
+}
+
+TEST_CASE("R10: a screenshot that does not arrive fails its batch job")
+{
+    std::vector<std::function<void(bool, const QString&)>> waits;
+    DeviceBatch batch({.screenshot = [&waits](const QString&, std::function<void(bool, const QString&)> done) {
+                           waits.push_back(std::move(done));
+                       }});
+    batch.setPhones({{.serial = kA, .name = QStringLiteral("Pixel"), .mirroring = true, .shot = true}});
+    batch.setSelected(kA, true);
+    batch.screenshot();
+    REQUIRE(waits.size() == 1);
+    CHECK(text(batch, 0, "state") == QStringLiteral("running"));
+    CHECK(text(batch, 0, "status") == QStringLiteral("Saving…"));
+    waits.front()(false, QStringLiteral("The screenshot from the phone did not arrive"));
+    CHECK(text(batch, 0, "state") == QStringLiteral("failed"));
+    CHECK(text(batch, 0, "status") == QStringLiteral("The screenshot from the phone did not arrive"));
 }

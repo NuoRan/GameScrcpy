@@ -57,6 +57,11 @@ bool DeviceBatch::canPushFiles() const
     return canInstall();
 }
 
+bool DeviceBatch::canScreenshot() const
+{
+    return anySelected([](const BatchPhone& phone) { return phone.shot; });
+}
+
 QVariantList DeviceBatch::jobs() const
 {
     QVariantList list;
@@ -229,6 +234,42 @@ void DeviceBatch::pushFiles(const QList<QUrl>& files)
     }
 }
 
+void DeviceBatch::screenshot()
+{
+    if (!m_actions.screenshot || m_selected.isEmpty()) {
+        return;
+    }
+    const QStringList serials = m_selected;
+    for (const QString& serial : serials) {
+        const BatchPhone* phone = phoneOf(serial);
+        Job job{.kind = Kind::Screenshot, .serial = serial, .phone = phoneName(serial), .name = tr("Screenshot")};
+        if (phone == nullptr || !phone->shot) {
+            job.state = QStringLiteral("failed");
+            job.message = phone != nullptr && phone->mirroring ? tr("This phone cannot take screenshots")
+                                                               : tr("Not mirroring");
+            add(std::move(job));
+            continue;
+        }
+        job.state = QStringLiteral("running");
+        add(std::move(job));
+        const quint64 key = m_jobs.back().key;
+        m_actions.screenshot(serial, [this, key](bool ok, const QString& text) {
+            const auto found = std::ranges::find(m_jobs, key, &Job::key);
+            if (found == m_jobs.end()) {
+                return;
+            }
+            found->state = ok ? QStringLiteral("done") : QStringLiteral("failed");
+            if (ok && !text.isEmpty()) {
+                found->name = QFileInfo(text).fileName();
+            } else if (!ok) {
+                found->message = text;
+            }
+            emit jobsChanged();
+        });
+    }
+    emit jobsChanged();
+}
+
 void DeviceBatch::clearFinished()
 {
     if (std::erase_if(m_jobs, [](const Job& job) { return finished(job); }) > 0) {
@@ -277,7 +318,8 @@ DeviceBatch::Availability DeviceBatch::availability() const
             .task = canStartTask(),
             .app = canLaunchApp(),
             .install = canInstall(),
-            .push = canPushFiles()};
+            .push = canPushFiles(),
+            .shot = canScreenshot()};
 }
 
 void DeviceBatch::announce(const Availability& before)
@@ -355,6 +397,9 @@ QString DeviceBatch::statusOf(const Job& job)
     if (job.state == u"queued") {
         return tr("Waiting");
     }
+    if (job.state == u"running" && job.kind == Kind::Screenshot) {
+        return tr("Saving…");
+    }
     if (job.state == u"copying") {
         return tr("Copying %1%").arg(percent);
     }
@@ -373,6 +418,8 @@ QString DeviceBatch::statusOf(const Job& job)
             return tr("Installed");
         case Kind::File:
             return tr("In Download");
+        case Kind::Screenshot:
+            return tr("Saved");
         }
     }
     return job.state;
@@ -397,6 +444,8 @@ QString DeviceBatch::kindName(Kind kind)
         return QStringLiteral("apk");
     case Kind::File:
         return QStringLiteral("file");
+    case Kind::Screenshot:
+        return QStringLiteral("screenshot");
     }
     return {};
 }

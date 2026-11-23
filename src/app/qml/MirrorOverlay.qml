@@ -491,6 +491,8 @@ Item {
     DeviceCommand { id: settingsCommand; command: "device.settings" }
     DeviceCommand { id: disconnectCommand; command: "device.disconnect" }
     DeviceCommand { id: filesCommand; command: "device.files" }
+    DeviceCommand { id: screenshotCommand; command: "device.screenshot" }
+    DeviceCommand { id: screenshotCopyCommand; command: "device.screenshotCopy" }
     DeviceCommand { id: notificationsCommand; command: "device.notifications" }
     DeviceCommand { id: quickSettingsCommand; command: "device.quickSettings" }
     DeviceCommand { id: collapsePanelsCommand; command: "device.collapsePanels" }
@@ -1581,6 +1583,14 @@ Item {
                     objectName: "recordInMore"
                     commandState: recordCommand
                     visible: toolbar.tight && commandState.enabled
+                }
+                CommandMenuItem {
+                    objectName: "screenshotInMore"
+                    commandState: screenshotCommand
+                }
+                CommandMenuItem {
+                    objectName: "screenshotCopyInMore"
+                    commandState: screenshotCopyCommand
                 }
                 MenuItem {
                     objectName: "recordingsInMore"

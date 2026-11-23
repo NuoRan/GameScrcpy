@@ -94,6 +94,20 @@ public final class SystemSettings {
         call("PUT_system", name, extras);
     }
 
+    public String getGlobal(String name) throws PlatformException {
+        final Bundle extras = new Bundle();
+        extras.putInt(USER_KEY, USER_CURRENT);
+        final Bundle result = call("GET_global", name, extras);
+        return result == null ? null : result.getString(VALUE_KEY);
+    }
+
+    public void putGlobal(String name, String value) throws PlatformException {
+        final Bundle extras = new Bundle();
+        extras.putInt(USER_KEY, USER_CURRENT);
+        extras.putString(VALUE_KEY, value);
+        call("PUT_global", name, extras);
+    }
+
     private Bundle call(String method, String name, Bundle extras) throws PlatformException {
         final IBinder token = new Binder();
         final Object holder;

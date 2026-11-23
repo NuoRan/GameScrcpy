@@ -340,6 +340,16 @@ Item {
                     enabled: bar.batch.canPushFiles
                     onClicked: DialogFolders.open(filesDialog, "files")
                 }
+
+                Button {
+                    objectName: "batchScreenshot"
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    iconName: "camera"
+                    text: qsTr("Screenshot")
+                    enabled: bar.batch.canScreenshot
+                    onClicked: bar.batch.screenshot()
+                }
             }
 
             Button {

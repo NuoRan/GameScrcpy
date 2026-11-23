@@ -2,11 +2,14 @@
 
 #include "ProblemText.h"
 
+#include <gs/adb/ShellProtocol.h>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QMetaObject>
 #include <QStringView>
+#include <QtLogging>
 
 #include <algorithm>
 #include <system_error>
@@ -86,6 +89,18 @@ std::optional<std::filesystem::path> freeLocalPath(const std::filesystem::path& 
 bool finishedState(const QString& state)
 {
     return state == u"done" || state == u"failed" || state == u"cancelled";
+}
+
+void scanPushed(const adb::AdbClient& client, const QString& serial, const QString& remote)
+{
+    const QString command = mediaScanCommand(remote);
+    if (command.isEmpty()) {
+        return;
+    }
+    const adb::AdbResult<adb::ShellResult> scanned = client.shell(serial.toStdString(), command.toStdString());
+    if (!scanned || scanned->exitCode != 0) {
+        qWarning("media scan of %s on %s did not work", qUtf8Printable(remote), qUtf8Printable(serial));
+    }
 }
 
 }
@@ -178,6 +193,35 @@ QString windowsName(const QString& name)
         safe.prepend(u'_');
     }
     return safe;
+}
+
+bool mediaFile(const QString& name)
+{
+    static const QStringList kMediaSuffixes = [] {
+        QStringList suffixes{QStringLiteral("jpg"),  QStringLiteral("jpeg"), QStringLiteral("png"),
+                             QStringLiteral("gif"),  QStringLiteral("webp"), QStringLiteral("bmp"),
+                             QStringLiteral("heic"), QStringLiteral("heif"), QStringLiteral("dng"),
+                             QStringLiteral("tif"),  QStringLiteral("tiff"), QStringLiteral("mp4"),
+                             QStringLiteral("m4v"),  QStringLiteral("mkv"),  QStringLiteral("mov"),
+                             QStringLiteral("avi"),  QStringLiteral("3gp"),  QStringLiteral("3g2"),
+                             QStringLiteral("webm"), QStringLiteral("ts"),   QStringLiteral("m2ts"),
+                             QStringLiteral("mpg"),  QStringLiteral("mpeg"), QStringLiteral("mp3"),
+                             QStringLiteral("m4a"),  QStringLiteral("aac"),  QStringLiteral("flac"),
+                             QStringLiteral("wav"),  QStringLiteral("ogg"),  QStringLiteral("opus"),
+                             QStringLiteral("amr"),  QStringLiteral("mid"),  QStringLiteral("midi"),
+                             QStringLiteral("aiff"), QStringLiteral("wma")};
+        return suffixes;
+    }();
+    return kMediaSuffixes.contains(QFileInfo(name).suffix().toLower());
+}
+
+QString mediaScanCommand(const QString& remotePath)
+{
+    if (!mediaFile(remotePath)) {
+        return {};
+    }
+    return QStringLiteral("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d ") +
+           QString::fromStdString(adb::shellQuote("file://" + remotePath.toStdString()));
 }
 
 FileTransfers::FileTransfers(adb::AdbClient adb, QObject* parent) : QObject(parent), m_adb(adb)
@@ -413,7 +457,11 @@ FileTransfers::Outcome FileTransfers::pushItem(const Pending& pending, TransferJ
     job.remote = QString::fromStdString(*target);
     if (!folder) {
         const adb::AdbResult<void> pushed = m_adb.pushFile(serial, source, *target, progress, stop);
-        return pushed ? Outcome{} : Outcome{TransferState::Failed, failureText(pushed.error())};
+        if (!pushed) {
+            return {TransferState::Failed, failureText(pushed.error())};
+        }
+        scanPushed(m_adb, pending.serial, QString::fromStdString(*target));
+        return {};
     }
     std::vector<std::string> folders{*target};
     std::vector<std::pair<std::filesystem::path, std::string>> files;
@@ -463,6 +511,7 @@ FileTransfers::Outcome FileTransfers::pushItem(const Pending& pending, TransferJ
                                     {QString::fromStdWString(file.filename().wstring()), failureText(pushed.error())})
                         .summary};
         }
+        scanPushed(m_adb, pending.serial, QString::fromStdString(remote));
         offset += fileSize;
     }
     return {};
@@ -683,13 +732,18 @@ std::optional<DropNotice> DropFeedback::pushUpdated(const QVariantMap& job)
     const auto count = static_cast<int>(m_pushes.size());
     const auto pushed = static_cast<int>(std::ranges::count(m_pushes, QStringLiteral("done"), &Push::state));
     const auto failed = std::ranges::find(m_pushes, QStringLiteral("failed"), &Push::state);
+    const bool gallery = std::ranges::any_of(m_pushes, [](const Push& push) { return mediaFile(push.name); });
     DropNotice notice;
     notice.source = QString::fromLatin1(kPushSource);
     notice.clear = true;
     notice.progress = 1;
     if (pushed == count) {
-        notice.toast =
-            QCoreApplication::translate("DropFeedback", "Pushed %n file(s) to the Download folder", nullptr, count);
+        notice.toast = gallery ? QCoreApplication::translate("DropFeedback",
+                                                             "Pushed %n file(s) to the Download folder and added "
+                                                             "them to the phone's gallery",
+                                                             nullptr, count)
+                               : QCoreApplication::translate("DropFeedback",
+                                                             "Pushed %n file(s) to the Download folder", nullptr, count);
         notice.icon = QStringLiteral("check");
     } else if (failed == m_pushes.end()) {
         notice.toast = pushed > 0 ? QCoreApplication::translate(

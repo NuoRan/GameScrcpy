@@ -21,6 +21,7 @@ struct BatchPhone {
     bool online = false;
     bool mirroring = false;
     bool apps = false;
+    bool shot = false;
 
     friend bool operator==(const BatchPhone&, const BatchPhone&) = default;
 };
@@ -38,6 +39,7 @@ class DeviceBatch final : public QObject
     Q_PROPERTY(bool canLaunchApp READ canLaunchApp NOTIFY availabilityChanged FINAL)
     Q_PROPERTY(bool canInstall READ canInstall NOTIFY availabilityChanged FINAL)
     Q_PROPERTY(bool canPushFiles READ canPushFiles NOTIFY availabilityChanged FINAL)
+    Q_PROPERTY(bool canScreenshot READ canScreenshot NOTIFY availabilityChanged FINAL)
     Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged FINAL)
     Q_PROPERTY(int running READ running NOTIFY jobsChanged FINAL)
 
@@ -49,6 +51,7 @@ public:
         std::function<void(const QString& serial, const QString& package, const QString& label)> launchApp;
         std::function<void(const QStringList& serials, const QString& apkPath)> installApk;
         std::function<void(const QStringList& serials, const QStringList& localPaths)> pushFiles;
+        std::function<void(const QString& serial, std::function<void(bool, const QString&)>)> screenshot;
     };
 
     explicit DeviceBatch(Actions actions, QObject* parent = nullptr);
@@ -64,6 +67,7 @@ public:
     [[nodiscard]] bool canLaunchApp() const;
     [[nodiscard]] bool canInstall() const;
     [[nodiscard]] bool canPushFiles() const;
+    [[nodiscard]] bool canScreenshot() const;
     [[nodiscard]] QVariantList jobs() const;
     [[nodiscard]] int running() const;
 
@@ -74,6 +78,7 @@ public:
     Q_INVOKABLE void launchApp(const QString& package, const QString& label);
     Q_INVOKABLE void installApk(const QUrl& file);
     Q_INVOKABLE void pushFiles(const QList<QUrl>& files);
+    Q_INVOKABLE void screenshot();
     Q_INVOKABLE void clearFinished();
 
     void installUpdated(const QVariantMap& job);
@@ -87,7 +92,7 @@ signals:
     void jobsChanged();
 
 private:
-    enum class Kind : std::uint8_t { Task, App, Apk, File };
+    enum class Kind : std::uint8_t { Task, App, Apk, File, Screenshot };
 
     struct Job {
         quint64 key = 0;
@@ -111,6 +116,7 @@ private:
         bool app = false;
         bool install = false;
         bool push = false;
+        bool shot = false;
 
         friend bool operator==(const Availability&, const Availability&) = default;
     };

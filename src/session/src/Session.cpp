@@ -118,6 +118,7 @@ public:
         m_params.socketName = "gamescrcpy_" + m_id;
         m_params.linger = m_options.linger;
         m_params.logLevel = m_options.serverLogLevel;
+        m_params.stayAwake = m_options.stayAwake;
         m_videoConfig = m_options.video;
         m_onSessionThread.detach();
     }

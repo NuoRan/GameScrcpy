@@ -49,6 +49,7 @@ import com.gamescrcpy.server.device.ScreenPower;
 import com.gamescrcpy.server.device.ScreenStateReporter;
 import com.gamescrcpy.server.device.ScreenshotService;
 import com.gamescrcpy.server.device.ShowTouches;
+import com.gamescrcpy.server.device.StayAwake;
 import com.gamescrcpy.server.device.SystemPanels;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import com.gamescrcpy.server.input.InjectionReports;
@@ -83,6 +84,7 @@ import java.util.Map;
 final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     private static final String SHOW_TOUCHES = "show_touches";
+    private static final String STAY_ON_WHILE_PLUGGED_IN = "stay_on_while_plugged_in";
 
     private final VideoController video;
     private final AudioController audio = new AudioController(
@@ -93,6 +95,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final ScreenStateReporter screenState;
     private final OrientationLock orientation;
     private final ShowTouches touches;
+    private final StayAwake awake;
     private final ForegroundTracker foregroundState = new ForegroundTracker();
     private final ForegroundApps foreground;
     private final AppService apps;
@@ -105,7 +108,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private DisplayWatcher watcher;
     private volatile FrameEndpoint control;
 
-    ServerSessionHandler(VideoController video, int touchLeadMillis) {
+    ServerSessionHandler(VideoController video, int touchLeadMillis, boolean stayAwake) {
         this.video = video;
         Clipboard clipboard = null;
         try {
@@ -157,15 +160,32 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             Log.w("the orientation cannot be locked", e);
         }
         this.orientation = orientationLock;
-        ShowTouches showTouches = null;
+        SystemSettings systemSettings = null;
         try {
-            final SystemSettings settings = SystemSettings.create();
-            settings.getSystem(SHOW_TOUCHES);
-            showTouches = new ShowTouches(touchSetting(settings));
+            systemSettings = SystemSettings.create();
         } catch (PlatformException e) {
-            Log.w("touches cannot be shown on the phone, so latency cannot be measured with them", e);
+            Log.w("the phone's system settings cannot be reached", e);
+        }
+        ShowTouches showTouches = null;
+        if (systemSettings != null) {
+            try {
+                systemSettings.getSystem(SHOW_TOUCHES);
+                showTouches = new ShowTouches(touchSetting(systemSettings));
+            } catch (PlatformException e) {
+                Log.w("touches cannot be shown on the phone, so latency cannot be measured with them", e);
+            }
         }
         this.touches = showTouches;
+        StayAwake stay = null;
+        if (stayAwake && systemSettings != null) {
+            try {
+                systemSettings.getGlobal(STAY_ON_WHILE_PLUGGED_IN);
+                stay = new StayAwake(stayAwakeSetting(systemSettings));
+            } catch (PlatformException e) {
+                Log.w("the phone cannot be kept awake while it is plugged in", e);
+            }
+        }
+        this.awake = stay;
         ForegroundApps foregroundApps = null;
         try {
             foregroundApps = ForegroundApps.start(this::foregroundChanged, this::foregroundDisplay);
@@ -269,6 +289,13 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         if (screenState != null) {
             screenState.send();
+        }
+        if (awake != null) {
+            try {
+                awake.set(true);
+            } catch (PlatformException e) {
+                notice(ErrorCode.PERMISSION_DENIED, "the phone refused to stay awake: " + e.getMessage());
+            }
         }
     }
 
@@ -424,6 +451,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (touches != null) {
             touches.restore();
         }
+        if (awake != null) {
+            awake.restore();
+        }
         status.stop();
         control = null;
         video.connectionLost();
@@ -554,6 +584,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (touches != null) {
             touches.restore();
         }
+        if (awake != null) {
+            awake.restore();
+        }
     }
 
     private static DeviceStatusSampler.Battery batteryBroadcast() {
@@ -575,6 +608,20 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
             @Override
             public void put(String value) throws PlatformException {
                 settings.putSystem(SHOW_TOUCHES, value);
+            }
+        };
+    }
+
+    private static StayAwake.Store stayAwakeSetting(SystemSettings settings) {
+        return new StayAwake.Store() {
+            @Override
+            public String get() throws PlatformException {
+                return settings.getGlobal(STAY_ON_WHILE_PLUGGED_IN);
+            }
+
+            @Override
+            public void put(String value) throws PlatformException {
+                settings.putGlobal(STAY_ON_WHILE_PLUGGED_IN, value);
             }
         };
     }

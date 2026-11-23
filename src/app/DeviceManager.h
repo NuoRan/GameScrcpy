@@ -49,6 +49,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -278,6 +279,10 @@ public:
     Q_INVOKABLE void setDiagnostics(const QString& serial, bool shown);
     Q_INVOKABLE void setScreenOff(const QString& serial, bool off);
     Q_INVOKABLE void wakeScreen(const QString& serial);
+    Q_INVOKABLE void saveScreenshot(const QString& serial);
+    Q_INVOKABLE void copyScreenshot(const QString& serial);
+    Q_INVOKABLE void reboot(const QString& serial, int mode);
+    void requestReboot(const QString& serial, int mode);
     Q_INVOKABLE void setOrientation(const QString& serial, int orientation);
     Q_INVOKABLE void setTransport(const QString& serial, int transport);
     Q_INVOKABLE void showWindow(const QString& serial);
@@ -386,6 +391,7 @@ public:
     bool setAudioTap(const QString& serial,
                      std::function<void(std::span<const float>, int, int, std::int64_t)> tap);
     bool requestScreenshot(const QString& serial, std::function<void(const QImage&)> done);
+    bool captureScreenshot(const QString& serial, bool copy, std::function<void(bool, const QString&)> done);
     [[nodiscard]] QString startScriptJob(const QString& serial, ScriptJob job, quint64& number);
     void stopScriptJob(quint64 number);
     [[nodiscard]] ProfileEditor* editorOf(const QString& serial) const;
@@ -420,6 +426,7 @@ signals:
     void extensionStopped(const QString& name);
     void linkRevisionChanged();
     void quittingChanged();
+    void rebootRequested(const QString& serial, const QString& name, int mode);
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
     void captureProbeUnstable(int ticket, const QString& captureSerial);
 
@@ -921,6 +928,8 @@ private:
     int m_backgroundRevision = 0;
     std::uint32_t m_lastShot = 0;
     std::jthread m_starter;
+    std::jthread m_rebootTask;
+    std::atomic<bool> m_rebooting{false};
     std::unique_ptr<FileTransfers> m_transfers;
     std::unique_ptr<PhoneFiles> m_files;
     std::map<QString, DropFeedback> m_drops;

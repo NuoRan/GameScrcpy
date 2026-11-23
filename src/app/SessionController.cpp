@@ -1087,6 +1087,7 @@ void SessionController::start(session::TransportChoice transport, const settings
     m_orientation = protocol::OrientationMode::Follow;
     session::SessionOptions options;
     options.clientVersion = std::string(buildInfo().version);
+    options.stayAwake = settings.display.stayAwake;
     protocol::ConfigureVideo video;
     switch (settings.video.codec) {
     case settings::Codec::H264:

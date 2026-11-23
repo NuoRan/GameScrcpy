@@ -43,6 +43,9 @@ public:
     void connectOverNetwork(const QString& serial, const QString& name) override;
     void setRecording(const QString& serial, bool on) override;
     void showSystemPanel(const QString& serial, protocol::SystemPanelAction action) override;
+    void saveScreenshot(const QString& serial) override;
+    void copyScreenshot(const QString& serial) override;
+    void requestReboot(const QString& serial, int mode) override;
 
 private:
     DeviceManager& m_devices;

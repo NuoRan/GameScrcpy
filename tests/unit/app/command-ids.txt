@@ -34,7 +34,12 @@ device.orientation.portrait
 device.profile.next
 device.profile.previous
 device.quickSettings
+device.reboot
+device.rebootBootloader
+device.rebootRecovery
 device.screenOff
+device.screenshot
+device.screenshotCopy
 device.settings
 device.showWindow
 device.toolbar

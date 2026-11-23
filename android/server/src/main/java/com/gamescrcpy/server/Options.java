@@ -21,9 +21,10 @@ public final class Options {
     public final String logLevel;
     public final int touchLeadMillis;
     public final int blockInput;
+    public final boolean stayAwake;
 
     private Options(int protocolVersion, String socketName, boolean udp, int udpPort, long lingerMillis,
-                    String logLevel, int touchLeadMillis, int blockInput) {
+                    String logLevel, int touchLeadMillis, int blockInput, boolean stayAwake) {
         this.protocolVersion = protocolVersion;
         this.socketName = socketName;
         this.udp = udp;
@@ -32,6 +33,7 @@ public final class Options {
         this.logLevel = logLevel;
         this.touchLeadMillis = touchLeadMillis;
         this.blockInput = blockInput;
+        this.stayAwake = stayAwake;
     }
 
     public static Options parse(String... args) {
@@ -46,6 +48,7 @@ public final class Options {
         String log = "info";
         int lead = DEFAULT_TOUCH_LEAD_MILLIS;
         int block = BLOCK_INPUT_AUTOMATIC;
+        boolean awake = false;
         for (int i = 1; i < args.length; ++i) {
             final int equals = args[i].indexOf('=');
             if (equals <= 0) {
@@ -75,6 +78,12 @@ public final class Options {
                     }
                     block = value.equals("1") ? BLOCK_INPUT_ON : BLOCK_INPUT_OFF;
                 }
+                case "stayAwake" -> {
+                    if (!value.matches("0|1")) {
+                        throw new IllegalArgumentException("malformed stayAwake: " + value);
+                    }
+                    awake = value.equals("1");
+                }
                 case "log" -> {
                     if (!value.matches("trace|debug|info|warning|error")) {
                         throw new IllegalArgumentException("unknown log level: " + value);
@@ -87,7 +96,7 @@ public final class Options {
         if (socket == null) {
             throw new IllegalArgumentException("missing socket=<name>");
         }
-        return new Options(version, socket, udp, udpPort, linger, log, lead, block);
+        return new Options(version, socket, udp, udpPort, linger, log, lead, block, awake);
     }
 
     public static byte[] readToken(InputStream input) throws IOException {

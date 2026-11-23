@@ -6,13 +6,15 @@ import GameScrcpy.App
 SettingRow {
     id: row
 
-    fact: Recordings.location
+    property var folderSource: Recordings
+
+    fact: row.folderSource.location
 
     Button {
         objectName: "chooseFolder"
         text: qsTr("Change…")
         onClicked: {
-            picker.currentFolder = Recordings.ensureLocation()
+            picker.currentFolder = row.folderSource.ensureLocation()
             picker.open()
         }
     }
@@ -21,7 +23,7 @@ SettingRow {
         id: picker
 
         title: row.title
-        currentFolder: Recordings.locationUrl
-        onAccepted: row.commit(Recordings.folderOf(picker.selectedFolder))
+        currentFolder: row.folderSource.locationUrl
+        onAccepted: row.commit(row.folderSource.folderOf(picker.selectedFolder))
     }
 }

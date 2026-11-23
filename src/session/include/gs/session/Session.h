@@ -22,6 +22,7 @@ struct SessionOptions {
     std::optional<protocol::ConfigureVideo> video;
     std::optional<protocol::ConfigureAudio> audio;
     bool bulk = false;
+    bool stayAwake = false;
 
     std::chrono::milliseconds handshakeTimeout{5000};
     std::chrono::milliseconds pingInterval{1000};

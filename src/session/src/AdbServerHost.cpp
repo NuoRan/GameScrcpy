@@ -244,6 +244,11 @@ std::string blockInputArgument()
     return block ? std::format(" blockInput={}", *block) : std::string{};
 }
 
+std::string stayAwakeArgument(const LaunchParams& params)
+{
+    return params.stayAwake ? std::string(" stayAwake=1") : std::string{};
+}
+
 }
 
 std::string serverCommand(const ServerPackage& package, const LaunchParams& params, std::string_view extra)
@@ -252,7 +257,8 @@ std::string serverCommand(const ServerPackage& package, const LaunchParams& para
                        adb::shellQuote(package.remotePath()), protocol::kProtocolVersion,
                        adb::shellQuote("socket=" + params.socketName),
                        adb::shellQuote(std::format("lingerMs={}", params.linger.count())),
-                       adb::shellQuote("log=" + params.logLevel), extra, touchLeadArgument(), blockInputArgument());
+                       adb::shellQuote("log=" + params.logLevel), extra, touchLeadArgument(), blockInputArgument()) +
+           stayAwakeArgument(params);
 }
 
 std::string serverInput(const LaunchParams& params)

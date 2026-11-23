@@ -49,6 +49,8 @@ struct DeviceFacts {
     bool noPicture = false;
     bool recording = false;
     bool systemPanel = false;
+    bool screenshot = false;
+    bool reboot = false;
 };
 
 class DeviceCommandHost
@@ -87,6 +89,9 @@ public:
     virtual void connectOverNetwork(const QString&, const QString&) {}
     virtual void setRecording(const QString&, bool) {}
     virtual void showSystemPanel(const QString&, protocol::SystemPanelAction) {}
+    virtual void saveScreenshot(const QString&) {}
+    virtual void copyScreenshot(const QString&) {}
+    virtual void requestReboot(const QString&, int) {}
 };
 
 using UiRequest = std::function<void(const QString& id, const QString& target)>;
