@@ -87,6 +87,8 @@ Choose **More > Measure the real latency**. While it runs, the phone shows a dot
 
 On the **Devices** page, **More > Apps** on a mirrored phone lists its apps and games. Start one on the phone or, where the phone supports it, on an independent display: it opens in its own window and the phone's screen is not affected.
 
+To fill your computer screen in full screen without stretching, choose **Match the computer screen** under **Settings > Mirroring & quality > Independent display resolution**, then start the game on an independent display. Some apps do not run on an independent display.
+
 ## Closing
 
 Closing the mirror window ends mirroring for that phone. While you edit the key mapping, the close button asks in the middle of the window whether to **Leave editing** (which saves, like **Done**, and keeps the window open) or **Close the mirror window**; tick **Don't ask again** and it stops asking, and you can change it back under **Closing while editing keys** in **Settings > Mirroring & quality > Display**. If you choose to close with changes that are not saved, GameScrcpy asks about saving first.

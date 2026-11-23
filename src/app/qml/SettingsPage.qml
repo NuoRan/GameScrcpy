@@ -486,8 +486,11 @@ Item {
                         id: independentSize
 
                         path: "independentDisplay.size"
-                        labels: ({ same: qsTr("Same as the phone"), "720p": "720p", "1080p": "1080p",
-                                   "1440p": "1440p", custom: qsTr("Custom…") })
+                        labels: ({ same: qsTr("Same as the phone"), screen: qsTr("Match the computer screen"),
+                                   "720p": "720p", "1080p": "1080p", "1440p": "1440p", custom: qsTr("Custom…") })
+                        fact: independentSize.value === "screen"
+                              ? qsTr("Apps on an independent display get the shape of your computer screen, so full screen fills it without stretching.")
+                              : ""
                     }
                     NumberSetting {
                         objectName: "independentDisplayWidth"

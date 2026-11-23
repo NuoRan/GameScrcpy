@@ -244,6 +244,24 @@ TEST_CASE("a global value is reported once, and appearance changes are reported 
     CHECK(appearance == 1);
 }
 
+TEST_CASE("R10: an independent display set to the computer screen's shape is kept and read back")
+{
+    const TemporaryDirectory directory;
+    const QString size = QStringLiteral("independentDisplay.size");
+    {
+        AppSettings settings(directory.path());
+        CHECK(settings.values().value(size).toString() == QStringLiteral("same"));
+        CHECK(settings.setValue(size, QStringLiteral("screen")));
+        CHECK(settings.values().value(size).toString() == QStringLiteral("screen"));
+        CHECK_FALSE(settings.setValue(size, QStringLiteral("monitor")));
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK(settings.values().value(size).toString() == QStringLiteral("screen"));
+        CHECK(settings.setValue(size, QStringLiteral("same")));
+    }
+}
+
 TEST_CASE("R10: each file dialog purpose keeps its own last folder and that is not one of the settings")
 {
     const TemporaryDirectory directory;
