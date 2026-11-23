@@ -641,6 +641,11 @@ QString DeviceManager::setupAction() const
     return m_package ? m_adbAction : FailureAdvice::forMissingPackage().action;
 }
 
+QString DeviceManager::setupDetail() const
+{
+    return m_package && m_adbFailure ? QString::fromStdString(m_adbFailure->detail) : QString();
+}
+
 bool DeviceManager::canRetryAdb() const
 {
     return m_package && !m_adbReady && !m_adbProblem.isEmpty();
@@ -2908,6 +2913,9 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         m_adbReady = false;
         session::SessionFailure failure;
         failure.kind = session::FailureKind::AdbUnavailable;
+        if (update.problem) {
+            failure.detail = update.problem->message;
+        }
         setAdbFailure(failure);
         emit setupChanged();
     } else if (!m_adbReady) {

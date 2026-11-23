@@ -321,6 +321,7 @@ Item {
             tone: "warn"
             title: DeviceManager.setupProblem
             detail: DeviceManager.setupAction
+            technicalDetail: DeviceManager.setupDetail
             actionText: DeviceManager.canRetryAdb ? qsTr("Retry") : ""
             actionEnabled: retryCommand.enabled
             onActionTriggered: retryCommand.trigger()

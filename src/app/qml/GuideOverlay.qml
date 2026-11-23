@@ -717,6 +717,7 @@ T.Popup {
                         tone: "warn"
                         title: DeviceManager.setupProblem
                         detail: DeviceManager.setupAction
+                        technicalDetail: DeviceManager.setupDetail
                     }
 
                     Row {

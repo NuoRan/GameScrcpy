@@ -528,11 +528,13 @@ private:
         bool wentAway = away;
         std::optional<std::uint64_t> fresh;
         bool exited = false;
+        std::optional<adb::AdbError> outage;
         {
             const adb::DeviceTracker tracker(m_client.port(), [&](const adb::TrackerUpdate& update) {
                 const std::lock_guard lock(m_mutex);
                 if (!update.serverAvailable) {
                     serverRestarted = true;
+                    outage = update.problem;
                     return;
                 }
                 const auto entry = std::ranges::find(update.devices, m_serial, &adb::DeviceEntry::serial);
@@ -553,9 +555,12 @@ private:
             return makeUnexpected(failure(FailureKind::ServerEnded, "the server exited while the connection was lost"));
         }
         if (!fresh) {
-            return makeUnexpected(stop.stop_requested() ? cancelled()
-                                                        : failure(FailureKind::ConnectionLost,
-                                                                  "the device did not come back on adb"));
+            if (stop.stop_requested()) {
+                return makeUnexpected(cancelled());
+            }
+            const std::string reason = outage ? std::format("the device did not come back on adb: {}", outage->message)
+                                              : std::string("the device did not come back on adb");
+            return makeUnexpected(failure(FailureKind::ConnectionLost, reason));
         }
         log::info(kLog, "[{}] the device is back on adb", m_id);
         return {};
