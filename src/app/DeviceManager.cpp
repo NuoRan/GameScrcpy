@@ -8835,13 +8835,13 @@ bool DeviceManager::carded(const Row& row) const
     const auto chosen = m_chosenLink.find(identity);
     const auto score = [&](const Row& candidate) {
         const bool online = candidate.reach == DeviceReach::Online && candidate.state == adb::DeviceState::Device;
-        return std::tuple(active(candidate.session.phase), online && candidate.deviceId == identity,
-                          online && chosen != m_chosenLink.end() && chosen->second == candidate.serial, online,
-                          !candidate.aoaOnly, !isWireless(candidate.serial));
+        return std::tuple(active(candidate.session.phase), online && chosen != m_chosenLink.end() &&
+                                                               chosen->second == candidate.serial,
+                          online, !candidate.aoaOnly, !isWireless(candidate.serial));
     };
     const Row* best = nullptr;
     for (const Row& candidate : m_rows) {
-        if (identityOf(candidate) != identity || (best != nullptr && &candidate == best)) {
+        if (identityOf(candidate) != identity) {
             continue;
         }
         if (best == nullptr || score(candidate) > score(*best)) {
@@ -8880,10 +8880,11 @@ void DeviceManager::chooseLink(const QString& serial)
         return;
     }
     const Row& row = m_rows[static_cast<std::size_t>(index)];
-    if (row.deviceId.isEmpty() || row.demo != nullptr) {
+    const QString identity = identityOf(row);
+    if (identity.isEmpty() || row.demo != nullptr) {
         return;
     }
-    m_chosenLink[row.deviceId] = serial;
+    m_chosenLink[identity] = serial;
     qInfo("%s will connect over %s", qUtf8Printable(row.name()), qUtf8Printable(attachmentName(serial)));
     rowChanged(index);
 }
