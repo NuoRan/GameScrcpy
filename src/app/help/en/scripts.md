@@ -91,7 +91,7 @@ A file is either a blueprint or code:
 | `library.ts` | `library.gsbp` |
 | `component.ts` in the component library | `component.gsbp` in the component library |
 
-- **Make one**: choose **Blueprint** or **Code** under **New** next to the left column's title. When the profile has no logic, the big button is **New blueprint**. The file tree's **+** and the key mapping editor can make them too.
+- **Make one**: choose **Blueprint**, **Code** or **Code function library** under **New** next to the left column's title. When the profile has no logic, the big button is **New blueprint**. The file tree's **+** and the key mapping editor can make them too.
 - **Both run**: with `logic.ts` and `logic.gsbp` both present, both receive their events. The files do not see each other's variables: share data through the profile variables (`vars`) or the globals (`globals`), and reach other components through `controls.<code name>`.
 - **A blueprint uses code**: as in Unreal, code declares and blueprints use or implement. Functions `export`ed from `library.ts` are blocks marked **Code**, with their TypeScript parameter and return types and the JSDoc tags `@category`, `@displayName`, `@keywords`, `@pure` and `@deprecated`; dispatchers made with `createDispatcher` are events every blueprint can handle and call; exported enums and data-only interfaces are blueprint types; and methods of a component class marked `@blueprintEvent` can be overridden by blueprint components. See [Code and blueprints](help:blueprints#code).
 - **Code uses a blueprint**: a blueprint's public functions and custom events can be imported, `import { combo } from "./logic.gsbp";`, with completion and type checking. A public event dispatcher is called directly to fire it.

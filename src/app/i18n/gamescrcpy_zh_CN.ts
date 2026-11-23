@@ -1800,7 +1800,7 @@
     </message>
     <message>
         <source>While held</source>
-        <translation>按住时</translation>
+        <translation>按住</translation>
     </message>
     <message>
         <source>Tap</source>
@@ -2931,8 +2931,8 @@
         <translation>绑定设置</translation>
     </message>
     <message>
-        <source>Make Event</source>
-        <translation>创建事件</translation>
+        <source>Make Event Dispatcher</source>
+        <translation>创建事件分派器</translation>
     </message>
     <message>
         <source>Input Keys</source>

@@ -399,6 +399,15 @@ TEST_CASE("the script API reference from sdk/docs is bundled under its own group
     CHECK(overview.contains(QStringLiteral("(help:api/touch)")));
     CHECK_FALSE(overview.contains(QStringLiteral(".md)")));
     CHECK(listed(help.contents(), QStringLiteral("label")).contains(QStringLiteral("脚本接口")));
+    int namespaces = 0;
+    for (const QVariant& value : help.contents()) {
+        const QVariantMap entry = value.toMap();
+        namespaces += entry.value(QStringLiteral("namespace")).toBool() ? 1 : 0;
+        if (entry.value(QStringLiteral("slug")).toString() == QStringLiteral("api/globals")) {
+            CHECK_FALSE(entry.value(QStringLiteral("namespace")).toBool());
+        }
+    }
+    CHECK(namespaces == pages.size() - 2);
 }
 
 TEST_CASE("help shows the Chinese articles for a Chinese interface, follows a language change and falls back to English (REL-003)")

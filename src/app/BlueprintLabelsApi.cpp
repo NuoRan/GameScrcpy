@@ -186,7 +186,7 @@ constexpr ApiLabel kLabels[] = {
     {"CapturedImage.region", QT_TRANSLATE_NOOP("Blueprint", "Region")},
     {"CapturedImage.width", QT_TRANSLATE_NOOP("Blueprint", "Width")},
     {"Component.bind", QT_TRANSLATE_NOOP("Blueprint", "Bind Setting")},
-    {"Component.event", QT_TRANSLATE_NOOP("Blueprint", "Make Event")},
+    {"Component.event", QT_TRANSLATE_NOOP("Blueprint", "Make Event Dispatcher")},
     {"Component.hint", QT_TRANSLATE_NOOP("Blueprint", "Key Hint")},
     {"Component.id", QT_TRANSLATE_NOOP("Blueprint", "ID")},
     {"Component.inputs", QT_TRANSLATE_NOOP("Blueprint", "Input Keys")},

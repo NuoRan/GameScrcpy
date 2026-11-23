@@ -28,7 +28,8 @@ Item {
         let moreAt = -1
         for (const entry of contents) {
             if (entry.kind === "reference" && entry.slug !== "api") {
-                namespaces += 1
+                if (entry.namespace === true)
+                    namespaces += 1
                 if (page.apiOpen || page.inReference)
                     list.push(entry)
                 moreAt = list.length

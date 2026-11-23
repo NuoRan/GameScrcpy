@@ -936,7 +936,9 @@ QVariantList HelpLibrary::listed() const
                                     {u"title"_s, pick(topic.titles, m_language)},
                                     {u"icon"_s, topic.icon},
                                     {u"iconPath"_s, topic.iconPath},
-                                    {u"tile"_s, topic.tile}});
+                                    {u"tile"_s, topic.tile},
+                                    {u"namespace"_s, topic.reference && topic.slug != u"api"_s
+                                                         && topic.slug != u"api/globals"_s}});
         const HelpDocument* document = pickOf(topic.documents, m_language);
         if (words.isEmpty() || document == nullptr) {
             continue;

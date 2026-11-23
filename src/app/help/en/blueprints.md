@@ -7,7 +7,7 @@ How code files are laid out and how the two call each other is in [Getting start
 In the logic view (**Edit logic** under **More** on the mirror window, **Edit logic…** on a profile's card, or **Logic** on the key mapping editor's top bar), the left side is **My blueprint** while a blueprint is open and the file tree while a code file is open.
 
 - **When the profile has no logic yet**: the big button in the middle is **New blueprint**. It writes `logic.gsbp` into the profile folder and places an **On Logic Loaded** event.
-- **When it has logic already**: **New** next to the left column's title lists **Blueprint** (recommended), **Code**, **Blueprint function library** and **Blueprint interface**. **Blueprint** makes a profile blueprint; when `logic.gsbp` already exists it just opens it.
+- **When it has logic already**: **New** next to the left column's title lists **Blueprint** (recommended), **Blueprint function library**, **Blueprint interface**, **Code** and **Code function library**. **Blueprint** makes a profile blueprint; when `logic.gsbp` already exists it just opens it.
 - **In the file tree**: while a code file is open, **+** next to the left column's title offers **Profile blueprint**, **Blueprint library**, **Component blueprint: <name>**, **Code file…** and **File…**.
 
 | File | What it is |
@@ -70,7 +70,7 @@ The blocks after the insertion move right to make room, and the whole insertion 
 | Code | The profile's code files; a click opens the code view. |
 | Bookmarks | Places you saved (see [Find, find references and bookmarks](help:blueprints#find)). |
 
-A section with **+** at the right of its title adds to that section; right-clicking an item allows editing, renaming, deleting and finding its references. **New** next to the title makes a file (a blueprint, code, a blueprint function library, a blueprint interface).
+A section with **+** at the right of its title adds to that section; right-clicking an item allows editing, renaming, deleting and finding its references. **New** next to the title makes a file (a blueprint, a blueprint function library, a blueprint interface, code, a code function library).
 
 The tabs along the top switch between event graphs, functions, macros and state machines; inside a state machine or a collapsed graph, a breadcrumb appears under the tabs, and a click on an earlier name goes back.
 

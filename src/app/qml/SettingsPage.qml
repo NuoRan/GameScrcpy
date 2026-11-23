@@ -21,6 +21,28 @@ Item {
     readonly property var settingsPanels: ExtensionPanels.panels.filter(entry => entry.where === "settings")
     readonly property bool extensionsShown: SettingsCatalog.extensionGroups.length > 0 || page.settingsPanels.length > 0
 
+    readonly property var navGroups: {
+        if (!SettingsCatalog.scoped)
+            return page.groups
+        const pages = SettingsCatalog.perDevicePages
+        const list = []
+        let heading = null
+        for (const entry of page.groups) {
+            if (entry.label !== undefined) {
+                heading = entry
+                continue
+            }
+            if (pages.indexOf(entry.name) < 0)
+                continue
+            if (heading !== null) {
+                list.push(heading)
+                heading = null
+            }
+            list.push(entry)
+        }
+        return list
+    }
+
     readonly property var groups: [
         { name: "video", text: qsTr("Mirroring & quality"), icon: "monitor" },
         { name: "audio", text: qsTr("Audio"), icon: "volume-2" },
@@ -195,6 +217,15 @@ Item {
         command: "settings.search"
     }
 
+    Connections {
+        target: SettingsCatalog
+
+        function onScopeChanged() {
+            if (SettingsCatalog.scoped)
+                page.openDevicePage()
+        }
+    }
+
     CommandState {
         id: hintsCommand
 
@@ -277,7 +308,7 @@ Item {
             spacing: Theme.space.xxs
 
             Repeater {
-                model: page.groups
+                model: page.navGroups
 
                 delegate: Item {
                     id: entry
