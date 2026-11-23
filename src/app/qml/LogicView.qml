@@ -810,13 +810,6 @@ Item {
         function onFocusRequested(key: string) {
             blueprintCanvas.revealNode(key)
         }
-
-        function onViewStateChanged() {
-            if (blueprintCanvas === null)
-                return
-            const state = blueprintModel.viewState ?? {}
-            blueprintCanvas.applyView(Number(state.x ?? 0), Number(state.y ?? 0), Number(state.zoom ?? 1))
-        }
     }
 
     Shortcut {

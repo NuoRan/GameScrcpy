@@ -9,6 +9,9 @@ Item {
     width: 1280
     height: 980
 
+    property var selectionKeys: []
+    property var storedView: ({ x: 0, y: 0, zoom: 1 })
+
     BlueprintMock {
         id: mock
     }
@@ -17,8 +20,12 @@ Item {
         id: canvas
 
         anchors.fill: parent
+        selection: root.selectionKeys
+        viewState: root.storedView
         check: mock.check
         catalog: mock.catalog
+        onSelectionEdited: keys => root.selectionKeys = keys
+        onViewEdited: (x, y, zoom) => root.storedView = { x: x, y: y, zoom: zoom }
         onInsertRequested: (wire, node) => mock.insertOnWire(wire, node)
     }
 
@@ -135,11 +142,11 @@ Item {
             failOnWarning(/.?/)
             canvas.graph = { key: "reset", kind: "events", nodes: [], wires: [], comments: [] }
             canvas.graph = mock.eventGraph()
-            canvas.selection = []
+            root.selectionKeys = []
             canvas.snap = false
             canvas.pendingFocus = ""
             canvas.favorites = []
-            canvas.viewState = { x: 0, y: 0, zoom: 1 }
+            root.storedView = { x: 0, y: 0, zoom: 1 }
             mock.calls = []
             for (const spy of [connects, rewires, disconnects, additions, removals, moves, values, selections,
                                views, sizes, inserts, profileFinds, favorites, alignments, watches])
@@ -478,6 +485,65 @@ Item {
             compare(canvas.selection, [])
         }
 
+        function test_R11_anOutsideSelectionMovesTheHighlightAfterTheCanvasSelected() {
+            const fTap = findChild(canvas, "bpNode_fTap")
+            mouseClick(fTap, fTap.width / 2, Theme.size.bpHeader / 2)
+            compare(canvas.selection, ["fTap"])
+            verify(fTap.selected)
+            root.selectionKeys = ["pick"]
+            wait(0)
+            compare(canvas.selection, ["pick"])
+            verify(!fTap.selected)
+            verify(findChild(canvas, "bpNode_pick").selected)
+        }
+
+        function test_R11_aPanSendsOneViewEditWhenTheDragEnds() {
+            const before = views.count
+            mousePress(canvas, 1120, 600, Qt.MiddleButton)
+            for (let step = 1; step <= 6; ++step)
+                mouseMove(canvas, 1120 + step * 10, 600, -1, Qt.MiddleButton)
+            compare(views.count, before)
+            compare(canvas.viewState.x, 0)
+            mouseRelease(canvas, 1180, 600, Qt.MiddleButton)
+            compare(views.count, before + 1)
+            compare(argsOf(views, before), [-60, 0, 1])
+        }
+
+        function test_R11_aViewFromOutsideMovesTheCanvasAfterAPan() {
+            const before = views.count
+            mousePress(canvas, 1120, 600, Qt.MiddleButton)
+            for (let step = 1; step <= 4; ++step)
+                mouseMove(canvas, 1120 + step * 10, 600 + step * 5, -1, Qt.MiddleButton)
+            mouseRelease(canvas, 1160, 620, Qt.MiddleButton)
+            compare(views.count, before + 1)
+            compare(canvas.viewState.x, -40)
+            compare(canvas.viewState.y, -20)
+            views.clear()
+            root.storedView = { x: 100, y: 50, zoom: 1.5 }
+            wait(0)
+            compare(views.count, 0)
+            compare(canvas.zoom, 1.5)
+            const at = findChild(canvas, "bpNode_fTap").mapToItem(canvas, 0, 0)
+            fuzzyCompare(at.x, -90, 1)
+            fuzzyCompare(at.y, 15, 1)
+        }
+
+        function test_R11_aFocusRequestSelectsAndCentresTheNode() {
+            const fTap = findChild(canvas, "bpNode_fTap")
+            mouseClick(fTap, fTap.width / 2, Theme.size.bpHeader / 2)
+            compare(canvas.selection, ["fTap"])
+            const before = views.count
+            root.selectionKeys = ["find"]
+            canvas.revealNode("find")
+            tryVerify(() => views.count > before && !canvas.animating)
+            compare(canvas.selection, ["find"])
+            verify(findChild(canvas, "bpNode_find").selected)
+            verify(!fTap.selected)
+            const find = findChild(canvas, "bpNode_find")
+            fuzzyCompare(canvas.viewState.x + canvas.width / 2, find.x + find.width / 2, 1)
+            fuzzyCompare(canvas.viewState.y + canvas.height / 2, find.y + find.height / 2, 1)
+        }
+
         function test_draggingANodeEmitsMovedWithSnap() {
             canvas.snap = true
             const fTap = findChild(canvas, "bpNode_fTap")
@@ -586,7 +652,7 @@ Item {
         }
 
         function test_fitAndFrameChangeTheView() {
-            canvas.viewState = { x: 600, y: 500, zoom: 1.5 }
+            root.storedView = { x: 600, y: 500, zoom: 1.5 }
             canvas.fit()
             tryVerify(() => views.count > 0 && !canvas.animating)
             verify(canvas.viewState.zoom < 1)
@@ -601,7 +667,7 @@ Item {
         }
 
         function test_r10_revealTopLeftKeepsTheZoomAndShowsTheTopLeft() {
-            canvas.applyView(800, 600, 1.5)
+            root.storedView = { x: 800, y: 600, zoom: 1.5 }
             wait(0)
             canvas.revealTopLeft()
             tryVerify(() => views.count > 0)
@@ -723,7 +789,7 @@ Item {
         }
 
         function test_shiftAAsksToAlignLeft() {
-            canvas.selection = ["fTap", "pick"]
+            root.selectionKeys = ["fTap", "pick"]
             wait(0)
             keyClick(Qt.Key_A, Qt.ShiftModifier)
             compare(alignments.count, 1)
@@ -733,7 +799,7 @@ Item {
         function test_qStraightensTheWireBetweenTwoSelectedBlocks() {
             const from = centerOf(pinItem("aiming", "value", true))
             const to = centerOf(pinItem("branch", "cond", false))
-            canvas.selection = ["aiming", "branch"]
+            root.selectionKeys = ["aiming", "branch"]
             wait(0)
             keyClick(Qt.Key_Q)
             compare(moves.count, 1)
@@ -838,7 +904,7 @@ Item {
 
         function test_eachPageBringsBackItsOwnView() {
             canvas.graph = mock.eventGraph()
-            canvas.viewState = { x: 100, y: 50, zoom: 1.5 }
+            root.storedView = { x: 100, y: 50, zoom: 1.5 }
             compare(canvas.zoom, 1.5)
             let tap = findChild(canvas, "bpNode_fTap")
             let at = tap.mapToItem(canvas, 0, 0)
@@ -846,7 +912,7 @@ Item {
             fuzzyCompare(at.y, 15, 1)
 
             canvas.graph = mock.controlGraph()
-            canvas.viewState = { x: 0, y: 0, zoom: 1 }
+            root.storedView = { x: 0, y: 0, zoom: 1 }
             compare(canvas.zoom, 1)
             tryVerify(() => findChild(canvas, "bpNode_cfDown") !== null)
             const down = findChild(canvas, "bpNode_cfDown")
@@ -855,7 +921,7 @@ Item {
             compare(down.y, 60)
 
             canvas.graph = mock.eventGraph()
-            canvas.viewState = { x: 100, y: 50, zoom: 1.5 }
+            root.storedView = { x: 100, y: 50, zoom: 1.5 }
             compare(canvas.zoom, 1.5)
             tryVerify(() => findChild(canvas, "bpNode_fTap") !== null)
             tap = findChild(canvas, "bpNode_fTap")
@@ -939,7 +1005,7 @@ Item {
         }
 
         function test_r10_keepInViewScrollsABlockBackIntoSight() {
-            canvas.applyView(2000, 0, 1)
+            root.storedView = { x: 2000, y: 0, zoom: 1 }
             wait(0)
             views.clear()
             moves.clear()
@@ -951,7 +1017,7 @@ Item {
         }
 
         function test_r10_aPinIsStillReachableWhenZoomedOut() {
-            canvas.applyView(0, 0, 0.5)
+            root.storedView = { x: 0, y: 0, zoom: 0.5 }
             wait(0)
             const from = centerOf(pinItem("pressKey", "exec", true))
             const to = centerOf(pinItem("log", "exec", false))
@@ -961,7 +1027,7 @@ Item {
         }
 
         function test_r10_theNearestPinTakesThePressWhenTheAreasOverlap() {
-            canvas.applyView(0, 0, 0.5)
+            root.storedView = { x: 0, y: 0, zoom: 0.5 }
             wait(0)
             const yes = centerOf(pinItem("branch", "yes", true))
             const to = centerOf(pinItem("log", "exec", false))
@@ -980,7 +1046,7 @@ Item {
             compare(canvas.viewState.y, 20)
             verify(!canvas.picker.opened)
 
-            canvas.viewState = { x: 0, y: 0, zoom: 1 }
+            root.storedView = { x: 0, y: 0, zoom: 1 }
             wait(0)
             mousePress(canvas, 600, 400, Qt.MiddleButton)
             for (let step = 1; step <= 4; ++step)
@@ -1052,7 +1118,7 @@ Item {
         }
 
         function test_r10_theAlignmentSubmenuIsInTheBlockMenuOnlyForSeveralBlocks() {
-            canvas.selection = ["aiming", "branch"]
+            root.selectionKeys = ["aiming", "branch"]
             wait(0)
             const branch = findChild(canvas, "bpNode_branch")
             verify(branch !== null)
@@ -1065,7 +1131,7 @@ Item {
             menu.close()
             tryVerify(() => !menu.visible)
 
-            canvas.selection = ["branch"]
+            root.selectionKeys = ["branch"]
             wait(0)
             mouseClick(branch, branch.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
             tryVerify(() => menu.opened)
@@ -1081,7 +1147,7 @@ Item {
             canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [call], wires: [],
                              comments: [], problem: "", problemLine: 0 }
             const opened = createTemporaryObject(spyComponent, root, { signalName: "opened" })
-            canvas.selection = ["call"]
+            root.selectionKeys = ["call"]
             canvas.forceActiveFocus()
             keyClick(Qt.Key_G, Qt.AltModifier)
             compare(opened.count, 1)
