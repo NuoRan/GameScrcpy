@@ -164,12 +164,6 @@ Window {
         }
     }
 
-    function resetSettingsScope() {
-        const page = settingsPage.item as SettingsPage
-        if (page !== null)
-            page.resetScope()
-    }
-
     function replayTour(key: string) {
         if (key === "setup") {
             setupGuide.show(0, "", "")
@@ -559,8 +553,8 @@ Window {
         target: AiAssistant
 
         function onSettingsWanted() {
+            SettingsCatalog.enterGlobal()
             const settings = settingsPage.ensure() as SettingsPage
-            settings.resetScope()
             rail.currentIndex = 4
             settings.open("assistant")
             root.bringForward()
@@ -590,8 +584,8 @@ Window {
                 if (index < 0)
                     return
                 if (page === "settings") {
+                    SettingsCatalog.enterGlobal()
                     const settings = settingsPage.ensure() as SettingsPage
-                    settings.resetScope()
                     rail.currentIndex = index
                     if (section !== "")
                         settings.open(section)
@@ -622,12 +616,12 @@ Window {
                 rail.currentIndex = 3
                 break
             case "hub.settings":
-                root.resetSettingsScope()
+                SettingsCatalog.enterGlobal()
                 rail.currentIndex = 4
                 break
             case "settings.search":
                 if (rail.currentIndex !== 4) {
-                    root.resetSettingsScope()
+                    SettingsCatalog.enterGlobal()
                     rail.currentIndex = 4
                 }
                 (settingsPage.ensure() as SettingsPage).focusSearch()
@@ -662,7 +656,7 @@ Window {
                 const device = Commands.device(target)
                 if ((device.deviceId ?? "") === "")
                     return
-                SettingsCatalog.openForDevice(device.deviceId, device.name)
+                SettingsCatalog.enterDevice(device.deviceId, device.name)
                 break
             }
             case "device.apps":
@@ -742,7 +736,7 @@ Window {
         ]
         onActivated: index => {
             if (index === 4)
-                root.resetSettingsScope()
+                SettingsCatalog.enterGlobal()
         }
 
         UiNavSection {

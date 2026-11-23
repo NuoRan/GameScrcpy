@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include <QCoreApplication>
+#include <QMetaProperty>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -573,7 +574,7 @@ TEST_CASE("the settings catalog lists a device's own settings by page and follow
     REQUIRE(settings.setDeviceValue(kDevice, kMaxFps, 90));
     CHECK(catalog.pageOverrides().isEmpty());
 
-    catalog.openForDevice(kDevice, QStringLiteral("Pixel 8"));
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8"));
     CHECK(catalog.pageOverrides().value(QStringLiteral("video")).toStringList() == QStringList{kMaxFps});
     CHECK(changes == 1);
 
@@ -581,9 +582,9 @@ TEST_CASE("the settings catalog lists a device's own settings by page and follow
     CHECK(catalog.pageOverrides().value(QStringLiteral("video")).toStringList() == QStringList{sharpness, kMaxFps});
     CHECK(changes == 2);
 
-    catalog.setScoped(false);
+    catalog.enterGlobal();
     CHECK(catalog.pageOverrides().isEmpty());
-    catalog.setScoped(true);
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8"));
     settings.resetDeviceValue(kDevice, kMaxFps);
     settings.resetDeviceValue(kDevice, sharpness);
     CHECK(catalog.pageOverrides().isEmpty());
@@ -595,7 +596,7 @@ TEST_CASE("a search finds the status capsule by its words, and not while scoped 
     catalog.setQuery(QStringLiteral("statistics"));
     CHECK(catalog.hits().contains(kStatusCapsule));
 
-    catalog.openForDevice(kDevice, QStringLiteral("Pixel 8"));
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8"));
     CHECK_FALSE(catalog.hits().contains(kStatusCapsule));
 }
 
@@ -610,7 +611,7 @@ TEST_CASE("the settings catalog narrows a search to per-device settings while sc
     REQUIRE(everything.contains(kTheme));
     REQUIRE(everything.contains(kMaxFps));
 
-    catalog.openForDevice(kDevice, QStringLiteral("Pixel 8"));
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8"));
     CHECK(opened == 1);
     CHECK(catalog.scoped());
     CHECK(catalog.device() == kDevice);
@@ -627,24 +628,66 @@ TEST_CASE("the settings catalog narrows a search to per-device settings while sc
         CHECK(entry->facets.scope == Scope::Device);
     }
 
-    catalog.setScoped(false);
+    catalog.enterGlobal();
     CHECK_FALSE(catalog.scoped());
     CHECK(catalog.device().isEmpty());
     CHECK(catalog.scopeDevice() == kDevice);
     CHECK(catalog.hits() == everything);
 
-    catalog.setScoped(true);
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8"));
     CHECK(catalog.device() == kDevice);
     CHECK(catalog.hits() == perDevice);
-    CHECK(opened == 1);
+    CHECK(opened == 2);
 }
 
-TEST_CASE("the settings catalog stays global without a device to scope to")
+TEST_CASE("R11: the settings scope changes only by entering global or entering a device, and reading it is all the "
+          "settings page can do")
 {
     SettingsCatalog catalog;
-    catalog.setScoped(true);
+    const QMetaObject* meta = catalog.metaObject();
+    const QMetaProperty scoped = meta->property(meta->indexOfProperty("scoped"));
+    REQUIRE(scoped.isValid());
+    CHECK_FALSE(scoped.isWritable());
+
+    int scopes = 0;
+    int opened = 0;
+    QObject::connect(&catalog, &SettingsCatalog::scopeChanged, &catalog, [&scopes] { ++scopes; });
+    QObject::connect(&catalog, &SettingsCatalog::openRequested, &catalog, [&opened] { ++opened; });
+
+    catalog.enterGlobal();
+    CHECK_FALSE(catalog.scoped());
+    CHECK(scopes == 0);
+    CHECK(opened == 0);
+
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8"));
+    CHECK(catalog.scoped());
+    CHECK(catalog.device() == kDevice);
+    CHECK(scopes == 1);
+    CHECK(opened == 1);
+
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8 Pro"));
+    CHECK(catalog.scoped());
+    CHECK(catalog.scopeDeviceName() == QStringLiteral("Pixel 8 Pro"));
+    CHECK(scopes == 2);
+    CHECK(opened == 2);
+
+    catalog.enterGlobal();
     CHECK_FALSE(catalog.scoped());
     CHECK(catalog.device().isEmpty());
+    CHECK(catalog.scopeDevice() == kDevice);
+    CHECK(scopes == 3);
+    CHECK(opened == 2);
+
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8 Pro"));
+    CHECK(catalog.scoped());
+    CHECK(scopes == 4);
+    CHECK(opened == 3);
+
+    catalog.enterDevice(QString(), QString());
+    CHECK_FALSE(catalog.scoped());
+    CHECK(catalog.device().isEmpty());
+    CHECK(scopes == 5);
+    CHECK(opened == 4);
 }
 
 TEST_CASE("ADR-0112: the tour of an extension is remembered under its long key, next to the tours of GameScrcpy")

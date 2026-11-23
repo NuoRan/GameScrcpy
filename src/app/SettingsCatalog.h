@@ -39,7 +39,7 @@ class SettingsCatalog : public QObject
     Q_PROPERTY(bool searching READ searching NOTIFY queryChanged FINAL)
     Q_PROPERTY(QString scopeDevice READ scopeDevice NOTIFY scopeChanged FINAL)
     Q_PROPERTY(QString scopeDeviceName READ scopeDeviceName NOTIFY scopeChanged FINAL)
-    Q_PROPERTY(bool scoped READ scoped WRITE setScoped NOTIFY scopeChanged FINAL)
+    Q_PROPERTY(bool scoped READ scoped NOTIFY scopeChanged FINAL)
     Q_PROPERTY(QString device READ device NOTIFY scopeChanged FINAL)
     Q_PROPERTY(QVariantMap hits READ hits NOTIFY filterChanged FINAL)
     Q_PROPERTY(QVariantMap pageHits READ pageHits NOTIFY filterChanged FINAL)
@@ -58,14 +58,14 @@ public:
     [[nodiscard]] QString scopeDevice() const;
     [[nodiscard]] QString scopeDeviceName() const;
     [[nodiscard]] bool scoped() const;
-    void setScoped(bool scoped);
     [[nodiscard]] QString device() const;
     [[nodiscard]] QVariantMap hits() const;
     [[nodiscard]] QVariantMap pageHits() const;
     [[nodiscard]] int hitCount() const;
     [[nodiscard]] QVariantMap pageOverrides() const;
 
-    Q_INVOKABLE void openForDevice(const QString& id, const QString& name);
+    Q_INVOKABLE void enterGlobal();
+    Q_INVOKABLE void enterDevice(const QString& id, const QString& name);
     void retranslate();
 
 signals:
@@ -88,6 +88,7 @@ private:
     void addExtensionSettings();
     void refilter();
     void recount();
+    void applyScope(bool scoped);
 
     std::vector<Searchable> m_searchable;
     QVariantMap m_entries;
