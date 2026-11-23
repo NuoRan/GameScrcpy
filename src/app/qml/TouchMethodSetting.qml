@@ -75,7 +75,8 @@ SettingRow {
         objectName: "touchMethodSegments"
         model: row.options.map(option => ({ text: row.titleOf(option), enabled: row.available(option) }))
         currentIndex: row.options.indexOf(row.current)
-        Accessible.name: row.title
+        Accessible.name: row.options.indexOf(row.current) >= 0 ? row.titleOf(row.current) : row.title
+        Accessible.description: row.title
         onActivated: index => {
             const option = row.options[index]
             if (option !== row.current && row.available(option)) {

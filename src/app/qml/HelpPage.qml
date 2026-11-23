@@ -141,6 +141,8 @@ Item {
         font.family: navItem.code ? Theme.type.monoFamily : Application.font.family
 
         Accessible.role: Accessible.PageTab
+        Accessible.name: navItem.text
+        Accessible.selectable: true
         Accessible.selected: navItem.current
 
         contentItem: Row {

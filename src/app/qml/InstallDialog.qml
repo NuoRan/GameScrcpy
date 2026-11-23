@@ -130,6 +130,8 @@ Dialog {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -140,6 +142,8 @@ Dialog {
                     color: Theme.colors.infoText
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -154,6 +158,8 @@ Dialog {
                          : Theme.colors.warningText
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -167,6 +173,8 @@ Dialog {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
             }
 
@@ -190,6 +198,8 @@ Dialog {
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.body.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Text {
@@ -200,6 +210,8 @@ Dialog {
                 color: Theme.colors.dangerText
                 font.pixelSize: Theme.type.body.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
             }
 
             InlineAlert {
@@ -258,6 +270,8 @@ Dialog {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Repeater {
@@ -346,6 +360,8 @@ Dialog {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 InlineAlert {
@@ -395,6 +411,8 @@ Dialog {
                         text: qsTr("Windows Security found no threat")
                         color: Theme.colors.textSecondary
                         font.pixelSize: Theme.type.caption.size
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
                     }
                 }
 
@@ -406,6 +424,8 @@ Dialog {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -417,6 +437,8 @@ Dialog {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Repeater {
@@ -452,6 +474,8 @@ Dialog {
                                 font.pixelSize: Theme.type.label.size
                                 font.weight: Theme.type.label.weight
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
 
                             Text {
@@ -463,6 +487,8 @@ Dialog {
                                 font.family: Theme.type.monoFamily
                                 font.pixelSize: Theme.type.caption.size
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
                         }
                     }
@@ -494,6 +520,8 @@ Dialog {
                             color: Theme.colors.textPrimary
                             font.pixelSize: Theme.type.caption.size
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.AlertMessage
+                            Accessible.name: text
                         }
                     }
                 }
@@ -516,6 +544,8 @@ Dialog {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.body.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Repeater {
@@ -541,6 +571,8 @@ Dialog {
                                 font.pixelSize: Theme.type.label.size
                                 font.weight: Theme.type.label.weight
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
 
                             InfoButton {
@@ -562,6 +594,8 @@ Dialog {
                             color: Theme.colors.textTertiary
                             font.pixelSize: Theme.type.caption.size
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
                     }
                 }
@@ -597,6 +631,8 @@ Dialog {
                             font.pixelSize: Theme.type.label.size
                             font.weight: Theme.type.label.weight
                             elide: Text.ElideMiddle
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
 
                         Text {
@@ -608,6 +644,8 @@ Dialog {
                             color: Theme.colors.textSecondary
                             font.family: Theme.type.monoFamily
                             font.pixelSize: Theme.type.caption.size
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
 
                         StatusPill {
@@ -634,6 +672,8 @@ Dialog {
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
         }
     }
@@ -644,6 +684,8 @@ Dialog {
         color: Theme.colors.textTertiary
         font.pixelSize: Theme.type.caption.size
         font.weight: Font.DemiBold
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
     }
 
     component ChangeLine: Row {
@@ -681,6 +723,8 @@ Dialog {
                     font.pixelSize: Theme.type.label.size
                     font.weight: Theme.type.label.weight
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 InfoButton {
@@ -701,6 +745,8 @@ Dialog {
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
         }
     }

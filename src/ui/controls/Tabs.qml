@@ -73,6 +73,7 @@ T.Control {
 
                     Accessible.role: Accessible.PageTab
                     Accessible.name: text
+                    Accessible.selectable: true
                     Accessible.selected: selected
 
                     onClicked: control.select(index)

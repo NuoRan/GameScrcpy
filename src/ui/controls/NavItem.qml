@@ -19,6 +19,8 @@ T.AbstractButton {
     font.weight: Font.Medium
 
     Accessible.role: Accessible.PageTab
+    Accessible.name: control.text
+    Accessible.selectable: true
     Accessible.selected: current
 
     contentItem: Item {

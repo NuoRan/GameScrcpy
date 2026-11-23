@@ -47,6 +47,8 @@ T.Dialog {
         font.pixelSize: Theme.type.subtitle.size
         font.weight: Font.DemiBold
         elide: Text.ElideRight
+        Accessible.role: Accessible.Heading
+        Accessible.name: control.title
     }
 
     footer: Item {

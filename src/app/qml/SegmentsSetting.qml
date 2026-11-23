@@ -23,7 +23,9 @@ SettingRow {
 
         model: row.options.map(option => row.labels[option] ?? String(option))
         currentIndex: row.options.indexOf(row.value)
-        Accessible.name: row.title
+        Accessible.name: segments.currentIndex >= 0 && segments.currentIndex < segments.model.length
+                         ? segments.model[segments.currentIndex] : row.title
+        Accessible.description: row.title
         onActivated: index => {
             const option = row.options[index]
             if (option !== row.value && row.confirmFirst.indexOf(option) >= 0)

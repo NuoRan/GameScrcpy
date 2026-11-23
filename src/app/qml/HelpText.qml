@@ -18,7 +18,23 @@ Text {
     font.pixelSize: Theme.type.prose.size
     lineHeight: rich.lineSize
     lineHeightMode: Text.FixedHeight
+    readonly property var links: HelpRich.links(rich.html)
+    Accessible.role: Accessible.StaticText
     Accessible.name: rich.plain
+
+    Repeater {
+        model: rich.links
+
+        delegate: Item {
+            required property var modelData
+
+            width: 1
+            height: 1
+            Accessible.role: Accessible.Link
+            Accessible.name: modelData.label
+            Accessible.onPressAction: rich.linkActivated(modelData.target)
+        }
+    }
 
     HoverHandler {
         cursorShape: rich.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor

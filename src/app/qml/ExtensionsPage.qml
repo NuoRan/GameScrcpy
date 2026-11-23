@@ -575,6 +575,8 @@ Item {
                     font.pixelSize: Theme.type.body.size
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
             }
 
@@ -588,6 +590,8 @@ Item {
                                         : qsTr("No extension here.")
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.body.size
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             GridLayout {
@@ -1024,6 +1028,8 @@ Item {
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Text {
@@ -1034,6 +1040,8 @@ Item {
                 color: Theme.colors.textSecondary
                 font.pixelSize: Theme.type.body.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             RowLayout {
@@ -1065,6 +1073,8 @@ Item {
                         font.pixelSize: Theme.type.label.size
                         font.weight: Theme.type.label.weight
                         wrapMode: Text.Wrap
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
                     }
 
                     Text {
@@ -1075,6 +1085,8 @@ Item {
                         color: Theme.colors.textSecondary
                         font.pixelSize: Theme.type.caption.size
                         wrapMode: Text.Wrap
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
                     }
                 }
             }
@@ -1096,6 +1108,8 @@ Item {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     font.weight: Font.DemiBold
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
 
                 Text {
@@ -1110,6 +1124,8 @@ Item {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -1121,6 +1137,8 @@ Item {
                     color: Theme.colors.warningText
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
                 }
 
                 Text {
@@ -1136,6 +1154,8 @@ Item {
                     font.pixelSize: Theme.type.label.size
                     font.weight: Theme.type.label.weight
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -1147,6 +1167,8 @@ Item {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -1158,6 +1180,8 @@ Item {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 RowLayout {
@@ -1195,6 +1219,8 @@ Item {
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Text {
@@ -1206,6 +1232,8 @@ Item {
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Text {
@@ -1219,6 +1247,8 @@ Item {
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             ColumnLayout {
@@ -1232,6 +1262,8 @@ Item {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     font.weight: Font.DemiBold
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
 
                 Repeater {
@@ -1252,6 +1284,8 @@ Item {
                             color: Theme.colors.textPrimary
                             font.pixelSize: Theme.type.caption.size
                             font.weight: Font.DemiBold
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
 
                         Text {
@@ -1263,6 +1297,8 @@ Item {
                             color: Theme.colors.textSecondary
                             font.pixelSize: Theme.type.caption.size
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
                     }
                 }
@@ -1280,6 +1316,8 @@ Item {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     font.weight: Font.DemiBold
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
 
                 Repeater {
@@ -1315,6 +1353,8 @@ Item {
                                 color: Theme.colors.textPrimary
                                 font.pixelSize: Theme.type.caption.size
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
 
                             Text {
@@ -1325,6 +1365,8 @@ Item {
                                 color: Theme.colors.warningText
                                 font.pixelSize: Theme.type.caption.size
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.AlertMessage
+                                Accessible.name: text
                             }
                         }
                     }
@@ -1343,6 +1385,8 @@ Item {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     font.weight: Font.DemiBold
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
 
                 Repeater {
@@ -1365,6 +1409,8 @@ Item {
                             font.pixelSize: Theme.type.caption.size
                             font.weight: Font.DemiBold
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
 
                         Text {
@@ -1375,6 +1421,8 @@ Item {
                             color: Theme.colors.textSecondary
                             font.pixelSize: Theme.type.caption.size
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
 
                         Text {
@@ -1385,6 +1433,8 @@ Item {
                             font.family: Theme.type.monoFamily
                             font.pixelSize: Theme.type.caption.size
                             wrapMode: Text.WrapAnywhere
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
                     }
                 }
@@ -1402,6 +1452,8 @@ Item {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     font.weight: Font.DemiBold
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
 
                 Repeater {
@@ -1424,6 +1476,8 @@ Item {
                             font.pixelSize: Theme.type.caption.size
                             font.weight: Font.DemiBold
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
 
                         Text {
@@ -1433,6 +1487,8 @@ Item {
                             color: Theme.colors.textSecondary
                             font.pixelSize: Theme.type.caption.size
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                         }
                     }
                 }
@@ -1481,6 +1537,8 @@ Item {
                                 font.pixelSize: Theme.type.label.size
                                 font.weight: Theme.type.label.weight
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.AlertMessage
+                                Accessible.name: text
                             }
 
                             Text {
@@ -1491,6 +1549,8 @@ Item {
                                 color: Theme.colors.textSecondary
                                 font.pixelSize: Theme.type.caption.size
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
 
                             Text {
@@ -1503,6 +1563,8 @@ Item {
                                 font.family: Theme.type.monoFamily
                                 font.pixelSize: Theme.type.caption.size
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
                         }
                     }
@@ -1526,6 +1588,8 @@ Item {
                         color: Theme.colors.textPrimary
                         font.pixelSize: Theme.type.caption.size
                         wrapMode: Text.Wrap
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
                     }
 
                     Text {
@@ -1538,6 +1602,8 @@ Item {
                         color: Theme.colors.textTertiary
                         font.pixelSize: Theme.type.caption.size
                         wrapMode: Text.Wrap
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
                     }
                 }
 
@@ -1598,6 +1664,8 @@ Item {
                         color: Theme.colors.textTertiary
                         font.pixelSize: Theme.type.caption.size
                         font.weight: Font.DemiBold
+                        Accessible.role: Accessible.Heading
+                        Accessible.name: text
                     }
 
                     Button {
@@ -1642,6 +1710,8 @@ Item {
                                 color: Theme.colors.textPrimary
                                 font.pixelSize: Theme.type.caption.size
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
 
                             Text {
@@ -1655,6 +1725,8 @@ Item {
                                 color: Theme.colors.textTertiary
                                 font.pixelSize: Theme.type.caption.size
                                 wrapMode: Text.Wrap
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
                         }
                     }
@@ -1735,6 +1807,8 @@ Item {
             color: Theme.colors.textSecondary
             font.pixelSize: Theme.type.body.size
             wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
         }
     }
 

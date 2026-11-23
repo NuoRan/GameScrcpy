@@ -43,7 +43,8 @@ SettingRow {
         visible: !row.listed
         model: row.builtIn.map(option => row.titleOf(option))
         currentIndex: row.builtIn.indexOf(row.current)
-        Accessible.name: row.title
+        Accessible.name: segments.currentIndex >= 0 ? segments.model[segments.currentIndex] : row.title
+        Accessible.description: row.title
         onActivated: index => {
             row.commit(row.builtIn[index])
             segments.currentIndex = Qt.binding(() => row.builtIn.indexOf(row.current))
@@ -57,7 +58,8 @@ SettingRow {
         visible: row.listed
         model: row.options.map(option => row.titleOf(option))
         currentIndex: row.options.indexOf(row.current)
-        Accessible.name: row.title
+        Accessible.name: select.displayText !== "" ? select.displayText : row.title
+        Accessible.description: row.title
         onActivated: index => {
             if (!row.commit(row.options[index]))
                 select.currentIndex = Qt.binding(() => row.options.indexOf(row.current))

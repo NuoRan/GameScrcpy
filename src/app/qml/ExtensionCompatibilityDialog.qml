@@ -91,6 +91,8 @@ Dialog {
                                 font.pixelSize: Theme.type.label.size
                                 font.weight: Theme.type.label.weight
                                 elide: Text.ElideRight
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
 
                             Text {
@@ -99,6 +101,8 @@ Dialog {
                                 color: Theme.colors.textTertiary
                                 font.family: Theme.type.monoFamily
                                 font.pixelSize: Theme.type.caption.size
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                             }
                         }
 
@@ -109,6 +113,8 @@ Dialog {
                             color: Theme.colors.warningText
                             font.pixelSize: Theme.type.caption.size
                             wrapMode: Text.Wrap
+                            Accessible.role: Accessible.AlertMessage
+                            Accessible.name: text
                         }
                     }
                 }

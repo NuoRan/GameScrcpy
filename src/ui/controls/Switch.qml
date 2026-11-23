@@ -14,6 +14,10 @@ T.Switch {
     opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: Theme.type.label.size
 
+    Accessible.role: Accessible.Switch
+    Accessible.checkable: true
+    Accessible.checked: checked
+
     Accessible.onToggleAction: {
         if (!control.enabled)
             return

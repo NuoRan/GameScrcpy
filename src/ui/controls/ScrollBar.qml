@@ -16,6 +16,8 @@ T.ScrollBar {
     visible: policy !== T.ScrollBar.AlwaysOff && size < 1
     minimumSize: Math.min(1, Theme.size.scrollBarThumbMin / Math.max(1, vertical ? height : width))
 
+    Accessible.role: Accessible.ScrollBar
+
     HoverHandler {
         id: around
 

@@ -31,6 +31,7 @@ Column {
 
                     required property int index
 
+                    objectName: "tableHeader"
                     width: table.cellWidth
                     height: Theme.size.listItem
                     leftPadding: Theme.space.sm
@@ -43,6 +44,7 @@ Column {
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     Accessible.role: Accessible.ColumnHeader
+                    Accessible.name: text
                 }
             }
         }
@@ -61,6 +63,7 @@ Column {
             height: Theme.size.listItem
 
             Accessible.role: Accessible.Row
+            Accessible.name: line.cells.join(qsTr(", ", "list separator"))
 
             Row {
                 anchors.fill: parent
@@ -73,6 +76,7 @@ Column {
 
                         required property int index
 
+                        objectName: "tableCell"
                         width: table.cellWidth
                         height: Theme.size.listItem
                         leftPadding: Theme.space.sm
@@ -84,6 +88,7 @@ Column {
                         font.pixelSize: Theme.type.label.size
                         elide: Text.ElideRight
                         Accessible.role: Accessible.Cell
+                        Accessible.name: text
                     }
                 }
             }

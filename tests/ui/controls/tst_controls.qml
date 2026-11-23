@@ -1131,6 +1131,121 @@ Item {
             compare(bottom.x, 0)
         }
 
+        function test_R10_settingsRowReadsItsTitleAndExplanation() {
+            compare(settingsRow.Accessible.role, Accessible.Grouping)
+            compare(settingsRow.Accessible.name, "Setting")
+            verify(findChild(settingsRow, "title").Accessible.ignored)
+            settingsRow.description = "How many frames per second"
+            settingsRow.note = "Global default: 60"
+            compare(findChild(settingsRow, "description").Accessible.name, "How many frames per second")
+            compare(findChild(settingsRow, "note").Accessible.name, "Global default: 60")
+            verify(!findChild(settingsRow, "description").visible)
+            settingsRow.description = ""
+            settingsRow.note = ""
+        }
+
+        function test_R10_switchAndCheckboxReadTheirState() {
+            compare(toggle.Accessible.role, Accessible.Switch)
+            compare(toggle.Accessible.checked, false)
+            toggle.checked = true
+            compare(toggle.Accessible.checked, true)
+            check.checkState = Qt.PartiallyChecked
+            compare(check.Accessible.role, Accessible.CheckBox)
+            compare(check.Accessible.checked, true)
+            compare(check.Accessible.checkStateMixed, true)
+            check.checkState = Qt.Unchecked
+        }
+
+        function test_R10_tabsAndSegmentsReadWhichOneIsChosen() {
+            const tabRow = tabs.contentItem.children[0]
+            tabs.currentIndex = 1
+            compare(tabRow.children[0].Accessible.role, Accessible.PageTab)
+            compare(tabRow.children[0].Accessible.selected, false)
+            compare(tabRow.children[1].Accessible.selected, true)
+            verify(tabRow.children[1].Accessible.selectable)
+
+            const segmentRow = segmented.contentItem.children[1]
+            segmented.currentIndex = 2
+            compare(segmentRow.children[0].Accessible.selected, false)
+            compare(segmentRow.children[2].Accessible.selected, true)
+            verify(segmentRow.children[2].Accessible.selectable)
+            segmented.currentIndex = 0
+            tabs.currentIndex = 0
+        }
+
+        function test_R10_filterChipIsCheckedWhileChosen() {
+            const chip = createTemporaryQmlObject('import GameScrcpy.Controls\nFilterChip { text: "All"; count: 3; selected: true }', root)
+            compare(chip.Accessible.role, Accessible.RadioButton)
+            verify(chip.checked)
+            chip.selected = false
+            verify(!chip.checked)
+        }
+
+        function test_R10_scrollBarSaysItScrolls() {
+            const bar = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nScrollBar { }', root)
+            compare(bar.Accessible.role, Accessible.ScrollBar)
+        }
+
+        function test_R10_infoBubbleTextIsReadable() {
+            const info = createTemporaryQmlObject('import GameScrcpy.Controls\nInfoButton { x: 40; y: 40; title: "Frame rate"; info: "How many frames"; delay: 50 }', root)
+            mouseClick(info)
+            verify(info.shown)
+            compare(findChild(info, "bubbleTitle").Accessible.role, Accessible.StaticText)
+            compare(findChild(info, "bubbleTitle").Accessible.name, "Frame rate")
+            compare(findChild(info, "bubbleText").Accessible.name, "How many frames")
+        }
+
+        function test_R10_dialogHeaderIsAHeading() {
+            compare(dialog.header.Accessible.role, Accessible.Heading)
+            compare(dialog.header.Accessible.name, "Confirm")
+        }
+
+        function helpText(html) {
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/HelpText.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            const text = component.createObject(root, { html: html, width: 400 })
+            verify(text !== null)
+            return text
+        }
+
+        function test_R10_helpTextSplitsItsLinksIntoReadableItems() {
+            const markup = helpText('<a href="help:x"> <span style="color:#fff">X</span> </a>')
+            compare(markup.links.length, 1)
+            compare(markup.links[0].label, "X")
+            const empty = helpText("no links")
+            compare(empty.links.length, 0)
+
+            const text = helpText('See <a href="help:connect">连接手机</a> and <a href="help:guide">Guide</a>.')
+            compare(text.Accessible.role, Accessible.StaticText)
+            compare(text.Accessible.name, "See 连接手机 and Guide.")
+            const links = []
+            for (let index = 0; index < text.children.length; ++index) {
+                const child = text.children[index]
+                if (child.Accessible !== undefined && child.Accessible.role === Accessible.Link)
+                    links.push(child)
+            }
+            compare(links.length, 2)
+            compare(links[0].Accessible.name, "连接手机")
+            compare(links[1].Accessible.name, "Guide")
+            const followed = []
+            text.linkActivated.connect(link => followed.push(link))
+            links[0].Accessible.pressAction()
+            links[1].Accessible.pressAction()
+            compare(followed.length, 2)
+            compare(followed[0], "help:connect")
+            compare(followed[1], "help:guide")
+            text.destroy()
+            empty.destroy()
+            markup.destroy()
+        }
+
+        function test_R10_settingsGroupNamesItsHeading() {
+            const group = createTemporaryQmlObject('import QtQuick\nimport QtQuick.Layouts\nimport GameScrcpy.Controls\nColumnLayout { SettingsGroup { title: "Parameters"; Item { implicitHeight: 10 } } }', root)
+            const title = findChild(group, "groupTitle")
+            compare(title.Accessible.role, Accessible.Heading)
+            compare(title.Accessible.name, "Parameters")
+        }
+
         function test_everyControlBuildsInEitherTheme_data() {
             return [
                 { tag: "Button", qml: 'Button { tone: "primary"; iconName: "plus"; text: "Add" }' },

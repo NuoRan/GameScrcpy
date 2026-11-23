@@ -130,6 +130,8 @@ T.AbstractButton {
                 font.pixelSize: Theme.type.label.size
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: control.title
             }
 
             Text {
@@ -142,6 +144,8 @@ T.AbstractButton {
                 lineHeight: Theme.type.caption.lineHeight
                 lineHeightMode: Text.FixedHeight
                 wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: control.info
             }
         }
     }

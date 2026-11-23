@@ -331,6 +331,9 @@ Item {
                         color: Theme.colors.textTertiary
                         font.pixelSize: Theme.type.micro.size
                         font.weight: Theme.type.micro.weight
+                        Accessible.role: Accessible.Heading
+                        Accessible.name: entry.modelData.label ?? ""
+                        Accessible.ignored: !entry.heading
                     }
 
                     GroupItem {
@@ -385,6 +388,8 @@ Item {
                 text: qsTr("Applies to")
                 color: Theme.colors.textTertiary
                 font.pixelSize: Theme.type.caption.size
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             SegmentedControl {
@@ -392,7 +397,8 @@ Item {
 
                 model: [qsTr("Global default"), { text: deviceName.elidedText, icon: "smartphone" }]
                 currentIndex: SettingsCatalog.scoped ? 1 : 0
-                Accessible.name: qsTr("Applies to")
+                Accessible.name: SettingsCatalog.scoped ? deviceName.text : qsTr("Global default")
+                Accessible.description: qsTr("Applies to")
                 onActivated: index => {
                     SettingsCatalog.scoped = index === 1
                     scopeChoice.currentIndex = Qt.binding(() => SettingsCatalog.scoped ? 1 : 0)
@@ -1350,6 +1356,8 @@ Item {
                         color: Theme.colors.textPrimary
                         font.pixelSize: Theme.type.title.size
                         font.weight: Theme.type.title.weight
+                        Accessible.role: Accessible.Heading
+                        Accessible.name: section.title
                     }
 
                     InfoButton {
@@ -1493,6 +1501,8 @@ Item {
         font.weight: current ? Font.DemiBold : Font.Normal
 
         Accessible.role: Accessible.PageTab
+        Accessible.name: groupItem.text
+        Accessible.selectable: true
         Accessible.selected: current
         Accessible.description: count > 0 ? qsTr("%n setting(s) of its own", "", count) : ""
 

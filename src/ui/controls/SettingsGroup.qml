@@ -22,6 +22,8 @@ ColumnLayout {
         font.pixelSize: Theme.type.caption.size
         font.weight: Font.DemiBold
         elide: Text.ElideRight
+        Accessible.role: Accessible.Heading
+        Accessible.name: group.title
     }
 
     Rectangle {

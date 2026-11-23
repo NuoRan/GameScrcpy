@@ -71,6 +71,8 @@ Card {
                 color: Theme.colors.textPrimary
                 font.pixelSize: Theme.type.body.size
                 font.weight: Font.DemiBold
+                Accessible.role: Accessible.Heading
+                Accessible.name: card.title
             }
 
             InfoButton {

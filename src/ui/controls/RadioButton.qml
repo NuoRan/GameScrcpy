@@ -14,6 +14,10 @@ T.RadioButton {
     opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: Theme.type.label.size
 
+    Accessible.role: Accessible.RadioButton
+    Accessible.checkable: true
+    Accessible.checked: checked
+
     Accessible.onPressAction: {
         if (control.enabled && !control.checked) {
             control.toggle()

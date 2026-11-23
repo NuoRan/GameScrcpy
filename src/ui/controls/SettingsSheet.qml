@@ -59,6 +59,8 @@ Dialog {
                     font.pixelSize: Theme.type.subtitle.size
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: sheet.title
                 }
 
                 Text {
@@ -70,6 +72,8 @@ Dialog {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     elide: Text.ElideRight
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
             }
 
