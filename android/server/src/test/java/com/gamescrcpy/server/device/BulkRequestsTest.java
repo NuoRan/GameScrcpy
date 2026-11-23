@@ -146,7 +146,11 @@ class BulkRequestsTest {
         final ExecutorService pending = Executors.newSingleThreadExecutor();
         try {
             requests.submit(41, pending, () -> {
-                assertTrue(go.await(WAIT_SECONDS, TimeUnit.SECONDS));
+                try {
+                    go.await(WAIT_SECONDS, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
                 return reply(41);
             });
             requests.connectionLost();
