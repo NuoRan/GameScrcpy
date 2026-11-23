@@ -71,6 +71,7 @@ std::optional<QString> documentationOf(const gs::bp::Asset& asset, const QString
 std::vector<BlueprintMember> membersFrom(const std::string& declarations, const gs::bp::Asset& asset)
 {
     constexpr std::string_view kFunction = "export declare function ";
+    constexpr std::string_view kValue = "export declare const ";
     constexpr std::string_view kDefault = "export default class ";
     std::vector<BlueprintMember> members;
     std::size_t start = 0;
@@ -94,6 +95,27 @@ std::vector<BlueprintMember> membersFrom(const std::string& declarations, const 
                 tail.remove_suffix(1);
             }
             member.kind = QStringLiteral("function");
+            member.detail = toQString(tail);
+            member.documentation = documentationOf(asset, member.name).value_or(QString());
+            members.push_back(std::move(member));
+            continue;
+        }
+        if (line.starts_with(kValue)) {
+            const std::size_t colon = line.find(':', kValue.size());
+            if (colon == std::string::npos) {
+                continue;
+            }
+            BlueprintMember member;
+            member.name = toQString(std::string_view(line).substr(kValue.size(), colon - kValue.size()));
+            std::string_view tail(line);
+            tail.remove_prefix(colon + 1);
+            while (!tail.empty() && tail.front() == ' ') {
+                tail.remove_prefix(1);
+            }
+            if (tail.ends_with(';')) {
+                tail.remove_suffix(1);
+            }
+            member.kind = QStringLiteral("variable");
             member.detail = toQString(tail);
             member.documentation = documentationOf(asset, member.name).value_or(QString());
             members.push_back(std::move(member));

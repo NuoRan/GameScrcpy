@@ -730,7 +730,10 @@ TEST_CASE("R10: inside an import clause the completion lists a blueprint's expor
   "variables": [],
   "structs": [],
   "enums": [],
-  "dispatchers": [],
+  "dispatchers": [
+    { "id": "d1", "name": "bossFound", "public": true,
+      "params": [ { "id": "q1", "name": "level", "type": "int" } ] }
+  ],
   "graphs": [
     {
       "id": "f1",
@@ -767,6 +770,17 @@ TEST_CASE("R10: inside an import clause the completion lists a blueprint's expor
     CHECK(items.front().insert == QStringLiteral("combo"));
     CHECK(items.front().from == 9);
     CHECK(items.front().caret == 5);
+
+    const std::vector<CompletionItem> every = completionsAt(
+        fixtureApi(), fixtureNames(), QStringLiteral("import {  } from \"./library.gsbp\";"), 10, kScriptPlain,
+        false, &imports);
+    REQUIRE(every.size() == 2);
+    CHECK(every[0].label == QStringLiteral("bossFound"));
+    CHECK(every[0].kind == QStringLiteral("variable"));
+    CHECK(every[0].detail == QStringLiteral("((level: number) => void) & Dispatcher<[level: number]>"));
+    CHECK(every[0].documentation.isEmpty());
+    CHECK(every[0].insert == QStringLiteral("bossFound"));
+    CHECK(every[1].label == QStringLiteral("combo"));
 
     const std::vector<CompletionItem> missing = completionsAt(
         fixtureApi(), fixtureNames(), QStringLiteral("import { co } from \"./nothing.gsbp\";"), 11, kScriptPlain,
