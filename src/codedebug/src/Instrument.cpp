@@ -308,20 +308,6 @@ bool parallelArrow(const Node* node)
         && function->items.empty() && function->body != nullptr && function->body->kind == Kind::Block;
 }
 
-bool eventMemberName(std::string_view name) noexcept
-{
-    if (name == "whileHeld" || name == "watch" || name == "on") {
-        return true;
-    }
-    return name.size() > 2 && name[0] == 'o' && name[1] == 'n' && name[2] >= 'A' && name[2] <= 'Z';
-}
-
-bool globalEventName(std::string_view name) noexcept
-{
-    constexpr std::array<std::string_view, 2> kNames = {"every", "after"};
-    return std::ranges::find(kNames, name) != kNames.end();
-}
-
 bool hasFunctionArgument(const Node* call)
 {
     return std::ranges::any_of(call->items, [](const Node* argument) {
@@ -354,8 +340,14 @@ class Instrumenter
 {
 public:
     Instrumenter(const Node* program, const syntax::Scopes& scopes, const Lines& lines, std::string_view javascript,
-                Instrumented& result)
-        : m_program(program), m_scopes(scopes), m_lines(lines), m_javascript(javascript), m_result(result)
+                const EventEntries& events, Instrumented& result)
+        : m_program(program)
+        , m_scopes(scopes)
+        , m_lines(lines)
+        , m_javascript(javascript)
+        , m_globalEvents(events.globals.begin(), events.globals.end())
+        , m_memberEvents(events.members.begin(), events.members.end())
+        , m_result(result)
     {
     }
 
@@ -398,6 +390,8 @@ private:
     const syntax::Scopes& m_scopes;
     const Lines& m_lines;
     std::string_view m_javascript;
+    std::set<std::string_view, std::less<>> m_globalEvents;
+    std::set<std::string_view, std::less<>> m_memberEvents;
     Instrumented& m_result;
     std::deque<Chain> m_chains;
     std::vector<const Node*> m_events;
@@ -506,7 +500,7 @@ bool Instrumenter::eventCall(const Node* call) const
         return false;
     }
     if (path.count == 0) {
-        if (path.root != Kind::Identifier || !globalEventName(path.rootName)) {
+        if (path.root != Kind::Identifier || !m_globalEvents.contains(path.rootName)) {
             return false;
         }
         const Binding* binding = m_scopes.lookup(path.rootName, callee->start);
@@ -518,7 +512,7 @@ bool Instrumenter::eventCall(const Node* call) const
             return false;
         }
     }
-    return eventMemberName(path.names[path.count - 1]);
+    return m_memberEvents.contains(path.names[path.count - 1]);
 }
 
 void Instrumenter::event(const Node* statement)
@@ -1039,7 +1033,7 @@ void Instrumenter::add(std::size_t offset, int phase, int rank, std::string text
 
 }
 
-Instrumented instrument(std::string_view typescript)
+Instrumented instrument(std::string_view typescript, const EventEntries& events)
 {
     Instrumented result;
     tsstrip::Result stripped = tsstrip::strip(typescript, tsstrip::Offsets::Bytes);
@@ -1061,7 +1055,7 @@ Instrumented instrument(std::string_view typescript)
         return result;
     }
     const syntax::Scopes scopes(tree.program);
-    Instrumenter instrumenter(tree.program, scopes, lines, stripped.javascript, result);
+    Instrumenter instrumenter(tree.program, scopes, lines, stripped.javascript, events, result);
     instrumenter.run();
     return result;
 }

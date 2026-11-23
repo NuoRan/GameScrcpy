@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,6 +19,11 @@ struct Instrumented {
     std::vector<std::string> problems;
 };
 
-[[nodiscard]] Instrumented instrument(std::string_view typescript);
+struct EventEntries {
+    std::span<const std::string> globals;
+    std::span<const std::string> members;
+};
+
+[[nodiscard]] Instrumented instrument(std::string_view typescript, const EventEntries& events);
 
 }
