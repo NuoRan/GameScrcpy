@@ -108,7 +108,6 @@ constexpr int kRecordingThumbnail = 160;
 constexpr std::chrono::milliseconds kOfflineGrace{3000};
 constexpr int kTaskIdShift = 40;
 constexpr qsizetype kMostTaskHistory = 50;
-constexpr qint64 kMostScheduleWaitMs = 60LL * 60 * 1000;
 constexpr int kKeyWakeup = 224;
 constexpr int kScheduledWakeSeconds = 3;
 constexpr int kKeySleep = 223;
@@ -2977,6 +2976,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         row.serial = serial;
         row.model = std::move(model);
         row.state = entry.state;
+        row.reach = entry.state == adb::DeviceState::Device ? DeviceReach::Online : DeviceReach::Offline;
         row.transport = defaultTransportFor(serial);
         if (const auto known = m_knownNames.find(serial); known != m_knownNames.end()) {
             row.marketName = known->second[0];
@@ -3220,25 +3220,8 @@ void DeviceManager::identify(Row& row)
         !row.deviceId.isEmpty() || row.identifying) {
         return;
     }
-    if (const auto known = m_knownDeviceIds.find(row.serial); known != m_knownDeviceIds.end()) {
-        adoptIdentity(row, known->second);
-        return;
-    }
     row.identifying = true;
     m_identifier->identify(row.serial.toStdString());
-}
-
-void DeviceManager::adoptIdentity(Row& row, const QString& deviceId)
-{
-    if (deviceId.isEmpty() || row.deviceId == deviceId) {
-        return;
-    }
-    row.deviceId = deviceId;
-    adoptDeviceIdMapping(row.serial, deviceId);
-    const int index = indexOf(row.serial);
-    if (index >= 0) {
-        rowChanged(index);
-    }
 }
 
 void DeviceManager::adoptDeviceIdMapping(const QString& serial, const QString& deviceId)
@@ -3359,7 +3342,7 @@ void DeviceManager::sessionChanged(const QString& serial, const session::Session
     if (streaming && !wasStreaming && !wasReconnecting) {
         publishPhoneEvent(AppTopic::SessionStarted, row.serial, row.name());
     }
-    if (state.phase == session::SessionPhase::Stopped && !row.listed) {
+    if (state.phase == session::SessionPhase::Stopped && !row.listed && row.reach != DeviceReach::Reconnecting) {
         removeRow(index);
         emit countsChanged();
         return;
@@ -4354,7 +4337,7 @@ QVariantMap DeviceManager::phoneDetails(const QString& deviceId) const
         return {};
     }
     for (const Row& row : m_rows) {
-        if (row.deviceId != deviceId || (row.screen.isEmpty() && row.codecs.isEmpty())) {
+        if (identityOf(row) != deviceId || (row.screen.isEmpty() && row.codecs.isEmpty())) {
             continue;
         }
         QVariantMap details{{QStringLiteral("codecs"), row.codecs}};
@@ -6391,33 +6374,34 @@ void DeviceManager::checkSchedules()
 
 void DeviceManager::armScheduleClock()
 {
-    const auto now = std::chrono::steady_clock::now();
-    std::optional<std::chrono::steady_clock::time_point> next;
+    qint64 wait = -1;
     if (m_tasks != nullptr) {
         const QDateTime wall = QDateTime::currentDateTime();
-        QDateTime due;
         for (const TaskEntry& entry : m_tasks->entries()) {
             const QDateTime at = nextDueTime(entry, wall);
-            if (at.isValid() && (!due.isValid() || at < due)) {
-                due = at;
+            if (!at.isValid()) {
+                continue;
             }
-        }
-        if (due.isValid()) {
-            next = now + std::chrono::milliseconds(std::max<qint64>(0, wall.msecsTo(due)));
+            const qint64 each = std::max<qint64>(0, wall.msecsTo(at));
+            wait = wait < 0 ? each : std::min(wait, each);
         }
     }
+    const auto now = std::chrono::steady_clock::now();
     for (const ScheduledStart& start : m_scheduledStarts) {
-        const std::chrono::steady_clock::time_point at = start.woke ? start.wakeDeadline : start.deadline;
-        if (!next || at < *next) {
-            next = at;
-        }
+        const qint64 each = std::max<qint64>(
+            0, std::chrono::duration_cast<std::chrono::milliseconds>(
+                   (start.woke ? start.wakeDeadline : start.deadline) - now)
+                   .count());
+        wait = wait < 0 ? each : std::min(wait, each);
     }
-    if (!next) {
+    if (wait < 0) {
         m_scheduleClock.stop();
         return;
     }
-    const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(*next - now).count();
-    m_scheduleClock.setInterval(static_cast<int>(std::clamp<qint64>(wait, 0, kMostScheduleWaitMs))); // source-rule-allow R9: the wait to the next due time is the schedule itself, and it is re-armed whenever that time changes
+    if (m_scheduleClock.isActive() && m_scheduleClock.interval() <= wait) {
+        return;
+    }
+    m_scheduleClock.setInterval(static_cast<int>(wait)); // source-rule-allow R9: the wait to the next due time is the schedule itself, and it is re-armed whenever that time changes
     m_scheduleClock.start();
 }
 
@@ -7949,7 +7933,7 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         m_endingCompanions.erase(ending);
         base::Reaper::shared().retire(std::move(done));
         for (Row& twin : m_rows) {
-            if (!deviceId.isEmpty() && twin.deviceId == deviceId) {
+            if (!deviceId.isEmpty() && identityOf(twin) == deviceId) {
                 syncCompanion(twin);
             }
         }
@@ -8769,7 +8753,7 @@ void DeviceManager::removeRow(int index)
     stopTasksOn(m_rows[static_cast<std::size_t>(index)].serial, QStringLiteral("disconnected"));
     stopRecording(m_rows[static_cast<std::size_t>(index)], false);
     Row& row = m_rows[static_cast<std::size_t>(index)];
-    const QString deviceId = row.demo == nullptr ? row.deviceId : QString();
+    const QString identity = identityOf(row);
     m_streamPower.end(row.serial.toStdString());
     stopCompanion(row);
     beginRemoveRows({}, index, index);
@@ -8787,9 +8771,9 @@ void DeviceManager::removeRow(int index)
     }
     m_rows.erase(m_rows.begin() + index);
     endRemoveRows();
-    if (!deviceId.isEmpty()) {
+    if (!identity.isEmpty()) {
         for (std::size_t i = 0; i < m_rows.size(); ++i) {
-            if (m_rows[i].deviceId == deviceId) {
+            if (identityOf(m_rows[i]) == identity) {
                 const QModelIndex twin = this->index(static_cast<int>(i));
                 emit dataChanged(twin, twin);
             }
@@ -8802,10 +8786,10 @@ void DeviceManager::rowChanged(int index)
     const QModelIndex changed = this->index(index);
     emit dataChanged(changed, changed);
     if (index >= 0 && index < static_cast<int>(m_rows.size())) {
-        const Row& row = m_rows[static_cast<std::size_t>(index)];
-        if (!row.deviceId.isEmpty() && row.demo == nullptr) {
+        const QString identity = identityOf(m_rows[static_cast<std::size_t>(index)]);
+        if (!identity.isEmpty()) {
             for (std::size_t i = 0; i < m_rows.size(); ++i) {
-                if (static_cast<int>(i) != index && m_rows[i].deviceId == row.deviceId) {
+                if (static_cast<int>(i) != index && identityOf(m_rows[i]) == identity) {
                     const QModelIndex twin = this->index(static_cast<int>(i));
                     emit dataChanged(twin, twin);
                 }
@@ -8813,12 +8797,6 @@ void DeviceManager::rowChanged(int index)
         }
     }
     emit countsChanged();
-}
-
-bool DeviceManager::isTwin(const Row& row, const Row& other) noexcept
-{
-    return !row.deviceId.isEmpty() && row.demo == nullptr && other.demo == nullptr && row.host.isEmpty() &&
-           other.host.isEmpty() && other.deviceId == row.deviceId;
 }
 
 QString DeviceManager::identityOf(const Row& row) const
@@ -10305,7 +10283,7 @@ int DeviceManager::phoneIndexOf(const QString& deviceId) const
     }
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         const Row& row = m_rows[i];
-        if (row.deviceId == deviceId && row.host.isEmpty() && row.capture == nullptr && !isBoxRow(row) &&
+        if (identityOf(row) == deviceId && row.host.isEmpty() && row.capture == nullptr && !isBoxRow(row) &&
             carded(row)) {
             return static_cast<int>(i);
         }
@@ -10345,7 +10323,7 @@ PhoneLinks DeviceManager::phoneLinksOf(const QString& deviceId, const settings::
         return links;
     }
     for (const Row& row : m_rows) {
-        if (row.deviceId != deviceId || !row.host.isEmpty() || row.capture != nullptr || isBoxRow(row)) {
+        if (identityOf(row) != deviceId || !row.host.isEmpty() || row.capture != nullptr || isBoxRow(row)) {
             continue;
         }
         if (row.demo != nullptr) {
@@ -10898,7 +10876,7 @@ void DeviceManager::assignCapture(const QString& captureSerial, const QString& p
     usbChanged();
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         const Row& row = m_rows[i];
-        if (row.serial == captureSerial || (!phoneDeviceId.isEmpty() && row.deviceId == phoneDeviceId)) {
+        if (row.serial == captureSerial || (!phoneDeviceId.isEmpty() && identityOf(row) == phoneDeviceId)) {
             rowChanged(static_cast<int>(i));
         }
     }

@@ -298,6 +298,22 @@ TEST_CASE("R11: a schedule names the exact moment it is next due, and a day it a
                     .isValid());
 }
 
+TEST_CASE("R11: the clock wakes again right away for a due time that has just passed, and not after the window")
+{
+    const TaskEntry daily = timedTask(QStringLiteral("daily"), QStringLiteral("08:00"));
+    CHECK(nextDueTime(daily, utc(2026, 11, 6, 8, 0, 30)) == utc(2026, 11, 6, 8, 0, 30));
+    CHECK(nextDueTime(daily, utc(2026, 11, 6, 8, 4, 59)) == utc(2026, 11, 6, 8, 4, 59));
+    CHECK(nextDueTime(daily, utc(2026, 11, 6, 8, 6, 0)) == utc(2026, 11, 7, 8, 0));
+
+    TaskEntry done = daily;
+    done.lastScheduled = QStringLiteral("2026-11-06");
+    CHECK(nextDueTime(done, utc(2026, 11, 6, 8, 1, 0)) == utc(2026, 11, 7, 8, 0));
+
+    const TaskEntry weekly = timedTask(QStringLiteral("weekly"), QStringLiteral("21:30"), {5});
+    CHECK(nextDueTime(weekly, utc(2026, 11, 6, 21, 31, 0)) == utc(2026, 11, 6, 21, 31, 0));
+    CHECK(nextDueTime(weekly, utc(2026, 11, 7, 12, 0)) == utc(2026, 11, 13, 21, 30));
+}
+
 TEST_CASE("R10: a new task is a blueprint by default and a code task when asked for one")
 {
     QTemporaryDir root;

@@ -669,7 +669,6 @@ private:
     void sessionChanged(const QString& serial, const session::SessionState& state);
     void identify(Row& row);
     void identified(const QString& serial, const std::optional<adb::DeviceInfo>& info, const QString& problem);
-    void adoptIdentity(Row& row, const QString& deviceId);
     void adoptDeviceIdMapping(const QString& serial, const QString& deviceId);
     [[nodiscard]] QString deviceIdOf(const QString& serial) const;
     void openMirror(Row& row);
@@ -733,7 +732,6 @@ private:
     void checkBudget(const QString& serial);
     [[nodiscard]] int indexOf(const QString& serial) const;
     void rowChanged(int index);
-    [[nodiscard]] static bool isTwin(const Row& row, const Row& other) noexcept;
     [[nodiscard]] QString identityOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
     [[nodiscard]] QVariantList linksOf(const Row& row) const;
