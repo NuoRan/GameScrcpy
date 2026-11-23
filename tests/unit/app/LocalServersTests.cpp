@@ -312,7 +312,7 @@ TEST_CASE("R10: net.listen answers with the port it really took")
 {
     Fixture fixture;
     const quint16 port = Fixture::freePort();
-    fixture.servers.request(kOwn, 1, QStringLiteral(R"({"port":%1})").arg(port));
+    fixture.servers.request(kOwn, "net.listen", 1, QStringLiteral(R"({"port":%1})").arg(port));
     REQUIRE(pumpUntil([&] { return !fixture.answers.empty(); }));
     CHECK(fixture.answers.back().first == 1);
     CHECK(fixture.answers.back().second.value(QStringLiteral("port")).toInt() == static_cast<int>(port));
@@ -324,7 +324,7 @@ TEST_CASE("R10: a listen whose logic ends while the port is being checked answer
 {
     Fixture fixture;
     const quint16 port = Fixture::freePort();
-    fixture.servers.request(kOwn, 1, QStringLiteral(R"({"port":%1})").arg(port));
+    fixture.servers.request(kOwn, "net.listen", 1, QStringLiteral(R"({"port":%1})").arg(port));
     const std::size_t answered = fixture.answers.size();
     fixture.servers.endLogic(kOwn.logic);
     CHECK(fixture.servers.ports().isEmpty());

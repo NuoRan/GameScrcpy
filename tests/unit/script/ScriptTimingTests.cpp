@@ -1,4 +1,5 @@
 #include "ScriptFixture.h"
+#include "gs/script/Services.h"
 
 #include <doctest/doctest.h>
 

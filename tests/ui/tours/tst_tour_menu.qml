@@ -17,6 +17,10 @@ Item {
         name: "TourMenu"
         when: windowShown
 
+        function init() {
+            loader.item.extensionTours = []
+        }
+
         function test_R10_listsEveryBuiltInTourInOrder() {
             const menu = loader.item
             verify(menu !== null)

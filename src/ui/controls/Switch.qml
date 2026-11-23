@@ -14,7 +14,7 @@ T.Switch {
     opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: Theme.type.label.size
 
-    Accessible.role: Accessible.Switch
+    Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
     Accessible.checked: checked
 

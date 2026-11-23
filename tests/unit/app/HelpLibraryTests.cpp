@@ -651,7 +651,9 @@ TEST_CASE("an article gives its layout, blocks, sections, neighbours and link ca
           QStringLiteral("touch-box"));
     CHECK(help.article(QStringLiteral("touch-box")).value(QStringLiteral("previous")).toMap().value(QStringLiteral("slug")) ==
           QStringLiteral("aoa-driver"));
-    CHECK(help.article(QStringLiteral("faq")).value(QStringLiteral("next")).toMap().isEmpty());
+    CHECK(help.article(QStringLiteral("faq")).value(QStringLiteral("next")).toMap().value(QStringLiteral("slug")) ==
+          QStringLiteral("disclaimer"));
+    CHECK(help.article(QStringLiteral("disclaimer")).value(QStringLiteral("next")).toMap().isEmpty());
 
     const QVariantMap faq = help.article(QStringLiteral("faq"));
     CHECK(faq.value(QStringLiteral("layout")).toString() == QStringLiteral("faq"));

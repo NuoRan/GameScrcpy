@@ -494,6 +494,7 @@ void LocalServers::probed(quint64 request)
     m_probes.erase(found);
     probe.socket->disconnect(this);
     probe.socket->abort();
+    probe.socket.release()->deleteLater();
     log::info("extensions", "net.listen of {} answers on http://127.0.0.1:{}",
               probe.owner.isEmpty() ? std::string("GameScrcpy") : probe.owner.toStdString(),
               static_cast<int>(probe.port));
@@ -517,6 +518,7 @@ void LocalServers::probeFailed(quint64 request, const QString& why)
     m_probes.erase(found);
     probe.socket->disconnect(this);
     probe.socket->abort();
+    probe.socket.release()->deleteLater();
     if (const auto server = m_servers.find(probe.handle); server != m_servers.end()) {
         server->second.listener->close();
         m_servers.erase(server);

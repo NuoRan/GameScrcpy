@@ -533,7 +533,7 @@ Item {
         function test_r10_theRightAndLeftKeysEnterAndLeaveASubmenu() {
             const outer = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } '
-                + 'MenuItem { text: "More"; Menu { MenuItem { text: "Inner" } MenuItem { text: "Other" } } } }', root)
+                + 'Menu { title: "More"; MenuItem { text: "Inner" } MenuItem { text: "Other" } } }', root)
             outer.open()
             tryVerify(() => outer.opened)
             const inner = outer.itemAt(1).subMenu
@@ -1231,14 +1231,17 @@ Item {
         }
 
         function test_R10_switchAndCheckboxReadTheirState() {
-            compare(toggle.Accessible.role, Accessible.Switch)
+            compare(toggle.Accessible.role, Accessible.CheckBox)
             compare(toggle.Accessible.checked, false)
             toggle.checked = true
             compare(toggle.Accessible.checked, true)
             check.checkState = Qt.PartiallyChecked
             compare(check.Accessible.role, Accessible.CheckBox)
-            compare(check.Accessible.checked, true)
+            compare(check.Accessible.checked, false)
             compare(check.Accessible.checkStateMixed, true)
+            check.checkState = Qt.Checked
+            compare(check.Accessible.checked, true)
+            compare(check.Accessible.checkStateMixed, false)
             check.checkState = Qt.Unchecked
         }
 
