@@ -1354,7 +1354,7 @@ Item {
                 const problem = blueprintModel.arrange()
                 view.report(problem)
                 if (problem === "")
-                    Qt.callLater(() => blueprintCanvas.frame())
+                    Qt.callLater(() => blueprintCanvas.revealTopLeft())
             }
             onAlignRequested: (keys, mode) => view.report(blueprintModel.alignNodes(keys, mode))
             onOpened: node => view.openNode(node)

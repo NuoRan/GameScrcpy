@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -79,6 +80,39 @@ bool hasNode(const Asset& asset, std::string_view graph, std::string_view type)
         return false;
     }
     return std::ranges::any_of(found->nodes, [type](const Node& node) { return node.type == type; });
+}
+
+double nodeWidth(const Sizes& sizes, std::string_view id)
+{
+    const auto found = sizes.find(id);
+    return found != sizes.end() && found->second.width > 0 ? found->second.width : 176;
+}
+
+double nodeHeight(const Sizes& sizes, std::string_view id)
+{
+    const auto found = sizes.find(id);
+    return found != sizes.end() && found->second.height > 0 ? found->second.height : 80;
+}
+
+void checkSpreadOut(const Asset& asset, std::string_view graphId, const Sizes& sizes)
+{
+    const Graph* graph = findGraph(asset, graphId);
+    REQUIRE(graph != nullptr);
+    for (const Node& node : graph->nodes) {
+        CHECK(node.x >= 0);
+        CHECK(node.y >= 0);
+    }
+    for (std::size_t left = 0; left < graph->nodes.size(); ++left) {
+        for (std::size_t right = left + 1; right < graph->nodes.size(); ++right) {
+            const Node& one = graph->nodes[left];
+            const Node& other = graph->nodes[right];
+            const bool apart = one.x + nodeWidth(sizes, one.id) <= other.x
+                            || other.x + nodeWidth(sizes, other.id) <= one.x
+                            || one.y + nodeHeight(sizes, one.id) <= other.y
+                            || other.y + nodeHeight(sizes, other.id) <= one.y;
+            CHECK_MESSAGE(apart, one.id + " overlaps " + other.id);
+        }
+    }
 }
 
 std::string profileJson()
@@ -858,6 +892,172 @@ TEST_CASE("R10: arranging lays an event out left to right and twice changes noth
     REQUIRE_MESSAGE(twice.ok(), twice.reason);
     CHECK(findNode(*twice.asset, "n1")->x == x1);
     CHECK(findNode(*twice.asset, "n4")->x == x4);
+}
+
+TEST_CASE("R10: arranging keeps pure blocks beside their consumer and spreads the loose ones in a grid")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "count", "type": "int", "default": 0 } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 40, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.doOnce", "x": 300, "y": 40, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "flow.delay", "x": 560, "y": 40, "data": {}, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.branch", "x": 820, "y": 40, "data": {}, "values": {}, "comment": "" },
+        { "id": "n5", "type": "flow.doOnce", "x": 1080, "y": 40, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "p1", "type": "math.expression", "x": 820, "y": 300, "data": { "expression": "a+b" }, "values": {}, "comment": "" },
+        { "id": "p2", "type": "var.get", "x": 560, "y": 300, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+        { "id": "p3", "type": "var.get", "x": 560, "y": 420, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+        { "id": "p4", "type": "var.get", "x": 300, "y": 420, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+        { "id": "l1", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l2", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l3", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l4", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l5", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l6", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l7", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l8", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l9", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l10", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l11", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l12", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l13", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l14", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l15", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l16", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l17", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l18", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l19", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" },
+        { "id": "l20", "type": "flow.doOnce", "x": 0, "y": 0, "data": { "startClosed": false }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "n2", "then" ], "to": [ "n3", "exec" ] },
+        { "from": [ "n3", "then" ], "to": [ "n4", "exec" ] },
+        { "from": [ "n4", "true" ], "to": [ "n5", "exec" ] },
+        { "from": [ "p1", "result" ], "to": [ "n4", "condition" ] },
+        { "from": [ "p2", "value" ], "to": [ "p1", "a" ] },
+        { "from": [ "p3", "value" ], "to": [ "p1", "b" ] },
+        { "from": [ "p4", "value" ], "to": [ "n3", "duration" ] }
+      ], "comments": [] }
+  ]
+})");
+    Sizes sizes;
+    sizes["n3"] = Size{.width = 240, .height = 90};
+    sizes["n4"] = Size{.width = 300, .height = 140};
+    sizes["p1"] = Size{.width = 220, .height = 120};
+    sizes["p4"] = Size{.width = 200, .height = 100};
+    sizes["l1"] = Size{.width = 400, .height = 120};
+    std::shared_ptr<const Context> ctx = context();
+    Blueprint blueprint(shared(asset), ctx, sizes);
+    const Outcome arranged = blueprint.arrange("g1");
+    REQUIRE_MESSAGE(arranged.ok(), arranged.reason);
+    const Asset& after = *arranged.asset;
+    checkSpreadOut(after, "g1", sizes);
+
+    const Node* delay = findNode(after, "n3");
+    const Node* branch = findNode(after, "n4");
+    const Node* first = findNode(after, "p1");
+    const Node* second = findNode(after, "p2");
+    const Node* third = findNode(after, "p3");
+    const Node* fourth = findNode(after, "p4");
+    REQUIRE(delay != nullptr);
+    REQUIRE(branch != nullptr);
+    REQUIRE(first != nullptr);
+    REQUIRE(second != nullptr);
+    REQUIRE(third != nullptr);
+    REQUIRE(fourth != nullptr);
+    CHECK(first->x > delay->x + 240);
+    CHECK(first->x + 220 <= branch->x);
+    CHECK(second->x + 176 <= first->x);
+    CHECK(third->x + 176 <= first->x);
+    CHECK(fourth->x + 200 <= delay->x);
+
+    std::set<double> looseColumns;
+    for (int index = 1; index <= 20; ++index) {
+        const Node* loose = findNode(after, "l" + std::to_string(index));
+        REQUIRE(loose != nullptr);
+        looseColumns.insert(loose->x);
+    }
+    CHECK(looseColumns.size() > 1);
+}
+
+TEST_CASE("R10: arranging puts a second event below the first row")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "variables": [ { "id": "v1", "name": "count", "type": "int", "default": 0 } ],
+  "graphs": [
+    { "id": "g1", "kind": "event", "name": "", "nodes": [
+        { "id": "n1", "type": "event.load", "x": 40, "y": 40, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "flow.delay", "x": 300, "y": 40, "data": {}, "values": {}, "comment": "" },
+        { "id": "p1", "type": "var.get", "x": 40, "y": 200, "data": { "variable": "v1" }, "values": {}, "comment": "" },
+        { "id": "n3", "type": "event.task", "x": 40, "y": 400, "data": {}, "values": {}, "comment": "" },
+        { "id": "n4", "type": "flow.doN", "x": 300, "y": 400, "data": {}, "values": {}, "comment": "" },
+        { "id": "p2", "type": "var.get", "x": 40, "y": 560, "data": { "variable": "v1" }, "values": {}, "comment": "" }
+      ], "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] },
+        { "from": [ "p1", "value" ], "to": [ "n2", "duration" ] },
+        { "from": [ "n3", "then" ], "to": [ "n4", "exec" ] },
+        { "from": [ "p2", "value" ], "to": [ "n4", "n" ] }
+      ], "comments": [] }
+  ]
+})");
+    Sizes sizes;
+    sizes["n2"] = Size{.width = 260, .height = 120};
+    sizes["p1"] = Size{.width = 200, .height = 90};
+    sizes["n4"] = Size{.width = 220, .height = 80};
+    sizes["p2"] = Size{.width = 180, .height = 100};
+    std::shared_ptr<const Context> ctx = context();
+    Blueprint blueprint(shared(asset), ctx, sizes);
+    const Outcome arranged = blueprint.arrange("g1");
+    REQUIRE_MESSAGE(arranged.ok(), arranged.reason);
+    const Asset& after = *arranged.asset;
+    checkSpreadOut(after, "g1", sizes);
+
+    double firstBottom = 0;
+    for (const std::string_view id : {"n1", "n2", "p1"}) {
+        const Node* node = findNode(after, id);
+        REQUIRE(node != nullptr);
+        firstBottom = std::max(firstBottom, node->y + nodeHeight(sizes, id));
+    }
+    for (const std::string_view id : {"n3", "n4", "p2"}) {
+        const Node* node = findNode(after, id);
+        REQUIRE(node != nullptr);
+        CHECK(node->y >= firstBottom + 120);
+    }
+}
+
+TEST_CASE("R10: arranging a machine page sizes its grid by the widest and tallest state")
+{
+    const Asset asset = bp_test::parse(R"({
+  "format": "gamescrcpy.blueprint", "version": 1, "kind": "profile",
+  "graphs": [
+    { "id": "m1", "kind": "machine", "name": "M", "nodes": [
+        { "id": "s1", "type": "machine.state", "x": 0, "y": 0, "data": { "start": true }, "values": {}, "comment": "" },
+        { "id": "s2", "type": "machine.state", "x": 0, "y": 0, "data": {}, "values": {}, "comment": "" },
+        { "id": "s3", "type": "machine.state", "x": 0, "y": 0, "data": {}, "values": {}, "comment": "" },
+        { "id": "s4", "type": "machine.state", "x": 0, "y": 0, "data": {}, "values": {}, "comment": "" },
+        { "id": "s5", "type": "machine.state", "x": 0, "y": 0, "data": {}, "values": {}, "comment": "" }
+      ], "wires": [], "comments": [] }
+  ]
+})");
+    Sizes sizes;
+    sizes["s1"] = Size{.width = 420, .height = 260};
+    std::shared_ptr<const Context> ctx = context();
+    Blueprint blueprint(shared(asset), ctx, sizes);
+    const Outcome arranged = blueprint.arrange("m1");
+    REQUIRE_MESSAGE(arranged.ok(), arranged.reason);
+    const Asset& after = *arranged.asset;
+    checkSpreadOut(after, "m1", sizes);
+    const Node* first = findNode(after, "s1");
+    const Node* second = findNode(after, "s2");
+    const Node* fifth = findNode(after, "s5");
+    REQUIRE(first != nullptr);
+    REQUIRE(second != nullptr);
+    REQUIRE(fifth != nullptr);
+    CHECK(second->x >= first->x + 420 + 80);
+    CHECK(fifth->y >= first->y + 260 + 80);
 }
 
 TEST_CASE("R10: the machine page adds states, transitions, labels and a start")

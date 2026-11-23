@@ -584,6 +584,16 @@ Item {
             fuzzyCompare(canvas.viewState.y + canvas.height / 2, find.y + find.height / 2, 1)
         }
 
+        function test_r10_revealTopLeftKeepsTheZoomAndShowsTheTopLeft() {
+            canvas.applyView(800, 600, 1.5)
+            wait(0)
+            canvas.revealTopLeft()
+            tryVerify(() => views.count > 0)
+            compare(canvas.viewState.zoom, 1.5)
+            fuzzyCompare((40 - canvas.viewState.x) * canvas.viewState.zoom, Theme.space.xl, 0.01)
+            fuzzyCompare((60 - canvas.viewState.y) * canvas.viewState.zoom, Theme.space.xl, 0.01)
+        }
+
         function test_doubleClickOnAWireAsksForAReroute() {
             const spy = createTemporaryObject(spyComponent, root, { signalName: "rerouteRequested" })
             const wire = findChild(canvas, "bpWire_w1")

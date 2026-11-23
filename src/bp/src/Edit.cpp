@@ -2379,15 +2379,28 @@ Outcome Blueprint::arrange(std::string_view page) const
         }
         return specs.emplace(id, std::move(made)).first->second;
     };
+    constexpr double kGap = 80;
+    constexpr double kStackGap = 40;
+    constexpr double kRowGap = 120;
+    constexpr double kBandGap = 30;
     if (canvas->kind == GraphKind::Machine) {
+        double widest = 0;
+        double tallest = 0;
+        for (const Node& node : canvas->nodes) {
+            if (node.type != "machine.state") {
+                continue;
+            }
+            widest = std::max(widest, widthOf(sizes(), node.id));
+            tallest = std::max(tallest, heightOf(sizes(), node.id));
+        }
         int column = 0;
         int row = 0;
         for (Node& node : canvas->nodes) {
             if (node.type != "machine.state") {
                 continue;
             }
-            node.x = 40 + static_cast<double>(column) * 300;
-            node.y = 40 + static_cast<double>(row) * 220;
+            node.x = 40 + static_cast<double>(column) * (widest + kGap);
+            node.y = 40 + static_cast<double>(row) * (tallest + kGap);
             if (++column == 4) {
                 column = 0;
                 ++row;
@@ -2411,20 +2424,22 @@ Outcome Blueprint::arrange(std::string_view page) const
                 consumers[wire.from.node].push_back(wire.to.node);
             }
         }
-        std::set<std::string, std::less<>> placed;
-        double rowTop = 40;
-        const auto placeColumn = [&](const std::string& id, int column, double top) {
-            Node* node = findNode(*canvas, id);
-            node->x = 40 + static_cast<double>(column) * 260;
-            node->y = rounded(top);
+        struct Spot {
+            std::size_t row = 0;
+            int column = 0;
+            int layer = 0;
         };
+        std::map<std::string, Spot, std::less<>> spots;
+        std::map<std::string, std::string, std::less<>> pureConsumer;
+        using Columns = std::map<int, std::vector<std::string>, std::less<>>;
+        std::vector<Columns> rows;
         for (const Node& root : source->nodes) {
             const bool eventRoot = root.type == "event.load" || root.type == "event.key" || root.type == "event.control"
                                 || root.type == "event.api" || root.type == "event.custom" || root.type == "event.task"
                                 || root.type == "event.codeDispatcher" || root.type == "event.ready"
                                 || root.type == "event.override" || root.type == "function.entry"
                                 || root.type == "state.entry";
-            if (!eventRoot || placed.contains(root.id)) {
+            if (!eventRoot || spots.contains(root.id)) {
                 continue;
             }
             std::map<std::string, int, std::less<>> depth;
@@ -2448,62 +2463,150 @@ Outcome Blueprint::arrange(std::string_view page) const
                     }
                 }
             }
-            std::map<int, double> columnTop;
-            double bottom = rowTop;
+            Columns columns;
+            const std::size_t row = rows.size();
             for (const Node& node : source->nodes) {
                 const auto at = depth.find(node.id);
-                if (at == depth.end() || placed.contains(node.id)) {
+                if (at == depth.end() || spots.contains(node.id)) {
                     continue;
                 }
-                const int column = at->second;
-                const double top = columnTop.contains(column) ? columnTop[column] : rowTop;
-                placeColumn(node.id, column, top);
-                columnTop[column] = top + heightOf(sizes(), node.id) + 40;
-                bottom = std::max(bottom, top + heightOf(sizes(), node.id));
-                placed.insert(node.id);
+                spots[node.id] = Spot{.row = row, .column = at->second, .layer = 0};
+                columns[at->second].push_back(node.id);
             }
-            rowTop = rounded(bottom + 160);
+            rows.push_back(std::move(columns));
         }
-        std::vector<std::string> rest;
+        bool grew = true;
+        while (grew) {
+            grew = false;
+            for (const Node& node : source->nodes) {
+                if (spots.contains(node.id) || !specFor(node.id).pure) {
+                    continue;
+                }
+                const auto list = consumers.find(node.id);
+                if (list == consumers.end()) {
+                    continue;
+                }
+                for (const std::string& consumer : list->second) {
+                    const auto owner = spots.find(consumer);
+                    if (owner == spots.end()) {
+                        continue;
+                    }
+                    spots[node.id] = Spot{.row = owner->second.row, .column = owner->second.column,
+                                          .layer = owner->second.layer + 1};
+                    pureConsumer[node.id] = consumer;
+                    grew = true;
+                    break;
+                }
+            }
+        }
+        std::vector<std::map<int, Columns, std::less<>>> bands(rows.size());
         for (const Node& node : source->nodes) {
-            if (!placed.contains(node.id)) {
-                rest.push_back(node.id);
-            }
-        }
-        std::map<std::string, double, std::less<>> leftOf;
-        std::vector<std::string> loose;
-        for (const std::string& id : rest) {
-            const NodeSpec& spec = specFor(id);
-            if (!spec.pure) {
-                loose.push_back(id);
+            const auto at = spots.find(node.id);
+            if (at == spots.end() || at->second.layer == 0) {
                 continue;
             }
-            const auto list = consumers.find(id);
-            std::string firstConsumer;
-            if (list != consumers.end()) {
-                for (const std::string& candidate : list->second) {
-                    if (placed.contains(candidate)) {
-                        firstConsumer = candidate;
-                        break;
+            bands[at->second.row][at->second.layer][at->second.column].push_back(node.id);
+        }
+        double rowTop = 40;
+        double widestRow = 0;
+        for (std::size_t index = 0; index < rows.size(); ++index) {
+            std::map<int, double, std::less<>> columnWidth;
+            std::map<int, std::map<int, double, std::less<>>, std::less<>> bandWidth;
+            int lastColumn = 0;
+            for (const auto& [column, ids] : rows[index]) {
+                lastColumn = std::max(lastColumn, column);
+                for (const std::string& id : ids) {
+                    columnWidth[column] = std::max(columnWidth[column], widthOf(sizes(), id));
+                }
+            }
+            for (const auto& [layer, byColumn] : bands[index]) {
+                for (const auto& [column, ids] : byColumn) {
+                    lastColumn = std::max(lastColumn, column);
+                    for (const std::string& id : ids) {
+                        bandWidth[layer][column] = std::max(bandWidth[layer][column], widthOf(sizes(), id));
                     }
                 }
             }
-            if (firstConsumer.empty()) {
-                loose.push_back(id);
+            std::map<int, double, std::less<>> columnLeft;
+            std::map<int, std::map<int, double, std::less<>>, std::less<>> bandLeft;
+            double cursor = 40;
+            for (int column = 0; column <= lastColumn; ++column) {
+                for (auto layer = bandWidth.rbegin(); layer != bandWidth.rend(); ++layer) {
+                    const auto found = layer->second.find(column);
+                    if (found == layer->second.end()) {
+                        continue;
+                    }
+                    bandLeft[layer->first][column] = cursor;
+                    cursor += found->second + kGap;
+                }
+                columnLeft[column] = cursor;
+                cursor += columnWidth[column] + kGap;
+            }
+            double bottom = rowTop;
+            for (const auto& [column, ids] : rows[index]) {
+                double top = rowTop;
+                for (const std::string& id : ids) {
+                    const double height = heightOf(sizes(), id);
+                    Node* node = findNode(*canvas, id);
+                    node->x = rounded(columnLeft[column]);
+                    node->y = rounded(top);
+                    bottom = std::max(bottom, top + height);
+                    top += height + kStackGap;
+                }
+            }
+            for (const auto& [layer, byColumn] : bands[index]) {
+                for (const auto& [column, ids] : byColumn) {
+                    std::vector<std::string> order = ids;
+                    std::ranges::stable_sort(order, [&](const std::string& left, const std::string& right) {
+                        return findNode(*canvas, pureConsumer[left])->y < findNode(*canvas, pureConsumer[right])->y;
+                    });
+                    double top = rowTop;
+                    for (const std::string& id : order) {
+                        const Node* consumer = findNode(*canvas, pureConsumer[id]);
+                        const double height = heightOf(sizes(), id);
+                        const double at = std::max(consumer->y, top);
+                        Node* node = findNode(*canvas, id);
+                        node->x = rounded(bandLeft[layer][column]);
+                        node->y = rounded(at);
+                        bottom = std::max(bottom, at + height);
+                        top = at + height + kBandGap;
+                    }
+                }
+            }
+            double right = 0;
+            for (const Node& node : source->nodes) {
+                const auto at = spots.find(node.id);
+                if (at == spots.end() || at->second.row != index) {
+                    continue;
+                }
+                right = std::max(right, findNode(*canvas, node.id)->x + widthOf(sizes(), node.id));
+            }
+            widestRow = std::max(widestRow, right - 40);
+            rowTop = rounded(bottom + kRowGap);
+        }
+        const double limit = std::max(1600.0, widestRow);
+        double left = 40;
+        double top = rowTop;
+        double tallest = 0;
+        bool filled = false;
+        for (const Node& node : source->nodes) {
+            if (spots.contains(node.id)) {
                 continue;
             }
-            const Node* consumer = findNode(*canvas, firstConsumer);
-            const double offset = leftOf[firstConsumer];
-            Node* node = findNode(*canvas, id);
-            node->x = rounded(std::max(0.0, consumer->x - 240));
-            node->y = rounded(consumer->y + offset);
-            leftOf[firstConsumer] = offset + heightOf(sizes(), id) + 30;
-            placed.insert(id);
-        }
-        double looseTop = rowTop;
-        for (const std::string& id : loose) {
-            placeColumn(id, 0, looseTop);
-            looseTop = rounded(looseTop + heightOf(sizes(), id) + 40);
+            const double width = widthOf(sizes(), node.id);
+            const double height = heightOf(sizes(), node.id);
+            if (filled && left + width - 40 > limit) {
+                left = 40;
+                top = rounded(top + tallest + kGap);
+                tallest = 0;
+                filled = false;
+            }
+            Node* moved = findNode(*canvas, node.id);
+            moved->x = rounded(left);
+            moved->y = rounded(top);
+            left += width + kGap;
+            tallest = std::max(tallest, height);
+            filled = true;
         }
     }
     for (Comment& comment : canvas->comments) {
