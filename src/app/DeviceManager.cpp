@@ -112,7 +112,6 @@ constexpr int kKeySleep = 223;
 constexpr quint64 kTaskGestureSlots = 255;
 constexpr int kTaskGestureShift = 56;
 constexpr std::uint32_t kScreenshotRequests = 0x80000000U;
-constexpr std::size_t kMostScreenshotWaits = 16;
 constexpr int kTileGap = 8;
 
 bool active(session::SessionPhase phase)
@@ -749,7 +748,8 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
             : row.aoaOnly   ? DevicePresentation::ofAoa(phase, row.session.failure, row.listed,
                                                         row.usb && row.usb->driver == platform::UsbDriver::Ready)
             : row.transported ? DevicePresentation::of(phase, row.session.failure, row.listed, adb::DeviceState::Device)
-                            : DevicePresentation::of(phase, row.session.failure, row.listed, row.state);
+                            : DevicePresentation::of(phase, row.session.failure, row.listed, row.state,
+                                                     row.reconnecting);
         switch (role) {
         case PillRole:
             return shown.pill;
@@ -2758,15 +2758,20 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
             }
             row.wasOnline = true;
             row.graceUntil = {};
+            row.reconnecting = false;
             continue;
         }
         if (row.wasOnline && isWireless(row.serial) && update.serverAvailable) {
             if (row.graceUntil == std::chrono::steady_clock::time_point{}) {
                 row.graceUntil = now + kOfflineGrace;
+                qWarning("wireless phone %s went off adb's list; it is shown as reconnecting for %lld ms before it is "
+                         "marked disconnected",
+                         qUtf8Printable(row.name()), static_cast<long long>(kOfflineGrace.count()));
             }
             if (now < row.graceUntil) {
                 row.listed = true;
                 row.state = adb::DeviceState::Device;
+                row.reconnecting = true;
                 graced = true;
                 continue;
             }
@@ -2776,6 +2781,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         }
         row.wasOnline = false;
         row.graceUntil = {};
+        row.reconnecting = false;
     }
     if (graced && !m_offlineGrace.isActive()) {
         m_offlineGrace.start();
@@ -6422,24 +6428,13 @@ bool DeviceManager::requestScreenshot(const QString& serial, std::function<void(
     if (!controller->requestScreenshot(id)) {
         return false;
     }
-    while (m_screenshots.size() >= kMostScreenshotWaits) {
-        m_screenshots.erase(m_screenshots.begin());
-    }
-    m_screenshots.insert_or_assign(id, std::move(done));
+    m_screenshots.add(id, std::move(done));
     return true;
 }
 
 void DeviceManager::finishScreenshot(std::uint32_t requestId, const QImage& image)
 {
-    const auto found = m_screenshots.find(requestId);
-    if (found == m_screenshots.end()) {
-        return;
-    }
-    const std::function<void(const QImage&)> done = std::move(found->second);
-    m_screenshots.erase(found);
-    if (done) {
-        done(image);
-    }
+    m_screenshots.finish(requestId, image);
 }
 
 QString DeviceManager::startScriptJob(const QString& serial, ScriptJob job, quint64& number)
@@ -8000,6 +7995,26 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
         }
         emit extensionStopped(name);
     });
+    connect(logic, &ExtensionLogic::logicCrashed, this,
+            [this](const QString& id, const QString& name, const QString& script, const QString& reason, bool restarted) {
+                if (restarted) {
+                    const QString text = tr("Script %1 crashed and has been restarted: %2").arg(script, reason);
+                    bool shown = false;
+                    for (Row& row : m_rows) {
+                        if (row.mirror != nullptr) {
+                            row.mirror->showToast(text, QStringLiteral("triangle-alert"));
+                            shown = true;
+                        }
+                    }
+                    if (!shown) {
+                        notifyMain(tr("A script crashed"), text);
+                    }
+                    return;
+                }
+                m_logicStopped.insert_or_assign(
+                    id, tr("Script %1 crashed three times within a minute, so %2 is off").arg(script, name));
+                showModuleNotices();
+            });
     logic->setFrontPhone([self = QPointer<DeviceManager>(this)]() -> QString {
         if (self == nullptr || self->m_input == nullptr || self->mirrorOf(self->m_input->target()) == nullptr) {
             return {};
@@ -8027,9 +8042,22 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
     });
     if (m_extensions != nullptr) {
         connect(m_extensions, &ExtensionHost::extensionsChanged, this, [this] {
+            for (auto entry = m_logicStopped.begin(); entry != m_logicStopped.end();) {
+                const QString id = entry->first;
+                const bool on = std::ranges::any_of(
+                    m_extensions->extensions(), [&id](const ExtensionHost::Extension& extension) {
+                        return extension.active && extension.manifest && extension.manifest->id == id.toStdString();
+                    });
+                if (on) {
+                    entry = m_logicStopped.erase(entry);
+                } else {
+                    ++entry;
+                }
+            }
             for (Row& row : m_rows) {
                 syncLogic(row);
             }
+            showModuleNotices();
         });
     }
     for (Row& row : m_rows) {
@@ -8146,6 +8174,13 @@ void DeviceManager::showModuleNotice(Row& row)
 
 QString DeviceManager::moduleNotice(const Row& row) const
 {
+    if (!m_logicStopped.empty()) {
+        QStringList stopped;
+        for (const auto& [id, text] : m_logicStopped) {
+            stopped.append(text);
+        }
+        return stopped.join(QStringLiteral(" "));
+    }
     const NativeExtensions* native = m_extensions != nullptr ? m_extensions->native() : nullptr;
     const std::shared_ptr<const input::Profile> profile = effectiveProfile(row);
     if (native == nullptr || profile == nullptr) {
@@ -10440,8 +10475,9 @@ int DeviceManager::suggestPhoneForCapture(const QString& captureSerial)
         return ticket;
     }
     qInfo("opening the capture card %s to compare its picture with the phones", qUtf8Printable(card.name()));
-    m_probes[captureSerial] = CaptureProbe{.ticket = ticket, .cropped = 0, .ready = manualCropOf(wanted).has_value()};
-    QTimer::singleShot(kCaptureProbeLimit, this, [this, captureSerial, ticket] { // source-rule-allow R9: a capture card that never settles is compared as it is after a while
+    m_probes[captureSerial] = CaptureProbe{.ticket = ticket,
+                                           .state = CaptureProbeState(manualCropOf(wanted).has_value())};
+    QTimer::singleShot(kCaptureProbeLimit, this, [this, captureSerial, ticket] { // source-rule-allow R9: a capture card that never settles is given up on after a while, without comparing
         const auto waiting = m_probes.find(captureSerial);
         if (waiting != m_probes.end() && waiting->second.ticket == ticket) {
             finishProbe(captureSerial, true);
@@ -10461,12 +10497,10 @@ void DeviceManager::probeEvent(const QString& captureSerial, CaptureEvent event)
         finishProbe(captureSerial, false);
         return;
     case CaptureEvent::Cropped:
-        if (++probe->second.cropped >= 2) {
-            probe->second.ready = true;
-        }
+        probe->second.state.croppedOnce();
         return;
     case CaptureEvent::Thumbnailed:
-        if (probe->second.ready) {
+        if (probe->second.state.ready) {
             finishProbe(captureSerial, true);
         }
         return;
@@ -10482,21 +10516,29 @@ void DeviceManager::finishProbe(const QString& captureSerial, bool compare)
         return;
     }
     const int ticket = probe->second.ticket;
+    const bool settled = probe->second.state.ready;
     m_probes.erase(probe);
     bool asked = false;
     const int index = indexOf(captureSerial);
     if (index >= 0 && m_rows[static_cast<std::size_t>(index)].capture != nullptr &&
         m_rows[static_cast<std::size_t>(index)].capture->feed != nullptr) {
         Row& card = m_rows[static_cast<std::size_t>(index)];
-        asked = compare && compareCapture(ticket, card) != 0;
+        asked = compare && settled && compareCapture(ticket, card) != 0;
         if (!active(card.session.phase) && card.mirror == nullptr && card.capture->drivenBy.isEmpty()) {
             card.capture->feed->stop();
             qInfo("capture card %s is closed again after comparing its picture", qUtf8Printable(card.name()));
         }
     }
-    if (!asked) {
-        emit phoneSuggested(ticket, captureSerial, {}, 0.0);
+    if (asked) {
+        return;
     }
+    if (compare && !settled) {
+        qWarning("capture card %s did not settle within %lld s, so its picture was not compared with the phones",
+                 qUtf8Printable(captureSerial), static_cast<long long>(kCaptureProbeLimit.count()));
+        emit captureProbeUnstable(ticket, captureSerial);
+        return;
+    }
+    emit phoneSuggested(ticket, captureSerial, {}, 0.0);
 }
 
 void DeviceManager::matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId,

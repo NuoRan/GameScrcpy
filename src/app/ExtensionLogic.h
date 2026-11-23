@@ -80,6 +80,8 @@ signals:
     void clipboardWanted(const QString& serial, gs::app::ScriptRuntime* runtime, quint64 request);
     void clipboardGiven(const QString& serial, gs::app::ScriptRuntime* runtime, quint64 request, const QString& text);
     void stoppedWorking(const QString& extensionId, const QString& extensionName);
+    void logicCrashed(const QString& extensionId, const QString& extensionName, const QString& scriptName,
+                      const QString& reason, bool restarted);
 
 private:
     struct Running {
@@ -115,7 +117,7 @@ private:
     void cancelPromptsOn(const QString& serial);
     void eraseDrawings(quint64 run);
     void dropRun(quint64 run);
-    void appStopped(const ExtensionScript& script, ScriptRuntime& runtime);
+    void appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const QString& text);
     void restartApp(const ExtensionScript& script, const QPointer<ScriptRuntime>& crashed);
     void stopExtension(const QString& id, const QString& name);
     [[nodiscard]] std::uint64_t nextGestureOffset();

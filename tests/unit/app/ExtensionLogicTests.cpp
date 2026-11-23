@@ -929,3 +929,66 @@ TEST_CASE("ADR-0106: an app script that stops three times within a minute turns 
     REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == 5; }));
     CHECK(turnedOff.size() == 1);
 }
+
+TEST_CASE("R10: every app script crash is reported with its reason, and the one that turns the extension off says it was "
+          "not restarted")
+{
+    Setup setup;
+    Folder store;
+    Folder folder;
+    folder.write(QStringLiteral("app.ts"), "log.info(\"up\");\n");
+    Reports reports;
+    gs::ManualClock clock;
+    ExtensionLogic logic(store.path());
+    logic.setClock(&clock);
+    reports.watch(logic);
+    struct Crash {
+        QString extensionId;
+        QString extensionName;
+        QString script;
+        QString reason;
+        bool restarted = false;
+    };
+    std::vector<Crash> heard;
+    QObject::connect(&logic, &ExtensionLogic::logicCrashed,
+                     [&heard](const QString& id, const QString& name, const QString& script, const QString& reason,
+                              bool restarted) {
+                         heard.push_back(Crash{.extensionId = id,
+                                               .extensionName = name,
+                                               .script = script,
+                                               .reason = reason,
+                                               .restarted = restarted});
+                     });
+    const std::vector<ExtensionScript> scripts{contributed(folder, QStringLiteral("tools"), "app.ts", true, {})};
+    logic.setScripts(scripts);
+    const auto stopAfter = [&](qsizetype ups) {
+        REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == ups; }));
+        REQUIRE(logic.appRuntimes().size() == 1);
+        emit logic.appRuntimes().front()->reported(LogicReport{
+            .kind = gs::script::ReportKind::ScriptFailed, .level = gs::log::Level::Error, .text = stoppedText()});
+    };
+
+    stopAfter(1);
+    REQUIRE(setup.rig.until([&] { return heard.size() == 1; }));
+    CHECK(heard[0].extensionId == u"alice.helper");
+    CHECK(heard[0].extensionName == u"Helper");
+    CHECK(heard[0].script == u"tools");
+    CHECK(heard[0].reason == stoppedText());
+    CHECK(heard[0].restarted);
+    REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == 2; }));
+
+    clock.advance(61s);
+    stopAfter(2);
+    stopAfter(3);
+    REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == 4; }));
+    REQUIRE(setup.rig.until([&] { return heard.size() == 3; }));
+    CHECK(heard[1].restarted);
+    CHECK(heard[2].restarted);
+    CHECK(heard[2].reason == stoppedText());
+
+    stopAfter(4);
+    REQUIRE(setup.rig.until([&] { return heard.size() == 4; }));
+    CHECK_FALSE(heard[3].restarted);
+    CHECK(heard[3].extensionId == u"alice.helper");
+    CHECK(heard[3].reason == stoppedText());
+}
