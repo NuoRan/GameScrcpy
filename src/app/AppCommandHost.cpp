@@ -163,4 +163,19 @@ void AppCommandHost::showSystemPanel(const QString& serial, protocol::SystemPane
     m_devices.showSystemPanel(serial, action);
 }
 
+void AppCommandHost::saveScreenshot(const QString& serial)
+{
+    m_devices.saveScreenshot(serial);
+}
+
+void AppCommandHost::copyScreenshot(const QString& serial)
+{
+    m_devices.copyScreenshot(serial);
+}
+
+void AppCommandHost::requestReboot(const QString& serial, int mode)
+{
+    m_devices.requestReboot(serial, mode);
+}
+
 }

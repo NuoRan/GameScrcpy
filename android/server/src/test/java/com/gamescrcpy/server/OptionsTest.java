@@ -63,6 +63,15 @@ class OptionsTest {
     }
 
     @Test
+    void r10ThePhoneStaysAwakeOnlyWhenTheLaunchArgumentsAskForIt() {
+        assertFalse(Options.parse("1", "socket=s").stayAwake);
+        assertTrue(Options.parse("1", "socket=s", "stayAwake=1").stayAwake);
+        assertFalse(Options.parse("1", "socket=s", "stayAwake=0").stayAwake);
+        assertThrows(IllegalArgumentException.class, () -> Options.parse("1", "socket=s", "stayAwake=2"));
+        assertThrows(IllegalArgumentException.class, () -> Options.parse("1", "socket=s", "stayAwake=on"));
+    }
+
+    @Test
     void readsTheTokenFromTheFirstLineOfStandardInput() throws Exception {
         final byte[] token = Options.readToken(new ByteArrayInputStream(
                 "GS_TOKEN=000102030405060708090a0b0c0d0eff\nrest".getBytes(StandardCharsets.US_ASCII)));

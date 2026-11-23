@@ -930,3 +930,38 @@ TEST_CASE("adb client: names with spaces, quotes and Chinese characters are quot
     CHECK(client.renamePath("emulator-5556", "/sdcard/taken.txt", "").error().kind == AdbErrorKind::Protocol);
     CHECK(client.removePaths("emulator-5556", std::vector<std::string>{}));
 }
+
+TEST_CASE("R10: the three restarts are the adb services reboot, reboot:recovery and reboot:bootloader")
+{
+    CHECK(rebootService(RebootMode::Normal) == "reboot:");
+    CHECK(rebootService(RebootMode::Recovery) == "reboot:recovery");
+    CHECK(rebootService(RebootMode::Bootloader) == "reboot:bootloader");
+}
+
+TEST_CASE("R10: restarting a phone sends the restart the user chose")
+{
+    std::vector<std::string> services;
+    FakeAdbServer server([&services](FakeConnection& c) {
+        acceptTransport(c);
+        services.push_back(c.readRequest());
+        c.write("OKAY");
+    });
+    const AdbClient client(server.port());
+    CHECK(client.reboot("emulator-5556", RebootMode::Normal).has_value());
+    CHECK(client.reboot("emulator-5556", RebootMode::Recovery).has_value());
+    CHECK(client.reboot("emulator-5556", RebootMode::Bootloader).has_value());
+    CHECK(services == std::vector<std::string>{"reboot:", "reboot:recovery", "reboot:bootloader"});
+}
+
+TEST_CASE("R10: a phone that refuses to restart reports why")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        acceptTransport(c);
+        (void)c.readRequest();
+        c.write("FAIL" + FakeConnection::prefixed("device is offline"));
+    });
+    const AdbResult<void> restarted = AdbClient(server.port()).reboot("emulator-5556", RebootMode::Recovery);
+    REQUIRE_FALSE(restarted.has_value());
+    CHECK(restarted.error().kind == AdbErrorKind::Rejected);
+    CHECK(restarted.error().message == "device is offline");
+}

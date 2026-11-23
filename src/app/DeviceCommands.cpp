@@ -395,6 +395,22 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .checked = [](const DeviceFacts& facts) { return facts.recording; },
          .run = [&host](const DeviceFacts& facts) { host.setRecording(facts.serial, !facts.recording); }});
     add(table, host,
+        {.id = "device.screenshot",
+         .title = GS_TRANSLATE_NOOP("Commands", "Save a screenshot"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "screenshot picture image png save file gallery capture"),
+         .icon = "image",
+         .scope = CommandScope::Mirror,
+         .enabled = [](const DeviceFacts& facts) { return facts.screenshot; },
+         .run = [&host](const DeviceFacts& facts) { host.saveScreenshot(facts.serial); }});
+    add(table, host,
+        {.id = "device.screenshotCopy",
+         .title = GS_TRANSLATE_NOOP("Commands", "Copy a screenshot"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "screenshot picture image clipboard copy"),
+         .icon = "copy",
+         .scope = CommandScope::Mirror,
+         .enabled = [](const DeviceFacts& facts) { return facts.screenshot; },
+         .run = [&host](const DeviceFacts& facts) { host.copyScreenshot(facts.serial); }});
+    add(table, host,
         {.id = "device.toolbar",
          .title = GS_TRANSLATE_NOOP("Commands", "Show or hide the toolbar"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "toolbar title bar buttons show hide"),
@@ -467,6 +483,32 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
              host.connectOverNetwork(facts.serial, facts.name);
              request(QStringLiteral("device.network"), facts.serial);
          }});
+    const auto canReboot = [](const DeviceFacts& facts) { return facts.reboot; };
+    add(table, host,
+        {.id = "device.reboot",
+         .title = GS_TRANSLATE_NOOP("Commands", "Restart the phone"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "reboot restart power cycle"),
+         .icon = "refresh-cw",
+         .group = "device.reboot",
+         .groupTitle = GS_TRANSLATE_NOOP("Commands", "Restart the phone"),
+         .enabled = canReboot,
+         .run = [&host](const DeviceFacts& facts) { host.requestReboot(facts.serial, 0); }});
+    add(table, host,
+        {.id = "device.rebootRecovery",
+         .title = GS_TRANSLATE_NOOP("Commands", "Restart into recovery"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "reboot recovery restore mode"),
+         .icon = "refresh-cw",
+         .group = "device.reboot",
+         .enabled = canReboot,
+         .run = [&host](const DeviceFacts& facts) { host.requestReboot(facts.serial, 1); }});
+    add(table, host,
+        {.id = "device.rebootBootloader",
+         .title = GS_TRANSLATE_NOOP("Commands", "Restart into the bootloader"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "reboot bootloader fastboot flash"),
+         .icon = "refresh-cw",
+         .group = "device.reboot",
+         .enabled = canReboot,
+         .run = [&host](const DeviceFacts& facts) { host.requestReboot(facts.serial, 2); }});
     add(table, host,
         {.id = "device.apps",
          .title = GS_TRANSLATE_NOOP("Commands", "Apps"),

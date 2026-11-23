@@ -357,6 +357,19 @@ std::uint16_t AdbClient::portFromSetting(std::string_view setting) noexcept
     return port && *port != 0 ? *port : kDefaultPort;
 }
 
+std::string_view rebootService(RebootMode mode) noexcept
+{
+    switch (mode) {
+    case RebootMode::Normal:
+        return "reboot:";
+    case RebootMode::Recovery:
+        return "reboot:recovery";
+    case RebootMode::Bootloader:
+        return "reboot:bootloader";
+    }
+    return "reboot:";
+}
+
 AdbResult<int> AdbClient::serverVersion() const
 {
     AdbResult<std::string> text = hostQuery(m_port, "host:version");
@@ -480,6 +493,15 @@ AdbResult<void> AdbClient::waitForDevice(std::string_view serial, std::stop_toke
         return makeUnexpected(std::move(stream.error()));
     }
     const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
+    return readStatus(*stream);
+}
+
+AdbResult<void> AdbClient::reboot(std::string_view serial, RebootMode mode) const
+{
+    AdbResult<TcpStream> stream = openService(m_port, serial, rebootService(mode));
+    if (!stream) {
+        return makeUnexpected(std::move(stream.error()));
+    }
     return readStatus(*stream);
 }
 

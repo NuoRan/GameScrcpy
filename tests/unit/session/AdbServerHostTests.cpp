@@ -275,3 +275,12 @@ TEST_CASE("a failure while preparing a device that stays on adb is reported at o
     CHECK(failure.detail.find("read-only") != std::string::npos);
     CHECK(std::chrono::steady_clock::now() - began < std::chrono::seconds(5));
 }
+
+TEST_CASE("R10: a session that keeps the phone awake asks the server for it")
+{
+    LaunchParams params;
+    params.socketName = "gamescrcpy_0123456789abcdef";
+    CHECK(serverCommand(*package(), params).find("stayAwake") == std::string::npos);
+    params.stayAwake = true;
+    CHECK(serverCommand(*package(), params).find(" stayAwake=1") != std::string::npos);
+}

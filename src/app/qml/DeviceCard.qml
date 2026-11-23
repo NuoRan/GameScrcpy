@@ -119,6 +119,11 @@ Card {
     DeviceCommand { id: appsCommand; command: "device.apps" }
     DeviceCommand { id: desktopCommand; command: "device.desktop" }
     DeviceCommand { id: filesCommand; command: "device.files" }
+    DeviceCommand { id: screenshotCommand; command: "device.screenshot" }
+    DeviceCommand { id: screenshotCopyCommand; command: "device.screenshotCopy" }
+    DeviceCommand { id: rebootCommand; command: "device.reboot" }
+    DeviceCommand { id: rebootRecoveryCommand; command: "device.rebootRecovery" }
+    DeviceCommand { id: rebootBootloaderCommand; command: "device.rebootBootloader" }
 
     component Figure: Row {
         id: figure
@@ -524,6 +529,7 @@ Card {
                                                      || filesCommand.enabled || screenCommand.enabled
                                                      || followCommand.enabled || backCommand.enabled
                                                      || endWirelessCommand.enabled || networkCommand.enabled
+                                                     || screenshotCommand.enabled || rebootCommand.enabled
                                                      || card.isCapture || card.menuActions.length > 0
 
                     objectName: "deviceMore"
@@ -577,8 +583,42 @@ Card {
                             objectName: "deviceFiles"
                             commandState: filesCommand
                         }
+                        CommandMenuItem {
+                            objectName: "deviceScreenshot"
+                            commandState: screenshotCommand
+                        }
+                        CommandMenuItem {
+                            objectName: "deviceScreenshotCopy"
+                            commandState: screenshotCopyCommand
+                        }
+                        Menu {
+                            objectName: "deviceRebootMenu"
+                            title: qsTr("Restart the phone")
+                            enabled: rebootCommand.enabled
+                            visible: rebootCommand.enabled
+
+                            MenuItem {
+                                objectName: "deviceReboot"
+                                iconName: rebootCommand.icon
+                                text: rebootCommand.title
+                                onTriggered: rebootCommand.trigger()
+                            }
+                            MenuItem {
+                                objectName: "deviceRebootRecovery"
+                                iconName: rebootCommand.icon
+                                text: rebootRecoveryCommand.title
+                                onTriggered: rebootRecoveryCommand.trigger()
+                            }
+                            MenuItem {
+                                objectName: "deviceRebootBootloader"
+                                iconName: rebootCommand.icon
+                                text: rebootBootloaderCommand.title
+                                onTriggered: rebootBootloaderCommand.trigger()
+                            }
+                        }
                         MenuSeparator {
-                            visible: (appsCommand.enabled || filesCommand.enabled)
+                            visible: (appsCommand.enabled || filesCommand.enabled || screenshotCommand.enabled
+                                      || rebootCommand.enabled)
                                      && (screenCommand.enabled || followCommand.enabled || backCommand.enabled)
                             height: visible ? implicitHeight : 0
                         }

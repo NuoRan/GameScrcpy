@@ -561,6 +561,10 @@ Item {
                         objectName: "screenOffWhileMirroringSwitch"
                         path: "display.screenOffWhileMirroring"
                     }
+                    SwitchSetting {
+                        objectName: "stayAwakeSwitch"
+                        path: "display.stayAwake"
+                    }
                     SelectSetting {
                         objectName: "closeWhileEditing"
                         path: "display.closeWhileEditing"
@@ -577,6 +581,18 @@ Item {
                     FolderSetting {
                         objectName: "recordingLocation"
                         path: "capture.folder"
+                    }
+                }
+
+                SettingCard {
+                    title: qsTr("Screenshots")
+                    iconName: "image"
+                    tone: "amber"
+
+                    FolderSetting {
+                        objectName: "screenshotLocation"
+                        path: "screenshots.folder"
+                        folderSource: ScreenshotFiles
                     }
                 }
             }

@@ -42,6 +42,7 @@
 #include "Recordings.h"
 #include "ScriptRuntime.h"
 #include "ScriptWorkbench.h"
+#include "Screenshots.h"
 #include "SessionController.h"
 #include "SetupGuide.h"
 #include "SystemPanelService.h"
@@ -65,6 +66,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -482,7 +484,10 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                              const QString& label) { launchApp(serial, package, label, false); },
          .installApk = [this](const QStringList& serials, const QString& apkPath) { installApk(serials, apkPath); },
          .pushFiles = [this](const QStringList& serials,
-                             const QStringList& localPaths) { pushFiles(serials, localPaths); }},
+                             const QStringList& localPaths) { pushFiles(serials, localPaths); },
+         .screenshot = [this](const QString& serial, std::function<void(bool, const QString&)> done) {
+             captureScreenshot(serial, false, std::move(done));
+         }},
         this);
     connect(this, &DeviceManager::installUpdated, m_batch, &DeviceBatch::installUpdated);
     connect(this, &DeviceManager::transferUpdated, m_batch, &DeviceBatch::transferUpdated);
@@ -1044,6 +1049,8 @@ DeviceFacts DeviceManager::factsOf(const Row& row) const
     facts.noPicture = noPictureOf(row);
     facts.recording = m_recordings != nullptr && m_recordings->running(row.serial);
     facts.systemPanel = panelReachOf(row) == PanelReach::Ready;
+    facts.screenshot = streaming(row) && hasCapability(row, protocol::Welcome::kScreenshot);
+    facts.reboot = filesOnline(row);
     if (const CaptureFeed* feed = pictureFeedOf(row); feed != nullptr) {
         facts.audio = streaming(row) && feed->sound();
     }
@@ -2202,6 +2209,156 @@ void DeviceManager::wakeScreen(const QString& serial)
         row.controller->wakeScreen();
     }
     rowChanged(index);
+}
+
+bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
+                                      std::function<void(bool, const QString&)> done)
+{
+    const int index = indexOf(serial);
+    const std::function<void(bool, const QString&)> finish = done;
+    if (index < 0) {
+        if (finish) {
+            finish(false, tr("The phone is not listed"));
+        }
+        return false;
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (!hasCapability(row, protocol::Welcome::kScreenshot)) {
+        if (finish) {
+            finish(false, tr("This phone cannot take screenshots"));
+        }
+        return false;
+    }
+    const QString phone = row.name();
+    const bool asked = requestScreenshot(serial, [this, phone, copy, finish](const QImage& image) {
+        if (image.isNull()) {
+            if (finish) {
+                finish(false, tr("The screenshot from the phone did not arrive. Try again"));
+            }
+            return;
+        }
+        if (copy) {
+            QGuiApplication::clipboard()->setImage(image);
+            if (finish) {
+                finish(true, QString());
+            }
+            return;
+        }
+        const QString folder = screenshotsLocation(m_settings);
+        const QString path = saveScreenshotImage(image, folder, phone, QDateTime::currentDateTime());
+        if (path.isEmpty()) {
+            if (finish) {
+                finish(false, tr("The screenshot could not be saved in %1").arg(QDir::toNativeSeparators(folder)));
+            }
+            return;
+        }
+        if (finish) {
+            finish(true, path);
+        }
+    });
+    if (!asked && finish) {
+        finish(false, tr("The phone is not ready for a screenshot"));
+    }
+    return asked;
+}
+
+void DeviceManager::saveScreenshot(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    const QString name = m_rows[static_cast<std::size_t>(index)].name();
+    captureScreenshot(serial, false, [this, serial, name](bool ok, const QString& text) {
+        const int at = indexOf(serial);
+        if (at < 0) {
+            return;
+        }
+        Row& row = m_rows[static_cast<std::size_t>(at)];
+        if (!ok) {
+            if (row.mirror != nullptr) {
+                row.mirror->showToast(text, QStringLiteral("triangle-alert"));
+            }
+            return;
+        }
+        const QString path = text;
+        row.toastAction = [path] { showPathInFolder(path); };
+        row.toastSecondAction = nullptr;
+        if (row.mirror != nullptr) {
+            row.mirror->showToast(tr("Saved the screenshot %1").arg(QFileInfo(path).fileName()),
+                                  QStringLiteral("check"), tr("Show in folder"));
+        }
+        qInfo("screenshot of %s saved in %s", qUtf8Printable(name), qUtf8Printable(QDir::toNativeSeparators(path)));
+    });
+}
+
+void DeviceManager::copyScreenshot(const QString& serial)
+{
+    captureScreenshot(serial, true, [this, serial](bool ok, const QString& text) {
+        if (!ok) {
+            const int at = indexOf(serial);
+            if (at >= 0 && m_rows[static_cast<std::size_t>(at)].mirror != nullptr) {
+                m_rows[static_cast<std::size_t>(at)].mirror->showToast(text, QStringLiteral("triangle-alert"));
+            }
+            return;
+        }
+        const int at = indexOf(serial);
+        if (at >= 0 && m_rows[static_cast<std::size_t>(at)].mirror != nullptr) {
+            m_rows[static_cast<std::size_t>(at)].mirror->showToast(tr("The screenshot is on the clipboard"),
+                                                                   QStringLiteral("copy"));
+        }
+    });
+}
+
+void DeviceManager::requestReboot(const QString& serial, int mode)
+{
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return;
+    }
+    const Row& row = m_rows[static_cast<std::size_t>(index)];
+    if (!filesOnline(row)) {
+        return;
+    }
+    emit rebootRequested(serial, row.name(), mode);
+}
+
+void DeviceManager::reboot(const QString& serial, int mode)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || m_rebooting.exchange(true)) {
+        return;
+    }
+    const QString name = m_rows[static_cast<std::size_t>(index)].name();
+    const adb::RebootMode chosen = mode == 1   ? adb::RebootMode::Recovery
+                                   : mode == 2 ? adb::RebootMode::Bootloader
+                                               : adb::RebootMode::Normal;
+    qInfo("restarting %s (%s)", qUtf8Printable(name),
+          mode == 1 ? "into recovery" : mode == 2 ? "into the bootloader" : "normally");
+    m_rebootTask = std::jthread([this, serial, mode, chosen, client = m_adb] {
+        const adb::AdbResult<void> restarted = client.reboot(serial.toStdString(), chosen);
+        const QString problem = restarted ? QString() : QString::fromStdString(restarted.error().message);
+        QMetaObject::invokeMethod(
+            this,
+            [this, serial, mode, problem] {
+                m_rebooting.store(false);
+                const int at = indexOf(serial);
+                if (at < 0 || m_rows[static_cast<std::size_t>(at)].mirror == nullptr) {
+                    return;
+                }
+                MirrorWindow* mirror = m_rows[static_cast<std::size_t>(at)].mirror;
+                if (!problem.isEmpty()) {
+                    mirror->showToast(tr("Could not restart the phone: %1").arg(problem),
+                                      QStringLiteral("triangle-alert"));
+                    return;
+                }
+                mirror->showToast(mode == 0   ? tr("Restarting the phone")
+                                  : mode == 1 ? tr("Restarting into recovery")
+                                              : tr("Restarting into the bootloader"),
+                                  QStringLiteral("refresh-cw"));
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 void DeviceManager::setOrientation(const QString& serial, int orientation)
@@ -6404,7 +6561,9 @@ void DeviceManager::refreshBatchPhones()
                           .online = row.listed && row.state == adb::DeviceState::Device && row.demo == nullptr &&
                                     !row.aoaOnly,
                           .mirroring = row.mirror != nullptr && channelOf(row) != nullptr,
-                          .apps = row.controller != nullptr && hasCapability(row, protocol::Welcome::kApps)});
+                          .apps = row.controller != nullptr && hasCapability(row, protocol::Welcome::kApps),
+                          .shot = row.controller != nullptr &&
+                                  hasCapability(row, protocol::Welcome::kScreenshot)});
     }
     m_batch->setPhones(std::move(phones));
 }

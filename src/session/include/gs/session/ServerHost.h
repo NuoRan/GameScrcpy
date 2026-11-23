@@ -17,6 +17,7 @@ struct LaunchParams {
     std::string socketName;
     std::chrono::milliseconds linger{15000};
     std::string logLevel = "info";
+    bool stayAwake = false;
 };
 
 class ServerHost

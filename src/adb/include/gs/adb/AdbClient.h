@@ -56,6 +56,10 @@ struct RemoteEntry {
     std::uint32_t mode = 0;
 };
 
+enum class RebootMode : std::uint8_t { Normal, Recovery, Bootloader };
+
+[[nodiscard]] std::string_view rebootService(RebootMode mode) noexcept;
+
 class ShellProcess
 {
 public:
@@ -104,6 +108,8 @@ public:
     [[nodiscard]] AdbResult<std::vector<WirelessService>> wirelessServices() const;
     [[nodiscard]] AdbResult<std::string> tcpip(std::string_view serial, std::uint16_t port) const;
     [[nodiscard]] AdbResult<void> waitForDevice(std::string_view serial, std::stop_token stop = {}) const;
+
+    [[nodiscard]] AdbResult<void> reboot(std::string_view serial, RebootMode mode) const;
 
     [[nodiscard]] AdbResult<ShellResult> shell(std::string_view serial, std::string_view command) const;
     [[nodiscard]] AdbResult<ShellProcess> spawn(std::string_view serial, std::string_view command) const;

@@ -141,6 +141,12 @@ public:
     {
         calls.append(QStringLiteral("panel %1 %2").arg(serial).arg(static_cast<int>(action)));
     }
+    void saveScreenshot(const QString& serial) override { calls.append(QStringLiteral("shot ") + serial); }
+    void copyScreenshot(const QString& serial) override { calls.append(QStringLiteral("shotcopy ") + serial); }
+    void requestReboot(const QString& serial, int mode) override
+    {
+        calls.append(QStringLiteral("reboot %1 %2").arg(serial).arg(mode));
+    }
 };
 
 }
@@ -1079,4 +1085,50 @@ TEST_CASE("the notification shade commands need a phone with the server, have no
     CHECK_FALSE(commands.isEnabled(notifications, QStringLiteral("B")));
     CHECK_FALSE(commands.trigger(collapse, QStringLiteral("B")));
     CHECK(host.calls.size() == 3);
+}
+
+TEST_CASE("R10: a screenshot needs a phone whose server can take one, and the restart commands need adb")
+{
+    FakeHost host;
+    host.add(QStringLiteral("A")).reboot = true;
+    DeviceFacts& phone = host.add(QStringLiteral("B"));
+    phone.connected = true;
+    phone.screenshot = true;
+    Commands commands(host);
+    const QString shot = QStringLiteral("device.screenshot");
+    const QString copy = QStringLiteral("device.screenshotCopy");
+    for (const QString& id : {shot, copy}) {
+        const Command* command = commands.table().find(id);
+        REQUIRE(command != nullptr);
+        CHECK(command->scope == CommandScope::Mirror);
+        CHECK(command->target == gs::app::CommandTarget::Device);
+        CHECK(command->shortcut == QKeyCombination());
+        CHECK_FALSE(commands.isEnabled(id, QStringLiteral("A")));
+        CHECK(commands.isEnabled(id, QStringLiteral("B")));
+    }
+    CHECK(commands.title(shot, QStringLiteral("B")) == QStringLiteral("Save a screenshot"));
+    CHECK(commands.icon(shot) == QStringLiteral("image"));
+    CHECK(commands.title(copy, QStringLiteral("B")) == QStringLiteral("Copy a screenshot"));
+    CHECK(commands.icon(copy) == QStringLiteral("copy"));
+    CHECK(commands.trigger(shot, QStringLiteral("B")));
+    CHECK(commands.trigger(copy, QStringLiteral("B")));
+    host.list.back().screenshot = false;
+    CHECK_FALSE(commands.trigger(shot, QStringLiteral("B")));
+
+    for (const QString& id : {QStringLiteral("device.reboot"), QStringLiteral("device.rebootRecovery"),
+                              QStringLiteral("device.rebootBootloader")}) {
+        const Command* command = commands.table().find(id);
+        REQUIRE(command != nullptr);
+        CHECK(command->target == gs::app::CommandTarget::Device);
+        CHECK(command->shortcut == QKeyCombination());
+        CHECK_FALSE(commands.isEnabled(id, QStringLiteral("B")));
+        CHECK(commands.isEnabled(id, QStringLiteral("A")));
+        CHECK(commands.trigger(id, QStringLiteral("A")));
+    }
+    CHECK(commands.title(QStringLiteral("device.reboot")) == QStringLiteral("Restart the phone"));
+    CHECK(commands.title(QStringLiteral("device.rebootRecovery")) == QStringLiteral("Restart into recovery"));
+    CHECK(commands.title(QStringLiteral("device.rebootBootloader")) == QStringLiteral("Restart into the bootloader"));
+    CHECK(host.calls == QStringList{QStringLiteral("shot B"), QStringLiteral("shotcopy B"),
+                                    QStringLiteral("reboot A 0"), QStringLiteral("reboot A 1"),
+                                    QStringLiteral("reboot A 2")});
 }

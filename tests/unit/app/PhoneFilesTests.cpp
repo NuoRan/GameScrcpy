@@ -641,3 +641,46 @@ TEST_CASE("drops on the mirror: one progress card while pushing, one result, and
     CHECK(installed->toast.contains(QStringLiteral("game.apk")));
     CHECK(feedback.idle());
 }
+
+TEST_CASE("R10: a pushed picture is added to the phone's gallery and other files are left alone")
+{
+    const FilesApplication application;
+    FakeStorage storage;
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    FileTransfers transfers{AdbClient(server.port())};
+    const QTemporaryDir temp;
+    writeFile(temp.filePath(QStringLiteral("holiday.jpg")), pattern(2000));
+    writeFile(temp.filePath(QStringLiteral("notes.txt")), "text");
+
+    const qint64 picture = transfers.push(QStringLiteral("emulator-5556"),
+                                          temp.filePath(QStringLiteral("holiday.jpg")),
+                                          QStringLiteral("/sdcard/Download"));
+    REQUIRE(waitUntil([&] { return finished(transfers, picture).has_value(); }));
+    CHECK(transfers.job(picture)->state == TransferState::Done);
+    const qint64 notes = transfers.push(QStringLiteral("emulator-5556"),
+                                        temp.filePath(QStringLiteral("notes.txt")),
+                                        QStringLiteral("/sdcard/Download"));
+    REQUIRE(waitUntil([&] { return finished(transfers, notes).has_value(); }));
+    CHECK(transfers.job(notes)->state == TransferState::Done);
+
+    const std::vector<std::string> commands = storage.commands();
+    const std::string scan =
+        "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Download/holiday.jpg'";
+    CHECK(std::ranges::find(commands, scan) != commands.end());
+    CHECK(std::ranges::none_of(commands, [](const std::string& command) {
+        return command.find("notes.txt") != std::string::npos;
+    }));
+}
+
+TEST_CASE("R10: only pictures, videos and sounds are scanned, and the scan quotes the path")
+{
+    CHECK(gs::app::mediaFile(QStringLiteral("a.JPG")));
+    CHECK(gs::app::mediaFile(QStringLiteral("clip.mp4")));
+    CHECK(gs::app::mediaFile(QStringLiteral("voice.m4a")));
+    CHECK_FALSE(gs::app::mediaFile(QStringLiteral("app.apk")));
+    CHECK_FALSE(gs::app::mediaFile(QStringLiteral("notes.txt")));
+    CHECK(gs::app::mediaScanCommand(QStringLiteral("/sdcard/Download/app.apk")).isEmpty());
+    CHECK(gs::app::mediaScanCommand(QStringLiteral("/sdcard/My Pictures/a b.png")) ==
+          QStringLiteral("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "
+                         "'file:///sdcard/My Pictures/a b.png'"));
+}

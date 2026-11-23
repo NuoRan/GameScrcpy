@@ -405,6 +405,8 @@ qt_add_qml_module(GameScrcpy
         RecordingConvert.h
         Recordings.cpp
         Recordings.h
+        Screenshots.cpp
+        Screenshots.h
         ScriptHighlighter.cpp
         ScriptHighlighter.h
         ScriptRuntime.cpp

@@ -249,6 +249,7 @@ struct Display {
     bool phoneStatus = false;
     bool cameraGlow = true;
     bool screenOffWhileMirroring = false;
+    bool stayAwake = false;
     EditingClose closeWhileEditing = EditingClose::Ask;
 
     template <typename V, typename Self>
@@ -293,6 +294,13 @@ struct Display {
                    .description = GS_TRANSLATE_NOOP("Settings", "The picture, touches and keys keep working."),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "screen off dark sleep power saving turn off while "
                                                              "mirroring"),
+                   .scope = Scope::Device});
+        v.boolean("stayAwake", m.stayAwake,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Keep the phone awake while mirroring"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Only while the phone is charging, so long sessions "
+                                                                "and tasks are not frozen by the screen turning off."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "stay awake keep awake screen on sleep long session "
+                                                             "charging idle afk"),
                    .scope = Scope::Device});
         v.choice("closeWhileEditing", m.closeWhileEditing, kEditingCloseNames,
                  {.title = GS_TRANSLATE_NOOP("Settings", "Closing while editing keys"),
@@ -489,6 +497,24 @@ struct Capture {
     }
 
     friend bool operator==(const Capture&, const Capture&) = default;
+};
+
+struct Screenshots {
+    static constexpr std::size_t kMaxFolderLength = 1024;
+
+    std::string folder;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.text("folder", m.folder, kMaxFolderLength,
+               {.title = GS_TRANSLATE_NOOP("Settings", "Screenshot location"),
+                .description = GS_TRANSLATE_NOOP("Settings", "Empty uses GameScrcpy in your Pictures folder."),
+                .keywords = GS_TRANSLATE_NOOP("Settings", "screenshot picture image png folder location save path"),
+                .live = true});
+    }
+
+    friend bool operator==(const Screenshots&, const Screenshots&) = default;
 };
 
 struct Companion {
@@ -894,6 +920,7 @@ struct Settings {
     Touch touch;
     Picture picture;
     Capture capture;
+    Screenshots screenshots;
     Companion companion;
     WindowPlacement hubWindow;
     WindowPlacement assistantWindow;
@@ -926,6 +953,7 @@ struct Settings {
         v.object("touch", m.touch, Page::Input);
         v.object("picture", m.picture, Page::Input);
         v.object("capture", m.capture, Page::Video);
+        v.object("screenshots", m.screenshots, Page::Video);
         v.object("companion", m.companion, Page::Input);
         v.object("hubWindow", m.hubWindow);
         v.object("assistantWindow", m.assistantWindow);

@@ -56,6 +56,8 @@ struct TransferJob {
 [[nodiscard]] QString remoteName(const QString& path);
 [[nodiscard]] QString numberedName(const QString& name, int number, bool directory);
 [[nodiscard]] QString windowsName(const QString& name);
+[[nodiscard]] bool mediaFile(const QString& name);
+[[nodiscard]] QString mediaScanCommand(const QString& remotePath);
 
 class FileTransfers final : public QObject
 {

@@ -692,6 +692,17 @@ Window {
         }
     }
 
+    Connections {
+        target: DeviceManager
+
+        function onRebootRequested(serial: string, name: string, mode: int) {
+            rebootDialog.targetSerial = serial
+            rebootDialog.targetName = name
+            rebootDialog.mode = mode
+            rebootDialog.open()
+        }
+    }
+
     WindowChrome {
         id: chrome
         window: root
@@ -1118,6 +1129,34 @@ Window {
         id: sponsorDialog
 
         onClosed: root.maybeShowExtensionsNotice()
+    }
+
+    Dialog {
+        id: rebootDialog
+
+        objectName: "rebootDialog"
+        property string targetSerial
+        property string targetName
+        property int mode: 0
+        title: rebootDialog.mode === 0 ? qsTr("Restart %1?").arg(targetName)
+               : rebootDialog.mode === 1 ? qsTr("Restart %1 into recovery?").arg(targetName)
+                                         : qsTr("Restart %1 into the bootloader?").arg(targetName)
+        acceptText: qsTr("Restart")
+        danger: true
+
+        Text {
+            width: rebootDialog.availableWidth
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: rebootDialog.mode === 0 ? qsTr("The phone will restart; the picture stops until it is back.")
+                  : rebootDialog.mode === 1
+                    ? qsTr("The phone will restart into recovery; the picture stops until it is back on adb.")
+                    : qsTr("The phone will restart into the bootloader; the picture stops until it is back on adb.")
+            color: Theme.colors.textSecondary
+            font.pixelSize: Theme.type.body.size
+        }
+
+        onAccepted: DeviceManager.reboot(rebootDialog.targetSerial, rebootDialog.mode)
     }
 
     InstallDialog {
