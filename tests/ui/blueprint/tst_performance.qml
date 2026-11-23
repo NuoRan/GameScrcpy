@@ -10,9 +10,9 @@ Item {
 
     readonly property int budgetFactor: 3
     readonly property int buildBaselineMs: 12500
-    readonly property int panBaselineMs: 370
-    readonly property int syncBaselineMs: 250
-    readonly property int idleSyncBaselineMs: 650
+    readonly property int panBaselineMs: 360
+    readonly property int syncBaselineMs: 240
+    readonly property int unchangedBaselineMs: 620
 
     BlueprintMock {
         id: mock
@@ -87,11 +87,11 @@ Item {
                          + root.buildBaselineMs * root.budgetFactor + " ms, 120 view changes "
                          + root.panBaselineMs * root.budgetFactor + " ms, sync after moving 20 nodes "
                          + root.syncBaselineMs * root.budgetFactor + " ms, sync with no change "
-                         + root.idleSyncBaselineMs * root.budgetFactor + " ms")
+                         + root.unchangedBaselineMs * root.budgetFactor + " ms")
             verify(built < root.buildBaselineMs * root.budgetFactor)
             verify(panned < root.panBaselineMs * root.budgetFactor)
             verify(synced < root.syncBaselineMs * root.budgetFactor)
-            verify(unchanged < root.idleSyncBaselineMs * root.budgetFactor)
+            verify(unchanged < root.unchangedBaselineMs * root.budgetFactor)
             verify(!canvas.animating)
             verify(quiet >= 3)
             compare(idle, 0)
