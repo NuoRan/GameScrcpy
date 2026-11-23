@@ -225,7 +225,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QString lastError READ lastError NOTIFY runChanged FINAL)
     Q_PROPERTY(QImage thumbnail READ thumbnail NOTIFY thumbnailChanged FINAL)
     Q_PROPERTY(bool hasThumbnail READ hasThumbnail NOTIFY thumbnailChanged FINAL)
-    Q_PROPERTY(QAbstractItemModel* console READ console CONSTANT FINAL)
+    Q_PROPERTY(QAbstractItemModel* consoleLines READ consoleLines CONSTANT FINAL)
     Q_PROPERTY(QVariantList api READ api NOTIFY apiChanged FINAL)
     Q_PROPERTY(QVariantList liveComponents READ liveComponents NOTIFY liveChanged FINAL)
     Q_PROPERTY(QVariantList liveVars READ liveVars NOTIFY liveChanged FINAL)
@@ -282,7 +282,7 @@ public:
     [[nodiscard]] QString lastError() const { return m_lastError; }
     [[nodiscard]] QImage thumbnail() const { return m_thumbnail; }
     [[nodiscard]] bool hasThumbnail() const { return !m_thumbnail.isNull(); }
-    [[nodiscard]] QAbstractItemModel* console() { return &m_console; }
+    [[nodiscard]] QAbstractItemModel* consoleLines() { return &m_console; }
     [[nodiscard]] QVariantList api() const;
     [[nodiscard]] QVariantList liveComponents() const { return m_liveComponents; }
     [[nodiscard]] QVariantList liveVars() const { return m_liveVars; }

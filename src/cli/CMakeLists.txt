@@ -77,7 +77,7 @@ if(GS_BUILD_TESTS)
 
     gs_cli_test(gs_cli_validate_gamescrcpy_missing 0 "warning gamescrcpy-missing at [$][.]gamescrcpy" validate
                 "${gs_cli_test_data}/no-gamescrcpy")
-    gs_cli_test(gs_cli_validate_gamescrcpy_missing_json 0 "gamescrcpy-missing" validate
+    gs_cli_test(gs_cli_validate_gamescrcpy_missing_json 0 "\"code\": \"gamescrcpy-missing\"" validate
                 "${gs_cli_test_data}/no-gamescrcpy" --json)
     gs_cli_test(gs_cli_validate_gamescrcpy_named 0 "gstest[.]signed-theme 1[.]0[.]0: ok" validate
                 "${gs_cli_test_data}/signed-theme")
@@ -140,7 +140,7 @@ if(GS_BUILD_TESTS)
                 "${gs_cli_profile_demo}/sessions/basic.json")
     gs_cli_test(gs_cli_run_replay_end 0 "ended at 700 ms" run "${gs_cli_profile_demo}" --replay
                 "${gs_cli_profile_demo}/sessions/basic.json")
-    gs_cli_test(gs_cli_run_replay_json 0 "ok: true" run "${gs_cli_profile_demo}" --replay
+    gs_cli_test(gs_cli_run_replay_json 0 "\"ok\": true" run "${gs_cli_profile_demo}" --replay
                 "${gs_cli_profile_demo}/sessions/basic.json" --json)
     gs_cli_test(gs_cli_test_profile 0 "1 passed, 0 failed" test "${gs_cli_profile_demo}")
     add_test(NAME gs_cli_new_profile_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${gs_cli_profile_project}")
@@ -228,7 +228,7 @@ if(GS_BUILD_TESTS)
     set_tests_properties(gs_cli_make_bundles PROPERTIES FIXTURES_SETUP gs_cli_bundles)
 
     add_test(NAME gs_cli_validate_bundle COMMAND gs_cli validate "${gs_cli_test_bundles}/good.gsbundle")
-    gs_cli_test(gs_cli_validate_bundle_json 0 "builtin[^}]*checked" validate
+    gs_cli_test(gs_cli_validate_bundle_json 0 "\"builtin\": true,[^\"]+\"checked\": false" validate
                 "${gs_cli_test_bundles}/good.gsbundle" --json --compile-timeout 60)
 
     add_test(NAME gs_cli_validate_bundle_missing_index
@@ -256,7 +256,7 @@ if(GS_BUILD_TESTS)
     set(gs_cli_keys "${CMAKE_CURRENT_BINARY_DIR}/keys")
     add_test(NAME gs_cli_keygen_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${gs_cli_keys}")
     set_tests_properties(gs_cli_keygen_clean PROPERTIES FIXTURES_SETUP gs_cli_keys_clean)
-    gs_cli_test(gs_cli_keygen 0 "authorKey[^A-Za-z0-9]*RW[A-Za-z0-9+/]+" ext keygen "${gs_cli_keys}/author.key")
+    gs_cli_test(gs_cli_keygen 0 "\"authorKey\": \"RW[A-Za-z0-9+/]+\"" ext keygen "${gs_cli_keys}/author.key")
     set_tests_properties(gs_cli_keygen PROPERTIES FIXTURES_REQUIRED gs_cli_keys_clean
                                                  FIXTURES_SETUP gs_cli_keys)
     add_test(NAME gs_cli_keygen_kept COMMAND gs_cli ext keygen "${gs_cli_keys}/author.key")
@@ -294,9 +294,9 @@ if(GS_BUILD_TESTS)
              COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=0 -DARG1=ext -DARG2=test
                      "-DARG3=${gs_cli_ext_mock}" -P "${gs_cli_ext_expect}")
     gs_cli_test(gs_cli_ext_test_hosted 0 "\n6 passed, 0 failed\n" ext test "${gs_cli_ext_mock}" --hosted)
-    gs_cli_test(gs_cli_ext_test_hosted_json 0 "native[.]dll in gs-exthost[.]exe" ext test
+    gs_cli_test(gs_cli_ext_test_hosted_json 0 "\"where\": \"native[.]dll in gs-exthost[.]exe\"" ext test
                 "${gs_cli_ext_mock}" --hosted --json)
-    gs_cli_test(gs_cli_ext_test_json 0 "ok: true" ext test "${gs_cli_ext_mock}" --json)
+    gs_cli_test(gs_cli_ext_test_json 0 "^{\n  \"ok\": true," ext test "${gs_cli_ext_mock}" --json)
     add_test(NAME gs_cli_ext_test_failing
              COMMAND gs_cli ext test "${gs_cli_ext_mock}" --test "${gs_cli_ext_data}/failing.json")
     set_tests_properties(gs_cli_ext_test_failing PROPERTIES PASS_REGULAR_EXPRESSION
@@ -313,9 +313,10 @@ if(GS_BUILD_TESTS)
                      "-DARG3=${gs_cli_ext_old}" -P "${gs_cli_ext_expect}")
     add_test(NAME gs_cli_ext_test_missing COMMAND gs_cli ext test "${gs_cli_ext_root}/nowhere")
     set_tests_properties(gs_cli_ext_test_missing PROPERTIES PASS_REGULAR_EXPRESSION "does not exist")
-    gs_cli_test(gs_cli_ext_command 0 "counted: 3" ext "${gs_cli_ext_mock}" count --steps 3)
-    gs_cli_test(gs_cli_ext_command_json 0 "counted: 2" ext "${gs_cli_ext_mock}" count --steps=2 --json)
-    gs_cli_test(gs_cli_ext_command_hosted 0 "counted: 2" ext "${gs_cli_ext_mock}" count --steps 2 --hosted --json)
+    gs_cli_test(gs_cli_ext_command 0 "\"counted\": 3" ext "${gs_cli_ext_mock}" count --steps 3)
+    gs_cli_test(gs_cli_ext_command_json 0 "\"result\": {\n    \"counted\": 2\n  }" ext "${gs_cli_ext_mock}" count
+                --steps=2 --json)
+    gs_cli_test(gs_cli_ext_command_hosted 0 "\"counted\": 2" ext "${gs_cli_ext_mock}" count --steps 2 --hosted --json)
     gs_cli_test(gs_cli_ext_command_help 0 "count +Counts to a number[.]\n +--steps <number>" ext
                 "${gs_cli_ext_mock}" --help)
     add_test(NAME gs_cli_ext_command_unknown_option COMMAND gs_cli ext "${gs_cli_ext_mock}" count --steps 1 --speed 2)
@@ -378,6 +379,6 @@ if(GS_BUILD_TESTS)
     set_tests_properties(gs_cli_ext_init_native_validate PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_native_built)
     gs_cli_test(gs_cli_ext_init_native_test 0 "\n1 passed, 0 failed\n" ext test "${gs_cli_ext_init}/native")
     set_tests_properties(gs_cli_ext_init_native_test PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_native_built)
-    gs_cli_test(gs_cli_ext_init_native_command 0 "counted: 4" ext "${gs_cli_ext_init}/native" countdown --from 4)
+    gs_cli_test(gs_cli_ext_init_native_command 0 "\"counted\": 4" ext "${gs_cli_ext_init}/native" countdown --from 4)
     set_tests_properties(gs_cli_ext_init_native_command PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_native_built)
 endif()

@@ -26,10 +26,10 @@ Item {
         function init() {
             failOnWarning(/.?/)
             verify(root.panel !== null)
-            bench.console.clear()
-            bench.console.append({ time: "17:52:34.608", text: "hello Ada", level: "info", file: "library.ts",
+            bench.consoleLines.clear()
+            bench.consoleLines.append({ time: "17:52:34.608", text: "hello Ada", level: "info", file: "library.ts",
                                    line: 13, place: "library.ts:13" })
-            bench.console.append({ time: "17:52:34.700", text: "5", level: "warning", file: "", line: 0, place: "" })
+            bench.consoleLines.append({ time: "17:52:34.700", text: "5", level: "warning", file: "", line: 0, place: "" })
         }
 
         function test_R10_eachConsoleLineIsAReadableListItem() {

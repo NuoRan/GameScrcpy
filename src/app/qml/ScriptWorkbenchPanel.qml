@@ -121,7 +121,7 @@ Item {
         visible: tabs.currentIndex === 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: panel.bench.console
+        model: panel.bench.consoleLines
 
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Console")

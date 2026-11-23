@@ -16,7 +16,7 @@ QtObject {
     property var createdFiles: []
     property var deletedFiles: []
     property var notices: []
-    property ListModel console: ListModel {}
+    property ListModel consoleLines: ListModel {}
 
     signal referencesChanged()
 
@@ -79,6 +79,6 @@ QtObject {
     }
 
     function clearConsole() {
-        bench.console.clear()
+        bench.consoleLines.clear()
     }
 }

@@ -273,7 +273,7 @@ add_test(NAME gs_cli_check_broken_blueprint
 set_tests_properties(gs_cli_check_broken_blueprint PROPERTIES PASS_REGULAR_EXPRESSION
     "task[.]gsbp: error [^\n]*n2")
 add_test(NAME gs_cli_check_broken_blueprint_json
-    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=ok: false"
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=\"ok\": false"
             -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken" -DARG3=--json
             -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 add_test(NAME gs_cli_check_broken_blueprint_exit

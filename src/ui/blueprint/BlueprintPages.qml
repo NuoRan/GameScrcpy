@@ -65,13 +65,13 @@ Item {
             for (let index = 0; index < count; ++index) {
                 const page = list[index] ?? ({})
                 const row = { key: String(page.key ?? ""), title: String(page.title ?? ""),
-                              icon: String(page.icon ?? ""), kind: String(page.kind ?? "") }
+                              pageIcon: String(page.icon ?? ""), kind: String(page.kind ?? "") }
                 if (index >= tabRows.count) {
                     tabRows.append(row)
                     continue
                 }
                 const old = tabRows.get(index)
-                if (old.key !== row.key || old.title !== row.title || old.icon !== row.icon
+                if (old.key !== row.key || old.title !== row.title || old.pageIcon !== row.pageIcon
                         || old.kind !== row.kind)
                     tabRows.set(index, row)
             }
@@ -96,9 +96,9 @@ Item {
 
             required property string key
             required property string title
-            required property string icon
+            required property string pageIcon
             required property string kind
-            readonly property var page: ({ key: key, title: title, icon: icon, kind: kind })
+            readonly property var page: ({ key: key, title: title, icon: pageIcon, kind: kind })
             readonly property bool selected: key === strip.current
             readonly property bool renamingHere: strip.renaming !== "" && strip.renaming === "page:" + key
 
@@ -167,8 +167,8 @@ Item {
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: tab.icon !== ""
-                        name: tab.icon
+                        visible: tab.pageIcon !== ""
+                        name: tab.pageIcon
                         size: Theme.size.iconSmall - Theme.space.xxs
                         color: tab.selected ? Theme.colors.accentText : Theme.colors.textTertiary
                     }
