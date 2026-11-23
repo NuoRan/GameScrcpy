@@ -572,6 +572,9 @@ Ordered Blueprint::references(std::string_view what) const
             }
         }
         for (const Node& node : graph.nodes) {
+            if (isGhost(node)) {
+                continue;
+            }
             const std::string kind = nodeMatch(graph, node, context, target);
             if (kind.empty()) {
                 continue;
