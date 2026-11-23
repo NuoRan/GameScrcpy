@@ -493,7 +493,16 @@ std::vector<script::TestOutcome> runLogicTests(const QString& folder)
     const std::string entry = logicEntryIn(folder).toStdString();
     const script::ReplayKit kit = replayKit();
     std::vector<script::TestOutcome> outcomes;
-    for (const std::filesystem::path& file : script::testFiles(root)) {
+    const gs::Expected<std::vector<std::filesystem::path>, std::string> files =
+        script::testFiles(root);
+    if (!files) {
+        script::TestOutcome outcome;
+        outcome.verdict = script::TestVerdict::Error;
+        outcome.detail = files.error();
+        outcomes.push_back(std::move(outcome));
+        return outcomes;
+    }
+    for (const std::filesystem::path& file : *files) {
         outcomes.push_back(script::runTest(file, root, entry, false, kit));
     }
     return outcomes;

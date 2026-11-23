@@ -897,6 +897,7 @@ constexpr Entry kEntries[] = {
     {"reason:typeName", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a usable name")},
     {"reason:typeTaken", QT_TRANSLATE_NOOP("Blueprint", "Something is already named “%1”")},
     {"reason:badType", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a type")},
+    {"reason:pinType", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a type for the pin “%2”")},
     {"reason:lastField", QT_TRANSLATE_NOOP("Blueprint", "A structure needs at least one field")},
     {"reason:lastOption", QT_TRANSLATE_NOOP("Blueprint", "An enum needs at least one option")},
     {"reason:lastGraph", QT_TRANSLATE_NOOP("Blueprint", "A blueprint keeps at least one event graph")},

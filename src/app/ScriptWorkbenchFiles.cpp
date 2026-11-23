@@ -516,7 +516,7 @@ std::shared_ptr<const gs::bp::Api> plainApi()
                 declarations = file.contents;
             }
         }
-        return bp::loadApi(report, declarations);
+        return bp::loadApi(report, declarations).api;
     }();
     return api;
 }

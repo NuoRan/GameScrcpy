@@ -4,6 +4,8 @@
 #include <gs/bp/Context.h>
 #include <gs/script/LogicHost.h>
 
+#include <QString>
+
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -14,6 +16,7 @@ namespace gs::app {
 
 [[nodiscard]] std::shared_ptr<const bp::Api> blueprintApi();
 [[nodiscard]] const bp::Labels* blueprintLabels();
+[[nodiscard]] QString blueprintApiProblem();
 
 struct BlueprintProblem {
     std::string module;
