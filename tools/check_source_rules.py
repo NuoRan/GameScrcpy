@@ -260,6 +260,12 @@ def all_files(root: Path) -> list[Path]:
     return sorted(files)
 
 
+def check_test_qml_warnings(relative: str, text: str) -> list[Violation]:
+    if "failOnWarning(" in text:
+        return []
+    return [Violation(relative, 1, "TESTWARN", "this QML test must call failOnWarning so a binding warning fails it")]
+
+
 def check_tree(root: Path) -> list[Violation]:
     this_file = Path(__file__).resolve()
     violations: list[Violation] = []
@@ -284,6 +290,8 @@ def check_tree(root: Path) -> list[Violation]:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         violations += check_text(path.relative_to(root).as_posix(), text, SCREENSHOT_RULES)
+    for path in sorted(root.glob("tests/**/tst_*.qml")):
+        violations += check_test_qml_warnings(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
     return violations
 
 
@@ -466,9 +474,24 @@ def self_test() -> int:
         if found := check_text("t", line, DELETE_RULES):
             print(f"self-test: wrongly flagged: {line} -> {found[0]}")
             failures += 1
+    warn_flagged = [
+        "TestCase {\n    function init() {}\n}",
+        "TestCase {\n    name: \"X\"\n}",
+    ]
+    warn_clean = [
+        "TestCase {\n    function init() { failOnWarning(/.?/) }\n}",
+    ]
+    for snippet in warn_flagged:
+        if not check_test_qml_warnings("t", snippet):
+            print(f"self-test: not flagged: {snippet!r}")
+            failures += 1
+    for snippet in warn_clean:
+        if found := check_test_qml_warnings("t", snippet):
+            print(f"self-test: wrongly flagged: {snippet!r} -> {found[0]}")
+            failures += 1
     cases = (len(flagged) + len(clean) + len(poll_flagged) + len(poll_clean) + 3 + len(source_flagged)
              + len(source_clean) + len(token_flagged) + len(token_clean) + len(format_flagged) + len(format_clean)
-             + len(delete_flagged) + len(delete_clean))
+             + len(delete_flagged) + len(delete_clean) + len(warn_flagged) + len(warn_clean))
     print("self-test:", "FAILED" if failures else "ok", f"({cases} cases)")
     return 1 if failures else 0
 

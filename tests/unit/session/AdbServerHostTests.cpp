@@ -169,6 +169,30 @@ TEST_CASE("a device older than Android 9 is refused before anything is pushed")
     CHECK(failure.detail.find("API 26") != std::string::npos);
 }
 
+TEST_CASE("R11: a client that connects and leaves without a word is not a protocol error")
+{
+    FakeAdbServer adb(device("emulator-5556          device product:p model:m device:d transport_id:4"));
+    const std::uint16_t port = adb.port();
+    const auto abandon = [port] {
+        const SOCKET socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (socket == INVALID_SOCKET) {
+            return;
+        }
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        address.sin_port = htons(port);
+        static_cast<void>(connect(socket, reinterpret_cast<sockaddr*>(&address), sizeof(address)));
+        closesocket(socket);
+    };
+    abandon();
+    REQUIRE(adb.waitForConnections(1));
+    abandon();
+    REQUIRE(adb.waitForHandled(2));
+    const SessionFailure failure = runUntilFailed(adb::AdbClient(port));
+    CHECK(failure.kind == FailureKind::UnsupportedAndroid);
+}
+
 TEST_CASE("an offline device and an unknown serial are told apart")
 {
     {

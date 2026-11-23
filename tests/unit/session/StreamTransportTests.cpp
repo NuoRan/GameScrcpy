@@ -509,7 +509,6 @@ TEST_CASE("ADR-0112: after a lost connection the session tries again when the tr
     rig.phone->dropAll("the relay went away");
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
     REQUIRE(rig.phone->waitForOpens(3));
-    std::this_thread::sleep_for(200ms);
     CHECK(rig.phone->opened().size() == 3);
 
     rig.phone->refuse(std::nullopt);

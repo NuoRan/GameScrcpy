@@ -136,6 +136,45 @@ jobs:
         run: |
           ctest --preset msvc-asan --output-on-failure -E "^(gs_app_smoke|gs_app_smoke_mirror|gs_video_render_probe|gs_video_render_sharpness|gs_video_render_filters|gs_video_render_shared)$"
 
+  endurance:
+    name: Endurance (weekly and manual, the full 1000 cycles)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-2022
+    timeout-minutes: 300
+    env:
+      QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
+      GS_FORCE_WARP: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.10.1"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtshadertools
+          cache: true
+
+      - name: MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure and build
+        shell: pwsh
+        run: |
+          $env:GS_QT_DIR = $env:QT_ROOT_DIR
+          cmake --preset msvc-release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset msvc-release
+
+      - name: Full endurance run, memory judged
+        shell: pwsh
+        run: |
+          ctest --preset msvc-release --output-on-failure -R "^gs_endurance$"
+
   android:
     name: Android (protocol, server, companion)
     runs-on: ubuntu-24.04

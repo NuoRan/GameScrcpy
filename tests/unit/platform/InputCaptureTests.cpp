@@ -146,7 +146,11 @@ TEST_CASE("the capture thread wakes the handler at its next wakeup and stays idl
         REQUIRE(recorder.wakes.size() == 1);
         CHECK(recorder.wakes.front() >= start + Microseconds{20'000});
     }
-    std::this_thread::sleep_for(100ms);
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (capture.waitingToWake() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::yield();
+    }
+    CHECK_FALSE(capture.waitingToWake());
     const std::scoped_lock lock(recorder.mutex);
     CHECK(recorder.wakes.size() == 1);
 }

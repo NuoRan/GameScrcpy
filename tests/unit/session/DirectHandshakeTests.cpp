@@ -92,7 +92,7 @@ TEST_CASE("the direct handshake sends and accepts the golden vector's datagrams 
     CHECK(direct.deadline() == DirectHandshake::TimePoint::max());
 }
 
-TEST_CASE("the direct handshake resends every 250 ms and gives up after 1.5 s")
+TEST_CASE("the direct handshake resends every 250 ms and gives up after 5 s")
 {
     DirectHandshake direct(token, "2.0.0", server, t0);
     const auto knock = sent(direct.poll(t0));
@@ -109,22 +109,22 @@ TEST_CASE("the direct handshake resends every 250 ms and gives up after 1.5 s")
     CHECK(direct.poll(t0 + 549ms).empty());
     CHECK(clientHelloIn(direct.poll(t0 + 550ms)).proof == proof);
     CHECK(clientHelloIn(direct.poll(t0 + 1300ms)).proof == proof);
-    CHECK(direct.deadline() == t0 + 1500ms);
+    CHECK(direct.deadline() == t0 + 1550ms);
 
-    CHECK(direct.poll(t0 + 1499ms).empty());
+    CHECK(direct.poll(t0 + 4999ms).empty());
     CHECK(direct.state() == State::Proving);
-    CHECK(direct.poll(t0 + 1500ms).empty());
+    CHECK(direct.poll(t0 + 5000ms).empty());
     REQUIRE(direct.state() == State::Failed);
     CHECK(direct.failure().kind == FailureKind::DirectUnreachable);
-    CHECK(direct.failure().detail == "no acceptance from 192.168.1.5:27183 within 1500 ms");
+    CHECK(direct.failure().detail == "no acceptance from 192.168.1.5:27183 within 5000 ms");
     CHECK(direct.deadline() == DirectHandshake::TimePoint::max());
 
     DirectHandshake silent(token, "2.0.0", server, t0);
     CHECK_FALSE(silent.poll(t0).empty());
-    CHECK(silent.poll(t0 + 2s).empty());
+    CHECK(silent.poll(t0 + 5s).empty());
     REQUIRE(silent.state() == State::Failed);
     CHECK(silent.failure().kind == FailureKind::DirectUnreachable);
-    CHECK(silent.failure().detail == "no ServerHello from 192.168.1.5:27183 within 1500 ms");
+    CHECK(silent.failure().detail == "no ServerHello from 192.168.1.5:27183 within 5000 ms");
 }
 
 TEST_CASE("a repeated ServerHello keeps the ClientHello's pace; a new nonce is proven at once")
@@ -166,19 +166,19 @@ TEST_CASE("the direct handshake ignores whatever is not a well-formed handshake 
     direct.receive(datagram(protocol::kDatagramHandshakeChannel, 0), server);
     CHECK(direct.state() == State::Proving);
 
-    CHECK(direct.poll(t0 + 1500ms).empty());
+    CHECK(direct.poll(t0 + 5000ms).empty());
     REQUIRE(direct.state() == State::Failed);
     CHECK(direct.failure().kind == FailureKind::DirectUnreachable);
     CHECK(direct.failure().detail ==
-          "no acceptance from 192.168.1.5:27183 within 1500 ms; ignored 7 datagrams, the last an acceptance "
+          "no acceptance from 192.168.1.5:27183 within 5000 ms; ignored 7 datagrams, the last an acceptance "
           "without a connection number");
 
     DirectHandshake other(token, "2.0.0", server, t0);
     other.receive(handshakeDatagram(serverHello(0x33)), stranger);
     other.receive(trailing, server);
-    CHECK(other.poll(t0 + 1500ms).empty());
+    CHECK(other.poll(t0 + 5000ms).empty());
     CHECK(other.failure().detail ==
-          "no ServerHello from 192.168.1.5:27183 within 1500 ms; ignored 2 datagrams, the last a malformed handshake "
+          "no ServerHello from 192.168.1.5:27183 within 5000 ms; ignored 2 datagrams, the last a malformed handshake "
           "message (TrailingBytes)");
 }
 

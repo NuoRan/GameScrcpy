@@ -135,6 +135,15 @@ private:
                 ++m_connections;
             }
             m_changed.notify_all();
+            if (abandonedBeforeRequest(client)) {
+                closesocket(client);
+                {
+                    const std::lock_guard lock(m_mutex);
+                    ++m_handled;
+                }
+                m_changed.notify_all();
+                continue;
+            }
             FakeConnection connection(client);
             m_handler(connection);
             closesocket(client);
@@ -144,6 +153,15 @@ private:
             }
             m_changed.notify_all();
         }
+    }
+
+    static bool abandonedBeforeRequest(SOCKET client)
+    {
+        DWORD wait = 5000;
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&wait), sizeof(wait));
+        char header[4] = {};
+        const int peeked = recv(client, header, sizeof(header), MSG_PEEK);
+        return peeked <= 0;
     }
 
     Handler m_handler;

@@ -21,6 +21,7 @@ Item {
         when: windowShown
 
         function init() {
+            failOnWarning(/.?/)
             verify(root.picker !== null)
             DialogFolders.clear()
         }

@@ -16,6 +16,11 @@ void setSink(Sink* sink) noexcept
     g_sink.store(sink, std::memory_order_release);
 }
 
+Sink* sink() noexcept
+{
+    return g_sink.load(std::memory_order_acquire);
+}
+
 void setMinimumLevel(Level level) noexcept
 {
     g_minimumLevel.store(level, std::memory_order_relaxed);

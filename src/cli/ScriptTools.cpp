@@ -1,6 +1,7 @@
 #include "ScriptTools.h"
 
 #include "ScriptBlueprints.h"
+#include "ScriptCheckFailure.h"
 #include "ScriptProject.h"
 
 #include <gs/ext/Package.h>
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <format>
 #include <iostream>
 #include <iterator>
 #include <map>
@@ -33,7 +35,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr DWORD kMostProcessMs = 120'000;
+constexpr DWORD kCompilerBudget = kCompilerBudgetSeconds * 1000;
 
 constexpr std::string_view kMainTs = R"ts(export async function start({ signal }: TaskContext): Promise<void> {
     log.info("started on", device.info().model);
@@ -163,13 +165,13 @@ std::string extensionDeclarations()
     return script::extensionTypes(scannedNodes());
 }
 
-struct ProcessOutcome {
-    std::string output;
+struct ProcessResult {
     DWORD exitCode = 0;
+    std::string output;
     bool timedOut = false;
 };
 
-std::optional<ProcessOutcome> runProcess(const fs::path& program, const std::wstring& arguments, const fs::path& folder)
+std::optional<ProcessResult> runProcess(const fs::path& program, const std::wstring& arguments, const fs::path& folder)
 {
     SECURITY_ATTRIBUTES security{sizeof(security), nullptr, TRUE};
     HANDLE readEnd = nullptr;
@@ -189,18 +191,18 @@ std::optional<ProcessOutcome> runProcess(const fs::path& program, const std::wst
     const BOOL created = CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
                                         folder.c_str(), &startup, &process);
     CloseHandle(writeEnd);
-    std::optional<ProcessOutcome> outcome;
+    std::optional<ProcessResult> result;
     if (created) {
-        outcome.emplace();
-        std::thread reader([readEnd, &output = outcome->output] {
+        result.emplace();
+        std::thread reader([readEnd, &output = result->output] {
             char buffer[4096];
             DWORD read = 0;
             while (ReadFile(readEnd, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
                 output.append(buffer, read);
             }
         });
-        if (WaitForSingleObject(process.hProcess, kMostProcessMs) == WAIT_TIMEOUT) {
-            outcome->timedOut = true;
+        if (WaitForSingleObject(process.hProcess, kCompilerBudget) == WAIT_TIMEOUT) {
+            result->timedOut = true;
             TerminateProcess(process.hProcess, static_cast<UINT>(kProblems));
         }
         WaitForSingleObject(process.hProcess, INFINITE);
@@ -208,13 +210,13 @@ std::optional<ProcessOutcome> runProcess(const fs::path& program, const std::wst
         if (!GetExitCodeProcess(process.hProcess, &exitCode)) {
             exitCode = static_cast<DWORD>(kProblems);
         }
-        outcome->exitCode = exitCode;
+        result->exitCode = exitCode;
         CloseHandle(process.hProcess);
         CloseHandle(process.hThread);
         reader.join();
     }
     CloseHandle(readEnd);
-    return outcome;
+    return result;
 }
 
 std::pair<int, int> lineColumn(std::string_view code, std::size_t offset)
@@ -552,50 +554,39 @@ void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, co
     if (!locale.empty()) {
         arguments += L" --locale " + std::wstring(locale.begin(), locale.end());
     }
-    const std::optional<ProcessOutcome> ran = runProcess(compiler, arguments, folder);
+    const std::optional<ProcessResult> result = runProcess(compiler, arguments, folder);
     fs::remove_all(scratch, error);
-    if (!ran) {
+    if (!result) {
         problems.push_back({"", 0, 0, "error", "GS-CHECK-001", "the TypeScript compiler did not start", "check"});
         return;
     }
     static const std::regex located(R"(^(.+)\((\d+),(\d+)\): (error|warning) (TS\d+): (.*)$)");
     static const std::regex general(R"(^(error|warning) (TS\d+): (.*)$)");
-    const std::size_t before = problems.size();
+    std::size_t parsed = 0;
     std::size_t start = 0;
-    while (start < ran->output.size()) {
-        std::size_t end = ran->output.find('\n', start);
+    while (start < result->output.size()) {
+        std::size_t end = result->output.find('\n', start);
         if (end == std::string::npos) {
-            end = ran->output.size();
+            end = result->output.size();
         }
-        std::string line = ran->output.substr(start, end - start);
+        std::string line = result->output.substr(start, end - start);
         start = end + 1;
         std::erase(line, '\r');
         std::smatch match;
         if (std::regex_match(line, match, located)) {
             problems.push_back({match[1].str(), std::stoi(match[2].str()), std::stoi(match[3].str()), match[4].str(),
                                 match[5].str(), match[6].str(), "types"});
+            ++parsed;
         } else if (std::regex_match(line, match, general)) {
             problems.push_back({"", 0, 0, match[1].str(), match[2].str(), match[3].str(), "types"});
+            ++parsed;
         }
     }
-    if (ran->timedOut) {
-        problems.push_back({"", 0, 0, "error", "GS-CHECK-001",
-                            "the TypeScript compiler did not finish within " +
-                                std::to_string(kMostProcessMs / 1000) + " seconds and was stopped",
-                            "check"});
-        return;
-    }
-    if (problems.size() == before && ran->exitCode != 0) {
-        std::string said = ran->output;
-        std::erase(said, '\r');
-        const std::size_t newline = said.find('\n');
-        if (newline != std::string::npos) {
-            said.erase(newline);
-        }
-        problems.push_back({"", 0, 0, "error", "GS-CHECK-001",
-                            "the TypeScript compiler failed with exit code " + std::to_string(ran->exitCode) +
-                                (said.empty() ? std::string() : ": " + said),
-                            "check"});
+    if (const std::optional<CheckProblem> failed = compilerFailureOf(
+            CompilerRun{.exitCode = result->exitCode, .output = result->output, .timedOut = result->timedOut},
+            parsed);
+        failed) {
+        problems.push_back({"", 0, 0, "error", failed->code, failed->message, "check"});
     }
 }
 

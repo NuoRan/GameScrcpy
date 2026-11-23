@@ -18,6 +18,7 @@ Item {
         when: windowShown
 
         function init() {
+            failOnWarning(/.?/)
             loader.item.extensionTours = []
         }
 

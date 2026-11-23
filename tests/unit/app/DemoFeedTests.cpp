@@ -5,6 +5,8 @@
 
 #include <doctest/doctest.h>
 
+#include <QTemporaryDir>
+
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -160,7 +162,9 @@ TEST_CASE("the demo feed refuses a file that is not a video recording")
 {
     const auto graphics = GraphicsDevice::create();
     REQUIRE(graphics);
-    const std::filesystem::path path = std::filesystem::temp_directory_path() / "gs_demo_feed_not_a_recording.media";
+    const QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const std::filesystem::path path = std::filesystem::path(temp.path().toStdWString()) / "not_a_recording.media";
     {
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
         file << "this is not a recording of a video channel";
@@ -168,6 +172,4 @@ TEST_CASE("the demo feed refuses a file that is not a video recording")
     DemoFeed feed(*graphics, path);
     CHECK_FALSE(feed.start());
     CHECK(feed.problem().contains(QStringLiteral("not a video recording")));
-    std::error_code ignored;
-    std::filesystem::remove_all(path, ignored);
 }

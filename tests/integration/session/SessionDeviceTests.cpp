@@ -475,7 +475,27 @@ TEST_CASE("the next session finds its server deployed and pushes nothing")
     const auto before = g_adb.stat(g_serial, g_package->remotePath());
     REQUIRE(before);
     REQUIRE(*before);
-    std::this_thread::sleep_for(1100ms);
+
+    struct PushLog final : gs::log::Sink {
+        std::mutex mutex;
+        int pushes = 0;
+
+        void write(const gs::log::Record& record) noexcept override
+        {
+            if (record.message.find("pushed ") == std::string_view::npos) {
+                return;
+            }
+            const std::lock_guard lock(mutex);
+            ++pushes;
+        }
+    } sink;
+    struct Scope {
+        explicit Scope(gs::log::Sink* next) : previous(gs::log::sink()) { gs::log::setSink(next); }
+        ~Scope() { gs::log::setSink(previous); }
+        Scope(const Scope&) = delete;
+        Scope& operator=(const Scope&) = delete;
+        gs::log::Sink* previous = nullptr;
+    } scope(&sink);
 
     RecordingListener listener;
     auto session = makeSession(g_serial, listener, options(false));
@@ -487,6 +507,11 @@ TEST_CASE("the next session finds its server deployed and pushes nothing")
     const auto after = g_adb.stat(g_serial, g_package->remotePath());
     REQUIRE(after);
     REQUIRE(*after);
+    {
+        const std::lock_guard lock(sink.mutex);
+        CHECK(sink.pushes == 0);
+    }
+    CHECK((*after)->size == (*before)->size);
     CHECK((*after)->mtime == (*before)->mtime);
 }
 
@@ -612,10 +637,11 @@ TEST_CASE("sessions opened and closed in a row leave nothing behind (SES-004, th
         }
     }
     const double memory = privateMegabytes();
-    MESSAGE(std::format("{} of the 100 sessions the acceptance asks for; handles {} after the first, {} after the last; "
-                        "private memory {:.1f} MB, then {:.1f} MB (set GS_SESSION_TEST_CYCLES or GS_ENDURANCE_ROUNDS "
-                        "for the acceptance run)",
-                        g_cycles, baseline, handleCount(), baselineMemory, memory));
+    const bool acceptanceRun = g_cycles >= 100;
+    MESSAGE(std::format("{} session(s): {} of the 100 the acceptance asks for; handles {} after the first, {} after the "
+                        "last; private memory {:.1f} MB, then {:.1f} MB",
+                        acceptanceRun ? "an acceptance run with" : "a quick run, not the acceptance, with", g_cycles,
+                        baseline, handleCount(), baselineMemory, memory));
     CHECK(sessionThreads() == 0);
     CHECK(handleCount() <= baseline + 16);
 #if !defined(__SANITIZE_ADDRESS__)
@@ -650,10 +676,11 @@ TEST_CASE("launches in a row never race the server's readiness (SES-007, the acc
     CHECK(serverGone(g_serial));
     if (!streamingMs.empty()) {
         std::ranges::sort(streamingMs);
-        MESSAGE(std::format("{} of the 1000 launches the acceptance asks for: start to streaming min {:.0f} ms, median "
-                            "{:.0f} ms, max {:.0f} ms (set GS_SESSION_TEST_LAUNCHES or GS_ENDURANCE_ROUNDS for the "
-                            "acceptance run)",
-                            g_launches, streamingMs.front(), streamingMs[streamingMs.size() / 2], streamingMs.back()));
+        MESSAGE(std::format("{} {} launch(es): {} of the 1000 the acceptance asks for; start to streaming min {:.0f} ms, "
+                            "median {:.0f} ms, max {:.0f} ms",
+                            g_launches >= 1000 ? "an acceptance run with" : "a quick run, not the acceptance, with",
+                            g_launches, g_launches, streamingMs.front(), streamingMs[streamingMs.size() / 2],
+                            streamingMs.back()));
     }
 }
 
@@ -792,7 +819,7 @@ TEST_CASE("WiFi direct chosen for a serial without an address takes the address 
     CHECK(serverGone(g_serial));
 }
 
-TEST_CASE("WiFi direct without an answer fails in 1.5 s, and automatic never falls back to the adb tunnel "
+TEST_CASE("WiFi direct without an answer fails in 5 s, and automatic never falls back to the adb tunnel "
           "(ADR-0119, SES-005)")
 {
     auto silent = platform::UdpSocket::bind(platform::UdpEndpoint::loopback(0));

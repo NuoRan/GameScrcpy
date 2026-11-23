@@ -20,7 +20,7 @@ public:
     using TimePoint = std::chrono::steady_clock::time_point;
 
     static constexpr std::chrono::milliseconds kRetransmitInterval{250};
-    static constexpr std::chrono::milliseconds kGiveUpAfter{1500};
+    static constexpr std::chrono::milliseconds kGiveUpAfter{5000};
 
     enum class State : std::uint8_t {
         Knocking,

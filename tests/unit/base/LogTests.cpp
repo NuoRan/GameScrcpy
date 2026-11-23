@@ -78,8 +78,21 @@ TEST_CASE("log records below the minimum level are dropped")
 TEST_CASE("without a sink no level is enabled")
 {
     gs::log::setSink(nullptr);
+    CHECK(gs::log::sink() == nullptr);
     CHECK_FALSE(gs::log::isEnabled(gs::log::Level::Error));
     gs::log::error("test", "dropped {}", 1);
+}
+
+TEST_CASE("R11: the sink in use can be read back, so a test can put back the one it replaced")
+{
+    RecordingSink first;
+    RecordingSink second;
+    gs::log::setSink(&first);
+    CHECK(gs::log::sink() == &first);
+    gs::log::setSink(&second);
+    CHECK(gs::log::sink() == &second);
+    gs::log::setSink(nullptr);
+    CHECK(gs::log::sink() == nullptr);
 }
 
 TEST_CASE("a log sink receives records from many threads")

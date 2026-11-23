@@ -23,7 +23,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory, Position = 0)]
+    [Parameter(Position = 0)]
     [ValidateSet('install', 'create', 'start', 'stop', 'status')]
     [string]$Command,
 
@@ -31,6 +31,8 @@ param(
     [int]$Api = 35,
 
     [switch]$Headless,
+
+    [switch]$SelfTest,
 
     [int]$BootTimeoutSeconds = 300
 )
@@ -41,7 +43,9 @@ $ApiLevels = @(28, 35)
 $Ports = @{ 28 = 5554; 35 = 5556 }
 
 $Sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else {
-    throw 'ANDROID_HOME is not set: point it at the Android SDK (Android Studio puts it in %LOCALAPPDATA%\Android\Sdk).'
+    if ($SelfTest) { $env:TEMP } else {
+        throw 'ANDROID_HOME is not set: point it at the Android SDK (Android Studio puts it in %LOCALAPPDATA%\Android\Sdk).'
+    }
 }
 $env:ANDROID_AVD_HOME = Join-Path $Sdk 'avd'
 
@@ -108,28 +112,55 @@ function New-TestAvds {
     }
 }
 
+function Wait-TestAvdBooted([string]$Serial) {
+    $boot = Start-Job -ScriptBlock {
+        param($adb, $serial)
+        $ErrorActionPreference = 'Continue'
+        & $adb -s $serial wait-for-device
+        if ($LASTEXITCODE -ne 0) {
+            throw "adb wait-for-device ended with $LASTEXITCODE"
+        }
+        & $adb -s $serial shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
+        if ($LASTEXITCODE -ne 0) {
+            throw "waiting for sys.boot_completed ended with $LASTEXITCODE"
+        }
+    } -ArgumentList $Adb, $Serial
+    if (-not (Wait-Job $boot -Timeout $BootTimeoutSeconds)) {
+        Stop-Job $boot
+        Remove-Job $boot -Force
+        throw "$Serial did not finish booting within $BootTimeoutSeconds s."
+    }
+    $failure = $boot.ChildJobs[0].Error
+    $state = $boot.State
+    Receive-Job $boot -ErrorAction SilentlyContinue | Out-Null
+    Remove-Job $boot -Force
+    if ($failure) {
+        throw "$Serial did not boot: $($failure[0])"
+    }
+    if ($state -ne 'Completed') {
+        throw "$Serial did not boot: the wait ended as $state"
+    }
+}
+
 function Start-TestAvd([int]$Level) {
     $serial = Get-Serial $Level
     $arguments = @('-avd', (Get-AvdName $Level), '-port', $Ports[$Level], '-no-snapshot', '-no-boot-anim')
     if ($Headless) { $arguments += '-no-window' }
     Start-Process -FilePath $Emulator -ArgumentList $arguments -WindowStyle Minimized | Out-Null
 
-    $boot = Start-Job -ScriptBlock {
-        param($adb, $serial)
-        & $adb -s $serial wait-for-device
-        & $adb -s $serial shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
-    } -ArgumentList $Adb, $serial
-    if (-not (Wait-Job $boot -Timeout $BootTimeoutSeconds)) {
-        Stop-Job $boot
-        throw "$serial did not finish booting within $BootTimeoutSeconds s."
-    }
-    Remove-Job $boot
+    Wait-TestAvdBooted $serial
     $release = & $Adb -s $serial shell getprop ro.build.version.release
+    if ($LASTEXITCODE -ne 0 -or -not $release) {
+        throw "$serial booted but its Android version could not be read."
+    }
     Write-Host "$serial booted (Android $release)"
 }
 
 function Stop-TestAvd([int]$Level) {
     & $Adb -s (Get-Serial $Level) emu kill
+    if ($LASTEXITCODE -ne 0) {
+        throw "$(Get-Serial $Level) did not accept the stop command."
+    }
 }
 
 function Show-Status {
@@ -140,10 +171,55 @@ function Show-Status {
     & $Adb devices -l
 }
 
+function Set-SelfTestAdb([string]$Text) {
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ("gs-emulator-selftest-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    $path = Join-Path $folder 'adb.cmd'
+    Set-Content -Path $path -Value $Text -Encoding ascii
+    return $path
+}
+
+function Test-Emulator {
+    $failures = 0
+    $saved = $script:Adb
+    try {
+        $script:Adb = Set-SelfTestAdb '@exit /b 1'
+        $BootTimeoutSeconds = 5
+        try {
+            Wait-TestAvdBooted 'emulator-5556'
+            Write-Host 'self-test: a failing adb was reported as a successful boot'
+            $failures += 1
+        } catch {
+            Write-Host "self-test: a failing adb was reported ($($_.Exception.Message))"
+        }
+
+        $script:Adb = Set-SelfTestAdb '@exit /b 0'
+        try {
+            Wait-TestAvdBooted 'emulator-5556'
+            Write-Host 'self-test: a working adb booted'
+        } catch {
+            Write-Host "self-test: a working adb was reported as a failure ($($_.Exception.Message))"
+            $failures += 1
+        }
+    } finally {
+        $script:Adb = $saved
+    }
+    if ($failures -ne 0) {
+        throw "emulator.ps1 self-test: $failures failure(s)"
+    }
+    Write-Host 'emulator.ps1 self-test: ok'
+}
+
+if ($SelfTest) {
+    Test-Emulator
+    return
+}
+
 switch ($Command) {
     'install' { Install-Emulator }
     'create' { New-TestAvds }
     'start' { Start-TestAvd $Api }
     'stop' { Stop-TestAvd $Api }
     'status' { Show-Status }
+    default { throw 'Give a command: install, create, start, stop or status.' }
 }

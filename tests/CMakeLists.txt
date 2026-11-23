@@ -8,6 +8,14 @@ add_test(NAME gs_icons_generated
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/gen_icons.py" --check)
 add_test(NAME gs_example_images_current
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/make_example_images.py" --check)
+add_test(NAME gs_compare_patches_selftest
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_patches.py" --self-test)
+add_test(NAME gs_emulator_selftest
+    COMMAND "${GS_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+        -File "${PROJECT_SOURCE_DIR}/tools/emulator.ps1" -SelfTest)
+add_test(NAME gs_package_selftest
+    COMMAND "${GS_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+        -File "${PROJECT_SOURCE_DIR}/tools/package.ps1" -SelfTest)
 find_program(GS_POWERSHELL NAMES powershell pwsh)
 if(GS_POWERSHELL)
     add_test(NAME gs_libusb_build_selftest
@@ -22,6 +30,7 @@ function(gs_add_unit_test name)
     target_link_libraries(${name} PRIVATE gs::doctest ${arg_LIBRARIES})
     gs_apply_compiler_policy(${name})
     add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES TIMEOUT 900)
 endfunction()
 
 gs_add_unit_test(gs_base_tests
@@ -304,6 +313,13 @@ gs_add_unit_test(gs_tsstrip_tests
         gs::tsstrip
 )
 target_include_directories(gs_tsstrip_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/tsstrip/src")
+
+gs_add_unit_test(gs_script_check_tests
+    SOURCES
+        unit/cli/ScriptCheckFailureTests.cpp
+        "${PROJECT_SOURCE_DIR}/src/cli/ScriptCheckFailure.cpp"
+)
+target_include_directories(gs_script_check_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/cli")
 
 gs_add_unit_test(gs_adb_tests
     SOURCES
@@ -904,6 +920,7 @@ if(GS_BUILD_APP)
             Qt6::Gui
             Qt6::Network
             Qt6::Qml
+            d3d11
             ws2_32
             gdi32
             ole32
@@ -999,7 +1016,7 @@ if(GS_BUILD_APP)
     gs_apply_compiler_policy(gs_controls_tests)
     add_test(NAME gs_controls_tests
         COMMAND gs_controls_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
-    set_tests_properties(gs_controls_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_controls_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
                                  ui/tours/tst_tour_menu.qml)
@@ -1015,7 +1032,7 @@ if(GS_BUILD_APP)
     gs_apply_compiler_policy(gs_tour_tests)
     add_test(NAME gs_tour_tests
         COMMAND gs_tour_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
-    set_tests_properties(gs_tour_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_tour_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml)
     target_link_libraries(gs_keymap_tests PRIVATE
@@ -1031,7 +1048,7 @@ if(GS_BUILD_APP)
     add_test(NAME gs_keymap_tests
         COMMAND gs_keymap_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/keymap/standin")
-    set_tests_properties(gs_keymap_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_keymap_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_extui_tests ui/extui/ExtuiTests.cpp ui/extui/tst_extui.qml)
     target_link_libraries(gs_extui_tests PRIVATE
@@ -1047,7 +1064,7 @@ if(GS_BUILD_APP)
     add_test(NAME gs_extui_tests
         COMMAND gs_extui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/extui/standin")
-    set_tests_properties(gs_extui_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_extui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/app/tst_about.qml ui/app/tst_caption_button.qml
                                    ui/app/tst_disclaimer.qml ui/app/tst_example_cards.qml
@@ -1072,7 +1089,7 @@ if(GS_BUILD_APP)
     add_test(NAME gs_app_ui_tests
         COMMAND gs_app_ui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/app/standin")
-    set_tests_properties(gs_app_ui_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_app_ui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     find_package(Qt6 6.10 REQUIRED COMPONENTS Test)
     add_executable(gs_shortcut_tests
@@ -1255,6 +1272,14 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_endurance_smoke PROPERTIES
         LABELS endurance
         TIMEOUT 900
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}"
+    )
+    add_test(NAME gs_endurance
+        COMMAND gs_endurance --out "${CMAKE_CURRENT_BINARY_DIR}/endurance")
+    set_tests_properties(gs_endurance PROPERTIES
+        LABELS endurance
+        TIMEOUT 14400
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}"
     )
 
@@ -1282,7 +1307,7 @@ target_compile_definitions(gs_session_device_tests PRIVATE
 )
 gs_apply_compiler_policy(gs_session_device_tests)
 add_test(NAME gs_session_device_tests COMMAND gs_session_device_tests)
-set_tests_properties(gs_session_device_tests PROPERTIES SKIP_RETURN_CODE 77 LABELS device)
+set_tests_properties(gs_session_device_tests PROPERTIES TIMEOUT 3600 SKIP_RETURN_CODE 77 LABELS device)
 
 add_executable(gs_direct_interop_tests integration/session/DirectInteropTests.cpp fakes/LossyRelay.h)
 target_link_libraries(gs_direct_interop_tests PRIVATE gs::session gs::doctest)
@@ -1295,13 +1320,13 @@ target_compile_definitions(gs_direct_interop_tests PRIVATE
 )
 gs_apply_compiler_policy(gs_direct_interop_tests)
 add_test(NAME gs_direct_interop_tests COMMAND gs_direct_interop_tests)
-set_tests_properties(gs_direct_interop_tests PROPERTIES SKIP_RETURN_CODE 77 LABELS interop)
+set_tests_properties(gs_direct_interop_tests PROPERTIES TIMEOUT 3600 SKIP_RETURN_CODE 77 LABELS interop)
 
 add_executable(gs_adb_device_tests integration/adb/AdbDeviceTests.cpp)
 target_link_libraries(gs_adb_device_tests PRIVATE gs::adb gs::platform gs::doctest ws2_32 iphlpapi)
 gs_apply_compiler_policy(gs_adb_device_tests)
 add_test(NAME gs_adb_device_tests COMMAND gs_adb_device_tests)
-set_tests_properties(gs_adb_device_tests PROPERTIES SKIP_RETURN_CODE 77 LABELS device)
+set_tests_properties(gs_adb_device_tests PROPERTIES TIMEOUT 3600 SKIP_RETURN_CODE 77 LABELS device)
 
 gs_add_unit_test(gs_bp_tests
     SOURCES
@@ -1387,5 +1412,5 @@ if(GS_BUILD_APP)
     gs_apply_compiler_policy(gs_blueprint_ui_tests)
     add_test(NAME gs_blueprint_ui_tests
         COMMAND gs_blueprint_ui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
-    set_tests_properties(gs_blueprint_ui_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_blueprint_ui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 endif()

@@ -940,10 +940,12 @@ TEST_CASE("ADR-0112: an extension's help is read in time that grows with its len
                           .titles = {{kEnglish, QStringLiteral("Slow %1").arg(index)}},
                           .texts = {{kEnglish, texts[index]}}});
     }
+    help.contents();
+    REQUIRE(help.loaded());
     QElapsedTimer timer;
     timer.start();
     help.setExtensionTopics(std::move(topics));
-    CHECK(timer.elapsed() < 20'000);
+    CHECK(timer.elapsed() < 2000);
     CHECK(help.contains(QStringLiteral("ext/mallory.slow/t9")));
 
     const QVariantList blocks =

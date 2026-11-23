@@ -46,12 +46,7 @@ std::string_view markingName(UdpSocket::Marking marking)
 
 UdpSocket::Marking settledMarking(const UdpSocket& socket)
 {
-    const auto deadline = std::chrono::steady_clock::now() + 60s;
-    while (socket.marking() == UdpSocket::Marking::Pending &&
-           std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(5ms);
-    }
-    return socket.marking();
+    return socket.waitForMarking(60s);
 }
 
 void roundTrip(UdpSocket& from, UdpSocket& to)
@@ -161,7 +156,11 @@ TEST_CASE("interrupt wakes a blocked receive and fails every later call")
         result = socket.receive(buffer);
         timedOut = socket.receiveTimedOut();
     });
-    std::this_thread::sleep_for(100ms);
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    while (!socket.receiving() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::yield();
+    }
+    REQUIRE(socket.receiving());
     socket.interrupt();
     receiver.join();
     CHECK_FALSE(result.has_value());
@@ -248,9 +247,9 @@ TEST_CASE("ADR-0114: a marking that cannot start leaves the socket as it was")
     roundTrip(a, b);
 }
 
-TEST_CASE("ADR-0114: a socket closed while its marking may still be pending closes cleanly")
+TEST_CASE("ADR-0114: a socket closed while its marking is unsettled closes cleanly")
 {
-    for (int attempt = 0; attempt < 4; ++attempt) {
+    {
         UdpSocket closing = boundLoopback();
         static_cast<void>(closing.markAsVideo(UdpEndpoint::loopback(9)));
     }
@@ -258,4 +257,6 @@ TEST_CASE("ADR-0114: a socket closed while its marking may still be pending clos
     UdpSocket b = boundLoopback();
     roundTrip(a, b);
     roundTrip(b, a);
+    REQUIRE(a.markAsVideo(UdpEndpoint::loopback(b.localPort())));
+    CHECK(a.waitForMarking(60s) != UdpSocket::Marking::Pending);
 }

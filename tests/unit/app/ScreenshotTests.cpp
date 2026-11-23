@@ -45,8 +45,10 @@ TEST_CASE("R10: a screenshot is saved as a PNG that is never overwritten")
 TEST_CASE("R10: screenshots go into the data folder when the tests or the smoke test ask for one")
 {
     const QByteArray before = qgetenv("GS_DATA_DIR");
-    qputenv("GS_DATA_DIR", QByteArray("D:/gs-test-data"));
-    CHECK(gs::app::defaultScreenshotsLocation() == QStringLiteral("D:/gs-test-data/screenshots"));
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    qputenv("GS_DATA_DIR", data.path().toUtf8());
+    CHECK(gs::app::defaultScreenshotsLocation() == data.path() + QStringLiteral("/screenshots"));
     if (before.isEmpty()) {
         qunsetenv("GS_DATA_DIR");
     } else {

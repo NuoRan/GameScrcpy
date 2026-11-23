@@ -14,11 +14,21 @@ Q_IMPORT_QML_PLUGIN(GameScrcpy_BlueprintPlugin)
 class ThreadCpu final : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool optimized READ optimized CONSTANT)
 
 public:
     ThreadCpu() = default;
 
-    Q_INVOKABLE bool usable() const { return m_clock.usable(); }
+    [[nodiscard]] bool usable() const { return m_clock.usable(); }
+
+    [[nodiscard]] bool optimized() const
+    {
+#ifdef NDEBUG
+        return true;
+#else
+        return false;
+#endif
+    }
 
     Q_INVOKABLE double microsNow() const { return m_clock.microsNow(); }
 

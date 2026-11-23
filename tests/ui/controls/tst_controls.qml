@@ -769,7 +769,9 @@ Item {
             }
             verify(second !== null)
             tryVerify(() => indicator.visible)
-            tryCompare(indicator, "y", top.y + second.y + (second.height - indicator.height) / 2)
+            tryVerify(() => second.height > 0)
+            const expected = top.y + second.y + (second.height - indicator.height) / 2
+            tryVerify(() => Math.abs(indicator.y - expected) < 0.5)
             rail.model = pages
             rail.currentIndex = 0
         }

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <iterator>
 
 #if defined(_WIN32)
 extern "C" __declspec(dllimport) void* __stdcall GetCurrentThread();
@@ -16,24 +17,26 @@ class ThreadCpuTime
 public:
     ThreadCpuTime() noexcept
     {
-        for (int attempt = 0; attempt < 8; ++attempt) {
+        double measured[9] = {};
+        for (int attempt = 0; attempt < 9; ++attempt) {
             const std::uint64_t before = cycles();
             const auto start = std::chrono::steady_clock::now();
             volatile std::uint64_t churn = static_cast<std::uint64_t>(attempt) + 1;
             auto stop = start;
             do {
-                for (int pass = 0; pass < 512; ++pass) {
+                for (int pass = 0; pass < 5120; ++pass) {
                     churn = churn * 6364136223846793005ULL + 1442695040888963407ULL;
                 }
                 stop = std::chrono::steady_clock::now();
-            } while (stop - start < std::chrono::milliseconds(2));
+            } while (stop - start < std::chrono::milliseconds(20));
             const std::uint64_t after = cycles();
             const double spentUs = std::chrono::duration<double, std::micro>(stop - start).count();
             if (before > 0 && after > before && spentUs > 0.0) {
-                const double perUs = static_cast<double>(after - before) / spentUs;
-                m_cyclesPerMicrosecond = std::max(m_cyclesPerMicrosecond, perUs);
+                measured[attempt] = static_cast<double>(after - before) / spentUs;
             }
         }
+        std::sort(std::begin(measured), std::end(measured));
+        m_cyclesPerMicrosecond = measured[4];
     }
 
     [[nodiscard]] bool usable() const noexcept { return m_cyclesPerMicrosecond > 0.0; }

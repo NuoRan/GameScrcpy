@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <climits>
+#include <condition_variable>
 #include <cstring>
 #include <format>
 #include <memory>
@@ -198,14 +200,23 @@ struct UdpSocket::VideoFlow {
     void attach(const UdpEndpoint& to) noexcept;
     void fail(std::string_view what, DWORD error) noexcept;
     void release() noexcept;
+    [[nodiscard]] Marking settled(std::chrono::milliseconds timeout);
 
     const SOCKET socket;
     std::mutex mutex;
+    std::condition_variable settledChanged;
     bool open = true;
     Marking state = Marking::Pending;
     HANDLE qos = nullptr;
     QOS_FLOWID flow = 0;
 };
+
+UdpSocket::Marking UdpSocket::VideoFlow::settled(std::chrono::milliseconds timeout)
+{
+    std::unique_lock lock(mutex);
+    static_cast<void>(settledChanged.wait_for(lock, timeout, [this] { return state != Marking::Pending; }));
+    return state;
+}
 
 void UdpSocket::VideoFlow::attach(const UdpEndpoint& to) noexcept
 {
@@ -230,10 +241,12 @@ void UdpSocket::VideoFlow::attach(const UdpEndpoint& to) noexcept
             qos = created;
             flow = added;
             state = Marking::Video;
+            settledChanged.notify_all();
             return;
         }
         const DWORD error = GetLastError();
         state = Marking::Failed;
+        settledChanged.notify_all();
         reportMarking("QOSAddSocketToFlow failed", error);
     }
     lock.unlock();
@@ -244,6 +257,7 @@ void UdpSocket::VideoFlow::fail(std::string_view what, DWORD error) noexcept
 {
     const std::lock_guard lock(mutex);
     state = Marking::Failed;
+    settledChanged.notify_all();
     if (open) {
         reportMarking(what, error);
     }
@@ -269,7 +283,7 @@ void UdpSocket::VideoFlow::release() noexcept
 UdpSocket::UdpSocket(UdpSocket&& other) noexcept
     : m_socket(std::exchange(other.m_socket, kInvalid)), m_v6(other.m_v6),
       m_interrupted(other.m_interrupted.load(std::memory_order_relaxed)),
-      m_videoFlow(std::move(other.m_videoFlow))
+      m_receiving(other.m_receiving.load(std::memory_order_relaxed)), m_videoFlow(std::move(other.m_videoFlow))
 {
 }
 
@@ -280,6 +294,7 @@ UdpSocket& UdpSocket::operator=(UdpSocket&& other) noexcept
         m_socket = std::exchange(other.m_socket, kInvalid);
         m_v6 = other.m_v6;
         m_interrupted.store(other.m_interrupted.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        m_receiving.store(other.m_receiving.load(std::memory_order_relaxed), std::memory_order_relaxed);
         m_videoFlow = std::move(other.m_videoFlow);
     }
     return *this;
@@ -382,6 +397,14 @@ UdpSocket::Marking UdpSocket::marking() const noexcept
     return m_videoFlow->state;
 }
 
+UdpSocket::Marking UdpSocket::waitForMarking(std::chrono::milliseconds timeout) const
+{
+    if (m_videoFlow == nullptr) {
+        return Marking::None;
+    }
+    return m_videoFlow->settled(timeout);
+}
+
 bool UdpSocket::sendTo(const UdpEndpoint& to, std::span<const std::uint8_t> datagram) noexcept
 {
     if (m_interrupted.load(std::memory_order_acquire) || to.v6 != m_v6) {
@@ -397,6 +420,11 @@ bool UdpSocket::sendTo(const UdpEndpoint& to, std::span<const std::uint8_t> data
 std::optional<UdpSocket::Received> UdpSocket::receive(std::span<std::uint8_t> buffer) noexcept
 {
     m_receiveTimedOut = false;
+    m_receiving.store(true, std::memory_order_release);
+    struct Done {
+        std::atomic<bool>& flag;
+        ~Done() { flag.store(false, std::memory_order_release); }
+    } done{m_receiving};
     while (!m_interrupted.load(std::memory_order_acquire)) {
         sockaddr_storage storage{};
         int length = sizeof(storage);
