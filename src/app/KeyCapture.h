@@ -32,10 +32,14 @@ protected:
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+    void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
     bool m_recordsEscape = false;
     bool m_recordsMouse = false;
+    int m_pendingKey = 0;
 };
 
 }
