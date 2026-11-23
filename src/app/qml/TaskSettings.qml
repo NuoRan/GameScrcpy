@@ -466,6 +466,8 @@ Item {
             spacing: Theme.space.sm
 
             Button {
+                id: editTaskLogic
+
                 objectName: "editTaskLogic"
                 small: true
                 property bool opening: false

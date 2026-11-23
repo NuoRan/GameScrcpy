@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import GameScrcpy.Theme
 import "HelpRich.js" as HelpRich
@@ -26,13 +28,15 @@ Text {
         model: rich.links
 
         delegate: Item {
+            id: link
+
             required property var modelData
 
             width: 1
             height: 1
             Accessible.role: Accessible.Link
-            Accessible.name: modelData.label
-            Accessible.onPressAction: rich.linkActivated(modelData.target)
+            Accessible.name: link.modelData.label
+            Accessible.onPressAction: rich.linkActivated(link.modelData.target)
         }
     }
 

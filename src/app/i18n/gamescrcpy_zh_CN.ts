@@ -22001,10 +22001,6 @@
         <translation>独立显示器分辨率</translation>
     </message>
     <message>
-        <source>independent display virtual screen resolution size 720p 1080p 1440p</source>
-        <translation>独立显示器 虚拟屏 分辨率 尺寸 720p 1080p 1440p</translation>
-    </message>
-    <message>
         <source>Independent display width</source>
         <translation>独立显示器宽度</translation>
     </message>
@@ -22399,6 +22395,10 @@
     <message>
         <source>Lowered by itself when the network gets worse.</source>
         <translation>网络变差时自动调低。</translation>
+    </message>
+    <message>
+        <source>independent display virtual screen resolution size computer screen aspect ratio full screen fill stretch 720p 1080p 1440p</source>
+        <translation>独立显示器 虚拟屏幕 分辨率 尺寸 电脑屏幕 长宽比 比例 全屏 铺满 拉伸 黑边 720p 1080p 1440p</translation>
     </message>
     <message>
         <source>The least delay, with occasional tearing.</source>
@@ -22909,6 +22909,14 @@
     <message>
         <source>Up to 16 fingers. On an independent display touches still go the normal way.</source>
         <translation>最多 16 指；独立显示器上仍用普通方式。</translation>
+    </message>
+    <message>
+        <source>Match the computer screen</source>
+        <translation>跟随电脑屏幕</translation>
+    </message>
+    <message>
+        <source>Apps on an independent display get the shape of your computer screen, so full screen fills it without stretching.</source>
+        <translation>独立显示器上的应用按电脑屏幕的形状显示，全屏时铺满屏幕且不拉伸。</translation>
     </message>
     <message>
         <source>A touch screen, mouse and keyboard on the USB cable that work even without USB debugging. On Windows USB debugging cannot be used while AOA is, so the picture comes over wireless debugging when the phone has it, otherwise there is no picture. Needs the WinUSB driver.</source>
