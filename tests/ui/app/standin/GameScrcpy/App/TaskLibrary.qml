@@ -4,6 +4,13 @@ import QtQuick
 
 QtObject {
     property var calls: []
+    property var examples: []
+    property var tasks: []
+
+    function copyExample(id) {
+        calls = calls.concat([{ call: "copyExample", id: id }])
+        return "copied"
+    }
 
     function remember(what: var) {
         calls = calls.concat([what])

@@ -129,8 +129,11 @@ Dialog {
         padding: Theme.space.md
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
+        Accessible.role: Accessible.Button
         Accessible.name: card.modelData.name
         Accessible.description: card.modelData.description
+        Keys.onReturnPressed: card.clicked()
+        Keys.onEnterPressed: card.clicked()
         onClicked: dialog.choose(card.modelData)
 
         background: Rectangle {
@@ -177,6 +180,8 @@ Dialog {
                     text: card.modelData.description
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.caption.size
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
             }
         }
