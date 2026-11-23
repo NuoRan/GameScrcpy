@@ -1242,7 +1242,7 @@ bool ExtensionHost::setGlobalAddOnParam(const QString& id, const QString& name, 
     chosen.params = std::move(text);
     m_settings.setExtensions(states);
     pushGlobals();
-    reportAddOnProblem({});
+    reportAddOnProblem(QString());
     return true;
 }
 
