@@ -485,6 +485,24 @@ Item {
             tryVerify(() => !opened.visible)
         }
 
+        function test_r10_theArrowKeysStepOverHiddenMenuItems() {
+            const opened = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "Hidden"; visible: false } MenuItem { text: "First" } '
+                + 'MenuItem { text: "Gone"; visible: false } MenuItem { text: "Last" } }', root)
+            opened.open()
+            tryVerify(() => opened.opened)
+            compare(opened.currentIndex, 1)
+            keyClick(Qt.Key_Down)
+            compare(opened.currentIndex, 3)
+            verify(opened.itemAt(3).activeFocus)
+            keyClick(Qt.Key_Up)
+            compare(opened.currentIndex, 1)
+            keyClick(Qt.Key_Up)
+            compare(opened.currentIndex, 1)
+            opened.close()
+            tryVerify(() => !opened.visible)
+        }
+
         function test_r10_returnAndSpaceTriggerAndEscapeClosesTheMenu() {
             menu.open()
             tryVerify(() => menu.opened)

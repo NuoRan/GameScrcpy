@@ -22,6 +22,7 @@ T.MenuItem {
     readonly property bool marked: checkable ? checked : choice && chosen
     readonly property string shownIcon: checkable || choice ? (marked ? "check" : "") : iconName
 
+    activeFocusOnTab: control.visible || control.activeFocus
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: description === "" ? Theme.size.menuItem : Theme.size.menuItem + Theme.type.caption.lineHeight
