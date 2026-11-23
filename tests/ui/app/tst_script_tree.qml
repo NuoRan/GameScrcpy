@@ -77,6 +77,7 @@ Item {
             verify(field !== null)
             tryCompare(field, "visible", true)
             verify(field.activeFocus)
+            field.selectAll()
             keyClicks("mylib.ts")
             keyClick(Qt.Key_Return)
             tryCompare(root.tree, "renaming", "")
@@ -85,7 +86,7 @@ Item {
             compare(bench.renameCalls[0].name, "mylib.ts")
             compare(bench.currentPath, "mylib.ts")
             tryCompare(list, "count", 2)
-            compare(list.itemAtIndex(0).modelData.name, "mylib.ts")
+            tryVerify(() => list.itemAtIndex(0) !== null && list.itemAtIndex(0).modelData.name === "mylib.ts")
         }
 
         function test_R10_aSecondRenameNeedsNoSaveAndLeavesNoProblem() {
@@ -93,12 +94,15 @@ Item {
             mouseClick(list.itemAtIndex(0), 24, 10)
             keyClick(Qt.Key_F2)
             tryCompare(root.tree, "renaming", "library.ts")
+            findChild(list.contentItem, "renameFileName").selectAll()
             keyClicks("mylib.ts")
             keyClick(Qt.Key_Return)
             tryCompare(root.tree, "renaming", "")
+            tryVerify(() => list.itemAtIndex(0) !== null && list.itemAtIndex(0).modelData.name === "mylib.ts")
             mouseClick(list.itemAtIndex(0), 24, 10)
             keyClick(Qt.Key_F2)
             tryCompare(root.tree, "renaming", "mylib.ts")
+            findChild(list.contentItem, "renameFileName").selectAll()
             keyClicks("library.ts")
             keyClick(Qt.Key_Return)
             tryCompare(root.tree, "renaming", "")
