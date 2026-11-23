@@ -24,6 +24,10 @@ TOKENS      The design system's components take colors, durations and sizes from
 TEXTFORMAT  Every QML Text and Label under src/ declares its textFormat: the default AutoText
             renders strings that look like HTML as rich text, which loads images from any URL,
             and extension manifests put untrusted text on screen (ADR-0066).
+DELETE      QML and JavaScript under src/ never delete a property. After 255 deletes and re-adds
+            Qt 6.10 rebuilds an object's shape and writes the next re-added property into a slot
+            the new shape does not have (ADR-0139): a table whose keys come and go is a Map, and
+            a copy without some fields is built without them.
 
 Usage: check_source_rules.py [--root DIR] | --self-test
 """
@@ -40,6 +44,8 @@ from pathlib import Path
 ALLOW = re.compile(r"source-rule-allow\s+(?P<rule>[A-Z0-9]+)\s*:\s*(?P<reason>\S.*)?")
 MIN_REASON = 10
 STRING_LITERAL = re.compile(r'"(?:[^"\\\n]|\\.)*"')
+SCRIPT_STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|`(?:[^`\\\n]|\\.)*`')
+LINE_COMMENT = re.compile(r"//.*$")
 
 PRODUCT_GLOBS = (
     "src/**/*.h",
@@ -59,6 +65,7 @@ class Rule:
     pattern: re.Pattern[str]
     message: str
     strings_only: bool = False
+    code_only: bool = False
 
 
 R5_RULES = (
@@ -120,6 +127,13 @@ TOKEN_RULES = (
 TEXT_ELEMENT = re.compile(r"(?<![\w.])(?:T\.)?(?:Text|Label)\s*\{")
 TEXT_FORMAT = re.compile(r"\btextFormat\s*:")
 
+SCRIPT_GLOBS = ("src/**/*.qml", "src/**/*.js", "src/**/*.mjs")
+DELETE_RULES = (
+    Rule("DELETE", re.compile(r"(?<![\w.$])delete\s+[A-Za-z_$(]"),
+         "deletes a property: build the object without it, or keep the entries in a Map (ADR-0139)",
+         code_only=True),
+)
+
 
 @dataclass(frozen=True)
 class Violation:
@@ -149,7 +163,12 @@ def check_text(path: str, text: str, rules: tuple[Rule, ...]) -> list[Violation]
         for rule in rules:
             if rule.name in allowed:
                 continue
-            haystacks = STRING_LITERAL.findall(line) if rule.strings_only else [line]
+            if rule.strings_only:
+                haystacks = STRING_LITERAL.findall(line)
+            elif rule.code_only:
+                haystacks = [LINE_COMMENT.sub("", SCRIPT_STRING.sub('""', line))]
+            else:
+                haystacks = [line]
             if any(rule.pattern.search(h) for h in haystacks):
                 violations.append(Violation(path, number, rule.name, rule.message))
     return violations
@@ -258,6 +277,8 @@ def check_tree(root: Path) -> list[Violation]:
         violations += check_text(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"), TOKEN_RULES)
     for path in sorted(root.glob("src/**/*.qml")):
         violations += check_text_formats(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
+    for path in sorted({p for pattern in SCRIPT_GLOBS for p in root.glob(pattern)}):
+        violations += check_text(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"), DELETE_RULES)
     for path in all_files(root):
         if path.resolve() == this_file:
             continue
@@ -422,8 +443,32 @@ def self_test() -> int:
         if found := check_text_formats("t", snippet):
             print(f"self-test: wrongly flagged: {snippet!r} -> {found[0]}")
             failures += 1
+    delete_flagged = [
+        "                delete items[item.key]",
+        "        delete copy.x",
+        "if (gone) delete faq.rows[row.modelData.anchor]",
+        "delete (state.pending)",
+    ]
+    delete_clean = [
+        'text: qsTr("Pick one up again or delete them.")',
+        "text: qsTr('Press Delete to delete it')",
+        "items.delete(item.key)",
+        "onDeleteRequested: remove()",
+        "const deleted = true",
+        "function deleteRow(index: int) {",
+        "faq.rows.delete(anchor) // delete faq.rows[anchor] is what Qt 6.10 cannot take",
+    ]
+    for line in delete_flagged:
+        if not check_text("t", line, DELETE_RULES):
+            print(f"self-test: not flagged: {line}")
+            failures += 1
+    for line in delete_clean:
+        if found := check_text("t", line, DELETE_RULES):
+            print(f"self-test: wrongly flagged: {line} -> {found[0]}")
+            failures += 1
     cases = (len(flagged) + len(clean) + len(poll_flagged) + len(poll_clean) + 3 + len(source_flagged)
-             + len(source_clean) + len(token_flagged) + len(token_clean) + len(format_flagged) + len(format_clean))
+             + len(source_clean) + len(token_flagged) + len(token_clean) + len(format_flagged) + len(format_clean)
+             + len(delete_flagged) + len(delete_clean))
     print("self-test:", "FAILED" if failures else "ok", f"({cases} cases)")
     return 1 if failures else 0
 

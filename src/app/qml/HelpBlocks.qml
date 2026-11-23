@@ -13,19 +13,19 @@ Column {
 
     property var model: []
     property url baseUrl
-    property var targets: ({})
+    property var targets: new Map()
     property var tabTargets: ({})
 
     signal linkActivated(string link)
 
     function register(anchor: string, item: Item) {
         if (anchor !== "")
-            blocks.targets[anchor] = item
+            blocks.targets.set(anchor, item)
     }
 
     function forget(anchor: string, item: Item) {
-        if (blocks.targets[anchor] === item)
-            delete blocks.targets[anchor]
+        if (blocks.targets.get(anchor) === item)
+            blocks.targets.delete(anchor)
     }
 
     function registerTabs(tabs: var, item: Item) {
@@ -39,11 +39,11 @@ Column {
         const tabs = blocks.tabTargets[anchor]
         if (tabs !== undefined)
             tabs.select(anchor)
-        return blocks.targets[anchor] ?? null
+        return blocks.targets.get(anchor) ?? null
     }
 
     function find(anchor: string): Item {
-        return blocks.targets[anchor] ?? null
+        return blocks.targets.get(anchor) ?? null
     }
 
     function copy(text: string) {

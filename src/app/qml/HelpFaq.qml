@@ -12,7 +12,7 @@ Column {
     property var categories: []
     property int category: -1
     property var opened: ({})
-    property var rows: ({})
+    property var rows: new Map()
     readonly property var tones: ["azure", "orange", "lime", "teal", "rose", "amber"]
     readonly property var questions: {
         const all = []
@@ -40,7 +40,7 @@ Column {
             if (faq.category >= 0 && faq.category !== question.group)
                 faq.category = -1
             faq.setOpen(anchor, true)
-            return faq.rows[anchor] ?? null
+            return faq.rows.get(anchor) ?? null
         }
         const group = faq.categories.findIndex(entry => entry.anchor === anchor)
         if (group >= 0) {
@@ -120,10 +120,10 @@ Column {
                     objectName: "helpQuestion"
                     width: list.width
 
-                    Component.onCompleted: faq.rows[row.modelData.anchor] = row
+                    Component.onCompleted: faq.rows.set(row.modelData.anchor, row)
                     Component.onDestruction: {
-                        if (faq.rows[row.modelData.anchor] === row)
-                            delete faq.rows[row.modelData.anchor]
+                        if (faq.rows.get(row.modelData.anchor) === row)
+                            faq.rows.delete(row.modelData.anchor)
                     }
 
                     Rectangle {

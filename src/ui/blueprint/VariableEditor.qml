@@ -158,7 +158,12 @@ Item {
     }
 
     function payload(): var {
-        const made = Object.assign({}, spec, {
+        const made = {}
+        for (const key of Object.keys(spec ?? {})) {
+            if (key !== "default" && key !== "value")
+                made[key] = spec[key]
+        }
+        Object.assign(made, {
             name: name,
             kind: kind,
             container: container === "single" ? "" : container,
@@ -169,8 +174,6 @@ Item {
             editable: editable && canBeEditable && kindEditable,
             constant: constant
         })
-        delete made.default
-        delete made.value
         made.type = editor.typeOf(editor.kind, editor.container === "single" ? "" : editor.container)
         if (editor.value !== editor.loadedValue)
             made.value = editor.value

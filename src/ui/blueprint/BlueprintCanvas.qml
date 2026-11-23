@@ -98,7 +98,7 @@ FocusScope {
             item.glow()
         if (wire === "" || Theme.reducedMotion)
             return
-        const link = internal.wireItems[wire]
+        const link = internal.wireItems.get(wire)
         if (!link || !link.visible)
             return
         const flow = pulses.itemAt(internal.nextFlow) as WirePulse
@@ -117,7 +117,7 @@ FocusScope {
     }
 
     function revealTopLeft() {
-        const bounds = Geometry.union(internal.rectsOf(Object.keys(internal.nodeItems)))
+        const bounds = Geometry.union(internal.rectsOf([...internal.nodeItems.keys()]))
         if (bounds === null)
             return
         viewMotion.stop()
@@ -173,8 +173,8 @@ FocusScope {
     }
 
     function fit() {
-        internal.animateTo(Geometry.union(internal.rectsOf(Object.keys(internal.nodeItems)
-                                                            .concat(Object.keys(internal.commentItems)))))
+        internal.animateTo(Geometry.union(internal.rectsOf([...internal.nodeItems.keys()]
+                                                            .concat([...internal.commentItems.keys()]))))
     }
 
     onGraphChanged: internal.sync()
@@ -230,9 +230,9 @@ FocusScope {
         property var nodeData: ({})
         property var wireData: ({})
         property var commentData: ({})
-        property var nodeItems: ({})
-        property var wireItems: ({})
-        property var commentItems: ({})
+        property var nodeItems: new Map()
+        property var wireItems: new Map()
+        property var commentItems: new Map()
         property int generation: 0
         property string gesture: ""
         property point start: Qt.point(0, 0)
@@ -297,14 +297,14 @@ FocusScope {
         }
 
         function itemOf(key: string, generation: int): var {
-            return generation >= 0 ? (nodeItems[key] ?? null) : null
+            return generation >= 0 ? (nodeItems.get(key) ?? null) : null
         }
 
         function focusPending() {
             const key = canvas.pendingFocus
             if (key === "")
                 return
-            const item = nodeItems[key]
+            const item = nodeItems.get(key)
             if (item === undefined || !item.visible || item.width <= 0)
                 return
             canvas.pendingFocus = ""
@@ -362,7 +362,7 @@ FocusScope {
                 present[rows.get(index).key] = true
             for (const entry of order ?? []) {
                 if (present[entry.key] === true) {
-                    const item = items[entry.key]
+                    const item = items.get(entry.key)
                     if (item)
                         item.apply(entry)
                 } else {
@@ -408,7 +408,7 @@ FocusScope {
         }
 
         function register(items: var, item: var, info: var) {
-            items[item.key] = item
+            items.set(item.key, item)
             const entry = info[item.key]
             if (entry)
                 item.apply(entry)
@@ -418,8 +418,8 @@ FocusScope {
         }
 
         function unregister(items: var, item: var) {
-            if (item)
-                delete items[item.key]
+            if (item && items.get(item.key) === item)
+                items.delete(item.key)
             Qt.callLater(internal.bump)
         }
 
@@ -440,7 +440,7 @@ FocusScope {
             for (const key of Object.keys(pendingSizes)) {
                 const size = pendingSizes[key]
                 const last = reportedSizes[key]
-                if (nodeItems[key] && (!last || last[0] !== size[0] || last[1] !== size[1])) {
+                if (nodeItems.has(key) && (!last || last[0] !== size[0] || last[1] !== size[1])) {
                     changed[key] = size
                     reportedSizes[key] = size
                     any = true
@@ -531,7 +531,7 @@ FocusScope {
         function rectsOf(keys: var): var {
             const rects = []
             for (const key of keys) {
-                const item = nodeItems[key] ?? commentItems[key]
+                const item = nodeItems.get(key) ?? commentItems.get(key)
                 if (item && item.visible)
                     rects.push({ x: item.x, y: item.y, width: item.width, height: item.height })
             }
@@ -610,10 +610,9 @@ FocusScope {
 
         function nodeAt(at: point, skip: string): string {
             let found = ""
-            for (const key of Object.keys(nodeItems)) {
+            for (const [key, item] of nodeItems) {
                 if (key === skip)
                     continue
-                const item = nodeItems[key]
                 if (!item.visible)
                     continue
                 const margin = item.reroute ? Theme.space.xs : 0
@@ -631,8 +630,7 @@ FocusScope {
             const tolerance = Theme.space.sm / view.zoom
             let best = ""
             let nearest = tolerance
-            for (const key of Object.keys(wireItems)) {
-                const item = wireItems[key]
+            for (const [key, item] of wireItems) {
                 if (!item.visible)
                     continue
                 const distance = Geometry.distanceToCubic(at.x, at.y, item.curve, 24)
@@ -717,18 +715,17 @@ FocusScope {
             const keys = []
             const set = {}
             for (const key of canvas.selection ?? []) {
-                if (nodeItems[key] || commentItems[key]) {
+                if (nodeItems.has(key) || commentItems.has(key)) {
                     keys.push(key)
                     set[key] = true
                 }
             }
             for (const key of keys) {
-                const box = commentItems[key]
+                const box = commentItems.get(key)
                 if (!box)
                     continue
                 const area = { x: box.x, y: box.y, width: box.width, height: box.height }
-                for (const nodeKey of Object.keys(nodeItems)) {
-                    const item = nodeItems[nodeKey]
+                for (const [nodeKey, item] of nodeItems) {
                     if (set[nodeKey] !== true && Geometry.encloses(area, { x: item.x, y: item.y, width: item.width,
                                                                           height: item.height })) {
                         keys.push(nodeKey)
@@ -769,14 +766,14 @@ FocusScope {
         }
 
         function anchorOf(node: string, pin: string, output: bool): point {
-            const item = nodeItems[node]
+            const item = nodeItems.get(node)
             if (!item)
                 return Qt.point(0, 0)
             return Qt.point(item.x + (output ? item.outX : item.inX), item.y + item.anchorY(output ? "out" : "in", pin))
         }
 
         function nearestPin(node: string, scene: point): string {
-            const item = nodeItems[node]
+            const item = nodeItems.get(node)
             if (!item)
                 return ""
             const anchors = item.layout ? item.layout.anchors : {}
@@ -835,7 +832,7 @@ FocusScope {
         }
 
         function targetsFor(node: string): var {
-            const item = nodeItems[node]
+            const item = nodeItems.get(node)
             const map = {}
             if (!item || (node === link.node && !link.rewire))
                 return map
@@ -861,8 +858,7 @@ FocusScope {
             const visible = { x: view.x, y: view.y, width: viewport.width / view.zoom,
                               height: viewport.height / view.zoom }
             const all = {}
-            for (const key of Object.keys(nodeItems)) {
-                const item = nodeItems[key]
+            for (const [key, item] of nodeItems) {
                 if (Geometry.intersects(visible, { x: item.x, y: item.y, width: item.width, height: item.height }))
                     all[key] = targetsFor(key)
             }
@@ -875,7 +871,7 @@ FocusScope {
             const key = nodeAt(at, link !== null && !link.rewire ? link.node : "")
             if (key === "")
                 return null
-            const item = nodeItems[key]
+            const item = nodeItems.get(key)
             const side = link.rewire ? (link.output ? "out" : "in") : (link.output ? "in" : "out")
             return { node: key, pin: item.pinAt(at.y - item.y, side), side: side }
         }
@@ -918,7 +914,7 @@ FocusScope {
                 const at = toCanvas(point)
                 let dx = at.x - moveOrigin.x
                 let dy = at.y - moveOrigin.y
-                const primary = nodeItems[movePrimary] ?? commentItems[movePrimary]
+                const primary = nodeItems.get(movePrimary) ?? commentItems.get(movePrimary)
                 if (canvas.snap && primary) {
                     const grid = Theme.size.bpSnap
                     const baseX = primary.x - moveX
@@ -950,7 +946,7 @@ FocusScope {
             }
             case "transition": {
                 const at = toCanvas(point)
-                const source = nodeItems[link.node]
+                const source = nodeItems.get(link.node)
                 const edge = source ? Geometry.borderPoint({ x: source.x, y: source.y, width: source.width,
                                                              height: source.height }, at.x, at.y)
                                     : { x: link.x, y: link.y }
@@ -1008,7 +1004,7 @@ FocusScope {
         }
 
         function beginTransition(key: string, point: point) {
-            const item = nodeItems[key]
+            const item = nodeItems.get(key)
             if (!item || canvas.readOnly) {
                 gesture = "idle"
                 return
@@ -1077,14 +1073,12 @@ FocusScope {
             const corner = toCanvas(Qt.point(marquee.x, marquee.y))
             const area = { x: corner.x, y: corner.y, width: marquee.width / view.zoom, height: marquee.height / view.zoom }
             const keys = marqueeAdds ? (canvas.selection ?? []).slice() : []
-            for (const key of Object.keys(nodeItems)) {
-                const item = nodeItems[key]
+            for (const [key, item] of nodeItems) {
                 if (item.visible && keys.indexOf(key) < 0
                         && Geometry.intersects(area, { x: item.x, y: item.y, width: item.width, height: item.height }))
                     keys.push(key)
             }
-            for (const key of Object.keys(commentItems)) {
-                const item = commentItems[key]
+            for (const [key, item] of commentItems) {
                 if (keys.indexOf(key) < 0
                         && Geometry.encloses(area, { x: item.x, y: item.y, width: item.width, height: item.height }))
                     keys.push(key)
@@ -1286,7 +1280,7 @@ FocusScope {
                 if (!machinePage) {
                     canvas.rerouteRequested(wire, at.x - Theme.size.bpReroute / 2, at.y - Theme.size.bpReroute / 2)
                 } else {
-                    const arrow = wireItems[wire]
+                    const arrow = wireItems.get(wire)
                     if (arrow)
                         arrow.rename()
                 }
@@ -1466,7 +1460,7 @@ FocusScope {
                 break
             case "all":
                 selectedWire = ""
-                setSelection(Object.keys(nodeItems).concat(Object.keys(commentItems)))
+                setSelection([...nodeItems.keys(), ...commentItems.keys()])
                 break
             case "breakpoint":
                 if (!canvas.readOnly && !machinePage) {
@@ -1684,7 +1678,7 @@ FocusScope {
             Shape {
                 id: insertWireHint
 
-                readonly property var wireItem: internal.wireTarget !== "" ? internal.wireItems[internal.wireTarget] ?? null
+                readonly property var wireItem: internal.wireTarget !== "" ? internal.wireItems.get(internal.wireTarget) ?? null
                                                                            : null
                 readonly property var curve: insertWireHint.wireItem !== null ? insertWireHint.wireItem.curve : null
 
@@ -2022,7 +2016,7 @@ FocusScope {
                 const key = internal.nodeAt(at, "")
                 let pin = ""
                 if (key !== "") {
-                    const item = internal.nodeItems[key]
+                    const item = internal.nodeItems.get(key)
                     pin = item.pinAt(at.y - item.y, at.x - item.x < item.width / 2 ? "in" : "out")
                 }
                 drop.accept()
@@ -2477,7 +2471,7 @@ FocusScope {
             iconName: "pencil"
             text: qsTr("Edit the reason")
             onTriggered: {
-                const arrow = internal.wireItems[wireMenu.target]
+                const arrow = internal.wireItems.get(wireMenu.target)
                 if (arrow)
                     arrow.rename()
             }
@@ -2519,7 +2513,7 @@ FocusScope {
             iconName: "pencil"
             text: qsTr("Rename")
             onTriggered: {
-                const card = internal.nodeItems[stateMenu.target]
+                const card = internal.nodeItems.get(stateMenu.target)
                 if (card)
                     card.rename()
             }
@@ -2587,7 +2581,7 @@ FocusScope {
             iconName: "pencil"
             text: qsTr("Rename")
             onTriggered: {
-                const box = internal.commentItems[commentMenu.target]
+                const box = internal.commentItems.get(commentMenu.target)
                 if (box)
                     box.rename()
             }

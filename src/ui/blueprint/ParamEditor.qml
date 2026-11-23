@@ -122,9 +122,12 @@ Column {
         if (index < 0 || index >= rows.length)
             return
         const next = rows.map(row => Object.assign({}, row))
-        Object.assign(next[index], changes)
-        for (const key of cleared)
-            delete next[index][key]
+        const changed = Object.assign({}, next[index], changes)
+        next[index] = {}
+        for (const key of Object.keys(changed)) {
+            if (cleared.indexOf(key) < 0)
+                next[index][key] = changed[key]
+        }
         publish(next)
     }
 

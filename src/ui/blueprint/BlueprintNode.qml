@@ -65,9 +65,11 @@ Item {
     signal fixDeleteRequested()
 
     function apply(next: var) {
-        const copy = Object.assign({}, next)
-        delete copy.x
-        delete copy.y
+        const copy = {}
+        for (const key of Object.keys(next)) {
+            if (key !== "x" && key !== "y")
+                copy[key] = next[key]
+        }
         const text = JSON.stringify(copy)
         if (text !== shape) {
             shape = text
