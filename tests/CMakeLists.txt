@@ -530,6 +530,7 @@ if(GS_BUILD_APP)
             unit/app/RecordingSourceTests.cpp
             unit/app/ScriptRuntimeTests.cpp
             unit/app/ScriptWorkbenchTests.cpp
+            unit/app/ScreenshotWaitsTests.cpp
             unit/app/SessionMetricsTests.cpp
             unit/app/SettingsCatalogExtensionTests.cpp
             unit/app/SettingsSearchTests.cpp
