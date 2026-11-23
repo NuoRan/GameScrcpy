@@ -133,6 +133,32 @@ class TouchPlannerTest {
     }
 
     @Test
+    void r11AFingerLiftedAndPressedInOneFrameGetsAnotherAndroidId() {
+        assertEquals(List.of("DOWN[0]"), plan(frame(1, down(15, at(0.1), at(0.1))), SESSION_1));
+        assertEquals(List.of("UP[0]", "DOWN[1]"),
+                plan(frame(1, up(15, at(0.1), at(0.1)), down(27, at(0.3), at(0.3))), SESSION_1));
+        assertFalse(planner.event(0).canceled);
+        assertTrue(planner.event(1).gestureStart);
+        assertEquals(List.of("MOVE[1]"), plan(frame(1, move(27, at(0.4), at(0.3))), SESSION_1));
+        assertEquals(List.of("UP[1]"), plan(frame(1, up(27, at(0.4), at(0.3))), SESSION_1));
+        assertFalse(planner.anyDown());
+        assertEquals(List.of("DOWN[0]"), plan(frame(1, down(27, at(0.4), at(0.3))), SESSION_1));
+    }
+
+    @Test
+    void r11AnAndroidIdStaysWithItsOwnFingerForTheWholeGesture() {
+        assertEquals(List.of("DOWN[0]", "POINTER_DOWN#1[0,1]"),
+                plan(frame(1, down(15, at(0.1), at(0.1)), down(20, at(0.2), at(0.2))), SESSION_1));
+        assertEquals(List.of("MOVE[0,1]"),
+                plan(frame(1, move(15, at(0.15), at(0.1)), move(20, at(0.2), at(0.25))), SESSION_1));
+        assertEquals(List.of("POINTER_UP#0[0,1]"), plan(frame(1, up(15, at(0.15), at(0.1))), SESSION_1));
+        assertEquals(List.of("POINTER_DOWN#0[0,1]"), plan(frame(1, down(21, at(0.3), at(0.3))), SESSION_1));
+        assertEquals(List.of("POINTER_UP#1[0,1]"), plan(frame(1, up(20, at(0.2), at(0.25))), SESSION_1));
+        assertEquals(List.of("UP[0]"), plan(frame(1, up(21, at(0.3), at(0.3))), SESSION_1));
+        assertFalse(planner.anyDown());
+    }
+
+    @Test
     void eachNewFingerTakesTheLowestFreeAndroidIdLikeATouchscreen() {
         for (int id = 0; id < 32; ++id) {
             assertEquals(List.of("DOWN[0]"), plan(frame(1, down(id, at(0.5), at(0.5))), SESSION_1));
