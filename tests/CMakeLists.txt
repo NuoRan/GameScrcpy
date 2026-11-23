@@ -1023,7 +1023,7 @@ if(GS_BUILD_APP)
 
     add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/app/tst_about.qml ui/app/tst_disclaimer.qml
                                    ui/app/tst_latency_card.qml ui/app/tst_settings_save_bar.qml
-                                   ui/app/tst_task_settings.qml)
+                                   ui/app/tst_shortcut_row.qml ui/app/tst_task_settings.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

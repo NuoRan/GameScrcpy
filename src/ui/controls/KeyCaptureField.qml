@@ -41,7 +41,9 @@ T.Control {
     opacity: enabled ? 1 : Theme.disabledOpacity
 
     Accessible.role: Accessible.Button
-    Accessible.description: capturing ? waiting.text : keys.map(key => key.text).join(" + ")
+    Accessible.name: control.capturing ? waiting.text
+                     : control.bound ? control.keys.map(key => key.text).join(" + ") : control.placeholderText
+    Accessible.description: control.conflictText
 
     onActiveFocusChanged: {
         if (!activeFocus)

@@ -23,6 +23,18 @@ Item {
     readonly property var taken: pending === "" ? [] : Commands.conflicts(commandId, pending)
     readonly property var shown: pending !== "" ? Commands.keyCapsOf(pending) : keys
     readonly property int inset: Theme.space.lg + Theme.space.xxs
+    readonly property string warning: taken.length > 0
+                                        ? qsTr("Also used by “%1”. Using it here removes it there.").arg(taken.join("”, “"))
+                                        : ""
+    readonly property string message: warning !== "" ? warning
+                                      : !capturing && conflicted ? qsTr("Not in effect: another command uses these keys.")
+                                                                 : ""
+    readonly property string spokenTitle: shown.length > 0 ? qsTr("%1 · %2").arg(title).arg(shown.join(" "))
+                                                          : qsTr("%1 · Not set").arg(title)
+
+    Accessible.role: Accessible.Grouping
+    Accessible.name: spokenTitle
+    Accessible.description: message
 
     function begin() {
         capturing = true
@@ -123,10 +135,7 @@ Item {
         }
 
         Text {
-            readonly property string warning: row.taken.length > 0
-                ? qsTr("Also used by “%1”. Using it here removes it there.").arg(row.taken.join("”, “")) : ""
-            readonly property string message: warning !== "" ? warning
-                : !row.capturing && row.conflicted ? qsTr("Not in effect: another command uses these keys.") : ""
+            readonly property string message: row.message
 
             visible: message !== ""
             width: parent.width
@@ -170,6 +179,10 @@ Item {
             color: Theme.colors.bgSunken
             border.width: Theme.size.stroke
             border.color: Theme.colors.accent
+
+            Accessible.role: Accessible.StaticText
+            Accessible.name: qsTr("Recording a shortcut")
+            Accessible.description: qsTr("Press keys or a mouse button…")
 
             Rectangle {
                 anchors.fill: parent

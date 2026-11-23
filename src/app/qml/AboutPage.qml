@@ -36,11 +36,14 @@ Column {
                 spacing: Theme.space.xxs
 
                 Text {
+                    objectName: "aboutTitle"
                     textFormat: Text.PlainText
                     text: "GameScrcpy"
                     color: Theme.colors.textPrimary
                     font.pixelSize: Theme.type.subtitle.size
                     font.weight: Theme.type.subtitle.weight
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
 
                 Text {
@@ -51,6 +54,8 @@ Column {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.body.size
                     elide: Text.ElideRight
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
@@ -61,9 +66,12 @@ Column {
                     color: Theme.colors.textTertiary
                     font.pixelSize: Theme.type.caption.size
                     elide: Text.ElideRight
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Text {
+                    objectName: "aboutIntro"
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.space.xs
                     textFormat: Text.PlainText
@@ -71,6 +79,8 @@ Column {
                     color: Theme.colors.textSecondary
                     font.pixelSize: Theme.type.body.size
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 RowLayout {
