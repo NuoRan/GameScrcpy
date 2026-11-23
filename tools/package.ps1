@@ -49,7 +49,7 @@ $OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPat
 $bin = Join-Path $BuildDir 'bin'
 
 $Programs = @('GameScrcpy.exe', 'gs.exe', 'gs-exthost.exe', 'gs-scripthost.exe')
-$Needed = @('GameScrcpy.exe', 'gs.exe', 'gs-server.apk')
+$Needed = @('GameScrcpy.exe', 'gs.exe', 'gs-server.apk', 'gs-companion.apk')
 $RootTypes = @('.dll', '.apk', '.json')
 $SkippedFolders = @('qmltooling')
 $Samples = @(
@@ -93,6 +93,14 @@ function Assert-ReleaseBuild {
         if (-not (Test-Path -LiteralPath (Join-Path $bin $name))) {
             throw "$name is not in ${bin}: build the msvc-release preset first"
         }
+    }
+    $companionMeta = Join-Path $bin 'gs-companion.json'
+    if (-not (Test-Path -LiteralPath $companionMeta)) {
+        throw "gs-companion.json is not in ${bin}: the companion app would ship without its version"
+    }
+    $element = @((Get-Content -Raw -LiteralPath $companionMeta | ConvertFrom-Json).elements)[0]
+    if (-not $element -or -not $element.versionCode -or -not $element.versionName) {
+        throw "gs-companion.json gives no versionCode or versionName: an installed companion app would never update"
     }
     if (Test-Path -LiteralPath (Join-Path $bin 'Qt6Cored.dll')) { throw "$bin holds a Debug build" }
     $cache = Join-Path $BuildDir 'CMakeCache.txt'
@@ -414,7 +422,11 @@ if (-not $NoSetup) {
 $portable = Join-Path $OutDir "$name-portable.zip"
 Write-Zip $portable (@(Get-FolderEntries $stage "$name/") + [pscustomobject]@{ File = $null; Name = "$name/portable.flag" })
 $outputs += $portable
-$symbolEntries = @($Symbols | ForEach-Object { Join-Path $bin $_ } | Where-Object { Test-Path -LiteralPath $_ } |
+$missingSymbols = @($Symbols | Where-Object { -not (Test-Path -LiteralPath (Join-Path $bin $_)) })
+if ($missingSymbols.Count -gt 0) {
+    throw "the symbols package needs $($Symbols -join ', '); missing from ${bin}: $($missingSymbols -join ', ')"
+}
+$symbolEntries = @($Symbols | ForEach-Object { Join-Path $bin $_ } |
     ForEach-Object { [pscustomobject]@{ File = $_; Name = Split-Path $_ -Leaf } })
 $symbols = Join-Path $OutDir "$name-symbols.zip"
 Write-Zip $symbols $symbolEntries
