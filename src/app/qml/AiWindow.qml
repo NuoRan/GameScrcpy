@@ -46,7 +46,7 @@ Window {
         }
     }
     readonly property string whereText: {
-        const subject = root.context.profileName || root.context.phone || root.pageText
+        const subject = root.context.phone || root.context.profileName || root.pageText
         return subject !== "" ? qsTr("Looking at: %1 · %2").arg(root.windowText).arg(subject)
                               : qsTr("Looking at: %1").arg(root.windowText)
     }

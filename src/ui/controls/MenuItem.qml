@@ -8,6 +8,7 @@ T.MenuItem {
 
     property string iconName
     property string shortcut
+    property string hint
     property string description
     property bool danger: false
     property bool choice: false
@@ -104,5 +105,11 @@ T.MenuItem {
         radius: Theme.radius.sm
         color: !control.highlighted ? "transparent"
              : control.visualFocus ? Theme.colors.accentSubtle : Theme.colors.statePress
+    }
+
+    Tooltip {
+        objectName: "hint"
+        text: control.hint
+        visible: control.hint !== "" && control.hovered
     }
 }

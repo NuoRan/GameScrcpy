@@ -806,3 +806,40 @@ TEST_CASE("SCR-011: a name used only in comments and other strings renames at on
     CHECK(rig.read(QStringLiteral("logic.ts"))
           == QByteArrayLiteral("// tap \"Point 1\" later\nconst label = \"Point 1 \";\n"));
 }
+
+TEST_CASE("R10: deleting a region that a template and a colour look inside is undone with the region, what pointed at "
+          "it and the picture back")
+{
+    const Application app;
+    const FramePtr picture = buttons();
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    snapshots->offer(*picture, 1000, 1);
+    Bench rig(snapshots);
+    VisionWorkbench& bench = *rig.bench;
+    bench.setFrozen(true);
+    REQUIRE(waitFor([&] { return bench.frozen(); }));
+
+    REQUIRE(bench.addRegion(0.1, 0.2, 0.5, 0.4) == QStringLiteral("Region 1"));
+    REQUIRE(bench.addTemplate(0.2, 0.25, 0.2, 0.15) == QStringLiteral("Template 1"));
+    REQUIRE_FALSE(bench.pickColor(150.5 / 240, 98.5 / 160).isEmpty());
+    REQUIRE(bench.setValue(QStringLiteral("template"), QStringLiteral("Template 1"), QStringLiteral("region"),
+                           QStringLiteral("Region 1")));
+    REQUIRE(bench.setValue(QStringLiteral("color"), QStringLiteral("Color 1"), QStringLiteral("region"),
+                           QStringLiteral("Region 1")));
+    CHECK(rig.saved().findTemplate("Template 1")->region == "Region 1");
+    CHECK(rig.saved().findColor("Color 1")->region == "Region 1");
+    const QByteArray pictureBefore = rig.read(QStringLiteral("res/Template 1.png"));
+    REQUIRE_FALSE(pictureBefore.isEmpty());
+
+    REQUIRE(bench.remove(QStringLiteral("region"), QStringLiteral("Region 1")));
+    CHECK(rig.saved().findRegion("Region 1") == nullptr);
+    CHECK(rig.saved().findTemplate("Template 1")->region.empty());
+    CHECK(rig.saved().findColor("Color 1")->region.empty());
+
+    bench.undo();
+    REQUIRE(rig.saved().findRegion("Region 1") != nullptr);
+    CHECK(rig.saved().findRegion("Region 1")->area == script::Region{0.1, 0.2, 0.5, 0.4});
+    CHECK(rig.saved().findTemplate("Template 1")->region == "Region 1");
+    CHECK(rig.saved().findColor("Color 1")->region == "Region 1");
+    CHECK(rig.read(QStringLiteral("res/Template 1.png")) == pictureBefore);
+}

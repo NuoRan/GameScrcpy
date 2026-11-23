@@ -160,8 +160,8 @@ constexpr std::array<Example, 4> kExamples{{
      GS_TRANSLATE_NOOP("TaskLibrary", "Opens an app, waits for its check-in button and taps it, then waits for the "
                                       "picture that shows it worked and writes the result to the log. To make it your "
                                       "own, enter your game's package name and put pictures from your game in place of "
-                                      "the two in its res folder, which are stand-ins from the demo recording; then "
-                                      "choose Every day under How it starts: the time is already 09:00."),
+                                      "the two in its res folder, which are stand-ins from the demo recording. It runs "
+                                      "every day at 09:00; change that under How it starts."),
      "history"},
 }};
 
@@ -536,6 +536,30 @@ bool TaskLibrary::setPhones(const QString& id, const QStringList& serials)
     }
     entry->phones = serials;
     entry->phones.removeDuplicates();
+    return write(*entry);
+}
+
+QStringList TaskLibrary::phonesToRun(const QStringList& ticked, const QStringList& mirroring) const
+{
+    QStringList running;
+    for (const QString& serial : ticked) {
+        if (!serial.isEmpty() && mirroring.contains(serial) && !running.contains(serial)) {
+            running.append(serial);
+        }
+    }
+    if (running.isEmpty() && ticked.isEmpty() && mirroring.size() == 1 && !mirroring.front().isEmpty()) {
+        running.append(mirroring.front());
+    }
+    return running;
+}
+
+bool TaskLibrary::tickOnlyPhoneWhenAlone(const QString& id, const QStringList& mirroring)
+{
+    TaskEntry* entry = entryOf(id);
+    if (entry == nullptr || !entry->phones.isEmpty() || mirroring.size() != 1 || mirroring.front().isEmpty()) {
+        return false;
+    }
+    entry->phones = {mirroring.front()};
     return write(*entry);
 }
 
@@ -944,6 +968,7 @@ QString TaskLibrary::copyExample(const QString& id)
     const std::filesystem::path folder = m_directory / toPath(target);
     std::filesystem::copy(toPath(example->folder), folder, std::filesystem::copy_options::recursive, error);
     TaskEntry entry{.id = target, .name = freeNameIn(m_entries, example->name), .folder = pathText(folder)};
+    entry.schedule = example->schedule;
     entry.time = example->time;
     entry.days = example->days;
     entry.example = example->id;

@@ -116,6 +116,14 @@ Window {
         return true
     }
 
+    function removeResource(kind: string, name: string) {
+        if (!root.bench.remove(kind, name))
+            return
+        undoToast.text = qsTr("Deleted %1").arg(name)
+        undoToast.removedAt = root.bench.revision
+        undoToast.open()
+    }
+
     function pickFinished() {
         if (root.bench.requesting)
             return
@@ -298,6 +306,11 @@ Window {
             if ((root.bench.renaming.name ?? "") !== "")
                 Qt.callLater(renameDialog.ask)
         }
+
+        function onResourcesChanged() {
+            if (undoToast.opened && root.bench.revision !== undoToast.removedAt)
+                undoToast.close()
+        }
     }
 
     Shortcut {
@@ -315,7 +328,7 @@ Window {
     Shortcut {
         sequences: [StandardKey.Delete]
         enabled: !(root.activeFocusItem instanceof TextInput) && root.bench.selectedKind !== ""
-        onActivated: root.bench.remove(root.bench.selectedKind, root.bench.selectedName)
+        onActivated: root.removeResource(root.bench.selectedKind, root.bench.selectedName)
     }
 
     Shortcut {
@@ -1406,7 +1419,7 @@ Window {
                             danger: true
                             text: qsTr("Delete")
                             shortcut: qsTr("Del")
-                            onTriggered: root.bench.remove(properties.kind, properties.name)
+                            onTriggered: root.removeResource(properties.kind, properties.name)
                         }
                     }
                 }
@@ -2043,6 +2056,16 @@ Window {
 
     Toast {
         id: toast
+    }
+
+    Toast {
+        id: undoToast
+
+        objectName: "visionUndoToast"
+        property int removedAt: -1
+        y: parent ? parent.height - height - Theme.space.xxl - (toast.visible ? toast.height + Theme.space.sm : 0) : 0
+        actionText: qsTr("Undo")
+        onActionTriggered: root.bench.undo()
     }
 
     AiCorner {

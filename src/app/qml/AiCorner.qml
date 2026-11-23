@@ -27,6 +27,7 @@ Item {
 
     function show() {
         if (AiChats.windowOpen) {
+            corner.noteNow()
             AiChats.openWindow()
             return
         }
@@ -35,6 +36,7 @@ Item {
 
     function toggle() {
         if (AiChats.windowOpen) {
+            corner.noteNow()
             AiChats.openWindow()
             return
         }
@@ -44,6 +46,10 @@ Item {
     function noteHere() {
         if (corner.Window.active)
             AiChats.noteContext(corner.shownContext)
+    }
+
+    function noteNow() {
+        AiChats.noteContext(corner.shownContext)
     }
 
     function moveBubble(right: real, bottom: real) {
@@ -73,6 +79,14 @@ Item {
         function onWindowOpenChanged() {
             if (AiChats.windowOpen)
                 corner.open = false
+        }
+    }
+
+    Connections {
+        target: AiAssistant
+
+        function onSettingsWanted() {
+            corner.open = false
         }
     }
 
@@ -305,6 +319,7 @@ Item {
                     text: qsTr("Open in a separate window")
                     onClicked: {
                         corner.open = false
+                        corner.noteNow()
                         AiChats.openWindow()
                     }
                 }
@@ -383,6 +398,7 @@ Item {
                       ? qsTr("Show all %n conversations…", "", AiChats.recent.length) : qsTr("Show all…")
                 onTriggered: {
                     corner.open = false
+                    corner.noteNow()
                     AiChats.openWindow()
                 }
             }

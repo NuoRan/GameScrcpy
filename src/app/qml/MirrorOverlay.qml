@@ -1691,6 +1691,7 @@ Item {
                     text: qsTr("Vision workbench")
                     enabled: overlay.profileId !== "" && !overlay.noPicture
                     shortcut: overlay.noPicture ? qsTr("No picture") : ""
+                    hint: overlay.profileId === "" ? qsTr("Apply a profile first") : ""
                     onTriggered: {
                         const problem = DeviceManager.openVisionWorkbench(overlay.serial, overlay.profileId)
                         if (problem !== "")
