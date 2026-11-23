@@ -110,7 +110,6 @@ private:
     std::vector<std::uint8_t> m_readable;
     std::size_t m_readOffset = 0;
     std::optional<TimePoint> m_ackDue;
-    std::optional<TimePoint> m_refusedAt;
     bool m_writeRefused = false;
     std::uint64_t m_highestCounter = 0;
     std::uint64_t m_seenCounters = 0;

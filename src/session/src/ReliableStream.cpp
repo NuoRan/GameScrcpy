@@ -86,59 +86,65 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
         m_backoff = std::min(m_backoff + 1, kMaxBackoff);
     }
 
-    enum class Pick : std::uint8_t { Fresh, Retransmission, Rider };
-    struct Chosen {
-        std::size_t index = 0;
-        Pick pick = Pick::Fresh;
-    };
-    std::array<Chosen, kWindow * 3> chosen{};
+    std::array<std::size_t, 255> chosen{};
     std::size_t count = 0;
+    std::size_t room = protocol::kReliableDatagramLimit -
+                       (m_kind == Kind::Control ? protocol::kControlOverhead : protocol::kBulkOverhead);
+    const auto fits = [&](const Outgoing& segment) {
+        return count < chosen.size() && protocol::kSegmentHeaderSize + segment.bytes.size() <= room;
+    };
+    const auto choose = [&](std::size_t index) {
+        chosen[count++] = index;
+        room -= protocol::kSegmentHeaderSize + m_outgoing[index].bytes.size();
+    };
 
     const std::size_t sent = sentCount();
-    for (std::size_t i = 0; i < sent && count < chosen.size(); ++i) {
-        if (m_outgoing[i].lost && !m_outgoing[i].acked) {
-            chosen[count++] = {i, Pick::Retransmission};
+    std::size_t retransmissions = 0;
+    for (std::size_t i = 0; i < sent; ++i) {
+        if (m_outgoing[i].lost && !m_outgoing[i].acked && fits(m_outgoing[i])) {
+            choose(i);
+            ++retransmissions;
         }
     }
-    const std::size_t retransmissions = count;
-    for (std::size_t i = sent; i < m_outgoing.size() && count < chosen.size(); ++i) {
-        if (m_outgoing[i].seq - m_base >= kWindow) {
+    std::size_t fresh = 0;
+    for (std::size_t i = sent; i < m_outgoing.size(); ++i) {
+        if (m_outgoing[i].seq - m_base >= kWindow || !fits(m_outgoing[i])) {
             break;
         }
-        chosen[count++] = {i, Pick::Fresh};
+        choose(i);
+        ++fresh;
     }
     std::size_t riders = 0;
-    if (m_kind == Kind::Control && count > retransmissions) {
-        for (std::size_t i = sent; i-- > 0 && riders < kPiggyback && count < chosen.size();) {
+    if (m_kind == Kind::Control && fresh != 0) {
+        for (std::size_t i = sent; i-- > 0 && riders < kPiggyback;) {
             const Outgoing& segment = m_outgoing[i];
-            if (!segment.acked && !segment.lost) {
-                chosen[count++] = {i, Pick::Rider};
+            if (!segment.acked && !segment.lost && fits(segment)) {
+                choose(i);
                 ++riders;
             }
         }
     }
-    std::sort(chosen.begin(), chosen.begin() + static_cast<std::ptrdiff_t>(count),
-              [](const Chosen& left, const Chosen& right) { return left.index < right.index; });
+    if (count == 0 && !(m_ackDue && now >= *m_ackDue)) {
+        return {};
+    }
+    std::sort(chosen.begin(), chosen.begin() + static_cast<std::ptrdiff_t>(count));
 
     auto writer = m_kind == Kind::Control
-                      ? protocol::ReliableWriter::control(m_datagram, m_connection, m_counter + 1, m_ack, sackBits())
+                      ? protocol::ReliableWriter::control(m_datagram, m_connection, ++m_counter, m_ack, sackBits())
                       : protocol::ReliableWriter::bulk(m_datagram, m_connection, m_ack, sackBits());
-    const std::uint64_t transmission = m_transmissions + 1;
-    std::size_t retransmitted = 0;
-    std::size_t piggybacked = 0;
+    const std::uint64_t transmission = ++m_transmissions;
+    std::size_t written = 0;
     for (std::size_t k = 0; k < count; ++k) {
-        Outgoing& segment = m_outgoing[chosen[k].index];
+        Outgoing& segment = m_outgoing[chosen[k]];
         if (!writer.add(segment.seq, segment.bytes)) {
-            if (writer.count() == 0) {
-                m_refusedAt = now;
-                if (!m_writeRefused) {
-                    m_writeRefused = true;
-                    log::error(kLog, "a segment of {} bytes does not fit in a datagram and stays unsent",
-                               segment.bytes.size());
-                }
+            if (!m_writeRefused) {
+                m_writeRefused = true;
+                log::error(kLog, "a segment of {} bytes did not fit in its datagram and waits for the next one",
+                           segment.bytes.size());
             }
             break;
         }
+        ++written;
         if (segment.lastTransmission == 0) {
             segment.firstSent = now;
             m_sentEnd = std::max(m_sentEnd, segment.seq + 1);
@@ -146,25 +152,17 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
         segment.lastSent = now;
         segment.lastTransmission = transmission;
         segment.lost = false;
-        m_refusedAt.reset();
-        if (chosen[k].pick == Pick::Retransmission) {
-            ++retransmitted;
-        } else if (chosen[k].pick == Pick::Rider) {
-            ++piggybacked;
-        }
     }
-    if (writer.count() == 0 && !(m_ackDue && now >= *m_ackDue)) {
+    if (written == 0 && !(m_ackDue && now >= *m_ackDue)) {
         return {};
     }
-    if (m_kind == Kind::Control) {
-        ++m_counter;
-    }
-    m_transmissions = transmission;
     m_ackDue.reset();
     ++m_stats.datagramsSent;
-    m_stats.segmentsSent += writer.count();
-    m_stats.retransmitted += retransmitted;
-    m_stats.piggybacked += piggybacked;
+    m_stats.segmentsSent += written;
+    if (written == count) {
+        m_stats.retransmitted += retransmissions;
+        m_stats.piggybacked += riders;
+    }
 
     const auto body = writer.finish();
     if (m_kind == Kind::Bulk) {
@@ -176,9 +174,6 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
 ReliableStream::TimePoint ReliableStream::deadline() const noexcept
 {
     if (sendable()) {
-        if (m_refusedAt) {
-            return *m_refusedAt + kMinRto;
-        }
         return TimePoint{};
     }
     TimePoint next = TimePoint::max();
