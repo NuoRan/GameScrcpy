@@ -2,6 +2,7 @@
 
 #include "MediaFoundation.h"
 
+#include <gs/base/Log.h>
 #include <gs/platform/Thread.h>
 
 #include <d3d11.h>
@@ -21,10 +22,12 @@ extern "C" {
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -34,6 +37,7 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
+constexpr std::string_view kLog = "capture";
 constexpr LONGLONG kHundredNanosecondsPerSecond = 10'000'000;
 constexpr UINT32 kNominalRate = 60;
 constexpr double kBitsPerPixel = 0.1;
@@ -367,6 +371,8 @@ struct VideoEncoder::State {
     std::deque<Job> jobs;
     std::string problem;
     bool hardwareUsed = false;
+    std::uint64_t dropped = 0;
+    std::chrono::steady_clock::time_point dropLoggedAt;
     std::uint16_t lastSession = 0;
     std::jthread worker;
 
@@ -678,8 +684,19 @@ void VideoEncoder::encode(const media::VideoFrame& frame, const PixelBox& region
     }
     {
         const std::scoped_lock lock(m_state->mutex);
+        bool droppedNow = false;
         while (m_state->jobs.size() >= kMostJobs) {
             m_state->jobs.pop_front();
+            ++m_state->dropped;
+            droppedNow = true;
+        }
+        if (droppedNow) {
+            const auto now = std::chrono::steady_clock::now();
+            if (m_state->dropLoggedAt.time_since_epoch().count() == 0 ||
+                now - m_state->dropLoggedAt >= std::chrono::seconds(1)) {
+                m_state->dropLoggedAt = now;
+                log::warning(kLog, "the recording encoder cannot keep up: {} frame(s) dropped so far", m_state->dropped);
+            }
         }
         m_state->jobs.push_back(State::Job{.frame = frame.share(), .region = region, .atUs = atUs});
     }
@@ -696,6 +713,12 @@ bool VideoEncoder::hardware() const
 {
     const std::scoped_lock lock(m_state->mutex);
     return m_state->hardwareUsed;
+}
+
+std::uint64_t VideoEncoder::dropped() const
+{
+    const std::scoped_lock lock(m_state->mutex);
+    return m_state->dropped;
 }
 
 struct AudioEncoder::State {

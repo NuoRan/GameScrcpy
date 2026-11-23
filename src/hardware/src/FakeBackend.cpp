@@ -359,6 +359,12 @@ void FakeBackend::failNextOpen(std::string problem, bool missing)
     m_openFailure = std::pair{std::move(problem), missing};
 }
 
+void FakeBackend::failScan(std::string problem)
+{
+    const std::scoped_lock lock(m_mutex);
+    m_scanProblem = std::move(problem);
+}
+
 std::shared_ptr<FakeLink> FakeBackend::link(std::string_view id) const
 {
     const std::scoped_lock lock(m_mutex);
@@ -382,6 +388,12 @@ std::vector<DeviceInfo> FakeBackend::devices() const
 {
     const std::scoped_lock lock(m_mutex);
     return m_devices;
+}
+
+std::string FakeBackend::scanProblem() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_scanProblem;
 }
 
 void FakeBackend::watch(std::function<void()> changed)

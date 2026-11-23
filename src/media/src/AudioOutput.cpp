@@ -16,7 +16,10 @@
 #include <ksmedia.h>
 // clang-format on
 
+#include <algorithm>
+#include <format>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace gs::media {
@@ -132,6 +135,20 @@ struct Stream {
 
 }
 
+std::chrono::milliseconds audioRetryDelay(int failedTries) noexcept
+{
+    std::chrono::milliseconds delay = kFirstRetry;
+    for (int tryIndex = 0; tryIndex < failedTries && delay < kMostRetry; ++tryIndex) {
+        delay *= 2;
+    }
+    return std::min(delay, kMostRetry);
+}
+
+std::string audioProblemText(unsigned code)
+{
+    return std::format("the default output device cannot be opened ({:#010x})", code);
+}
+
 struct AudioOutput::Wake final : IMMNotificationClient {
     Event event;
     std::atomic<bool> deviceChanged{false};
@@ -176,6 +193,18 @@ AudioOutput::AudioOutput(AudioRegulator& source, int channels, int sampleRate, c
 }
 
 AudioOutput::~AudioOutput() = default;
+
+std::string AudioOutput::problem() const
+{
+    const std::scoped_lock lock(m_problemMutex);
+    return m_problem;
+}
+
+void AudioOutput::setProblem(std::string problem)
+{
+    const std::scoped_lock lock(m_problemMutex);
+    m_problem = std::move(problem);
+}
 
 namespace {
 
@@ -272,6 +301,7 @@ void AudioOutput::run(const std::stop_token& stop)
     const ComScope com;
     if (FAILED(com.result())) {
         log::error(kLog, "no sound: COM is unavailable ({:#x})", code(com.result()));
+        setProblem(std::format("the audio system is unavailable ({:#010x})", code(com.result())));
         return;
     }
     const MmcssScope priority;
@@ -280,24 +310,34 @@ void AudioOutput::run(const std::stop_token& stop)
                                                  IID_PPV_ARGS(&devices));
         FAILED(created)) {
         log::error(kLog, "no sound: the audio devices cannot be listed ({:#x})", code(created));
+        setProblem(std::format("the audio devices cannot be listed ({:#010x})", code(created)));
         return;
     }
     devices->RegisterEndpointNotificationCallback(m_wake.get());
     float gain = m_gain.load(std::memory_order_relaxed);
     HRESULT lastFailure = S_OK;
+    int failedTries = 0;
     while (!stop.stop_requested()) {
         m_wake->deviceChanged.store(false, std::memory_order_relaxed);
         Stream stream;
         if (const HRESULT opened = open(*devices.Get(), m_channels, m_sampleRate, stream); FAILED(opened)) {
+            const std::string reason = audioProblemText(code(opened));
             if (opened != lastFailure) {
-                log::warning(kLog, "no sound until an output device is available ({:#x})", code(opened));
+                log::warning(kLog, "no sound: {}", reason);
                 lastFailure = opened;
             }
+            setProblem(reason);
             m_period.store(0, std::memory_order_relaxed);
-            WaitForSingleObject(m_wake->event.get(), INFINITE);
+            const std::chrono::milliseconds wait = audioRetryDelay(failedTries);
+            ++failedTries;
+            if (WaitForSingleObject(m_wake->event.get(), static_cast<DWORD>(wait.count())) != WAIT_TIMEOUT) {
+                failedTries = 0;
+            }
             continue;
         }
+        failedTries = 0;
         lastFailure = S_OK;
+        setProblem({});
         m_period.store(stream.periodFrames, std::memory_order_relaxed);
         m_lowLatency.store(stream.lowLatency, std::memory_order_relaxed);
         log::info(kLog, "playing on the default device: {} period of {} frames ({:.1f} ms), buffer {} frames",

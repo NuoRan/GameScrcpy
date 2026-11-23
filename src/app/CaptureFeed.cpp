@@ -63,6 +63,7 @@ bool CaptureFeed::start(const CaptureOptions& options)
         m_manualCrop = options.manualCrop;
         m_autoCrop.reset();
         m_problem.clear();
+        m_formatNote.clear();
         m_formats.clear();
         m_chosen.reset();
         m_frameWidth = 0;
@@ -127,9 +128,13 @@ void CaptureFeed::setRecorder(std::shared_ptr<record::Recorder> recorder)
         const std::scoped_lock lock(m_recordMutex);
         oldVideo = std::move(m_videoEncoder);
         oldAudio = std::move(m_audioEncoder);
+        if (oldVideo != nullptr) {
+            m_droppedFrames += oldVideo->dropped();
+        }
         m_recorder = recorder;
         m_soundSession = 0;
         if (recorder != nullptr) {
+            m_droppedFrames = 0;
             m_videoEncoder = std::make_unique<capture::VideoEncoder>(
                 m_device, [recorder](const protocol::MediaPacket& packet) { recorder->video(packet); });
             m_audioEncoder = std::make_unique<capture::AudioEncoder>(
@@ -272,6 +277,18 @@ media::AudioStats CaptureFeed::audioStats() const
     return m_player != nullptr ? m_player->stats() : media::AudioStats{};
 }
 
+std::uint64_t CaptureFeed::droppedFrames() const
+{
+    const std::scoped_lock lock(m_recordMutex);
+    return m_droppedFrames + (m_videoEncoder != nullptr ? m_videoEncoder->dropped() : 0);
+}
+
+QString CaptureFeed::formatNote() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_formatNote;
+}
+
 void CaptureFeed::offered(const std::vector<capture::CaptureFormat>& formats,
                           const std::optional<capture::CaptureFormat>& chosen)
 {
@@ -283,6 +300,16 @@ void CaptureFeed::offered(const std::vector<capture::CaptureFormat>& formats,
     if (chosen) {
         notify(CaptureEvent::Opened);
     }
+}
+
+void CaptureFeed::substituted(const std::string& requested, const capture::CaptureFormat& chosen)
+{
+    const QString note = QCoreApplication::translate(
+                             "CaptureFeed", "The format %1 is not offered right now, so the automatic one is used: %2")
+                             .arg(QString::fromStdString(requested),
+                                  QString::fromStdString(capture::formatName(chosen)));
+    const std::scoped_lock lock(m_mutex);
+    m_formatNote = note;
 }
 
 void CaptureFeed::sample(const capture::CaptureSample& sample)

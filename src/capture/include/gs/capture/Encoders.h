@@ -32,6 +32,7 @@ public:
     void encode(const media::VideoFrame& frame, const PixelBox& region, std::int64_t atUs);
     [[nodiscard]] std::string problem() const;
     [[nodiscard]] bool hardware() const;
+    [[nodiscard]] std::uint64_t dropped() const;
 
 private:
     struct State;

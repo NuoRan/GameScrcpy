@@ -30,6 +30,10 @@ struct WakeFlag {
     std::atomic<bool> posted{false};
 };
 
+enum class HardwareSurface : std::uint8_t { Sampled, Staged, Refused };
+
+[[nodiscard]] HardwareSurface hardwareSurfaceOf(DXGI_FORMAT format, UINT bindFlags) noexcept;
+
 class VideoRenderNode final : public QSGRenderNode
 {
 public:
@@ -88,8 +92,12 @@ private:
     void markGpuBegin(ID3D11DeviceContext* context);
     void finishGpuTiming(ID3D11DeviceContext* context);
     void readGpuSamples(ID3D11DeviceContext* context);
-    bool bindSurface(ID3D11Device* device);
+    bool bindSurface(ID3D11Device* device, ID3D11DeviceContext* context);
+    bool stageSurface(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D& texture, UINT slice,
+                      const D3D11_TEXTURE2D_DESC& source, int visibleWidth, int visibleHeight);
     bool uploadPlanes(ID3D11Device* device, ID3D11DeviceContext* context);
+    bool writePlanes(ID3D11Device* device, ID3D11DeviceContext* context, const std::uint8_t* const data[3],
+                     const int lines[3], int width, int height, bool interleaved);
     void bindWindow(ID3D11DeviceContext* context, const RenderState* state, QSize target);
     void draw(ID3D11DeviceContext* context, ID3D11Buffer* parameters, ID3D11PixelShader* shader,
               ID3D11ShaderResourceView* const* views, UINT count);
@@ -128,6 +136,12 @@ private:
     std::map<std::pair<ID3D11Texture2D*, UINT>, SurfaceViews> m_surfaces;
     std::uint16_t m_surfacesSession = 0;
     std::array<Plane, 3> m_planes;
+    ComPtr<ID3D11Texture2D> m_staging;
+    DXGI_FORMAT m_stagingFormat = DXGI_FORMAT_UNKNOWN;
+    UINT m_stagingWidth = 0;
+    UINT m_stagingHeight = 0;
+    std::vector<std::uint8_t> m_staged;
+    bool m_stagedWarned = false;
 
     std::array<ID3D11ShaderResourceView*, 3> m_views{};
     UINT m_viewCount = 0;

@@ -367,6 +367,7 @@ AudioStats AudioPlayer::stats() const
     if (m_state->output != nullptr) {
         stats.periodFrames = m_state->output->periodFrames();
         stats.lowLatency = m_state->output->lowLatency();
+        stats.problem = m_state->output->problem();
     }
     return stats;
 }

@@ -403,6 +403,13 @@ QString clockText(qint64 milliseconds)
     return hours > 0 ? QStringLiteral("%1:%2").arg(hours).arg(minutesAndSeconds) : minutesAndSeconds;
 }
 
+QString droppedFramesNote(qint64 frames)
+{
+    return QCoreApplication::translate("Recordings",
+                                       "The encoder fell behind, so %n frame(s) are missing from the recording", "",
+                                       static_cast<int>(std::max<qint64>(frames, 0)));
+}
+
 namespace {
 
 qint64 exportedMilliseconds(const std::vector<record::ExportedVideo>& made)
@@ -605,9 +612,12 @@ QVariantMap Recordings::state(const QString& serial) const
     if (found == m_runs.end()) {
         return {};
     }
+    const Run& run = *found->second;
+    const std::uint64_t dropped = run.start.dropped ? run.start.dropped() : 0;
     return {{QStringLiteral("on"), true},
-            {QStringLiteral("startedMs"), found->second->startedMs},
-            {QStringLiteral("sound"), found->second->start.sound}};
+            {QStringLiteral("startedMs"), run.startedMs},
+            {QStringLiteral("sound"), run.start.sound},
+            {QStringLiteral("dropped"), static_cast<qulonglong>(dropped)}};
 }
 
 QVariantMap Recordings::stop(const QString& serial)
@@ -621,6 +631,7 @@ QVariantMap Recordings::stop(const QString& serial)
     if (m_runs.empty()) {
         m_clock.stop();
     }
+    const std::uint64_t dropped = run->start.dropped ? run->start.dropped() : 0;
     const record::RecorderSummary summary = run->recorder->stop();
     qInfo("recording of %s stopped after %lld ms: %llu bytes, %zu operations, %zu events, %zu video sessions%s%s",
           qUtf8Printable(run->start.phone), static_cast<long long>(summary.durationMs),
@@ -647,6 +658,8 @@ QVariantMap Recordings::stop(const QString& serial)
             {QStringLiteral("video"), summary.video},
             {QStringLiteral("sound"), summary.audio},
             {QStringLiteral("problem"), QString::fromStdString(summary.problem)},
+            {QStringLiteral("dropped"), static_cast<qulonglong>(dropped)},
+            {QStringLiteral("note"), dropped > 0 ? droppedFramesNote(static_cast<qint64>(dropped)) : QString()},
             {QStringLiteral("thumbnails"), thumbnails},
             {QStringLiteral("thumbnailAspect"),
              first.isNull() || first.width() <= 0 ? 0.5625 : static_cast<double>(first.height()) / first.width()}};

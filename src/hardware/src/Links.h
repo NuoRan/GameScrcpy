@@ -38,8 +38,8 @@ public:
     BleScanner(const BleScanner&) = delete;
     BleScanner& operator=(const BleScanner&) = delete;
 
-    void start();
-    void stop();
+    [[nodiscard]] std::string start();
+    [[nodiscard]] std::string stop();
 
 private:
     struct State;

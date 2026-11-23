@@ -2531,10 +2531,17 @@ QStringList DeviceManager::describe(const Measures& measures)
         lines << tr("Audio: %1 ms buffered, target %2 ms; %3 ms of silence so far")
                      .arg(ms(static_cast<double>(audio.bufferedFrames)), ms(static_cast<double>(audio.targetFrames)),
                           ms(static_cast<double>(audio.underflowFrames)));
-        lines << tr("Audio output: %1 period of %2 ms")
-                     .arg(audio.lowLatency ? tr("low-latency") : tr("shared"), ms(static_cast<double>(audio.periodFrames)));
+        if (audio.problem.empty()) {
+            lines << tr("Audio output: %1 period of %2 ms")
+                         .arg(audio.lowLatency ? tr("low-latency") : tr("shared"),
+                              ms(static_cast<double>(audio.periodFrames)));
+        } else {
+            lines << tr("No audio output is available: %1").arg(QString::fromStdString(audio.problem));
+        }
     } else {
-        lines << tr("Audio: none");
+        lines << (audio.problem.empty() ? tr("Audio: none")
+                                        : tr("No audio output is available: %1")
+                                              .arg(QString::fromStdString(audio.problem)));
     }
     return lines;
 }
@@ -3704,6 +3711,9 @@ QString DeviceManager::startRecording(Row& row)
     start.device = deviceInfoOf(row);
     start.frameRate = row.refreshHz > 0.0 ? row.refreshHz : 60.0;
     start.thumbnail = [this, serial] { return recordingThumbnail(serial); };
+    if (feed != nullptr) {
+        start.dropped = [feed] { return feed->droppedFrames(); };
+    }
     auto recorder = m_recordings->start(std::move(start));
     if (!recorder) {
         return recorder.error();

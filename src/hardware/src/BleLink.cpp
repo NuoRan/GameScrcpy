@@ -1,5 +1,7 @@
 #include "Links.h"
 
+#include <gs/base/Log.h>
+
 #include <objbase.h>
 
 #include <winrt/base.h>
@@ -65,6 +67,11 @@ std::string failureOf(const winrt::hresult_error& error)
 {
     const std::string message = winrt::to_string(error.message());
     return message.empty() ? std::string("Bluetooth failed") : message;
+}
+
+std::string bluetoothFailure(const winrt::hresult_error& error)
+{
+    return std::format("{} ({:#010x})", failureOf(error), static_cast<unsigned>(error.code().value));
 }
 
 std::vector<std::string> propertiesOf(gatt::GattCharacteristicProperties properties)
@@ -345,7 +352,7 @@ BleScanner::BleScanner(Seen seen)
 
 BleScanner::~BleScanner()
 {
-    stop();
+    static_cast<void>(stop());
     try {
         if (m_state->watcher) {
             m_state->watcher.Received(m_state->token);
@@ -355,10 +362,10 @@ BleScanner::~BleScanner()
     }
 }
 
-void BleScanner::start()
+std::string BleScanner::start()
 {
     if (m_state->running) {
-        return;
+        return {};
     }
     try {
         if (!m_state->watcher) {
@@ -390,21 +397,35 @@ void BleScanner::start()
         }
         m_state->watcher.Start();
         m_state->running = true;
+        return {};
+    } catch (const winrt::hresult_error& error) {
+        m_state->running = false;
+        const std::string problem = bluetoothFailure(error);
+        log::warning("hardware", "Bluetooth scanning could not start: {}", problem);
+        return problem;
     } catch (...) {
         m_state->running = false;
+        log::warning("hardware", "Bluetooth scanning could not start: Bluetooth failed");
+        return "Bluetooth failed";
     }
 }
 
-void BleScanner::stop()
+std::string BleScanner::stop()
 {
     if (!m_state->running) {
-        return;
+        return {};
     }
     m_state->running = false;
     try {
         m_state->watcher.Stop();
+        return {};
+    } catch (const winrt::hresult_error& error) {
+        const std::string problem = bluetoothFailure(error);
+        log::warning("hardware", "Bluetooth scanning could not stop: {}", problem);
+        return problem;
     } catch (...) {
-        m_state->running = false;
+        log::warning("hardware", "Bluetooth scanning could not stop: Bluetooth failed");
+        return "Bluetooth failed";
     }
 }
 

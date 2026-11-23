@@ -2,6 +2,7 @@
 
 #include "VideoGeometry.h"
 
+#include <gs/base/Log.h>
 #include <gs/media/ColorMatrix.h>
 
 #include "video_ps_copy.h"
@@ -21,6 +22,7 @@ extern "C" {
 #include <QVector4D>
 #include <rhi/qrhi.h>
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
@@ -230,7 +232,7 @@ void VideoRenderNode::prepare()
     }
     if (m_frameChanged) {
         m_frameChanged = false;
-        m_ready = m_frame.hardware() ? bindSurface(device) : uploadPlanes(device, context);
+        m_ready = m_frame.hardware() ? bindSurface(device, context) : uploadPlanes(device, context);
     }
     if (!m_ready) {
         return;
@@ -364,6 +366,8 @@ void VideoRenderNode::releaseResources()
     m_viewCount = 0;
     m_surfaces.clear();
     m_planes = {};
+    m_staging.Reset();
+    m_stagingFormat = DXGI_FORMAT_UNKNOWN;
     m_vertexShader.Reset();
     m_nv12Shader.Reset();
     m_planarShader.Reset();
@@ -551,22 +555,41 @@ void VideoRenderNode::readGpuSamples(ID3D11DeviceContext* context)
     }
 }
 
-bool VideoRenderNode::bindSurface(ID3D11Device* device)
+HardwareSurface hardwareSurfaceOf(DXGI_FORMAT format, UINT bindFlags) noexcept
+{
+    if (format == DXGI_FORMAT_NV12) {
+        return (bindFlags & D3D11_BIND_SHADER_RESOURCE) != 0 ? HardwareSurface::Sampled : HardwareSurface::Staged;
+    }
+    if (format == DXGI_FORMAT_P010) {
+        return HardwareSurface::Staged;
+    }
+    return HardwareSurface::Refused;
+}
+
+bool VideoRenderNode::bindSurface(ID3D11Device* device, ID3D11DeviceContext* context)
 {
     const AVFrame* frame = m_frame.avFrame();
     auto* texture = reinterpret_cast<ID3D11Texture2D*>(frame->data[0]);
     const auto slice = static_cast<UINT>(reinterpret_cast<std::uintptr_t>(frame->data[1]));
+    D3D11_TEXTURE2D_DESC description{};
+    texture->GetDesc(&description);
+    const HardwareSurface surface = hardwareSurfaceOf(description.Format, description.BindFlags);
+    if (surface != HardwareSurface::Sampled) {
+        if (!m_stagedWarned) {
+            m_stagedWarned = true;
+            log::warning("video", "a hardware frame in DXGI format {} cannot be sampled on the GPU; it is copied "
+                                  "through the CPU like a software frame",
+                         static_cast<unsigned>(description.Format));
+        }
+        return surface == HardwareSurface::Staged && stageSurface(device, context, *texture, slice, description,
+                                                                  frame->width, frame->height);
+    }
     if (m_frame.session() != m_surfacesSession || m_surfaces.size() >= kMaxCachedSurfaces) {
         m_surfaces.clear();
         m_surfacesSession = m_frame.session();
     }
     SurfaceViews& views = m_surfaces[{texture, slice}];
     if (!views.luma) {
-        D3D11_TEXTURE2D_DESC description{};
-        texture->GetDesc(&description);
-        if (description.Format != DXGI_FORMAT_NV12 || (description.BindFlags & D3D11_BIND_SHADER_RESOURCE) == 0) {
-            return false;
-        }
         D3D11_SHADER_RESOURCE_VIEW_DESC view{};
         view.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
         view.Texture2DArray.MipLevels = 1;
@@ -595,6 +618,73 @@ bool VideoRenderNode::bindSurface(ID3D11Device* device)
     return true;
 }
 
+bool VideoRenderNode::stageSurface(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D& texture,
+                                   UINT slice, const D3D11_TEXTURE2D_DESC& source, int visibleWidth,
+                                   int visibleHeight)
+{
+    const bool wide = source.Format == DXGI_FORMAT_P010;
+    D3D11_TEXTURE2D_DESC staging = source;
+    staging.MipLevels = 1;
+    staging.ArraySize = 1;
+    staging.Usage = D3D11_USAGE_STAGING;
+    staging.BindFlags = 0;
+    staging.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    staging.MiscFlags = 0;
+    if (!m_staging || m_stagingFormat != staging.Format || m_stagingWidth != staging.Width ||
+        m_stagingHeight != staging.Height) {
+        m_staging.Reset();
+        if (FAILED(device->CreateTexture2D(&staging, nullptr, &m_staging))) {
+            return false;
+        }
+        m_stagingFormat = staging.Format;
+        m_stagingWidth = staging.Width;
+        m_stagingHeight = staging.Height;
+    }
+    context->CopySubresourceRegion(m_staging.Get(), 0, 0, 0, 0, &texture, slice, nullptr);
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(m_staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
+        return false;
+    }
+    const int width = std::min(visibleWidth > 0 ? visibleWidth : static_cast<int>(staging.Width),
+                              static_cast<int>(staging.Width));
+    const int height = std::min(visibleHeight > 0 ? visibleHeight : static_cast<int>(staging.Height),
+                               static_cast<int>(staging.Height));
+    const auto rowPitch = static_cast<std::size_t>(mapped.RowPitch);
+    const auto* base = static_cast<const std::uint8_t*>(mapped.pData);
+    const std::uint8_t* chromaBase = base + rowPitch * static_cast<std::size_t>(staging.Height);
+    bool uploaded = false;
+    if (!wide) {
+        const std::uint8_t* data[3] = {base, chromaBase, nullptr};
+        const int lines[3] = {static_cast<int>(mapped.RowPitch), static_cast<int>(mapped.RowPitch), 0};
+        uploaded = writePlanes(device, context, data, lines, width, height, true);
+    } else {
+        const auto lumaRow = static_cast<std::size_t>(width);
+        const auto chromaHeight = static_cast<std::size_t>(height + 1) / 2;
+        m_staged.resize(lumaRow * static_cast<std::size_t>(height) + lumaRow * chromaHeight);
+        for (int row = 0; row < height; ++row) {
+            const auto* from =
+                reinterpret_cast<const std::uint16_t*>(base + static_cast<std::size_t>(row) * rowPitch);
+            std::uint8_t* to = m_staged.data() + static_cast<std::size_t>(row) * lumaRow;
+            for (int column = 0; column < width; ++column) {
+                to[column] = static_cast<std::uint8_t>(from[column] >> 8U);
+            }
+        }
+        std::uint8_t* chroma = m_staged.data() + lumaRow * static_cast<std::size_t>(height);
+        for (std::size_t row = 0; row < chromaHeight; ++row) {
+            const auto* from = reinterpret_cast<const std::uint16_t*>(chromaBase + row * rowPitch);
+            std::uint8_t* to = chroma + row * lumaRow;
+            for (int column = 0; column < width; ++column) {
+                to[column] = static_cast<std::uint8_t>(from[column] >> 8U);
+            }
+        }
+        const std::uint8_t* data[3] = {m_staged.data(), chroma, nullptr};
+        const int lines[3] = {static_cast<int>(lumaRow), static_cast<int>(lumaRow), 0};
+        uploaded = writePlanes(device, context, data, lines, width, height, true);
+    }
+    context->Unmap(m_staging.Get(), 0);
+    return uploaded;
+}
+
 bool VideoRenderNode::uploadPlanes(ID3D11Device* device, ID3D11DeviceContext* context)
 {
     const AVFrame* frame = m_frame.avFrame();
@@ -602,10 +692,19 @@ bool VideoRenderNode::uploadPlanes(ID3D11Device* device, ID3D11DeviceContext* co
     if (!interleaved && frame->format != AV_PIX_FMT_YUV420P && frame->format != AV_PIX_FMT_YUVJ420P) {
         return false;
     }
+    const std::uint8_t* data[3] = {frame->data[0], frame->data[1], frame->data[2]};
+    const int lines[3] = {frame->linesize[0], frame->linesize[1], frame->linesize[2]};
+    return writePlanes(device, context, data, lines, frame->width, frame->height, interleaved);
+}
+
+bool VideoRenderNode::writePlanes(ID3D11Device* device, ID3D11DeviceContext* context,
+                                  const std::uint8_t* const data[3], const int lines[3], int frameWidth,
+                                  int frameHeight, bool interleaved)
+{
     const std::size_t count = interleaved ? 2 : m_planes.size();
     for (std::size_t i = 0; i < count; ++i) {
-        const int width = i == 0 ? frame->width : (frame->width + 1) / 2;
-        const int height = i == 0 ? frame->height : (frame->height + 1) / 2;
+        const int width = i == 0 ? frameWidth : (frameWidth + 1) / 2;
+        const int height = i == 0 ? frameHeight : (frameHeight + 1) / 2;
         const DXGI_FORMAT format = interleaved && i == 1 ? DXGI_FORMAT_R8G8_UNORM : DXGI_FORMAT_R8_UNORM;
         const std::size_t rowBytes = static_cast<std::size_t>(width) * (format == DXGI_FORMAT_R8G8_UNORM ? 2U : 1U);
         Plane& plane = m_planes[i];
@@ -641,7 +740,7 @@ bool VideoRenderNode::uploadPlanes(ID3D11Device* device, ID3D11DeviceContext* co
         }
         for (int row = 0; row < height; ++row) {
             std::memcpy(static_cast<std::uint8_t*>(mapped.pData) + static_cast<std::size_t>(row) * mapped.RowPitch,
-                        frame->data[i] + static_cast<std::ptrdiff_t>(row) * frame->linesize[i], rowBytes);
+                        data[i] + static_cast<std::ptrdiff_t>(row) * lines[i], rowBytes);
         }
         context->Unmap(plane.texture.Get(), 0);
         m_views[i] = plane.view.Get();

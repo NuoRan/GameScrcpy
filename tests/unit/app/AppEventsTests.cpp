@@ -672,3 +672,41 @@ TEST_CASE("ADR-0112: a recording publishes recording.started with its folder whe
         qunsetenv("GS_DATA_DIR");
     }
 }
+
+TEST_CASE("R10: a recording shows the frames the encoder dropped while it runs and says so when it ends")
+{
+    QtScope qt;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QByteArray before = qgetenv("GS_DATA_DIR");
+    const bool had = qEnvironmentVariableIsSet("GS_DATA_DIR");
+    qputenv("GS_DATA_DIR", root.path().toUtf8());
+    {
+        app::AppSettings settings(fs::path(root.path().toStdWString()) / "settings");
+        app::Recordings recordings(settings);
+        app::RecordingStart start;
+        start.serial = QStringLiteral("S1");
+        start.phone = QStringLiteral("Pixel 8");
+        std::uint64_t dropped = 0;
+        start.dropped = [&dropped] { return dropped; };
+        const auto recorder = recordings.start(std::move(start));
+        REQUIRE(recorder.has_value());
+
+        const QVariantMap beginning = recordings.state(QStringLiteral("S1"));
+        CHECK(beginning.value(QStringLiteral("dropped")).toULongLong() == 0);
+        dropped = 5;
+        CHECK(recordings.state(QStringLiteral("S1")).value(QStringLiteral("dropped")).toULongLong() == 5);
+        dropped = 7;
+
+        const QVariantMap info = recordings.stop(QStringLiteral("S1"));
+        CHECK(info.value(QStringLiteral("dropped")).toULongLong() == 7);
+        CHECK(info.value(QStringLiteral("note")).toString() == gs::app::droppedFramesNote(7));
+        CHECK(info.value(QStringLiteral("note")).toString().contains(QStringLiteral("7")));
+        CHECK(recordings.state(QStringLiteral("S1")).isEmpty());
+    }
+    if (had) {
+        qputenv("GS_DATA_DIR", before);
+    } else {
+        qunsetenv("GS_DATA_DIR");
+    }
+}

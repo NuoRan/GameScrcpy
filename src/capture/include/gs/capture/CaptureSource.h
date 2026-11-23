@@ -41,6 +41,7 @@ public:
     virtual ~SampleSink() = default;
 
     virtual void offered(const std::vector<CaptureFormat>& formats, const std::optional<CaptureFormat>& chosen) = 0;
+    virtual void substituted(const std::string&, const CaptureFormat&) {}
     virtual void sample(const CaptureSample& sample) = 0;
     virtual void frame(media::VideoFrame frame) = 0;
     virtual void ended(const std::string& problem) = 0;

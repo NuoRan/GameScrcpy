@@ -844,7 +844,17 @@ QVariantMap HardwareAccess::picker() const
             {QStringLiteral("own"), pick.caller.extension.isEmpty()},
             {QStringLiteral("kind"), fromView(hardware::kindName(pick.kind))},
             {QStringLiteral("devices"), devices},
-            {QStringLiteral("scanning"), m_scanning}};
+            {QStringLiteral("scanning"), m_scanning},
+            {QStringLiteral("scanProblem"), scanProblemText()}};
+}
+
+QString HardwareAccess::scanProblemText() const
+{
+    const std::string problem = m_backend != nullptr ? m_backend->scanProblem() : std::string();
+    if (problem.empty()) {
+        return {};
+    }
+    return tr("Bluetooth scanning could not start: %1").arg(QString::fromStdString(problem));
 }
 
 QVariantMap HardwareAccess::grantMap() const

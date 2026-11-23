@@ -1,5 +1,7 @@
 #include "gs/platform/Usb.h"
 
+#include "gs/base/Log.h"
+
 #include <windows.h>
 
 #include <initguid.h>
@@ -23,6 +25,7 @@ namespace gs::platform {
 
 namespace {
 
+constexpr std::string_view kLog = "usb";
 constexpr unsigned kTransferTimeoutMs = 1000;
 constexpr std::size_t kDefaultPacketSize = 64;
 constexpr std::uint8_t kVendorToDevice = 0x40;
@@ -31,21 +34,10 @@ constexpr std::uint16_t kGoogle = 0x18D1;
 constexpr std::uint16_t kFirstAccessory = 0x2D00;
 constexpr std::uint16_t kLastAccessory = 0x2D05;
 
-constexpr std::array<std::uint16_t, 30> kAndroidVendors{
-    0x18D1, 0x04E8, 0x2717, 0x12D1, 0x339B, 0x22D9, 0x2A70, 0x2D95, 0x2A45, 0x19D2, 0x17EF, 0x22B8, 0x1004, 0x0FCE, 0x0BB4,
-    0x0B05, 0x2E04, 0x1EBF, 0x0E8D, 0x05C6, 0x1BBB, 0x2B4C, 0x29A9, 0x109B, 0x1F3A, 0x2207, 0x1782, 0x0489, 0x04DD, 0x2AE5,
-};
-
-struct Instance {
-    std::uint16_t vendorId = 0;
-    std::uint16_t productId = 0;
-    std::string serial;
-    bool interfaceOf = false;
-};
-
 struct Functions {
     bool adb = false;
     bool mtp = false;
+    bool aoa = false;
     bool winUsb = false;
 };
 
@@ -87,7 +79,7 @@ std::optional<std::uint16_t> hexAfter(std::wstring_view text, std::wstring_view 
     return std::nullopt;
 }
 
-std::optional<Instance> parseInstance(std::wstring_view id)
+std::optional<UsbInstance> parseInstance(std::wstring_view id)
 {
     if (!startsWithIgnoringCase(id, L"USB\\")) {
         return std::nullopt;
@@ -103,17 +95,19 @@ std::optional<Instance> parseInstance(std::wstring_view id)
     if (!vendor || !product) {
         return std::nullopt;
     }
-    Instance instance{.vendorId = *vendor, .productId = *product};
+    UsbInstance instance{.vendorId = *vendor, .productId = *product};
     for (std::size_t at = 0; at + 4 <= hardware.size(); ++at) {
         if (equalsIgnoringCase(hardware.substr(at, 4), L"&MI_")) {
             instance.interfaceOf = true;
         }
     }
     const bool generated = rest.find(L'&') != std::wstring_view::npos;
-    if (!generated && !rest.empty() && std::ranges::all_of(rest, [](wchar_t c) { return c > 0x20 && c < 0x7F; })) {
-        instance.serial.reserve(rest.size());
+    const bool readable = std::ranges::all_of(rest, [](wchar_t c) { return c > 0x20 && c < 0x7F; });
+    if (!rest.empty() && readable) {
+        std::string& target = generated ? instance.portPath : instance.serial;
+        target.reserve(rest.size());
         for (const wchar_t c : rest) {
-            instance.serial.push_back(static_cast<char>(c));
+            target.push_back(static_cast<char>(c));
         }
     }
     return instance;
@@ -164,6 +158,8 @@ void describe(DEVINST node, Functions& functions, bool child)
         } else if (startsWithIgnoringCase(compatible, L"USB\\Class_06&SubClass_01&Prot_01") ||
                    startsWithIgnoringCase(compatible, L"USB\\MS_COMP_MTP")) {
             functions.mtp = true;
+        } else if (startsWithIgnoringCase(compatible, L"USB\\Class_ff&SubClass_ff&Prot_00")) {
+            functions.aoa = true;
         }
     }
     functions.adb = functions.adb || adb;
@@ -201,11 +197,6 @@ std::wstring deviceText(HDEVINFO set, SP_DEVINFO_DATA& info, const DEVPROPKEY& k
     return buffer.data();
 }
 
-bool knownAndroidVendor(std::uint16_t vendor) noexcept
-{
-    return std::ranges::find(kAndroidVendors, vendor) != kAndroidVendors.end();
-}
-
 libusb_context* usbContext()
 {
     static libusb_context* const context = [] {
@@ -233,6 +224,11 @@ UsbFailure failureOf(int error) noexcept
 
 }
 
+std::optional<UsbInstance> usbInstanceOf(std::wstring_view instanceId)
+{
+    return parseInstance(instanceId);
+}
+
 std::vector<UsbPhone> listUsbPhones()
 {
     std::vector<UsbPhone> phones;
@@ -247,15 +243,28 @@ std::vector<UsbPhone> listUsbPhones()
         if (!SetupDiGetDeviceInstanceIdW(set, &info, id.data(), static_cast<DWORD>(id.size()), nullptr)) {
             continue;
         }
-        const std::optional<Instance> instance = parseInstance(id.data());
-        if (!instance || instance->interfaceOf || instance->serial.empty()) {
+        const std::optional<UsbInstance> instance = parseInstance(id.data());
+        if (!instance) {
+            log::debug(kLog, "USB device {} left out: its instance id is not a USB device id", narrow(id.data()));
+            continue;
+        }
+        if (instance->interfaceOf) {
+            log::debug(kLog, "USB device {} left out: it is one interface of a composite device", narrow(id.data()));
             continue;
         }
         const Functions functions = functionsOf(info.DevInst);
         const bool accessory = instance->vendorId == kGoogle && instance->productId >= kFirstAccessory &&
                                instance->productId <= kLastAccessory;
-        if (!functions.adb && !functions.mtp && !accessory &&
-            !(functions.winUsb && knownAndroidVendor(instance->vendorId))) {
+        if (!functions.adb && !functions.mtp && !functions.aoa && !accessory) {
+            log::debug(kLog, "USB device {} (VID_{:04X} PID_{:04X}) left out: no ADB, MTP or AOA interface",
+                       narrow(id.data()), instance->vendorId, instance->productId);
+            continue;
+        }
+        const bool temporary = instance->serial.empty();
+        const std::string identity = temporary ? instance->portPath : instance->serial;
+        if (identity.empty()) {
+            log::debug(kLog, "USB device {} left out: it gives neither a serial number nor a port path",
+                       narrow(id.data()));
             continue;
         }
         std::wstring name = deviceText(set, info, DEVPKEY_Device_BusReportedDeviceDesc);
@@ -265,12 +274,18 @@ std::vector<UsbPhone> listUsbPhones()
         if (name.empty()) {
             name = deviceText(set, info, DEVPKEY_Device_DeviceDesc);
         }
-        phones.push_back({.serial = instance->serial,
+        if (temporary) {
+            log::debug(kLog, "USB device {} (VID_{:04X} PID_{:04X}) has no serial number; the port path {} stands for "
+                             "it while it stays in this port",
+                       narrow(id.data()), instance->vendorId, instance->productId, identity);
+        }
+        phones.push_back({.serial = identity,
                           .name = narrow(name),
                           .vendorId = instance->vendorId,
                           .productId = instance->productId,
                           .driver = functions.winUsb ? UsbDriver::Ready : UsbDriver::Missing,
-                          .debugging = functions.adb});
+                          .debugging = functions.adb,
+                          .temporarySerial = temporary});
     }
     SetupDiDestroyDeviceInfoList(set);
     std::ranges::sort(phones, {}, &UsbPhone::serial);
@@ -321,8 +336,10 @@ std::unique_ptr<UsbDevice> UsbDevice::open(const UsbPhone& phone, UsbFailure& fa
     for (ssize_t at = 0; at < count && opened == nullptr; ++at) {
         libusb_device_descriptor descriptor{};
         if (libusb_get_device_descriptor(devices[at], &descriptor) != LIBUSB_SUCCESS ||
-            descriptor.idVendor != phone.vendorId || descriptor.idProduct != phone.productId ||
-            descriptor.iSerialNumber == 0) {
+            descriptor.idVendor != phone.vendorId || descriptor.idProduct != phone.productId) {
+            continue;
+        }
+        if ((descriptor.iSerialNumber != 0) == phone.temporarySerial) {
             continue;
         }
         libusb_device_handle* handle = nullptr;
@@ -333,14 +350,17 @@ std::unique_ptr<UsbDevice> UsbDevice::open(const UsbPhone& phone, UsbFailure& fa
             }
             continue;
         }
-        std::array<unsigned char, 256> text{};
-        const int length =
-            libusb_get_string_descriptor_ascii(handle, descriptor.iSerialNumber, text.data(), static_cast<int>(text.size()));
-        if (length <= 0 ||
-            !sameSerial(std::string_view(reinterpret_cast<const char*>(text.data()), static_cast<std::size_t>(length)),
-                        phone.serial)) {
-            libusb_close(handle);
-            continue;
+        if (!phone.temporarySerial) {
+            std::array<unsigned char, 256> text{};
+            const int length = libusb_get_string_descriptor_ascii(handle, descriptor.iSerialNumber, text.data(),
+                                                                  static_cast<int>(text.size()));
+            if (length <= 0 ||
+                !sameSerial(
+                    std::string_view(reinterpret_cast<const char*>(text.data()), static_cast<std::size_t>(length)),
+                    phone.serial)) {
+                libusb_close(handle);
+                continue;
+            }
         }
         auto impl = std::make_unique<Impl>();
         impl->handle = handle;

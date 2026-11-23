@@ -187,6 +187,45 @@ TEST_CASE("the recording encoder turns the cropped part of the pictures into H.2
     CHECK(averageLuma(picture, 72, 48) == doctest::Approx(60.0).epsilon(0.15));
 }
 
+TEST_CASE("R10: the recording encoder counts the frames its queue could not hold")
+{
+    std::mutex mutex;
+    std::condition_variable_any release;
+    bool reached = false;
+    bool freed = false;
+    VideoEncoder encoder(nullptr, [&](const MediaPacket&) {
+        std::unique_lock lock(mutex);
+        if (!reached) {
+            reached = true;
+            release.wait(lock, [&] { return freed; });
+        }
+    });
+    const PixelBox region{0, 0, 256, 128};
+    encoder.encode(halves(256, 128, 1'000'000), region, 1'000'000);
+    {
+        std::unique_lock lock(mutex);
+        if (!release.wait_for(lock, 10s, [&] { return reached; })) {
+            freed = true;
+            lock.unlock();
+            release.notify_all();
+            MESSAGE("no H.264 encoder on this system (" << encoder.problem() << "): skipped");
+            return;
+        }
+    }
+    CHECK(encoder.dropped() == 0);
+    for (int index = 1; index <= 5; ++index) {
+        const std::int64_t at = 1'000'000 + std::int64_t{index} * 16'667;
+        encoder.encode(halves(256, 128, at), region, at);
+    }
+    CHECK(encoder.dropped() == 3);
+    {
+        const std::scoped_lock lock(mutex);
+        freed = true;
+    }
+    release.notify_all();
+    CHECK(encoder.problem().empty());
+}
+
 TEST_CASE("the recording sound encoder gives the AAC configuration first, then AAC frames with growing times")
 {
     const Apartment apartment;

@@ -58,6 +58,7 @@ gs_add_unit_test(gs_platform_tests
         unit/platform/StreamingPowerTests.cpp
         unit/platform/TextReaderTests.cpp
         unit/platform/UdpSocketTests.cpp
+        unit/platform/UsbTests.cpp
     LIBRARIES
         gs::platform
         gdi32
@@ -353,6 +354,7 @@ gs_add_unit_test(gs_media_tests
     SOURCES
         unit/media/AacRecordingTests.cpp
         unit/media/AudioPlayerTests.cpp
+        unit/media/AudioOutputTests.cpp
         unit/media/AudioRegulatorTests.cpp
         unit/media/ColorMatrixTests.cpp
         unit/media/FfmpegBuildTests.cpp

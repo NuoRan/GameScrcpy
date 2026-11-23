@@ -514,6 +514,28 @@ TEST_CASE("SCR-026: Bluetooth is looked for only while a Bluetooth request is sh
     CHECK(fixture.refusals[0].second.startsWith(QStringLiteral("GS-API-085 ")));
 }
 
+TEST_CASE("R10: a Bluetooth scan that cannot start says why in the picker instead of showing an empty list")
+{
+    Fixture fixture;
+    CHECK(fixture.access->picker().value(QStringLiteral("scanProblem")).toString().isEmpty());
+    fixture.backend->failScan("the Bluetooth adapter is off (0x800710df)");
+    fixture.access->request(kOwn, "hardware.request", 60, text(R"({"kind":"ble"})"));
+    Fixture::settle();
+    const QVariantMap picker = fixture.access->picker();
+    CHECK(picker.value(QStringLiteral("open")).toBool());
+    CHECK(picker.value(QStringLiteral("scanning")).toBool());
+    CHECK(picker.value(QStringLiteral("scanProblem")).toString() ==
+          QStringLiteral("Bluetooth scanning could not start: the Bluetooth adapter is off (0x800710df)"));
+
+    fixture.access->drop(kOwn, 60);
+    fixture.backend->failScan({});
+    fixture.access->request(kOwn, "hardware.request", 61, text(R"({"kind":"serial"})"));
+    Fixture::settle();
+    CHECK_FALSE(fixture.access->picker().isEmpty());
+    CHECK(fixture.access->picker().value(QStringLiteral("scanProblem")).toString().isEmpty());
+    fixture.access->cancelPicker();
+}
+
 TEST_CASE("ADR-0112: a device a logic opens is claimed until it closes, and one that someone else holds does not open")
 {
     gs::app::HardwareClaims claims;

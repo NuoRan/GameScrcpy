@@ -56,7 +56,6 @@ private:
     Sink m_sink;
     ModeSink m_modeSink;
     DiscardSink m_discardSink;
-    bool m_newestFrame = false;
     QMetaObject::Connection m_connection;
     QQuickWindow* m_window = nullptr;
     IDXGISwapChain* m_swapChain = nullptr;

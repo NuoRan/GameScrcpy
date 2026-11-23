@@ -81,11 +81,14 @@ public:
     [[nodiscard]] QStringList formats() const;
     [[nodiscard]] bool sound() const;
     [[nodiscard]] media::AudioStats audioStats() const;
+    [[nodiscard]] std::uint64_t droppedFrames() const;
+    [[nodiscard]] QString formatNote() const;
     [[nodiscard]] std::uint64_t framesShown() const noexcept { return m_published.load(std::memory_order_relaxed); }
     [[nodiscard]] std::optional<media::Thumbnail> takeThumbnail();
 
     void offered(const std::vector<capture::CaptureFormat>& formats,
                  const std::optional<capture::CaptureFormat>& chosen) override;
+    void substituted(const std::string& requested, const capture::CaptureFormat& chosen) override;
     void sample(const capture::CaptureSample& sample) override;
     void frame(media::VideoFrame frame) override;
     void ended(const std::string& problem) override;
@@ -125,6 +128,7 @@ private:
     Listener m_listener;
     CaptureOptions m_options;
     QString m_problem;
+    QString m_formatNote;
     std::vector<capture::CaptureFormat> m_formats;
     std::optional<capture::CaptureFormat> m_chosen;
     std::optional<capture::CropBox> m_autoCrop;
@@ -146,6 +150,7 @@ private:
     std::unique_ptr<capture::VideoEncoder> m_videoEncoder;
     std::unique_ptr<capture::AudioEncoder> m_audioEncoder;
     std::uint16_t m_soundSession = 0;
+    std::uint64_t m_droppedFrames = 0;
 };
 
 }
