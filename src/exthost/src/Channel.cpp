@@ -60,6 +60,18 @@ void Ring::copyOut(std::uint64_t position, void* target, std::size_t size) const
     }
 }
 
+bool Ring::hasRoomFor(std::string_view payload) const noexcept
+{
+    if (m_header == nullptr || payload.size() > kMostPayloadBytes) {
+        return false;
+    }
+    const std::uint64_t head = m_header->head.load(std::memory_order_relaxed);
+    const std::uint64_t tail = m_header->tail.load(std::memory_order_acquire);
+    const std::uint64_t used = head - tail;
+    const std::uint64_t need = sizeof(RecordHead) + padded(payload.size());
+    return used <= kRingBytes && need <= kRingBytes - used;
+}
+
 bool Ring::write(Kind kind, std::uint64_t id, std::string_view payload)
 {
     if (m_header == nullptr || payload.size() > kMostPayloadBytes) {

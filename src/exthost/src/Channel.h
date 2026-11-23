@@ -117,6 +117,7 @@ public:
     }
 
     [[nodiscard]] bool write(Kind kind, std::uint64_t id, std::string_view payload);
+    [[nodiscard]] bool hasRoomFor(std::string_view payload) const noexcept;
     [[nodiscard]] ReadResult read(Message& out);
 
 private:
