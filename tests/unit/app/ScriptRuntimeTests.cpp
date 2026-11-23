@@ -585,6 +585,19 @@ controls.probe.onPress(async () => {
 });
 )";
 
+constexpr std::string_view kViewLogic = R"(const look = async (image) => {
+    try {
+        const found = await vision.find(image, { timeoutMs: 300 });
+        return found ? "found" : "none";
+    } catch (error) {
+        return error.message.split(" ")[0];
+    }
+};
+controls.jump.onPress(async () => {
+    log.info("look", await look("res/patch.png"));
+});
+)";
+
 constexpr std::string_view kChangeLogic = R"(const area = (index) => ({
     x: (index % 32) / 32,
     y: Math.floor(index / 32) / 32,
@@ -1393,11 +1406,12 @@ TEST_CASE("R11: a vision query uses the frame that comes after it, says when no 
     CHECK(logic.failures.isEmpty());
 }
 
-TEST_CASE("R11: a vision query waits for a frame newer than itself instead of answering from the picture before it")
+TEST_CASE("R11: a vision query waits for a frame newer than itself and says so instead of answering from the picture "
+          "before it")
 {
     const Application app;
     const Store store;
-    const LogicFolder folder(kVisionLogic);
+    const LogicFolder folder(kViewLogic);
     const FramePtr picture = noisyPicture(240, 160);
     QImage patch(32, 24, QImage::Format_Grayscale8);
     for (int y = 0; y < patch.height(); ++y) {
@@ -1420,12 +1434,14 @@ TEST_CASE("R11: a vision query waits for a frame newer than itself instead of an
 
     snapshots->offer(*plain, 1000, 1);
     rig.press(kSpace);
-    rig.settle(400ms);
-    CHECK_FALSE(setup.lines.has(id, QStringLiteral("still none")));
-    CHECK_FALSE(setup.lines.has(id, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")));
+    REQUIRE(rig.until([&] { return setup.lines.has(id, QStringLiteral("look GS-API-021")); }));
+    CHECK_FALSE(setup.lines.has(id, QStringLiteral("look none")));
 
-    snapshots->offer(*picture, 2000, 1);
-    REQUIRE(rig.until([&] { return setup.lines.has(id, QStringLiteral("still 0.4833 0.4500 0.1333 0.1500 sure")); }));
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] {
+        snapshots->offer(*picture, 2000, 1);
+        return setup.lines.has(id, QStringLiteral("look found"));
+    }));
     CHECK(logic.failures.isEmpty());
 }
 
