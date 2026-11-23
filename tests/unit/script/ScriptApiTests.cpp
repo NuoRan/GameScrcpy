@@ -684,6 +684,30 @@ TEST_CASE("SCR-006: the declarations, reference pages, completions and report co
           != std::string::npos);
 }
 
+TEST_CASE("R10: createDispatcher is completed, has a reference page and one generic declaration")
+{
+    const std::vector<gs::script::ApiFile> files = gs::script::apiFiles();
+    const auto contents = [&](std::string_view path) {
+        const auto found = std::ranges::find(files, path, &gs::script::ApiFile::path);
+        REQUIRE(found != files.end());
+        return found->contents;
+    };
+    CHECK(contents("completions.json").find("\"label\": \"createDispatcher\"") != std::string::npos);
+    const std::string page = contents("docs/globals.md");
+    CHECK(page.find("## createDispatcher()") != std::string::npos);
+    CHECK(page.find("Declares an event dispatcher in code") != std::string::npos);
+    CHECK(contents("api-report.json").find("\"name\": \"createDispatcher\"") != std::string::npos);
+    const std::string declarations = contents("types/gamescrcpy.d.ts");
+    CHECK(declarations.find("declare function createDispatcher<A extends unknown[] = []>(): Dispatcher<A>;")
+          != std::string::npos);
+    const std::string mark = "declare function createDispatcher";
+    std::size_t count = 0;
+    for (std::size_t at = declarations.find(mark); at != std::string::npos; at = declarations.find(mark, at + 1)) {
+        ++count;
+    }
+    CHECK(count == 1);
+}
+
 TEST_CASE("SCR-006: the reference pages can be written in another language, keeping names, types, examples and their structure")
 {
     const std::vector<gs::script::ApiFile> files = gs::script::apiFiles();

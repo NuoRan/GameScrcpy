@@ -2497,6 +2497,11 @@ constexpr Failure kDoNFailures[] = {
 constexpr Failure kDispatcherFailures[] = {
     {"GS-API-008", "the handler is not a function", "Pass a function."},
 };
+constexpr std::string_view kCreateDispatcherDoc =
+    "Declares an event dispatcher in code: blueprints put an “On …” block on it and code emits it, and every handler "
+    "runs. Use it in library.ts so the blueprint can implement the event.";
+constexpr std::string_view kCreateDispatcherExample =
+    "const bossFound = createDispatcher<[name: string, level: number]>();";
 
 constexpr Function kGlobals[] = {
     {"sleep", kSleepParams, "Promise<void>",
@@ -2559,9 +2564,13 @@ constexpr Function kGlobals[] = {
      nullptr, 0, kPointFailures},
     {.name = "createDispatcher",
      .returns = "Dispatcher<A>",
-     .doc = "Declares an event dispatcher in code: blueprints put an “On …” block on it and code emits it, and every "
-            "handler runs. Use it in library.ts so the blueprint can implement the event.",
-     .example = "const bossFound = createDispatcher<[name: string, level: number]>();",
+     .doc = kCreateDispatcherDoc,
+     .example = kCreateDispatcherExample,
+     .failures = kDispatcherFailures},
+    {.name = "createDispatcher",
+     .returns = "Dispatcher<A>",
+     .doc = kCreateDispatcherDoc,
+     .example = kCreateDispatcherExample,
      .failures = kDispatcherFailures,
      .overload = "createDispatcher<A extends unknown[] = []>(): Dispatcher<A>"},
 };
@@ -5965,9 +5974,20 @@ std::vector<std::string_view> moduleExports()
 {
     std::vector<std::string_view> names;
     names.reserve(std::size(kGlobals) + std::size(kValues) + std::size(kNamespaces));
-    std::ranges::transform(kGlobals, std::back_inserter(names), &Function::name);
-    std::ranges::transform(kValues, std::back_inserter(names), &Value::name);
-    std::ranges::transform(kNamespaces, std::back_inserter(names), &Namespace::name);
+    const auto add = [&names](std::string_view name) {
+        if (std::ranges::find(names, name) == names.end()) {
+            names.push_back(name);
+        }
+    };
+    for (const Function& function : kGlobals) {
+        add(function.name);
+    }
+    for (const Value& value : kValues) {
+        add(value.name);
+    }
+    for (const Namespace& space : kNamespaces) {
+        add(space.name);
+    }
     return names;
 }
 
