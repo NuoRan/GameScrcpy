@@ -502,10 +502,14 @@ void CaptureFeed::startSound()
         player->setMuted(m_muted);
         player->setVolume(static_cast<float>(m_volume));
         m_player = std::move(player);
+        const std::scoped_lock cleared(m_mutex);
+        m_soundProblem.clear();
         return;
     }
     const std::wstring container = m_source->container();
     if (container.empty()) {
+        const std::scoped_lock lock(m_mutex);
+        m_soundProblem = QCoreApplication::translate("CaptureFeed", "The card does not say which device it is, so its sound cannot be found");
         return;
     }
     capture::AudioEndpointList listed = capture::listCaptureEndpoints();
