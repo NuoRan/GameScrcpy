@@ -20,7 +20,8 @@ T.MenuItem {
         return danger ? Theme.colors.dangerText : Theme.colors.textPrimary
     }
     readonly property bool marked: checkable ? checked : choice && chosen
-    readonly property string namedIcon: control.iconName !== "" ? control.iconName : control.icon.name
+    readonly property string namedIcon: control.iconName !== "" ? control.iconName
+                                                                  : ((control.subMenu as Menu)?.iconName ?? "")
     readonly property string shownIcon: checkable || choice ? (marked ? "check" : "") : namedIcon
 
     activeFocusOnTab: control.visible || control.activeFocus

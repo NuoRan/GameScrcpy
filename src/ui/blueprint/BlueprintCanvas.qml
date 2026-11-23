@@ -2320,7 +2320,7 @@ FocusScope {
 
             objectName: "bpMenuAlignment"
             title: qsTr("Alignment")
-            icon.name: "align-start-vertical"
+            iconName: "align-start-vertical"
             enabled: nodeMenu.several
 
             MenuItem {

@@ -5,6 +5,8 @@ import GameScrcpy.Theme
 T.Menu {
     id: control
 
+    property string iconName
+
     readonly property int firstEnabledIndex: {
         for (let index = 0; index < control.count; ++index) {
             const item = control.itemAt(index)
