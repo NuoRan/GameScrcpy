@@ -20,11 +20,6 @@ Item {
         id: holderMaker
 
         Item {
-            default property alias content: inside.data
-
-            Item {
-                id: inside
-            }
         }
     }
 

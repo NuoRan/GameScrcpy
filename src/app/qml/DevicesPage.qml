@@ -343,18 +343,18 @@ Item {
             const last = TabOrder.lastStop(card)
             const before = card.index > 0 ? list.itemAtIndex(card.index - 1) : null
             const after = card.index + 1 < list.count ? list.itemAtIndex(card.index + 1) : null
-            if (before !== null)
-                TabOrder.link(TabOrder.lastStop(before), first)
-            else if (first !== null)
+            if (card.index === 0)
                 TabOrder.link(page.headerLast, first)
+            else if (before !== null)
+                TabOrder.link(TabOrder.lastStop(before), first)
             TabOrder.link(last, after !== null ? TabOrder.firstStop(after) : TabOrder.firstStop(list.footerItem))
         }
 
         function chainFooter() {
             const first = TabOrder.firstStop(list.footerItem)
             const last = list.count > 0 ? list.itemAtIndex(list.count - 1) : null
-            if (first !== null)
-                TabOrder.link(last !== null ? TabOrder.lastStop(last) : page.headerLast, first)
+            if (first !== null && last !== null)
+                TabOrder.link(TabOrder.lastStop(last), first)
         }
 
         anchors.left: parent.left
@@ -378,6 +378,7 @@ Item {
         delegate: DeviceCard {
             id: deviceCard
 
+            required property int index
             width: ListView.view.width
             onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
             onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)

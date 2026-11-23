@@ -6,7 +6,7 @@ Item {
     property Component page
     readonly property Item item: loader.item as Item
     readonly property bool ready: loader.item !== null
-    property var waiting: null
+    property var waiting: []
 
     signal itemReady(Item item)
 
@@ -20,7 +20,7 @@ Item {
             callback(loader.item)
             return
         }
-        lazy.waiting = callback
+        lazy.waiting = lazy.waiting.concat([callback])
         lazy.ensure()
     }
 
@@ -39,10 +39,12 @@ Item {
             if (item === null)
                 return
             lazy.itemReady(item)
-            const callback = lazy.waiting
-            lazy.waiting = null
-            if (callback !== null)
-                callback(item)
+            const waiting = lazy.waiting
+            lazy.waiting = []
+            for (const callback of waiting) {
+                if (callback !== null)
+                    callback(item)
+            }
         }
     }
 }
