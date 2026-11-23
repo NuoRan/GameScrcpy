@@ -1065,7 +1065,7 @@ void SessionController::start(session::TransportChoice transport, const settings
         }
         if (first) {
             qInfo("%s is asked to connect while %s; it starts again once that session has stopped",
-                  qUtf8Printable(m_serial), session::phaseName(m_phase));
+                  qUtf8Printable(m_serial), session::phaseName(m_phase).data());
         }
         return;
     }

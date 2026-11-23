@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <memory>
 #include <string_view>
 #include <utility>
 
