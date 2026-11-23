@@ -143,8 +143,9 @@ Item {
         const title = info.title ?? ""
         const badge = info.badge ?? ""
         const kindName = BlueprintLook.kindName(kind)
-        return badge !== "" ? qsTr("%1: %2 · %3").arg(kindName).arg(title).arg(badge)
-                            : qsTr("%1: %2").arg(kindName).arg(title)
+        const main = badge !== "" ? qsTr("%1: %2 · %3").arg(kindName).arg(title).arg(badge)
+                                  : qsTr("%1: %2").arg(kindName).arg(title)
+        return info.deprecated === true ? main + " · " + qsTr("Deprecated") : main
     }
     Accessible.description: problem
 
@@ -410,6 +411,35 @@ Item {
             x: header.width - internal.edge - width
             anchors.verticalCenter: parent.verticalCenter
             spacing: header.gap
+
+            Loader {
+                id: deprecatedMark
+
+                objectName: "bpDeprecated_" + node.key
+                anchors.verticalCenter: parent.verticalCenter
+                active: node.info.deprecated === true
+                visible: active
+
+                sourceComponent: Text {
+                    textFormat: Text.PlainText
+                    text: qsTr("Deprecated")
+                    color: Theme.colors.warningText
+                    font.pixelSize: Theme.type.micro.size
+                    font.weight: Font.Medium
+
+                    HoverHandler {
+                        onHoveredChanged: {
+                            if (hovered)
+                                node.hintShown((node.info.deprecatedNote ?? "") !== ""
+                                               ? qsTr("Deprecated: %1").arg(node.info.deprecatedNote)
+                                               : qsTr("Deprecated"),
+                                               deprecatedMark.mapToItem(null, deprecatedMark.width / 2, 0))
+                            else
+                                node.hintHidden()
+                        }
+                    }
+                }
+            }
 
             Icon {
                 id: latentMark

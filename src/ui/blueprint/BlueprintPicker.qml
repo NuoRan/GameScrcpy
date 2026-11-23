@@ -344,7 +344,8 @@ T.Popup {
                             : kind === "back" ? "bpPickerBack" : ""
 
                 Accessible.role: heading ? Accessible.Heading : Accessible.ListItem
-                Accessible.name: row.title
+                Accessible.name: row.kind === "item" && row.item.deprecated === true
+                                 ? qsTr("%1 · Deprecated").arg(row.title) : row.title
                 Accessible.selected: row.current
 
                 Text {
@@ -396,12 +397,31 @@ T.Popup {
                         id: titleText
 
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width - x - (subtitle.visible ? Theme.space.lg : 0))
+                        width: Math.min(implicitWidth, parent.width - x - (deprecatedMark.active
+                                                                         ? deprecatedMark.implicitWidth + parent.spacing : 0)
+                                        - (subtitle.visible ? Theme.space.lg : 0))
                         textFormat: Text.PlainText
                         text: row.item.title ?? ""
                         elide: Text.ElideRight
                         color: row.current ? Theme.colors.textPrimary : Theme.colors.textSecondary
                         font.pixelSize: Theme.type.label.size
+                    }
+
+                    Loader {
+                        id: deprecatedMark
+
+                        objectName: row.kind === "item" ? "bpPickerDeprecated_" + (row.item.id ?? "") : ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        active: row.kind === "item" && row.item.deprecated === true
+                        visible: active
+
+                        sourceComponent: Text {
+                            textFormat: Text.PlainText
+                            text: qsTr("Deprecated")
+                            color: Theme.colors.warningText
+                            font.pixelSize: Theme.type.micro.size
+                            font.weight: Font.Medium
+                        }
                     }
 
                     Text {

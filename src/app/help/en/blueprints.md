@@ -294,7 +294,7 @@ Functions and macros that several blueprints need go in a library:
   - `@category Combat|Aim` puts it in the group Aim (the whole path is searched);
   - `@displayName Shoot Twice` is the block's title, `@keywords burst double` are extra search words;
   - `@pure` makes a block without execution pins (a waiting function cannot be pure);
-  - `@deprecated Use Shoot instead` takes it out of the picker, and blocks already placed warn with the note when the blueprint compiles.
+  - `@deprecated Use Shoot instead` marks it **Deprecated** in the picker, sorts it last in its group, marks the blocks already placed beside their title, and warns with the note when the blueprint compiles.
 
   Saving `library.ts` updates the blocks already placed; a block whose function is gone says so.
 - **Between blueprints**: public functions and custom events of other blueprints are in the picker too (functions under **Functions**, or under their category; events under **Events**), called the same way.
