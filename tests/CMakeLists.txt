@@ -1092,7 +1092,10 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_mirror_input_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
     target_sources(gs_mirror_input_tests PRIVATE unit/app/AcceptanceMirrorTests.cpp)
 
-    add_executable(gs_video_render_probe integration/render/VideoRenderProbe.cpp)
+    add_executable(gs_video_render_probe
+        integration/render/QualityReference.cpp
+        integration/render/QualityReference.h
+        integration/render/VideoRenderProbe.cpp)
     target_link_libraries(gs_video_render_probe PRIVATE gs::render gs::media gs::protocol Qt6::Gui Qt6::Quick)
     gs_apply_compiler_policy(gs_video_render_probe)
     add_test(NAME gs_video_render_probe
@@ -1107,6 +1110,8 @@ if(GS_BUILD_APP)
     add_test(NAME gs_video_render_shared
         COMMAND gs_video_render_probe "${PROJECT_SOURCE_DIR}/tests/data/video/emulator_h264.media" --seconds 3
                 --second-window)
+    add_test(NAME gs_video_render_quality
+        COMMAND gs_video_render_probe --nv12-pattern --check-quality)
 
     add_executable(gs_persist_writer
         stability/PersistedFiles.cpp
