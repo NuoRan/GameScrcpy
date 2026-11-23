@@ -592,6 +592,9 @@ int printProblems(const std::vector<Problem>& problems, bool json)
             if (!problem.pin.empty()) {
                 std::cout << '/' << problem.pin;
             }
+            if (!problem.message.empty()) {
+                std::cout << ':';
+            }
         }
         if (!problem.message.empty()) {
             std::cout << ' ' << problem.message;

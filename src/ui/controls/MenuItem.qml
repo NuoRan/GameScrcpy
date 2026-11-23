@@ -20,7 +20,8 @@ T.MenuItem {
         return danger ? Theme.colors.dangerText : Theme.colors.textPrimary
     }
     readonly property bool marked: checkable ? checked : choice && chosen
-    readonly property string shownIcon: checkable || choice ? (marked ? "check" : "") : iconName
+    readonly property string namedIcon: control.iconName !== "" ? control.iconName : control.icon.name
+    readonly property string shownIcon: checkable || choice ? (marked ? "check" : "") : namedIcon
 
     activeFocusOnTab: control.visible || control.activeFocus
     Accessible.name: control.text
@@ -47,7 +48,7 @@ T.MenuItem {
 
             Item {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: control.iconName !== "" || control.checkable || control.choice
+                visible: control.namedIcon !== "" || control.checkable || control.choice
                 width: Theme.size.iconSmall
                 height: Theme.size.iconSmall
 

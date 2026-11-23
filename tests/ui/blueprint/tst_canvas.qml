@@ -1117,7 +1117,16 @@ Item {
             tryVerify(() => !menu.visible)
         }
 
-        function test_r10_theAlignmentSubmenuIsInTheBlockMenuOnlyForSeveralBlocks() {
+        function alignmentEntry(menu, alignment) {
+            for (let at = 0; at < menu.count; ++at) {
+                const item = menu.itemAt(at)
+                if (item !== null && item.subMenu === alignment)
+                    return item
+            }
+            return null
+        }
+
+        function test_R11_theAlignmentSubmenuIsInTheBlockMenuAndWorksOnlyForSeveralBlocks() {
             root.selectionKeys = ["aiming", "branch"]
             wait(0)
             const branch = findChild(canvas, "bpNode_branch")
@@ -1125,9 +1134,13 @@ Item {
             mouseClick(branch, branch.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
             const menu = findChild(canvas, "bpNodeMenu")
             tryVerify(() => menu.opened)
-            const align = findChild(menu.contentItem, "bpMenuAlign") ?? findChild(canvas, "bpMenuAlign")
-            verify(align !== null)
-            verify(align.visible)
+            const alignment = findChild(canvas, "bpMenuAlignment")
+            verify(alignment !== null)
+            const entry = alignmentEntry(menu, alignment)
+            verify(entry !== null)
+            verify(entry.visible)
+            verify(entry.enabled)
+            compare(entry.shownIcon, "align-start-vertical")
             menu.close()
             tryVerify(() => !menu.visible)
 
@@ -1135,7 +1148,7 @@ Item {
             wait(0)
             mouseClick(branch, branch.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
             tryVerify(() => menu.opened)
-            verify(!align.visible)
+            verify(!alignmentEntry(menu, alignment).enabled)
             menu.close()
             tryVerify(() => !menu.visible)
         }
