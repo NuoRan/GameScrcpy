@@ -137,6 +137,7 @@ public:
 
 private:
     [[nodiscard]] Vec2 target() const noexcept;
+    [[nodiscard]] bool holding() const noexcept;
     void update(Microseconds now, TouchOutput& out);
     void moveTo(Vec2 offset, TouchOutput& out);
     bool walkTowardCursor(Microseconds now);
@@ -152,10 +153,8 @@ private:
     bool m_sprint = false;
     Vec2 m_stick;
     std::optional<std::uint8_t> m_pointer;
-    bool m_landed = false;
     Vec2 m_landing;
     Vec2 m_offset;
-    std::optional<Microseconds> m_deadline;
     bool m_walking = false;
     bool m_walkHeld = false;
     Vec2 m_walkDirection;

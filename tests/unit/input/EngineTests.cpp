@@ -1027,6 +1027,107 @@ TEST_CASE("the engine tells logic about the user's key presses, variables and sw
     CHECK(h.recorder.presses.size() == 8);
 }
 
+TEST_CASE("R11: a stick that goes through zero keeps one finger down and only moves it (ADR-0137)")
+{
+    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,0.7],
+                              "inputs":{"up":"KeyW","down":"KeyS","left":"KeyA","right":"KeyD"}}])");
+    h.engine.buttonDown(source("KeyA"), ms(0));
+    const std::uint8_t stick = lastPoint(h.recorder).pointerId;
+    std::size_t downs = 0;
+    TouchPoint centre;
+    for (const auto& frame : h.recorder.frames) {
+        for (const auto& point : frame.points) {
+            if (point.action == TouchAction::Down) {
+                ++downs;
+                centre = point;
+            }
+        }
+    }
+    REQUIRE(downs == 1);
+
+    h.engine.buttonDown(source("KeyD"), ms(40));
+    CHECK(lastPoint(h.recorder).action == TouchAction::Move);
+    CHECK(lastPoint(h.recorder).pointerId == stick);
+    CHECK(lastPoint(h.recorder).x == centre.x);
+    CHECK(lastPoint(h.recorder).y == centre.y);
+
+    h.engine.buttonUp(source("KeyA"), ms(42));
+    CHECK(lastPoint(h.recorder).action == TouchAction::Move);
+    CHECK(lastPoint(h.recorder).pointerId == stick);
+    CHECK(lastPoint(h.recorder).x > centre.x);
+
+    h.engine.buttonUp(source("KeyD"), ms(100));
+    CHECK(lastPoint(h.recorder).action == TouchAction::Up);
+    CHECK(lastPoint(h.recorder).pointerId == stick);
+    CHECK(h.engine.activeTouches() == 0);
+
+    downs = 0;
+    for (const auto& frame : h.recorder.frames) {
+        for (const auto& point : frame.points) {
+            if (point.action == TouchAction::Down) {
+                ++downs;
+            }
+        }
+    }
+    CHECK(downs == 1);
+}
+
+TEST_CASE("R11: tapping one direction key over and over gives a finger down and up every time, never a lift and a press in one frame (ADR-0137)")
+{
+    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,0.7],
+                              "inputs":{"up":"KeyW","left":"KeyA","right":"KeyD"}}])");
+    Microseconds now{0};
+    for (int round = 0; round < 10; ++round) {
+        h.engine.buttonDown(source("KeyW"), now);
+        h.engine.buttonUp(source("KeyW"), now + ms(30));
+        now = now + ms(45);
+    }
+    std::size_t downs = 0;
+    std::size_t ups = 0;
+    std::size_t framesWithBoth = 0;
+    for (const auto& frame : h.recorder.frames) {
+        bool hasDown = false;
+        bool hasUp = false;
+        for (const auto& point : frame.points) {
+            hasDown = hasDown || point.action == TouchAction::Down;
+            hasUp = hasUp || point.action == TouchAction::Up;
+            downs += point.action == TouchAction::Down ? 1 : 0;
+            ups += point.action == TouchAction::Up ? 1 : 0;
+        }
+        framesWithBoth += hasDown && hasUp ? 1 : 0;
+    }
+    CHECK(downs == 10);
+    CHECK(ups == 10);
+    CHECK(framesWithBoth == 0);
+    CHECK(h.engine.activeTouches() == 0);
+}
+
+TEST_CASE("R11: a key let go in the same tick it is pressed still shows the direction in a frame of its own (ADR-0137)")
+{
+    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,0.7],
+                              "inputs":{"up":"KeyW"}}])");
+    h.engine.buttonDown(source("KeyW"), ms(0));
+    h.engine.buttonUp(source("KeyW"), ms(12));
+    bool landed = false;
+    bool moved = false;
+    bool lifted = false;
+    std::uint16_t centreY = 0;
+    for (const auto& frame : h.recorder.frames) {
+        for (const auto& point : frame.points) {
+            if (point.action == TouchAction::Down) {
+                landed = true;
+                centreY = point.y;
+            }
+            moved = moved || (point.action == TouchAction::Move && point.y < centreY);
+            lifted = lifted || point.action == TouchAction::Up;
+        }
+    }
+    CHECK(landed);
+    CHECK(moved);
+    CHECK(lifted);
+    CHECK(h.engine.activeTouches() == 0);
+}
+
 TEST_CASE("components report touching, stick deflection, walking and skill casts to the listener (ADR-0091)")
 {
     class Statuses final : public TouchFrameSink, public EngineListener

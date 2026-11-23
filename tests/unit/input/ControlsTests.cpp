@@ -136,7 +136,7 @@ TEST_CASE("turbo taps at its rate while held and stops on release (MAP-003)")
     CHECK(rig.pointers.activeCount() == 0);
 }
 
-TEST_CASE("the joystick lands at its centre, moves in the next round and keeps diagonals on the circle (MAP-005)")
+TEST_CASE("the joystick lands at its centre and moves in the same round, keeping diagonals on the circle (MAP-005)")
 {
     const Vec2 centre{0.2, 0.7};
     const Vec2 radius{0.0675, 0.12};
@@ -168,6 +168,38 @@ TEST_CASE("the joystick lands at its centre, moves in the next round and keeps d
     stick.signal(Slot::Right, TriggerSignal::Deactivate, ms(40), rig.out);
     rig.settle(stick, ms(40));
     CHECK(rig.last() == std::vector{at(TouchAction::Up, 0, 0.2 + 0.0675 * 1.3, 0.7)});
+    CHECK(rig.pointers.activeCount() == 0);
+}
+
+TEST_CASE("R11: opposing direction keys return the finger to the centre without lifting it (ADR-0137)")
+{
+    const Vec2 centre{0.2, 0.7};
+    const Vec2 radius{0.0675, 0.12};
+    Rig rig;
+    JoystickComponent stick{{.center = centre, .radius = radius}};
+
+    stick.signal(Slot::Left, TriggerSignal::Activate, ms(0), rig.out);
+    rig.settle(stick, ms(0));
+    REQUIRE(rig.pointers.activeCount() == 1);
+
+    stick.signal(Slot::Right, TriggerSignal::Activate, ms(40), rig.out);
+    rig.settle(stick, ms(40));
+    CHECK(rig.last() == std::vector{at(TouchAction::Move, 0, 0.2, 0.7)});
+    CHECK(rig.pointers.activeCount() == 1);
+
+    stick.signal(Slot::Left, TriggerSignal::Deactivate, ms(42), rig.out);
+    rig.settle(stick, ms(42));
+    CHECK(rig.last() == std::vector{at(TouchAction::Move, 0, 0.2 + 0.0675, 0.7)});
+    CHECK(rig.pointers.activeCount() == 1);
+
+    const auto downs = std::count_if(rig.sink.frames.begin(), rig.sink.frames.end(), [](const TouchFrame& f) {
+        return f.points[0].action == TouchAction::Down;
+    });
+    CHECK(downs == 1);
+
+    stick.signal(Slot::Right, TriggerSignal::Deactivate, ms(100), rig.out);
+    rig.settle(stick, ms(100));
+    CHECK(rig.last()[0].action == TouchAction::Up);
     CHECK(rig.pointers.activeCount() == 0);
 }
 
