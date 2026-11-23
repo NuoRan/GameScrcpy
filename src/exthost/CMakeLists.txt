@@ -16,6 +16,7 @@ add_library(gs_exthost STATIC
     src/MediaRing.h
     src/Module.cpp
     src/Server.cpp
+    src/StepWatch.h
     src/Store.cpp
     src/Store.h
     src/TapSection.cpp

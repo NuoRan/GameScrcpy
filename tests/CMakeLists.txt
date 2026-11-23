@@ -538,6 +538,7 @@ if(GS_BUILD_APP)
             unit/app/SmokeQmlTests.cpp
             unit/app/SpeechEnginesTests.cpp
             unit/app/StatusProblemTests.cpp
+            unit/app/StepWatchTests.cpp
             unit/app/SyncGroupsTests.cpp
             unit/app/SystemPanelServiceTests.cpp
             unit/app/TaskExamplesTests.cpp

@@ -173,6 +173,7 @@ public:
     [[nodiscard]] QVariantList attachmentList() const;
     [[nodiscard]] QVariantList behaviorList() const;
     [[nodiscard]] std::shared_ptr<ExtensionModules> moduleFactory() const;
+    [[nodiscard]] std::uint64_t skippedSteps(std::string_view extension) const;
     [[nodiscard]] input::ModuleCatalog moduleCatalog() const;
     [[nodiscard]] ExtensionInputTitles inputTitles() const;
 
