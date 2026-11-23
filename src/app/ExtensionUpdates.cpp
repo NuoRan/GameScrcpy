@@ -781,7 +781,7 @@ void ExtensionUpdates::load()
         return;
     }
     m_store = std::make_unique<JsonFile<UpdateBook>>(
-        m_paths.state, codecOf(), std::chrono::milliseconds(500), {},
+        m_paths.state, codecOf(), std::chrono::milliseconds(500), nullptr,
         [this] {
             emit saveProblemChanged();
             emit statesChanged();

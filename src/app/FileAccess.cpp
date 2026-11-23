@@ -1207,7 +1207,7 @@ void FileAccess::loadFolders()
                                            {QStringLiteral("owners"), owners}};
                     return QJsonDocument(root).toJson(QJsonDocument::Indented).toStdString();
                 }},
-        std::chrono::milliseconds(500), {}, {}, [this] { takeGrants(); });
+        std::chrono::milliseconds(500), nullptr, nullptr, [this] { takeGrants(); });
     takeGrants();
 }
 

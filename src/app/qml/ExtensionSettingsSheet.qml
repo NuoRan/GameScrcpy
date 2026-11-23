@@ -177,7 +177,7 @@ SettingsSheet {
         InlineAlert {
             objectName: "addOnProblem"
 
-            Layout.fillWidth: true
+            width: parent.width
             visible: ExtensionHost.addOnProblem !== ""
             tone: "bad"
             title: ExtensionHost.addOnProblem

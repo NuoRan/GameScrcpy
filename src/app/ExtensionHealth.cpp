@@ -100,8 +100,8 @@ ExtensionHealth::ExtensionHealth(std::filesystem::path file)
     if (m_file.empty()) {
         return;
     }
-    m_store = std::make_unique<JsonFile<HealthBook>>(m_file, codec(), std::chrono::milliseconds(500), {}, {},
-                                                     [this] { take(m_store->document()); });
+    m_store = std::make_unique<JsonFile<HealthBook>>(m_file, codec(), std::chrono::milliseconds(500), nullptr,
+                                                     nullptr, [this] { take(m_store->document()); });
     take(m_store->document());
 }
 

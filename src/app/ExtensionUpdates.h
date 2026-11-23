@@ -121,7 +121,7 @@ public:
     [[nodiscard]] bool unreadable() const;
     [[nodiscard]] SaveProblem saveProblemKind() const;
     [[nodiscard]] QString saveProblemText() const;
-    void retrySave();
+    Q_INVOKABLE void retrySave();
 
 signals:
     void statesChanged();

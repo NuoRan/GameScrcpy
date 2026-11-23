@@ -377,7 +377,7 @@ CompanionLink::~CompanionLink()
     }
     m_wake.notify_all();
     if (m_worker.joinable()) {
-        const Reaper::Step step("waiting for the companion thread to end");
+        const base::Reaper::Step step("waiting for the companion thread to end");
         m_worker.join();
     }
 }
@@ -575,7 +575,7 @@ void CompanionLink::notify(const CompanionNotice& notice)
 void CompanionLink::run(const std::stop_token& stop)
 {
     platform::setCurrentThreadName("gs-companion");
-    auto connected = m_lan ? admitted(std::move(m_given), m_welcome) : establish(stop);
+    auto connected = m_lan ? admitted(std::move(m_given), m_welcome, stop) : establish(stop);
     CompanionNotice end = connected ? converse(std::move(*connected), stop)
                                     : stopping() ? noticeOf(CompanionEvent::Ended)
                                                  : std::move(connected.error());
@@ -758,11 +758,11 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::laun
         return makeUnexpected(
             noticeOf(CompanionEvent::Failed, std::format("nothing accepts the forwarded port {}", m_port)));
     }
-    return handshake(plainCompanionChannel(std::move(*stream)), token);
+    return handshake(plainCompanionChannel(std::move(*stream)), token, stop);
 }
 
 Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::handshake(
-    std::unique_ptr<CompanionChannel> channel, std::span<const std::uint8_t> token)
+    std::unique_ptr<CompanionChannel> channel, std::span<const std::uint8_t> token, const std::stop_token& stop)
 {
     if (channel == nullptr) {
         return makeUnexpected(noticeOf(CompanionEvent::Failed, "there is no connection to the companion"));
@@ -783,7 +783,7 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::hand
         return makeUnexpected(stopping() ? noticeOf(CompanionEvent::Ended)
                                          : noticeOf(CompanionEvent::Failed, readEndText(reply.error())));
     }
-    return admitted(std::move(channel), *reply);
+    return admitted(std::move(channel), *reply, stop);
 }
 
 Expected<protocol::ToClientMessage, CompanionRead> CompanionLink::greet(CompanionChannel& channel,
@@ -814,7 +814,7 @@ Expected<protocol::ToClientMessage, CompanionRead> CompanionLink::greet(Companio
 }
 
 Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::admitted(
-    std::unique_ptr<CompanionChannel> channel, const protocol::ToClientMessage& reply)
+    std::unique_ptr<CompanionChannel> channel, const protocol::ToClientMessage& reply, const std::stop_token& stop)
 {
     if (channel == nullptr) {
         return makeUnexpected(noticeOf(CompanionEvent::Failed, "there is no connection to the companion"));
@@ -850,7 +850,7 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::admi
     connected.rotation = welcome->rotation;
     notify(connected);
     if (!granted) {
-        openPermissionPage();
+        openPermissionPage(stop);
     }
     return std::move(channel);
 }

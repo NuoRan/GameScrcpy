@@ -152,12 +152,13 @@ private:
     void openPermissionPage(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> launch(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> handshake(
-        std::unique_ptr<CompanionChannel> channel, std::span<const std::uint8_t> token);
+        std::unique_ptr<CompanionChannel> channel, std::span<const std::uint8_t> token, const std::stop_token& stop);
     [[nodiscard]] Expected<protocol::ToClientMessage, CompanionRead> greet(CompanionChannel& channel,
                                                                            std::span<const std::uint8_t> token,
                                                                            std::uint16_t version);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> admitted(
-        std::unique_ptr<CompanionChannel> channel, const protocol::ToClientMessage& reply);
+        std::unique_ptr<CompanionChannel> channel, const protocol::ToClientMessage& reply,
+        const std::stop_token& stop);
     [[nodiscard]] CompanionNotice converse(std::unique_ptr<CompanionChannel> channel, const std::stop_token& stop);
     [[nodiscard]] CompanionNotice talk(CompanionChannel& channel, const std::stop_token& stop);
     void listen(CompanionChannel& channel);

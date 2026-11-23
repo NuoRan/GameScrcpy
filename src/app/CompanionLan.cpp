@@ -642,7 +642,7 @@ CompanionLan::~CompanionLan()
 {
     stop();
     if (m_acceptor.joinable()) {
-        const Reaper::Step step("waiting for the companion listener to end");
+        const base::Reaper::Step step("waiting for the companion listener to end");
         m_acceptor.join();
     }
     std::vector<std::shared_ptr<Slot>> taken;
@@ -652,7 +652,7 @@ CompanionLan::~CompanionLan()
     }
     for (const std::shared_ptr<Slot>& slot : taken) {
         if (slot->thread.joinable()) {
-            const Reaper::Step step("waiting for a companion connection to end");
+            const base::Reaper::Step step("waiting for a companion connection to end");
             slot->thread.join();
         }
     }

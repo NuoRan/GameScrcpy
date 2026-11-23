@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BlueprintApi.h"
 #include "BlueprintLabels.h"
 
 #include <gs/bp/Blueprint.h>

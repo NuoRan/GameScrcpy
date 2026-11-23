@@ -7327,8 +7327,7 @@ void DeviceManager::usbChanged()
             row.model = known->second[2];
         }
         if (const int existing = indexOf(row.deviceId); existing >= 0 && row.deviceId != serial) {
-            const Row& phone = m_rows[static_cast<std::size_t>(existing)];
-            row.androidRelease = phone.androidRelease;
+            row.androidRelease = m_rows[static_cast<std::size_t>(existing)].androidRelease;
         }
         qInfo("%s is on USB without adb: it can be controlled over AOA (%s)", qUtf8Printable(row.name()),
               usb.driver == platform::UsbDriver::Ready ? "the WinUSB driver is installed" : "it needs the WinUSB driver");

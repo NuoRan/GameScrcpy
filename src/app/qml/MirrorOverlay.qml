@@ -73,8 +73,9 @@ Item {
     readonly property bool playing: !editing || trying
     readonly property int editingTop: titleBar.titleHeight + Theme.size.workbenchBar
     readonly property int editingRight: Theme.size.workbenchSidebar
-    readonly property int editingBottom: keymapEditorLoader.item !== null ? keymapEditorLoader.item.toolsRoom
-                                                                        : Theme.size.toolbar + 2 * Theme.space.md
+    readonly property KeymapEditor keymapItem: keymapEditorLoader.item as KeymapEditor
+    readonly property int editingBottom: keymapItem !== null ? keymapItem.toolsRoom
+                                                             : Theme.size.toolbar + 2 * Theme.space.md
     readonly property var taskRuns: DeviceManager.taskRuns.filter(run => run.serial === overlay.serial)
     readonly property string taskText: taskRuns.length === 0 ? ""
                                        : taskRuns.length === 1 ? qsTr("Task: %1").arg(taskRuns[0].name)
@@ -2271,10 +2272,10 @@ Item {
     Item {
         id: toastArea
 
-        x: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.x : 0
-        y: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.y : 0
-        width: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.width : overlay.width
-        height: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.height : overlay.height
+        x: overlay.editing && overlay.keymapItem !== null ? overlay.keymapItem.view.x : 0
+        y: overlay.editing && overlay.keymapItem !== null ? overlay.keymapItem.view.y : 0
+        width: overlay.editing && overlay.keymapItem !== null ? overlay.keymapItem.view.width : overlay.width
+        height: overlay.editing && overlay.keymapItem !== null ? overlay.keymapItem.view.height : overlay.height
     }
 
     Toast {
@@ -2293,11 +2294,11 @@ Item {
         id: aiCorner
 
         objectName: "mirrorAiCorner"
-        window: overlay.editing ? ((keymapEditorLoader.item !== null && keymapEditorLoader.item.logicShown) ? "logic"
-                                                                                                    : "editor")
+        window: overlay.editing ? ((overlay.keymapItem !== null && overlay.keymapItem.logicShown) ? "logic"
+                                                                                          : "editor")
                                 : "mirror"
         allowed: !overlay.mini && (overlay.editing || AppSettings.values["assistant.mirrorBubble"] === true)
-        editorUnsaved: keymapEditorLoader.item !== null && keymapEditorLoader.item.unsaved
+        editorUnsaved: overlay.keymapItem !== null && overlay.keymapItem.unsaved
         context: {
             const mirror = DeviceManager.mirrors.find(each => each.serial === overlay.serial) ?? {}
             const profile = overlay.editing ? (mirror.editingId ?? overlay.profileId) : overlay.profileId
@@ -2308,7 +2309,7 @@ Item {
                 app: overlay.foregroundApp,
                 profile: profile,
                 profileName: entry.name ?? overlay.profileName,
-                selection: overlay.editing && keymapEditorLoader.item !== null ? keymapEditorLoader.item.selectionText : ""
+                selection: overlay.editing && overlay.keymapItem !== null ? overlay.keymapItem.selectionText : ""
             }
         }
     }

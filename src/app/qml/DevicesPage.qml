@@ -371,12 +371,12 @@ Item {
     ListView {
         id: list
 
-        function chainCard(card: Item) {
+        function chainCard(card: Item, index: int) {
             const first = TabOrder.firstStop(card)
             const last = TabOrder.lastStop(card)
-            const before = card.index > 0 ? list.itemAtIndex(card.index - 1) : null
-            const after = card.index + 1 < list.count ? list.itemAtIndex(card.index + 1) : null
-            if (card.index === 0)
+            const before = index > 0 ? list.itemAtIndex(index - 1) : null
+            const after = index + 1 < list.count ? list.itemAtIndex(index + 1) : null
+            if (index === 0)
                 TabOrder.link(page.headerLast, first)
             else if (before !== null)
                 TabOrder.link(TabOrder.lastStop(before), first)
@@ -431,7 +431,7 @@ Item {
             width: ListView.view.width
             onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
             onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)
-            Component.onCompleted: list.chainCard(deviceCard)
+            Component.onCompleted: list.chainCard(deviceCard, deviceCard.index)
         }
 
         header: Item {
