@@ -42,7 +42,7 @@ Item {
         }
 
         function make() {
-            const loader = pageMaker.createObject(root)
+            const loader = createTemporaryObject(pageMaker, root)
             wait(0)
             return loader.item
         }
@@ -60,7 +60,6 @@ Item {
             lazy.whenReady(item => seen.push(item))
             compare(seen.length, 2)
             compare(seen[1], seen[0])
-            lazy.destroy()
         }
 
         function test_R10_thePageIsAnnouncedAsSoonAsItExists() {
@@ -70,7 +69,6 @@ Item {
             compare(spy.count, 1)
             compare(spy.signalArguments[0][0], lazy.item)
             spy.destroy()
-            lazy.destroy()
         }
 
         function test_R10_showingThePageMakesItWithoutBeingAsked() {
@@ -80,7 +78,6 @@ Item {
             wait(0)
             compare(lazy.item !== null, true)
             compare(lazy.item.objectName, "lazyPageContent")
-            lazy.destroy()
         }
     }
 }
