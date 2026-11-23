@@ -209,6 +209,7 @@ class VideoSendQueueTest {
         assertEquals(3, keyFrameRequests.get());
 
         frame(7, Media.FLAG_KEY_FRAME);
+        awaitTaken();
         now.addAndGet(VideoSendQueue.KEY_FRAME_SPACING_US);
         frame(8, 0);
         frame(9, 0);

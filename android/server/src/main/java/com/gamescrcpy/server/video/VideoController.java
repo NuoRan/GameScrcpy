@@ -435,8 +435,10 @@ public final class VideoController {
         }
         final long frameUs = settings.maxFps() > 0 ? 1_000_000L / settings.maxFps() : DEFAULT_FRAME_US;
         queue = new VideoSendQueue(channel::writePacket, this::requestKeyFrame, frameUs, clock);
+        final StreamerListener listener = new StreamerListener();
         final VideoStreamer started = new VideoStreamer(factory, encoders.get(), sizeSupport, displays, queue, counter,
-                new StreamerListener(), streamed(), paused, firstFrameTimeoutNanos);
+                listener, streamed(), paused, firstFrameTimeoutNanos);
+        listener.owner = started;
         streamer = started;
         thread = new Thread(() -> {
             ThreadPriority.raise(ThreadPriority.VIDEO);
@@ -548,6 +550,8 @@ public final class VideoController {
     }
 
     private final class StreamerListener implements VideoStreamer.Listener {
+        private VideoStreamer owner;
+
         @Override
         public void notice(NoticeLevel level, ErrorCode code, String message) {
             VideoController.this.notice(level, code, message);
@@ -555,8 +559,11 @@ public final class VideoController {
 
         @Override
         public void sessionStarted(int session, VideoSessionInfo info, String encoder) {
-            current = new Current(session, info);
             synchronized (VideoController.this) {
+                if (streamer != owner) {
+                    return;
+                }
+                current = new Current(session, info);
                 if (fallback.level() == 0) {
                     encodedLongSide = Math.max(info.frameWidth, info.frameHeight);
                 }
