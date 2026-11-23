@@ -127,6 +127,7 @@ TEST_CASE("vision benchmark: a 96x96 template on a 1920x1080 screen, whole frame
                 CHECK(whole.median <= kWholeFrameMs);
                 CHECK(absent.median <= kWholeFrameMs);
                 CHECK(near.median <= kRoiMs);
+                REQUIRE(same.median > 0.0);
                 CHECK(whole.median <= 24 * same.median);
                 CHECK(near.median <= 3 * same.median);
             }

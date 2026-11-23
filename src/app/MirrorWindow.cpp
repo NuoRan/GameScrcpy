@@ -359,6 +359,7 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
     overlay->setProperty("extensionNotice", m_extensionNotice);
     m_overlay = overlay;
     connect(overlay, SIGNAL(pinnedBarHeightChanged()), this, SLOT(followPinnedBar()));
+    connect(overlay, SIGNAL(editingMetricsChanged()), this, SLOT(followEditingMetrics()));
     connect(overlay, SIGNAL(pictureFocusWanted()), this, SLOT(focusPicture()));
     connect(overlay, SIGNAL(companionHintLookChanged()), this, SLOT(followPhoneHints()));
     followPinnedBar();
@@ -1009,6 +1010,24 @@ void MirrorWindow::followPinnedBar()
         layoutContent();
         updateHints();
     }
+}
+
+void MirrorWindow::followEditingMetrics()
+{
+    if (m_overlay == nullptr || m_editor == nullptr) {
+        return;
+    }
+    const int top = m_overlay->property("editingTop").toInt();
+    const int right = m_overlay->property("editingRight").toInt();
+    const int bottom = m_overlay->property("editingBottom").toInt();
+    if (top == m_editTop && right == m_editRight && bottom == m_editBottom) {
+        return;
+    }
+    m_editTop = top;
+    m_editRight = right;
+    m_editBottom = bottom;
+    layoutContent();
+    fitToPicture();
 }
 
 void MirrorWindow::layoutContent()

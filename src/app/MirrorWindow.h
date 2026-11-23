@@ -160,6 +160,7 @@ public slots:
 private slots:
     void followPinnedBar();
     void followPhoneHints();
+    void followEditingMetrics();
 
 protected:
     bool event(QEvent* event) override;

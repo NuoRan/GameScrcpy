@@ -1,8 +1,7 @@
 #include "ScriptCheckFailure.h"
 
-#include <algorithm>
 #include <format>
-#include <string_view>
+#include <string>
 
 namespace gs::cli {
 

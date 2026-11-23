@@ -85,12 +85,6 @@ struct Problem {
     std::string pin;
 };
 
-struct ProcessResult {
-    DWORD exitCode = 0;
-    std::string output;
-    bool timedOut = false;
-};
-
 int usage(std::string_view text)
 {
     std::cerr << "usage: " << text << '\n';

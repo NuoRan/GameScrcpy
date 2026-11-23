@@ -73,7 +73,8 @@ Item {
     readonly property bool playing: !editing || trying
     readonly property int editingTop: titleBar.titleHeight + Theme.size.workbenchBar
     readonly property int editingRight: Theme.size.workbenchSidebar
-    readonly property int editingBottom: Theme.size.toolbar + 2 * Theme.space.md
+    readonly property int editingBottom: keymapEditorLoader.item !== null ? keymapEditorLoader.item.toolsRoom
+                                                                        : Theme.size.toolbar + 2 * Theme.space.md
     readonly property var taskRuns: DeviceManager.taskRuns.filter(run => run.serial === overlay.serial)
     readonly property string taskText: taskRuns.length === 0 ? ""
                                        : taskRuns.length === 1 ? qsTr("Task: %1").arg(taskRuns[0].name)
@@ -117,6 +118,9 @@ Item {
     readonly property var frameTaps: MediaFrames.taps.filter(entry => entry.device === overlay.serial)
 
     signal pictureFocusWanted()
+    signal editingMetricsChanged()
+
+    onEditingBottomChanged: editingMetricsChanged()
 
     function openStart() {
         internal.startOpened = true
