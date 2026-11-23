@@ -1950,3 +1950,38 @@ TEST_CASE("R10: BP-APP-183 an edit on a model with no document says the blueprin
     const QVariantMap dropped = model.drop(QVariantList{}, 0, 0, QString(), QString());
     CHECK(dropped.value(QStringLiteral("problem")).toString() == QStringLiteral("The blueprint is not ready"));
 }
+
+TEST_CASE("R10: BP-APP-184 a macro, a state machine, a custom event and a code block name their definition")
+{
+    const Application application;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString logic = QStringLiteral(
+        R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"call.macro","x":40,"y":40,"data":{"macro":"x1"}},{"id":"n2","type":"flow.machine","x":40,"y":160,"data":{"machine":"m1"}},{"id":"n3","type":"call.event","x":40,"y":280,"data":{"event":"n4"}},{"id":"n4","type":"event.custom","x":300,"y":40,"data":{"name":"Ping","params":[]}},{"id":"n5","type":"call.library","x":40,"y":400,"data":{"file":"library.ts","name":"greet"}}],"wires":[],"comments":[]},{"id":"x1","kind":"macro","name":"Burst","inputs":[],"outputs":[],"nodes":[],"wires":[],"comments":[]},{"id":"m1","kind":"machine","name":"Idle","owner":"n2","nodes":[],"wires":[],"comments":[]}]})json");
+    FakeText text(logic, QStringLiteral("logic.gsbp"));
+    FakeBench bench(dir.path());
+    BlueprintModel model;
+    model.setBench(&bench);
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    const QVariantMap macro = model.definition(QStringLiteral("n1"));
+    CHECK(macro.value(QStringLiteral("kind")).toString() == QStringLiteral("page"));
+    CHECK(macro.value(QStringLiteral("page")).toString() == QStringLiteral("x1"));
+
+    const QVariantMap machine = model.definition(QStringLiteral("n2"));
+    CHECK(machine.value(QStringLiteral("kind")).toString() == QStringLiteral("page"));
+    CHECK(machine.value(QStringLiteral("page")).toString() == QStringLiteral("m1"));
+
+    const QVariantMap call = model.definition(QStringLiteral("n3"));
+    CHECK(call.value(QStringLiteral("kind")).toString() == QStringLiteral("node"));
+    CHECK(call.value(QStringLiteral("node")).toString() == QStringLiteral("n4"));
+
+    const QVariantMap code = model.definition(QStringLiteral("n5"));
+    CHECK(code.value(QStringLiteral("kind")).toString() == QStringLiteral("code"));
+    CHECK(code.value(QStringLiteral("file")).toString() == QStringLiteral("library.ts"));
+    CHECK(code.value(QStringLiteral("symbol")).toString() == QStringLiteral("greet"));
+
+    CHECK(model.open(QStringLiteral("n5")) == QStringLiteral("file:library.ts"));
+    CHECK(model.open(QStringLiteral("n1")) == QStringLiteral("x1"));
+}
