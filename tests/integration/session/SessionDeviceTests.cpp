@@ -792,7 +792,7 @@ TEST_CASE("WiFi direct chosen for a serial without an address takes the address 
     CHECK(serverGone(g_serial));
 }
 
-TEST_CASE("WiFi direct without an answer fails in 1.5 s, and automatic never falls back to the adb tunnel "
+TEST_CASE("WiFi direct without an answer fails in 5 s, and automatic never falls back to the adb tunnel "
           "(ADR-0119, SES-005)")
 {
     auto silent = platform::UdpSocket::bind(platform::UdpEndpoint::loopback(0));

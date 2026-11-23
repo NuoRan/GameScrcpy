@@ -491,7 +491,7 @@ TEST_CASE("the direct transport reports the server's refusal of a wrong token")
     CHECK(link.error().code == protocol::ErrorCode::AuthenticationFailed);
 }
 
-TEST_CASE("without a server the direct transport gives up after 1.5 s, and a stop cuts it shorter")
+TEST_CASE("without a server the direct transport gives up after 5 s, and a stop cuts it shorter")
 {
     auto silent = platform::UdpSocket::bind(platform::UdpEndpoint::loopback(0));
     REQUIRE(silent.has_value());
@@ -502,8 +502,8 @@ TEST_CASE("without a server the direct transport gives up after 1.5 s, and a sto
     auto took = SteadyClock::now() - before;
     REQUIRE_FALSE(link.has_value());
     CHECK(link.error().kind == FailureKind::DirectUnreachable);
-    CHECK(took >= 1400ms);
-    CHECK(took < 2500ms);
+    CHECK(took >= 4900ms);
+    CHECK(took < 6000ms);
 
     std::stop_source stop;
     std::jthread stopper([&stop] {

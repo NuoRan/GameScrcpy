@@ -559,7 +559,7 @@ Expected<std::unique_ptr<Link>, SessionFailure> DirectTransport::establish(const
     }
     socket->setReceiveTimeout(std::chrono::milliseconds::zero());
     auto link = std::make_unique<DirectLink>(std::move(*socket), m_server, handshake.connection(), token);
-    if (auto welcomed = link->awaitWelcome(started + DirectHandshake::kGiveUpAfter, stop); !welcomed) {
+    if (auto welcomed = link->awaitWelcome(SteadyClock::now() + DirectHandshake::kGiveUpAfter, stop); !welcomed) {
         return makeUnexpected(std::move(welcomed.error()));
     }
     return std::unique_ptr<Link>(std::move(link));
