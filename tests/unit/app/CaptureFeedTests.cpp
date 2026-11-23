@@ -109,7 +109,11 @@ public:
             return false;
         }
         m_sink = &sink;
-        sink.offered(m_formats, capture::chooseFormat(m_formats, format));
+        const capture::FormatChoice choice = capture::pickFormat(m_formats, format);
+        sink.offered(m_formats, choice.format);
+        if (choice.missing && choice.format) {
+            sink.substituted(format, *choice.format);
+        }
         return true;
     }
 
@@ -428,6 +432,28 @@ TEST_CASE("a capture card that cannot start or that stops says why (MED-014)")
     REQUIRE(feed.start(CaptureOptions{.sound = false}));
     CHECK(feed.problem().isEmpty());
     CHECK(source.starts == 2);
+}
+
+TEST_CASE("R10: a capture feed says that the chosen format is not offered and the automatic one is used")
+{
+    auto owned = std::make_unique<FakeSource>(cardFormats());
+    FakeSource& source = *owned;
+    CaptureFeed feed(nullptr, std::move(owned));
+    CHECK(feed.formatNote().isEmpty());
+    REQUIRE(feed.start(CaptureOptions{.format = "1280x720@60/NV12", .sound = false}));
+    CHECK(source.asked == "1280x720@60/NV12");
+    CHECK(feed.formatText() == QStringLiteral("320 × 180 · 60 fps · NV12"));
+    CHECK(feed.formatNote() ==
+          QStringLiteral("The format 1280x720@60/NV12 is not offered right now, so the automatic one is used: "
+                         "320x180@60/NV12"));
+    CHECK(feed.problem().isEmpty());
+
+    REQUIRE(feed.start(CaptureOptions{.format = "320x180@30/YUY2", .sound = false}));
+    CHECK(feed.formatNote().isEmpty());
+    CHECK(feed.formatText() == QStringLiteral("320 × 180 · 30 fps · YUY2"));
+
+    REQUIRE(feed.start(CaptureOptions{.format = "not a format", .sound = false}));
+    CHECK(feed.formatNote().startsWith(QStringLiteral("The format not a format is not offered right now")));
 }
 
 TEST_CASE("ADR-0107: a capture feed makes a small picture for the device card while it shows the card's picture")

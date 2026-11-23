@@ -121,3 +121,30 @@ TEST_CASE("format names are written and read the same way, and wrong names are r
     CHECK(gs::capture::subtypeName(Subtype::Other) == "OTHER");
     CHECK(mode(1920, 1080, 60, 0, Subtype::Nv12).framesPerSecond() == 0.0);
 }
+
+TEST_CASE("R10: a format chosen by hand that the card does not offer comes back as missing, not as a silent automatic pick")
+{
+    const std::vector<CaptureFormat> offered{mode(1920, 1080, 60, Subtype::Nv12), mode(1280, 720, 60, Subtype::Yuy2),
+                                             mode(1920, 1080, 30000, 1001, Subtype::Mjpg)};
+    const gs::capture::FormatChoice found = gs::capture::pickFormat(offered, "1280x720@60/YUY2");
+    REQUIRE(found.format);
+    CHECK(*found.format == mode(1280, 720, 60, Subtype::Yuy2));
+    CHECK_FALSE(found.missing);
+
+    const gs::capture::FormatChoice missing = gs::capture::pickFormat(offered, "640x480@30/YUY2");
+    REQUIRE(missing.format);
+    CHECK(*missing.format == mode(1920, 1080, 60, Subtype::Nv12));
+    CHECK(missing.missing);
+
+    const gs::capture::FormatChoice wrong = gs::capture::pickFormat(offered, "not a format");
+    REQUIRE(wrong.format);
+    CHECK(wrong.missing);
+
+    const gs::capture::FormatChoice automatic = gs::capture::pickFormat(offered, "");
+    REQUIRE(automatic.format);
+    CHECK_FALSE(automatic.missing);
+
+    const gs::capture::FormatChoice nothing = gs::capture::pickFormat(std::vector<CaptureFormat>{}, "640x480@30/YUY2");
+    CHECK_FALSE(nothing.format);
+    CHECK_FALSE(nothing.missing);
+}

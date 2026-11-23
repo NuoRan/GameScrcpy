@@ -2,6 +2,8 @@
 
 #include "MediaFoundation.h"
 
+#include <gs/base/Log.h>
+
 #include <d3d11.h>
 #include <mfapi.h>
 #include <mferror.h>
@@ -460,15 +462,21 @@ void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
         return;
     }
     const std::vector<CaptureFormat> formats = nativeFormats(*reader.Get());
-    const std::optional<CaptureFormat> chosen = chooseFormat(formats, format);
+    const FormatChoice choice = pickFormat(formats, format);
     if (shared->sink != nullptr) {
-        shared->sink->offered(formats, chosen);
+        shared->sink->offered(formats, choice.format);
+        if (choice.missing && choice.format) {
+            const std::string used = formatName(*choice.format);
+            log::warning("capture", "the capture format {} is not offered by the device; {} is used instead", format,
+                         used);
+            shared->sink->substituted(format, *choice.format);
+        }
     }
-    if (!chosen || !configure(*reader.Get(), *chosen, *shared)) {
+    if (!choice.format || !configure(*reader.Get(), *choice.format, *shared)) {
         reader.Reset();
         source->Shutdown();
-        shared->end(chosen ? "the capture device refused its picture format"
-                           : "the capture device offers no picture format GameScrcpy can show");
+        shared->end(choice.format ? "the capture device refused its picture format"
+                                  : "the capture device offers no picture format GameScrcpy can show");
         return;
     }
     shared->describe(*reader.Get());

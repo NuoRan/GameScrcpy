@@ -179,15 +179,18 @@ bool sameMode(const CaptureFormat& a, const CaptureFormat& b) noexcept
            std::abs(a.framesPerSecond() - b.framesPerSecond()) <= kRateSlack;
 }
 
-std::optional<CaptureFormat> chooseFormat(std::span<const CaptureFormat> formats, std::string_view manual)
+FormatChoice pickFormat(std::span<const CaptureFormat> formats, std::string_view manual)
 {
-    if (!manual.empty()) {
+    FormatChoice choice;
+    const bool asked = !manual.empty();
+    if (asked) {
         if (const std::optional<CaptureFormat> wanted = parseFormatName(manual)) {
             const auto found = std::ranges::find_if(formats, [&](const CaptureFormat& format) {
                 return sameMode(format, *wanted);
             });
             if (found != formats.end()) {
-                return *found;
+                choice.format = *found;
+                return choice;
             }
         }
     }
@@ -201,7 +204,14 @@ std::optional<CaptureFormat> chooseFormat(std::span<const CaptureFormat> formats
             best = format;
         }
     }
-    return best;
+    choice.format = best;
+    choice.missing = asked && best.has_value();
+    return choice;
+}
+
+std::optional<CaptureFormat> chooseFormat(std::span<const CaptureFormat> formats, std::string_view manual)
+{
+    return pickFormat(formats, manual).format;
 }
 
 }
