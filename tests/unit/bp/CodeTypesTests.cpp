@@ -316,10 +316,42 @@ TEST_CASE("R10: a variable of a code type has a default, and the picker lists ma
     const std::vector<gs::bp::CatalogEntry> entries =
         gs::bp::catalog(asset, graph, fixture.context(), "", "", "");
     CHECK(hasEntry(entries, "struct.make:code:Loot"));
+    CHECK(hasEntry(entries, "struct.break:code:Loot"));
     CHECK(hasEntry(entries, "enum.value:code:Mode"));
     CHECK(hasEntry(entries, "flow.switch:code:Mode"));
     CHECK(hasEntry(entries, "compare.select:enum:code:Mode"));
     CHECK(hasEntry(entries, "struct.setMembers:code:Loot"));
+}
+
+TEST_CASE("R10: the picker lists Break right after Make for a code structure")
+{
+    const CodeFixture fixture;
+    const gs::bp::Asset asset = assetOf({nodeOf("n1", "struct.make", {{"struct", "code:Loot"}})});
+    const gs::bp::Graph& graph = asset.graphs.front();
+    const std::vector<gs::bp::CatalogEntry> whole =
+        gs::bp::catalog(asset, graph, fixture.context(), "", "", "");
+    const auto find = [&whole](std::string_view id) -> const gs::bp::CatalogEntry* {
+        for (const gs::bp::CatalogEntry& entry : whole) {
+            if (entry.id == id) {
+                return &entry;
+            }
+        }
+        return nullptr;
+    };
+    const gs::bp::CatalogEntry* made = find("struct.make:code:Loot");
+    const gs::bp::CatalogEntry* split = find("struct.break:code:Loot");
+    REQUIRE(made != nullptr);
+    REQUIRE(split != nullptr);
+    CHECK(split == made + 1);
+    CHECK(split->title == "Break Loot");
+    CHECK(split->group == "types");
+
+    const std::vector<gs::bp::CatalogEntry> fromValue =
+        gs::bp::catalog(asset, graph, fixture.context(), "n1", "value", "");
+    CHECK(hasEntry(fromValue, "struct.break:code:Loot"));
+    const std::vector<gs::bp::CatalogEntry> searched =
+        gs::bp::catalog(asset, graph, fixture.context(), "", "", "break split struct code");
+    CHECK(hasEntry(searched, "struct.break:code:Loot"));
 }
 
 TEST_CASE("R10: the type editor shows a code type read-only with its fields and options")

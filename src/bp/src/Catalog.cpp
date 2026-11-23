@@ -710,10 +710,14 @@ void Builder::types()
     for (const StructDef& shape : a.structs) {
         add("struct.make:" + shape.id, "types", made("struct.make", {{"struct", shape.id}}), shape.name,
             "make struct " + shape.name);
+        add("struct.break:" + shape.id, "types", made("struct.break", {{"struct", shape.id}}),
+            shape.name, "break split struct " + shape.name);
     }
     for (const StructDef& shape : c.codeStructs) {
         add("struct.make:" + shape.id, "types", made("struct.make", {{"struct", shape.id}}), shape.name,
             "make struct code " + shape.name);
+        add("struct.break:" + shape.id, "types", made("struct.break", {{"struct", shape.id}}),
+            shape.name, "break split struct code " + shape.name);
     }
     for (const EnumDef& choices : a.enums) {
         nlohmann::json data = {{"enum", choices.id}};

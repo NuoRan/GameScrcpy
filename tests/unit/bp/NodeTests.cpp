@@ -525,6 +525,7 @@ TEST_CASE("R10: the catalog lists what fits the pin that is dragged")
     CHECK(hasEntry(whole, "call.api:touch.tap"));
     CHECK(hasEntry(whole, "var.get:v1"));
     CHECK(hasEntry(whole, "struct.make:t1"));
+    CHECK(hasEntry(whole, "struct.break:t1"));
     CHECK(hasEntry(whole, "enum.value:t2"));
     CHECK(hasEntry(whole, "call.function:f1"));
     CHECK(hasEntry(whole, "call.event:n2"));
@@ -536,6 +537,50 @@ TEST_CASE("R10: the catalog lists what fits the pin that is dragged")
     CHECK(hasEntry(search, "flow.delay"));
     CHECK_FALSE(hasEntry(search, "flow.branch"));
     CHECK(hasEntry(gs::bp::catalog(asset, *graph, context, "", "", "touch.tap"), "call.api:touch.tap"));
+}
+
+TEST_CASE("R10: the picker lists Break right after Make for the user's own structure")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["node:make"] = "Make %1";
+    labels.texts["node:breakStruct"] = "Break %1";
+    gs::bp::Context context = baseContext();
+    context.labels = &labels;
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    gs::bp::Node maker;
+    maker.id = "n60";
+    maker.type = "struct.make";
+    maker.data = nlohmann::json{{"struct", "t1"}};
+    graph->nodes.push_back(maker);
+
+    const std::vector<gs::bp::CatalogEntry> whole =
+        gs::bp::catalog(asset, *graph, context, "", "", "");
+    const auto find = [&whole](std::string_view id) -> const gs::bp::CatalogEntry* {
+        for (const gs::bp::CatalogEntry& entry : whole) {
+            if (entry.id == id) {
+                return &entry;
+            }
+        }
+        return nullptr;
+    };
+    const gs::bp::CatalogEntry* made = find("struct.make:t1");
+    const gs::bp::CatalogEntry* split = find("struct.break:t1");
+    REQUIRE(split != nullptr);
+    REQUIRE(made != nullptr);
+    CHECK(split == made + 1);
+    CHECK(split->title == "Break Target");
+    CHECK(split->group == "types");
+    CHECK(split->node.type == "struct.break");
+
+    const std::vector<gs::bp::CatalogEntry> fromValue =
+        gs::bp::catalog(asset, *graph, context, "n60", "value", "");
+    CHECK(hasEntry(fromValue, "struct.break:t1"));
+    CHECK(pinOf(fromValue, "struct.break:t1") == "value");
+    const std::vector<gs::bp::CatalogEntry> searched =
+        gs::bp::catalog(asset, *graph, context, "", "", "break split");
+    CHECK(hasEntry(searched, "struct.break:t1"));
 }
 
 TEST_CASE("R10: the picker puts the block named exactly like the search first, like Unreal's")
