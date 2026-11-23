@@ -2,6 +2,8 @@
 
 #include <QtCore/QAbstractItemModel>
 
+#include <utility>
+
 SelectModel::SelectModel(QObject *parent)
     : QObject(parent)
 {

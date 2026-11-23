@@ -235,7 +235,7 @@ Item {
 
         x: 0
         y: 0
-        width: control.width
+        width: control.leftPadding + control.availableWidth + control.leftPadding
         height: control.band
         enabled: control.enabled
         hoverEnabled: true

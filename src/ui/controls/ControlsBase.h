@@ -1,5 +1,9 @@
 #pragma once
 
+#include <QtCore/QAbstractItemModel>
+#include <QtCore/QList>
+#include <QtCore/QMetaObject>
+#include <QtCore/QStringList>
 #include <QtCore/QVariant>
 #include <QtQml/qqmlregistration.h>
 
