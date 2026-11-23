@@ -15,11 +15,13 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QMetaObject>
+#include <QScreen>
 #include <QtLogging>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <utility>
 #include <variant>
@@ -55,6 +57,18 @@ TouchBackend backendOf(settings::TouchMethod method) noexcept
         break;
     }
     return TouchBackend::Injection;
+}
+
+QSize primaryScreenPixels()
+{
+    const QScreen* screen = QGuiApplication::primaryScreen();
+    if (screen == nullptr) {
+        return {0, 0};
+    }
+    const QSize size = screen->size();
+    const qreal ratio = screen->devicePixelRatio();
+    return QSize(static_cast<int>(std::lround(size.width() * ratio)),
+                 static_cast<int>(std::lround(size.height() * ratio)));
 }
 
 }
@@ -1003,17 +1017,20 @@ void SessionController::start(session::TransportChoice transport, const settings
     video.bitrate = controlOnly ? kControlOnlyBitrate : static_cast<std::uint32_t>(settings.video.bitrateKbps) * 1000U;
     if (showsAppDisplay()) {
         video.source = protocol::VideoSource::VirtualDisplay;
-        const AppDisplaySize display = independentDisplaySize(settings.independentDisplay, m_appDisplayPhone.width(),
-                                                              m_appDisplayPhone.height());
+        const QSize screen = primaryScreenPixels();
+        const AppDisplaySize display =
+            independentDisplaySize(settings.independentDisplay, m_appDisplayPhone.width(), m_appDisplayPhone.height(),
+                                   screen.width(), screen.height());
         video.virtualWidth = static_cast<std::uint16_t>(display.width);
         video.virtualHeight = static_cast<std::uint16_t>(display.height);
         video.virtualDensity = static_cast<std::uint16_t>(display.density);
-        qInfo("independent display of %s: %ux%u at %u dpi (asked for setting %d, phone %dx%d), video at most %u px "
-              "and %u fps",
+        qInfo("independent display of %s: %ux%u at %u dpi (asked for setting %d, phone %dx%d, screen %dx%d), video "
+              "at most %u px and %u fps",
               qUtf8Printable(m_serial), static_cast<unsigned>(video.virtualWidth),
               static_cast<unsigned>(video.virtualHeight), static_cast<unsigned>(video.virtualDensity),
               static_cast<int>(settings.independentDisplay.size), m_appDisplayPhone.width(),
-              m_appDisplayPhone.height(), static_cast<unsigned>(video.maxSize), static_cast<unsigned>(video.maxFps));
+              m_appDisplayPhone.height(), screen.width(), screen.height(), static_cast<unsigned>(video.maxSize),
+              static_cast<unsigned>(video.maxFps));
     }
     options.video = video;
     if (!showsAppDisplay()) {

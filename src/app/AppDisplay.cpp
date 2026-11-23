@@ -40,18 +40,41 @@ int shortSideOf(settings::AppDisplayPreset preset)
     case settings::AppDisplayPreset::P1440:
         return 1440;
     case settings::AppDisplayPreset::Same:
+    case settings::AppDisplayPreset::Screen:
     case settings::AppDisplayPreset::Custom:
         break;
     }
     return 0;
 }
 
+AppDisplaySize screenDisplaySize(int naturalWidth, int naturalHeight, int screenWidth,
+                                 int screenHeight)
+{
+    if (naturalWidth <= 0 || naturalHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) {
+        return {};
+    }
+    const int screenLong = std::max(screenWidth, screenHeight);
+    const int screenShort = std::min(screenWidth, screenHeight);
+    const int shortSide =
+        std::clamp(std::min(naturalWidth, naturalHeight), kMinimumSide, kMaximumSide);
+    const double scale = static_cast<double>(screenLong) / screenShort;
+    const int longSide = aligned(static_cast<int>(std::lround(shortSide * scale)));
+    const bool widthIsLong = screenWidth >= screenHeight;
+    AppDisplaySize size;
+    size.width = widthIsLong ? longSide : shortSide;
+    size.height = widthIsLong ? shortSide : longSide;
+    return size;
 }
 
-AppDisplaySize independentDisplaySize(const settings::IndependentDisplay& setting, int naturalWidth, int naturalHeight)
+}
+
+AppDisplaySize independentDisplaySize(const settings::IndependentDisplay& setting, int naturalWidth,
+                                      int naturalHeight, int screenWidth, int screenHeight)
 {
     AppDisplaySize size;
-    if (const int shortSide = shortSideOf(setting.size); shortSide > 0) {
+    if (setting.size == settings::AppDisplayPreset::Screen) {
+        size = screenDisplaySize(naturalWidth, naturalHeight, screenWidth, screenHeight);
+    } else if (const int shortSide = shortSideOf(setting.size); shortSide > 0) {
         if (const int longSide = longSideOf(shortSide, naturalWidth, naturalHeight); longSide > 0) {
             const bool widthIsLong = naturalWidth >= naturalHeight;
             size.width = widthIsLong ? longSide : shortSide;

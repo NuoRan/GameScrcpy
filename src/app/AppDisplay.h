@@ -13,6 +13,7 @@ struct AppDisplaySize {
 };
 
 [[nodiscard]] AppDisplaySize independentDisplaySize(const settings::IndependentDisplay& setting, int naturalWidth,
-                                                    int naturalHeight);
+                                                    int naturalHeight, int screenWidth = 0,
+                                                    int screenHeight = 0);
 
 }

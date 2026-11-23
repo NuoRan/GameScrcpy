@@ -47,6 +47,53 @@ TEST_CASE("R10: a preset without a known phone size falls back to the phone's ow
     CHECK(independentDisplaySize(preset(AppDisplayPreset::P1080), -1, 2712) == AppDisplaySize{0, 0, 0});
 }
 
+TEST_CASE("R10: the computer screen gives the independent display its shape and the phone's short side")
+{
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 1920, 1080) ==
+          AppDisplaySize{1920, 1080, 0});
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1440, 3200, 2560, 1440) ==
+          AppDisplaySize{2560, 1440, 0});
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2400, 3440, 1440) ==
+          AppDisplaySize{2584, 1080, 0});
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), kTallWidth, kTallHeight, 1920, 1200) ==
+          AppDisplaySize{1952, 1220, 0});
+}
+
+TEST_CASE("R10: a portrait computer screen gives a portrait independent display")
+{
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 1080, 1920) ==
+          AppDisplaySize{1080, 1920, 0});
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 1440, 2560) ==
+          AppDisplaySize{1080, 1920, 0});
+}
+
+TEST_CASE("R10: without the computer screen's size the same preset gives the phone's own size")
+{
+    const AppDisplaySize own = independentDisplaySize(preset(AppDisplayPreset::Same), 1080, 2340);
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340) == own);
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 0, 1080) == own);
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 1920, -1) == own);
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 0, 0, 1920, 1080) == own);
+}
+
+TEST_CASE("R10: an extreme screen shape keeps the largest side and the phone's short side")
+{
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 3200, 400) ==
+          AppDisplaySize{8192, 1080, 0});
+    CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 400, 3200) ==
+          AppDisplaySize{1080, 8192, 0});
+}
+
+TEST_CASE("R10: the computer screen's preset takes the density as the others do")
+{
+    IndependentDisplay setting = preset(AppDisplayPreset::Screen);
+    setting.density = 420;
+    CHECK(independentDisplaySize(setting, 1080, 2340, 1920, 1080) == AppDisplaySize{1920, 1080, 420});
+
+    setting.density = 10;
+    CHECK(independentDisplaySize(setting, 1080, 2340, 1920, 1080).density == 72);
+}
+
 TEST_CASE("R10: a custom size is rounded to a multiple of eight and kept in range")
 {
     IndependentDisplay setting;

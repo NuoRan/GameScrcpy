@@ -44,6 +44,20 @@ TEST_CASE("changed settings survive a save and a load, and only they are written
     CHECK(loaded.document == settings);
 }
 
+TEST_CASE("R10: an independent display set to the computer screen's shape survives a save and a load")
+{
+    CHECK(kAppDisplayPresetNames[static_cast<std::size_t>(AppDisplayPreset::Screen)] == "screen");
+    Settings settings;
+    settings.independentDisplay.size = AppDisplayPreset::Screen;
+    const std::string json = save(settings);
+    CHECK(json.find("\"size\": \"screen\"") != std::string::npos);
+    const Loaded<Settings> loaded = load<Settings>(json);
+    CHECK(loaded.usable);
+    CHECK(loaded.diagnostics.empty());
+    CHECK(loaded.document.independentDisplay.size == AppDisplayPreset::Screen);
+    CHECK(loaded.document == settings);
+}
+
 TEST_CASE("a wrong value resets that setting alone and says where")
 {
     const Loaded<Settings> loaded = load<Settings>(R"({"format": "gamescrcpy.settings", "version": 1,
