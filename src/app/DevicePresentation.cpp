@@ -25,7 +25,7 @@ int stageOf(SessionPhase phase)
 }
 
 DevicePresentation DevicePresentation::of(SessionPhase phase, const std::optional<session::SessionFailure>& failure,
-                                          bool listed, adb::DeviceState state)
+                                          bool listed, adb::DeviceState state, bool reconnecting)
 {
     switch (phase) {
     case SessionPhase::Streaming:
@@ -47,6 +47,9 @@ DevicePresentation DevicePresentation::of(SessionPhase phase, const std::optiona
     }
     if (!listed) {
         return {tr("Not detected"), Tone::Idle, -1, false, 4};
+    }
+    if (reconnecting) {
+        return {tr("Reconnecting"), Tone::Warn, -1, false, 2};
     }
     switch (state) {
     case adb::DeviceState::Device:

@@ -119,3 +119,21 @@ TEST_CASE("a phone found by mDNS goes by the serial in its service name")
     CHECK(DevicePresentation::serviceLabel("adb--x") == "adb--x");
     CHECK(DevicePresentation::serviceLabel("adb-TRAILING-") == "adb-TRAILING-");
 }
+
+TEST_CASE("R10: a wireless phone that just left adb's list says it is reconnecting instead of online")
+{
+    const auto graced = DevicePresentation::of(SessionPhase::Idle, std::nullopt, true, DeviceState::Device, true);
+    CHECK(graced.pill == DevicePresentation::of(SessionPhase::Reconnecting, std::nullopt, true, DeviceState::Device).pill);
+    CHECK(graced.tone == Tone::Warn);
+    CHECK(graced.rank == 2);
+    CHECK_FALSE(graced.failed);
+    CHECK(graced.stage == -1);
+
+    const auto online = DevicePresentation::of(SessionPhase::Idle, std::nullopt, true, DeviceState::Device, false);
+    CHECK(online.tone == Tone::Ok);
+    CHECK(online.pill != graced.pill);
+
+    const auto gone = DevicePresentation::of(SessionPhase::Idle, std::nullopt, false, DeviceState::Device, true);
+    CHECK(gone.tone == Tone::Idle);
+    CHECK(gone.rank == 4);
+}

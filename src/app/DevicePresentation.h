@@ -21,7 +21,7 @@ struct DevicePresentation {
 
     [[nodiscard]] static DevicePresentation of(session::SessionPhase phase,
                                                const std::optional<session::SessionFailure>& failure, bool listed,
-                                               adb::DeviceState state);
+                                               adb::DeviceState state, bool reconnecting = false);
     [[nodiscard]] static DevicePresentation ofAoa(session::SessionPhase phase,
                                                   const std::optional<session::SessionFailure>& failure, bool listed,
                                                   bool driverReady);
