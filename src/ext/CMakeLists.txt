@@ -33,5 +33,5 @@ add_library(gs_ext STATIC
 add_library(gs::ext ALIAS gs_ext)
 
 target_include_directories(gs_ext PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(gs_ext PRIVATE gs::miniz gs::nlohmann_json gs::platform)
+target_link_libraries(gs_ext PUBLIC gs::base PRIVATE gs::miniz gs::nlohmann_json gs::platform)
 gs_apply_compiler_policy(gs_ext)

@@ -7,8 +7,6 @@
 
 #include <doctest/doctest.h>
 
-#include <QTemporaryDir>
-
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -391,9 +389,8 @@ TEST_CASE("R10: references find the object blocks that use an API member")
 
 TEST_CASE("R10: references in a folder search every blueprint of a profile")
 {
-    const QTemporaryDir temp;
-    REQUIRE(temp.isValid());
-    const std::filesystem::path folder(temp.path().toStdWString());
+    const bp_test::Scratch temp;
+    const std::filesystem::path& folder = temp.path();
     std::filesystem::create_directories(folder / "controls");
     writeFile(folder / "logic.gsbp", R"json({
   "format": "gamescrcpy.blueprint",
@@ -452,9 +449,8 @@ TEST_CASE("R10: references in a folder search every blueprint of a profile")
 
 TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
 {
-    const QTemporaryDir temp;
-    REQUIRE(temp.isValid());
-    const std::filesystem::path folder(temp.path().toStdWString());
+    const bp_test::Scratch temp;
+    const std::filesystem::path& folder = temp.path();
     std::filesystem::create_directories(folder / "controls");
     writeFile(folder / "library.gsbp", R"json({
   "format": "gamescrcpy.blueprint",
@@ -517,9 +513,8 @@ TEST_CASE("R10: references in a folder keep file-local kinds in their own file")
 
 TEST_CASE("R10: references in a folder read the open text of a blueprint that is not saved")
 {
-    const QTemporaryDir temp;
-    REQUIRE(temp.isValid());
-    const std::filesystem::path folder(temp.path().toStdWString());
+    const bp_test::Scratch temp;
+    const std::filesystem::path& folder = temp.path();
     std::filesystem::create_directories(folder);
     writeFile(folder / "logic.gsbp", R"json({
   "format": "gamescrcpy.blueprint",

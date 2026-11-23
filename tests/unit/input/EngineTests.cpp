@@ -1034,7 +1034,7 @@ TEST_CASE("R11: a stick that goes through zero keeps one finger down and only mo
     h.engine.buttonDown(source("KeyA"), ms(0));
     const std::uint8_t stick = lastPoint(h.recorder).pointerId;
     std::size_t downs = 0;
-    TouchPoint centre;
+    gs::protocol::TouchPoint centre{};
     for (const auto& frame : h.recorder.frames) {
         for (const auto& point : frame.points) {
             if (point.action == TouchAction::Down) {

@@ -7,8 +7,6 @@
 
 #include <doctest/doctest.h>
 
-#include <QTemporaryDir>
-
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
@@ -951,9 +949,8 @@ TEST_CASE("R10: JSDoc tags work on one line as they do on separate lines")
 
 TEST_CASE("R10: the context reads the profile, the resources, the library and the blueprints")
 {
-    const QTemporaryDir temp;
-    REQUIRE(temp.isValid());
-    const std::filesystem::path folder(temp.path().toStdWString());
+    const bp_test::Scratch temp;
+    const std::filesystem::path& folder = temp.path();
     writeFile(folder / "profile.json",
               R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"T"},
                   "controls":[{"id":"fire","name":"Fire","type":"hold","anchor":"bottomRight",

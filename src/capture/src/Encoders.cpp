@@ -902,17 +902,17 @@ struct AudioEncoder::State {
         }
         const auto rate = static_cast<UINT32>(kSoundRate);
         const auto count = static_cast<UINT32>(channels);
-        ComPtr<IMFMediaType> encoded;
+        ComPtr<IMFMediaType> aac;
         ComPtr<IMFMediaType> raw;
         const bool typed =
-            SUCCEEDED(MFCreateMediaType(&encoded)) && SUCCEEDED(encoded->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio)) &&
-            SUCCEEDED(encoded->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_AAC)) &&
-            SUCCEEDED(encoded->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16)) &&
-            SUCCEEDED(encoded->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, rate)) &&
-            SUCCEEDED(encoded->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, count)) &&
-            SUCCEEDED(encoded->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, kSoundBytesPerSecond)) &&
-            SUCCEEDED(encoded->SetUINT32(MF_MT_AAC_PAYLOAD_TYPE, 0)) &&
-            SUCCEEDED(transform.mft->SetOutputType(0, encoded.Get(), 0)) && SUCCEEDED(MFCreateMediaType(&raw)) &&
+            SUCCEEDED(MFCreateMediaType(&aac)) && SUCCEEDED(aac->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio)) &&
+            SUCCEEDED(aac->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_AAC)) &&
+            SUCCEEDED(aac->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16)) &&
+            SUCCEEDED(aac->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, rate)) &&
+            SUCCEEDED(aac->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, count)) &&
+            SUCCEEDED(aac->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, kSoundBytesPerSecond)) &&
+            SUCCEEDED(aac->SetUINT32(MF_MT_AAC_PAYLOAD_TYPE, 0)) &&
+            SUCCEEDED(transform.mft->SetOutputType(0, aac.Get(), 0)) && SUCCEEDED(MFCreateMediaType(&raw)) &&
             SUCCEEDED(raw->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio)) &&
             SUCCEEDED(raw->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM)) &&
             SUCCEEDED(raw->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16)) &&

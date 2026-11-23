@@ -8,7 +8,7 @@ namespace gs::script::detail {
 
 inline constexpr std::string_view kPreludeName = "<gs>";
 
-inline constexpr std::array<std::string_view, 38> kPreludeParts{
+inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
     R"js(((host) => {
     "use strict";
     const defineProperty = Object.defineProperty;
@@ -7270,7 +7270,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
     });
 });
 )js",
-};
+});
 
 [[nodiscard]] inline const std::string& prelude()
 {

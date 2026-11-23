@@ -11,11 +11,38 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <random>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace bp_test {
+
+class Scratch
+{
+public:
+    Scratch()
+        : m_root(std::filesystem::temp_directory_path() /
+                 ("gs_bp_" + std::to_string(std::random_device{}()) + std::to_string(std::random_device{}())))
+    {
+        std::filesystem::create_directories(m_root);
+    }
+
+    ~Scratch()
+    {
+        std::error_code error;
+        std::filesystem::remove_all(m_root, error);
+    }
+
+    Scratch(const Scratch&) = delete;
+    Scratch& operator=(const Scratch&) = delete;
+
+    [[nodiscard]] const std::filesystem::path& path() const noexcept { return m_root; }
+
+private:
+    std::filesystem::path m_root;
+};
 
 inline std::string readFile(const std::filesystem::path& path)
 {

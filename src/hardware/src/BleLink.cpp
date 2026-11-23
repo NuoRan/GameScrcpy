@@ -96,7 +96,9 @@ std::optional<Result> awaitWithin(Operation operation, std::chrono::milliseconds
         {
             const std::lock_guard lock(state->mutex);
             state->status = status;
-            state->error = status == winrt::Windows::Foundation::AsyncStatus::Error ? sender.ErrorCode() : S_OK;
+            state->error = status == winrt::Windows::Foundation::AsyncStatus::Error
+                               ? static_cast<HRESULT>(sender.ErrorCode())
+                               : S_OK;
             state->done = true;
         }
         state->changed.notify_all();
