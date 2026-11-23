@@ -886,8 +886,14 @@ int main(int argc, char* argv[])
                          });
     }
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
+    const auto quitWhenSmokeDone = [] {
+        QCoreApplication::exit(SmokeWatch::problems() == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
+    };
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
+        if (parser.isSet(smokeTest)) {
+            QObject::connect(hub, &QQuickWindow::frameSwapped, &app, quitWhenSmokeDone, Qt::QueuedConnection);
+        }
         auto first = std::make_shared<QMetaObject::Connection>();
         *first = QObject::connect(hub, &QQuickWindow::frameSwapped, &app, [first, &help] {
             QObject::disconnect(*first);
@@ -951,16 +957,10 @@ int main(int argc, char* argv[])
                 qWarning("%s not created: %s", qUtf8Printable(name), qUtf8Printable(component.errorString()));
             }
         }
-        auto* window = engine.rootObjects().isEmpty()
-                           ? nullptr
-                           : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
-        if (window == nullptr) {
+        if (engine.rootObjects().isEmpty() || qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst()) == nullptr) {
             SmokeWatch::report();
             return EXIT_FAILURE;
         }
-        QObject::connect(window, &QQuickWindow::frameSwapped, &app,
-                         [] { QCoreApplication::exit(SmokeWatch::problems() == 0 ? EXIT_SUCCESS : EXIT_FAILURE); },
-                         Qt::QueuedConnection);
     }
 
     int code = QGuiApplication::exec();

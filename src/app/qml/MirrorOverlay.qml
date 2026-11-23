@@ -73,7 +73,7 @@ Item {
     readonly property bool playing: !editing || trying
     readonly property int editingTop: titleBar.titleHeight + Theme.size.workbenchBar
     readonly property int editingRight: Theme.size.workbenchSidebar
-    readonly property int editingBottom: keymapEditor.toolsRoom
+    readonly property int editingBottom: Theme.size.toolbar + 2 * Theme.space.md
     readonly property var taskRuns: DeviceManager.taskRuns.filter(run => run.serial === overlay.serial)
     readonly property string taskText: taskRuns.length === 0 ? ""
                                        : taskRuns.length === 1 ? qsTr("Task: %1").arg(taskRuns[0].name)
@@ -1973,18 +1973,28 @@ Item {
         onDismissed: DeviceManager.dismissLatencyTest(overlay.serial)
     }
 
-    KeymapEditor {
-        id: keymapEditor
+    Loader {
+        id: keymapEditorLoader
 
-        objectName: "keymapEditor"
         anchors.fill: parent
-        visible: overlay.editing
-        serial: overlay.serial
-        editor: overlay.editor
-        picture: overlay.pictureRect
-        noPicture: overlay.noPicture
-        barTop: titleBar.titleHeight
-        onNotify: (message, icon) => overlay.toast(message, icon)
+        active: overlay.editing
+        sourceComponent: keymapEditorComponent
+    }
+
+    Component {
+        id: keymapEditorComponent
+
+        KeymapEditor {
+            id: keymapEditor
+
+            objectName: "keymapEditor"
+            serial: overlay.serial
+            editor: overlay.editor
+            picture: overlay.pictureRect
+            noPicture: overlay.noPicture
+            barTop: titleBar.titleHeight
+            onNotify: (message, icon) => overlay.toast(message, icon)
+        }
     }
 
     LogicImportDialog {
@@ -2257,10 +2267,10 @@ Item {
     Item {
         id: toastArea
 
-        x: overlay.editing ? keymapEditor.view.x : 0
-        y: overlay.editing ? keymapEditor.view.y : 0
-        width: overlay.editing ? keymapEditor.view.width : overlay.width
-        height: overlay.editing ? keymapEditor.view.height : overlay.height
+        x: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.x : 0
+        y: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.y : 0
+        width: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.width : overlay.width
+        height: overlay.editing && keymapEditorLoader.item ? keymapEditorLoader.item.view.height : overlay.height
     }
 
     Toast {
@@ -2279,9 +2289,11 @@ Item {
         id: aiCorner
 
         objectName: "mirrorAiCorner"
-        window: overlay.editing ? (keymapEditor.logicShown ? "logic" : "editor") : "mirror"
+        window: overlay.editing ? ((keymapEditorLoader.item !== null && keymapEditorLoader.item.logicShown) ? "logic"
+                                                                                                    : "editor")
+                                : "mirror"
         allowed: !overlay.mini && (overlay.editing || AppSettings.values["assistant.mirrorBubble"] === true)
-        editorUnsaved: keymapEditor.unsaved
+        editorUnsaved: keymapEditorLoader.item !== null && keymapEditorLoader.item.unsaved
         context: {
             const mirror = DeviceManager.mirrors.find(each => each.serial === overlay.serial) ?? {}
             const profile = overlay.editing ? (mirror.editingId ?? overlay.profileId) : overlay.profileId
@@ -2292,7 +2304,7 @@ Item {
                 app: overlay.foregroundApp,
                 profile: profile,
                 profileName: entry.name ?? overlay.profileName,
-                selection: overlay.editing ? keymapEditor.selectionText : ""
+                selection: overlay.editing && keymapEditorLoader.item !== null ? keymapEditorLoader.item.selectionText : ""
             }
         }
     }

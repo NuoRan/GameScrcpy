@@ -30,6 +30,7 @@ constexpr std::int64_t kFallbackFrameUs = 33'333;
 constexpr std::int64_t kLongestGapUs = 5'000'000;
 constexpr std::int64_t kUnknownGap = -1;
 constexpr std::chrono::milliseconds kStatusPeriod{2000};
+constexpr std::chrono::seconds kOpenBudget{30};
 constexpr std::uint64_t kStatusCycle = 40;
 constexpr std::uint64_t kStatusStepsPerPercent = 5;
 constexpr int kStatusBattery = 82;
@@ -153,6 +154,14 @@ bool DemoFeed::start()
     std::future<QString> opened = promise.get_future();
     m_player = std::jthread(
         [this, ready = std::move(promise)](const std::stop_token& token) mutable { run(token, ready); });
+    const std::future_status ready = opened.wait_for(kOpenBudget);
+    if (ready == std::future_status::timeout) {
+        stop();
+        setProblem(QCoreApplication::translate("DemoFeed", "The recording %1 did not open within %2 seconds.")
+                       .arg(QString::fromStdWString(m_recording.wstring()))
+                       .arg(std::chrono::seconds(kOpenBudget).count()));
+        return false;
+    }
     if (QString reason = opened.get(); !reason.isEmpty()) {
         stop();
         setProblem(std::move(reason));
