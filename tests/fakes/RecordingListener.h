@@ -58,6 +58,13 @@ public:
             m_stalls.push_back(stall);
         });
     }
+    void onKeyFrameWait(bool waiting) override
+    {
+        record([&] {
+            m_videoThreadCorrect = m_videoThreadCorrect && m_videoThread == std::this_thread::get_id();
+            m_keyFrameWaits.push_back(waiting);
+        });
+    }
     void onAudioOpened() override
     {
         record([&] {
@@ -117,6 +124,11 @@ public:
         return waitFor(timeout, [&] { return m_stalls.size() >= count; });
     }
 
+    bool waitForKeyFrameWaits(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_keyFrameWaits.size() >= count; });
+    }
+
     bool waitForAudio(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
     {
         return waitFor(timeout, [&] { return m_audio.size() >= count; });
@@ -158,6 +170,7 @@ public:
     [[nodiscard]] std::vector<Heartbeat> heartbeats() const { return copy(m_heartbeats); }
     [[nodiscard]] std::vector<VideoRecord> video() const { return copy(m_video); }
     [[nodiscard]] std::vector<VideoStall> stalls() const { return copy(m_stalls); }
+    [[nodiscard]] std::vector<bool> keyFrameWaits() const { return copy(m_keyFrameWaits); }
     [[nodiscard]] std::vector<protocol::ToClientMessage> messages() const { return copy(m_messages); }
 
     [[nodiscard]] std::size_t videoOpenings() const { return locked([&] { return m_videoOpenings; }); }
@@ -212,6 +225,7 @@ private:
     std::vector<Heartbeat> m_heartbeats;
     std::vector<VideoRecord> m_video;
     std::vector<VideoStall> m_stalls;
+    std::vector<bool> m_keyFrameWaits;
     std::thread::id m_videoThread;
     std::size_t m_videoOpenings = 0;
     std::size_t m_videoClosings = 0;

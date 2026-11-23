@@ -65,6 +65,7 @@ public:
     virtual void onVideoClosed() {}
     virtual void onVideoPacket(const protocol::MediaPacket&) {}
     virtual void onVideoStall(const VideoStall&) {}
+    virtual void onKeyFrameWait(bool) {}
     virtual void onAudioOpened() {}
     virtual void onAudioClosed() {}
     virtual void onAudioPacket(const protocol::MediaPacket&) {}

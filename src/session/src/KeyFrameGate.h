@@ -17,6 +17,7 @@ public:
     struct Decision {
         bool deliver = true;
         bool askKeyFrame = false;
+        std::optional<bool> keyFrameWait;
         std::optional<VideoStall> stall;
     };
 
@@ -47,6 +48,7 @@ public:
             m_lost = 0;
             m_requests = 0;
             m_retryUs = firstRetryUs(roundTripUs);
+            decision.keyFrameWait = true;
             ask(decision, nowUs);
         } else if (!keyFrame && nowUs - m_askedUs >= m_retryUs) {
             ask(decision, nowUs);
@@ -56,6 +58,7 @@ public:
             std::min<std::uint64_t>(std::uint64_t{m_lost} + lostBefore, std::numeric_limits<std::uint32_t>::max()));
         if (keyFrame) {
             m_waiting = false;
+            decision.keyFrameWait = false;
             decision.stall = VideoStall{.waited = std::chrono::microseconds(nowUs - m_sinceUs),
                                         .lostPackets = m_lost,
                                         .keyFrameRequests = m_requests};

@@ -375,3 +375,27 @@ TEST_CASE("R10: turning the screen off again still reaches a phone the reported 
 
     CHECK(rig.stop());
 }
+
+TEST_CASE("R10: a picture that waits for a key frame asks for one every second and stops once it decodes")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    const std::array<std::uint8_t, 6> early{0, 0, 0, 1, 0x41, 0x9A};
+    options.videoPackets.push_back(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 33'000, 9'000, early));
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+
+    const auto requests = [&rig] { return rig.device().received<protocol::RequestKeyFrame>().size(); };
+    REQUIRE(settle([&requests] { return requests() >= 3; }, 10s));
+
+    for (const protocol::Bytes& packet : recordedVideo()) {
+        REQUIRE(rig.device().sendVideoBytes(packet));
+    }
+    REQUIRE(settle([&rig] { return rig.controller().snapshots()->offered() > 0; }, 10s));
+
+    const std::size_t asked = requests();
+    CHECK_FALSE(settle([&requests, asked] { return requests() > asked; }, 2s));
+
+    CHECK(rig.stop());
+}
