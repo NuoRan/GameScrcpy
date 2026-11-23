@@ -1539,6 +1539,36 @@ TEST_CASE("R10: a script press the phone refuses is not followed by moves or a l
     CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers);
 }
 
+TEST_CASE("R11: a refused script press gives its pointer back to the next press")
+{
+    const auto profile = profileOf(kLogicProfile);
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    const auto watch = std::make_shared<Observer>();
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(channel, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    host.attach(channel, profile, watch, 0us);
+
+    host.holdGesture(channel.get(), 41, {0.3, 0.5}, 1000us);
+    REQUIRE(sink.frames.size() == 1);
+    CHECK(sink.frames[0].points[0].pointerId == InputHost::kEnginePointers);
+
+    sink.refusals = 1;
+    host.tap(channel.get(), 42, {0.7, 0.5}, 10ms, 2000us);
+    CHECK(sink.frames.size() == 1);
+
+    host.tap(channel.get(), 43, {0.5, 0.5}, 10ms, 3000us);
+    REQUIRE(sink.frames.size() == 2);
+    CHECK(sink.frames[1].points[0].action == protocol::TouchAction::Down);
+    CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers + 1);
+    host.wake(20000us);
+    REQUIRE(sink.frames.size() == 3);
+    CHECK(sink.frames[2].points[0].action == protocol::TouchAction::Up);
+    CHECK(sink.frames[2].points[0].pointerId == InputHost::kEnginePointers + 1);
+}
+
 TEST_CASE("R10: a script move the phone refuses is not queued and the next move carries the newest position")
 {
     const auto profile = profileOf(kLogicProfile);

@@ -499,6 +499,7 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .keywords = GS_TRANSLATE_NOOP("Commands", "reboot recovery restore mode"),
          .icon = "refresh-cw",
          .group = "device.reboot",
+         .groupTitle = GS_TRANSLATE_NOOP("Commands", "Restart the phone"),
          .enabled = canReboot,
          .run = [&host](const DeviceFacts& facts) { host.requestReboot(facts.serial, 1); }});
     add(table, host,
@@ -507,6 +508,7 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .keywords = GS_TRANSLATE_NOOP("Commands", "reboot bootloader fastboot flash"),
          .icon = "refresh-cw",
          .group = "device.reboot",
+         .groupTitle = GS_TRANSLATE_NOOP("Commands", "Restart the phone"),
          .enabled = canReboot,
          .run = [&host](const DeviceFacts& facts) { host.requestReboot(facts.serial, 2); }});
     add(table, host,
