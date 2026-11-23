@@ -34,13 +34,6 @@ constexpr std::uint16_t kGoogle = 0x18D1;
 constexpr std::uint16_t kFirstAccessory = 0x2D00;
 constexpr std::uint16_t kLastAccessory = 0x2D05;
 
-struct Functions {
-    bool adb = false;
-    bool mtp = false;
-    bool aoa = false;
-    bool winUsb = false;
-};
-
 bool equalsIgnoringCase(std::wstring_view a, std::wstring_view b) noexcept
 {
     return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](wchar_t x, wchar_t y) {
@@ -149,7 +142,7 @@ std::vector<std::wstring> nodeTexts(DEVINST node, ULONG property)
     return texts;
 }
 
-void describe(DEVINST node, Functions& functions, bool child)
+void describe(DEVINST node, UsbFunctions& functions, bool child)
 {
     bool adb = false;
     for (const std::wstring& compatible : nodeTexts(node, CM_DRP_COMPATIBLEIDS)) {
@@ -159,7 +152,7 @@ void describe(DEVINST node, Functions& functions, bool child)
                    startsWithIgnoringCase(compatible, L"USB\\MS_COMP_MTP")) {
             functions.mtp = true;
         } else if (startsWithIgnoringCase(compatible, L"USB\\Class_ff&SubClass_ff&Prot_00")) {
-            functions.aoa = true;
+            functions.vendor = true;
         }
     }
     functions.adb = functions.adb || adb;
@@ -169,9 +162,9 @@ void describe(DEVINST node, Functions& functions, bool child)
     }
 }
 
-Functions functionsOf(DEVINST device)
+UsbFunctions functionsOf(DEVINST device)
 {
-    Functions functions;
+    UsbFunctions functions;
     describe(device, functions, false);
     DEVINST child = 0;
     for (CONFIGRET found = CM_Get_Child(&child, device, 0); found == CR_SUCCESS;
@@ -229,6 +222,11 @@ std::optional<UsbInstance> usbInstanceOf(std::wstring_view instanceId)
     return parseInstance(instanceId);
 }
 
+bool mayBeUsbPhone(const UsbFunctions& functions, bool accessory) noexcept
+{
+    return functions.adb || functions.mtp || accessory || (functions.vendor && functions.winUsb);
+}
+
 std::vector<UsbPhone> listUsbPhones()
 {
     std::vector<UsbPhone> phones;
@@ -252,11 +250,12 @@ std::vector<UsbPhone> listUsbPhones()
             log::debug(kLog, "USB device {} left out: it is one interface of a composite device", narrow(id.data()));
             continue;
         }
-        const Functions functions = functionsOf(info.DevInst);
+        const UsbFunctions functions = functionsOf(info.DevInst);
         const bool accessory = instance->vendorId == kGoogle && instance->productId >= kFirstAccessory &&
                                instance->productId <= kLastAccessory;
-        if (!functions.adb && !functions.mtp && !functions.aoa && !accessory) {
-            log::debug(kLog, "USB device {} (VID_{:04X} PID_{:04X}) left out: no ADB, MTP or AOA interface",
+        if (!mayBeUsbPhone(functions, accessory)) {
+            log::debug(kLog, "USB device {} (VID_{:04X} PID_{:04X}) left out: no ADB or MTP interface, and no vendor "
+                             "interface with the WinUSB driver",
                        narrow(id.data()), instance->vendorId, instance->productId);
             continue;
         }

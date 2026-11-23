@@ -34,7 +34,15 @@ struct UsbInstance {
     bool interfaceOf = false;
 };
 
+struct UsbFunctions {
+    bool adb = false;
+    bool mtp = false;
+    bool vendor = false;
+    bool winUsb = false;
+};
+
 [[nodiscard]] std::optional<UsbInstance> usbInstanceOf(std::wstring_view instanceId);
+[[nodiscard]] bool mayBeUsbPhone(const UsbFunctions& functions, bool accessory) noexcept;
 [[nodiscard]] std::vector<UsbPhone> listUsbPhones();
 [[nodiscard]] std::string usbLibraryVersion();
 
