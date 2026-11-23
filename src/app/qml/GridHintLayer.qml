@@ -28,9 +28,9 @@ Item {
         aiming: layer.aimingControls
         picture: layer.pictureRect
         shown: layer.hintsShown
-        restingOpacity: (AppSettings.values["keymap.hintOpacity"] ?? 60) / 100
+        restingOpacity: AppSettings.values["keymap.hintOpacity"] / 100
         intro: AppSettings.values["keymap.hintIntro"] !== false
-        introDuration: AppSettings.values["keymap.hintIntroMs"] ?? Theme.motion.hintIntro
+        introDuration: AppSettings.values["keymap.hintIntroMs"]
         introKey: layer.profileKey
     }
 

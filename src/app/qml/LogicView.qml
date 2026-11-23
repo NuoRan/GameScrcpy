@@ -1786,7 +1786,6 @@ Item {
         tourKey: "logic"
         settings: AppSettings
         startWhen: view.visible && view.blueprint && !AppSettings.toursQuiet
-        version: view.tourNodes + view.tourWires
         steps: [
             {
                 centered: true,

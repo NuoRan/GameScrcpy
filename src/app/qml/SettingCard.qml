@@ -13,6 +13,7 @@ Card {
     property string iconPath
     property string tone
     property bool custom: false
+    property bool built: true
     default property alias rows: list.data
     readonly property int inset: Theme.space.lg + Theme.space.xxs
     readonly property bool hasIcon: card.iconName !== "" || card.iconPath !== ""
@@ -25,8 +26,11 @@ Card {
         }
         return found
     }
-    readonly property bool matched: settingRows.length === 0 ? !card.custom : settingRows.some(row => row.matched)
-    readonly property bool restorable: !SettingsCatalog.searching && settingRows.some(row => row.matched && row.changed)
+    readonly property bool matched: card.built && settingRows.some(row => row.matched)
+    readonly property bool restorable: card.built && !SettingsCatalog.searching
+                                      && settingRows.some(row => row.matched && row.changed)
+    readonly property bool shown: !SettingsCatalog.searching && card.built
+                                  && (card.custom || settingRows.some(row => row.matched))
 
     function restoreAll() {
         for (const row of settingRows) {
@@ -36,7 +40,7 @@ Card {
     }
 
     width: parent ? parent.width : implicitWidth
-    visible: card.custom ? !SettingsCatalog.searching : matched
+    visible: card.shown
     padding: 0
     horizontalPadding: 0
 

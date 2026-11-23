@@ -15,6 +15,7 @@ Item {
     property string failure
     property string filter: "all"
     property string fresh
+    property Item freshCard: null
     property int tourBaseProfiles: 0
     property var converting: []
     readonly property var profiles: ProfileLibrary.entries
@@ -246,6 +247,30 @@ Item {
         content.contentY = Math.max(0, Math.min(top - Theme.space.lg, content.contentHeight - content.height))
     }
 
+    function revealFresh(card: Item) {
+        page.freshCard = card
+        page.settleFresh()
+    }
+
+    function settleFresh() {
+        const card = page.freshCard
+        if (card === null) {
+            if (page.fresh !== "" && !page.groups.some(group => group.entries.some(entry => entry.id === page.fresh)))
+                page.fresh = ""
+            return
+        }
+        if (!card.visible) {
+            page.freshCard = null
+            page.fresh = ""
+            return
+        }
+        if (card.height <= 0)
+            return
+        page.freshCard = null
+        page.fresh = ""
+        page.reveal(card)
+    }
+
     onVisibleChanged: {
         if (!visible)
             fresh = ""
@@ -421,6 +446,8 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        onContentHeightChanged: page.settleFresh()
+
         T.ScrollBar.vertical: ScrollBar {}
 
         Column {
@@ -557,13 +584,6 @@ Item {
                                 readonly property var users: page.usersOf(card.modelData.id)
                                 readonly property bool fresh: page.fresh !== "" && card.modelData.id === page.fresh
 
-                                function reveal() {
-                                    cards.forceLayout()
-                                    group.forceLayout()
-                                    groupList.forceLayout()
-                                    page.reveal(card)
-                                }
-
                                 objectName: "profileCard"
                                 width: page.cardWidth
                                 active: card.users.length > 0 || card.fresh
@@ -571,11 +591,15 @@ Item {
                                 horizontalPadding: 0
                                 onFreshChanged: {
                                     if (card.fresh)
-                                        Qt.callLater(card.reveal)
+                                        page.revealFresh(card)
+                                }
+                                onYChanged: {
+                                    if (page.freshCard === card)
+                                        page.settleFresh()
                                 }
                                 Component.onCompleted: {
                                     if (card.fresh)
-                                        Qt.callLater(card.reveal)
+                                        page.revealFresh(card)
                                 }
 
                                 TapHandler {
@@ -1214,7 +1238,6 @@ Item {
         tourKey: "profiles"
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
-        version: page.profiles.length
         steps: [
             {
                 centered: true,

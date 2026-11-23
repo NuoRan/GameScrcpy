@@ -12,7 +12,6 @@ Column {
     property var categories: []
     property int category: -1
     property var opened: ({})
-    property int revision: 0
     property var rows: ({})
     readonly property var tones: ["azure", "orange", "lime", "teal", "rose", "amber"]
     readonly property var questions: {
@@ -30,8 +29,9 @@ Column {
     signal linkActivated(string link)
 
     function setOpen(anchor: string, open: bool) {
-        faq.opened[anchor] = open
-        faq.revision += 1
+        const next = Object.assign({}, faq.opened)
+        next[anchor] = open
+        faq.opened = next
     }
 
     function target(anchor: string): Item {
@@ -53,7 +53,6 @@ Column {
     onCategoriesChanged: {
         faq.category = -1
         faq.opened = {}
-        faq.revision += 1
     }
 
     Flow {
@@ -116,7 +115,7 @@ Column {
 
                     required property var modelData
                     required property int index
-                    readonly property bool open: faq.revision >= 0 && faq.opened[row.modelData.anchor] === true
+                    readonly property bool open: faq.opened[row.modelData.anchor] === true
 
                     objectName: "helpQuestion"
                     width: list.width

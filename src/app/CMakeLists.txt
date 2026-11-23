@@ -129,6 +129,7 @@ qt_add_qml_module(GameScrcpy
         qml/StartPanel.qml
         qml/SwitchSetting.qml
         qml/SyncDialog.qml
+        qml/TabOrder.js
         qml/TaskEntryChoice.qml
         qml/TaskExampleDialog.qml
         qml/TaskSettings.qml
@@ -317,8 +318,6 @@ qt_add_qml_module(GameScrcpy
         InputHost.h
         InputReadGrants.cpp
         InputReadGrants.h
-        ItemOrder.cpp
-        ItemOrder.h
         JsSequence.cpp
         JsSequence.h
         JsonFile.cpp

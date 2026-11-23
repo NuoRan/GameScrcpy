@@ -164,6 +164,12 @@ Window {
         }
     }
 
+    function resetSettingsScope() {
+        const page = settingsPage.item as SettingsPage
+        if (page !== null)
+            page.resetScope()
+    }
+
     function replayTour(key: string) {
         if (key === "setup") {
             setupGuide.show(0, "", "")
@@ -174,27 +180,27 @@ Window {
         case "devices":
             AppSettings.resetTour(key)
             rail.currentIndex = 0
-            Qt.callLater(() => devicesPage.startTour())
+            devicesPage.startTour()
             break
         case "profiles":
             AppSettings.resetTour(key)
             rail.currentIndex = 1
-            Qt.callLater(() => (profilesPage.ensure() as ProfilesPage).startTour())
+            profilesPage.whenReady(item => (item as ProfilesPage).startTour())
             break
         case "tasks":
             AppSettings.resetTour(key)
             rail.currentIndex = 2
-            Qt.callLater(() => (tasksPage.ensure() as TasksPage).startTour())
+            tasksPage.whenReady(item => (item as TasksPage).startTour())
             break
         case "extensions":
             AppSettings.resetTour(key)
             rail.currentIndex = 3
-            Qt.callLater(() => (extensionsPage.ensure() as ExtensionsPage).startTour())
+            extensionsPage.whenReady(item => (item as ExtensionsPage).startTour())
             break
         case "settings":
             AppSettings.resetTour(key)
             rail.currentIndex = 4
-            Qt.callLater(() => (settingsPage.ensure() as SettingsPage).startTour())
+            settingsPage.whenReady(item => (item as SettingsPage).startTour())
             break
         case "assistant":
             AppSettings.resetTour(key)
@@ -554,7 +560,7 @@ Window {
 
         function onSettingsWanted() {
             const settings = settingsPage.ensure() as SettingsPage
-            SettingsCatalog.scoped = false
+            settings.resetScope()
             rail.currentIndex = 4
             settings.open("assistant")
             root.bringForward()
@@ -585,7 +591,7 @@ Window {
                     return
                 if (page === "settings") {
                     const settings = settingsPage.ensure() as SettingsPage
-                    SettingsCatalog.scoped = false
+                    settings.resetScope()
                     rail.currentIndex = index
                     if (section !== "")
                         settings.open(section)
@@ -616,12 +622,12 @@ Window {
                 rail.currentIndex = 3
                 break
             case "hub.settings":
-                SettingsCatalog.scoped = false
+                root.resetSettingsScope()
                 rail.currentIndex = 4
                 break
             case "settings.search":
                 if (rail.currentIndex !== 4) {
-                    SettingsCatalog.scoped = false
+                    root.resetSettingsScope()
                     rail.currentIndex = 4
                 }
                 (settingsPage.ensure() as SettingsPage).focusSearch()
@@ -725,7 +731,7 @@ Window {
         ]
         onActivated: index => {
             if (index === 4)
-                SettingsCatalog.scoped = false
+                root.resetSettingsScope()
         }
 
         UiNavSection {
@@ -931,7 +937,7 @@ Window {
             if (profiles.length > 0) {
                 drop.accept(Qt.CopyAction)
                 rail.currentIndex = 1
-                Qt.callLater(() => (profilesPage.ensure() as ProfilesPage).importUrls(profiles))
+                profilesPage.whenReady(item => (item as ProfilesPage).importUrls(profiles))
                 return
             }
             const found = packageDrop.packagesIn(drop.urls)

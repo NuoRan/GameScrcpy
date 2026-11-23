@@ -623,3 +623,28 @@ TEST_CASE("R10: a placed component's control information carries the settings of
     CHECK(context->controls[0].settings[1].label == "loud");
     CHECK(context->controls[1].settings.empty());
 }
+
+TEST_CASE("R10: the component details map has every component and keeps pace with the library")
+{
+    QTemporaryDir mine;
+    REQUIRE(mine.isValid());
+    ComponentLibrary library(examplesFolder(), pathOf(mine));
+    const int before = library.revision();
+    const QVariantMap details = library.details();
+    CHECK(details.size() == library.examples().size() + library.mine().size());
+    for (const QVariant& each : library.examples()) {
+        const QVariantMap entry = each.toMap();
+        const QString ref = entry.value(QStringLiteral("ref")).toString();
+        INFO(ref.toStdString());
+        REQUIRE(details.contains(ref));
+        CHECK(details.value(ref).toMap() == library.info(ref));
+        CHECK(details.value(ref).toMap().value(QStringLiteral("icon")).toString()
+              == entry.value(QStringLiteral("icon")).toString());
+    }
+    CHECK(library.details().value(QStringLiteral("mine/none")).toMap().isEmpty());
+    const QString made = library.add(QStringLiteral("Pace"));
+    CHECK(library.revision() > before);
+    REQUIRE_FALSE(made.isEmpty());
+    CHECK(library.details().contains(made));
+    CHECK(library.details().value(made).toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Pace"));
+}

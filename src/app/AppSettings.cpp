@@ -349,9 +349,8 @@ QVariantMap AppSettings::values() const
 {
     QVariantMap values;
     for (const settings::Entry& entry : settings::catalog()) {
-        if (const auto value = settings::valueOf(m_file.document(), entry.path)) {
-            values.insert(QString::fromStdString(entry.path), toVariant(*value));
-        }
+        const auto value = settings::valueOf(m_file.document(), entry.path);
+        values.insert(QString::fromStdString(entry.path), toVariant(value ? *value : entry.defaultValue));
     }
     return values;
 }

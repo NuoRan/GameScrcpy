@@ -36,11 +36,8 @@ Item {
     signal packageChosen(string url)
     signal tourRequested(string key)
 
-    Component.onCompleted: SettingsCatalog.scoped = false
     onVisibleChanged: {
-        if (page.visible)
-            SettingsCatalog.scoped = false
-        else
+        if (!page.visible)
             page.highlighted = ""
     }
     onCapabilitiesChanged: {
@@ -1823,7 +1820,6 @@ Item {
         tourKey: "extensions"
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
-        version: page.extensions.length
         steps: [
             {
                 centered: true,

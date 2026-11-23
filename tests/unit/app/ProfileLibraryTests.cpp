@@ -1186,3 +1186,21 @@ TEST_CASE("R10: a profile made, imported or copied under a name already shown ge
     const QString second = library.duplicate(QStringLiteral("shooter"));
     CHECK(library.find(second)->name == QStringLiteral("Shooter copy (2)"));
 }
+
+TEST_CASE("R10: the usage map names every profile that uses a component, keyed by the component")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir profiles(root.filePath(QStringLiteral("profiles")));
+    REQUIRE(profiles.mkpath(QStringLiteral("demo")));
+    write(profiles.filePath(QStringLiteral("demo/profile.json")), kComponentDemo);
+    QStringList discarded;
+    ProfileLibrary library(pathOf(profiles.path()), deletingFolders(discarded));
+    const QVariantMap usage = library.usage();
+    REQUIRE(usage.contains(QStringLiteral("mine/combo")));
+    CHECK(usage.value(QStringLiteral("mine/combo")).toList() == library.usersOf(QStringLiteral("mine/combo")));
+    CHECK(usage.value(QStringLiteral("examples/burst")).toList().size() == 1);
+    CHECK_FALSE(usage.contains(QStringLiteral("mine/other")));
+    CHECK(usage.size() == 2);
+}

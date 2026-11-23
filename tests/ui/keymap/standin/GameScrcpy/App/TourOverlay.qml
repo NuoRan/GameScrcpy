@@ -6,7 +6,6 @@ Item {
     property var steps: []
     property bool startWhen: false
     property bool advance: false
-    property int version: 0
     property int step: -1
     property bool running: false
 

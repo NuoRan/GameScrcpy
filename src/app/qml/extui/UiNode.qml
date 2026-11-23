@@ -20,51 +20,6 @@ Item {
     readonly property bool usable: root.node?.enabled !== false
     readonly property var blocks: ["column", "row", "group", "list", "table", "chart", "separator", "deviceItem", "steps",
                                    "keyValue"]
-    readonly property bool shows: root.showsTree(root.node)
-
-    function showsTree(subject: var): bool {
-        if (subject === null || typeof subject !== "object")
-            return false
-        const children = subject.children ?? []
-        switch (subject.type ?? "") {
-        case "column":
-        case "row":
-            return children.some(each => root.showsTree(each))
-        case "group":
-            return (subject.title ?? "") !== "" || children.some(each => root.showsTree(each))
-        case "text": {
-            const said = subject.text ?? ""
-            const drawn = (subject.format ?? "plain") === "markdown" ? UiMarkdown.styled(said, "") : said
-            return drawn !== ""
-        }
-        case "list":
-            return (subject.items ?? []).length > 0
-        case "steps":
-            return (subject.steps ?? []).length > 0
-        case "keyValue":
-            return (subject.rows ?? []).length > 0
-        case "image":
-            return (subject.source ?? "") !== ""
-        case "table":
-            return (subject.columns ?? []).length > 0
-        case "canvas":
-            return (subject.shapes ?? []).length > 0 || (subject.title ?? "") !== ""
-        case "button":
-        case "field":
-        case "number":
-        case "toggle":
-        case "choice":
-        case "slider":
-        case "chart":
-        case "progress":
-        case "separator":
-        case "deviceItem":
-        case "qr":
-            return true
-        default:
-            return false
-        }
-    }
 
     function send(kind: string, value: var) {
         if (root.host === null)
@@ -111,9 +66,9 @@ Item {
         return Math.min(4, most)
     }
 
-    implicitWidth: root.shows ? content.implicitWidth : 0
-    implicitHeight: root.shows ? content.implicitHeight : 0
-    visible: root.shows
+    implicitWidth: content.implicitWidth
+    implicitHeight: content.implicitHeight
+    visible: content.implicitHeight > 0
 
     component Child: Loader {
         id: child
@@ -234,7 +189,7 @@ Item {
         id: groupPart
 
         Rectangle {
-            implicitHeight: groupBody.implicitHeight + 2 * Theme.space.md
+            implicitHeight: groupBody.implicitHeight > 0 ? groupBody.implicitHeight + 2 * Theme.space.md : 0
             radius: Theme.radius.lg
             color: Theme.colors.stateHover
             border.width: Theme.size.stroke
@@ -277,23 +232,32 @@ Item {
     Component {
         id: textPart
 
-        Text {
-            id: words
+        Item {
+            implicitWidth: words.visible ? words.implicitWidth : 0
+            implicitHeight: words.visible ? words.implicitHeight : 0
 
-            readonly property string look: root.node?.style ?? "body"
-            readonly property bool marked: (root.node?.format ?? "plain") === "markdown"
+            Text {
+                id: words
 
-            textFormat: words.marked ? Text.StyledText : Text.PlainText
-            text: words.marked ? UiMarkdown.styled(root.node?.text ?? "", String(Theme.colors.accentText))
-                               : root.node?.text ?? ""
-            color: root.toneColor(root.node?.tone ?? "normal", words.look === "caption")
-            font.pixelSize: words.look === "heading" ? Theme.type.heading.size
-                          : words.look === "caption" ? Theme.type.caption.size : Theme.type.body.size
-            font.weight: words.look === "heading" ? Theme.type.heading.weight : Font.Normal
-            lineHeight: words.look === "caption" ? Theme.type.caption.lineHeight
-                      : words.look === "heading" ? Theme.type.heading.lineHeight : Theme.type.body.lineHeight
-            lineHeightMode: Text.FixedHeight
-            wrapMode: Text.Wrap
+                width: parent.width
+                visible: text !== ""
+                readonly property string look: root.node?.style ?? "body"
+                readonly property bool marked: (root.node?.format ?? "plain") === "markdown"
+
+                textFormat: words.marked ? Text.StyledText : Text.PlainText
+                text: words.marked ? UiMarkdown.styled(root.node?.text ?? "", String(Theme.colors.accentText))
+                                   : root.node?.text ?? ""
+                color: root.toneColor(root.node?.tone ?? "normal", words.look === "caption")
+                font.pixelSize: words.look === "heading" ? Theme.type.heading.size
+                                                        : words.look === "caption" ? Theme.type.caption.size
+                                                                                   : Theme.type.body.size
+                font.weight: words.look === "heading" ? Theme.type.heading.weight : Font.Normal
+                lineHeight: words.look === "caption" ? Theme.type.caption.lineHeight
+                                                     : words.look === "heading" ? Theme.type.heading.lineHeight
+                                                                               : Theme.type.body.lineHeight
+                lineHeightMode: Text.FixedHeight
+                wrapMode: Text.Wrap
+            }
         }
     }
 
@@ -686,19 +650,23 @@ Item {
         Item {
             id: imageBox
 
+            readonly property bool sourced: (root.node?.source ?? "") !== ""
             readonly property real wantedWidth: (root.node?.width ?? 0) > 0 ? root.node.width : picture.implicitWidth
             readonly property real wantedHeight: (root.node?.height ?? 0) > 0 ? root.node.height : picture.implicitHeight
             readonly property real fit: imageBox.wantedWidth > 0 && imageBox.width > 0
                                         ? Math.min(1, imageBox.width / imageBox.wantedWidth) : 1
 
-            implicitWidth: imageBox.wantedWidth
-            implicitHeight: (imageTitle.visible ? imageTitle.implicitHeight + Theme.space.xs : 0)
-                            + imageBox.wantedHeight * imageBox.fit
+            implicitWidth: imageBox.sourced ? imageBox.wantedWidth : 0
+            implicitHeight: imageBox.sourced
+                            ? (imageTitle.visible ? imageTitle.implicitHeight + Theme.space.xs : 0)
+                              + imageBox.wantedHeight * imageBox.fit
+                            : 0
 
             Caption {
                 id: imageTitle
 
                 width: parent.width
+                visible: imageBox.sourced && text !== ""
                 text: root.title
             }
 
@@ -928,7 +896,10 @@ Item {
         id: stepsPart
 
         ConnectionStepper {
-            implicitWidth: (root.node?.steps ?? []).length * Theme.size.stepWidth
+            readonly property int stepCount: (root.node?.steps ?? []).length
+
+            implicitWidth: stepCount * Theme.size.stepWidth
+            implicitHeight: stepCount > 0 ? Theme.size.stepDot + Theme.space.sm + Theme.type.caption.lineHeight : 0
             steps: root.node?.steps ?? []
             current: root.node?.current ?? 0
             failed: root.node?.failed === true

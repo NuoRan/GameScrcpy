@@ -763,3 +763,18 @@ TEST_CASE("R10: the reason a settings file is not saved reaches the window, and 
     CHECK(told == 1);
     CHECK(savedSettings(directory).appearance.theme == ThemeMode::Light);
 }
+
+TEST_CASE("R10: every setting is readable with its default, so the pages do not repeat the defaults")
+{
+    const TemporaryDirectory directory;
+    const AppSettings settings(directory.path());
+    const QVariantMap values = settings.values();
+    for (const Entry& entry : catalog()) {
+        INFO(entry.path);
+        REQUIRE(values.contains(QString::fromStdString(entry.path)));
+    }
+    CHECK(values.value(kStatusCapsule).toString() == QStringLiteral("auto"));
+    CHECK(values.value(QStringLiteral("display.toolbar")).toString() == QStringLiteral("pinned"));
+    CHECK(values.value(QStringLiteral("display.cameraGlow")).toBool());
+    CHECK(values.value(QStringLiteral("keymap.hintOpacity")).toInt() == 60);
+}

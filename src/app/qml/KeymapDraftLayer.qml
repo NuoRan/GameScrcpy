@@ -13,9 +13,14 @@ Item {
     property rect stage
     property bool active: true
 
-    readonly property var drafts: editor !== null && stage.width > 0 && editor.revision >= 0
-                                  && editor.suggestionRevision >= 0
-                                  ? editor.suggestionMarkers(stage.width, stage.height) : []
+    readonly property var draftData: {
+        if (editor === null || stage.width <= 0)
+            return ({ revision: -1, guesses: -1, drafts: [] })
+        return ({ revision: editor.revision,
+                  guesses: editor.suggestionRevision,
+                  drafts: editor.suggestionMarkers(stage.width, stage.height) })
+    }
+    readonly property var drafts: draftData.drafts
 
     objectName: "keymapDraftLayer"
     visible: active && drafts.length > 0

@@ -1036,7 +1036,8 @@ if(GS_BUILD_APP)
                                    ui/app/tst_latency_card.qml ui/app/tst_settings_save_bar.qml
                                    ui/app/tst_task_settings.qml ui/app/tst_task_entry_choice.qml
                                    ui/app/tst_script_tree.qml ui/app/tst_console_access.qml
-                                   ui/app/tst_recording_picker.qml)
+                                   ui/app/tst_recording_picker.qml ui/app/tst_help_faq.qml ui/app/tst_tab_order.qml
+                                   ui/app/tst_lazy_page.qml ui/app/tst_setting_card.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
@@ -1075,7 +1076,6 @@ if(GS_BUILD_APP)
     add_executable(gs_mirror_input_tests
         unit/app/FrameSlotRouteTests.cpp
         unit/app/GridWindowTests.cpp
-        unit/app/ItemOrderTests.cpp
         unit/app/MirrorInputItemTests.cpp
         unit/app/PointerMergeTests.cpp
         unit/app/VideoFreezeTests.cpp
@@ -1088,8 +1088,6 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/GridLayout.h"
         "${PROJECT_SOURCE_DIR}/src/app/GridWindow.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/GridWindow.h"
-        "${PROJECT_SOURCE_DIR}/src/app/ItemOrder.cpp"
-        "${PROJECT_SOURCE_DIR}/src/app/ItemOrder.h"
         "${PROJECT_SOURCE_DIR}/src/app/KeyForwarding.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/KeyForwarding.h"
         "${PROJECT_SOURCE_DIR}/src/app/MirrorInputItem.cpp"

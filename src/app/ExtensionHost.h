@@ -80,6 +80,8 @@ class ExtensionHost : public QObject
     Q_PROPERTY(QVariantList nativeAttachments READ nativeAttachments NOTIFY nativeChanged FINAL)
     Q_PROPERTY(QVariantList nativeBehaviors READ nativeBehaviors NOTIFY nativeChanged FINAL)
     Q_PROPERTY(int addOnsRevision READ addOnsRevision NOTIFY addOnsChanged FINAL)
+    Q_PROPERTY(QVariantMap addOns READ addOns NOTIFY addOnsChanged FINAL)
+    Q_PROPERTY(int nativeRevision READ nativeRevision NOTIFY nativeChanged FINAL)
     Q_PROPERTY(QVariantList versionBlocked READ versionBlockedExtensions NOTIFY extensionsChanged FINAL)
 
 public:
@@ -140,6 +142,8 @@ public:
     [[nodiscard]] QVariantList nativeAttachments() const;
     [[nodiscard]] QVariantList nativeBehaviors() const;
     [[nodiscard]] int addOnsRevision() const noexcept { return m_addOnsRevision; }
+    [[nodiscard]] QVariantMap addOns() const;
+    [[nodiscard]] int nativeRevision() const noexcept { return m_nativeRevision; }
     [[nodiscard]] QVariantList versionBlockedExtensions() const;
     [[nodiscard]] const ExtensionHealth& health() const noexcept { return *m_health; }
     [[nodiscard]] std::string diagnosticsText() const;
@@ -297,6 +301,7 @@ private:
     std::unique_ptr<NativeExtensions> m_native;
     std::unique_ptr<ExtensionHealth> m_health;
     int m_addOnsRevision = 0;
+    int m_nativeRevision = 0;
     struct Announced {
         std::string version;
         QString name;

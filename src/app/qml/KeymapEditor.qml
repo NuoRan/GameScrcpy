@@ -65,17 +65,17 @@ Item {
                 .concat([16, 18, 19.5, 20, 21].map(side => ({ text: named(side), side: side })))
     }
     readonly property rect stage: previewing ? fitted(ratios[ratioIndex].side, shown) : shown
-    readonly property var markers: {
-        if (editor === null || stage.width <= 0 || editor.revision < 0 || ComponentLibrary.mine.length < 0
-                || editor.handedOver.length < 0)
-            return []
+    readonly property var markerData: {
+        if (editor === null || stage.width <= 0)
+            return ({ revision: -1, markers: [] })
         const all = previewing ? editor.previewMarkers(stage.width, stage.height)
                                : editor.markers(stage.width, stage.height)
-        return trying ? all.map(marker => Object.assign({}, marker, { selected: false })) : all
+        return ({ revision: editor.revision,
+                  markers: trying ? all.map(marker => Object.assign({}, marker, { selected: false })) : all })
     }
+    readonly property var markers: markerData.markers
     readonly property var zoomSteps: [0.5, 0.75, 1, 1.25, 1.5, 2]
-    readonly property var keyRows: editor !== null && editor.revision >= 0 && editor.handedOver.length >= 0
-                                   ? editor.keyList() : []
+    readonly property var keyRows: editor !== null ? editor.keys : []
     readonly property var diffRows: keymapEditor.markers.filter(marker => (marker.diff ?? "") !== "")
     readonly property int selectedCount: editor !== null ? editor.selection.length : 0
     readonly property var current: {
@@ -843,7 +843,7 @@ Item {
             shown: !keymapEditor.trying || AppSettings.values["keymap.hints"] !== false
             marks: !keymapEditor.trying
             names: keymapEditor.showingNames
-            restingOpacity: keymapEditor.trying ? (AppSettings.values["keymap.hintOpacity"] ?? 60) / 100 : 1
+            restingOpacity: keymapEditor.trying ? AppSettings.values["keymap.hintOpacity"] / 100 : 1
             intro: false
         }
 
@@ -2462,7 +2462,6 @@ Item {
         settings: AppSettings
         startWhen: keymapEditor.editor !== null && !keymapEditor.logicShown && !keymapEditor.trying
                    && !AppSettings.toursQuiet
-        version: keymapEditor.tourControls
         steps: [
             {
                 centered: true,

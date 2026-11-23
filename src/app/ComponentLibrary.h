@@ -59,6 +59,8 @@ class ComponentLibrary final : public QObject
     QML_SINGLETON
     Q_PROPERTY(QVariantList examples READ examples NOTIFY componentsChanged FINAL)
     Q_PROPERTY(QVariantList mine READ mine NOTIFY componentsChanged FINAL)
+    Q_PROPERTY(QVariantMap details READ details NOTIFY componentsChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY componentsChanged FINAL)
     Q_PROPERTY(QStringList icons READ icons CONSTANT FINAL)
 
 public:
@@ -72,6 +74,8 @@ public:
 
     [[nodiscard]] QVariantList examples() const { return m_examples; }
     [[nodiscard]] QVariantList mine() const { return m_mine; }
+    [[nodiscard]] QVariantMap details() const;
+    [[nodiscard]] int revision() const noexcept { return m_revision; }
     [[nodiscard]] static QStringList icons();
     [[nodiscard]] const std::vector<ComponentEntry>& entries() const noexcept { return m_entries; }
     [[nodiscard]] const ComponentEntry* find(const QString& ref) const;
@@ -113,6 +117,7 @@ private:
     std::vector<ComponentEntry> m_entries;
     QVariantList m_examples;
     QVariantList m_mine;
+    int m_revision = 0;
     std::map<QString, QByteArray> m_stamps;
     bool m_loaded = false;
     QFileSystemWatcher m_watcher;
