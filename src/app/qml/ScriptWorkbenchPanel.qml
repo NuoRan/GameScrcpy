@@ -110,6 +110,9 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         model: panel.bench.console
 
+        Accessible.role: Accessible.List
+        Accessible.name: qsTr("Console")
+
         T.ScrollBar.vertical: ScrollBar {}
 
         onContentYChanged: consoleView.following = consoleView.atYEnd
@@ -131,6 +134,10 @@ Item {
             objectName: "consoleLine"
             width: ListView.view.width
             height: Math.max(Theme.size.listItem, message.implicitHeight + 2 * Theme.space.xs)
+
+            Accessible.role: Accessible.ListItem
+            Accessible.name: entry.text
+            Accessible.description: [entry.time, entry.place].filter(part => part !== "").join(" \u00B7 ")
 
             Rectangle {
                 anchors.fill: parent
