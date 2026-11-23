@@ -4624,11 +4624,13 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             const appear = makeListener(onAppear, options, "vision.watch");
             const gone = onGone === undefined || onGone === null ? null : makeListener(onGone, options, "vision.watch");
             const { intervalMs, find } = lookOptions(options, undefined, 500);
-            let look = lookOrBlind(image, find, now() + 2000);
+            const lookMs = find.timeoutMs ?? 2000;
+            const look = () => lookOrBlind(image, find, now() + lookMs);
+            let pending = look();
             let shown = false;
             const looker = host.spawn(async ({ signal }) => {
                 for (;;) {
-                    const seen = await look;
+                    const seen = await pending;
                     if (seen.found !== undefined) {
                         if (seen.found !== null && !shown) {
                             shown = true;
@@ -4644,7 +4646,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                     if (signal.aborted) {
                         return;
                     }
-                    look = lookOrBlind(image, find, now() + 2000);
+                    pending = look();
                 }
             }, "vision.watch", {});
             const dispose = () => {
