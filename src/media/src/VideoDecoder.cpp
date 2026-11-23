@@ -191,7 +191,8 @@ VideoFrame VideoFrame::copyNv12(const std::uint8_t* luma, std::ptrdiff_t lumaPit
 }
 
 struct VideoDecoder::State {
-    State() = default;
+    explicit State(VideoDecoderOptions decoderOptions) : options(decoderOptions) {}
+
     State(const State&) = delete;
     State& operator=(const State&) = delete;
 
@@ -214,6 +215,10 @@ struct VideoDecoder::State {
     Expected<void, VideoDecodeError> open(bool onGpu)
     {
         close();
+        if (onGpu && options.hardwareFails) {
+            return makeUnexpected(VideoDecodeError{VideoDecodeErrorKind::Unsupported,
+                                                   "the graphics card did not take the stream"});
+        }
         const AVCodec* codec = findDecoder(described->codec, onGpu);
         if (codec == nullptr) {
             return makeUnexpected(VideoDecodeError{
@@ -248,6 +253,26 @@ struct VideoDecoder::State {
         }
         hardware = onGpu;
         return {};
+    }
+
+    Expected<void, VideoDecodeError> openConfigured()
+    {
+        if (hardwareDevice == nullptr) {
+            return open(false);
+        }
+        auto opened = open(true);
+        if (opened) {
+            return opened;
+        }
+        log::warning(kLog,
+                     "video session {}: the {} decoder does not start on the graphics card ({}); decoding on the "
+                     "processor",
+                     session, protocol::enumName(described->codec), opened.error().message);
+        auto fallback = open(false);
+        if (fallback) {
+            reported = false;
+        }
+        return fallback;
     }
 
     Expected<void, VideoDecodeError> decode(const protocol::MediaPacket& input, FrameSink& sink,
@@ -314,11 +339,17 @@ struct VideoDecoder::State {
             hardware = frame->format == AV_PIX_FMT_D3D11;
             if (reported != hardware) {
                 reported = hardware;
-                log::info(kLog, "video session {}: {} {}x{} decoded {}", session, protocol::enumName(described->codec),
-                          frame->width, frame->height,
-                          hardware                    ? "on the graphics card"
-                          : hardwareDevice != nullptr ? "on the processor; the graphics card did not take it"
-                                                      : "on the processor");
+                if (hardware) {
+                    log::info(kLog, "video session {}: {} {}x{} decoded on the graphics card", session,
+                              protocol::enumName(described->codec), frame->width, frame->height);
+                } else if (hardwareDevice != nullptr) {
+                    log::warning(kLog, "video session {}: {} {}x{} decoded on the processor; the graphics card did "
+                                       "not take it",
+                                 session, protocol::enumName(described->codec), frame->width, frame->height);
+                } else {
+                    log::info(kLog, "video session {}: {} {}x{} decoded on the processor", session,
+                              protocol::enumName(described->codec), frame->width, frame->height);
+                }
             }
             if (!logged.reordering && context->has_b_frames > 0) {
                 logged.reordering = true;
@@ -342,6 +373,7 @@ struct VideoDecoder::State {
     AVFrame* frame = av_frame_alloc();
     AVBufferPool* payloads = nullptr;
     std::size_t payloadCapacity = 0;
+    VideoDecoderOptions options;
     std::optional<protocol::VideoSessionInfo> described;
     std::uint16_t session = 0;
     std::vector<std::uint8_t> configuration;
@@ -406,7 +438,8 @@ VideoFrame VideoFrame::share() const
     return VideoFrame(av_frame_clone(m_frame), m_session, m_receivedUs);
 }
 
-VideoDecoder::VideoDecoder(ID3D11Device* device) : m_state(std::make_unique<State>())
+VideoDecoder::VideoDecoder(ID3D11Device* device, VideoDecoderOptions options)
+    : m_state(std::make_unique<State>(options))
 {
     m_thread.detach();
     if (device == nullptr) {
@@ -454,7 +487,7 @@ Expected<void, VideoDecodeError> VideoDecoder::push(const protocol::MediaPacket&
             return makeUnexpected(outOfOrder("a codec configuration before its session description"));
         }
         state.configuration.assign(packet.payload.begin(), packet.payload.end());
-        return state.open(state.hardwareDevice != nullptr);
+        return state.openConfigured();
     case protocol::MediaKind::Frame: {
         if (state.context == nullptr || packet.header.session != state.session) {
             return makeUnexpected(outOfOrder("a frame before its codec configuration"));
@@ -464,9 +497,14 @@ Expected<void, VideoDecodeError> VideoDecoder::push(const protocol::MediaPacket&
                                             .count();
         auto decoded = state.decode(packet, sink, receivedUs);
         if (!decoded && state.hardware && packet.header.keyFrame) {
+            log::warning(kLog,
+                         "video session {}: the graphics card could not decode a {} key frame ({}); decoding the rest "
+                         "on the processor",
+                         state.session, protocol::enumName(state.described->codec), decoded.error().message);
             if (auto reopened = state.open(false); !reopened) {
                 return reopened;
             }
+            state.reported = false;
             return state.decode(packet, sink, receivedUs);
         }
         return decoded;

@@ -83,10 +83,14 @@ struct VideoDecodeError {
     std::string message;
 };
 
+struct VideoDecoderOptions {
+    bool hardwareFails = false;
+};
+
 class VideoDecoder
 {
 public:
-    explicit VideoDecoder(ID3D11Device* device = nullptr);
+    explicit VideoDecoder(ID3D11Device* device = nullptr, VideoDecoderOptions options = {});
     ~VideoDecoder();
     VideoDecoder(const VideoDecoder&) = delete;
     VideoDecoder& operator=(const VideoDecoder&) = delete;
