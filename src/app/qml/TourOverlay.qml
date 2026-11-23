@@ -12,21 +12,26 @@ Item {
     property var steps: []
     property bool startWhen: false
     property bool advance: false
-    property int version: 0
     property int step: -1
     property bool running: false
-    property int stepVersion: 0
     property bool pendingNext: false
-    property int turnsLeft: 0
     property bool offering: false
-    property int lostTicks: 0
     property bool manualArrival: false
     property bool held: false
     property bool placedOnce: false
     property var cornerItem: null
-    readonly property int watchTicks: 10
 
-    readonly property Item targetItem: targetValue
+    readonly property Item candidateItem: {
+        if (!tour.running || tour.step < 0 || tour.step >= tour.stepCount)
+            return null
+        const entry = tour.steps[tour.step]
+        if (entry === null || entry === undefined || entry.centered === true)
+            return null
+        const candidate = typeof entry.target === "function" ? entry.target() : entry.target
+        return (candidate !== null && candidate !== undefined && typeof candidate === "object") ? candidate : null
+    }
+    readonly property Item targetItem: tour.candidateItem !== null && tour.shownIn(tour.candidateItem)
+                                       ? tour.candidateItem : null
     readonly property var current: tour.running && tour.step >= 0 && tour.step < tour.stepCount
                                      ? tour.steps[tour.step] : null
     readonly property int stepCount: (tour.steps ?? []).length
@@ -74,7 +79,6 @@ Item {
         return Qt.point(clampX(spot.x + spot.width - tour.bubbleWidth - gap),
                         clampY(spot.y + spot.height - tour.cardHeight - gap))
     }
-    property Item targetValue: null
 
     signal started()
     signal ended(bool completed)
@@ -114,7 +118,6 @@ Item {
         if (tour.running || tour.steps.length === 0)
             return
         tour.running = true
-        tour.lostTicks = 0
         tour.pendingNext = false
         tour.manualArrival = false
         tour.held = false
@@ -132,6 +135,20 @@ Item {
     function settleHeld() {
         if (tour.held && !tour.advance)
             tour.held = false
+    }
+
+    function findItem(root: Item, name: string): Item {
+        if (root === null)
+            return null
+        if (root.objectName === name)
+            return root
+        const kids = root.children
+        for (let index = 0; index < kids.length; ++index) {
+            const found = tour.findItem(kids[index], name)
+            if (found !== null)
+                return found
+        }
+        return null
     }
 
     function findCorner(root: Item): Item {
@@ -182,7 +199,6 @@ Item {
             tour.stop(true)
             return
         }
-        tour.lostTicks = 0
         tour.step = index
     }
 
@@ -205,7 +221,6 @@ Item {
             return
         tour.pendingNext = false
         tour.manualArrival = true
-        tour.lostTicks = 0
         tour.step = index
         tour.manualArrival = false
     }
@@ -218,20 +233,7 @@ Item {
         if (tour.steps.length === 0)
             return
         tour.cancel()
-        tour.turnsLeft = 10
-        Qt.callLater(tour.startWhenReady)
-    }
-
-    function startWhenReady() {
-        if (tour.turnsLeft <= 0)
-            return
-        if (tour.width <= 0 || tour.height <= 0) {
-            tour.turnsLeft -= 1
-            Qt.callLater(tour.startWhenReady)
-            return
-        }
-        tour.turnsLeft = 0
-        tour.start()
+        tour.offer()
     }
 
     function cancel() {
@@ -248,7 +250,6 @@ Item {
         tour.held = false
         tour.holdCorner(false)
         tour.step = -1
-        tour.targetValue = null
         tour.ended(false)
     }
 
@@ -260,7 +261,6 @@ Item {
         tour.held = false
         tour.holdCorner(false)
         tour.step = -1
-        tour.targetValue = null
         if (tour.tourKey !== "" && tour.settings !== null)
             tour.settings.markTourSeen(tour.tourKey)
         tour.ended(completed)
@@ -292,42 +292,6 @@ Item {
         return null
     }
 
-    function findTarget(): Item {
-        if (!tour.running || tour.step < 0 || tour.step >= (tour.steps ?? []).length)
-            return null
-        const entry = tour.steps[tour.step]
-        if (entry === null || entry === undefined || entry.centered === true)
-            return null
-        const candidate = typeof entry.target === "function" ? entry.target() : entry.target
-        if (candidate === null || candidate === undefined || typeof candidate !== "object")
-            return null
-        if (!tour.shownIn(candidate))
-            return null
-        return candidate
-    }
-
-    function place() {
-        if (!tour.running)
-            return
-        const found = tour.findTarget()
-        tour.targetValue = found
-        if (found !== null)
-            tour.lostTicks = 0
-    }
-
-    function watch() {
-        if (tour.centered)
-            return
-        if (tour.targetItem !== null && tour.shownIn(tour.targetItem))
-            return
-        tour.place()
-        if (tour.targetItem !== null)
-            return
-        tour.lostTicks += 1
-        if (tour.lostTicks >= tour.watchTicks)
-            tour.next()
-    }
-
     function checkAdvance() {
         if (!tour.running || !tour.advance || tour.pendingNext)
             return
@@ -345,21 +309,13 @@ Item {
 
     onStartWhenChanged: tour.offer()
     onStepChanged: {
-        tour.stepVersion = tour.version
         tour.held = tour.manualArrival
         if (tour.held)
             Qt.callLater(tour.settleHeld)
-        tour.place()
         if (tour.running)
             cardIn.restart()
         if (!tour.held)
             tour.checkAdvance()
-    }
-    onVersionChanged: {
-        if (tour.version === tour.stepVersion)
-            return
-        tour.stepVersion = tour.version
-        tour.place()
     }
     onAdvanceChanged: {
         if (!tour.advance) {
@@ -381,14 +337,6 @@ Item {
         sequence: "Escape"
         enabled: tour.shown
         onActivated: tour.skip()
-    }
-
-    Timer {
-        interval: Theme.motion.tick / tour.watchTicks
-        repeat: true
-        running: tour.running && tour.hostShown && !tour.quiet && tour.Window.visibility !== Window.Minimized
-                 && tour.Window.visibility !== Window.Hidden
-        onTriggered: tour.watch()
     }
 
     ParallelAnimation {

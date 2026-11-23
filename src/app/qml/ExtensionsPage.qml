@@ -1823,7 +1823,6 @@ Item {
         tourKey: "extensions"
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
-        version: page.extensions.length
         steps: [
             {
                 centered: true,

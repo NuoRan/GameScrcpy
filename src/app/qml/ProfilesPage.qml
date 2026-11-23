@@ -1238,7 +1238,6 @@ Item {
         tourKey: "profiles"
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
-        version: page.profiles.length
         steps: [
             {
                 centered: true,

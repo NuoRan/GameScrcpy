@@ -2462,7 +2462,6 @@ Item {
         settings: AppSettings
         startWhen: keymapEditor.editor !== null && !keymapEditor.logicShown && !keymapEditor.trying
                    && !AppSettings.toursQuiet
-        version: keymapEditor.tourControls
         steps: [
             {
                 centered: true,

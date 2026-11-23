@@ -180,28 +180,34 @@ Item {
             compare(store.seen, ["devices"])
         }
 
-        function test_aStepWithoutItsPlaceIsSkipped() {
+        function test_aStepWithoutItsPlaceWaitsForIt() {
             overlay.steps = [
                 { target: null, text: "Nothing here" },
                 { target: spot, text: "Now something" }
             ]
             overlay.start()
-            tryVerify(() => overlay.step === 1)
-            verify(overlay.running)
+            wait(50)
+            compare(overlay.step, 0)
+            verify(overlay.missing)
+            overlay.forward()
+            compare(overlay.step, 1)
             compare(overlay.hole.width, 160)
             compare(findChild(overlay, "sentence").text, "Now something")
         }
 
-        function test_aTargetThatIsHiddenIsSkipped() {
+        function test_aTargetThatIsHiddenWaitsUntilItShows() {
             overlay.steps = [
                 { target: other, text: "Hidden place" },
                 { target: spot, text: "Visible place" }
             ]
             other.visible = false
             overlay.start()
-            tryVerify(() => overlay.step === 1)
+            wait(50)
+            compare(overlay.step, 0)
+            verify(overlay.missing)
             other.visible = true
-            compare(overlay.hole.width, 160)
+            tryVerify(() => overlay.hole.x === 420 && overlay.hole.width === 220)
+            compare(overlay.step, 0)
         }
 
         function test_aModalHidesTheTourWithoutEndingIt() {
@@ -287,7 +293,7 @@ Item {
             compare(overlay.step, 0)
         }
 
-        function test_aModalPausesTheWatchdog() {
+        function test_aModalHidesTheTourAndTheStepWaitsForItsPlace() {
             other.visible = false
             overlay.steps = [
                 { target: other, text: "Late place" },
@@ -295,9 +301,31 @@ Item {
             ]
             overlay.start()
             store.toursQuiet = true
+            verify(!overlay.visible)
             wait(1300)
             compare(overlay.step, 0)
             verify(overlay.running)
+            store.toursQuiet = false
+            other.visible = true
+            tryVerify(() => overlay.hole.width === 220)
+            compare(overlay.step, 0)
+        }
+
+        function test_R10_aRequiredStepIsNotSkippedWhileItsPlaceStaysAway() {
+            overlay.steps = [
+                { target: other, text: "Late place" },
+                { target: spot, text: "Next place" }
+            ]
+            other.visible = false
+            overlay.start()
+            wait(300)
+            compare(overlay.step, 0)
+            verify(overlay.running)
+            verify(overlay.missing)
+            compare(findChild(overlay, "counter").text, "Step 1 of 2")
+            other.visible = true
+            tryVerify(() => overlay.hole.width === 220)
+            compare(overlay.step, 0)
         }
 
         function test_doingTheLastStepAsThePageGoesAwayCounts() {

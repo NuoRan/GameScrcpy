@@ -591,7 +591,6 @@ Item {
         tourKey: "tasks"
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
-        version: page.tasks.length + page.history.length
         steps: [
             {
                 centered: true,

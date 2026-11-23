@@ -529,7 +529,6 @@ Item {
         tourKey: "devices"
         settings: AppSettings
         startWhen: page.listShown && DeviceManager.adbReady && !AppSettings.toursQuiet
-        version: list.count + Math.round(list.contentHeight)
         steps: [
             {
                 centered: true,

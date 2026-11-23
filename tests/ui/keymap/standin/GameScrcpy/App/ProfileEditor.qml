@@ -8,4 +8,20 @@ QtObject {
     property bool dirty: false
     property string profileName: ""
     property var selection: []
+    property var keys: []
+    property var handedOver: []
+    property int revision: 0
+    property int suggestionRevision: 0
+
+    function markers(width, height) {
+        return []
+    }
+
+    function previewMarkers(width, height) {
+        return []
+    }
+
+    function suggestionMarkers(width, height) {
+        return []
+    }
 }

@@ -2304,7 +2304,6 @@ Item {
         startWhen: overlay.Window.visibility !== Window.Hidden && overlay.Window.visibility !== Window.Minimized
                    && !overlay.mini && !overlay.editing && !overlay.startShown && toolbar.visible
                    && !AppSettings.toursQuiet
-        version: Math.round(overlay.width) + Math.round(overlay.height)
         property int keymapFlips: 0
         onStarted: tour.keymapFlips = 0
         steps: [
