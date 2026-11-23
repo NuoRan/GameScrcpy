@@ -12,9 +12,9 @@ QrPicture qrPicture(std::string_view text)
     try {
         const qrcodegen::QrCode code = qrcodegen::QrCode::encodeText(terminated.c_str(), qrcodegen::QrCode::Ecc::MEDIUM);
         const int size = code.getSize();
-        return {size, darkModulesPath(size, [&code](int x, int y) { return code.getModule(x, y); })};
+        return {size, darkModulesPath(size, [&code](int x, int y) { return code.getModule(x, y); }), {}};
     } catch (const qrcodegen::data_too_long&) {
-        return {};
+        return {0, {}, "the text is too long for a QR code"};
     }
 }
 

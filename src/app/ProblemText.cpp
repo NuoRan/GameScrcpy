@@ -29,6 +29,8 @@ constexpr Template kTemplates[] = {
     {"adb.not-running", QT_TRANSLATE_NOOP("Problem", "adb is not running"), 0},
     {"adb.refused", QT_TRANSLATE_NOOP("Problem", "The phone refused the transfer"), 0},
     {"adb.unexpected", QT_TRANSLATE_NOOP("Problem", "The phone answered something unexpected"), 0},
+    {"adb.timeout", QT_TRANSLATE_NOOP("Problem", "The phone did not answer in time"), 0},
+    {"adb.cancelled", QT_TRANSLATE_NOOP("Problem", "The transfer was cancelled"), 0},
     {"adb.local-file", QT_TRANSLATE_NOOP("Problem", "The file on this computer could not be read or written"), 0},
     {"adb.connection-lost", QT_TRANSLATE_NOOP("Problem", "The connection to the phone was lost"), 0},
     {"capture.card-not-opened", QT_TRANSLATE_NOOP("Problem", "The capture card could not be opened"), 0},

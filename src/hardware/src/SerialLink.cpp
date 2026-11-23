@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <format>
 #include <thread>
 #include <utility>
 
@@ -18,10 +20,18 @@ namespace {
 constexpr GUID kPortsClass{0x4D36E978, 0xE325, 0x11CE, {0xBF, 0xC1, 0x08, 0x00, 0x2B, 0xE1, 0x03, 0x18}};
 constexpr DWORD kQueueSize = 16 * 1024;
 constexpr DWORD kReadChunk = 4096;
-constexpr DWORD kReadWaitMs = 1000;
-constexpr DWORD kWriteTimeoutMs = 2000;
+constexpr DWORD kReadLeaseMs = 250;
+constexpr DWORD kWriteFloorMs = 250;
 constexpr char kXon = 0x11;
 constexpr char kXoff = 0x13;
+
+std::chrono::milliseconds writeBudgetOf(std::size_t bytes, DWORD baudRate) noexcept
+{
+    const DWORD rate = baudRate == 0 ? 9600 : baudRate;
+    const std::uint64_t bitMilliseconds = (static_cast<std::uint64_t>(bytes) * 10'000) / rate;
+    const std::uint64_t milliseconds = bitMilliseconds + kWriteFloorMs;
+    return std::chrono::milliseconds(std::min<std::uint64_t>(milliseconds, 0x7FFFFFFF));
+}
 
 std::wstring registryText(HDEVINFO set, SP_DEVINFO_DATA& info, const wchar_t* name)
 {
@@ -134,8 +144,9 @@ bool configure(HANDLE handle, const SerialOptions& options)
 class SerialLink final : public Device
 {
 public:
-    SerialLink(HANDLE handle, std::shared_ptr<Events> events)
+    SerialLink(HANDLE handle, const SerialOptions& options, std::shared_ptr<Events> events)
         : m_handle(handle)
+        , m_baudRate(options.baudRate)
         , m_events(std::move(events))
         , m_stop(CreateEventW(nullptr, TRUE, FALSE, nullptr))
         , m_readEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr))
@@ -175,21 +186,33 @@ public:
 
     void write(Bytes bytes, Completion done) override
     {
-        m_writer.post([this, bytes = std::move(bytes), done = std::move(done)] { done(writeNow(bytes)); });
+        const auto abandoned = [done] { done("the device was closed"); };
+        const bool taken = m_writer.post(
+            [this, bytes = std::move(bytes), done = std::move(done)] { done(writeNow(bytes)); },
+            abandoned);
+        if (!taken) {
+            abandoned();
+        }
     }
 
     void setSignals(std::optional<bool> dtr, std::optional<bool> rts, Completion done) override
     {
-        m_writer.post([this, dtr, rts, done = std::move(done)] {
-            std::string problem;
-            if (dtr && !EscapeCommFunction(m_handle, *dtr ? SETDTR : CLRDTR)) {
-                problem = systemMessage(GetLastError());
-            }
-            if (problem.empty() && rts && !EscapeCommFunction(m_handle, *rts ? SETRTS : CLRRTS)) {
-                problem = systemMessage(GetLastError());
-            }
-            done(std::move(problem));
-        });
+        const auto abandoned = [done] { done("the device was closed"); };
+        const bool taken = m_writer.post(
+            [this, dtr, rts, done = std::move(done)] {
+                std::string problem;
+                if (dtr && !EscapeCommFunction(m_handle, *dtr ? SETDTR : CLRDTR)) {
+                    problem = systemMessage(GetLastError());
+                }
+                if (problem.empty() && rts && !EscapeCommFunction(m_handle, *rts ? SETRTS : CLRRTS)) {
+                    problem = systemMessage(GetLastError());
+                }
+                done(std::move(problem));
+            },
+            abandoned);
+        if (!taken) {
+            abandoned();
+        }
     }
 
 private:
@@ -204,6 +227,7 @@ private:
             overlapped.hEvent = m_writeEvent;
             ResetEvent(m_writeEvent);
             const auto chunk = static_cast<DWORD>(std::min<std::size_t>(bytes.size() - done, kMostWriteBytes));
+            const DWORD budget = static_cast<DWORD>(writeBudgetOf(chunk, m_baudRate).count());
             DWORD written = 0;
             if (!WriteFile(m_handle, bytes.data() + done, chunk, &written, &overlapped)) {
                 const DWORD error = GetLastError();
@@ -212,7 +236,12 @@ private:
                 }
                 const std::array<HANDLE, 2> waits{m_writeEvent, m_stop};
                 const DWORD which = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE,
-                                                           INFINITE);
+                                                           budget);
+                if (which == WAIT_TIMEOUT) {
+                    CancelIoEx(m_handle, &overlapped);
+                    GetOverlappedResult(m_handle, &overlapped, &written, TRUE);
+                    return std::format("the device did not take the data within {} ms", budget);
+                }
                 if (which != WAIT_OBJECT_0) {
                     CancelIoEx(m_handle, &overlapped);
                     GetOverlappedResult(m_handle, &overlapped, &written, TRUE);
@@ -223,7 +252,7 @@ private:
                 }
             }
             if (written == 0) {
-                return "the device did not take the data in time";
+                return "the device accepted none of the data";
             }
             done += written;
         }
@@ -245,8 +274,10 @@ private:
                     return;
                 }
                 const std::array<HANDLE, 2> waits{m_readEvent, m_stop};
-                const DWORD which = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE,
-                                                           INFINITE);
+                DWORD which = WAIT_TIMEOUT;
+                while (which == WAIT_TIMEOUT) {
+                    which = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE, kReadLeaseMs);
+                }
                 if (which != WAIT_OBJECT_0) {
                     CancelIoEx(m_handle, &overlapped);
                     GetOverlappedResult(m_handle, &overlapped, &received, TRUE);
@@ -275,6 +306,7 @@ private:
     }
 
     HANDLE m_handle;
+    DWORD m_baudRate;
     std::shared_ptr<Events> m_events;
     HANDLE m_stop;
     HANDLE m_readEvent;
@@ -345,12 +377,12 @@ OpenResult openSerial(const DeviceInfo& device, const SerialOptions& options, st
     COMMTIMEOUTS timeouts{};
     timeouts.ReadIntervalTimeout = MAXDWORD;
     timeouts.ReadTotalTimeoutMultiplier = MAXDWORD;
-    timeouts.ReadTotalTimeoutConstant = kReadWaitMs;
+    timeouts.ReadTotalTimeoutConstant = static_cast<DWORD>(kReadLeaseMs);
     timeouts.WriteTotalTimeoutMultiplier = 0;
-    timeouts.WriteTotalTimeoutConstant = kWriteTimeoutMs;
+    timeouts.WriteTotalTimeoutConstant = 0;
     SetCommTimeouts(handle, &timeouts);
     PurgeComm(handle, PURGE_RXCLEAR | PURGE_TXCLEAR);
-    auto link = std::make_unique<SerialLink>(handle, std::move(events));
+    auto link = std::make_unique<SerialLink>(handle, options, std::move(events));
     if (!link->ready()) {
         result.problem = "the device could not be set up";
         return result;

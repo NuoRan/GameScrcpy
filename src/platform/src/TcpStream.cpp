@@ -37,15 +37,48 @@ void setTimeoutOption(std::uintptr_t socket, int option, std::chrono::millisecon
     setsockopt(native(socket), SOL_SOCKET, option, reinterpret_cast<const char*>(&milliseconds), sizeof(milliseconds));
 }
 
+IoStatus statusOf(int error) noexcept
+{
+    switch (error) {
+    case WSAETIMEDOUT:
+        return IoStatus::TimedOut;
+    case WSAENOTSOCK:
+    case WSAECONNRESET:
+    case WSAECONNABORTED:
+    case WSAESHUTDOWN:
+    case WSAEDISCON:
+        return IoStatus::Closed;
+    default:
+        return IoStatus::Failed;
+    }
 }
 
-TcpStream::TcpStream(TcpStream&& other) noexcept : m_socket(std::exchange(other.m_socket, kInvalid)) {}
+}
+
+TcpStream::TcpStream(TcpStream&& other) noexcept
+    : m_socket(std::exchange(other.m_socket, kInvalid))
+    , m_readTimeout(std::exchange(other.m_readTimeout, std::chrono::milliseconds::zero()))
+    , m_writeTimeout(std::exchange(other.m_writeTimeout, std::chrono::milliseconds::zero()))
+    , m_lastRead(other.m_lastRead)
+    , m_lastWrite(other.m_lastWrite)
+    , m_interrupted(other.m_interrupted.exchange(false))
+{
+    other.m_lastRead = IoStatus::Done;
+    other.m_lastWrite = IoStatus::Done;
+}
 
 TcpStream& TcpStream::operator=(TcpStream&& other) noexcept
 {
     if (this != &other) {
         close();
         m_socket = std::exchange(other.m_socket, kInvalid);
+        m_readTimeout = std::exchange(other.m_readTimeout, std::chrono::milliseconds::zero());
+        m_writeTimeout = std::exchange(other.m_writeTimeout, std::chrono::milliseconds::zero());
+        m_lastRead = other.m_lastRead;
+        m_lastWrite = other.m_lastWrite;
+        m_interrupted = other.m_interrupted.exchange(false);
+        other.m_lastRead = IoStatus::Done;
+        other.m_lastWrite = IoStatus::Done;
     }
     return *this;
 }
@@ -93,11 +126,13 @@ std::optional<TcpStream> TcpStream::connectLoopback(std::uint16_t port)
 
 void TcpStream::setReadTimeout(std::chrono::milliseconds timeout) noexcept
 {
+    m_readTimeout = timeout;
     setTimeoutOption(m_socket, SO_RCVTIMEO, timeout);
 }
 
 void TcpStream::setWriteTimeout(std::chrono::milliseconds timeout) noexcept
 {
+    m_writeTimeout = timeout;
     setTimeoutOption(m_socket, SO_SNDTIMEO, timeout);
 }
 
@@ -105,11 +140,19 @@ bool TcpStream::writeAll(std::span<const std::uint8_t> bytes) noexcept
 {
     while (!bytes.empty()) {
         const int sent = send(native(m_socket), reinterpret_cast<const char*>(bytes.data()), clampedLength(bytes.size()), 0);
-        if (sent <= 0) {
+        if (sent > 0) {
+            m_lastWrite = IoStatus::Done;
+            bytes = bytes.subspan(static_cast<std::size_t>(sent));
+            continue;
+        }
+        if (m_interrupted.load(std::memory_order_acquire)) {
+            m_lastWrite = IoStatus::Interrupted;
             return false;
         }
-        bytes = bytes.subspan(static_cast<std::size_t>(sent));
+        m_lastWrite = sent == 0 ? IoStatus::Closed : statusOf(WSAGetLastError());
+        return false;
     }
+    m_lastWrite = IoStatus::Done;
     return true;
 }
 
@@ -127,14 +170,27 @@ bool TcpStream::readExact(std::span<std::uint8_t> bytes) noexcept
         }
         bytes = bytes.subspan(received);
     }
+    m_lastRead = IoStatus::Done;
     return true;
 }
 
 std::size_t TcpStream::readSome(std::span<std::uint8_t> bytes) noexcept
 {
+    if (m_socket == kInvalid) {
+        m_lastRead = IoStatus::Closed;
+        return 0;
+    }
     const int received = recv(native(m_socket), reinterpret_cast<char*>(bytes.data()), clampedLength(bytes.size()), 0);
-    m_readTimedOut = received == SOCKET_ERROR && WSAGetLastError() == WSAETIMEDOUT;
-    return received > 0 ? static_cast<std::size_t>(received) : 0;
+    if (received > 0) {
+        m_lastRead = IoStatus::Done;
+        return static_cast<std::size_t>(received);
+    }
+    if (m_interrupted.load(std::memory_order_acquire)) {
+        m_lastRead = IoStatus::Interrupted;
+        return 0;
+    }
+    m_lastRead = received == 0 ? IoStatus::Closed : statusOf(WSAGetLastError());
+    return 0;
 }
 
 void TcpStream::interrupt() noexcept
@@ -142,6 +198,7 @@ void TcpStream::interrupt() noexcept
     if (m_socket == kInvalid) {
         return;
     }
+    m_interrupted.store(true, std::memory_order_release);
     shutdown(native(m_socket), SD_BOTH);
     CancelIoEx(reinterpret_cast<HANDLE>(m_socket), nullptr);
 }

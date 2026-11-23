@@ -190,6 +190,12 @@ QString unknownLanguage(const std::string& language)
         .arg(fromUtf8(language), have.join(QStringLiteral(", ")));
 }
 
+QString noLanguages()
+{
+    return QStringLiteral("GS-API-171 this computer has no text recognition: add a language with optical character "
+                          "recognition in Windows Settings, Time & language, Language & region");
+}
+
 QString problemOf(exthost::CallStatus status, const std::string& problem)
 {
     const QString text = fromUtf8(problem);
@@ -303,9 +309,17 @@ VisionReply SystemVisionEngine::recognize(const VisionPicture& picture, const Vi
     const auto read = platform::readText(start, area.width, area.height, shot.width, language);
     if (!read) {
         reply.json.clear();
-        reply.problem = read.error() == platform::TextProblem::Failed
-                            ? QStringLiteral("GS-API-173 Windows could not read the text in the picture")
-                            : unknownLanguage(language);
+        switch (read.error()) {
+        case platform::TextProblem::Failed:
+            reply.problem = QStringLiteral("GS-API-173 Windows could not read the text in the picture");
+            break;
+        case platform::TextProblem::NoLanguage:
+            reply.problem = noLanguages();
+            break;
+        case platform::TextProblem::UnsupportedLanguage:
+            reply.problem = unknownLanguage(language);
+            break;
+        }
         return reply;
     }
     const double width = area.width;

@@ -8,9 +8,11 @@
 
 #include "gs/exthost/InProcess.h"
 
+#include <gs/base/Log.h>
 #include <gs/platform/CrashHandler.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
@@ -42,7 +44,6 @@ constexpr std::string_view kDeviceThread =
     "the device functions work only on a thread of the DLL's own, not inside a call from GameScrcpy";
 thread_local bool t_hostThread = false;
 constexpr std::size_t kDataWindow = 512 * 1024;
-constexpr auto kRoomRetry = std::chrono::milliseconds(10);
 constexpr std::size_t kMostPathBytes = 4096;
 constexpr std::size_t kMostPermissionBytes = 64;
 constexpr std::size_t kMostQueuedCalls = 16;
@@ -289,35 +290,62 @@ public:
 
     [[nodiscard]] bool deliver(detail::Kind kind, std::uint64_t id, std::string_view payload)
     {
+        if (payload.size() > detail::kMostPayloadBytes) {
+            return false;
+        }
         std::unique_lock lock(m_mutex);
-        while (!m_shut) {
+        for (;;) {
+            m_room.wait(lock, [this, payload] { return m_shut || m_channel.toApp().hasRoomFor(payload); });
+            if (m_shut) {
+                return false;
+            }
             if (m_channel.toApp().write(kind, id, payload)) {
                 SetEvent(m_channel.toAppEvent());
                 return true;
             }
-            m_room.wait_until(lock, std::chrono::steady_clock::now() + kRoomRetry);
         }
-        return false;
     }
 
     [[nodiscard]] bool sendData(std::uint64_t id, std::string_view bytes)
     {
+        if (bytes.size() > detail::kMostPayloadBytes) {
+            return false;
+        }
         const bool onMain = std::this_thread::get_id() == m_main;
         std::unique_lock lock(m_mutex);
-        while (!m_shut) {
-            if (onMain || m_unacked + bytes.size() <= kDataWindow) {
-                if (m_channel.toApp().write(detail::Kind::StreamData, id, bytes)) {
-                    m_unacked += bytes.size();
-                    SetEvent(m_channel.toAppEvent());
-                    return true;
-                }
-                if (onMain) {
-                    return false;
-                }
+        if (onMain) {
+            if (m_shut || !m_channel.toApp().hasRoomFor(bytes) ||
+                !m_channel.toApp().write(detail::Kind::StreamData, id, bytes)) {
+                return false;
             }
-            m_room.wait_until(lock, std::chrono::steady_clock::now() + kRoomRetry);
+            m_unacked += bytes.size();
+            SetEvent(m_channel.toAppEvent());
+            return true;
         }
-        return false;
+        for (;;) {
+            m_room.wait(lock, [this, bytes] {
+                return m_shut || (m_unacked + bytes.size() <= kDataWindow && m_channel.toApp().hasRoomFor(bytes));
+            });
+            if (m_shut) {
+                return false;
+            }
+            if (m_channel.toApp().write(detail::Kind::StreamData, id, bytes)) {
+                m_unacked += bytes.size();
+                SetEvent(m_channel.toAppEvent());
+                return true;
+            }
+        }
+    }
+
+    void tell(detail::Kind kind, std::uint64_t id, std::string_view payload)
+    {
+        if (!deliver(kind, id, payload)) {
+            static std::atomic<std::uint32_t> unsent{0};
+            if (unsent.fetch_add(1, std::memory_order_acq_rel) == 0) {
+                log::warning("ext", "the message ring between the extension host and GameScrcpy stayed full; a later "
+                                    "stream or job message was dropped");
+            }
+        }
     }
 
     void taken(std::size_t size)
@@ -329,12 +357,22 @@ public:
         m_room.notify_all();
     }
 
-    void send(detail::Kind kind, std::uint64_t id, std::string_view payload)
+    bool send(detail::Kind kind, std::uint64_t id, std::string_view payload)
     {
-        const std::scoped_lock lock(m_mutex);
-        if (m_channel.toApp().write(kind, id, payload)) {
-            SetEvent(m_channel.toAppEvent());
+        bool written = false;
+        {
+            const std::scoped_lock lock(m_mutex);
+            written = m_channel.toApp().write(kind, id, payload);
         }
+        if (!written) {
+            static std::atomic<std::uint32_t> unsent{0};
+            if (unsent.fetch_add(1, std::memory_order_acq_rel) == 0) {
+                log::warning("ext", "a message could not be handed to GameScrcpy: the ring between them is full");
+            }
+            return false;
+        }
+        SetEvent(m_channel.toAppEvent());
+        return true;
     }
 
     void log(int level, std::string_view text) override
@@ -955,7 +993,7 @@ private:
         detail::WireWriter out;
         out.u32(worked ? 1U : 0U);
         out.text(text);
-        static_cast<void>(m_link.deliver(detail::Kind::JobDone, id, out.bytes()));
+        m_link.tell(detail::Kind::JobDone, id, out.bytes());
     }
 
     Module& m_module;
@@ -1070,7 +1108,7 @@ private:
             shared->wake.notify_one();
         };
         StreamEvents events;
-        events.opened = [&link, id] { static_cast<void>(link.deliver(detail::Kind::StreamOpened, id, {})); };
+        events.opened = [&link, id] { link.tell(detail::Kind::StreamOpened, id, {}); };
         events.data = [&link, id](std::string_view bytes) {
             while (!bytes.empty()) {
                 const std::string_view chunk = bytes.substr(0, kMostStreamBytes);
@@ -1084,7 +1122,7 @@ private:
         events.closed = [&link, id, later](std::string reason) {
             detail::WireWriter out;
             out.text(reason);
-            static_cast<void>(link.deliver(detail::Kind::StreamClosed, id, out.bytes()));
+            link.tell(detail::Kind::StreamClosed, id, out.bytes());
             later();
         };
         if (!m_module.openStream(transport, id, request, std::move(events))) {
@@ -1098,7 +1136,7 @@ private:
         if (sent == StreamSent::Taken) {
             detail::WireWriter out;
             out.u32(static_cast<std::uint32_t>(bytes.size()));
-            static_cast<void>(m_link.deliver(detail::Kind::StreamSent, id, out.bytes()));
+            m_link.tell(detail::Kind::StreamSent, id, out.bytes());
         } else if (sent == StreamSent::Failed) {
             m_pending.erase(id);
             m_module.closeStream(id);
@@ -1126,7 +1164,7 @@ private:
     {
         detail::WireWriter out;
         out.text(reason);
-        static_cast<void>(m_link.deliver(detail::Kind::StreamClosed, id, out.bytes()));
+        m_link.tell(detail::Kind::StreamClosed, id, out.bytes());
     }
 
     Module& m_module;

@@ -138,3 +138,56 @@ TEST_CASE("device tracker: no server at all, stopped during the backoff")
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(200));
     CHECK_FALSE(recorder.updates()[0].serverAvailable);
 }
+
+TEST_CASE("R11: a tracker that finds no server says why")
+{
+    Recorder recorder;
+    std::optional<DeviceTracker> tracker;
+    tracker.emplace(closedPort(), recorder.callback());
+    REQUIRE(recorder.waitFor(1));
+    tracker.reset();
+    const TrackerUpdate update = recorder.updates()[0];
+    CHECK_FALSE(update.serverAvailable);
+    REQUIRE(update.problem.has_value());
+    CHECK(update.problem->kind == AdbErrorKind::ServerUnavailable);
+    CHECK_FALSE(update.problem->message.empty());
+}
+
+TEST_CASE("R11: a tracker whose server answers wrongly keeps the reason of the broken connection")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        CHECK(c.readRequest() == "host:track-devices-l");
+        c.write("NOPE");
+    });
+    Recorder recorder;
+    std::optional<DeviceTracker> tracker;
+    tracker.emplace(server.port(), recorder.callback());
+    REQUIRE(server.waitForConnections(1));
+    REQUIRE(recorder.waitFor(1));
+    tracker.reset();
+    const TrackerUpdate update = recorder.updates()[0];
+    CHECK_FALSE(update.serverAvailable);
+    REQUIRE(update.problem.has_value());
+    CHECK(update.problem->kind == AdbErrorKind::Protocol);
+}
+
+TEST_CASE("R11: a tracker whose server goes away after a list reports the list and then the loss")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        CHECK(c.readRequest() == "host:track-devices-l");
+        c.write("OKAY" + FakeConnection::prefixed("A\tdevice transport_id:1\n"));
+    });
+    Recorder recorder;
+    std::optional<DeviceTracker> tracker;
+    tracker.emplace(server.port(), recorder.callback());
+    REQUIRE(recorder.waitFor(2));
+    tracker.reset();
+    const std::vector<TrackerUpdate> updates = recorder.updates();
+    REQUIRE(updates.size() == 2);
+    CHECK(updates[0].serverAvailable);
+    CHECK(serials(updates[0]) == "A;");
+    CHECK_FALSE(updates[0].problem.has_value());
+    CHECK_FALSE(updates[1].serverAvailable);
+    REQUIRE(updates[1].problem.has_value());
+    CHECK_FALSE(updates[1].problem->message.empty());
+}

@@ -41,7 +41,7 @@ struct TextResult {
     std::vector<TextLine> lines;
 };
 
-enum class TextProblem : std::uint8_t { NoLanguage, Failed };
+enum class TextProblem : std::uint8_t { NoLanguage, UnsupportedLanguage, Failed };
 
 [[nodiscard]] Expected<TextResult, TextProblem> readText(const std::uint8_t* grey, int width, int height,
                                                          std::ptrdiff_t stride, std::string_view language);

@@ -530,11 +530,13 @@ private:
         bool unconfirmed = false;
         bool back = false;
         bool exited = false;
+        std::optional<adb::AdbError> outage;
         {
             const adb::DeviceTracker tracker(m_client.port(), [&](const adb::TrackerUpdate& update) {
                 const std::lock_guard lock(m_mutex);
                 if (!update.serverAvailable) {
                     serverRestarted = true;
+                    outage = update.problem;
                     return;
                 }
                 const auto entry = std::ranges::find(update.devices, m_serial, &adb::DeviceEntry::serial);
@@ -567,7 +569,9 @@ private:
                                               "adb lists no transport_id, so the device that came back cannot be told "
                                               "apart from the one that went away"));
             }
-            return makeUnexpected(failure(FailureKind::ConnectionLost, "the device did not come back on adb"));
+            const std::string reason = outage ? std::format("the device did not come back on adb: {}", outage->message)
+                                              : std::string("the device did not come back on adb");
+            return makeUnexpected(failure(FailureKind::ConnectionLost, reason));
         }
         log::info(kLog, "[{}] the device is back on adb", m_id);
         return {};

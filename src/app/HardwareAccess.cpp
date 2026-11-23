@@ -1082,6 +1082,10 @@ void HardwareAccess::opened(const QString& handle, std::shared_ptr<hardware::Ope
                result->missing ? notConnected(displayName(opening.device)) : failedWith(result->problem));
         return;
     }
+    if (result->readOnly) {
+        log::warning("hardware", "{} was opened for reading only; writes to it will be refused",
+                     displayName(opening.device).toStdString());
+    }
     const std::vector<HardwareGrant> grants = grantsOf(opening.owner);
     const bool stillGranted = std::ranges::any_of(grants, [&opening](const HardwareGrant& grant) {
         return grant.id == opening.device.id;
@@ -1109,6 +1113,7 @@ void HardwareAccess::opened(const QString& handle, std::shared_ptr<hardware::Ope
                                               {}, std::move(claimed)});
     QJsonObject made = grantJson({opening.device.id, opening.device.kind, displayName(opening.device).toStdString()});
     made.insert(QStringLiteral("handle"), handle);
+    made.insert(QStringLiteral("readOnly"), result->readOnly);
     answer(opening.logic, opening.request, compactJson(QJsonDocument(made)));
 }
 

@@ -642,6 +642,11 @@ QString DeviceManager::setupAction() const
     return m_package ? m_adbAction : FailureAdvice::forMissingPackage().action;
 }
 
+QString DeviceManager::setupDetail() const
+{
+    return m_package && m_adbFailure ? QString::fromStdString(m_adbFailure->detail) : QString();
+}
+
 bool DeviceManager::canRetryAdb() const
 {
     return m_package && !m_adbReady && !m_adbProblem.isEmpty();
@@ -2944,6 +2949,9 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         m_adbReady = false;
         session::SessionFailure failure;
         failure.kind = session::FailureKind::AdbUnavailable;
+        if (update.problem) {
+            failure.detail = update.problem->message;
+        }
         setAdbFailure(failure);
         emit setupChanged();
     } else if (!m_adbReady) {
@@ -7780,6 +7788,9 @@ QVariantMap DeviceManager::companionQrOf(const Row& row) const
     }
     const QrPicture picture =
         qrPicture(companionQrText(address, m_companionLan->port(), row.lanToken, row.lanKey));
+    if (picture.size <= 0) {
+        return {{QStringLiteral("problem"), QString::fromStdString(picture.problem)}};
+    }
     return {{QStringLiteral("modules"), picture.size},
             {QStringLiteral("path"), QString::fromStdString(picture.path)},
             {QStringLiteral("address"),

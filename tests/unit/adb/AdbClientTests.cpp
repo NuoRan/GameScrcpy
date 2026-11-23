@@ -988,3 +988,82 @@ TEST_CASE("R11: a restart the adb server never answers fails")
     REQUIRE_FALSE(restarted.has_value());
     CHECK(restarted.error().kind == AdbErrorKind::Io);
 }
+
+TEST_CASE("R11: a phone that never answers a shell reads as a time-out, not as a closed connection")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        acceptTransport(c);
+        CHECK(c.readRequest() == "shell,v2,raw:pm list packages");
+        c.write("OKAY");
+        CHECK(c.waitForClientClose());
+    });
+    AdbClient::Timeouts timeouts;
+    timeouts.request = std::chrono::milliseconds(500);
+    timeouts.shellIdle = std::chrono::milliseconds(200);
+    const auto started = std::chrono::steady_clock::now();
+    const auto result = AdbClient(server.port(), timeouts).shell("emulator-5556", "pm list packages");
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+    REQUIRE_FALSE(result);
+    CHECK(result.error().kind == AdbErrorKind::TimedOut);
+    CHECK(result.error().message.find("200 ms") != std::string::npos);
+    MESSAGE("the shell gave up after " << std::chrono::duration<double, std::milli>(elapsed).count() << " ms");
+    CHECK(elapsed < std::chrono::seconds(5));
+}
+
+TEST_CASE("R11: stopping a device list request returns at once and says it was cancelled")
+{
+    std::promise<void> asked;
+    FakeAdbServer server([&](FakeConnection& c) {
+        CHECK(c.readRequest() == "host:devices-l");
+        asked.set_value();
+        CHECK(c.waitForClientClose());
+    });
+    const AdbClient client(server.port());
+    std::stop_source stop;
+    auto listing = std::async(std::launch::async, [&] { return client.devices(stop.get_token()); });
+    asked.get_future().wait();
+    const auto started = std::chrono::steady_clock::now();
+    stop.request_stop();
+    const auto result = listing.get();
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+    REQUIRE_FALSE(result);
+    CHECK(result.error().kind == AdbErrorKind::Cancelled);
+    MESSAGE("stopping took " << std::chrono::duration<double, std::milli>(elapsed).count() << " ms");
+    CHECK(elapsed < std::chrono::seconds(2));
+}
+
+TEST_CASE("R11: a file the phone refuses to stat is reported with the reason, not as a missing file")
+{
+    FakeAdbServer server([](FakeConnection& c) {
+        const std::string first = c.readRequest();
+        if (first == "host-serial:emulator-5556:features") {
+            c.write("OKAY" + FakeConnection::prefixed("shell_v2,stat_v2,sendrecv_v2"));
+            return;
+        }
+        CHECK(first == "host:transport:emulator-5556");
+        c.write("OKAY");
+        CHECK(c.readRequest() == "sync:");
+        c.write("OKAY");
+        CHECK(c.read(4) == "STA2");
+        (void)c.read(readLe32(c));
+        c.write("STA2" + le32(13) + std::string(64, '\0'));
+    });
+    const TempFolder temp;
+    const std::filesystem::path local = temp.path() / "secret.bin";
+    const auto pulled = AdbClient(server.port()).pullFile("emulator-5556", "/sdcard/secret.bin", local);
+    REQUIRE_FALSE(pulled);
+    CHECK(pulled.error().kind == AdbErrorKind::Rejected);
+    CHECK(pulled.error().message.find("permission denied") != std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(local));
+    CHECK_FALSE(std::filesystem::exists(partialOf(local)));
+}
+
+TEST_CASE("R11: a local file that cannot be read is refused before anything is sent")
+{
+    const TempFolder temp;
+    const std::filesystem::path missing = temp.path() / "gone.bin";
+    const auto pushed = AdbClient(closedPort()).pushFile("emulator-5556", missing, "/sdcard/gone.bin");
+    REQUIRE_FALSE(pushed);
+    CHECK(pushed.error().kind == AdbErrorKind::Io);
+    CHECK(pushed.error().message == "the local file cannot be read");
+}

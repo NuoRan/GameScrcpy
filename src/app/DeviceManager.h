@@ -141,6 +141,7 @@ class DeviceManager : public QAbstractListModel
     QML_SINGLETON
     Q_PROPERTY(QString setupProblem READ setupProblem NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString setupAction READ setupAction NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QString setupDetail READ setupDetail NOTIFY setupChanged FINAL)
     Q_PROPERTY(bool adbReady READ adbReady NOTIFY setupChanged FINAL)
     Q_PROPERTY(bool canRetryAdb READ canRetryAdb NOTIFY setupChanged FINAL)
     Q_PROPERTY(bool adbStarting READ adbStarting NOTIFY setupChanged FINAL)
@@ -217,6 +218,7 @@ public:
 
     [[nodiscard]] QString setupProblem() const;
     [[nodiscard]] QString setupAction() const;
+    [[nodiscard]] QString setupDetail() const;
     [[nodiscard]] bool adbReady() const { return m_adbReady; }
     [[nodiscard]] bool canRetryAdb() const;
     [[nodiscard]] bool adbStarting() const { return m_adbStarting; }

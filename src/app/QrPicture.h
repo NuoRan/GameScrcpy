@@ -9,6 +9,7 @@ namespace gs::app {
 struct QrPicture {
     int size = 0;
     std::string path;
+    std::string problem;
 
     friend bool operator==(const QrPicture&, const QrPicture&) = default;
 };

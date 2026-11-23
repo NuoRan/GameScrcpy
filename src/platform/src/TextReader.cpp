@@ -1,5 +1,7 @@
 #include "gs/platform/TextReader.h"
 
+#include "gs/base/Log.h"
+
 #include <objbase.h>
 
 #include <winrt/base.h>
@@ -84,7 +86,9 @@ ocr::OcrEngine created(std::string_view language)
         if (ocr::OcrEngine::IsLanguageSupported(asked)) {
             return ocr::OcrEngine::TryCreateFromLanguage(asked);
         }
-    } catch (const winrt::hresult_error&) {
+    } catch (const winrt::hresult_error& error) {
+        log::warning("text", "the text recognition language {} cannot be asked for: {:#010x}", language,
+                     static_cast<unsigned>(error.code().value));
         return nullptr;
     }
     return nullptr;
@@ -99,6 +103,8 @@ ocr::OcrEngine engineFor(std::string_view language)
     ocr::OcrEngine engine = created(language);
     if (engine) {
         engines.emplace(std::string(language), engine);
+    } else if (!language.empty()) {
+        log::warning("text", "no text recognition can be made for the language {}", language);
     }
     return engine;
 }
@@ -180,7 +186,8 @@ Expected<TextResult, TextProblem> recognized(const std::uint8_t* grey, int width
 {
     const ocr::OcrEngine engine = engineFor(language);
     if (!engine) {
-        return makeUnexpected(TextProblem::NoLanguage);
+        return makeUnexpected(ocr::OcrEngine::AvailableRecognizerLanguages().Size() == 0 ? TextProblem::NoLanguage
+                                                                                          : TextProblem::UnsupportedLanguage);
     }
     TextResult result;
     result.language = winrt::to_string(engine.RecognizerLanguage().LanguageTag());

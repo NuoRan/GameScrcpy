@@ -3,9 +3,11 @@
 #include <doctest/doctest.h>
 
 #include <string>
+#include <vector>
 
 using gs::platform::mayBeUsbPhone;
 using gs::platform::usbInstanceOf;
+using gs::platform::usbPortChainOf;
 using gs::platform::UsbFunctions;
 
 TEST_CASE("R10: a USB device counts as a phone by its ADB or MTP interface, in accessory mode, or by a vendor "
@@ -50,4 +52,24 @@ TEST_CASE("R10: one interface of a composite USB device is not the device itself
 
     CHECK_FALSE(usbInstanceOf(L"BTHENUM\\{0000110e-0000-1000-8000-00805f9b34fb}_LOCALMFG&0000"));
     CHECK_FALSE(usbInstanceOf(L"USB\\VID_18D1\\0123456789ABCDEF"));
+}
+
+TEST_CASE("R11: the port a phone is plugged into is read from the location path Windows gives the device")
+{
+    const auto chain = usbPortChainOf(L"PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)#USB(4)#USB(2)");
+    REQUIRE(chain);
+    CHECK(*chain == std::vector<std::uint8_t>{1, 4, 2});
+
+    const auto single = usbPortChainOf(L"PCIROOT(B2)#PCI(0300)#USBROOT(0)#USB(2)");
+    REQUIRE(single);
+    CHECK(*single == std::vector<std::uint8_t>{2});
+
+    const auto interfacePath = usbPortChainOf(L"PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)#USBMI(3)");
+    REQUIRE(interfacePath);
+    CHECK(*interfacePath == std::vector<std::uint8_t>{1});
+
+    CHECK_FALSE(usbPortChainOf(L""));
+    CHECK_FALSE(usbPortChainOf(L"PCIROOT(0)#PCI(1400)"));
+    CHECK_FALSE(usbPortChainOf(L"PCIROOT(0)#USBROOT(0)#USB(0)"));
+    CHECK_FALSE(usbPortChainOf(L"PCIROOT(0)#USBROOT(0)#USB(alpha)"));
 }

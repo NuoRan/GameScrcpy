@@ -4,7 +4,7 @@
 
 namespace gs::hardware::detail {
 
-Worker::Worker(std::function<void()> enter, std::function<void()> leave)
+Worker::Worker(Enter enter, Task leave)
     : m_enter(std::move(enter))
     , m_leave(std::move(leave))
     , m_thread([this] { run(); })
@@ -16,16 +16,17 @@ Worker::~Worker()
     stop();
 }
 
-void Worker::post(std::function<void()> task)
+bool Worker::post(Task task, Task abandoned)
 {
     {
         const std::scoped_lock lock(m_mutex);
         if (m_stopping) {
-            return;
+            return false;
         }
-        m_tasks.push_back(std::move(task));
+        m_tasks.push_back(Pending{std::move(task), std::move(abandoned)});
     }
     m_wake.notify_one();
+    return true;
 }
 
 void Worker::stop()
@@ -43,25 +44,45 @@ void Worker::stop()
 void Worker::run()
 {
     if (m_enter) {
-        m_enter();
+        if (!m_enter()) {
+            std::deque<Pending> left;
+            {
+                const std::scoped_lock lock(m_mutex);
+                m_stopping = true;
+                left.swap(m_tasks);
+            }
+            for (const Pending& pending : left) {
+                if (pending.abandoned) {
+                    pending.abandoned();
+                }
+            }
+            return;
+        }
     }
     for (;;) {
-        std::function<void()> task;
-        std::deque<std::function<void()>> dropped;
+        Pending next;
+        std::deque<Pending> left;
+        bool stopping = false;
         {
             std::unique_lock lock(m_mutex);
             m_wake.wait(lock, [this] { return m_stopping || !m_tasks.empty(); });
-            if (m_stopping) {
-                dropped.swap(m_tasks);
+            stopping = m_stopping;
+            if (stopping) {
+                left.swap(m_tasks);
             } else {
-                task = std::move(m_tasks.front());
+                next = std::move(m_tasks.front());
                 m_tasks.pop_front();
             }
         }
-        if (!task) {
+        for (const Pending& pending : left) {
+            if (pending.abandoned) {
+                pending.abandoned();
+            }
+        }
+        if (stopping) {
             break;
         }
-        task();
+        next.task();
     }
     if (m_leave) {
         m_leave();

@@ -132,6 +132,7 @@ gs_add_unit_test(gs_ext_tests
     SOURCES
         unit/ext/ArchiveTests.cpp
         unit/ext/BundleTests.cpp
+        unit/ext/ChannelTests.cpp
         unit/ext/FilterSourceTests.cpp
         unit/ext/ManifestTests.cpp
         unit/ext/PackageTests.cpp
@@ -144,11 +145,13 @@ gs_add_unit_test(gs_ext_tests
         unit/ext/SchemaTests.cpp
         unit/ext/SigningTests.cpp
         unit/ext/UpdateIndexTests.cpp
+        "${PROJECT_SOURCE_DIR}/src/exthost/src/Channel.cpp"
     LIBRARIES
         gs::ext
         gs::miniz
         gs::nlohmann_json
 )
+target_include_directories(gs_ext_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/exthost/src")
 target_compile_definitions(gs_ext_tests PRIVATE
     GS_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples"
     GS_TEST_NATIVE_INJECT="$<TARGET_FILE:gs_test_native_inject>"
@@ -176,9 +179,11 @@ gs_apply_compiler_policy(gs_test_native_old)
 gs_add_unit_test(gs_hardware_tests
     SOURCES
         unit/hardware/HardwareTests.cpp
+        unit/hardware/WorkerTests.cpp
     LIBRARIES
         gs::hardware
 )
+target_include_directories(gs_hardware_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/hardware/src")
 
 gs_add_unit_test(gs_script_tests
     SOURCES

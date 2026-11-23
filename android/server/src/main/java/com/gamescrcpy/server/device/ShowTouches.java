@@ -35,16 +35,18 @@ public final class ShowTouches {
         Log.i("touches are shown on the phone for a latency measurement");
     }
 
-    public synchronized void restore() {
+    public synchronized String restore() {
         if (!changed) {
-            return;
+            return null;
         }
         changed = false;
         try {
             store.put(original == null ? OFF : original);
             Log.i("the phone's touch display is given back");
+            return null;
         } catch (PlatformException e) {
             Log.w("cannot give the phone its touch display back", e);
+            return "the phone's touch display could not be given back: " + e.getMessage();
         }
     }
 }

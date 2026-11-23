@@ -49,6 +49,7 @@ class WirelessController : public QObject
     Q_PROPERTY(QString qrText READ qrText NOTIFY qrChanged FINAL)
     Q_PROPERTY(int qrSize READ qrSize NOTIFY qrChanged FINAL)
     Q_PROPERTY(QString qrPath READ qrPath NOTIFY qrChanged FINAL)
+    Q_PROPERTY(QString qrProblem READ qrProblem NOTIFY qrChanged FINAL)
 
     Q_PROPERTY(QString networkState READ networkState NOTIFY networkChanged FINAL)
     Q_PROPERTY(QString networkPhone READ networkPhone NOTIFY networkChanged FINAL)
@@ -79,6 +80,7 @@ public:
     [[nodiscard]] QString qrText() const { return m_qrText; }
     [[nodiscard]] int qrSize() const { return m_qrSize; }
     [[nodiscard]] QString qrPath() const { return m_qrPath; }
+    [[nodiscard]] QString qrProblem() const { return m_qrProblem; }
     [[nodiscard]] QString networkState() const { return m_networkState; }
     [[nodiscard]] QString networkPhone() const { return m_networkPhone; }
     [[nodiscard]] QString networkAddress() const { return m_networkAddress; }
@@ -126,6 +128,10 @@ private:
     void networkEnabled(std::uint64_t attempt, const std::string& id, const std::optional<adb::AdbError>& problem);
     void networkTick();
     void probe();
+    void startProbes();
+    void expireProbes(std::chrono::steady_clock::time_point now);
+    void finishProbe(QTcpSocket* socket);
+    [[nodiscard]] std::vector<std::uint32_t> takeConnectedProbes();
     void dropProbes();
     void identify(std::vector<std::uint32_t> open);
     void identified(std::uint64_t attempt, const QString& found, const std::vector<std::uint32_t>& rejected);
@@ -157,6 +163,7 @@ private:
     QString m_qrText;
     int m_qrSize = 0;
     QString m_qrPath;
+    QString m_qrProblem;
     bool m_qrPairingStarted = false;
     bool m_querying = false;
     std::uint64_t m_lookupAttempt = 0;
@@ -169,7 +176,14 @@ private:
     std::string m_networkId;
     QTimer m_networkRounds;
     std::chrono::steady_clock::time_point m_networkDeadline;
-    std::vector<QTcpSocket*> m_probes;
+    struct Probe {
+        QTcpSocket* socket = nullptr;
+        std::chrono::steady_clock::time_point startedAt;
+    };
+    std::vector<Probe> m_probes;
+    std::vector<std::uint32_t> m_probeQueue;
+    std::vector<std::uint32_t> m_answered;
+    std::size_t m_probeCount = 0;
     std::vector<std::uint32_t> m_rejected;
     bool m_identifying = false;
     std::mutex m_postMutex;

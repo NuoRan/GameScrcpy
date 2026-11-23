@@ -14,9 +14,12 @@
 #include <winrt/Windows.Storage.Streams.h>
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <format>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <utility>
 
 namespace gs::hardware::detail {
@@ -74,6 +77,58 @@ std::string bluetoothFailure(const winrt::hresult_error& error)
     return std::format("{} ({:#010x})", failureOf(error), static_cast<unsigned>(error.code().value));
 }
 
+constexpr std::chrono::milliseconds kConnectBudget{15000};
+constexpr std::chrono::milliseconds kGattBudget{10000};
+
+struct Settled {
+    std::mutex mutex;
+    std::condition_variable changed;
+    bool done = false;
+    winrt::Windows::Foundation::AsyncStatus status = winrt::Windows::Foundation::AsyncStatus::Started;
+    HRESULT error = S_OK;
+};
+
+template <typename Result, typename Operation>
+std::optional<Result> awaitWithin(Operation operation, std::chrono::milliseconds budget, std::string& problem)
+{
+    auto state = std::make_shared<Settled>();
+    operation.Completed([state](const Operation& sender, winrt::Windows::Foundation::AsyncStatus status) {
+        {
+            const std::lock_guard lock(state->mutex);
+            state->status = status;
+            state->error = status == winrt::Windows::Foundation::AsyncStatus::Error ? sender.ErrorCode() : S_OK;
+            state->done = true;
+        }
+        state->changed.notify_all();
+    });
+    std::unique_lock lock(state->mutex);
+    if (!state->changed.wait_for(lock, budget, [&] { return state->done; })) {
+        lock.unlock();
+        operation.Cancel();
+        problem = std::format("Bluetooth did not finish the operation within {} ms", budget.count());
+        return std::nullopt;
+    }
+    const winrt::Windows::Foundation::AsyncStatus status = state->status;
+    const HRESULT error = state->error;
+    lock.unlock();
+    if (status == winrt::Windows::Foundation::AsyncStatus::Error) {
+        problem = std::format("Bluetooth failed the operation ({:#010x})", static_cast<unsigned>(error));
+        return std::nullopt;
+    }
+    if (status != winrt::Windows::Foundation::AsyncStatus::Completed) {
+        problem = "Bluetooth cancelled the operation";
+        return std::nullopt;
+    }
+    try {
+        return std::optional<Result>(operation.GetResults());
+    } catch (const winrt::hresult_error& failure) {
+        problem = bluetoothFailure(failure);
+    } catch (...) {
+        problem = "Bluetooth failed the operation";
+    }
+    return std::nullopt;
+}
+
 std::vector<std::string> propertiesOf(gatt::GattCharacteristicProperties properties)
 {
     const auto bits = static_cast<std::uint32_t>(properties);
@@ -128,8 +183,12 @@ struct Session : std::enable_shared_from_this<Session> {
             if (device) {
                 device.Close();
             }
+        } catch (const winrt::hresult_error& error) {
+            ended.store(true, std::memory_order_release);
+            log::warning("hardware", "a Bluetooth device could not be let go of: {}", bluetoothFailure(error));
         } catch (...) {
             ended.store(true, std::memory_order_release);
+            log::warning("hardware", "a Bluetooth device could not be let go of");
         }
     }
 
@@ -151,49 +210,81 @@ struct Session : std::enable_shared_from_this<Session> {
 
     void connect(std::uint64_t address, OpenResult& result)
     {
-        device = bluetooth::BluetoothLEDevice::FromBluetoothAddressAsync(address).get();
+        std::string problem;
+        auto found = awaitWithin<bluetooth::BluetoothLEDevice>(
+            bluetooth::BluetoothLEDevice::FromBluetoothAddressAsync(address), kConnectBudget, problem);
+        if (!found) {
+            result.missing = true;
+            result.problem = std::move(problem);
+            return;
+        }
+        device = *found;
         if (!device) {
             result.missing = true;
             result.problem = "the Bluetooth device is not in reach";
             return;
         }
-        gattSession = gatt::GattSession::FromDeviceIdAsync(device.BluetoothDeviceId()).get();
+        auto session = awaitWithin<gatt::GattSession>(gatt::GattSession::FromDeviceIdAsync(device.BluetoothDeviceId()),
+                                                     kConnectBudget, problem);
+        if (!session) {
+            result.problem = std::move(problem);
+            return;
+        }
+        gattSession = *session;
         if (gattSession) {
             gattSession.MaintainConnection(true);
         }
-        const gatt::GattDeviceServicesResult listed =
-            device.GetGattServicesAsync(bluetooth::BluetoothCacheMode::Uncached).get();
-        if (listed.Status() != gatt::GattCommunicationStatus::Success) {
-            result.missing = listed.Status() == gatt::GattCommunicationStatus::Unreachable;
-            result.problem = failureOf(listed.Status());
+        auto listed = awaitWithin<gatt::GattDeviceServicesResult>(
+            device.GetGattServicesAsync(bluetooth::BluetoothCacheMode::Uncached), kGattBudget, problem);
+        if (!listed) {
+            result.problem = std::move(problem);
             return;
         }
-        for (const gatt::GattDeviceService& service : listed.Services()) {
+        if (listed->Status() != gatt::GattCommunicationStatus::Success) {
+            result.missing = listed->Status() == gatt::GattCommunicationStatus::Unreachable;
+            result.problem = failureOf(listed->Status());
+            return;
+        }
+        for (const gatt::GattDeviceService& service : listed->Services()) {
             BleService entry;
             entry.uuid = uuidText(service.Uuid());
-            const gatt::GattCharacteristicsResult found =
-                service.GetCharacteristicsAsync(bluetooth::BluetoothCacheMode::Uncached).get();
-            if (found.Status() == gatt::GattCommunicationStatus::Success) {
-                for (const gatt::GattCharacteristic& characteristic : found.Characteristics()) {
-                    BleCharacteristic described;
-                    described.uuid = uuidText(characteristic.Uuid());
-                    described.properties = propertiesOf(characteristic.CharacteristicProperties());
-                    characteristics.insert_or_assign(keyOf(entry.uuid, described.uuid), characteristic);
-                    entry.characteristics.push_back(std::move(described));
+            auto described = awaitWithin<gatt::GattCharacteristicsResult>(
+                service.GetCharacteristicsAsync(bluetooth::BluetoothCacheMode::Uncached), kGattBudget, problem);
+            if (!described) {
+                result.problem = std::format("the characteristics of service {} could not be read: {}", entry.uuid,
+                                             problem);
+                return;
+            }
+            if (described->Status() == gatt::GattCommunicationStatus::Success) {
+                for (const gatt::GattCharacteristic& characteristic : described->Characteristics()) {
+                    BleCharacteristic known;
+                    known.uuid = uuidText(characteristic.Uuid());
+                    known.properties = propertiesOf(characteristic.CharacteristicProperties());
+                    characteristics.insert_or_assign(keyOf(entry.uuid, known.uuid), characteristic);
+                    entry.characteristics.push_back(std::move(known));
                 }
             }
             services.push_back(std::move(entry));
         }
         statusToken = device.ConnectionStatusChanged(
             [weak = weak_from_this()](const bluetooth::BluetoothLEDevice& sender, const winrt::Windows::Foundation::IInspectable&) {
+                std::optional<bluetooth::BluetoothConnectionStatus> status;
                 try {
-                    if (sender.ConnectionStatus() != bluetooth::BluetoothConnectionStatus::Disconnected) {
-                        return;
-                    }
+                    status = sender.ConnectionStatus();
+                } catch (const winrt::hresult_error& error) {
+                    const std::string reason = bluetoothFailure(error);
+                    log::warning("hardware", "the Bluetooth connection state cannot be read: {}", reason);
                 } catch (...) {
-                    return;
+                    log::warning("hardware", "the Bluetooth connection state cannot be read");
                 }
                 if (const std::shared_ptr<Session> alive = weak.lock()) {
+                    if (!status) {
+                        alive->end(Closed::Failed, "the Bluetooth connection state cannot be read");
+                        return;
+                    }
+                    if (*status != bluetooth::BluetoothConnectionStatus::Disconnected) {
+                        return;
+                    }
                     alive->end(Closed::Removed, "the Bluetooth device went away");
                 }
             });
@@ -216,9 +307,14 @@ struct Session : std::enable_shared_from_this<Session> {
             !on        ? gatt::GattClientCharacteristicConfigurationDescriptorValue::None
             : notifies ? gatt::GattClientCharacteristicConfigurationDescriptorValue::Notify
                        : gatt::GattClientCharacteristicConfigurationDescriptorValue::Indicate;
-        const gatt::GattCommunicationStatus status = found->WriteClientCharacteristicConfigurationDescriptorAsync(value).get();
-        if (status != gatt::GattCommunicationStatus::Success) {
-            return failureOf(status);
+        std::string problem;
+        auto written = awaitWithin<gatt::GattCommunicationStatus>(
+            found->WriteClientCharacteristicConfigurationDescriptorAsync(value), kGattBudget, problem);
+        if (!written) {
+            return problem;
+        }
+        if (*written != gatt::GattCommunicationStatus::Success) {
+            return failureOf(*written);
         }
         const auto existing = subscriptions.find(key);
         if (on && existing == subscriptions.end()) {
@@ -229,10 +325,15 @@ struct Session : std::enable_shared_from_this<Session> {
                     if (alive == nullptr || alive->ended.load(std::memory_order_acquire)) {
                         return;
                     }
+                    if (alive->notificationProblem.exchange(true, std::memory_order_acq_rel)) {
+                        return;
+                    }
                     try {
                         alive->events->notified(service, characteristic, bytesOf(args.CharacteristicValue()));
+                    } catch (const winrt::hresult_error& error) {
+                        log::warning("hardware", "a Bluetooth notification cannot be read: {}", bluetoothFailure(error));
                     } catch (...) {
-                        return;
+                        log::warning("hardware", "a Bluetooth notification cannot be read");
                     }
                 }));
         } else if (!on && existing != subscriptions.end()) {
@@ -244,6 +345,7 @@ struct Session : std::enable_shared_from_this<Session> {
 
     std::shared_ptr<Events> events;
     std::atomic<bool> ended{false};
+    std::atomic<bool> notificationProblem{false};
     bluetooth::BluetoothLEDevice device{nullptr};
     gatt::GattSession gattSession{nullptr};
     winrt::event_token statusToken{};
@@ -264,7 +366,10 @@ public:
     ~BleLink() override
     {
         m_session->ended.store(true, std::memory_order_release);
-        m_control->post([session = std::move(m_session)]() mutable { session.reset(); });
+        const auto closed = [session = std::move(m_session)]() mutable { session.reset(); };
+        if (!m_control->post(closed, closed)) {
+            closed();
+        }
     }
 
     BleLink(const BleLink&) = delete;
@@ -272,62 +377,79 @@ public:
 
     void services(ServicesCompletion done) override
     {
-        m_control->post([session = m_session, done = std::move(done)] { done({}, session->services); });
+        const auto abandoned = [done] { done("the device was closed", {}); };
+        if (!m_control->post([session = m_session, done = std::move(done)] { done({}, session->services); },
+                             abandoned)) {
+            abandoned();
+        }
     }
 
     void read(const std::string& service, const std::string& characteristic, BytesCompletion done) override
     {
-        m_control->post([session = m_session, service, characteristic, done = std::move(done)] {
-            const gatt::GattCharacteristic* found = session->find(service, characteristic);
-            if (found == nullptr) {
-                done("the device has no characteristic " + characteristic + " in service " + service, {});
-                return;
-            }
-            try {
-                const gatt::GattReadResult read = found->ReadValueAsync(bluetooth::BluetoothCacheMode::Uncached).get();
-                if (read.Status() != gatt::GattCommunicationStatus::Success) {
-                    done(failureOf(read.Status()), {});
+        const auto abandoned = [done] { done("the device was closed", {}); };
+        const bool taken = m_control->post(
+            [session = m_session, service, characteristic, done = std::move(done)] {
+                const gatt::GattCharacteristic* found = session->find(service, characteristic);
+                if (found == nullptr) {
+                    done("the device has no characteristic " + characteristic + " in service " + service, {});
                     return;
                 }
-                done({}, bytesOf(read.Value()));
-            } catch (const winrt::hresult_error& error) {
-                done(failureOf(error), {});
-            }
-        });
+                std::string problem;
+                auto read = awaitWithin<gatt::GattReadResult>(
+                    found->ReadValueAsync(bluetooth::BluetoothCacheMode::Uncached), kGattBudget, problem);
+                if (!read) {
+                    done(std::move(problem), {});
+                    return;
+                }
+                if (read->Status() != gatt::GattCommunicationStatus::Success) {
+                    done(failureOf(read->Status()), {});
+                    return;
+                }
+                done({}, bytesOf(read->Value()));
+            },
+            abandoned);
+        if (!taken) {
+            abandoned();
+        }
     }
 
     void writeValue(const std::string& service, const std::string& characteristic, Bytes bytes, bool response,
                     Completion done) override
     {
-        m_control->post([session = m_session, service, characteristic, bytes = std::move(bytes), response,
-                         done = std::move(done)] {
-            const gatt::GattCharacteristic* found = session->find(service, characteristic);
-            if (found == nullptr) {
-                done("the device has no characteristic " + characteristic + " in service " + service);
-                return;
-            }
-            try {
+        const auto abandoned = [done] { done("the device was closed"); };
+        const bool taken = m_control->post(
+            [session = m_session, service, characteristic, bytes = std::move(bytes), response,
+             done = std::move(done)] {
+                const gatt::GattCharacteristic* found = session->find(service, characteristic);
+                if (found == nullptr) {
+                    done("the device has no characteristic " + characteristic + " in service " + service);
+                    return;
+                }
+                std::string problem;
                 const IBuffer buffer = CryptographicBuffer::CreateFromByteArray(bytes);
-                const gatt::GattCommunicationStatus status =
+                auto status = awaitWithin<gatt::GattCommunicationStatus>(
                     found->WriteValueAsync(buffer, response ? gatt::GattWriteOption::WriteWithResponse
-                                                            : gatt::GattWriteOption::WriteWithoutResponse)
-                        .get();
-                done(failureOf(status));
-            } catch (const winrt::hresult_error& error) {
-                done(failureOf(error));
-            }
-        });
+                                                            : gatt::GattWriteOption::WriteWithoutResponse),
+                    kGattBudget, problem);
+                done(status ? failureOf(*status) : std::move(problem));
+            },
+            abandoned);
+        if (!taken) {
+            abandoned();
+        }
     }
 
     void subscribe(const std::string& service, const std::string& characteristic, bool on, Completion done) override
     {
-        m_control->post([session = m_session, service, characteristic, on, done = std::move(done)] {
-            try {
+        const auto abandoned = [done] { done("the device was closed"); };
+        const bool taken = m_control->post(
+            [session = m_session, service, characteristic, on, done = std::move(done)] {
                 done(session->subscribe(service, characteristic, on));
-            } catch (const winrt::hresult_error& error) {
-                done(failureOf(error));
-            }
-        });
+            },
+            abandoned);
+        if (!taken) {
+            abandoned();
+        }
     }
 
 private:
@@ -342,6 +464,7 @@ struct BleScanner::State {
     advertising::BluetoothLEAdvertisementWatcher watcher{nullptr};
     winrt::event_token token{};
     bool running = false;
+    std::atomic<bool> advertisementProblem{false};
 };
 
 BleScanner::BleScanner(Seen seen)
@@ -357,8 +480,12 @@ BleScanner::~BleScanner()
         if (m_state->watcher) {
             m_state->watcher.Received(m_state->token);
         }
+    } catch (const winrt::hresult_error& error) {
+        m_state->running = false;
+        log::warning("hardware", "the Bluetooth scan listener cannot be removed: {}", bluetoothFailure(error));
     } catch (...) {
         m_state->running = false;
+        log::warning("hardware", "the Bluetooth scan listener cannot be removed");
     }
 }
 
@@ -378,6 +505,9 @@ std::string BleScanner::start()
                     if (alive == nullptr || !alive->seen) {
                         return;
                     }
+                    if (alive->advertisementProblem.exchange(true, std::memory_order_acq_rel)) {
+                        return;
+                    }
                     try {
                         DeviceInfo device;
                         device.kind = Kind::Ble;
@@ -390,8 +520,11 @@ std::string BleScanner::start()
                             device.services.push_back(uuidText(uuid));
                         }
                         alive->seen(device);
+                    } catch (const winrt::hresult_error& error) {
+                        log::warning("hardware", "a Bluetooth advertisement cannot be read: {}",
+                                     bluetoothFailure(error));
                     } catch (...) {
-                        return;
+                        log::warning("hardware", "a Bluetooth advertisement cannot be read");
                     }
                 });
         }
@@ -442,9 +575,11 @@ OpenResult openBle(const std::shared_ptr<Worker>& control, const DeviceInfo& dev
     try {
         session->connect(*address, result);
     } catch (const winrt::hresult_error& error) {
-        result.problem = failureOf(error);
+        result.problem = bluetoothFailure(error);
+        log::warning("hardware", "the Bluetooth device could not be opened: {}", result.problem);
     } catch (...) {
         result.problem = "Bluetooth failed";
+        log::warning("hardware", "the Bluetooth device could not be opened");
     }
     if (result.problem.empty()) {
         result.device = std::make_unique<BleLink>(control, std::move(session));

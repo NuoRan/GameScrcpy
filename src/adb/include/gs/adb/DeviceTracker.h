@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gs/adb/DeviceList.h"
+#include "gs/adb/AdbClient.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -17,6 +18,7 @@ namespace gs::adb {
 struct TrackerUpdate {
     bool serverAvailable = false;
     std::vector<DeviceEntry> devices;
+    std::optional<AdbError> problem;
 };
 
 class DeviceTracker
@@ -34,8 +36,13 @@ public:
     DeviceTracker& operator=(const DeviceTracker&) = delete;
 
 private:
+    struct FollowResult {
+        bool served = false;
+        std::optional<AdbError> problem;
+    };
+
     void run(const std::stop_token& stop);
-    bool follow(const std::stop_token& stop);
+    FollowResult follow(const std::stop_token& stop);
     void report(TrackerUpdate update);
 
     std::uint16_t m_port;
@@ -43,6 +50,7 @@ private:
     std::mutex m_mutex;
     std::condition_variable_any m_wake;
     std::optional<bool> m_lastAvailable;
+    std::optional<AdbError> m_lastProblem;
     std::jthread m_thread;
 };
 
