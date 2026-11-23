@@ -136,6 +136,7 @@ Item {
         Switch {
             id: toggle
 
+            objectName: "rowSwitch"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             checked: switchRow.on
