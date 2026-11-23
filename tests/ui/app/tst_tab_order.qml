@@ -26,6 +26,10 @@ Item {
     TestCase {
         name: "TabOrder"
 
+        function init() {
+            failOnWarning(/.?/)
+        }
+
         function test_R10_theStopsOfATreeAreFoundFromTopToBottom() {
             const holder = holderMaker.createObject(root)
             const first = leafMaker.createObject(holder)
