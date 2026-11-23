@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -175,6 +176,8 @@ private:
     [[nodiscard]] std::chrono::microseconds touchWaitLimit() const noexcept;
 
     mutable std::mutex m_mutex;
+    std::condition_variable m_sendersDone;
+    int m_senders = 0;
     ControlSink* m_sink = nullptr;
     TouchObserver m_touchObserver;
     std::shared_ptr<OperationObserver> m_operations;
