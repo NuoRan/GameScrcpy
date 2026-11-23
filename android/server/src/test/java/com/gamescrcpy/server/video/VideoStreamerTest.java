@@ -10,6 +10,7 @@ import com.gamescrcpy.protocol.Media;
 import com.gamescrcpy.protocol.Messages.VideoSessionInfo;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
 import com.gamescrcpy.server.video.FakeEncoding.Script;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -66,6 +67,12 @@ class VideoStreamerTest {
     private void awaitEnd() throws InterruptedException {
         thread.join(TimeUnit.SECONDS.toMillis(FakeEncoding.WAIT_SECONDS));
         assertFalse(thread.isAlive(), "the streamer did not stop");
+    }
+
+    private static int keyFrameCalls(FakeEncoding.Session session) {
+        synchronized (session.calls) {
+            return Collections.frequency(session.calls, "keyFrame");
+        }
     }
 
     @AfterEach
@@ -220,8 +227,59 @@ class VideoStreamerTest {
     }
 
     @Test
-    void adr0114AnEncoderThatIgnoresKeyFrameRequestsGetsTheTenSecondIntervalBack() throws Exception {
-        factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(2_000, true, 0x65));
+    void r10KeyFrameRequestsWithinHalfASecondAreMerged() throws Exception {
+        factory.then(new Script());
+        start(settings(VideoCodec.H264), FakeEncoding.ENCODERS, true);
+        expectSession(1);
+        final FakeEncoding.Session session = factory.awaitOpened();
+        assertEquals(EncodingSession.NO_DEADLINE, session.awaitDeadline());
+
+        streamer.requestKeyFrame();
+        streamer.requestKeyFrame();
+        streamer.requestKeyFrame();
+        assertEquals(1, keyFrameCalls(session));
+    }
+
+    @Test
+    void r10AKeyFrameOutputLetsTheNextRequestGoOutAtOnce() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session session = factory.awaitOpened();
+
+        streamer.requestKeyFrame();
+        assertEquals(1, keyFrameCalls(session));
+
+        session.queue.add(FakeEncoding.frame(2_000, true, 0x65));
+        session.queue.add(FakeEncoding.frame(3_000, false, 0x41));
+        expect(MediaKind.FRAME);
+        expect(MediaKind.FRAME);
+
+        streamer.requestKeyFrame();
+        assertEquals(2, keyFrameCalls(session));
+    }
+
+    @Test
+    void r10ARequestGoesOutAgainAfterHalfASecondWithoutAKeyFrame() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session session = factory.awaitOpened();
+
+        streamer.requestKeyFrame();
+        assertEquals(1, keyFrameCalls(session));
+        TimeUnit.MICROSECONDS.sleep(VideoStreamer.KEY_FRAME_REQUEST_MERGE_US + 50_000);
+        streamer.requestKeyFrame();
+        assertEquals(2, keyFrameCalls(session));
+    }
+
+    @Test
+    void r10TwoSecondsOfFramesWithoutAKeyFrameMarkTheEncoderUnresponsive() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(9_000, true, 0x65));
         start(VideoCodec.H264);
 
         expectSession(1);
@@ -231,10 +289,10 @@ class VideoStreamerTest {
         awaitFirstFrameHandled(ignoring);
 
         streamer.requestKeyFrame();
-        for (int i = 0; i < VideoStreamer.FRAMES_WITHOUT_KEY_FRAME; ++i) {
-            ignoring.queue.add(FakeEncoding.frame(2_000 + i, false, 0x41));
-        }
-        for (int i = 0; i < VideoStreamer.FRAMES_WITHOUT_KEY_FRAME; ++i) {
+        ignoring.queue.add(FakeEncoding.frame(2_000_000, false, 0x41));
+        ignoring.queue.add(FakeEncoding.frame(3_000_000, false, 0x41));
+        ignoring.queue.add(FakeEncoding.frame(4_000_000, false, 0x41));
+        for (int i = 0; i < 3; ++i) {
             expect(MediaKind.FRAME);
         }
         expectSession(2);
@@ -245,7 +303,7 @@ class VideoStreamerTest {
     }
 
     @Test
-    void adr0114AKeyFrameInAnswerToTheRequestClearsTheCheck() throws Exception {
+    void r10AKeyFrameInTheMiddleClearsTheUnresponsiveCount() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65));
         start(VideoCodec.H264);
 
@@ -255,14 +313,18 @@ class VideoStreamerTest {
         awaitFirstFrameHandled(answering);
 
         streamer.requestKeyFrame();
-        for (int i = 0; i < 20; ++i) {
-            answering.queue.add(FakeEncoding.frame(2_000 + i, false, 0x41));
+        answering.queue.add(FakeEncoding.frame(2_000_000, false, 0x41));
+        answering.queue.add(FakeEncoding.frame(3_100_000, false, 0x41));
+        answering.queue.add(FakeEncoding.frame(3_200_000, true, 0x65));
+        answering.queue.add(FakeEncoding.frame(3_300_000, false, 0x41));
+        for (int i = 0; i < 4; ++i) {
+            expect(MediaKind.FRAME);
         }
-        answering.queue.add(FakeEncoding.frame(3_000, true, 0x65));
-        for (int i = 0; i < 40; ++i) {
-            answering.queue.add(FakeEncoding.frame(4_000 + i, false, 0x41));
-        }
-        for (int i = 0; i < 61; ++i) {
+
+        streamer.requestKeyFrame();
+        answering.queue.add(FakeEncoding.frame(4_300_000, false, 0x41));
+        answering.queue.add(FakeEncoding.frame(5_400_000, false, 0x41));
+        for (int i = 0; i < 2; ++i) {
             expect(MediaKind.FRAME);
         }
         assertFalse(answering.closed);
