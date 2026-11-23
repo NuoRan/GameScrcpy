@@ -943,7 +943,7 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
         if (one != other) {
             return one < other;
         }
-        if (left.entry.deprecated != right.entry.deprecated) {
+        if (left.group == right.group && left.entry.deprecated != right.entry.deprecated) {
             return !left.entry.deprecated;
         }
         if (left.match != right.match) {
