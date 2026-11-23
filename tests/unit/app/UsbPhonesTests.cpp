@@ -70,7 +70,7 @@ TEST_CASE("the serial inside a wireless debugging name, adb's USB serials and th
     CHECK(isAoaSerial(aoaSerialOf(QStringLiteral("R58N123ABC"))));
     CHECK_FALSE(isUsbAdbSerial(aoaSerialOf(QStringLiteral("R58N123ABC"))));
     CHECK(sameSerial(u"r58n123abc", u"R58N123ABC"));
-    CHECK_FALSE(sameSerial(u"", u""));
+    CHECK_FALSE(sameSerial(QStringView{}, QStringView{}));
 }
 
 TEST_CASE("the control window takes the phone's screen in the picked orientation, or 9:20 when it was never seen "

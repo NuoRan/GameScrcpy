@@ -278,20 +278,6 @@ Item {
         return true
     }
 
-    function findItem(root: Item, name: string): Item {
-        if (root === null)
-            return null
-        if (root.objectName === name)
-            return root
-        const kids = root.children
-        for (let index = 0; index < kids.length; ++index) {
-            const found = tour.findItem(kids[index], name)
-            if (found !== null)
-                return found
-        }
-        return null
-    }
-
     function checkAdvance() {
         if (!tour.running || !tour.advance || tour.pendingNext)
             return

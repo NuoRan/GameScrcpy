@@ -93,7 +93,7 @@ TEST_CASE("the file name of a background keeps letters, digits, dots, dashes and
     CHECK(backgroundStem(u"R58N123ABC") == QStringLiteral("R58N123ABC"));
     CHECK(backgroundStem(u"box:alice.box/boxes/desk-1") == QStringLiteral("box_alice.box_boxes_desk-1"));
     CHECK(backgroundStem(u"a b/c\\d:e*") == QStringLiteral("a_b_c_d_e_"));
-    CHECK(backgroundStem(u"") == QStringLiteral("phone"));
+    CHECK(backgroundStem(QStringView{}) == QStringLiteral("phone"));
     CHECK(backgroundStem(QString(200, u'x')).size() == 96);
 }
 

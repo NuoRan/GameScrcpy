@@ -18,7 +18,7 @@ class AppSettings;
                                           const QDateTime& when);
 void showPathInFolder(const QString& path);
 
-class ScreenshotFiles final : public QObject
+class ScreenshotFiles : public QObject
 {
     Q_OBJECT
     QML_ELEMENT

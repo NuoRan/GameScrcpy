@@ -577,7 +577,7 @@ TEST_CASE("R10: a task with both files and no entry does not run until one is ch
     CHECK(taskJsonOf(library, QStringLiteral("farm")).value(QStringLiteral("entry")).toString()
           == QStringLiteral("task.ts"));
 
-    const TaskLibrary afterCode(pathOf(root));
+    TaskLibrary afterCode(pathOf(root));
     REQUIRE(afterCode.find(QStringLiteral("farm")) != nullptr);
     CHECK(afterCode.find(QStringLiteral("farm"))->entry == QStringLiteral("task.ts"));
     CHECK(TaskLibrary::entryIn(folder) == QStringLiteral("task.ts"));

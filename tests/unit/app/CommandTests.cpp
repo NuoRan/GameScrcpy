@@ -157,7 +157,7 @@ TEST_CASE("command ids are dotted lower camel case words")
     CHECK(CommandTable::validId(u"device.orientation.follow"));
     CHECK(CommandTable::validId(u"device.appSwitch"));
     CHECK(CommandTable::validId(u"adb.retry"));
-    CHECK_FALSE(CommandTable::validId(u""));
+    CHECK_FALSE(CommandTable::validId(QStringView{}));
     CHECK_FALSE(CommandTable::validId(u"device"));
     CHECK_FALSE(CommandTable::validId(u"Device.mute"));
     CHECK_FALSE(CommandTable::validId(u"device..mute"));
@@ -508,7 +508,7 @@ TEST_CASE("while typing into the phone only the command palette, key mapping and
     CHECK(commands.table().find(QStringLiteral("app.commandPalette")) != nullptr);
     CHECK_FALSE(gs::app::passesTyping(u"device.fullscreen"));
     CHECK_FALSE(gs::app::passesTyping(u"device.back"));
-    CHECK_FALSE(gs::app::passesTyping(u""));
+    CHECK_FALSE(gs::app::passesTyping(QStringView{}));
 }
 
 TEST_CASE("F11 is free in the mirror scope, and full screen gives it up and gets it back like any default")

@@ -390,7 +390,7 @@ TEST_CASE("the file tree hides dot-names, node_modules and types and keeps folde
     CHECK_FALSE(shownInTree(u".hidden.ts"));
     CHECK_FALSE(shownInTree(u"node_modules"));
     CHECK_FALSE(shownInTree(u"types"));
-    CHECK_FALSE(shownInTree(u""));
+    CHECK_FALSE(shownInTree(QStringView{}));
     CHECK_FALSE(shownInTree(u"logic.blueprint.json"));
     CHECK(shownInTree(u"res"));
     CHECK(shownInTree(u"logic.ts"));

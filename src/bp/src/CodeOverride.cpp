@@ -568,8 +568,8 @@ void readCodeOverride(Context& context, const std::filesystem::path& folder)
     const std::filesystem::path base = !shelf.empty() && parent.filename().string() == shelf
                                            ? parent.parent_path() / std::filesystem::path(context.baseRef)
                                            : parent / std::filesystem::path(name);
-    for (const char* name : {"component.ts", "component.js"}) {
-        const std::filesystem::path file = base / name;
+    for (const char* fileName : {"component.ts", "component.js"}) {
+        const std::filesystem::path file = base / fileName;
         std::error_code failure;
         if (!std::filesystem::is_regular_file(file, failure)) {
             continue;

@@ -2108,15 +2108,15 @@ TEST_CASE("R10: the key list is a property and handing controls to logic counts 
 {
     ProfileEditor editor(Profile{}, kScreen);
     const QString fire = editor.addControl(QStringLiteral("hold"), 0.8, 0.8);
-    CHECK(editor.keys() == editor.keyList());
+    CHECK(editor.property("keys").toList() == editor.keyList());
     const int before = editor.revision();
     int changes = 0;
     QObject::connect(&editor, &ProfileEditor::changed, [&changes] { ++changes; });
     editor.setHandedOver({fire});
     CHECK(changes == 1);
     CHECK(editor.revision() > before);
-    CHECK(editor.keys() == editor.keyList());
-    CHECK(editor.keys().size() == 1);
+    CHECK(editor.property("keys").toList() == editor.keyList());
+    CHECK(editor.property("keys").toList().size() == 1);
     editor.setHandedOver({});
     CHECK(changes == 2);
     CHECK(editor.revision() == before + 2);
