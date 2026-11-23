@@ -646,6 +646,7 @@ class CompanionServerTest {
 
             assertEquals(CompanionServer.Ending.FAILED, recorder.endings.poll(5, TimeUnit.SECONDS))
             assertTrue(server.ended)
+            assertNull(recorder.connections.poll(300, TimeUnit.MILLISECONDS))
         }
     }
 

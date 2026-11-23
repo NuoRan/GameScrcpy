@@ -491,8 +491,15 @@ class CompanionService : Service(), ProjectionHost {
         }
 
         override fun ended(ending: CompanionServer.Ending) {
-            if (ending == CompanionServer.Ending.FAILED) {
-                Log.w(TAG, "the companion's LAN server stopped listening")
+            if (ending != CompanionServer.Ending.FAILED) {
+                return
+            }
+            main.post {
+                if (owner === lanServer) {
+                    Log.w(TAG, "the companion's LAN server stopped listening")
+                    CompanionState.updateLan(LanState.FAILED, connected = false)
+                    refreshNotification()
+                }
             }
         }
 
