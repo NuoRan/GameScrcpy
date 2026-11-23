@@ -38,6 +38,7 @@ struct InProcessOptions {
     std::vector<DeclaredInput> inputs;
     const Clock* clock = nullptr;
     std::chrono::milliseconds visionLimit = kVisionLimit;
+    std::chrono::milliseconds jobGrace{3'000};
     bool hostStore = false;
 };
 
@@ -62,9 +63,11 @@ public:
     void closeTouch(std::uint64_t session) override;
     [[nodiscard]] std::uint64_t openInstance(InstanceKind kind, std::size_t index, std::string_view params,
                                              std::uint64_t seed) override;
-    [[nodiscard]] StepOutput step(std::uint64_t instance, const StepInput& input) override;
+    [[nodiscard]] StepOutput step(std::uint64_t instance, const StepInput& input,
+                                  std::chrono::microseconds budget = kDefaultStepBudget) override;
     void resetInstance(std::uint64_t instance) override;
     void closeInstance(std::uint64_t instance) override;
+    [[nodiscard]] std::uint64_t lateSteps() const noexcept override;
     [[nodiscard]] std::uint64_t startJob(std::size_t job, std::string_view args, JobEvents events) override;
     void cancelJob(std::uint64_t job) override;
     void setSettings(std::string_view json) override;

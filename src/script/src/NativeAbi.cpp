@@ -961,15 +961,16 @@ constexpr Structure kStructures[] = {
     {"gs_ext_attachment",
      "An attachment: hangs on a component and changes what goes in (keys, sticks, the mouse) and what comes out "
      "(fingers). The manifest declares its parameters and the components it fits. The calls for one state come one "
-     "at a time from a time-critical thread: return quickly and never wait; in its own process a DLL has 2 "
-     "milliseconds for each call. A call that returns anything but GS_EXT_OK, or takes longer, leaves the attachment "
-     "out of that one call; three failures within 10 seconds turn the extension off.",
+     "at a time from a time-critical thread: return quickly and never wait. A call that takes longer than the "
+     "caller's frame budget is applied on a later frame and what the attachment already gave out stays as it was. A "
+     "call that returns anything but GS_EXT_OK leaves the attachment out of that one call; three failures within 10 "
+     "seconds turn the extension off.",
      kAttachmentFields},
     {"gs_ext_behavior",
      "A behavior: a new kind of component, in the component library's Extensions group, that decides itself how its "
      "fingers press the screen. The manifest declares its slots and parameters. The calls for one state come one at "
-     "a time from a time-critical thread: return quickly and never wait; in its own process a DLL has 2 milliseconds "
-     "for each call, and a slower call lifts the fingers and resets the state. A call that returns anything but "
+     "a time from a time-critical thread: return quickly and never wait. A call that takes longer than the caller's "
+     "frame budget is applied on a later frame and the fingers stay as they were; a call that returns anything but "
      "GS_EXT_OK lifts its fingers and stops the component until the profile is applied again; three failures within "
      "10 seconds turn the extension off.",
      kBehaviorFields},

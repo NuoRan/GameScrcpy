@@ -530,7 +530,7 @@ struct gs_ext_output {
     uint64_t wake_at;
 };
 
-/* An attachment: hangs on a component and changes what goes in (keys, sticks, the mouse) and what comes out (fingers). The manifest declares its parameters and the components it fits. The calls for one state come one at a time from a time-critical thread: return quickly and never wait; in its own process a DLL has 2 milliseconds for each call. A call that returns anything but GS_EXT_OK, or takes longer, leaves the attachment out of that one call; three failures within 10 seconds turn the extension off. */
+/* An attachment: hangs on a component and changes what goes in (keys, sticks, the mouse) and what comes out (fingers). The manifest declares its parameters and the components it fits. The calls for one state come one at a time from a time-critical thread: return quickly and never wait. A call that takes longer than the caller's frame budget is applied on a later frame and what the attachment already gave out stays as it was. A call that returns anything but GS_EXT_OK leaves the attachment out of that one call; three failures within 10 seconds turn the extension off. */
 struct gs_ext_attachment {
     /* sizeof(gs_ext_attachment) in the DLL. */
     uint32_t size;
@@ -552,7 +552,7 @@ struct gs_ext_attachment {
     void (*stop)(void* state);
 };
 
-/* A behavior: a new kind of component, in the component library's Extensions group, that decides itself how its fingers press the screen. The manifest declares its slots and parameters. The calls for one state come one at a time from a time-critical thread: return quickly and never wait; in its own process a DLL has 2 milliseconds for each call, and a slower call lifts the fingers and resets the state. A call that returns anything but GS_EXT_OK lifts its fingers and stops the component until the profile is applied again; three failures within 10 seconds turn the extension off. */
+/* A behavior: a new kind of component, in the component library's Extensions group, that decides itself how its fingers press the screen. The manifest declares its slots and parameters. The calls for one state come one at a time from a time-critical thread: return quickly and never wait. A call that takes longer than the caller's frame budget is applied on a later frame and the fingers stay as they were; a call that returns anything but GS_EXT_OK lifts its fingers and stops the component until the profile is applied again; three failures within 10 seconds turn the extension off. */
 struct gs_ext_behavior {
     /* sizeof(gs_ext_behavior) in the DLL. */
     uint32_t size;

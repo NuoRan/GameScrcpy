@@ -1,6 +1,7 @@
 #include "gs/exthost/InProcess.h"
 
 #include "MediaRing.h"
+#include "StepWatch.h"
 #include "Store.h"
 
 #include <gamescrcpy_ext.h>
@@ -21,6 +22,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <format>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -78,7 +80,7 @@ namespace {
 constexpr std::size_t kMostLogBytes = 4096;
 constexpr std::size_t kMostErrorBytes = 1000;
 constexpr std::uint32_t kMostContributions = 256;
-constexpr std::chrono::seconds kJobGrace{3};
+constexpr std::chrono::seconds kLateStepLogWindow{60};
 constexpr std::chrono::milliseconds kProgressGap{50};
 
 struct ResultBox {
@@ -653,6 +655,7 @@ struct InProcessModule::Impl {
         , granted(options.granted)
         , services(options.services)
         , budget(options.budget)
+        , jobGrace(options.jobGrace)
         , gate(std::make_unique<EventGate>([target = options.services](const std::string& topic,
                                                                       const std::string& json) {
             if (target != nullptr) {
@@ -687,11 +690,20 @@ struct InProcessModule::Impl {
             sessions.clear();
         }
         {
-            const std::scoped_lock lock(instanceMutex);
-            for (const auto& [id, instance] : instances) {
-                stop(instance);
+            std::vector<std::shared_ptr<Instance>> ending;
+            {
+                const std::scoped_lock lock(instanceMutex);
+                for (auto& [id, instance] : instances) {
+                    instance->closing = true;
+                    if (!instance->busy) {
+                        ending.push_back(instance);
+                    }
+                }
+                instances.clear();
             }
-            instances.clear();
+            for (const std::shared_ptr<Instance>& instance : ending) {
+                stop(*instance);
+            }
         }
         endMedia();
         if (entered && described.unload != nullptr) {
@@ -707,6 +719,9 @@ struct InProcessModule::Impl {
         InstanceKind kind = InstanceKind::Attachment;
         std::size_t index = 0;
         void* state = nullptr;
+        bool busy = false;
+        bool closing = false;
+        bool resetPending = false;
     };
 
     struct Job {
@@ -840,7 +855,7 @@ struct InProcessModule::Impl {
         }
     }
 
-    void endJobs()
+    std::size_t endJobs()
     {
         std::vector<std::tuple<std::uint64_t, std::size_t, bool>> running;
         {
@@ -858,18 +873,43 @@ struct InProcessModule::Impl {
             }
         }
         std::unique_lock lock(jobMutex);
-        jobsEnded.wait_for(lock, kJobGrace, [this] { return jobs.empty(); });
-        std::vector<JobEvents> left;
+        jobsEnded.wait_for(lock, jobGrace, [this] { return jobs.empty(); });
+        if (jobs.empty()) {
+            return 0;
+        }
+        const std::size_t left = jobs.size();
+        std::vector<JobEvents> events;
         for (auto& [id, job] : jobs) {
-            left.push_back(std::move(job.events));
+            events.push_back(std::move(job.events));
         }
         jobs.clear();
         lock.unlock();
-        for (JobEvents& events : left) {
-            if (events.done) {
-                events.done(false, "the extension stopped before the job ended");
+        for (JobEvents& ending : events) {
+            if (ending.done) {
+                ending.done(false, "the extension stopped before the job ended");
             }
         }
+        return left;
+    }
+
+    bool canDestroy(std::string& why)
+    {
+        if (library == nullptr) {
+            return true;
+        }
+        if (const std::size_t running = endJobs(); running != 0) {
+            why = std::format("{} job(s) were still running {} ms after the extension was stopped", running,
+                              jobGrace.count());
+            return false;
+        }
+        std::unique_lock lock(instanceMutex);
+        callsEnded.wait_for(lock, jobGrace, [this] { return activeCalls == 0; });
+        if (activeCalls != 0) {
+            why = std::format("{} call(s) were still running {} ms after the extension was stopped", activeCalls,
+                              jobGrace.count());
+            return false;
+        }
+        return true;
     }
 
     [[nodiscard]] bool allows(std::string_view permission) const
@@ -884,6 +924,125 @@ struct InProcessModule::Impl {
         } else {
             behaviors[instance.index].stop(instance.state);
         }
+    }
+
+    void reset(const Instance& instance) const
+    {
+        if (instance.kind == InstanceKind::Attachment) {
+            const gs_ext_attachment& entry = attachments[instance.index];
+            if (entry.reset != nullptr) {
+                entry.reset(instance.state);
+            }
+        } else {
+            const gs_ext_behavior& entry = behaviors[instance.index];
+            if (entry.reset != nullptr) {
+                entry.reset(instance.state);
+            }
+        }
+    }
+
+    enum class Deferred : std::uint8_t { None, Reset, Stop };
+
+    Deferred finishCall(const std::shared_ptr<Instance>& instance)
+    {
+        const std::scoped_lock lock(instanceMutex);
+        instance->busy = false;
+        --activeCalls;
+        callsEnded.notify_all();
+        if (instance->closing) {
+            return Deferred::Stop;
+        }
+        if (instance->resetPending) {
+            instance->resetPending = false;
+            return Deferred::Reset;
+        }
+        return Deferred::None;
+    }
+
+    StepOutput callStep(const Instance& instance, const StepInput& input)
+    {
+        std::array<gs_ext_touch_command, kMostStepCommands> commands{};
+        std::array<gs_ext_input_event, kMostStepEvents> events{};
+        std::span<const gs_ext_touch_command> commandRoom = commands;
+        std::span<const gs_ext_input_event> eventRoom;
+        gs_ext_output out{};
+        out.size = sizeof(gs_ext_output);
+        out.commands = commands.data();
+        out.command_capacity = static_cast<std::uint32_t>(commands.size());
+        out.wake_at = input.call == StepCall::Wake ? 0 : input.wakeAt;
+        const gs_ext_input_event event = nativeEvent(input.event);
+        const gs_ext_touch_command command = nativeCommand(input.command);
+        int32_t status = GS_EXT_OK;
+        if (instance.kind == InstanceKind::Attachment) {
+            const gs_ext_attachment& entry = attachments[instance.index];
+            if (input.call == StepCall::Input || input.call == StepCall::Wake) {
+                out.events = events.data();
+                out.event_capacity = static_cast<std::uint32_t>(events.size());
+                eventRoom = events;
+            }
+            switch (input.call) {
+            case StepCall::Input:
+                events[0] = event;
+                out.event_count = 1;
+                out.commands = nullptr;
+                out.command_capacity = 0;
+                commandRoom = {};
+                status = entry.input(instance.state, &event, &out);
+                break;
+            case StepCall::Output:
+                commands[0] = command;
+                out.command_count = 1;
+                status = entry.output(instance.state, &command, &out);
+                break;
+            case StepCall::Wake:
+                status = entry.wake != nullptr ? entry.wake(instance.state, input.now, &out) : GS_EXT_OK;
+                break;
+            case StepCall::Frame:
+                return {.status = StepStatus::Failed};
+            }
+        } else {
+            const gs_ext_behavior& entry = behaviors[instance.index];
+            switch (input.call) {
+            case StepCall::Input:
+                status = entry.input(instance.state, &event, &out);
+                break;
+            case StepCall::Frame:
+                status = entry.frame != nullptr ? entry.frame(instance.state, input.now, &out) : GS_EXT_OK;
+                break;
+            case StepCall::Wake:
+                status = entry.wake != nullptr ? entry.wake(instance.state, input.now, &out) : GS_EXT_OK;
+                break;
+            case StepCall::Output:
+                return {.status = StepStatus::Failed};
+            }
+        }
+        return outputOf(status, out, commandRoom, eventRoom);
+    }
+
+    std::string noteLate(std::chrono::microseconds limit, std::chrono::microseconds took)
+    {
+        std::string line;
+        {
+            const std::scoped_lock lock(instanceMutex);
+            if (steps.note(std::chrono::steady_clock::now(), kLateStepLogWindow)) {
+                line = std::format("a step took {} microseconds, more than the {} it was given, {} so far",
+                                   took.count(), limit.count(), steps.count);
+            }
+        }
+        return line;
+    }
+
+    std::string noteSlowCall(std::chrono::microseconds took)
+    {
+        std::string line;
+        {
+            const std::scoped_lock lock(nodeMutex);
+            if (slowCalls.note(std::chrono::steady_clock::now(), kLateStepLogWindow)) {
+                line = std::format("a node took {} microseconds, more than the {} it was given, {} so far",
+                                   took.count(), budget.count(), slowCalls.count);
+            }
+        }
+        return line;
     }
 
     HMODULE library = nullptr;
@@ -916,6 +1075,7 @@ struct InProcessModule::Impl {
     std::vector<std::string> granted;
     HostServices* services = nullptr;
     std::chrono::microseconds budget;
+    std::chrono::milliseconds jobGrace{3'000};
     std::unique_ptr<EventGate> gate;
     nlohmann::json settings;
     std::mutex settingsMutex;
@@ -924,8 +1084,13 @@ struct InProcessModule::Impl {
     std::map<std::uint64_t, std::pair<std::size_t, void*>> sessions;
     std::uint64_t nextSession = 0;
     std::mutex instanceMutex;
-    std::map<std::uint64_t, Instance> instances;
+    std::mutex openMutex;
+    std::condition_variable callsEnded;
+    std::map<std::uint64_t, std::shared_ptr<Instance>> instances;
     std::uint64_t nextInstance = 0;
+    std::size_t activeCalls = 0;
+    detail::StepWatch steps;
+    detail::StepWatch slowCalls;
     std::mutex heardMutex;
     std::set<std::string, std::less<>> heard;
     std::unique_ptr<EventPump> pump;
@@ -2399,7 +2564,19 @@ InProcessModule::InProcessModule(std::unique_ptr<Impl> impl) noexcept
 {
 }
 
-InProcessModule::~InProcessModule() = default;
+InProcessModule::~InProcessModule()
+{
+    Impl* impl = m_impl.get();
+    std::string why;
+    if (impl->canDestroy(why)) {
+        return;
+    }
+    static_cast<void>(m_impl.release());
+    if (impl->services != nullptr) {
+        impl->services->log(GS_EXT_LOG_WARNING,
+                            why + "; the DLL stays loaded until GameScrcpy exits");
+    }
+}
 
 std::unique_ptr<InProcessModule> InProcessModule::load(InProcessOptions options, std::string& problem)
 {
@@ -2524,6 +2701,13 @@ CallResult InProcessModule::call(std::size_t node, std::span<const Value> argume
     if (status != GS_EXT_OK) {
         return {CallStatus::Failed, {},
                 box.error.empty() ? "the node failed with status " + std::to_string(status) : box.error};
+    }
+    if (took > d.budget) {
+        const std::string slowLine = d.noteSlowCall(
+            std::chrono::duration_cast<std::chrono::microseconds>(took));
+        if (!slowLine.empty() && d.services != nullptr) {
+            d.services->log(GS_EXT_LOG_WARNING, slowLine);
+        }
     }
     std::string problem;
     std::optional<Value> value = fromNative(result.value, problem);
@@ -2677,120 +2861,146 @@ std::uint64_t InProcessModule::openInstance(InstanceKind kind, std::size_t index
     if (index >= count || params.size() > kMostParamBytes) {
         return 0;
     }
+    {
+        const std::scoped_lock lock(d.instanceMutex);
+        if (d.stopping) {
+            return 0;
+        }
+    }
     const std::string text(params.empty() ? std::string_view("{}") : params);
     void* state = nullptr;
-    const std::scoped_lock lock(d.instanceMutex);
     int32_t status = GS_EXT_FAILED;
-    if (kind == InstanceKind::Attachment) {
-        const gs_ext_attachment& entry = d.attachments[index];
-        status = entry.start(entry.context, text.data(), text.size(), seed, &state);
-    } else {
-        const gs_ext_behavior& entry = d.behaviors[index];
-        status = entry.start(entry.context, text.data(), text.size(), seed, &state);
+    {
+        const std::scoped_lock lock(d.openMutex);
+        if (kind == InstanceKind::Attachment) {
+            const gs_ext_attachment& entry = d.attachments[index];
+            status = entry.start(entry.context, text.data(), text.size(), seed, &state);
+        } else {
+            const gs_ext_behavior& entry = d.behaviors[index];
+            status = entry.start(entry.context, text.data(), text.size(), seed, &state);
+        }
     }
     if (status != GS_EXT_OK) {
         return 0;
     }
-    const std::uint64_t id = ++d.nextInstance;
-    d.instances.emplace(id, Impl::Instance{.kind = kind, .index = index, .state = state});
+    bool closing = false;
+    std::uint64_t id = 0;
+    {
+        const std::scoped_lock lock(d.instanceMutex);
+        if (d.stopping) {
+            closing = true;
+        } else {
+            id = ++d.nextInstance;
+            std::shared_ptr<Impl::Instance> instance = std::make_shared<Impl::Instance>();
+            instance->kind = kind;
+            instance->index = index;
+            instance->state = state;
+            d.instances.emplace(id, instance);
+        }
+    }
+    if (closing) {
+        d.stop(Impl::Instance{.kind = kind, .index = index, .state = state});
+        return 0;
+    }
     return id;
 }
 
-StepOutput InProcessModule::step(std::uint64_t instance, const StepInput& input)
+StepOutput InProcessModule::step(std::uint64_t instance, const StepInput& input, std::chrono::microseconds budget)
 {
     Impl& d = *m_impl;
-    const std::scoped_lock lock(d.instanceMutex);
-    const auto found = d.instances.find(instance);
-    if (found == d.instances.end()) {
-        return {.status = StepStatus::Failed};
-    }
-    const Impl::Instance& running = found->second;
-    std::array<gs_ext_touch_command, kMostStepCommands> commands{};
-    std::array<gs_ext_input_event, kMostStepEvents> events{};
-    std::span<const gs_ext_touch_command> commandRoom = commands;
-    std::span<const gs_ext_input_event> eventRoom;
-    gs_ext_output out{};
-    out.size = sizeof(gs_ext_output);
-    out.commands = commands.data();
-    out.command_capacity = static_cast<std::uint32_t>(commands.size());
-    out.wake_at = input.call == StepCall::Wake ? 0 : input.wakeAt;
-    const gs_ext_input_event event = nativeEvent(input.event);
-    const gs_ext_touch_command command = nativeCommand(input.command);
-    int32_t status = GS_EXT_OK;
-    if (running.kind == InstanceKind::Attachment) {
-        const gs_ext_attachment& entry = d.attachments[running.index];
-        if (input.call == StepCall::Input || input.call == StepCall::Wake) {
-            out.events = events.data();
-            out.event_capacity = static_cast<std::uint32_t>(events.size());
-            eventRoom = events;
-        }
-        switch (input.call) {
-        case StepCall::Input:
-            events[0] = event;
-            out.event_count = 1;
-            out.commands = nullptr;
-            out.command_capacity = 0;
-            commandRoom = {};
-            status = entry.input(running.state, &event, &out);
-            break;
-        case StepCall::Output:
-            commands[0] = command;
-            out.command_count = 1;
-            status = entry.output(running.state, &command, &out);
-            break;
-        case StepCall::Wake:
-            status = entry.wake != nullptr ? entry.wake(running.state, input.now, &out) : GS_EXT_OK;
-            break;
-        case StepCall::Frame:
+    std::shared_ptr<Impl::Instance> running;
+    {
+        const std::scoped_lock lock(d.instanceMutex);
+        if (d.stopping) {
             return {.status = StepStatus::Failed};
         }
-    } else {
-        const gs_ext_behavior& entry = d.behaviors[running.index];
-        switch (input.call) {
-        case StepCall::Input:
-            status = entry.input(running.state, &event, &out);
-            break;
-        case StepCall::Frame:
-            status = entry.frame != nullptr ? entry.frame(running.state, input.now, &out) : GS_EXT_OK;
-            break;
-        case StepCall::Wake:
-            status = entry.wake != nullptr ? entry.wake(running.state, input.now, &out) : GS_EXT_OK;
-            break;
-        case StepCall::Output:
+        const auto found = d.instances.find(instance);
+        if (found == d.instances.end()) {
             return {.status = StepStatus::Failed};
         }
+        running = found->second;
+        if (running->busy) {
+            return {.status = StepStatus::Late};
+        }
+        running->busy = true;
+        ++d.activeCalls;
     }
-    return outputOf(status, out, commandRoom, eventRoom);
+    const auto started = std::chrono::steady_clock::now();
+    const StepOutput result = d.callStep(*running, input);
+    const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started);
+    const bool late = budget.count() > 0 && took > budget;
+    const std::string lateLine = late ? d.noteLate(budget, took) : std::string();
+    switch (d.finishCall(running)) {
+    case Impl::Deferred::Stop:
+        d.stop(*running);
+        break;
+    case Impl::Deferred::Reset:
+        d.reset(*running);
+        break;
+    case Impl::Deferred::None:
+        break;
+    }
+    if (!lateLine.empty() && d.services != nullptr) {
+        d.services->log(GS_EXT_LOG_WARNING, lateLine);
+    }
+    return result;
 }
 
 void InProcessModule::resetInstance(std::uint64_t instance)
 {
     Impl& d = *m_impl;
-    const std::scoped_lock lock(d.instanceMutex);
-    const auto found = d.instances.find(instance);
-    if (found == d.instances.end()) {
-        return;
-    }
-    const Impl::Instance& running = found->second;
-    if (running.kind == InstanceKind::Attachment) {
-        if (const gs_ext_attachment& entry = d.attachments[running.index]; entry.reset != nullptr) {
-            entry.reset(running.state);
+    std::shared_ptr<Impl::Instance> running;
+    {
+        const std::scoped_lock lock(d.instanceMutex);
+        const auto found = d.instances.find(instance);
+        if (found == d.instances.end() || found->second->closing) {
+            return;
         }
-    } else if (const gs_ext_behavior& entry = d.behaviors[running.index]; entry.reset != nullptr) {
-        entry.reset(running.state);
+        running = found->second;
+        if (running->busy) {
+            running->resetPending = true;
+            return;
+        }
+        running->busy = true;
+        ++d.activeCalls;
+    }
+    d.reset(*running);
+    switch (d.finishCall(running)) {
+    case Impl::Deferred::Stop:
+        d.stop(*running);
+        break;
+    case Impl::Deferred::Reset:
+        d.reset(*running);
+        break;
+    case Impl::Deferred::None:
+        break;
     }
 }
 
 void InProcessModule::closeInstance(std::uint64_t instance)
 {
     Impl& d = *m_impl;
-    const std::scoped_lock lock(d.instanceMutex);
-    const auto found = d.instances.find(instance);
-    if (found == d.instances.end()) {
-        return;
+    std::shared_ptr<Impl::Instance> running;
+    {
+        const std::scoped_lock lock(d.instanceMutex);
+        const auto found = d.instances.find(instance);
+        if (found == d.instances.end()) {
+            return;
+        }
+        running = found->second;
+        running->closing = true;
+        d.instances.erase(found);
+        if (running->busy) {
+            return;
+        }
     }
-    d.stop(found->second);
-    d.instances.erase(found);
+    d.stop(*running);
+}
+
+std::uint64_t InProcessModule::lateSteps() const noexcept
+{
+    const std::scoped_lock lock(m_impl->instanceMutex);
+    return m_impl->steps.count;
 }
 
 std::uint64_t InProcessModule::startJob(std::size_t job, std::string_view args, JobEvents events)

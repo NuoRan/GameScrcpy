@@ -122,7 +122,7 @@ GameScrcpy calls the DLL on different threads, and each kind of callback has its
 |:--|:--|
 | A node's `call` | The nodes of one DLL are called one at a time and return within 100 ms; they may come while touch methods work |
 | A touch method's `open` / `close` / `frame` / `key`… | One thread at a time; `frame` runs on a time-critical thread and returns at once |
-| The callbacks of attachments and behaviors | One at a time for each state, on a time-critical thread, never waiting; 2 ms for each call in its own process; three failures within 10 seconds turn the whole extension off |
+| The callbacks of attachments and behaviors | One at a time for each state, on a time-critical thread, never waiting; a call that takes longer than the caller's frame budget is applied on a later frame and the control keeps what it holds; three failures within 10 seconds turn the whole extension off |
 | A job's `start` | Returns at once; the work happens on the DLL's own thread |
 | A device provider's `list` | Returns within 100 ms |
 | `settings_changed` | On a GameScrcpy thread (the interface thread in process, the message thread in its own process) |

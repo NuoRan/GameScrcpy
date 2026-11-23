@@ -1367,13 +1367,19 @@ void pointIn(const std::string& params, const char* key, double& x, double& y)
 struct Shift {
     double dx = 0.0;
     double sleepMs = 0.0;
+    double sleepFirstMs = 0.0;
+    bool slept = false;
     uint64_t seed = 0;
     bool holding = false;
     gs_ext_input_event held{};
 };
 
-void napIfAsked(const Shift& shift)
+void napIfAsked(Shift& shift)
 {
+    if (!shift.slept && shift.sleepFirstMs > 0.0) {
+        shift.slept = true;
+        Sleep(static_cast<DWORD>(shift.sleepFirstMs));
+    }
     if (shift.sleepMs > 0.0) {
         Sleep(static_cast<DWORD>(shift.sleepMs));
     }
@@ -1385,6 +1391,7 @@ int32_t shiftStart(void*, const char* params, size_t size, uint64_t seed, void**
     auto* made = new Shift;
     made->dx = numberIn(text, "dx", 0.0);
     made->sleepMs = numberIn(text, "sleepMs", 0.0);
+    made->sleepFirstMs = numberIn(text, "sleepFirstMs", 0.0);
     made->seed = seed;
     *state = made;
     return GS_EXT_OK;
@@ -1409,7 +1416,7 @@ int32_t shiftInput(void* state, const gs_ext_input_event* event, gs_ext_output* 
 
 int32_t shiftOutput(void* state, const gs_ext_touch_command* command, gs_ext_output* out)
 {
-    const Shift& shift = *static_cast<Shift*>(state);
+    Shift& shift = *static_cast<Shift*>(state);
     napIfAsked(shift);
     out->commands[0].x = command->x + shift.dx;
     out->commands[0].y = command->y + static_cast<double>(shift.seed % 100) / 10000.0;
@@ -1515,11 +1522,17 @@ int32_t countStart(void*, uint64_t job, const char* args, size_t size)
     const bool deepOutput = numberIn(text, "output", 0.0) == 2.0;
     const auto deep = static_cast<size_t>(numberIn(text, "deep", 0.0));
     const bool big = numberIn(text, "big", 0.0) != 0.0;
+    const auto stubborn = static_cast<DWORD>(numberIn(text, "stubbornMs", 0.0));
     auto stop = std::make_shared<std::atomic<bool>>(false);
     JobBook& book = jobBook();
     const std::scoped_lock lock(book.mutex);
     book.stops[job] = stop;
-    book.threads.emplace_back([job, steps, pause, fail, output, deepOutput, deep, big, stop] {
+    book.threads.emplace_back([job, steps, pause, fail, output, deepOutput, deep, big, stubborn, stop] {
+        if (stubborn > 0) {
+            Sleep(stubborn);
+            sayJob(job, true, "{\"counted\":0}");
+            return;
+        }
         if (deep > 0) {
             const std::string nested = std::string(deep, '[') + std::string(deep, ']');
             g_host->job_output(g_host->context, job, nested.data(), nested.size());

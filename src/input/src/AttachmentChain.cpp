@@ -53,12 +53,13 @@ void AttachmentChain::tick(Microseconds now, Events& delivered)
         link.wake.reset();
         ModuleOutput out;
         const ModuleStatus status = link.instance->wake(now, out);
-        if (status != ModuleStatus::Ok) {
-            if (status == ModuleStatus::Failed) {
-                failed(link);
-            }
+        if (status == ModuleStatus::Failed) {
+            failed(link);
             forget(link);
             replay(now);
+            continue;
+        }
+        if (status == ModuleStatus::Late) {
             continue;
         }
         link.wake = out.wakeAt;
@@ -175,12 +176,13 @@ void AttachmentChain::pass(Events batch, std::size_t from, Events& delivered)
             out.events.push_back(event);
             out.wakeAt = link.wake;
             const ModuleStatus status = link.instance->input(event, out);
-            if (status != ModuleStatus::Ok) {
-                if (status == ModuleStatus::Failed) {
-                    failed(link);
-                }
+            if (status == ModuleStatus::Failed) {
+                failed(link);
                 forget(link);
                 next.push_back(event);
+                continue;
+            }
+            if (status == ModuleStatus::Late) {
                 continue;
             }
             link.wake = out.wakeAt;
@@ -205,12 +207,13 @@ void AttachmentChain::dispatch(std::vector<FingerCommand> batch, std::size_t fro
             out.commands.push_back(command);
             out.wakeAt = link.wake;
             const ModuleStatus status = link.instance->output(command, out);
-            if (status != ModuleStatus::Ok) {
-                if (status == ModuleStatus::Failed) {
-                    failed(link);
-                }
+            if (status == ModuleStatus::Failed) {
+                failed(link);
                 forget(link);
                 next.push_back(command);
+                continue;
+            }
+            if (status == ModuleStatus::Late) {
                 continue;
             }
             link.wake = out.wakeAt;

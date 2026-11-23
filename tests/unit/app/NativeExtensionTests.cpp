@@ -3240,11 +3240,11 @@ std::vector<exthost::StepOutput> shiftRun(exthost::Module& module, std::uint64_t
         seed);
     REQUIRE(id != 0);
     std::vector<exthost::StepOutput> outputs;
-    outputs.push_back(module.step(id, outputStep(exthost::CommandKind::Down, 0.4, 0.5, 1000)));
-    outputs.push_back(module.step(id, inputStep(exthost::InputKind::Axis2, 0, 0.25, -0.5, 2000)));
-    outputs.push_back(module.step(id, inputStep(exthost::InputKind::KeyDown, 1, 0.0, 0.0, 3000)));
-    outputs.push_back(module.step(id, timeStep(exthost::StepCall::Wake, 5000)));
-    outputs.push_back(module.step(id, outputStep(exthost::CommandKind::Up, 0.4, 0.5, 6000)));
+    outputs.push_back(module.step(id, outputStep(exthost::CommandKind::Down, 0.4, 0.5, 1000), 500ms));
+    outputs.push_back(module.step(id, inputStep(exthost::InputKind::Axis2, 0, 0.25, -0.5, 2000), 500ms));
+    outputs.push_back(module.step(id, inputStep(exthost::InputKind::KeyDown, 1, 0.0, 0.0, 3000), 500ms));
+    outputs.push_back(module.step(id, timeStep(exthost::StepCall::Wake, 5000), 500ms));
+    outputs.push_back(module.step(id, outputStep(exthost::CommandKind::Up, 0.4, 0.5, 6000), 500ms));
     module.closeInstance(id);
     return outputs;
 }
@@ -3368,7 +3368,6 @@ TEST_CASE("an attachment and a behavior of a DLL give the same output in GameScr
         {.dll = kTestDll, .store = scratch / "inside.json", .granted = {}, .services = nullptr}, problem);
     REQUIRE_MESSAGE(inside != nullptr, problem);
     exthost::HostedOptions options = hostedOptions(scratch);
-    options.stepLimit = 500ms;
     const std::unique_ptr<exthost::HostedModule> hosted = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(hosted != nullptr, problem);
     for (exthost::Module* module :
@@ -3428,50 +3427,163 @@ TEST_CASE("an attachment and a behavior of a DLL give the same output in GameScr
         const std::uint64_t id =
             module->openInstance(exthost::InstanceKind::Behavior, 0, R"({"@position":[0.3,0.6],"@unit":[0.1,0.2]})", 1);
         REQUIRE(id != 0);
-        const exthost::StepOutput down = module->step(id, inputStep(exthost::InputKind::KeyDown, 0, 0.0, 0.0, 1000));
+        const exthost::StepOutput down = module->step(id, inputStep(exthost::InputKind::KeyDown, 0, 0.0, 0.0, 1000), 500ms);
         REQUIRE(down.status == exthost::StepStatus::Ok);
         REQUIRE(down.commands.size() == 1);
         CHECK(down.commands[0] ==
               exthost::TouchCommand{.kind = exthost::CommandKind::Down, .finger = 0, .x = 0.3, .y = 0.6, .at = 1000});
-        const exthost::StepOutput up = module->step(id, inputStep(exthost::InputKind::KeyUp, 0, 0.0, 0.0, 2000));
+        const exthost::StepOutput up = module->step(id, inputStep(exthost::InputKind::KeyUp, 0, 0.0, 0.0, 2000), 500ms);
         REQUIRE(up.commands.size() == 1);
         CHECK(up.commands[0].kind == exthost::CommandKind::Up);
         module->closeInstance(id);
         const std::uint64_t failing = module->openInstance(exthost::InstanceKind::Behavior, 0, R"({"fail":1})", 1);
         REQUIRE(failing != 0);
-        CHECK(module->step(failing, inputStep(exthost::InputKind::KeyDown, 0, 0.0, 0.0, 3000)).status ==
+        CHECK(module->step(failing, inputStep(exthost::InputKind::KeyDown, 0, 0.0, 0.0, 3000), 500ms).status ==
               exthost::StepStatus::Failed);
         module->closeInstance(failing);
         CHECK(module->openInstance(exthost::InstanceKind::Attachment, 5, "{}", 1) == 0);
     }
-    CHECK(hosted->skippedSteps() == 0);
+    CHECK(hosted->lateSteps() == 0);
 }
 
-TEST_CASE("a step in gs-exthost.exe that takes longer than 2 ms is skipped and counted (ADR-0105)")
+TEST_CASE("R11: a step that outlives its frame budget is late, the instance keeps its state and its answer is "
+          "applied on a later step (r11-a7-platform-01)")
 {
     Scratch scratch;
     std::string problem;
-    const std::unique_ptr<exthost::HostedModule> module =
-        exthost::HostedModule::start(hostedOptions(scratch), problem);
+    std::mutex mutex;
+    std::vector<std::string> lines;
+    exthost::HostedOptions options = hostedOptions(scratch);
+    options.log = [&mutex, &lines](int, const std::string& text) {
+        const std::scoped_lock lock(mutex);
+        lines.push_back(text);
+    };
+    const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    CHECK(module->skippedSteps() == 0);
-    const std::uint64_t slow =
-        module->openInstance(exthost::InstanceKind::Attachment, 0, R"({"dx":0.1,"sleepMs":60})", 1);
-    REQUIRE(slow != 0);
-    const exthost::StepOutput skipped = module->step(slow, outputStep(exthost::CommandKind::Down, 0.4, 0.5, 1000));
-    CHECK(skipped.status == exthost::StepStatus::Skipped);
-    CHECK(skipped.commands.empty());
-    CHECK(module->skippedSteps() == 1);
+    REQUIRE(module->waitReady(20s));
+    CHECK(module->lateSteps() == 0);
+
+    const std::uint64_t first =
+        module->openInstance(exthost::InstanceKind::Attachment, 0, R"({"dx":0.1,"sleepFirstMs":60})", 1);
+    REQUIRE(first != 0);
+    const exthost::StepOutput late =
+        module->step(first, outputStep(exthost::CommandKind::Down, 0.4, 0.5, 1000), 2ms);
+    CHECK(late.status == exthost::StepStatus::Late);
+    CHECK(late.commands.empty());
+    CHECK(module->lateSteps() == 1);
     CHECK(module->working());
-    module->closeInstance(slow);
-    const std::uint64_t quick =
-        module->openInstance(exthost::InstanceKind::Attachment, 0, R"({"dx":0.1,"sleepMs":0})", 1);
-    REQUIRE(quick != 0);
-    CHECK(eventually([&] {
-        return module->step(quick, outputStep(exthost::CommandKind::Move, 0.4, 0.5, 2000)).status ==
-               exthost::StepStatus::Ok;
-    }));
     CHECK(module->crashes() == 0);
+
+    std::this_thread::sleep_for(150ms);
+    const exthost::StepOutput carried =
+        module->step(first, outputStep(exthost::CommandKind::Move, 0.3, 0.5, 2000), 500ms);
+    CHECK(carried.status == exthost::StepStatus::Ok);
+    REQUIRE(carried.commands.size() == 3);
+    CHECK(carried.commands[0].kind == exthost::CommandKind::Down);
+    CHECK(carried.commands[0].x == doctest::Approx(0.5));
+    CHECK(carried.commands[0].y == doctest::Approx(0.5001));
+    CHECK(carried.commands[0].at == 1000);
+    CHECK(carried.commands[1].kind == exthost::CommandKind::Move);
+    CHECK(carried.commands[1].x == doctest::Approx(0.6));
+    CHECK(carried.commands[1].at == 6000);
+    CHECK(carried.commands[2].kind == exthost::CommandKind::Move);
+    CHECK(carried.commands[2].at == 2000);
+    CHECK(module->lateSteps() == 1);
+
+    const std::uint64_t second =
+        module->openInstance(exthost::InstanceKind::Attachment, 0, R"({"dx":0.1,"sleepFirstMs":60})", 1);
+    REQUIRE(second != 0);
+    CHECK(module->step(second, inputStep(exthost::InputKind::KeyDown, 1, 0.0, 0.0, 3000), 2ms).status ==
+          exthost::StepStatus::Late);
+    CHECK(module->lateSteps() == 2);
+    std::this_thread::sleep_for(150ms);
+    const exthost::StepOutput held = module->step(second, timeStep(exthost::StepCall::Wake, 5000), 500ms);
+    CHECK(held.status == exthost::StepStatus::Ok);
+    CHECK(held.commands.empty());
+    REQUIRE(held.events.size() == 1);
+    CHECK(held.events[0] ==
+          exthost::InputEvent{.kind = exthost::InputKind::KeyDown, .slot = 1, .x = 0.0, .y = 0.0, .at = 5000});
+    CHECK(module->lateSteps() == 2);
+
+    const auto lateLine = [&mutex, &lines](std::string_view wanted) {
+        const std::scoped_lock lock(mutex);
+        return std::ranges::any_of(lines,
+                                   [wanted](const std::string& line) { return line.find(wanted) != std::string::npos; });
+    };
+    CHECK(eventually([&] { return lateLine("a step did not answer within 2000 microseconds"); }));
+    CHECK(module->crashes() == 0);
+    module->closeInstance(first);
+    module->closeInstance(second);
+}
+
+TEST_CASE("R11: a step that never answers is a hang: its process is stopped and started again, not a frame to give "
+          "up on (r11-a7-platform-01)")
+{
+    Scratch scratch;
+    std::string problem;
+    std::mutex mutex;
+    std::vector<std::string> lines;
+    exthost::HostedOptions options = hostedOptions(scratch);
+    options.log = [&mutex, &lines](int, const std::string& text) {
+        const std::scoped_lock lock(mutex);
+        lines.push_back(text);
+    };
+    const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
+    REQUIRE_MESSAGE(module != nullptr, problem);
+    REQUIRE(module->waitReady(20s));
+    const std::uint64_t stuck =
+        module->openInstance(exthost::InstanceKind::Attachment, 0, R"({"dx":0.1,"sleepMs":5000})", 1);
+    REQUIRE(stuck != 0);
+    CHECK(module->step(stuck, outputStep(exthost::CommandKind::Down, 0.4, 0.5, 1000), 2ms).status ==
+          exthost::StepStatus::Late);
+    REQUIRE(eventually([&] { return module->crashes() == 1; }));
+    const auto line = [&mutex, &lines](std::string_view wanted) {
+        const std::scoped_lock lock(mutex);
+        return std::ranges::any_of(lines,
+                                   [wanted](const std::string& each) { return each.find(wanted) != std::string::npos; });
+    };
+    CHECK(line("the extension did not answer for 2000 ms and its process was stopped"));
+}
+
+TEST_CASE("R11: an in-process step that outlives its budget is counted as late and keeps the instance, and a job "
+          "that ignores its cancel keeps the DLL loaded instead of being freed under it (r11-a7-platform-02)")
+{
+    Scratch scratch;
+    std::string problem;
+    static struct Logs final : exthost::HostServices {
+        std::vector<std::string> lines;
+        void log(int, std::string_view text) override { lines.emplace_back(text); }
+        bool notify(std::string_view, std::string_view) override { return false; }
+    } services;
+    services.lines.clear();
+    {
+        const std::unique_ptr<exthost::InProcessModule> module = exthost::InProcessModule::load(
+            {.dll = kTestDll, .store = scratch / "inside.json", .services = &services, .jobGrace = 200ms}, problem);
+        REQUIRE_MESSAGE(module != nullptr, problem);
+        const std::uint64_t slow =
+            module->openInstance(exthost::InstanceKind::Attachment, 0, R"({"dx":0.1,"sleepMs":30})", 1);
+        REQUIRE(slow != 0);
+        const exthost::StepOutput slowStep =
+            module->step(slow, inputStep(exthost::InputKind::KeyDown, 1, 0.0, 0.0, 3000), 2ms);
+        CHECK(slowStep.status == exthost::StepStatus::Ok);
+        CHECK(module->lateSteps() == 1);
+        const exthost::StepOutput held = module->step(slow, timeStep(exthost::StepCall::Wake, 5000), 500ms);
+        CHECK(held.status == exthost::StepStatus::Ok);
+        REQUIRE(held.events.size() == 1);
+        CHECK(held.events[0].at == 5000);
+        CHECK(module->lateSteps() == 1);
+        module->closeInstance(slow);
+
+        const std::uint64_t stubborn =
+            module->startJob(jobIndex(*module, "count"), R"({"steps":1,"stubbornMs":800})", {});
+        REQUIRE(stubborn != 0);
+        std::this_thread::sleep_for(100ms);
+    }
+    CHECK(std::ranges::any_of(services.lines, [](const std::string& line) {
+        return line.find("job(s) were still running 200 ms") != std::string::npos &&
+               line.find("stays loaded until GameScrcpy exits") != std::string::npos;
+    }));
+    std::this_thread::sleep_for(1000ms);
 }
 
 TEST_CASE("add-ons turned on for every profile reach the module factory in the extension's order, only those the DLL "
