@@ -1396,10 +1396,10 @@ CompileResult compile(const Asset& asset, const Context& context, const CompileO
     return result;
 }
 
-std::vector<std::string> blueprintModules(const std::filesystem::path& folder)
+std::vector<std::string> blueprintModules(const std::filesystem::path& folder, std::string* problem)
 {
     std::vector<std::string> modules;
-    const auto scan = [&folder, &modules](std::string_view subfolder) {
+    const auto scan = [&folder, &modules, problem](std::string_view subfolder) {
         std::error_code error;
         const std::filesystem::path where = subfolder.empty() ? folder : folder / detail::pathOf(subfolder);
         for (std::filesystem::directory_iterator it(where, error), end; !error && it != end; it.increment(error)) {
@@ -1413,6 +1413,12 @@ std::vector<std::string> blueprintModules(const std::filesystem::path& folder)
                 modules.push_back(subfolder.empty() ? name : std::string(subfolder) + "/" + name);
             }
         }
+        if (error && error != std::errc::no_such_file_or_directory && problem != nullptr && problem->empty()) {
+            const std::u8string text = where.generic_u8string();
+            *problem = "the folder cannot be read: " +
+                       std::string(reinterpret_cast<const char*>(text.data()), text.size()) + ": " +
+                       error.message();
+        }
     };
     scan("");
     scan("controls");
@@ -1424,7 +1430,12 @@ std::vector<std::string> blueprintModules(const std::filesystem::path& folder)
 FolderResult compileFolder(const std::filesystem::path& folder, const ContextFor& contextFor, bool debug)
 {
     FolderResult out;
-    for (const std::string& module : blueprintModules(folder)) {
+    std::string listing;
+    const std::vector<std::string> modules = blueprintModules(folder, &listing);
+    if (!listing.empty()) {
+        out.unreadable.emplace(std::string(), listing);
+    }
+    for (const std::string& module : modules) {
         const std::shared_ptr<const Context> context = contextFor ? contextFor(module) : nullptr;
         if (context == nullptr) {
             out.unreadable.emplace(module, "there is no context for this file");

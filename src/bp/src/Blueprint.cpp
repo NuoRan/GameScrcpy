@@ -100,6 +100,18 @@ void pushWire(Graph& canvas, const char* fromNode, const char* fromPin, const ch
     canvas.wires.push_back(std::move(wire));
 }
 
+bool emptyStarter(const Asset& asset)
+{
+    if (asset.kind != AssetKind::Control || !asset.variables.empty() || !asset.structs.empty() ||
+        !asset.enums.empty() || !asset.dispatchers.empty() || !asset.interfaces.empty() ||
+        asset.graphs.size() != 1) {
+        return false;
+    }
+    const Graph& graph = asset.graphs.front();
+    return graph.kind == GraphKind::Event && graph.nodes.empty() && graph.wires.empty() &&
+           graph.comments.empty() && graph.locals.empty() && graph.inputs.empty() && graph.outputs.empty();
+}
+
 }
 
 Blueprint::Blueprint(std::shared_ptr<const Asset> asset, std::shared_ptr<const Context> context, Sizes sizes)
@@ -107,12 +119,25 @@ Blueprint::Blueprint(std::shared_ptr<const Asset> asset, std::shared_ptr<const C
       m_context(context != nullptr ? std::move(context) : std::make_shared<const Context>()),
       m_sizes(std::move(sizes))
 {
+    if (emptyStarter(*m_asset) && !awaitsControl()) {
+        m_asset = std::make_shared<const Asset>(starter(AssetKind::Control, *m_context));
+    }
     const bool heals = !m_asset->interfaces.empty() || std::ranges::any_of(m_asset->graphs, [](const Graph& graph) {
         return !graph.interfaceName.empty();
     });
     if (heals) {
         m_asset = std::make_shared<const Asset>(syncInterfaces(*m_asset, *m_context, &m_interfaceProblems));
     }
+}
+
+bool Blueprint::awaitsControl() const
+{
+    if (m_asset->kind != AssetKind::Control || m_context->ownControl.empty()) {
+        return false;
+    }
+    return std::ranges::none_of(m_context->controls, [this](const ControlInfo& control) {
+        return control.id == m_context->ownControl;
+    });
 }
 
 Asset Blueprint::starter(AssetKind kind, const Context& environment)

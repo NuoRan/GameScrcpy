@@ -4029,11 +4029,13 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
             }
             if (property == "type") {
                 const std::optional<Type> parsed = parseType(text);
-                const std::string type = parsed.has_value() ? text : std::string("any");
+                if (!parsed.has_value()) {
+                    return refuse(fill(say(context, "reason:pinType"), {text, param->name}));
+                }
                 const std::optional<Type> previous = parseType(param->type);
-                if (!parsed.has_value() || !previous.has_value() || *previous != *parsed) {
-                    param->type = type;
-                    param->defaultValue = defaultValue(next, type, &context);
+                if (!previous.has_value() || *previous != *parsed) {
+                    param->type = text;
+                    param->defaultValue = defaultValue(next, text, &context);
                 }
                 return changed(std::move(next), id);
             }
@@ -4210,7 +4212,10 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                         param->type = "exec";
                         param->defaultValue = nlohmann::json();
                     } else {
-                        param->type = parseType(text).has_value() ? text : std::string("any");
+                        if (!parseType(text).has_value()) {
+                            return refuse(fill(say(context, "reason:pinType"), {text, param->name}));
+                        }
+                        param->type = text;
                     }
                     if (macro) {
                         pruneMacroCalls(next, id, context.fileName, context);

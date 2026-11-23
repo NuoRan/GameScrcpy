@@ -368,6 +368,27 @@ TEST_CASE("R10: compileFolder lists the folder's blueprints and reports the unre
     CHECK(result.results.at("logic.gsbp").ok);
 }
 
+TEST_CASE("R10: a folder of blueprints that cannot be listed is reported instead of skipped")
+{
+    TempFolder folder;
+    folder.write("logic.gsbp", fileOf(nlohmann::json::array({eventGraph("g1", logNodes(), logWires())})).dump());
+    folder.write("controls", "not a folder");
+    std::string problem;
+    const std::vector<std::string> modules = gs::bp::blueprintModules(folder.path(), &problem);
+    CHECK(modules == std::vector<std::string>{"logic.gsbp"});
+    CHECK(problem.starts_with("the folder cannot be read: "));
+    CHECK(problem.find("controls") != std::string::npos);
+
+    const gs::bp::FolderResult result = gs::bp::compileFolder(
+        folder.path(), [](const std::string& module) { return bp_test::context(module); }, false);
+    CHECK(result.unreadable.contains(std::string()));
+    CHECK(result.modules.contains("logic.gsbp"));
+
+    problem.clear();
+    CHECK(gs::bp::blueprintModules(folder.path() / "nowhere", &problem).empty());
+    CHECK(problem.empty());
+}
+
 TEST_CASE("R10: block outputs live on one store per blueprint and one per component instance")
 {
     const gs::bp::CompileResult profile =

@@ -595,13 +595,25 @@ TypeRef parseTypeText(std::string_view text)
     return parser.type();
 }
 
-std::shared_ptr<const Api> loadApi(std::string_view report, std::string_view declarations)
+ApiLoad loadApi(std::string_view report, std::string_view declarations)
 {
-    auto api = std::make_shared<Api>();
-    const nlohmann::json root = nlohmann::json::parse(report, nullptr, false);
-    if (!root.is_object()) {
-        return api;
+    ApiLoad made;
+    if (report.empty()) {
+        made.error = "the API description is empty";
+        return made;
     }
+    nlohmann::json root;
+    try {
+        root = nlohmann::json::parse(report);
+    } catch (const nlohmann::json::exception& error) {
+        made.error = error.what();
+        return made;
+    }
+    if (!root.is_object()) {
+        made.error = "the API description is not a JSON object";
+        return made;
+    }
+    auto api = std::make_shared<Api>();
     std::size_t order = 0;
     if (const auto globals = root.find("globals"); globals != root.end() && globals->is_array()) {
         for (const nlohmann::json& item : *globals) {
@@ -660,7 +672,8 @@ std::shared_ptr<const Api> loadApi(std::string_view report, std::string_view dec
     }
     readBases(*api, declarations);
     readOverloads(*api, declarations);
-    return api;
+    made.api = std::move(api);
+    return made;
 }
 
 const ApiMember* Api::global(std::string_view name) const

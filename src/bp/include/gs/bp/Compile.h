@@ -35,7 +35,8 @@ struct FolderResult {
     std::map<std::string, std::string, std::less<>> unreadable;
 };
 
-[[nodiscard]] std::vector<std::string> blueprintModules(const std::filesystem::path& folder);
+[[nodiscard]] std::vector<std::string> blueprintModules(const std::filesystem::path& folder,
+                                                       std::string* problem = nullptr);
 [[nodiscard]] FolderResult compileFolder(const std::filesystem::path& folder, const ContextFor& contextFor, bool debug);
 
 }

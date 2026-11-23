@@ -108,7 +108,12 @@ private:
     mutable std::map<const TypeNode*, std::pair<TypeRef, TypeRef>> m_resolved;
 };
 
-[[nodiscard]] std::shared_ptr<const Api> loadApi(std::string_view report, std::string_view declarations);
+struct ApiLoad {
+    std::shared_ptr<const Api> api;
+    std::string error;
+};
+
+[[nodiscard]] ApiLoad loadApi(std::string_view report, std::string_view declarations);
 
 [[nodiscard]] bool isName(const TypeRef& type, std::string_view name) noexcept;
 [[nodiscard]] TypeRef withoutEmpty(const TypeRef& type);
