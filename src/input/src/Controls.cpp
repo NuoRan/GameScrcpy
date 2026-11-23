@@ -223,11 +223,7 @@ void JoystickComponent::setFrozen(bool frozen, Microseconds now, TouchOutput& ou
 
 std::optional<Microseconds> JoystickComponent::nextDeadline() const noexcept
 {
-    const std::optional<Microseconds> walkEnd = m_walking && !m_walkHeld ? m_walkUntil : std::nullopt;
-    if (!m_deadline) {
-        return walkEnd;
-    }
-    return walkEnd ? std::min(*m_deadline, *walkEnd) : m_deadline;
+    return m_walking && !m_walkHeld ? m_walkUntil : std::nullopt;
 }
 
 void JoystickComponent::axis(Slot slot, Vec2 value, Microseconds now, TouchOutput& out)
@@ -253,48 +249,41 @@ void JoystickComponent::update(Microseconds now, TouchOutput& out)
     if (m_frozen) {
         return;
     }
-    const Vec2 goal = target();
-    if (isZero(goal)) {
+    if (!holding()) {
         if (m_pointer) {
             out.up(*m_pointer, add(m_landing, {m_offset.x * m_config.radius.x, m_offset.y * m_config.radius.y}));
             m_pointer.reset();
         }
-        m_landed = false;
         m_offset = {};
-        m_deadline.reset();
         return;
     }
     if (!m_pointer) {
         m_landing = m_config.center;
         m_pointer = out.down(m_landing);
-        if (m_pointer) {
-            m_offset = {};
-            m_landed = true;
-            m_deadline = now;
+        if (!m_pointer) {
+            return;
         }
+        m_offset = {};
+    }
+    const Vec2 goal = target();
+    if (m_offset == goal) {
         return;
     }
-    if (!m_landed) {
-        moveTo(goal, out);
-    }
+    moveTo(goal, out);
+}
+
+bool JoystickComponent::holding() const noexcept
+{
+    return m_up || m_down || m_left || m_right || !isZero(m_stick) || m_walking;
 }
 
 void JoystickComponent::tick(Microseconds now, TouchOutput& out)
 {
-    if (m_walking && !m_walkHeld && m_walkUntil && now >= *m_walkUntil) {
-        stopWalking();
-        update(now, out);
-    }
-    if (!m_deadline || now < *m_deadline || !m_pointer) {
+    if (!m_walking || m_walkHeld || !m_walkUntil || now < *m_walkUntil) {
         return;
     }
-    m_deadline.reset();
-    if (m_landed) {
-        m_landed = false;
-        if (!m_frozen) {
-            moveTo(target(), out);
-        }
-    }
+    stopWalking();
+    update(now, out);
 }
 
 void JoystickComponent::reset(TouchOutput& out)
@@ -305,9 +294,7 @@ void JoystickComponent::reset(TouchOutput& out)
     }
     m_up = m_down = m_left = m_right = m_walk = m_sprint = false;
     m_stick = {};
-    m_landed = false;
     m_offset = {};
-    m_deadline.reset();
     stopWalking();
     m_frozen = false;
 }

@@ -24,20 +24,12 @@ TouchPoint* findPoint(protocol::TouchFrame& frame, std::uint8_t pointerId) noexc
 
 bool merge(TouchPoint& existing, const TouchPoint& next) noexcept
 {
-    const bool existingCarriesPosition = existing.action == TouchAction::Down || existing.action == TouchAction::Move;
-    if (!existingCarriesPosition) {
+    if (existing.action != TouchAction::Move || next.action != TouchAction::Move) {
         return false;
     }
-    if (next.action == TouchAction::Move) {
-        existing.x = next.x;
-        existing.y = next.y;
-        return true;
-    }
-    if (existing.action == TouchAction::Move && (next.action == TouchAction::Up || next.action == TouchAction::Cancel)) {
-        existing = next;
-        return true;
-    }
-    return false;
+    existing.x = next.x;
+    existing.y = next.y;
+    return true;
 }
 
 }
@@ -118,34 +110,76 @@ void TouchFrameBuilder::closeOpenFrame()
 
 bool TouchFrameBuilder::openFrameHasOnlyMoves() const noexcept
 {
-    return std::all_of(m_open.points.begin(), m_open.points.end(),
+    return onlyMoves(m_open);
+}
+
+bool TouchFrameBuilder::onlyMoves(const protocol::TouchFrame& frame) noexcept
+{
+    return std::all_of(frame.points.begin(), frame.points.end(),
                        [](const TouchPoint& point) { return point.action == TouchAction::Move; });
+}
+
+bool TouchFrameBuilder::moveDue(Microseconds now) const noexcept
+{
+    return m_tick.count() == 0 || !m_lastMove || now - *m_lastMove >= m_tick;
+}
+
+void TouchFrameBuilder::keepNewest(const protocol::TouchFrame& frame, Microseconds since)
+{
+    if (m_open.points.empty()) {
+        m_openSince = since;
+    }
+    for (const TouchPoint& point : frame.points) {
+        if (TouchPoint* existing = findPoint(m_open, point.pointerId)) {
+            if (existing->action == TouchAction::Move && point.action == TouchAction::Move) {
+                existing->x = point.x;
+                existing->y = point.y;
+            }
+            continue;
+        }
+        m_open.points.push_back(point);
+    }
+}
+
+void TouchFrameBuilder::sent(const protocol::TouchFrame& frame, Microseconds now) noexcept
+{
+    if (onlyMoves(frame)) {
+        m_lastMove = now;
+        return;
+    }
+    m_lastMove.reset();
 }
 
 void TouchFrameBuilder::flush(Microseconds now, TouchFrameSink& sink)
 {
     m_blocked = false;
-    if (!m_open.points.empty()) {
-        const bool tickElapsed = m_tick.count() == 0 || !m_lastSent || now - *m_lastSent >= m_tick;
-        if (!openFrameHasOnlyMoves() || tickElapsed) {
-            closeOpenFrame();
-        }
+    if (!m_open.points.empty() && (!openFrameHasOnlyMoves() || moveDue(now))) {
+        closeOpenFrame();
     }
     while (!m_ready.empty()) {
         Queued& queued = m_ready.front();
-        if (!sink.trySend(queued.frame)) {
-            m_blocked = true;
-            m_blockedSince = now;
-            if (m_ready.size() == 1 && m_open.points.empty()) {
-                m_open = std::move(queued.frame);
-                m_openSince = queued.since;
-                m_ready.pop_front();
-            }
-            return;
+        const bool movesOnly = onlyMoves(queued.frame);
+        if (sink.trySend(queued.frame)) {
+            sink.frameWaited(now > queued.since ? now - queued.since : Microseconds{0});
+            sent(queued.frame, now);
+            m_ready.pop_front();
+            continue;
         }
-        sink.frameWaited(now > queued.since ? now - queued.since : Microseconds{0});
-        m_ready.pop_front();
-        m_lastSent = now;
+        if (movesOnly) {
+            const Queued dropped = std::move(queued);
+            m_ready.pop_front();
+            keepNewest(dropped.frame, dropped.since);
+            m_lastMove = now;
+            continue;
+        }
+        m_blocked = true;
+        m_blockedSince = now;
+        if (m_ready.size() == 1 && m_open.points.empty()) {
+            m_open = std::move(queued.frame);
+            m_openSince = queued.since;
+            m_ready.pop_front();
+        }
+        return;
     }
 }
 
@@ -163,7 +197,10 @@ std::optional<Microseconds> TouchFrameBuilder::nextWakeup() const noexcept
     if (m_open.points.empty()) {
         return std::nullopt;
     }
-    return m_lastSent ? *m_lastSent + m_tick : Microseconds{0};
+    if (!m_lastMove) {
+        return Microseconds{0};
+    }
+    return *m_lastMove + m_tick;
 }
 
 }

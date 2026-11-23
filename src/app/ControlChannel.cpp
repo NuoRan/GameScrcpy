@@ -158,6 +158,7 @@ void ControlChannel::detach()
 
 void ControlChannel::setVideo(std::uint16_t videoSession, std::uint16_t width, std::uint16_t height)
 {
+    ScreenObserver observer;
     {
         const std::scoped_lock lock(m_mutex);
         if (m_sink == nullptr) {
@@ -169,8 +170,12 @@ void ControlChannel::setVideo(std::uint16_t videoSession, std::uint16_t width, s
         next.geometry.height = height;
         next.refreshHz = m_refreshHz;
         m_screen = next;
+        observer = m_screenObserver;
     }
     changed();
+    if (observer) {
+        observer();
+    }
 }
 
 void ControlChannel::setRefreshHz(double hz)
@@ -243,6 +248,12 @@ void ControlChannel::setTouchObserver(TouchObserver observer)
 {
     const std::scoped_lock lock(m_mutex);
     m_touchObserver = std::move(observer);
+}
+
+void ControlChannel::setScreenObserver(ScreenObserver observer)
+{
+    const std::scoped_lock lock(m_mutex);
+    m_screenObserver = std::move(observer);
 }
 
 void ControlChannel::setOperationObserver(std::shared_ptr<OperationObserver> observer)

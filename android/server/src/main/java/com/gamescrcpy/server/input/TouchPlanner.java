@@ -40,6 +40,7 @@ public final class TouchPlanner {
     private final int[] clientOf = new int[POINTERS];
     private int active;
     private int assigned;
+    private int freedInBatch;
     private int gestureDisplay;
     private long gestureDownTime;
 
@@ -69,6 +70,7 @@ public final class TouchPlanner {
     public int plan(TouchFrame frame, TouchGeometry current, long nowMillis) {
         final boolean stale = current == null || frame.videoSession != current.session();
         final long eventTime = nowMillis - leadMillis;
+        freedInBatch = 0;
         boolean moved = false;
         int lifts = 0;
         int presses = 0;
@@ -123,7 +125,7 @@ public final class TouchPlanner {
             x[id] = pressX[i];
             y[id] = pressY[i];
             pressure[id] = pressPressure[i];
-            final int android = Integer.numberOfTrailingZeros(~assigned);
+            final int android = allocate();
             androidOf[id] = android;
             clientOf[android] = id;
             assigned |= 1 << android;
@@ -136,6 +138,7 @@ public final class TouchPlanner {
 
     public int cancelAll(long nowMillis) {
         final long eventTime = nowMillis - leadMillis;
+        freedInBatch = 0;
         int count = 0;
         while (active != 0) {
             final int id = Integer.numberOfTrailingZeros(active);
@@ -147,9 +150,16 @@ public final class TouchPlanner {
         return count;
     }
 
+    private int allocate() {
+        final int fresh = ~(assigned | freedInBatch);
+        return Integer.numberOfTrailingZeros(fresh != 0 ? fresh : ~assigned);
+    }
+
     private void release(int id) {
+        final int android = androidOf[id];
         active &= ~(1 << id);
-        assigned &= ~(1 << androidOf[id]);
+        assigned &= ~(1 << android);
+        freedInBatch |= 1 << android;
     }
 
     private boolean moveTo(int id, float px, float py) {

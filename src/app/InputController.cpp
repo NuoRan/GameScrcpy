@@ -89,6 +89,9 @@ InputController::InputController(QObject* parent)
                   }})
     , m_capture(m_host)
 {
+    m_host.setScreenWake([this] {
+        post([](InputHost& host, Microseconds now) { host.screenChanged(now); });
+    });
     if (!m_capture.started()) {
         qWarning("input capture not available: %s", m_capture.problem().c_str());
     }

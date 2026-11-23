@@ -262,7 +262,14 @@ InputHost::InputHost(Callbacks callbacks)
 {
 }
 
-InputHost::~InputHost() = default;
+InputHost::~InputHost()
+{
+    for (const std::unique_ptr<Lane>& lane : m_lanes) {
+        if (lane->channel != nullptr) {
+            lane->channel->setScreenObserver(nullptr);
+        }
+    }
+}
 
 InputHost::Lane* InputHost::find(const ControlChannel* channel) const noexcept
 {
@@ -281,7 +288,24 @@ InputHost::Lane& InputHost::laneFor(const std::shared_ptr<ControlChannel>& chann
     }
     m_lanes.push_back(std::make_unique<Lane>(*this, channel));
     m_lanes.back()->profile = m_profile;
+    if (channel != nullptr) {
+        channel->setScreenObserver([this] {
+            if (m_screenWake) {
+                m_screenWake();
+            }
+        });
+    }
     return *m_lanes.back();
+}
+
+void InputHost::setScreenWake(std::function<void()> wake)
+{
+    m_screenWake = std::move(wake);
+}
+
+void InputHost::screenChanged(Microseconds now)
+{
+    wake(now);
 }
 
 void InputHost::setChannel(std::shared_ptr<ControlChannel> channel, Microseconds now)
@@ -347,9 +371,13 @@ void InputHost::refreshHeld(Microseconds now)
     if (!m_active || m_target == nullptr || (m_down.empty() && m_pushed.empty())) {
         return;
     }
-    static_cast<void>(engineOf(*m_target, now));
+    if (input::MappingEngine* engine = engineOf(*m_target, now)) {
+        resumeHeld(*engine, now);
+    }
     for (Lane* follower : followersOf(*m_target)) {
-        static_cast<void>(engineOf(*follower, now));
+        if (input::MappingEngine* engine = engineOf(*follower, now)) {
+            resumeHeld(*engine, now);
+        }
     }
 }
 
@@ -539,6 +567,7 @@ void InputHost::resetInput(const ControlChannel* channel, Microseconds now)
     }
     endTouches(*lane, now);
     release(*lane, now);
+    refreshHeld(now);
 }
 
 bool InputHost::pressControl(const ControlChannel* channel, std::string_view id, bool down, Microseconds now)
@@ -1093,6 +1122,9 @@ void InputHost::gamepad(const platform::PadState& state, Microseconds now)
 void InputHost::wake(Microseconds now)
 {
     for (const std::unique_ptr<Lane>& lane : m_lanes) {
+        if (lane->engine && lane->channel->revision() != lane->revision) {
+            static_cast<void>(engineOf(*lane, now));
+        }
         if (lane->engine) {
             lane->engine->tick(now);
         }
@@ -1110,6 +1142,9 @@ std::optional<Microseconds> InputHost::nextWakeup() const
         }
     };
     for (const std::unique_ptr<Lane>& lane : m_lanes) {
+        if (lane->engine && lane->channel->revision() != lane->revision) {
+            return Microseconds{0};
+        }
         if (lane->engine) {
             consider(lane->engine->nextWakeup());
         }
@@ -1231,6 +1266,9 @@ void InputHost::erase(Lane& lane, Microseconds now)
     endTouches(lane, now);
     release(lane, now);
     lane.engine.reset();
+    if (lane.channel != nullptr) {
+        lane.channel->setScreenObserver(nullptr);
+    }
     const Lane* gone = &lane;
     for (const std::unique_ptr<Lane>& each : m_lanes) {
         if (each->leader == gone) {

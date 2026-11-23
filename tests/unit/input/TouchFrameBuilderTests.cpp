@@ -73,21 +73,104 @@ TEST_CASE("presses go out at once; moves go out on the leading edge, then once p
     CHECK(points(f.sink.sent[0].frame) == std::vector{point(TouchAction::Down, 0, 32768, 32768)});
 
     f.builder.move(0, {0.6, 0.5});
-    f.flushAt(Microseconds{1000});
-    f.builder.move(0, {0.7, 0.5});
-    f.flushAt(Microseconds{2000});
-    CHECK(f.sink.sent.size() == 1);
-    CHECK(f.builder.nextWakeup() == kTick);
-
-    f.flushAt(kTick);
+    f.flushAt(Microseconds{1});
     REQUIRE(f.sink.sent.size() == 2);
-    CHECK(points(f.sink.sent[1].frame) == std::vector{point(TouchAction::Move, 0, 45875, 32768)});
+    CHECK(points(f.sink.sent[1].frame) == std::vector{point(TouchAction::Move, 0, 39321, 32768)});
+
+    f.builder.move(0, {0.7, 0.5});
+    f.flushAt(Microseconds{2});
+    CHECK(f.sink.sent.size() == 2);
+    CHECK(f.builder.nextWakeup() == Microseconds{1} + kTick);
+
+    f.flushAt(Microseconds{1} + kTick);
+    REQUIRE(f.sink.sent.size() == 3);
+    CHECK(points(f.sink.sent[2].frame) == std::vector{point(TouchAction::Move, 0, 45875, 32768)});
     CHECK_FALSE(f.builder.nextWakeup().has_value());
 
     f.builder.move(0, {0.8, 0.5});
     f.flushAt(Microseconds{50000});
+    REQUIRE(f.sink.sent.size() == 4);
+    CHECK(f.sink.sent[3].at == Microseconds{50000});
+}
+
+TEST_CASE("R11: a move that follows a press goes out at once, the tick only paces the moves after it")
+{
+    Fixture f;
+    f.builder.down(0, {0.5, 0.5});
+    f.flushAt(Microseconds{0});
+    REQUIRE(f.sink.sent.size() == 1);
+
+    f.builder.move(0, {0.6, 0.5});
+    f.flushAt(Microseconds{1000});
+    REQUIRE(f.sink.sent.size() == 2);
+    CHECK(points(f.sink.sent[1].frame) == std::vector{point(TouchAction::Move, 0, 39321, 32768)});
+
+    f.builder.move(0, {0.7, 0.5});
+    f.flushAt(Microseconds{2000});
+    CHECK(f.sink.sent.size() == 2);
+    CHECK(f.builder.nextWakeup() == Microseconds{1000} + kTick);
+
+    f.flushAt(Microseconds{1000} + kTick);
     REQUIRE(f.sink.sent.size() == 3);
-    CHECK(f.sink.sent[2].at == Microseconds{50000});
+    CHECK(points(f.sink.sent[2].frame) == std::vector{point(TouchAction::Move, 0, 45875, 32768)});
+}
+
+TEST_CASE("R11: a move is never folded into a press that has not gone out yet")
+{
+    TouchFrameBuilder builder{Microseconds{0}};
+    RecordingSink sink;
+    builder.down(0, {0.5, 0.5});
+    sink.writable = false;
+    builder.flush(Microseconds{0}, sink);
+    REQUIRE(sink.sent.empty());
+
+    sink.writable = true;
+    builder.move(0, {0.9, 0.5});
+    sink.now = Microseconds{1000};
+    builder.flush(Microseconds{1000}, sink);
+    REQUIRE(sink.sent.size() == 2);
+    CHECK(points(sink.sent[0].frame) == std::vector{point(TouchAction::Down, 0, 32768, 32768)});
+    CHECK(points(sink.sent[1].frame) == std::vector{point(TouchAction::Move, 0, 58982, 32768)});
+}
+
+TEST_CASE("R11: a refused move does not hold up the frames behind it")
+{
+    Fixture f;
+    f.builder.down(0, {0.5, 0.5});
+    f.flushAt(Microseconds{0});
+    REQUIRE(f.sink.sent.size() == 1);
+
+    f.sink.writable = false;
+    f.builder.move(0, {0.6, 0.5});
+    f.flushAt(kTick);
+    f.builder.move(0, {0.7, 0.5});
+    f.flushAt(kTick * 2);
+    REQUIRE(f.sink.sent.size() == 1);
+
+    f.builder.up(0, {0.7, 0.5});
+    f.sink.writable = true;
+    f.flushAt(kTick * 3);
+    REQUIRE(f.sink.sent.size() == 3);
+    CHECK(points(f.sink.sent[1].frame) == std::vector{point(TouchAction::Move, 0, 45875, 32768)});
+    CHECK(points(f.sink.sent[2].frame) == std::vector{point(TouchAction::Up, 0, 45875, 32768)});
+    CHECK(f.builder.idle());
+}
+
+TEST_CASE("R11: a refused press comes back before the release behind it, and the release is not lost")
+{
+    Fixture f;
+    f.builder.down(0, {0.5, 0.5});
+    f.sink.writable = false;
+    f.flushAt(Microseconds{0});
+    REQUIRE(f.sink.sent.empty());
+
+    f.builder.up(0, {0.5, 0.5});
+    f.sink.writable = true;
+    f.flushAt(Microseconds{1000});
+    REQUIRE(f.sink.sent.size() == 2);
+    CHECK(points(f.sink.sent[0].frame) == std::vector{point(TouchAction::Down, 0, 32768, 32768)});
+    CHECK(points(f.sink.sent[1].frame) == std::vector{point(TouchAction::Up, 0, 32768, 32768)});
+    CHECK(f.builder.idle());
 }
 
 TEST_CASE("pointers changing in the same tick share one frame")
@@ -104,7 +187,7 @@ TEST_CASE("pointers changing in the same tick share one frame")
     CHECK(f.sink.sent[1].frame.points.size() == 2);
 }
 
-TEST_CASE("a release carries the pending move of its own pointer and goes out at once")
+TEST_CASE("R11: a move and a lift of its pointer go out as two frames, the move first")
 {
     Fixture f;
     f.builder.down(0, {0.2, 0.2});
@@ -114,9 +197,10 @@ TEST_CASE("a release carries the pending move of its own pointer and goes out at
     f.builder.move(0, {0.3, 0.3});
     f.builder.up(0, {0.3, 0.3});
     f.flushAt(Microseconds{100});
-    REQUIRE(f.sink.sent.size() == 2);
+    REQUIRE(f.sink.sent.size() == 3);
     CHECK(points(f.sink.sent[1].frame) ==
-          std::vector{point(TouchAction::Move, 1, 32768, 32768), point(TouchAction::Up, 0, 19661, 19661)});
+          std::vector{point(TouchAction::Move, 1, 32768, 32768), point(TouchAction::Move, 0, 19661, 19661)});
+    CHECK(points(f.sink.sent[2].frame) == std::vector{point(TouchAction::Up, 0, 19661, 19661)});
 }
 
 TEST_CASE("changes that cannot merge close the frame first")

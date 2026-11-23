@@ -53,7 +53,11 @@ private:
     [[nodiscard]] Microseconds stamp() const noexcept;
     void add(protocol::TouchAction action, std::uint8_t pointerId, Vec2 position);
     void closeOpenFrame();
+    void keepNewest(const protocol::TouchFrame& frame, Microseconds since);
+    void sent(const protocol::TouchFrame& frame, Microseconds now) noexcept;
     [[nodiscard]] bool openFrameHasOnlyMoves() const noexcept;
+    [[nodiscard]] bool moveDue(Microseconds now) const noexcept;
+    [[nodiscard]] static bool onlyMoves(const protocol::TouchFrame& frame) noexcept;
 
     SteadyClock m_wall;
     const Clock* m_clock = nullptr;
@@ -62,7 +66,7 @@ private:
     protocol::TouchFrame m_open;
     Microseconds m_openSince{0};
     std::deque<Queued> m_ready;
-    std::optional<Microseconds> m_lastSent;
+    std::optional<Microseconds> m_lastMove;
     bool m_blocked = false;
     Microseconds m_blockedSince{0};
 };
