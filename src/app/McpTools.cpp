@@ -942,35 +942,68 @@ std::optional<std::string> entryOf(const fs::path& folder)
     return std::nullopt;
 }
 
-void copyResources(const fs::path& from, const fs::path& to)
+struct CopiedResources {
+    std::uintmax_t bytes = 0;
+    int files = 0;
+    QString problem;
+};
+
+CopiedResources copyResources(const fs::path& from, const fs::path& to)
 {
+    CopiedResources result;
     std::error_code error;
     const fs::path source = from / "res";
     if (!fs::is_directory(source, error)) {
-        return;
+        return result;
     }
-    std::uintmax_t copied = 0;
-    int count = 0;
+    std::vector<std::pair<fs::path, std::uintmax_t>> files;
+    std::uintmax_t total = 0;
     for (fs::recursive_directory_iterator it(source, fs::directory_options::skip_permission_denied, error);
-         !error && it != fs::recursive_directory_iterator() && count < kMostCopiedFiles; it.increment(error)) {
+         !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
         std::error_code kind;
         if (!it->is_regular_file(kind)) {
             continue;
         }
         const std::uintmax_t size = it->file_size(kind);
-        if (kind || copied + size > kMostCopiedBytes) {
-            continue;
-        }
-        const fs::path target = to / "res" / fs::relative(it->path(), source, kind);
         if (kind) {
-            continue;
+            result.problem = QStringLiteral("%1 of %2 cannot be read, so the script was not started")
+                                 .arg(pathText(it->path()), pathText(from));
+            return result;
         }
-        fs::create_directories(target.parent_path(), kind);
-        if (!kind && fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, kind)) {
-            copied += size;
-            ++count;
+        total += size;
+        if (files.size() >= static_cast<std::size_t>(kMostCopiedFiles) || total > kMostCopiedBytes) {
+            result.problem = QStringLiteral("res of %1 holds more than %2 files or 64 MiB, so the script was not started")
+                                 .arg(pathText(from))
+                                 .arg(kMostCopiedFiles);
+            return result;
         }
+        files.emplace_back(it->path(), size);
     }
+    if (error) {
+        result.problem = QStringLiteral("res of %1 cannot be read (error %2), so the script was not started")
+                             .arg(pathText(from))
+                             .arg(error.value());
+        return result;
+    }
+    for (const auto& [file, size] : files) {
+        std::error_code kind;
+        const fs::path target = to / "res" / fs::relative(file, source, kind);
+        if (!kind) {
+            fs::create_directories(target.parent_path(), kind);
+        }
+        if (!kind) {
+            fs::copy_file(file, target, fs::copy_options::overwrite_existing, kind);
+        }
+        if (kind) {
+            result.problem = QStringLiteral("%1 cannot be copied beside the script (error %2)")
+                                 .arg(pathText(file))
+                                 .arg(kind.value());
+            return result;
+        }
+        ++result.files;
+        result.bytes += size;
+    }
+    return result;
 }
 
 std::string_view levelName(log::Level level)
@@ -2525,7 +2558,11 @@ void McpTools::runReplay(const McpCall& call, Reply reply)
         }
         const fs::path root = toPath(scratch->path());
         if (!folder.empty()) {
-            copyResources(folder, root);
+            const CopiedResources copied = copyResources(folder, root);
+            if (!copied.problem.isEmpty()) {
+                reply(failure(QStringLiteral("GS-MCP-010"), copied.problem));
+                return;
+            }
         }
         const bool withProfile = !profileJson.empty();
         plan.entry = withProfile ? "logic.ts" : "src/main.ts";
@@ -2919,7 +2956,11 @@ void McpTools::startRun(quint64 call, const QString& client, const McpPhone& pho
         auto scratch = std::make_shared<QTemporaryDir>(QDir::temp().filePath(QStringLiteral("gs-mcp-XXXXXX")));
         const fs::path root = scratch->isValid() ? toPath(scratch->path()) : fs::path();
         if (!root.empty() && !phone.folder.empty()) {
-            copyResources(phone.folder, root);
+            const CopiedResources copied = copyResources(phone.folder, root);
+            if (!copied.problem.isEmpty()) {
+                finish(call, failure(QStringLiteral("GS-MCP-010"), copied.problem));
+                return;
+            }
         }
         const QString module = exportsDefault(code) ? code : code + QStringLiteral("\nexport default async function () {}\n");
         if (root.empty() || platform::writeFileAtomically(root / "main.ts", module.toStdString())) {

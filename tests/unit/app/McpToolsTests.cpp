@@ -532,6 +532,67 @@ TEST_CASE("run_replay runs code given inline from a temporary folder beside the 
     CHECK(textOf(broken).contains(QStringLiteral("boom")));
 }
 
+TEST_CASE("R11: run_script refuses a res folder past the copy limit instead of running with part of it")
+{
+    Setup setup;
+    const fs::path profile = setup.profileFolder("logic");
+    setup.phone(profile);
+    const fs::path resources = profile / "res";
+    fs::create_directories(resources);
+    for (int index = 0; index < 501; ++index) {
+        writeFile(resources / ("tile" + std::to_string(index) + ".png"), "x");
+    }
+    setup.confirmer.answer = McpAnswer::Allowed;
+    const McpOutcome refused =
+        setup.run(QStringLiteral("run_script"), {{QStringLiteral("code"), QStringLiteral("log.info(1);")}});
+    CHECK(refused.failed);
+    CHECK(refused.code == u"GS-MCP-010");
+    CHECK(textOf(refused).contains(QStringLiteral("more than 500 files or 64 MiB")));
+    CHECK(setup.devices.jobs.empty());
+}
+
+TEST_CASE("R11: run_replay refuses a res folder past the copy limit instead of replaying with part of it")
+{
+    Setup setup;
+    const fs::path demo = pathOf(scriptData(QStringLiteral("profile-demo")));
+    const fs::path profile = setup.folder.path() / "profiles" / "big";
+    writeFile(profile / "profile.json", readFile(demo / "profile.json"));
+    writeFile(profile / "logic.ts", readFile(demo / "logic.ts"));
+    setup.library.reload();
+    const fs::path resources = profile / "res";
+    fs::create_directories(resources);
+    writeFile(resources / "huge.bin", std::string(65 * 1024 * 1024, 'x'));
+    const McpOutcome refused =
+        setup.run(QStringLiteral("run_replay"),
+                  {{QStringLiteral("profile"), QString::fromStdWString(profile.wstring())},
+                   {QStringLiteral("session"), scriptData(QStringLiteral("profile-demo/sessions/basic.json"))},
+                   {QStringLiteral("code"), QStringLiteral("log.info(1);")}});
+    CAPTURE(textOf(refused).toStdString());
+    CHECK(refused.failed);
+    CHECK(refused.code == u"GS-MCP-010");
+    CHECK(textOf(refused).contains(QStringLiteral("more than 500 files or 64 MiB")));
+}
+
+TEST_CASE("R11: run_replay copies a res folder under the limit whole, with its smaller files")
+{
+    Setup setup;
+    const fs::path demo = pathOf(scriptData(QStringLiteral("profile-demo")));
+    const fs::path profile = setup.folder.path() / "profiles" / "small";
+    writeFile(profile / "profile.json", readFile(demo / "profile.json"));
+    writeFile(profile / "logic.ts", readFile(demo / "logic.ts"));
+    setup.library.reload();
+    fs::create_directories(profile / "res" / "nested");
+    writeFile(profile / "res" / "a.png", "12345");
+    writeFile(profile / "res" / "nested" / "b.png", "1234567890");
+    const McpOutcome given =
+        setup.run(QStringLiteral("run_replay"),
+                  {{QStringLiteral("profile"), QString::fromStdWString(profile.wstring())},
+                   {QStringLiteral("session"), scriptData(QStringLiteral("profile-demo/sessions/basic.json"))},
+                   {QStringLiteral("code"), QStringLiteral("log.info(1);")}});
+    CAPTURE(textOf(given).toStdString());
+    CHECK_FALSE(given.failed);
+}
+
 TEST_CASE("run_replay with draft runs this client's draft, and trace returns every step")
 {
     Setup setup;
