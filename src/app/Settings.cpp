@@ -950,11 +950,39 @@ bool languageTag(std::string_view text) noexcept
     return region.size() == 2 && std::ranges::all_of(region, upper);
 }
 
-Settings effectiveSettings(const Settings& global, const DeviceSettings& device)
+namespace {
+
+RejectedOverride::Why whyRejected(std::string_view path)
+{
+    const Entry* entry = findSetting(path);
+    if (entry == nullptr) {
+        return RejectedOverride::Why::Unknown;
+    }
+    return entry->facets.scope == Scope::Device ? RejectedOverride::Why::BadValue : RejectedOverride::Why::NotForDevice;
+}
+
+}
+
+std::vector<RejectedOverride> rejectedOverrides(const DeviceSettings& device)
+{
+    std::vector<RejectedOverride> rejected;
+    Settings scratch;
+    for (const auto& [path, value] : device.overrides) {
+        if (!assign(scratch, path, value)) {
+            rejected.push_back({.path = path, .why = whyRejected(path)});
+        }
+    }
+    return rejected;
+}
+
+Settings effectiveSettings(const Settings& global, const DeviceSettings& device,
+                           std::vector<RejectedOverride>* rejected)
 {
     Settings settings = global;
     for (const auto& [path, value] : device.overrides) {
-        (void)assign(settings, path, value);
+        if (!assign(settings, path, value) && rejected != nullptr) {
+            rejected->push_back({.path = path, .why = whyRejected(path)});
+        }
     }
     return settings;
 }

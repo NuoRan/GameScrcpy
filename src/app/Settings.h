@@ -1081,7 +1081,18 @@ struct DeviceSettings {
     friend bool operator==(const DeviceSettings&, const DeviceSettings&) = default;
 };
 
-[[nodiscard]] Settings effectiveSettings(const Settings& global, const DeviceSettings& device);
+struct RejectedOverride {
+    enum class Why : std::uint8_t { Unknown, NotForDevice, BadValue };
+
+    std::string path;
+    Why why = Why::Unknown;
+
+    friend bool operator==(const RejectedOverride&, const RejectedOverride&) = default;
+};
+
+[[nodiscard]] std::vector<RejectedOverride> rejectedOverrides(const DeviceSettings& device);
+[[nodiscard]] Settings effectiveSettings(const Settings& global, const DeviceSettings& device,
+                                         std::vector<RejectedOverride>* rejected = nullptr);
 [[nodiscard]] bool setOverride(DeviceSettings& device, std::string_view path, const Value& value);
 bool clearOverride(DeviceSettings& device, std::string_view path);
 bool rememberClosedStart(DeviceSettings& device, std::string_view package);

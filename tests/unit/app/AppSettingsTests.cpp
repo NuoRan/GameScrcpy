@@ -193,6 +193,33 @@ TEST_CASE("a global setting, a value out of range, or one of the wrong type is n
     CHECK_FALSE(savedDevices(directory).byId.contains(kDevice.toStdString()));
 }
 
+TEST_CASE("R10: device overrides that no longer apply are listed with a reason and left out of the effective settings")
+{
+    const TemporaryDirectory directory;
+    {
+        std::ofstream out(directory.path() / "devices.json", std::ios::binary);
+        out << R"({"format":"gamescrcpy.devices","version":1,"devices":{"aid:ab3f31256ae3d44c":{"overrides":{)"
+               R"("video.maxFps":999,"appearance.theme":"light","video.noSuch":true}}}})";
+    }
+    const AppSettings settings(directory.path());
+    const QVariantMap invalid = settings.invalidOverrides();
+    REQUIRE(invalid.contains(kDevice));
+    const QVariantList listed = invalid.value(kDevice).toList();
+    REQUIRE(listed.size() == 3);
+    QStringList paths;
+    for (const QVariant& each : listed) {
+        paths.append(each.toMap().value(QStringLiteral("path")).toString());
+        CHECK_FALSE(each.toMap().value(QStringLiteral("reason")).toString().isEmpty());
+    }
+    paths.sort();
+    CHECK(paths == QStringList{kTheme, kMaxFps, QStringLiteral("video.noSuch")});
+
+    const Settings made = settings.effective(kDevice.toStdString());
+    const std::optional<Value> fps = valueOf(made, "video.maxFps");
+    REQUIRE(fps.has_value());
+    CHECK(*fps != Value{std::int64_t{999}});
+}
+
 TEST_CASE("an empty or overlong device identifier stores nothing and reports it")
 {
     const TemporaryDirectory directory;
