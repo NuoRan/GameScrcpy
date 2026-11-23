@@ -268,8 +268,11 @@ ArchiveListing inspectArchive(const std::filesystem::path& archive, const Archiv
 }
 
 std::vector<Diagnostic> extractArchive(const std::filesystem::path& archive, const std::filesystem::path& destination,
-                                       const ArchiveLimits& limits)
+                                       const ArchiveLimits& limits, std::stop_token stop)
 {
+    if (stop.stop_requested()) {
+        return {{Severity::Error, Code::Cancelled, "$", {}}};
+    }
     ArchiveListing listing = inspectArchive(archive, limits);
     if (!listing.ok()) {
         return std::move(listing.problems);
@@ -291,6 +294,10 @@ std::vector<Diagnostic> extractArchive(const std::filesystem::path& archive, con
     }
     std::uint64_t total = 0;
     for (const ArchiveEntry& entry : listing.files) {
+        if (stop.stop_requested()) {
+            report(problems, Code::Cancelled, entry.path);
+            break;
+        }
         const std::filesystem::path target = (root / pathOf(entry.path)).lexically_normal();
         if (!within(root, target)) {
             report(problems, Code::ArchiveUnsafePath, entry.path);

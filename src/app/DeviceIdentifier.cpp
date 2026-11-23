@@ -38,7 +38,11 @@ void DeviceIdentifier::run(const std::stop_token& stop)
             serial = std::move(m_queue.front());
             m_queue.pop_front();
         }
-        m_done(serial, adb::readDeviceInfo(m_client, serial));
+        const adb::AdbResult<adb::DeviceInfo> info = adb::readDeviceInfo(m_client, serial, stop);
+        if (stop.stop_requested()) {
+            return;
+        }
+        m_done(serial, info);
     }
 }
 

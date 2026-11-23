@@ -581,13 +581,13 @@ DeviceManager::~DeviceManager()
     if (m_companionLan != nullptr) {
         m_companionLan->stop();
         m_companionLan->detachHandler();
-        base::Reaper::shared().retire(std::move(m_companionLan));
+        base::Reaper::shared().retire(std::move(m_companionLan), "the companion listener");
     }
     for (EndingCompanion& ending : m_endingCompanions) {
         if (ending.link != nullptr) {
             ending.link->stop();
             ending.link->detachListener();
-            base::Reaper::shared().retire(std::move(ending.link));
+            base::Reaper::shared().retire(std::move(ending.link), "a companion link that is going away");
         }
     }
     m_endingCompanions.clear();
@@ -595,7 +595,7 @@ DeviceManager::~DeviceManager()
         if (row.companion != nullptr) {
             row.companion->stop();
             row.companion->detachListener();
-            base::Reaper::shared().retire(std::move(row.companion));
+            base::Reaper::shared().retire(std::move(row.companion), "the companion link of a phone");
         }
     }
     closeVisionWorkbench(true);
@@ -2782,8 +2782,12 @@ void DeviceManager::ensureAdb()
 {
     m_adbStarting = true;
     emit setupChanged();
-    m_starter = std::jthread([this] {
-        const auto version = adb::ensureServer(m_adb, m_adbExecutable);
+    m_starter.request_stop();
+    m_starter = std::jthread([this](const std::stop_token& stop) {
+        const auto version = adb::ensureServer(m_adb, m_adbExecutable, std::chrono::seconds(15), stop);
+        if (stop.stop_requested()) {
+            return;
+        }
         const QString detail = version ? QString() : QString::fromStdString(version.error().message);
         QMetaObject::invokeMethod(this, [this, ready = version.has_value(), detail] { serverReady(ready, detail); },
                                   Qt::QueuedConnection);
@@ -6367,7 +6371,10 @@ void DeviceManager::connectWireless(const QString& address, bool afterRestart)
         QMetaObject::invokeMethod(
             this,
             [this, address, afterRestart, connected = serial.has_value()] {
-                m_wirelessCalls.erase(address);
+                if (const auto call = m_wirelessCalls.find(address); call != m_wirelessCalls.end()) {
+                    call->second.request_stop();
+                    m_wirelessCalls.erase(call);
+                }
                 if (!afterRestart) {
                     qInfo("adb connect %s for a scheduled task: %s", qUtf8Printable(address),
                           connected ? "connected" : "did not connect");
@@ -7510,7 +7517,7 @@ void DeviceManager::syncLanService()
         if (m_companionLan != nullptr) {
             m_companionLan->stop();
             m_companionLan->detachHandler();
-            base::Reaper::shared().retire(std::move(m_companionLan));
+            base::Reaper::shared().retire(std::move(m_companionLan), "the companion listener");
         }
     } else {
         if (m_companionLan == nullptr || !m_companionLan->listening()) {
@@ -7698,7 +7705,7 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         const QString deviceId = ending->deviceId;
         std::unique_ptr<CompanionLink> done = std::move(ending->link);
         m_endingCompanions.erase(ending);
-        base::Reaper::shared().retire(std::move(done));
+        base::Reaper::shared().retire(std::move(done), "a companion link that has ended");
         for (Row& twin : m_rows) {
             if (!deviceId.isEmpty() && twin.deviceId == deviceId) {
                 syncCompanion(twin);
@@ -7837,7 +7844,7 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
     if (row.companion != nullptr) {
         row.companion->stop();
         row.companion->detachListener();
-        base::Reaper::shared().retire(std::move(row.companion));
+        base::Reaper::shared().retire(std::move(row.companion), "the companion link of a phone");
     }
     forgetShots(row);
     if (noPictureOf(row)) {

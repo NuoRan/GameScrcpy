@@ -1275,6 +1275,10 @@ QVariantList ExtensionHost::nativeBehaviors() const
 
 ExtensionHost::~ExtensionHost()
 {
+    m_installer.request_stop();
+    if (m_installer.joinable()) {
+        m_installer.join();
+    }
     s_instance = nullptr;
 }
 
@@ -1936,9 +1940,13 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
     m_installing = true;
     emit installingChanged();
     m_installer = std::jthread([this, package = std::move(*package), root = m_roots.user,
-                                builtins = builtinReleases(m_extensions), scanner = m_scanner] {
+                                builtins = builtinReleases(m_extensions), scanner = m_scanner](
+                                   const std::stop_token& stop) {
         std::optional<ext::Manifest> builtin;
         if (!builtins.empty()) {
+            if (stop.stop_requested()) {
+                return;
+            }
             ext::PackageCheck check = ext::checkPackage(package, {.official = false});
             if (check.manifest &&
                 std::ranges::find(builtins, Release(check.manifest->id, check.manifest->version)) != builtins.end()) {
@@ -1949,6 +1957,9 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
         std::string detail;
         std::optional<ext::Manifest> checked;
         if (!builtin) {
+            if (stop.stop_requested()) {
+                return;
+            }
             ext::PackageCheck check = ext::checkPackage(package, {.official = false});
             if (check.manifest) {
                 const ext::NativeCheck native =
@@ -1960,9 +1971,16 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
         }
         const bool refused = builtin.has_value();
         const bool unsafe = refusal != ext::NativeRefusal::None;
-        ext::InstalledExtension outcome = refused  ? ext::InstalledExtension{{}, std::move(builtin), {}}
-                                          : unsafe ? ext::InstalledExtension{{}, std::move(checked), {}}
-                                                   : ext::installPackage(package, root);
+        if (stop.stop_requested()) {
+            return;
+        }
+        ext::InstalledExtension outcome =
+            refused  ? ext::InstalledExtension{{}, std::move(builtin), {}}
+            : unsafe ? ext::InstalledExtension{{}, std::move(checked), {}}
+                     : ext::installPackage(package, root, {}, stop);
+        if (stop.stop_requested()) {
+            return;
+        }
         QMetaObject::invokeMethod(
             this,
             [this, outcome = std::move(outcome), refused, refusal, detail = std::move(detail)]() mutable {
@@ -2173,13 +2191,18 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
     m_installing = true;
     emit installingChanged();
     m_installer = std::jthread([this, archive = std::move(*local), root = m_roots.user,
-                                builtins = builtinReleases(m_extensions), scanner = m_scanner] {
+                                builtins = builtinReleases(m_extensions), scanner = m_scanner](
+                                   const std::stop_token& stop) {
         BundleWork work;
         ext::BundleCheck check = ext::checkBundle(archive);
         work.problems = std::move(check.diagnostics);
         if (check.ok()) {
             const fs::path staging = stagingOf(root);
             for (const ext::BundleEntry& entry : check.bundle->extensions) {
+                if (stop.stop_requested()) {
+                    work.problems.push_back({ext::Severity::Error, ext::Code::Cancelled, "$", entry.id});
+                    break;
+                }
                 if (entry.builtin || std::ranges::find(builtins, Release(entry.id, entry.version)) != builtins.end()) {
                     continue;
                 }
@@ -2201,10 +2224,17 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
                                              ext::bundlePackagePath(entry), native.detail});
                     continue;
                 }
-                work.installed.push_back(ext::installPackage(inner, root));
+                if (stop.stop_requested()) {
+                    work.problems.push_back({ext::Severity::Error, ext::Code::Cancelled, "$", entry.id});
+                    break;
+                }
+                work.installed.push_back(ext::installPackage(inner, root, {}, stop));
             }
             std::error_code error;
             fs::remove_all(staging, error);
+        }
+        if (stop.stop_requested()) {
+            return;
         }
         work.bundle = std::move(check.bundle);
         QMetaObject::invokeMethod(

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <stop_token>
 #include <string_view>
 #include <vector>
 
@@ -38,7 +39,7 @@ struct InstalledExtension {
 [[nodiscard]] std::filesystem::path installedDirectory(const std::filesystem::path& root, std::string_view id,
                                                        const Version& version);
 [[nodiscard]] InstalledExtension installPackage(const std::filesystem::path& archive, const std::filesystem::path& root,
-                                                const LoadOptions& options = {});
+                                                const LoadOptions& options = {}, std::stop_token stop = {});
 [[nodiscard]] std::vector<InstalledExtension> scanInstalled(
     const std::filesystem::path& root, const LoadOptions& options = {},
     std::vector<Diagnostic>* problems = nullptr);

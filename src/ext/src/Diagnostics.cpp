@@ -229,6 +229,8 @@ std::string_view codeName(Code code) noexcept
         return "publisher-not-remembered";
     case Code::FolderUnreadable:
         return "folder-unreadable";
+    case Code::Cancelled:
+        return "cancelled";
     }
     return "unknown";
 }
@@ -521,6 +523,8 @@ std::string_view fixHint(Code code) noexcept
         return "Allow writing in the extensions folder, or the next update of this extension asks about its key again.";
     case Code::FolderUnreadable:
         return "Close the program that holds the folder, or start GameScrcpy again.";
+    case Code::Cancelled:
+        return "Start the install again when you want it to finish.";
     }
     return "";
 }
