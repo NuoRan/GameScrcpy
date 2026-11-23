@@ -72,6 +72,7 @@ class AiConversation : public QAbstractListModel
 
 public:
     static constexpr int kMostRounds = 24;
+    static inline const QString kArchiveMark = QStringLiteral("archive");
 
     enum Role {
         KindRole = Qt::UserRole + 1,
@@ -128,6 +129,8 @@ public:
     Q_INVOKABLE void stop();
     Q_INVOKABLE void clear();
     Q_INVOKABLE void note(const QString& text);
+    void noteArchived(const QString& text);
+    [[nodiscard]] bool archiveNoted() const;
 
 signals:
     void contextChanged();

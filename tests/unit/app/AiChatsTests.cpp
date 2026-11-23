@@ -346,7 +346,50 @@ TEST_CASE("ADR-0099 2026-11-13: a conversation that outgrows the file limit stil
     CHECK(readJson(path).value(u"history"_s).toArray().size() == 2);
 
     REQUIRE(rig.chats.open(id));
-    CHECK(rig.chats.conversation()->count() == 4);
+    CHECK(rig.chats.conversation()->count() == 5);
+    CHECK(rig.chats.conversation()->archiveNoted());
+}
+
+TEST_CASE("R10: a conversation over the file limit keeps its oldest turns in an archive file next to it and says so")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    const QString huge(17'000'000, u'x');
+    const QJsonObject saved{
+        {u"items"_s,
+         QJsonArray{QJsonObject{{u"kind"_s, u"user"_s}, {u"text"_s, u"Hello"_s}},
+                    QJsonObject{{u"kind"_s, u"assistant"_s}, {u"text"_s, u"Hi there"_s}}}},
+        {u"history"_s, QJsonArray{QJsonObject{{u"role"_s, u"user"_s}, {u"text"_s, huge}}}}};
+    rig.chats.conversation()->restore(saved);
+    REQUIRE(rig.chats.send(u"One more question"_s, {}));
+    const QString id = rig.chats.current();
+    REQUIRE(!id.isEmpty());
+    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.json"_s);
+    REQUIRE(QFile::exists(archivePath));
+    const QJsonObject archive = readJson(archivePath);
+    CHECK(archive.value(u"format"_s).toString() == u"gamescrcpy.ai-chat-archive");
+    CHECK(archive.value(u"id"_s).toString() == id);
+    const QJsonArray archived = archive.value(u"history"_s).toArray();
+    REQUIRE(archived.size() == 1);
+    CHECK(archived.front().toObject().value(u"text"_s).toString() == huge);
+    CHECK(archive.value(u"items"_s).toArray().isEmpty());
+
+    const QJsonObject chat = readJson(QDir(folder.path()).filePath(id + u".json"_s));
+    for (const QJsonValue& each : chat.value(u"history"_s).toArray()) {
+        CHECK(each.toObject().value(u"text"_s).toString() != huge);
+    }
+
+    rig.chats.newConversation();
+    REQUIRE(rig.chats.open(id));
+    CHECK(rig.chats.conversation()->archiveNoted());
+    const QModelIndex last = rig.chats.conversation()->index(rig.chats.conversation()->count() - 1);
+    CHECK(last.data(AiConversation::KindRole).toString() == u"notice");
+    CHECK(last.data(AiConversation::TextRole).toString() == u"Earlier messages are archived");
+
+    rig.chats.remove(id);
+    CHECK_FALSE(QFile::exists(archivePath));
 }
 
 TEST_CASE("ADR-0099 2026-11-10: the list of conversations comes from a small index that mends itself")

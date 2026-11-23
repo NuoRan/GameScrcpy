@@ -26,6 +26,16 @@ class HelpLibrary;
 [[nodiscard]] QString aiConnectionLog(const QString& log, const QString& home, int most);
 [[nodiscard]] QJsonObject aiBoundedChat(const QJsonObject& document, qsizetype mostBytes);
 
+struct AiChatSpill {
+    QJsonObject kept;
+    QJsonArray items;
+    QJsonArray history;
+
+    [[nodiscard]] bool empty() const noexcept { return items.isEmpty() && history.isEmpty(); }
+};
+
+[[nodiscard]] AiChatSpill aiSpillChat(const QJsonObject& document, qsizetype mostBytes);
+
 class AiChatTools final : public AiToolRunner
 {
 public:
@@ -75,6 +85,7 @@ public:
     static constexpr qsizetype kMostTitleChars = 40;
     static constexpr std::size_t kMostFileBytes = 16 * 1024 * 1024;
     static constexpr std::wstring_view kIndexName = L"chats.idx";
+    static constexpr std::wstring_view kArchiveSuffix = L".archive.json";
 
     AiChats(AiConversation::ProviderFactory provider, AiToolRunner* tools, const HelpLibrary* help,
             std::filesystem::path folder, QObject* parent = nullptr);
@@ -123,6 +134,9 @@ private:
     void setCurrent(const QString& id);
     void forget(std::size_t index);
     [[nodiscard]] std::filesystem::path fileOf(const QString& id) const;
+    [[nodiscard]] std::filesystem::path archiveOf(const QString& id) const;
+    [[nodiscard]] bool hasArchive(const QString& id) const;
+    void spillArchive(const QString& id, const AiChatSpill& spill);
 
     static inline AiChats* s_instance = nullptr;
 
@@ -133,6 +147,7 @@ private:
     QString m_current;
     QVariantMap m_lastContext;
     bool m_windowOpen = false;
+    bool m_archived = false;
 };
 
 }
