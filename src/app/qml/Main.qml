@@ -1080,13 +1080,8 @@ Window {
         id: disclaimerDialog
 
         store: AppSettings
-        onFullTextRequested: {
-            disclaimerDialog.close()
-            Commands.trigger("app.help", "disclaimer")
-        }
         onQuitRequested: root.quitGameScrcpy()
         onAccepted: {
-            AppSettings.markDisclaimerShown()
             if (!AppSettings.setupGuideShown)
                 Qt.callLater(setupGuide.show, 0, "", "")
             else if (AppSettings.sponsorMilestone > 0)

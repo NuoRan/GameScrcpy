@@ -10,7 +10,6 @@ Dialog {
 
     property var store: null
 
-    signal fullTextRequested()
     signal quitRequested()
 
     objectName: "disclaimerDialog"
@@ -37,6 +36,7 @@ Dialog {
         spacing: Theme.space.md
 
         Repeater {
+            objectName: "terms"
             model: [
                 qsTr("GameScrcpy is free, open-source software, provided as is and without warranty of any kind."),
                 qsTr("You are responsible for how you use it. Some games and apps forbid mirroring, key mapping, "
@@ -46,7 +46,10 @@ Dialog {
                      + "allowed to use. Scripts, blueprints and extensions can control your phone and read data "
                      + "such as its clipboard: only use ones you trust."),
                 qsTr("To the extent the law allows, the authors are not liable for any loss or damage that comes "
-                     + "from using it.")
+                     + "from using it."),
+                qsTr("GameScrcpy runs on your computer and does not send your data anywhere unless you turn on a "
+                     + "feature that does, such as the AI assistant, which sends what you ask to the service you "
+                     + "set up.")
             ]
 
             delegate: Row {
@@ -75,13 +78,6 @@ Dialog {
                     font.pixelSize: Theme.type.body.size
                 }
             }
-        }
-
-        Button {
-            objectName: "readFullText"
-            tone: "ghost"
-            text: qsTr("Read the full text")
-            onClicked: dialog.fullTextRequested()
         }
     }
 }

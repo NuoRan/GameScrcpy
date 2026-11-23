@@ -31,12 +31,6 @@ Item {
         signalName: "quitRequested"
     }
 
-    SignalSpy {
-        id: helpSpy
-
-        signalName: "fullTextRequested"
-    }
-
     TestCase {
         name: "DisclaimerDialog"
         when: windowShown
@@ -51,8 +45,6 @@ Item {
             dialog.close()
             quitSpy.target = dialog
             quitSpy.clear()
-            helpSpy.target = dialog
-            helpSpy.clear()
         }
 
         function test_r10ShowsOnceUntilAgreed() {
@@ -91,15 +83,17 @@ Item {
             tryVerify(() => !dialog.visible)
         }
 
-        function test_r10ReadsTheFullText() {
+        function test_r10TheDialogHoldsTheWholeTextAndNoWayAroundIt() {
             const dialog = loader.item
             dialog.maybeOpen()
             tryVerify(() => dialog.opened)
-            const read = findChild(dialog.contentItem, "readFullText")
-            verify(read !== null)
-            mouseClick(read)
-            compare(helpSpy.count, 1)
-            verify(dialog.opened)
+            const terms = findChild(dialog.contentItem, "terms")
+            verify(terms !== null)
+            compare(terms.count, 5)
+            verify(terms.itemAt(4).modelData.startsWith("GameScrcpy runs on your computer"))
+            compare(findChild(dialog.contentItem, "readFullText"), null)
+            dialog.close()
+            compare(store.disclaimerShown, false)
         }
     }
 }
