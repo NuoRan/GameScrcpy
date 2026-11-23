@@ -60,9 +60,9 @@ std::string_view messageOf(ProblemCode code) noexcept
 {
     switch (code) {
     case ProblemCode::Enum:
-        return "enum is not erasable; use a const object instead";
+        return "enum cannot be used; use a const object or a union of literal types instead";
     case ProblemCode::ConstEnum:
-        return "const enum is not erasable; use a const object instead";
+        return "const enum cannot be used; use a const object or a union of literal types instead";
     case ProblemCode::Namespace:
         return "a namespace with runtime code is not erasable; use a module or a plain object instead";
     case ProblemCode::ParameterProperty:

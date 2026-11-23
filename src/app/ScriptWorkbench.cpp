@@ -864,7 +864,34 @@ int ScriptWorkbench::dirtyCount() const
 
 QVariantList ScriptWorkbench::api() const
 {
-    return ScriptApi::installed().list();
+    QVariantList list;
+    if (!m_component.isEmpty()) {
+        const QDir root(m_folder);
+        std::string text;
+        for (const char* name : {"component.ts", "component.js"}) {
+            if (!platform::readFile(toPath(root.filePath(QString::fromLatin1(name))), kMostFileBytes, text,
+                                    platform::WhenBusy::GiveUp)) {
+                continue;
+            }
+            const QVariantList own = ownBlueprintEvents(
+                text, tr("A blueprint component based on this one can override this method."));
+            if (!own.isEmpty()) {
+                list.append(QVariantMap{{QStringLiteral("label"), tr("This component")},
+                                        {QStringLiteral("kind"), QStringLiteral("heading")},
+                                        {QStringLiteral("detail"), QString()},
+                                        {QStringLiteral("documentation"), QString()},
+                                        {QStringLiteral("example"), QString()}});
+                for (const QVariant& entry : own) {
+                    list.append(entry);
+                }
+            }
+            break;
+        }
+    }
+    for (const QVariant& entry : ScriptApi::installed().list()) {
+        list.append(entry);
+    }
+    return list;
 }
 
 void ScriptWorkbench::retranslate()
@@ -948,7 +975,7 @@ int ScriptWorkbench::openSymbol(const QString& path, const QString& symbol)
 std::vector<ScriptProblem> ScriptWorkbench::problemsFor(const QString& path) const
 {
     std::vector<ScriptProblem> found;
-    std::ranges::copy_if(m_problems, std::back_inserter(found),
+    std::ranges::copy_if(m_allProblems, std::back_inserter(found),
                          [&path](const ScriptProblem& problem) { return problem.inside && samePath(problem.file, path); });
     return found;
 }
@@ -1973,13 +2000,34 @@ void ScriptWorkbench::settled()
             sources = true;
         }
     }
+    if (!m_component.isEmpty()) {
+        std::string componentText;
+        const QDir root(m_folder);
+        for (const char* name : {"component.ts", "component.js"}) {
+            if (platform::readFile(toPath(root.filePath(QString::fromLatin1(name))), kMostFileBytes, componentText,
+                                   platform::WhenBusy::GiveUp)) {
+                continue;
+            }
+            const QByteArray bytes(componentText.data(), static_cast<qsizetype>(componentText.size()));
+            if (bytes != m_componentBytes) {
+                m_componentBytes = bytes;
+                emit apiChanged();
+            }
+            break;
+        }
+    }
     watch();
     if (sources) {
         emit sourcesChanged();
+        if (!m_runProblems.empty()) {
+            m_runProblems.clear();
+            rebuildProblems();
+        }
     }
     refreshRun();
     if (!m_hasLogic) {
-        if (!m_problems.empty()) {
+        if (!m_problems.empty() || !m_runProblems.empty()) {
+            m_runProblems.clear();
             setProblems({});
         }
         return;
@@ -2081,8 +2129,14 @@ void ScriptWorkbench::checkFinished()
 void ScriptWorkbench::setProblems(std::vector<ScriptProblem> problems)
 {
     m_problems = std::move(problems);
+    rebuildProblems();
+}
+
+void ScriptWorkbench::rebuildProblems()
+{
+    m_allProblems = mergedProblems(m_problems, m_runProblems);
     m_problemList.clear();
-    for (const ScriptProblem& problem : m_problems) {
+    for (const ScriptProblem& problem : m_allProblems) {
         m_problemList.append(QVariantMap{{QStringLiteral("file"), problem.file},
                                          {QStringLiteral("inside"), problem.inside},
                                          {QStringLiteral("line"), problem.line},
@@ -2090,6 +2144,7 @@ void ScriptWorkbench::setProblems(std::vector<ScriptProblem> problems)
                                          {QStringLiteral("severity"), problem.severity},
                                          {QStringLiteral("code"), problem.code},
                                          {QStringLiteral("message"), problem.message},
+                                         {QStringLiteral("source"), problem.source},
                                          {QStringLiteral("place"), placeOf(problem.file, problem.line, problem.column)}});
     }
     for (ScriptDocument* document : m_documents.all()) {
@@ -2271,6 +2326,35 @@ void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)
         refreshPhones();
     }
     m_console.append(report);
+    if (report.kind == script::ReportKind::ScriptLoaded) {
+        if (!m_runProblems.empty()) {
+            m_runProblems.clear();
+            rebuildProblems();
+        }
+        return;
+    }
+    const bool failed = report.kind == script::ReportKind::ScriptFailed
+                        || report.kind == script::ReportKind::TaskFailed
+                        || report.kind == script::ReportKind::TaskInterrupted
+                        || report.kind == script::ReportKind::UnhandledRejection
+                        || report.kind == script::ReportKind::MemoryLimit;
+    if (!failed) {
+        return;
+    }
+    if (!report.text.isEmpty()) {
+        ScriptProblem problem;
+        problem.file = report.file;
+        problem.inside = !problem.file.isEmpty() && QFileInfo(problem.file).isRelative();
+        problem.line = report.line;
+        problem.column = report.column;
+        problem.severity = QStringLiteral("error");
+        problem.message = report.text;
+        problem.source = QStringLiteral("run");
+        m_runProblems.clear();
+        m_runProblems.push_back(std::move(problem));
+        rebuildProblems();
+    }
+    scheduleCheck();
 }
 
 void ScriptWorkbench::setPhone(const QString& serial)
@@ -2286,6 +2370,10 @@ void ScriptWorkbench::setPhone(const QString& serial)
     }
     m_phone = serial;
     emit phoneChanged();
+    if (!m_runProblems.empty()) {
+        m_runProblems.clear();
+        rebuildProblems();
+    }
     refreshRun();
     refreshThumbnail();
     refreshConsole();

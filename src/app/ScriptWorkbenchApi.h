@@ -74,4 +74,6 @@ inline constexpr std::size_t kMostCompletions = 50;
                                                         QStringView line, int column, int state, bool asked,
                                                         const ImportSource* imports = nullptr);
 
+[[nodiscard]] QVariantList ownBlueprintEvents(std::string_view typescript, const QString& note);
+
 }

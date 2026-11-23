@@ -379,6 +379,7 @@ private:
     void startCheck();
     void checkFinished();
     void setProblems(std::vector<ScriptProblem> problems);
+    void rebuildProblems();
     void startTypes();
     void refreshPhones();
     void refreshRun();
@@ -398,6 +399,7 @@ private:
     QStringList m_controlIds;
     QByteArray m_profileBytes;
     QByteArray m_libraryBytes;
+    QByteArray m_componentBytes;
     std::vector<ScriptFile> m_files;
     QVariantList m_fileList;
     QSet<QString> m_collapsed;
@@ -405,6 +407,8 @@ private:
     ScriptDocumentList m_documents;
     int m_current = -1;
     std::vector<ScriptProblem> m_problems;
+    std::vector<ScriptProblem> m_runProblems;
+    std::vector<ScriptProblem> m_allProblems;
     QVariantList m_problemList;
     QString m_checkNotice;
     QVariantMap m_references;
