@@ -13,6 +13,8 @@ Item {
     readonly property int syncBudgetMs: 1100
     readonly property int unchangedBudgetMs: 2400
 
+    property var storedView: ({ x: 0, y: 0, zoom: 1 })
+
     BlueprintMock {
         id: mock
     }
@@ -21,6 +23,7 @@ Item {
         id: canvas
 
         anchors.fill: parent
+        viewState: root.storedView
         check: mock.check
         catalog: mock.catalog
     }
@@ -46,7 +49,7 @@ Item {
             waitForRendering(canvas)
             started = ThreadCpu.microsNow()
             for (let step = 0; step < 120; ++step)
-                canvas.viewState = { x: step * 12, y: step * 6, zoom: 0.25 + step / 160 }
+                root.storedView = { x: step * 12, y: step * 6, zoom: 0.25 + step / 160 }
             const panned = (ThreadCpu.microsNow() - started) / 1000
             const moved = graph.nodes.slice(0, 20).map(node => node.key)
             const next = JSON.parse(JSON.stringify(graph))

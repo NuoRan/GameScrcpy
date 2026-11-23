@@ -172,10 +172,6 @@ FocusScope {
             canvasToast.show(message, "warn")
     }
 
-    function applyView(x: real, y: real, zoom: real) {
-        internal.adopt(x, y, zoom)
-    }
-
     function fit() {
         internal.animateTo(Geometry.union(internal.rectsOf(Object.keys(internal.nodeItems)
                                                             .concat(Object.keys(internal.commentItems)))))
@@ -259,7 +255,6 @@ FocusScope {
         property bool space: false
         property var pendingSizes: ({})
         property var reportedSizes: ({})
-        property bool echo: false
         property int nextFlow: 0
         property point menuAt: Qt.point(0, 0)
         property var hint: null
@@ -461,22 +456,14 @@ FocusScope {
             view.zoom = Math.max(canvas.minimumZoom, Math.min(canvas.maximumZoom, zoom))
             view.x = x
             view.y = y
-            echo = true
-            canvas.viewState = { x: view.x, y: view.y, zoom: view.zoom }
-            echo = false
         }
 
         function adoptView() {
-            if (echo)
-                return
             const state = canvas.viewState ?? {}
             adopt(state.x ?? 0, state.y ?? 0, state.zoom ?? 1)
         }
 
         function commitView() {
-            echo = true
-            canvas.viewState = { x: view.x, y: view.y, zoom: view.zoom }
-            echo = false
             canvas.viewEdited(view.x, view.y, view.zoom)
         }
 
@@ -555,7 +542,6 @@ FocusScope {
             const current = canvas.selection ?? []
             if (keys.length === current.length && keys.every((key, index) => current[index] === key))
                 return
-            canvas.selection = keys
             canvas.selectionEdited(keys)
         }
 

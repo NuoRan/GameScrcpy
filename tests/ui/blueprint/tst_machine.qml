@@ -9,6 +9,9 @@ Item {
     width: 1280
     height: 800
 
+    property var selectionKeys: []
+    property var storedView: ({ x: 0, y: 0, zoom: 1 })
+
     BlueprintMock {
         id: mock
     }
@@ -17,6 +20,10 @@ Item {
         id: canvas
 
         anchors.fill: parent
+        selection: root.selectionKeys
+        viewState: root.storedView
+        onSelectionEdited: keys => root.selectionKeys = keys
+        onViewEdited: (x, y, zoom) => root.storedView = { x: x, y: y, zoom: zoom }
     }
 
     TestCase {
@@ -27,8 +34,8 @@ Item {
             failOnWarning(/.?/)
             canvas.graph = { key: "reset", kind: "events", nodes: [], wires: [], comments: [] }
             canvas.graph = mock.machineGraph()
-            canvas.selection = []
-            canvas.viewState = { x: 0, y: 0, zoom: 1 }
+            root.selectionKeys = []
+            root.storedView = { x: 0, y: 0, zoom: 1 }
             canvas.forceActiveFocus()
             wait(0)
         }
