@@ -10,6 +10,7 @@ QtObject {
     property var references: ({ name: "", count: 0, places: [], more: 0 })
     property bool checking: false
     property string checkNotice: ""
+    property int cancelChecks: 0
     property bool hasLogic: true
     property string phone: ""
     property var renameCalls: []
@@ -78,5 +79,9 @@ QtObject {
 
     function clearConsole() {
         bench.consoleLines.clear()
+    }
+
+    function cancelCheck() {
+        bench.cancelChecks += 1
     }
 }

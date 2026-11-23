@@ -103,6 +103,8 @@ struct AiReply {
     int status = 0;
     QString problem;
     QString code;
+    QString serviceSaid;
+    bool rejectedPictures = false;
 };
 
 struct AiHeader {

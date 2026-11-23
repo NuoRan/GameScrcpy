@@ -930,13 +930,16 @@ void AiConversation::answered(AiReply reply)
     const int row = std::exchange(m_streamRow, -1);
     if (!reply.problem.isEmpty()) {
         dropCalls(QCoreApplication::translate("AiConversation", "Not run: the answer stopped first"));
-        if (m_sentPictures && !m_retried && (reply.status == 400 || reply.status == 422)) {
+        if (reply.rejectedPictures && m_sentPictures && !m_retried) {
             m_retried = true;
             m_pictures = false;
+            const QString without = QCoreApplication::translate(
+                "AiConversation", "The service did not take the pictures, so the assistant asks again without them.");
             append(Item{.kind = Item::Kind::Notice,
-                        .text = QCoreApplication::translate("AiConversation", "The model did not take the picture, so "
-                                                                              "the assistant asks again without "
-                                                                              "pictures.")});
+                        .text = reply.serviceSaid.isEmpty()
+                                    ? without
+                                    : QCoreApplication::translate("AiConversation", "%1 It said: %2")
+                                          .arg(without, reply.serviceSaid)});
             ask();
             return;
         }

@@ -58,6 +58,7 @@ constexpr std::size_t kMostFileBytes = std::size_t{2} << 20;
 constexpr std::size_t kMostProfileBytes = std::size_t{1} << 20;
 constexpr int kSettleMs = 300;
 constexpr int kCheckDelayMs = 400;
+constexpr int kCheckLimitMs = 120'000;
 constexpr int kLiveMs = 500;
 constexpr int kDebugFrameMs = 250;
 constexpr qint64 kFrameAgainMs = 10000;
@@ -752,8 +753,12 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
     m_checkDelay.setSingleShot(true); // source-rule-allow R9: a debounce; saves come in bursts and each check runs the type checker
     connect(&m_checkDelay, &QTimer::timeout, this, &ScriptWorkbench::startCheck);
     connect(&m_check, &QProcess::finished, this, &ScriptWorkbench::checkFinished);
+    m_checkLimit.setInterval(kCheckLimitMs);
+    m_checkLimit.setSingleShot(true); // source-rule-allow R9: the type checker's deadline, not a wait between steps
+    connect(&m_checkLimit, &QTimer::timeout, this, &ScriptWorkbench::checkRanTooLong);
     connect(&m_check, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
+            m_checkLimit.stop();
             m_checkNotice = tr("Problems are not checked: gs.exe did not start");
             emit checkingChanged();
         }
@@ -2132,7 +2137,7 @@ void ScriptWorkbench::startCheck()
         return;
     }
     m_checkAgain = false;
-    m_checkedPrint = fingerprint();
+    m_checkPrint = fingerprint();
     m_check.setWorkingDirectory(m_folder);
     QStringList arguments{QStringLiteral("check"), QDir::toNativeSeparators(m_folder), QStringLiteral("--json")};
     if (const AppSettings* settings = AppSettings::instance();
@@ -2140,31 +2145,62 @@ void ScriptWorkbench::startCheck()
         arguments << QStringLiteral("--locale") << QStringLiteral("zh-CN");
     }
     m_check.start(program, arguments);
+    m_checkLimit.start();
     emit checkingChanged();
 }
 
 void ScriptWorkbench::checkFinished()
 {
+    m_checkLimit.stop();
+    const bool asked = std::exchange(m_checkAsked, false);
     const QByteArray output = m_check.readAllStandardOutput();
     const QByteArray errors = m_check.readAllStandardError();
     CheckOutcome outcome = parseCheckOutput(output, m_folder);
-    if (outcome.ran) {
+    const CheckVerdict verdict =
+        checkVerdict(outcome, asked, m_check.exitStatus() == QProcess::CrashExit, errors);
+    switch (verdict.end) {
+    case CheckEnd::Ran:
         m_checkNotice.clear();
+        m_checkedPrint = m_checkPrint;
         for (ScriptProblem& problem : outcome.problems) {
             problem.message = localizedCheckMessage(problem.code, problem.message);
         }
         setProblems(std::move(outcome.problems));
-    } else {
-        QString reason = outcome.failure;
-        if (reason.isEmpty()) {
-            reason = QString::fromUtf8(errors).trimmed().section(u'\n', 0, 0).trimmed();
-        }
-        m_checkNotice = reason.isEmpty() ? tr("The check did not finish") : tr("The check did not finish: %1").arg(reason);
+        break;
+    case CheckEnd::Stopped:
+        m_checkNotice = tr("The check was stopped before it finished");
+        break;
+    case CheckEnd::DidNotFinish:
+        m_checkNotice = verdict.reason.isEmpty() ? tr("The check did not finish")
+                                                 : tr("The check did not finish: %1").arg(verdict.reason);
+        break;
     }
     emit checkingChanged();
-    if (m_checkAgain) {
+    if (m_checkAgain && !asked) {
         scheduleCheck();
     }
+}
+
+void ScriptWorkbench::checkRanTooLong()
+{
+    if (m_check.state() == QProcess::NotRunning) {
+        return;
+    }
+    m_checkAsked = true;
+    m_check.kill();
+}
+
+void ScriptWorkbench::cancelCheck()
+{
+    m_checkLimit.stop();
+    m_checkAgain = false;
+    m_checkDelay.stop();
+    if (m_check.state() != QProcess::NotRunning) {
+        m_checkAsked = true;
+        m_check.kill();
+    }
+    m_checkNotice = tr("The check was stopped before it finished");
+    emit checkingChanged();
 }
 
 void ScriptWorkbench::setProblems(std::vector<ScriptProblem> problems)

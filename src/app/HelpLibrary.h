@@ -19,6 +19,7 @@
 #include <string_view>
 #include <vector>
 
+class QJsonObject;
 class QJSEngine;
 class QQmlEngine;
 
@@ -78,6 +79,7 @@ class HelpLibrary : public QObject
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
     Q_PROPERTY(QVariantList contents READ contents NOTIFY contentsChanged FINAL)
     Q_PROPERTY(QString firstArticle READ firstArticle CONSTANT FINAL)
+    Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
 
 public:
     static constexpr int kMostSectionHits = 5;
@@ -95,6 +97,7 @@ public:
     void setQuery(const QString& query);
     [[nodiscard]] QVariantList contents() const;
     [[nodiscard]] QString firstArticle() const;
+    [[nodiscard]] QString problem() const;
     void ensureLoaded() const;
     [[nodiscard]] bool loaded() const noexcept { return m_loaded; }
     [[nodiscard]] const std::vector<HelpTopic>& topics() const;
@@ -112,12 +115,15 @@ signals:
     void languageChanged();
     void queryChanged();
     void contentsChanged();
+    void problemChanged();
 
 private:
     void load();
+    void loadIndex(const QJsonObject& index);
+    void setProblem(QString problem);
+    void loadReferenceInto(std::size_t group, const QString& icon, std::vector<HelpTopic>& topics) const;
     void applyExtensionTopics(std::vector<ExtensionHelp> topics);
     [[nodiscard]] bool applyLanguagePacks(std::vector<HelpLanguage> packs);
-    void loadReference(std::size_t group, const QString& icon);
     [[nodiscard]] std::map<QString, std::map<QString, QString>>
     translatedReference(const std::map<QString, QString>& bundled) const;
     [[nodiscard]] std::map<QString, QString> bundledReference() const;
@@ -139,6 +145,7 @@ private:
     Translate m_translate;
     QString m_language;
     QString m_query;
+    QString m_problem;
     mutable bool m_loaded = false;
     mutable std::vector<HelpGroup> m_groups;
     mutable std::vector<HelpTopic> m_topics;

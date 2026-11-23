@@ -96,6 +96,15 @@ Item {
         }
 
         ToolbarButton {
+            objectName: "stopCheck"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: tabs.currentIndex === 1 && panel.bench.checking
+            iconName: "square"
+            text: qsTr("Stop the check")
+            onClicked: panel.bench.cancelCheck()
+        }
+
+        ToolbarButton {
             objectName: "clearConsole"
             anchors.verticalCenter: parent.verticalCenter
             visible: tabs.currentIndex === 0

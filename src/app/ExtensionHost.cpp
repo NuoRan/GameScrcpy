@@ -2046,7 +2046,7 @@ void ExtensionHost::start(bool safeModeRequested, std::filesystem::path runMarke
     }
     const bool bisecting = m_bisect && m_bisect->outcome() == ExtensionBisect::Outcome::Running;
     if (interrupted && bisecting && !safeModeRequested) {
-        m_bisect->answer(true);
+        m_bisect->interrupted();
     }
     storeBisect();
     m_mode = safeModeRequested ? Mode::SafeRequested
@@ -2418,7 +2418,6 @@ QVariantMap ExtensionHost::bisectState() const
     if (!m_bisect) {
         return {{QStringLiteral("active"), false}};
     }
-    constexpr std::array<std::string_view, 3> outcomes{"running", "found", "notExtensions"};
     QStringList loaded;
     for (const std::string& id : m_bisect->trial()) {
         loaded.append(nameOf(id));
@@ -2427,8 +2426,7 @@ QVariantMap ExtensionHost::bisectState() const
                       {QStringLiteral("step"), m_bisect->step() + 1},
                       {QStringLiteral("steps"), m_bisect->steps()},
                       {QStringLiteral("loaded"), loaded},
-                      {QStringLiteral("outcome"),
-                       toQString(outcomes[static_cast<std::size_t>(m_bisect->outcome())])}};
+                      {QStringLiteral("outcome"), toQString(ExtensionBisect::nameOf(m_bisect->outcome()))}};
     if (const std::optional<std::string> found = m_bisect->found()) {
         QStringList needs;
         if (const ext::Manifest* manifest = manifestOf(*found)) {

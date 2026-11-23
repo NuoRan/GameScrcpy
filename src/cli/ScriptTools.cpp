@@ -23,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -31,6 +32,8 @@ namespace gs::cli {
 namespace {
 
 namespace fs = std::filesystem;
+
+constexpr DWORD kMostProcessMs = 120'000;
 
 constexpr std::string_view kMainTs = R"ts(export async function start({ signal }: TaskContext): Promise<void> {
     log.info("started on", device.info().model);
@@ -160,7 +163,13 @@ std::string extensionDeclarations()
     return script::extensionTypes(scannedNodes());
 }
 
-std::optional<std::string> runProcess(const fs::path& program, const std::wstring& arguments, const fs::path& folder)
+struct ProcessOutcome {
+    std::string output;
+    DWORD exitCode = 0;
+    bool timedOut = false;
+};
+
+std::optional<ProcessOutcome> runProcess(const fs::path& program, const std::wstring& arguments, const fs::path& folder)
 {
     SECURITY_ATTRIBUTES security{sizeof(security), nullptr, TRUE};
     HANDLE readEnd = nullptr;
@@ -180,20 +189,32 @@ std::optional<std::string> runProcess(const fs::path& program, const std::wstrin
     const BOOL created = CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
                                         folder.c_str(), &startup, &process);
     CloseHandle(writeEnd);
-    std::optional<std::string> output;
+    std::optional<ProcessOutcome> outcome;
     if (created) {
-        output.emplace();
-        char buffer[4096];
-        DWORD read = 0;
-        while (ReadFile(readEnd, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
-            output->append(buffer, read);
+        outcome.emplace();
+        std::thread reader([readEnd, &output = outcome->output] {
+            char buffer[4096];
+            DWORD read = 0;
+            while (ReadFile(readEnd, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
+                output.append(buffer, read);
+            }
+        });
+        if (WaitForSingleObject(process.hProcess, kMostProcessMs) == WAIT_TIMEOUT) {
+            outcome->timedOut = true;
+            TerminateProcess(process.hProcess, static_cast<UINT>(kProblems));
         }
         WaitForSingleObject(process.hProcess, INFINITE);
+        DWORD exitCode = 0;
+        if (!GetExitCodeProcess(process.hProcess, &exitCode)) {
+            exitCode = static_cast<DWORD>(kProblems);
+        }
+        outcome->exitCode = exitCode;
         CloseHandle(process.hProcess);
         CloseHandle(process.hThread);
+        reader.join();
     }
     CloseHandle(readEnd);
-    return output;
+    return outcome;
 }
 
 std::pair<int, int> lineColumn(std::string_view code, std::size_t offset)
@@ -531,21 +552,22 @@ void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, co
     if (!locale.empty()) {
         arguments += L" --locale " + std::wstring(locale.begin(), locale.end());
     }
-    const std::optional<std::string> output = runProcess(compiler, arguments, folder);
+    const std::optional<ProcessOutcome> ran = runProcess(compiler, arguments, folder);
     fs::remove_all(scratch, error);
-    if (!output) {
+    if (!ran) {
         problems.push_back({"", 0, 0, "error", "GS-CHECK-001", "the TypeScript compiler did not start", "check"});
         return;
     }
     static const std::regex located(R"(^(.+)\((\d+),(\d+)\): (error|warning) (TS\d+): (.*)$)");
     static const std::regex general(R"(^(error|warning) (TS\d+): (.*)$)");
+    const std::size_t before = problems.size();
     std::size_t start = 0;
-    while (start < output->size()) {
-        std::size_t end = output->find('\n', start);
+    while (start < ran->output.size()) {
+        std::size_t end = ran->output.find('\n', start);
         if (end == std::string::npos) {
-            end = output->size();
+            end = ran->output.size();
         }
-        std::string line = output->substr(start, end - start);
+        std::string line = ran->output.substr(start, end - start);
         start = end + 1;
         std::erase(line, '\r');
         std::smatch match;
@@ -555,6 +577,25 @@ void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, co
         } else if (std::regex_match(line, match, general)) {
             problems.push_back({"", 0, 0, match[1].str(), match[2].str(), match[3].str(), "types"});
         }
+    }
+    if (ran->timedOut) {
+        problems.push_back({"", 0, 0, "error", "GS-CHECK-001",
+                            "the TypeScript compiler did not finish within " +
+                                std::to_string(kMostProcessMs / 1000) + " seconds and was stopped",
+                            "check"});
+        return;
+    }
+    if (problems.size() == before && ran->exitCode != 0) {
+        std::string said = ran->output;
+        std::erase(said, '\r');
+        const std::size_t newline = said.find('\n');
+        if (newline != std::string::npos) {
+            said.erase(newline);
+        }
+        problems.push_back({"", 0, 0, "error", "GS-CHECK-001",
+                            "the TypeScript compiler failed with exit code " + std::to_string(ran->exitCode) +
+                                (said.empty() ? std::string() : ": " + said),
+                            "check"});
     }
 }
 

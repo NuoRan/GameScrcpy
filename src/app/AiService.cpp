@@ -908,6 +908,13 @@ QString saidBy(const QString& sentence, const QString& message)
     return sentence + u' ' + QCoreApplication::translate("AiService", "The service says: %1").arg(message);
 }
 
+bool picturesRefused(const ServiceError& said)
+{
+    static const QRegularExpression picture(uR"(\b(image|picture|vision|multimodal))"_s,
+                                            QRegularExpression::CaseInsensitiveOption);
+    return picture.match(said.message).hasMatch() || picture.match(said.code).hasMatch();
+}
+
 QString requestTail(AiKind kind)
 {
     if (kind == AiKind::Anthropic) {
@@ -1245,7 +1252,11 @@ AiReply aiReplyOf(AiKind kind, const QByteArray& body)
 AiReply aiFailure(int status, const QByteArray& body)
 {
     const ServiceError said = serviceError(body);
-    return AiReply{.status = status, .problem = saidBy(statusSentence(status), said.message), .code = said.code};
+    return AiReply{.status = status,
+                   .problem = saidBy(statusSentence(status), said.message),
+                   .code = said.code,
+                   .serviceSaid = said.message,
+                   .rejectedPictures = (status == 400 || status == 422) && picturesRefused(said)};
 }
 
 QString aiNetworkProblem(int error, const QString& host, const QString& detail)

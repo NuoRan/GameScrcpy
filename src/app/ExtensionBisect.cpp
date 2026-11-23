@@ -14,7 +14,7 @@ namespace {
 
 using Json = nlohmann::ordered_json;
 
-constexpr std::array<std::string_view, 3> kOutcomeNames{"running", "found", "notExtensions"};
+constexpr std::array<std::string_view, 4> kOutcomeNames{"running", "found", "notExtensions", "interrupted"};
 constexpr std::size_t kMostExtensions = 1024;
 
 std::optional<std::vector<std::string>> idsOf(const Json& node)
@@ -91,15 +91,21 @@ std::string ExtensionBisect::save() const
                        {"suspects", m_suspects},
                        {"trial", m_trial},
                        {"step", m_step},
-                       {"outcome", std::string(kOutcomeNames[static_cast<std::size_t>(m_outcome)])}};
+                       {"outcome", std::string(nameOf(m_outcome))}};
     return root.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
+}
+
+std::string_view ExtensionBisect::nameOf(Outcome outcome) noexcept
+{
+    return kOutcomeNames[static_cast<std::size_t>(outcome)];
 }
 
 void ExtensionBisect::answer(bool stillHappens)
 {
-    if (m_outcome != Outcome::Running) {
+    if (m_outcome != Outcome::Running && m_outcome != Outcome::Interrupted) {
         return;
     }
+    m_outcome = Outcome::Running;
     if (m_step == 0) {
         if (stillHappens) {
             m_outcome = Outcome::NotExtensions;
@@ -116,6 +122,13 @@ void ExtensionBisect::answer(bool stillHappens)
     }
     ++m_step;
     split();
+}
+
+void ExtensionBisect::interrupted()
+{
+    if (m_outcome == Outcome::Running) {
+        m_outcome = Outcome::Interrupted;
+    }
 }
 
 int ExtensionBisect::steps() const noexcept

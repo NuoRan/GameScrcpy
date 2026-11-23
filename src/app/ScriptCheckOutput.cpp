@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -161,6 +162,24 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
     });
     resolveBlueprintProblems(folder, outcome.problems);
     return outcome;
+}
+
+CheckVerdict checkVerdict(const CheckOutcome& outcome, bool stopped, bool crashed, const QByteArray& errors)
+{
+    if (stopped) {
+        return {.end = CheckEnd::Stopped};
+    }
+    if (outcome.ran && !crashed) {
+        return {.end = CheckEnd::Ran};
+    }
+    QString reason = outcome.failure;
+    if (reason.isEmpty()) {
+        reason = QString::fromUtf8(errors).trimmed().section(u'\n', 0, 0).trimmed();
+    }
+    if (reason.isEmpty() && crashed) {
+        reason = QCoreApplication::translate("ScriptWorkbenchFiles", "it stopped unexpectedly");
+    }
+    return {.end = CheckEnd::DidNotFinish, .reason = reason};
 }
 
 }

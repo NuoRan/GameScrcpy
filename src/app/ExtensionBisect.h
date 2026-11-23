@@ -11,14 +11,16 @@ namespace gs::app {
 class ExtensionBisect
 {
 public:
-    enum class Outcome : std::uint8_t { Running, Found, NotExtensions };
+    enum class Outcome : std::uint8_t { Running, Found, NotExtensions, Interrupted };
 
     [[nodiscard]] static ExtensionBisect begin(std::vector<std::string> enabled);
     [[nodiscard]] static std::optional<ExtensionBisect> load(std::string_view json);
     [[nodiscard]] std::string save() const;
 
     void answer(bool stillHappens);
+    void interrupted();
 
+    [[nodiscard]] static std::string_view nameOf(Outcome outcome) noexcept;
     [[nodiscard]] Outcome outcome() const noexcept { return m_outcome; }
     [[nodiscard]] const std::vector<std::string>& original() const noexcept { return m_original; }
     [[nodiscard]] const std::vector<std::string>& suspects() const noexcept { return m_suspects; }

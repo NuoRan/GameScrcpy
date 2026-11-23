@@ -26,6 +26,10 @@ Item {
         function init() {
             failOnWarning(/.?/)
             verify(root.panel !== null)
+            bench.cancelChecks = 0
+            bench.checking = false
+            bench.checkNotice = ""
+            root.panel.showConsole()
             bench.consoleLines.clear()
             bench.consoleLines.append({ time: "17:52:34.608", text: "hello Ada", level: "info", file: "library.ts",
                                    line: 13, place: "library.ts:13" })
@@ -48,6 +52,21 @@ Item {
             const view = findChild(root.panel, "console")
             compare(view.Accessible.role, Accessible.List)
             compare(view.Accessible.name, "Console")
+        }
+
+        function test_R11_theStopButtonAppearsOnlyWhileACheckRunsAndCancelsIt() {
+            root.panel.showConsole()
+            tryCompare(findChild(root.panel, "stopCheck"), "visible", false)
+            bench.checking = true
+            root.panel.showProblems()
+            const stop = findChild(root.panel, "stopCheck")
+            tryCompare(findChild(root.panel, "checking"), "visible", true)
+            tryCompare(stop, "visible", true)
+            mouseClick(stop, stop.width / 2, stop.height / 2)
+            compare(bench.cancelChecks, 1)
+            bench.checking = false
+            tryCompare(stop, "visible", false)
+            root.panel.showConsole()
         }
 
         function test_R10_aBlueprintProblemRowShowsTheBlockAndThePageWithoutInternalIds() {

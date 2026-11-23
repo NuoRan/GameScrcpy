@@ -72,6 +72,56 @@ TEST_CASE("with no extension switched on there is nothing to look for")
     CHECK(bisect.steps() == 1);
 }
 
+TEST_CASE("R11: a run that ends before the user answers counts as nothing and keeps the suspects")
+{
+    ExtensionBisect bisect = ExtensionBisect::begin(idsUpTo(4));
+    CHECK(bisect.outcome() == Outcome::Running);
+    bisect.interrupted();
+    CHECK(bisect.outcome() == Outcome::Interrupted);
+    CHECK(bisect.suspects() == idsUpTo(4));
+    CHECK(bisect.trial().empty());
+    CHECK(bisect.step() == 0);
+    CHECK_FALSE(bisect.found().has_value());
+
+    bisect.answer(false);
+    CHECK(bisect.outcome() == Outcome::Running);
+    CHECK(bisect.step() == 1);
+    CHECK(bisect.trial() == std::vector<std::string>{"e0", "e1"});
+
+    bisect.interrupted();
+    bisect.interrupted();
+    CHECK(bisect.outcome() == Outcome::Interrupted);
+    CHECK(bisect.trial() == std::vector<std::string>{"e0", "e1"});
+
+    const std::optional<ExtensionBisect> loaded = ExtensionBisect::load(bisect.save());
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->outcome() == Outcome::Interrupted);
+    CHECK(loaded->step() == 1);
+    CHECK(loaded->suspects() == idsUpTo(4));
+    CHECK(loaded->trial() == std::vector<std::string>{"e0", "e1"});
+}
+
+TEST_CASE("R11: only a running search is marked interrupted, and a finished one stays finished")
+{
+    ExtensionBisect finished = ExtensionBisect::begin({"a"});
+    finished.answer(false);
+    REQUIRE(finished.outcome() == Outcome::Found);
+    finished.interrupted();
+    CHECK(finished.outcome() == Outcome::Found);
+    CHECK(finished.found() == "a");
+
+    ExtensionBisect none = ExtensionBisect::begin({"a"});
+    none.answer(true);
+    REQUIRE(none.outcome() == Outcome::NotExtensions);
+    none.interrupted();
+    CHECK(none.outcome() == Outcome::NotExtensions);
+
+    ExtensionBisect empty = ExtensionBisect::begin({});
+    REQUIRE(empty.outcome() == Outcome::NotExtensions);
+    empty.interrupted();
+    CHECK(empty.outcome() == Outcome::NotExtensions);
+}
+
 TEST_CASE("the state survives a save and a load, and a damaged or contradictory file is refused")
 {
     ExtensionBisect bisect = ExtensionBisect::begin(idsUpTo(5));
