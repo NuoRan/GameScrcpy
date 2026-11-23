@@ -42,6 +42,7 @@ qt_add_qml_module(gs_ui_blueprint
         TypeEditor.qml
         WirePulse.qml
 )
+gs_quiet_qmlcachegen_warnings(gs_ui_blueprint)
 qt_add_shaders(gs_ui_blueprint "gs_ui_blueprint_shaders"
     PREFIX "/qt/qml/GameScrcpy/Blueprint"
     FILES

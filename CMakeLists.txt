@@ -33,9 +33,7 @@ if(GS_BUILD_TESTS)
 endif()
 
 if(GS_BUILD_APP)
-    set(QT_NO_PRIVATE_MODULE_WARNING ON)
-    find_package(Qt6 6.10 REQUIRED COMPONENTS Core Concurrent Gui Network Qml Quick QuickTemplates2 LinguistTools CorePrivate GuiPrivate
-                 QuickPrivate)
+    find_package(Qt6 6.10 REQUIRED COMPONENTS Core Concurrent Gui Network Qml Quick QuickTemplates2 LinguistTools)
     qt_standard_project_setup(REQUIRES 6.10)
 
     set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")

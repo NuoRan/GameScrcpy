@@ -502,6 +502,7 @@ qt_add_qml_module(GameScrcpy
         Converters.cpp
         Converters.h
 )
+gs_quiet_qmlcachegen_warnings(GameScrcpy)
 
 add_library(gs_profile_templates OBJECT)
 qt_add_resources(gs_profile_templates "profile_templates"
