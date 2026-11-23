@@ -330,8 +330,9 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     private static void configure(MediaCodec codec, EncoderLadder.Attempt attempt, DisplaySnapshot display,
                                   VideoSettings settings, boolean keyFramesOnRequest, int flags,
                                   MediaCodec.Callback callback, Handler handler) {
-        final Integer highLevel = attempt.codec() == VideoCodec.H264
-                ? EncoderCatalog.highestLevel(attempt.encoder(), MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
+        final Integer highLevel = attempt.codec() == VideoCodec.H264 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                ? EncoderCatalog.highestLevel(attempt.encoder(), attempt.codec(),
+                        MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
                 : null;
         final List<EncoderSetup> setups = encoderSetups(qualcomm(attempt.encoder()), highLevel != null);
         for (int i = 0; i < setups.size(); ++i) {

@@ -55,15 +55,15 @@ public final class EncoderCatalog {
         }
     }
 
-    public static synchronized Integer highestLevel(Encoder encoder, int profile) {
+    public static synchronized Integer highestLevel(String encoder, VideoCodec codec, int profile) {
         available();
-        final MediaCodecInfo info = INFOS.get(encoder.name());
+        final MediaCodecInfo info = INFOS.get(encoder);
         if (info == null) {
             return null;
         }
         final MediaCodecInfo.CodecProfileLevel[] levels;
         try {
-            levels = info.getCapabilitiesForType(mimeType(encoder.codec())).profileLevels;
+            levels = info.getCapabilitiesForType(mimeType(codec)).profileLevels;
         } catch (IllegalArgumentException e) {
             return null;
         }
