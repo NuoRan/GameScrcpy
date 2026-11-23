@@ -448,7 +448,7 @@ struct FrameBuilder::State {
     int height = 0;
     std::unique_ptr<MjpegDecoder> mjpeg;
     std::unique_ptr<H264Worker> h264;
-    std::uint64_t h264Dropped = 0;
+    std::atomic<std::uint64_t> h264Dropped{0};
     mutable std::mutex mutex;
     std::string problem;
     std::optional<std::chrono::steady_clock::time_point> problemSince;
@@ -595,7 +595,7 @@ void FrameBuilder::build(const CaptureSample& sample)
 void FrameBuilder::reset()
 {
     if (m_state->h264 != nullptr) {
-        m_state->h264Dropped += m_state->h264->dropped();
+        m_state->h264Dropped.fetch_add(m_state->h264->dropped(), std::memory_order_relaxed);
         m_state->h264.reset();
     }
     m_state->mjpeg.reset();
@@ -621,7 +621,7 @@ std::optional<std::chrono::steady_clock::time_point> FrameBuilder::problemSince(
 std::uint64_t FrameBuilder::dropped() const noexcept
 {
     const std::uint64_t queued = m_state->h264 != nullptr ? m_state->h264->dropped() : 0;
-    return m_state->uploader.dropped() + m_state->h264Dropped + queued;
+    return m_state->uploader.dropped() + m_state->h264Dropped.load(std::memory_order_relaxed) + queued;
 }
 
 std::uint16_t FrameBuilder::session() const noexcept
