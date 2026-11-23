@@ -283,12 +283,23 @@ Column {
                     QrCodeView {
                         modules: WirelessController.qrSize
                         path: WirelessController.qrPath
+                        visible: WirelessController.qrProblem === ""
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignTop
                         spacing: Theme.space.sm
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: WirelessController.qrProblem !== ""
+                            textFormat: Text.PlainText
+                            text: WirelessController.qrProblem
+                            color: Theme.colors.dangerText
+                            font.pixelSize: Theme.type.caption.size
+                            wrapMode: Text.Wrap
+                        }
 
                         Text {
                             Layout.fillWidth: true

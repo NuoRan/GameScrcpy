@@ -10,7 +10,8 @@ Column {
     property var qr: ({})
     readonly property bool offline: block.qr.offline === true
     readonly property int modules: block.qr.modules ?? 0
-    readonly property bool shown: (block.qr.path ?? "") !== "" || block.offline
+    readonly property string problem: block.qr.problem ?? ""
+    readonly property bool shown: (block.qr.path ?? "") !== "" || block.offline || block.problem !== ""
 
     objectName: "companionQr"
     visible: block.shown
@@ -39,8 +40,20 @@ Column {
     }
 
     Text {
+        objectName: "companionQrProblem"
+        visible: block.problem !== ""
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
+        text: block.problem
+        color: Theme.colors.dangerText
+        font.pixelSize: Theme.type.caption.size
+        wrapMode: Text.Wrap
+    }
+
+    Text {
         objectName: "companionQrNote"
-        visible: !block.offline
+        visible: !block.offline && block.problem === ""
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText

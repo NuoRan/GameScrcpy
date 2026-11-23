@@ -249,7 +249,11 @@ void WirelessController::showQrCode()
     const QrPicture picture = qrPicture(m_qrText.toStdString());
     m_qrSize = picture.size;
     m_qrPath = QString::fromStdString(picture.path);
+    m_qrProblem = QString::fromStdString(picture.problem);
     m_qrPairingStarted = false;
+    if (!m_qrProblem.isEmpty()) {
+        qWarning().noquote() << "the pairing QR code cannot be made:" << m_qrProblem;
+    }
     qInfo().noquote() << "pairing by QR code as" << m_qrName;
     clearPairingOutcome();
     clearProblem();
@@ -266,6 +270,7 @@ void WirelessController::hideQrCode()
     m_qrText.clear();
     m_qrSize = 0;
     m_qrPath.clear();
+    m_qrProblem.clear();
     clearPairingOutcome();
     emit qrChanged();
 }

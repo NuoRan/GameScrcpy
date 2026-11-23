@@ -49,6 +49,7 @@ class WirelessController : public QObject
     Q_PROPERTY(QString qrText READ qrText NOTIFY qrChanged FINAL)
     Q_PROPERTY(int qrSize READ qrSize NOTIFY qrChanged FINAL)
     Q_PROPERTY(QString qrPath READ qrPath NOTIFY qrChanged FINAL)
+    Q_PROPERTY(QString qrProblem READ qrProblem NOTIFY qrChanged FINAL)
 
     Q_PROPERTY(QString networkState READ networkState NOTIFY networkChanged FINAL)
     Q_PROPERTY(QString networkPhone READ networkPhone NOTIFY networkChanged FINAL)
@@ -79,6 +80,7 @@ public:
     [[nodiscard]] QString qrText() const { return m_qrText; }
     [[nodiscard]] int qrSize() const { return m_qrSize; }
     [[nodiscard]] QString qrPath() const { return m_qrPath; }
+    [[nodiscard]] QString qrProblem() const { return m_qrProblem; }
     [[nodiscard]] QString networkState() const { return m_networkState; }
     [[nodiscard]] QString networkPhone() const { return m_networkPhone; }
     [[nodiscard]] QString networkAddress() const { return m_networkAddress; }
@@ -161,6 +163,7 @@ private:
     QString m_qrText;
     int m_qrSize = 0;
     QString m_qrPath;
+    QString m_qrProblem;
     bool m_qrPairingStarted = false;
     bool m_querying = false;
     std::uint64_t m_lookupAttempt = 0;

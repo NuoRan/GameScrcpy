@@ -27,9 +27,11 @@ TEST_CASE("a pairing QR code: a valid version with its finder patterns")
     CHECK(qrPicture("WIFI:T:ADB;S:gamescrcpy-Xy7Qp2Lk;P:a8F3kQz2Lm9W;;") == picture);
 }
 
-TEST_CASE("text too long for any QR code gives no picture")
+TEST_CASE("R11: text too long for any QR code gives no picture but says why")
 {
     const auto picture = qrPicture(std::string(8000, 'x'));
     CHECK(picture.size == 0);
     CHECK(picture.path.empty());
+    CHECK_FALSE(picture.problem.empty());
+    CHECK(picture.problem == "the text is too long for a QR code");
 }

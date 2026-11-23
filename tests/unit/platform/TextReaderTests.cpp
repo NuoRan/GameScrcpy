@@ -164,7 +164,7 @@ TEST_CASE("ADR-0093: a language without text recognition is named as the problem
     const Picture picture = drawn(L"Ready", 200, 80, 10, 10, 28, L"Segoe UI");
     const auto missing = seen(picture, "xx");
     REQUIRE_FALSE(missing.has_value());
-    CHECK(missing.error() == TextProblem::NoLanguage);
+    CHECK(missing.error() == (languages.empty() ? TextProblem::NoLanguage : TextProblem::UnsupportedLanguage));
     const auto chosen = seen(picture, "");
     if (languages.empty()) {
         REQUIRE_FALSE(chosen.has_value());

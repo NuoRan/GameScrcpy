@@ -1156,7 +1156,8 @@ private:
         }
         const QrPicture picture = qrPicture(std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
         if (picture.size <= 0) {
-            return fail("the text does not fit in a QR code", member(path, "text"));
+            return fail(picture.problem.empty() ? "the text does not fit in a QR code" : picture.problem,
+                        member(path, "text"));
         }
         out.insert(QStringLiteral("text"), text);
         out.insert(QStringLiteral("title"), title);

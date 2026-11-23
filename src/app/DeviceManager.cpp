@@ -7547,6 +7547,9 @@ QVariantMap DeviceManager::companionQrOf(const Row& row) const
     }
     const QrPicture picture =
         qrPicture(companionQrText(address, m_companionLan->port(), row.lanToken, row.lanKey));
+    if (picture.size <= 0) {
+        return {{QStringLiteral("problem"), QString::fromStdString(picture.problem)}};
+    }
     return {{QStringLiteral("modules"), picture.size},
             {QStringLiteral("path"), QString::fromStdString(picture.path)},
             {QStringLiteral("address"),

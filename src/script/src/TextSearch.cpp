@@ -71,11 +71,11 @@ std::string problemOf(platform::TextProblem problem, std::string_view language)
     if (problem == platform::TextProblem::Failed) {
         return "GS-API-039 Windows could not read the text in the picture";
     }
-    const std::vector<std::string> installed = platform::textLanguages();
-    if (installed.empty()) {
+    if (problem == platform::TextProblem::NoLanguage) {
         return "GS-API-039 this computer has no text recognition: add a language with optical character recognition "
                "in Windows Settings, Time & language, Language & region";
     }
+    const std::vector<std::string> installed = platform::textLanguages();
     std::string have;
     for (const std::string& tag : installed) {
         have += (have.empty() ? "" : ", ") + tag;
