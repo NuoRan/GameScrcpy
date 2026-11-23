@@ -1408,8 +1408,8 @@ TEST_CASE("R11: a vision query waits for a frame newer than itself instead of an
     }
     folder.put(QStringLiteral("res/patch.png"), patch);
     const FramePtr plain = noisyPicture(240, 160);
-    for (int y = 0; y < 40; ++y) {
-        std::fill_n(plain->data[0] + (40 + y) * plain->linesize[0] + 80, 80, std::uint8_t{0});
+    for (int y = 0; y < 160; ++y) {
+        std::fill_n(plain->data[0] + y * plain->linesize[0], 240, std::uint8_t{128});
     }
 
     const auto snapshots = std::make_shared<media::FrameSnapshots>();
@@ -1471,8 +1471,8 @@ TEST_CASE("R11: vision.changed keeps the newest regions and forgets only the one
     const LogicFolder folder(kChangeLogic);
     const FramePtr picture = noisyPicture(240, 160);
     const FramePtr moved = noisyPicture(240, 160);
-    for (int y = 0; y < 8; ++y) {
-        std::fill_n(moved->data[0] + y * moved->linesize[0], 20, std::uint8_t{255});
+    for (int y = 0; y < 160; ++y) {
+        std::fill_n(moved->data[0] + y * moved->linesize[0], 240, std::uint8_t{255});
     }
 
     const auto snapshots = std::make_shared<media::FrameSnapshots>();
