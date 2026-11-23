@@ -211,6 +211,7 @@ QtObject {
     final readonly property int bpKvKey: 60
     final readonly property int bpListRow: 38
     final readonly property int bpFind: 360
+    final readonly property int bpTabRename: 180
     final readonly property int timelineSheet: 880
     final readonly property int timelineHead: 200
     final readonly property int timelineLane: 56

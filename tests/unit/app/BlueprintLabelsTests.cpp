@@ -88,6 +88,7 @@ TEST_CASE("R10 BP-APP-125 every blueprint key the editor shows has a text of its
         "problem:unknown", "notice:convert", "notice:entryKept", "name:customEvent",
         "name:machine", "name:graph", "name:dispatcher", "reason:alreadyConnected", "reason:self",
         "reason:count",
+        "reason:lastGraph",
         "reason:optionUsed", "reason:optionOrder", "reason:caseNumber", "reason:caseTwice",
         "reason:clipboard", "reason:entryFixed", "reason:eventHere", "reason:fixedBlock",
         "reason:insertShape", "reason:kind", "reason:noEntry", "reason:promoteNoThen",

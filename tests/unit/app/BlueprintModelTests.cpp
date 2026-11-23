@@ -1070,6 +1070,9 @@ namespace {
 const QString kMemberBlueprint = QStringLiteral(
     R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","variables":[{"id":"v1","name":"holding","type":"bool","default":false,"category":"","description":"","keep":false,"editable":false,"public":false},{"id":"v2","name":"spare","type":"int","default":0,"category":"","description":"","keep":false,"editable":false,"public":false}],"structs":[{"id":"t1","name":"Target","fields":[{"id":"p1","name":"where","type":"point","default":{"x":0.5,"y":0.5}}]}],"enums":[{"id":"t2","name":"Mode","options":["idle","fight"]}],"dispatchers":[{"id":"d1","name":"changed","params":[],"public":true}],"graphs":[{"id":"g1","kind":"event","name":"Event Graph","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n2","type":"event.custom","x":40,"y":200,"data":{"name":"fired","params":[],"public":false},"values":{},"comment":""},{"id":"n3","type":"var.get","x":300,"y":60,"data":{"variable":"v1"},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"f1","kind":"function","name":"Combo","public":true,"pure":false,"category":"","description":"","inputs":[],"outputs":[],"locals":[],"nodes":[{"id":"n10","type":"function.entry","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n11","type":"function.return","x":360,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"x1","kind":"macro","name":"Burst","inputs":[{"id":"p7","name":"Exec","type":"exec"}],"outputs":[{"id":"p8","name":"Completed","type":"exec"}],"nodes":[{"id":"n20","type":"macro.entry","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n21","type":"macro.exit","x":420,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"c1","kind":"collapsed","name":"Part","owner":"n2","nodes":[{"id":"n30","type":"tunnel.entry","x":40,"y":60,"data":{},"values":{},"comment":""},{"id":"n31","type":"tunnel.exit","x":360,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
 
+const QString kGraphBlueprint = QStringLiteral(
+    R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Main","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"g2","kind":"event","name":"Battle","nodes":[{"id":"n2","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
+
 }
 
 TEST_CASE("R10 BP-APP-120 the sidebar's members are renamed and deleted through the model")
@@ -1117,6 +1120,43 @@ TEST_CASE("R10 BP-APP-120 the sidebar's members are renamed and deleted through 
 
     CHECK(model.sidebarText().contains(QStringLiteral("variable:")));
     CHECK_FALSE(model.sidebarText().contains(QStringLiteral("variable:v2")));
+}
+
+TEST_CASE("R10: BP-APP-127 an event graph is renamed and deleted through the model")
+{
+    const Application application;
+    FakeText text(kGraphBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(model.page() == QStringLiteral("g1"));
+    REQUIRE(model.pages().size() == 2);
+
+    CHECK(model.renameMember(QStringLiteral("graph:g2"), QStringLiteral("Arena")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"name\": \"Arena\"")));
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(text.text() == kGraphBlueprint);
+
+    CHECK_FALSE(model.renameMember(QStringLiteral("graph:g2"), QStringLiteral("Main")).isEmpty());
+    CHECK(text.text() == kGraphBlueprint);
+
+    model.setPage(QStringLiteral("g2"));
+    REQUIRE(model.page() == QStringLiteral("g2"));
+    CHECK(model.deleteMember(QStringLiteral("graph:g2")).isEmpty());
+    CHECK_FALSE(text.text().contains(QStringLiteral("\"id\": \"g2\"")));
+    CHECK(model.page() == QStringLiteral("g1"));
+    CHECK(model.pages().size() == 1);
+
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(text.text() == kGraphBlueprint);
+    CHECK(model.pages().size() == 2);
+
+    CHECK(model.deleteMember(QStringLiteral("graph:g2")).isEmpty());
+    CHECK(model.pages().size() == 1);
+    CHECK_FALSE(model.deleteMember(QStringLiteral("graph:g1")).isEmpty());
+    CHECK(text.text().contains(QStringLiteral("\"id\": \"g1\"")));
 }
 
 TEST_CASE("R10 BP-APP-122 the variables section keeps a new variable through page changes and a cleared selection")

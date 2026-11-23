@@ -13,17 +13,46 @@ Item {
     property var crumbs: []
     property string current: ""
     property string parentTitle: ""
+    property string renaming: ""
     readonly property bool nested: (crumbs ?? []).length > 1
 
     signal pageChosen(string key)
     signal crumbChosen(string key)
     signal parentChosen()
+    signal pageRenamed(string key, string name)
+    signal pageDeleted(string key)
 
     objectName: "bpPages"
     implicitWidth: Theme.size.workbenchCode
     implicitHeight: Theme.size.tab + (nested ? Theme.size.bpCrumb : 0)
 
     Accessible.role: Accessible.PageTabList
+
+    function canEditPage(page: var): bool {
+        return String(page.kind ?? "") === "events"
+    }
+
+    function startRename(page: var) {
+        if (!strip.canEditPage(page))
+            return
+        strip.renaming = "page:" + String(page.key ?? "")
+    }
+
+    function finishRename(page: var, name: string) {
+        if (strip.renaming === "")
+            return
+        strip.renaming = ""
+        const typed = name.trim()
+        if (typed !== "" && typed !== String(page.title ?? ""))
+            strip.pageRenamed(String(page.key ?? ""), typed)
+    }
+
+    function openPageMenu(page: var, at: point) {
+        if (!strip.canEditPage(page))
+            return
+        pageMenu.page = page
+        pageMenu.popup(at.x, at.y)
+    }
 
     ListView {
         id: tabs
@@ -40,10 +69,13 @@ Item {
 
             required property var modelData
             readonly property bool selected: (modelData.key ?? "") === strip.current
+            readonly property bool renamingHere: strip.renaming !== ""
+                                                 && strip.renaming === "page:" + (modelData.key ?? "")
 
             objectName: "bpPage_" + (modelData.key ?? "")
             height: tabs.height
-            implicitWidth: label.implicitWidth + 2 * (Theme.space.md + Theme.space.xxs)
+            implicitWidth: Math.max(label.implicitWidth, tab.renamingHere ? Theme.size.bpTabRename : 0)
+                           + 2 * (Theme.space.md + Theme.space.xxs)
             hoverEnabled: true
             focusPolicy: Qt.TabFocus
             Accessible.role: Accessible.PageTab
@@ -53,6 +85,7 @@ Item {
                 if (!tab.selected)
                     strip.pageChosen(tab.modelData.key ?? "")
             }
+            onDoubleClicked: strip.startRename(tab.modelData)
 
             background: Rectangle {
                 color: tab.selected ? Theme.colors.stateHover : "transparent"
@@ -103,11 +136,90 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
                         text: tab.modelData.title ?? ""
+                        opacity: tab.renamingHere ? 0 : 1
                         color: tab.selected || tab.hovered ? Theme.colors.textPrimary : Theme.colors.textTertiary
                         font.pixelSize: Theme.type.caption.size
                         font.weight: tab.selected ? Font.Medium : Font.Normal
                     }
                 }
+
+                MouseArea {
+                    id: mouseArea
+
+                    anchors.fill: parent
+                    acceptedButtons: Qt.RightButton
+                    onClicked: mouse => {
+                        const at = mouseArea.mapToItem(strip, mouse.x, mouse.y)
+                        strip.openPageMenu(tab.modelData, at)
+                    }
+                }
+
+                TextField {
+                    id: renameField
+
+                    objectName: "bpPageRename_" + (tab.modelData.key ?? "")
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Theme.size.tab - Theme.space.xxs
+                    visible: tab.renamingHere
+                    dense: true
+                    font.pixelSize: Theme.type.caption.size
+                    Accessible.name: qsTr("New name")
+                    onVisibleChanged: {
+                        if (!visible)
+                            return
+                        text = tab.modelData.title ?? ""
+                        forceActiveFocus()
+                        selectAll()
+                    }
+                    onAccepted: strip.finishRename(tab.modelData, text)
+                    onActiveFocusChanged: {
+                        if (!activeFocus && tab.renamingHere)
+                            strip.finishRename(tab.modelData, text)
+                    }
+                    Keys.onEscapePressed: {
+                        strip.renaming = ""
+                        tab.forceActiveFocus()
+                    }
+                }
+            }
+        }
+    }
+
+    Menu {
+        id: pageMenu
+
+        objectName: "bpPageMenu"
+
+        property var page: null
+        property var renameAfter: null
+
+        onClosed: {
+            const pending = pageMenu.renameAfter
+            pageMenu.renameAfter = null
+            if (pending !== null)
+                Qt.callLater(() => strip.startRename(pending))
+        }
+
+        MenuItem {
+            objectName: "bpPageMenuRename"
+            iconName: "type"
+            shortcut: "F2"
+            text: qsTr("Rename")
+            onTriggered: pageMenu.renameAfter = pageMenu.page
+        }
+
+        MenuItem {
+            objectName: "bpPageMenuDelete"
+            iconName: "trash-2"
+            shortcut: "Del"
+            danger: true
+            text: qsTr("Delete")
+            onTriggered: {
+                const key = String((pageMenu.page ?? {}).key ?? "")
+                strip.renaming = ""
+                strip.pageDeleted(key)
             }
         }
     }

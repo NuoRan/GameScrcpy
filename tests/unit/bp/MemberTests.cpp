@@ -987,6 +987,50 @@ TEST_CASE("R10: every kind of member can be added")
     CHECK(state->nodes.front().type == "state.entry");
 }
 
+TEST_CASE("R10: an event graph is renamed and deleted but the last one stays")
+{
+    Fixture fixture;
+    gs::bp::Outcome outcome = fixture.blueprint->editType("g1", "delete");
+    CHECK(!outcome.ok());
+    CHECK(outcome.reason == "reason:lastGraph");
+    CHECK(gs::bp::findGraph(fixture.blueprint->asset(), "g1") != nullptr);
+
+    outcome = fixture.blueprint->addType("graph", "Second");
+    REQUIRE(outcome.ok());
+    const std::string second = outcome.key;
+    fixture.adopt(outcome);
+
+    outcome = fixture.blueprint->editType(second, "name", "Battle");
+    REQUIRE(outcome.ok());
+    const gs::bp::Graph* renamed = gs::bp::findGraph(*outcome.asset, second);
+    REQUIRE(renamed != nullptr);
+    CHECK(renamed->name == "Battle");
+    fixture.adopt(outcome);
+
+    CHECK(!fixture.blueprint->editType(second, "name", "Events").ok());
+
+    outcome = fixture.blueprint->editType(second, "delete");
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findGraph(*outcome.asset, second) == nullptr);
+    fixture.adopt(outcome);
+    CHECK(!fixture.blueprint->editType("g1", "delete").ok());
+}
+
+TEST_CASE("R10: a blueprint with no event graph drops its other graphs")
+{
+    Fixture fixture(R"json({ "format": "gamescrcpy.blueprint", "version": 1, "kind": "library",
+      "graphs": [
+        { "id": "f1", "kind": "function", "name": "Chain", "public": true, "pure": false, "category": "",
+          "description": "", "inputs": [], "outputs": [], "locals": [], "nodes": [], "wires": [], "comments": [] },
+        { "id": "f2", "kind": "function", "name": "Second", "public": true, "pure": false, "category": "",
+          "description": "", "inputs": [], "outputs": [], "locals": [], "nodes": [], "wires": [], "comments": [] }
+      ] })json");
+    gs::bp::Outcome outcome = fixture.blueprint->editType("f1", "delete");
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findGraph(*outcome.asset, "f1") == nullptr);
+    CHECK(gs::bp::findGraph(*outcome.asset, "f2") != nullptr);
+}
+
 TEST_CASE("R10: a type's info shows its fields, options, parameters and signature")
 {
     Fixture fixture;

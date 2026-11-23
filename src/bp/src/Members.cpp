@@ -4066,6 +4066,20 @@ Outcome Blueprint::editType(std::string_view name, std::string_view field, const
                     }
                 }
             }
+            std::size_t eventCount = 0;
+            std::size_t removedEvents = 0;
+            for (const Graph& each : next.graphs) {
+                if (each.kind != GraphKind::Event) {
+                    continue;
+                }
+                ++eventCount;
+                if (doomed.contains(each.id)) {
+                    ++removedEvents;
+                }
+            }
+            if (removedEvents > 0 && removedEvents == eventCount) {
+                return refuse(say(context, "reason:lastGraph"));
+            }
             std::erase_if(next.graphs, [&doomed](const Graph& each) { return doomed.contains(each.id); });
             return changed(std::move(next));
         }

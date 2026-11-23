@@ -44,6 +44,19 @@ Item {
         onCrumbChosen: key => mock.open(key)
     }
 
+    BlueprintPages {
+        id: renameTabs
+
+        objectName: "renameTabs"
+        x: 0
+        y: 740
+        width: 420
+        pages: [{ key: "g1", title: "Events", icon: "workflow", kind: "events" },
+                { key: "g2", title: "Battle", icon: "workflow", kind: "events" },
+                { key: "m1", title: "Idle", icon: "workflow", kind: "machine" }]
+        current: "g1"
+    }
+
     Connections {
         target: sidebar
 
@@ -184,6 +197,20 @@ Item {
     }
 
     SignalSpy {
+        id: renamedPages
+
+        target: renameTabs
+        signalName: "pageRenamed"
+    }
+
+    SignalSpy {
+        id: deletedPages
+
+        target: renameTabs
+        signalName: "pageDeleted"
+    }
+
+    SignalSpy {
         id: edits
 
         target: details
@@ -232,12 +259,13 @@ Item {
         function init() {
             failOnWarning(/.?/)
             for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
-                               chosenFinds, closedFinds, newFiles])
+                               chosenFinds, closedFinds, newFiles, renamedPages, deletedPages])
                 spy.clear()
             sidebar.collapsed = {}
             sidebar.expanded = {}
             modelSidebar.collapsed = {}
             modelSidebar.expanded = {}
+            renameTabs.renaming = ""
             mock.selection = ["fHold"]
             mock.results = []
             mock.compileState = "ok"
@@ -337,6 +365,65 @@ Item {
             compare(chosenCrumbs.signalArguments[0][0], "fn:run")
             mouseClick(findChild(pages, "bpCrumb_2"))
             compare(chosenCrumbs.count, 1)
+        }
+
+        function test_r10_anEventTabMenuRenamesAndDeletes() {
+            const tab = findChild(renameTabs, "bpPage_g2")
+            verify(tab !== null)
+            mouseClick(tab, tab.width / 2, tab.height / 2, Qt.RightButton)
+            const menu = findChild(renameTabs, "bpPageMenu")
+            verify(menu !== null)
+            tryVerify(() => menu.opened, 5000, "menu opened")
+            waitForPolish(menu.contentItem)
+            verify(findChild(menu.contentItem, "bpPageMenuRename") !== null)
+            const remove = findChild(menu.contentItem, "bpPageMenuDelete")
+            verify(remove !== null)
+            mouseClick(remove)
+            compare(deletedPages.count, 1)
+            compare(deletedPages.signalArguments[0][0], "g2")
+            tryVerify(() => !menu.visible, 5000, "menu gone")
+        }
+
+        function test_r10_anEventTabRenamesInPlaceOnADoubleClick() {
+            const tab = findChild(renameTabs, "bpPage_g1")
+            verify(tab !== null)
+            mouseDoubleClick(tab, tab.width / 2, tab.height / 2)
+            const field = findChild(renameTabs, "bpPageRename_g1")
+            verify(field !== null)
+            tryVerify(() => field.visible && field.activeFocus)
+            field.text = "Arena"
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !field.visible)
+            compare(renamedPages.count, 1)
+            compare(renamedPages.signalArguments[0][0], "g1")
+            compare(renamedPages.signalArguments[0][1], "Arena")
+        }
+
+        function test_r10_theTabMenuStartsARenameAndEscapeCancelsIt() {
+            const tab = findChild(renameTabs, "bpPage_g1")
+            verify(tab !== null)
+            mouseClick(tab, tab.width / 2, tab.height / 2, Qt.RightButton)
+            const menu = findChild(renameTabs, "bpPageMenu")
+            tryVerify(() => menu.opened, 5000, "menu opened")
+            waitForPolish(menu.contentItem)
+            mouseClick(findChild(menu.contentItem, "bpPageMenuRename"))
+            const field = findChild(renameTabs, "bpPageRename_g1")
+            tryVerify(() => field.visible && field.activeFocus)
+            field.text = "Nope"
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !field.visible)
+            compare(renamedPages.count, 0)
+        }
+
+        function test_r10_otherPageTabsAreOnlyOpened() {
+            const tab = findChild(renameTabs, "bpPage_m1")
+            verify(tab !== null)
+            mouseClick(tab, tab.width / 2, tab.height / 2, Qt.RightButton)
+            const menu = findChild(renameTabs, "bpPageMenu")
+            verify(menu !== null)
+            verify(!menu.opened)
+            renameTabs.startRename(renameTabs.pages[2])
+            compare(renameTabs.renaming, "")
         }
 
         function test_detailsEditFields() {
