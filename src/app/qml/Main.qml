@@ -128,7 +128,8 @@ Window {
         if (!root.extensionsNoticeWanted || extensionsNotice.visible)
             return
         if (setupGuide.visible || sponsorDialog.visible || commandPalette.visible || about.visible
-                || installDialog.visible || bundleDialog.visible || recordingDialog.visible)
+                || disclaimerDialog.visible || installDialog.visible || bundleDialog.visible
+                || recordingDialog.visible)
             return
         root.extensionsNoticeWanted = false
         extensionsNotice.open()
@@ -292,8 +293,8 @@ Window {
         target: AppSettings
         property: "toursQuiet"
         value: setupGuide.visible || sponsorDialog.visible || commandPalette.visible || about.visible
-               || installDialog.visible || bundleDialog.visible || recordingDialog.visible
-               || extensionsNotice.visible
+               || disclaimerDialog.visible || installDialog.visible || bundleDialog.visible
+               || recordingDialog.visible || extensionsNotice.visible
     }
 
     Binding {
@@ -1037,7 +1038,47 @@ Window {
                 font.pixelSize: Theme.type.body.size
                 wrapMode: Text.Wrap
             }
+
+            Row {
+                spacing: Theme.space.sm
+
+                Button {
+                    objectName: "aboutAuthor"
+                    tone: "ghost"
+                    text: qsTr("Author on Bilibili")
+                    onClicked: Qt.openUrlExternally(AppInfo.authorUrl)
+                }
+
+                Button {
+                    objectName: "aboutTerms"
+                    tone: "ghost"
+                    text: qsTr("Terms of use")
+                    onClicked: {
+                        about.close()
+                        Commands.trigger("app.help", "disclaimer")
+                    }
+                }
+            }
         }
+    }
+
+    DisclaimerDialog {
+        id: disclaimerDialog
+
+        store: AppSettings
+        onFullTextRequested: {
+            disclaimerDialog.close()
+            Commands.trigger("app.help", "disclaimer")
+        }
+        onQuitRequested: root.quitGameScrcpy()
+        onAccepted: {
+            AppSettings.markDisclaimerShown()
+            if (!AppSettings.setupGuideShown)
+                Qt.callLater(setupGuide.show, 0, "", "")
+            else if (AppSettings.sponsorMilestone > 0)
+                Qt.callLater(sponsorDialog.ask, AppSettings.sponsorMilestone)
+        }
+        onClosed: root.maybeShowExtensionsNotice()
     }
 
     GuideOverlay {
@@ -1198,7 +1239,9 @@ Window {
             root.showMaximized()
         else
             root.visible = true
-        if (!AppSettings.setupGuideShown)
+        if (!AppSettings.disclaimerShown)
+            Qt.callLater(disclaimerDialog.maybeOpen)
+        else if (!AppSettings.setupGuideShown)
             Qt.callLater(setupGuide.show, 0, "", "")
         else if (AppSettings.sponsorMilestone > 0)
             Qt.callLater(sponsorDialog.ask, AppSettings.sponsorMilestone)

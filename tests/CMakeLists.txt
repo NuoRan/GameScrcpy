@@ -1018,6 +1018,22 @@ if(GS_BUILD_APP)
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/extui/standin")
     set_tests_properties(gs_extui_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
+    add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/app/tst_about.qml ui/app/tst_disclaimer.qml)
+    target_link_libraries(gs_app_ui_tests PRIVATE
+        Qt6::QuickTest
+        gs_ui_themeplugin
+        gs_ui_iconsplugin
+        gs_ui_controlsplugin
+    )
+    target_compile_definitions(gs_app_ui_tests PRIVATE
+        QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/app"
+    )
+    gs_apply_compiler_policy(gs_app_ui_tests)
+    add_test(NAME gs_app_ui_tests
+        COMMAND gs_app_ui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
+                -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/app/standin")
+    set_tests_properties(gs_app_ui_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+
     find_package(Qt6 6.10 REQUIRED COMPONENTS Test)
     add_executable(gs_shortcut_tests
         unit/app/ShortcutDispatcherTests.cpp

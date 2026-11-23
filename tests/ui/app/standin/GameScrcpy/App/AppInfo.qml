@@ -1,0 +1,12 @@
+pragma Singleton
+
+import QtQuick
+
+QtObject {
+    readonly property string version: "2.0.0"
+    readonly property string revision: "992648d6"
+    readonly property string build: "Debug · MSVC 19.44 · Qt 6.10.1"
+    readonly property var licenses: []
+    readonly property string authorUrl: "https://space.bilibili.com/14198451"
+    readonly property string sponsorUrl: "https://afdian.com/a/gamescrcpy"
+}

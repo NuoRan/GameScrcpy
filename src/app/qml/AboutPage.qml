@@ -72,6 +72,25 @@ Column {
                     font.pixelSize: Theme.type.body.size
                     wrapMode: Text.Wrap
                 }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space.sm
+
+                    Button {
+                        objectName: "authorOnBilibili"
+                        tone: "ghost"
+                        text: qsTr("Author on Bilibili")
+                        onClicked: Qt.openUrlExternally(AppInfo.authorUrl)
+                    }
+
+                    Button {
+                        objectName: "termsOfUse"
+                        tone: "ghost"
+                        text: qsTr("Terms of use")
+                        onClicked: Commands.trigger("app.help", "disclaimer")
+                    }
+                }
             }
         }
     }

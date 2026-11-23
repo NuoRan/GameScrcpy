@@ -1,0 +1,105 @@
+import QtQuick
+import QtTest
+
+Item {
+    id: root
+
+    width: 900
+    height: 700
+
+    QtObject {
+        id: store
+
+        property bool disclaimerShown: false
+        property int marks: 0
+
+        function markDisclaimerShown() {
+            store.marks += 1
+            store.disclaimerShown = true
+        }
+    }
+
+    Loader {
+        id: loader
+
+        source: "../../../src/app/qml/DisclaimerDialog.qml"
+    }
+
+    SignalSpy {
+        id: quitSpy
+
+        signalName: "quitRequested"
+    }
+
+    SignalSpy {
+        id: helpSpy
+
+        signalName: "fullTextRequested"
+    }
+
+    TestCase {
+        name: "DisclaimerDialog"
+        when: windowShown
+
+        function init() {
+            failOnWarning(/.?/)
+            store.disclaimerShown = false
+            store.marks = 0
+            const dialog = loader.item
+            verify(dialog !== null)
+            dialog.store = store
+            dialog.close()
+            quitSpy.target = dialog
+            quitSpy.clear()
+            helpSpy.target = dialog
+            helpSpy.clear()
+        }
+
+        function test_r10ShowsOnceUntilAgreed() {
+            const dialog = loader.item
+            dialog.maybeOpen()
+            tryVerify(() => dialog.opened)
+            compare(dialog.title, "Before you use GameScrcpy")
+            compare(dialog.acceptText, "Agree and continue")
+            compare(dialog.rejectText, "Quit")
+
+            keyClick(Qt.Key_Escape)
+            verify(dialog.opened)
+
+            const accept = findChild(dialog.footer, "accept")
+            verify(accept !== null)
+            mouseClick(accept)
+            compare(store.marks, 1)
+            compare(store.disclaimerShown, true)
+            tryVerify(() => !dialog.visible)
+
+            dialog.maybeOpen()
+            wait(0)
+            verify(!dialog.visible)
+        }
+
+        function test_r10QuitDoesNotRememberTheAgreement() {
+            const dialog = loader.item
+            dialog.maybeOpen()
+            tryVerify(() => dialog.opened)
+            const quit = findChild(dialog.footer, "reject")
+            verify(quit !== null)
+            mouseClick(quit)
+            compare(quitSpy.count, 1)
+            compare(store.marks, 0)
+            compare(store.disclaimerShown, false)
+            tryVerify(() => !dialog.visible)
+        }
+
+        function test_r10ReadsTheFullText() {
+            const dialog = loader.item
+            dialog.maybeOpen()
+            tryVerify(() => dialog.opened)
+            const read = findChild(dialog.contentItem, "readFullText")
+            verify(read !== null)
+            mouseClick(read)
+            compare(helpSpy.count, 1)
+            verify(dialog.opened)
+        }
+    }
+}
