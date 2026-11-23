@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 
 MAGIC = 0x47534350
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 REMOTE_JAR = "/data/local/tmp/gs-server-smoke.jar"
 
 

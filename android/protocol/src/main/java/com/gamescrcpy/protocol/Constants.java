@@ -2,7 +2,7 @@ package com.gamescrcpy.protocol;
 
 public final class Constants {
 
-    public static final int PROTOCOL_VERSION = 1;
+    public static final int PROTOCOL_VERSION = 2;
     public static final long MAGIC = 0x47534350L;
 
     public static final int FRAME_HEADER_SIZE = 6;

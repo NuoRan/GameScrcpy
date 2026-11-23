@@ -1,6 +1,6 @@
 {
   "format": "gamescrcpy.protocol-vectors",
-  "protocolVersion": 1,
+  "protocolVersion": 2,
   "family": "device",
   "vectors": [
     {

@@ -38,6 +38,7 @@ struct MediaState {
     bool interrupted = false;
     bool closed = false;
     protocol::VideoAssembler video;
+    protocol::AudioFragmentAssembler audioFragments;
     protocol::AudioAssembler audio;
     std::uint64_t lostTaken = 0;
     std::uint64_t rebuiltTaken = 0;
@@ -360,6 +361,10 @@ private:
         if (channel == protocol::kVideoChannel) {
             if (const auto shard = protocol::decodeVideoShard(datagram)) {
                 media.video.add(*shard);
+            }
+        } else if (datagram.size() > protocol::kAudioCountOffset && datagram[protocol::kAudioCountOffset] == 0) {
+            if (const auto fragment = protocol::decodeAudioFragment(datagram)) {
+                media.audioFragments.add(*fragment, media.audio);
             }
         } else if (const auto audio = protocol::decodeAudioDatagram(datagram)) {
             media.audio.add(*audio);

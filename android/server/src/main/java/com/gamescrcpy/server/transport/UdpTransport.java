@@ -15,7 +15,6 @@ import com.gamescrcpy.protocol.Messages.ClientHello;
 import com.gamescrcpy.protocol.Messages.Welcome;
 import com.gamescrcpy.protocol.ReedSolomon;
 import com.gamescrcpy.protocol.Reliable;
-import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.ThreadPriority;
 import java.io.EOFException;
 import java.io.IOException;
@@ -489,16 +488,9 @@ public final class UdpTransport implements SessionTransport {
         private double lossRate = MIN_PARITY;
         private double parityRatio = 1.5 * MIN_PARITY + MIN_PARITY;
         private long shardsSent;
-        private volatile long audioDropped;
 
         MediaDatagrams(MediaSlot slot) {
             this.slot = slot;
-        }
-
-        @Override
-        public int packetLimit() {
-            return slot.channel == DirectMedia.AUDIO_CHANNEL
-                    ? DirectMedia.MAX_AUDIO_PACKET_SIZE : DirectMedia.MAX_PACKET_SIZE;
         }
 
         @Override
@@ -510,10 +502,6 @@ public final class UdpTransport implements SessionTransport {
                 }
             }
             final int length = header.length + payload.remaining();
-            if (slot.channel == DirectMedia.AUDIO_CHANNEL && length > DirectMedia.MAX_AUDIO_PACKET_SIZE) {
-                dropAudio(length);
-                return;
-            }
             if (packet.length < length) {
                 packet = new byte[Math.max(length, 2 * packet.length)];
             }
@@ -529,7 +517,7 @@ public final class UdpTransport implements SessionTransport {
                             ++sent[0];
                         });
                 countSent(sent[0]);
-            } else {
+            } else if (length <= DirectMedia.MAX_WHOLE_AUDIO_PACKET_SIZE) {
                 final int size = DirectMedia.writeAudio(audio, owner.connection, number++, packet, length,
                         previousLength > 0 ? previous : null, previousLength);
                 send(audio, size, owner.peer);
@@ -538,14 +526,14 @@ public final class UdpTransport implements SessionTransport {
                 }
                 System.arraycopy(packet, 0, previous, 0, length);
                 previousLength = length;
-            }
-        }
-
-        private void dropAudio(int length) {
-            ++audioDropped;
-            if (audioDropped == 1) {
-                Log.w("dropped a " + length + "-byte audio packet that does not fit one direct datagram (at most "
-                        + DirectMedia.MAX_AUDIO_PACKET_SIZE + " bytes)");
+            } else {
+                final long sent = number++;
+                for (int offset = 0; offset < length; offset += DirectMedia.AUDIO_FRAGMENT_PAYLOAD) {
+                    final int size = DirectMedia.writeAudioFragment(audio, owner.connection, sent, length, offset,
+                            packet);
+                    send(audio, size, owner.peer);
+                }
+                previousLength = 0;
             }
         }
 
@@ -570,11 +558,7 @@ public final class UdpTransport implements SessionTransport {
         @Override
         public void close() {
             synchronized (lock) {
-                final boolean first = !closed;
                 closed = true;
-                if (first && audioDropped > 0) {
-                    Log.i("dropped " + audioDropped + " audio packets that did not fit one direct datagram");
-                }
                 final Association owner = slot.owner;
                 if (owner.media[slot.channel] != slot || slot.closing) {
                     return;

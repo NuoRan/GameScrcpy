@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference encoder for GameScrcpy protocol v1 (protocol/SPEC.md).
+"""Reference encoder for GameScrcpy protocol v2 (protocol/SPEC.md).
 
 An independent implementation written directly from the specification (ADR-0026). It generates
 the golden vectors in protocol/vectors/, which the C++ and Java codecs must reproduce byte for
@@ -16,7 +16,7 @@ import struct
 from pathlib import Path
 from typing import Callable
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 MAGIC = 0x47534350
 
 HANDSHAKE_MAX = 16 * 1024
@@ -1798,6 +1798,11 @@ SHARD_HEADER_SIZE = 16
 MAX_SHARD_SIZE = RELIABLE_DATAGRAM_LIMIT - 8 - SHARD_HEADER_SIZE
 SHARDS_PER_GROUP = 64
 MAX_MEDIA_PACKET = 16 * 1024 * 1024 + 20
+AUDIO_HEADER_SIZE = 5
+AUDIO_FRAGMENT_HEADER_SIZE = 8
+AUDIO_FRAGMENT_PAYLOAD = RELIABLE_DATAGRAM_LIMIT - 8 - AUDIO_HEADER_SIZE - AUDIO_FRAGMENT_HEADER_SIZE
+AUDIO_PACKET_LIMIT = 20 + AUDIO_MAX
+MAX_WHOLE_AUDIO_PACKET_SIZE = RELIABLE_DATAGRAM_LIMIT - 8 - AUDIO_HEADER_SIZE - 2
 
 
 def shard_header(packet: int, packet_size: int, shard_size: int, group: int, index: int, k: int, m: int,
@@ -1840,6 +1845,15 @@ def audio_datagram(number: int, current: bytes, previous: bytes | None) -> bytes
     entries = [current] + ([previous] if previous is not None else [])
     body = struct.pack(">IB", number, len(entries)) + b"".join(struct.pack(">H", len(e)) + e for e in entries)
     return datagram(AUDIO_CHANNEL, UDP_CONNECTION, body)
+
+
+def audio_fragments(number: int, packet: bytes) -> list[bytes]:
+    out = []
+    for offset in range(0, len(packet), AUDIO_FRAGMENT_PAYLOAD):
+        chunk = packet[offset:offset + AUDIO_FRAGMENT_PAYLOAD]
+        out.append(datagram(AUDIO_CHANNEL, UDP_CONNECTION,
+                            struct.pack(">IBII", number, 0, len(packet), offset) + chunk))
+    return out
 
 
 def media_bytes(kind: int, flags: int, session: int, pts: int, delay: int, payload: bytes) -> bytes:
@@ -1906,6 +1920,27 @@ def direct_media_vectors() -> list[dict]:
                       audio_datagram(2, audio_packets[2], audio_packets[1]).hex()],
     }
 
+    def audio_case(name: str, number: int, packet: bytes) -> dict:
+        assert len(packet) > MAX_WHOLE_AUDIO_PACKET_SIZE
+        fragments = audio_fragments(number, packet)
+        assert all(len(d) <= RELIABLE_DATAGRAM_LIMIT for d in fragments)
+        return {"name": name, "packet": number, "bytes": packet.hex(), "total": len(packet),
+                "fragments": [d.hex() for d in fragments]}
+
+    whole = media_bytes(2, 0, 1, 100_000, 0, pattern_bytes(MAX_WHOLE_AUDIO_PACKET_SIZE - 20, 41))
+    assert len(whole) == MAX_WHOLE_AUDIO_PACKET_SIZE == 1185
+    audio["fragmentPayload"] = AUDIO_FRAGMENT_PAYLOAD
+    audio["packetLimit"] = AUDIO_PACKET_LIMIT
+    audio["wholePacketLimit"] = MAX_WHOLE_AUDIO_PACKET_SIZE
+    audio["whole1185"] = {"name": "whole-1185", "packet": 7, "bytes": whole.hex(),
+                          "datagram": audio_datagram(7, whole, None).hex()}
+    audio["fragmentCases"] = [
+        audio_case("two-fragments-1300", 8, media_bytes(2, 0, 1, 120_000, 0, pattern_bytes(1300 - 20, 42))),
+        audio_case("four-fragments-3828", 9, media_bytes(2, 0, 1, 140_000, 0, pattern_bytes(3828 - 20, 43))),
+        audio_case("largest", 10, media_bytes(2, 0, 1, 160_000, 0, pattern_bytes(AUDIO_PACKET_LIMIT - 20, 44))),
+    ]
+    assert [len(case["fragments"]) for case in audio["fragmentCases"]] == [2, 4, 56]
+
     def malformed_audio(name: str, payload: bytes, error: str) -> dict:
         return {"name": name, "hex": datagram(AUDIO_CHANNEL, UDP_CONNECTION, payload).hex(), "error": error}
 
@@ -1913,11 +1948,29 @@ def direct_media_vectors() -> list[dict]:
     audio_malformed = [
         malformed_audio("short", struct.pack(">I", 1), "Truncated"),
         malformed_audio("count-three", struct.pack(">IB", 5, 3) + entry * 3, "OutOfRange"),
+        malformed_audio("count-zero", struct.pack(">IBII", 5, 0, 1300, 0) + bytes(10), "OutOfRange"),
         malformed_audio("previous-of-first", struct.pack(">IB", 0, 2) + entry * 2, "OutOfRange"),
         malformed_audio("empty-packet", struct.pack(">IBH", 1, 1, 0), "OutOfRange"),
         malformed_audio("size-cut", struct.pack(">IB", 1, 1) + b"\x00", "Truncated"),
         malformed_audio("packet-cut", struct.pack(">IBH", 1, 1, 4) + b"abc", "Truncated"),
         malformed_audio("trailing", struct.pack(">IB", 1, 1) + entry + b"\x00", "TrailingBytes"),
+    ]
+
+    def malformed_fragment(name: str, payload: bytes, error: str) -> dict:
+        return {"name": name, "hex": datagram(AUDIO_CHANNEL, UDP_CONNECTION, payload).hex(), "error": error}
+
+    audio_fragment_malformed = [
+        malformed_fragment("short", struct.pack(">IB", 1, 0), "Truncated"),
+        malformed_fragment("count-not-zero", struct.pack(">IB", 1, 1) + entry, "OutOfRange"),
+        malformed_fragment("head-cut", struct.pack(">IB", 1, 0) + struct.pack(">I", 1300), "Truncated"),
+        malformed_fragment("total-zero", struct.pack(">IBII", 1, 0, 0, 0) + bytes(1), "OutOfRange"),
+        malformed_fragment("total-too-big", struct.pack(">IBII", 1, 0, AUDIO_PACKET_LIMIT + 1, 0) + bytes(10),
+                           "OutOfRange"),
+        malformed_fragment("offset-beyond", struct.pack(">IBII", 1, 0, 100, 100) + bytes(1), "OutOfRange"),
+        malformed_fragment("offset-unaligned", struct.pack(">IBII", 1, 0, 100, 1) + bytes(1), "OutOfRange"),
+        malformed_fragment("empty", struct.pack(">IBII", 1, 0, 1300, 0), "Truncated"),
+        malformed_fragment("over-total", struct.pack(">IBII", 1, 0, 10, 0) + bytes(11), "TrailingBytes"),
+        malformed_fragment("cut", struct.pack(">IBII", 1, 0, 1300, 0) + bytes(100), "Truncated"),
     ]
     return [{
         "connection": UDP_CONNECTION,
@@ -1930,6 +1983,7 @@ def direct_media_vectors() -> list[dict]:
         "videoMalformed": video_malformed,
         "audio": audio,
         "audioMalformed": audio_malformed,
+        "audioFragmentMalformed": audio_fragment_malformed,
     }]
 
 

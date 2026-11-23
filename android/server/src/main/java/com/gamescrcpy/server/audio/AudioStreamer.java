@@ -159,9 +159,7 @@ final class AudioStreamer {
         } catch (IllegalStateException e) {
             fail(ErrorCode.ENCODER_FAILURE, "the audio encoder failed: " + e.getMessage());
         } catch (IOException e) {
-            if (!ended.get()) {
-                Log.d("audio channel closed: " + e.getMessage());
-            }
+            fail(ErrorCode.CHANNEL_UNAVAILABLE, "the audio channel closed: " + e.getMessage());
         } catch (RuntimeException e) {
             fail(ErrorCode.INTERNAL_ERROR, "the audio sender failed: " + e);
         }
