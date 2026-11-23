@@ -10,14 +10,16 @@ TextField {
     property bool automatic: false
     property string word
     property bool clampInput: false
+    property bool typed: false
 
     readonly property string shownText: word !== "" ? word : numbers.text(value)
 
     signal submitted(real value)
 
     function revert() {
+        typed = false
         errorText = ""
-        text = Qt.binding(() => control.shownText)
+        text = shownText
     }
 
     function rangeText(): string {
@@ -43,7 +45,7 @@ TextField {
                        ? numbers.bounded(number, numbers.minimum, numbers.maximum) : number
         if (Number.isNaN(wanted) || !numbers.accepts(wanted)) {
             if (control.clampInput)
-                text = Qt.binding(() => control.shownText)
+                revert()
             errorText = rangeText()
             return
         }
@@ -67,12 +69,16 @@ TextField {
     inputMethodHints: Qt.ImhFormattedNumbersOnly
     color: automatic && !activeFocus ? Theme.colors.textSecondary : Theme.colors.textPrimary
     text: shownText
+    onTextEdited: typed = true
     onEditingFinished: submit()
     onActiveFocusChanged: {
-        if (activeFocus && word !== "")
-            text = ""
-        else if (!activeFocus && text.trim() === "")
+        if (activeFocus) {
+            typed = false
+            if (word !== "")
+                text = ""
+        } else if (text.trim() === "") {
             revert()
+        }
     }
     Keys.onEscapePressed: event => {
         event.accepted = text !== shownText || errorText !== ""
@@ -85,5 +91,14 @@ TextField {
         enabled: control.activeFocus
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => control.nudge(event.angleDelta.y > 0 ? 1 : -1)
+    }
+
+    Connections {
+        target: control
+
+        function onShownTextChanged() {
+            if (!control.activeFocus || !control.typed)
+                control.text = control.shownText
+        }
     }
 }

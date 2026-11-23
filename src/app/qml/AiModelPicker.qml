@@ -321,7 +321,7 @@ T.AbstractButton {
                 Switch {
                     checked: picker.current.think === true
                     Accessible.name: qsTr("Deep thinking")
-                    onToggled: picker.choose({ think: checked })
+                    onToggled: picker.choose({ think: !checked })
                 }
             }
 
@@ -344,10 +344,7 @@ T.AbstractButton {
                     model: effortSegments.options.map(option => picker.labels[option === "" ? "auto" : option])
                     currentIndex: effortSegments.options.indexOf(picker.effort)
                     Accessible.name: qsTr("Effort")
-                    onActivated: index => {
-                        picker.choose({ effort: effortSegments.options[index] })
-                        effortSegments.currentIndex = Qt.binding(() => effortSegments.options.indexOf(picker.effort))
-                    }
+                    onActivated: index => picker.choose({ effort: effortSegments.options[index] })
                 }
             }
 
@@ -360,7 +357,7 @@ T.AbstractButton {
                 Switch {
                     checked: picker.current.longContext === true
                     Accessible.name: qsTr("Long context")
-                    onToggled: picker.choose({ longContext: checked })
+                    onToggled: picker.choose({ longContext: !checked })
                 }
             }
 

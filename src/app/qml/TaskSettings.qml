@@ -29,7 +29,11 @@ Item {
 
     signal notify(string message, string tone)
 
-    onTaskIdChanged: scroll.contentY = 0
+    onTaskIdChanged: {
+        scroll.contentY = 0
+        nameField.text = settings.task !== null ? settings.task.name : ""
+        timeField.text = settings.task !== null ? settings.task.time : ""
+    }
 
     function phoneTicked(serial: string): bool {
         if (settings.task === null)
@@ -136,7 +140,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             checked: switchRow.on
             Accessible.name: switchRow.label
-            onToggled: switchRow.toggled(toggle.checked)
+            onToggled: switchRow.toggled(!toggle.checked)
         }
     }
 
@@ -176,6 +180,8 @@ Item {
                     spacing: Theme.space.xxs
 
                     TextField {
+                        id: nameField
+
                         objectName: "taskName"
                         width: parent.width
                         enabled: !settings.readOnly
@@ -190,7 +196,7 @@ Item {
                             const wanted = text.trim()
                             if (wanted !== "" && wanted !== settings.task.name)
                                 TaskLibrary.rename(settings.task.id, wanted)
-                            text = Qt.binding(() => settings.task !== null ? settings.task.name : "")
+                            text = settings.task !== null ? settings.task.name : ""
                         }
                     }
 
@@ -242,7 +248,7 @@ Item {
                         enabled: !settings.readOnly
                         text: phoneRow.modelData.name
                         checked: settings.phoneTicked(phoneRow.modelData.serial)
-                        onToggled: settings.togglePhone(phoneRow.modelData.serial, checked)
+                        onToggled: settings.togglePhone(phoneRow.modelData.serial, !checked)
                     }
 
                     StatusPill {
@@ -275,12 +281,7 @@ Item {
                 model: [qsTr("By hand"), qsTr("Every day"), qsTr("Every week"), qsTr("Once")]
                 currentIndex: settings.task !== null ? Math.max(0, settings.modes.indexOf(settings.task.schedule)) : 0
                 Accessible.name: qsTr("How the task starts")
-                onActivated: index => {
-                    TaskLibrary.setSchedule(settings.task.id, settings.modes[index], settings.task.time)
-                    scheduleMode.currentIndex = Qt.binding(() => settings.task !== null
-                                                           ? Math.max(0, settings.modes.indexOf(settings.task.schedule))
-                                                           : 0)
-                }
+                onActivated: index => TaskLibrary.setSchedule(settings.task.id, settings.modes[index], settings.task.time)
             }
 
             Flow {
@@ -336,8 +337,11 @@ Item {
                     }
                     Accessible.name: qsTr("Start time")
                     onEditingFinished: {
-                        if (acceptableInput && settings.task !== null)
+                        if (settings.task === null)
+                            return
+                        if (acceptableInput)
                             TaskLibrary.setSchedule(settings.task.id, settings.task.schedule, text)
+                        text = settings.task.time
                     }
                 }
             }
@@ -416,11 +420,7 @@ Item {
                 model: [qsTr("Stop"), qsTr("Retry once")]
                 currentIndex: settings.task !== null && settings.task.onError === "retry" ? 1 : 0
                 Accessible.name: qsTr("When the task fails")
-                onActivated: index => {
-                    TaskLibrary.setOption(settings.task.id, "onError", index === 1 ? "retry" : "stop")
-                    failureMode.currentIndex = Qt.binding(() => settings.task !== null && settings.task.onError === "retry"
-                                                          ? 1 : 0)
-                }
+                onActivated: index => TaskLibrary.setOption(settings.task.id, "onError", index === 1 ? "retry" : "stop")
             }
 
             SwitchRow {

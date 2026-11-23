@@ -154,6 +154,7 @@ Item {
 
                 objectName: "mcpRemember"
                 text: qsTr("Remember this client")
+                onToggled: checked = !checked
             }
         }
     }
@@ -501,6 +502,7 @@ Item {
                     visible: (confirm.running || confirm.tooling) && confirm.shown.quiet === true
                     text: confirm.tooling ? qsTr("Don't ask again for this tool until GameScrcpy closes")
                                           : qsTr("Don't ask again for this phone until GameScrcpy closes")
+                    onToggled: checked = !checked
                 }
             }
         }

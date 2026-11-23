@@ -82,6 +82,7 @@ Dialog {
 
             objectName: "aiDisclosureRemember"
             text: qsTr("Don't show this again")
+            onToggled: checked = !checked
         }
     }
 

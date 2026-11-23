@@ -232,7 +232,7 @@ Column {
                     model: editor.types
                     textRole: "text"
                     currentIndex: editor.choiceIndex(editor.types, entry.base)
-                    displayText: editor.typeText(entry.modelData)
+                    shownText: editor.typeText(entry.modelData)
                     Accessible.name: displayText
                     Accessible.description: qsTr("Type")
                     onActivated: index => editor.setBase(entry.index, String(editor.types[index].value ?? "any"))
@@ -356,7 +356,7 @@ Column {
                             anchors.verticalCenter: parent.verticalCenter
                             checked: entry.modelData.default === true
                             Accessible.name: qsTr("Default value")
-                            onToggled: editor.change(entry.index, { "default": checked }, ["defaultText"])
+                            onToggled: editor.change(entry.index, { "default": !checked }, ["defaultText"])
                         }
                     }
 

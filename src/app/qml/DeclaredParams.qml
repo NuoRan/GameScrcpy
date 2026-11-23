@@ -83,10 +83,7 @@ Column {
                     visible: entry.inline
                     checked: entry.value === true
                     Accessible.name: entry.modelData.title ?? ""
-                    onToggled: {
-                        entry.send(checked)
-                        toggle.checked = Qt.binding(() => entry.value === true)
-                    }
+                    onToggled: entry.send(!checked)
                 }
             }
 
@@ -147,7 +144,7 @@ Column {
                         Accessible.name: entry.modelData.title ?? ""
                         onMoved: {
                             if (pressed)
-                                entry.send(sliding.numbers.valueAt(slider.value))
+                                entry.send(sliding.numbers.valueAt(slider.draggedValue))
                         }
                         onPressedChanged: {
                             if (form.editor === null)
@@ -156,9 +153,8 @@ Column {
                                 form.editor.beginGesture()
                                 return
                             }
-                            entry.send(sliding.numbers.valueAt(slider.value))
+                            entry.send(sliding.numbers.valueAt(slider.draggedValue))
                             form.editor.endGesture()
-                            slider.value = Qt.binding(() => sliding.numbers.position(sliding.shown))
                         }
                     }
 
@@ -170,7 +166,7 @@ Column {
                         width: sliding.bounded ? Theme.size.numberField : parent.width
                         numbers: sliding.numbers
                         unit: entry.modelData.unit ?? ""
-                        value: slider.pressed ? sliding.numbers.valueAt(slider.value) : sliding.shown
+                        value: slider.pressed ? sliding.numbers.valueAt(slider.draggedValue) : sliding.shown
                         showsMessage: false
                         Accessible.name: entry.modelData.title ?? ""
                         onSubmitted: value => entry.send(value)
@@ -196,7 +192,6 @@ Column {
                     Accessible.name: entry.modelData.title ?? ""
                     onActivated: index => {
                         entry.send(choice.options[index].value)
-                        choice.currentIndex = Qt.binding(() => choice.chosen())
                     }
                 }
             }
@@ -325,8 +320,9 @@ Column {
                             const typed = text.trim()
                             if (/^#[0-9A-Fa-f]{6}$/.test(typed) && typed.toUpperCase() !== shown.toUpperCase())
                                 entry.send(typed.toUpperCase())
-                            text = Qt.binding(() => colorText.shown)
+                            text = shown
                         }
+                        onShownChanged: if (!activeFocus) text = shown
                     }
                 }
             }

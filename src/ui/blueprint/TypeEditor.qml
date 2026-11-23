@@ -294,11 +294,11 @@ T.Popup {
                                 model: editor.typeChoices()
                                 textRole: "text"
                                 currentIndex: editor.indexOfChoices(editor.typeChoices(), fieldRow.fieldBase)
-                                displayText: fieldRow.fieldContainer === ""
-                                             ? editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase)
-                                             : qsTr("%1 · %2").arg(editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase))
-                                                              .arg(editor.textOfChoices(editor.containerChoices(),
-                                                                                        fieldRow.fieldContainer))
+                                shownText: fieldRow.fieldContainer === ""
+                                           ? editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase)
+                                           : qsTr("%1 · %2").arg(editor.textOfChoices(editor.typeChoices(), fieldRow.fieldBase))
+                                                            .arg(editor.textOfChoices(editor.containerChoices(),
+                                                                                      fieldRow.fieldContainer))
                                 Accessible.name: displayText
                                 Accessible.description: qsTr("Field type")
                                 onActivated: index => editor.setFieldType(fieldRow.modelData,
@@ -398,7 +398,7 @@ T.Popup {
                                         anchors.verticalCenter: parent.verticalCenter
                                         checked: fieldRow.modelData.optional === true
                                         Accessible.name: qsTr("Optional")
-                                        onToggled: editor.edit("field." + fieldRow.fieldName + ".optional", checked)
+                                        onToggled: editor.edit("field." + fieldRow.fieldName + ".optional", !checked)
                                     }
                                 }
                             }
@@ -513,7 +513,7 @@ T.Popup {
                             checked: memberRow.modelData.private === true
                             Accessible.name: qsTr("Private")
                             onToggled: editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".private",
-                                                   checked)
+                                                   !checked)
                         }
 
                         Button {

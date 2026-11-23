@@ -85,7 +85,6 @@ SettingRow {
                 else
                     row.choose(option)
             }
-            segments.currentIndex = Qt.binding(() => row.options.indexOf(row.current))
         }
     }
 }

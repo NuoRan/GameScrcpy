@@ -54,7 +54,6 @@ SettingRow {
             const option = row.options[index]
             if (option !== row.current && row.available(option))
                 row.commit(option)
-            segments.currentIndex = Qt.binding(() => row.options.indexOf(row.current))
         }
     }
 }

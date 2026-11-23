@@ -23,7 +23,7 @@ Item {
     signal referencesTabOpened()
 
     function showConsole() {
-        tabs.currentIndex = 0
+        tabs.page = 0
     }
 
     function colorOf(level: string): color {
@@ -37,6 +37,8 @@ Item {
     Tabs {
         id: tabs
 
+        property int page: 0
+
         objectName: "panelTabs"
         x: Theme.space.lg
         y: Theme.space.xs
@@ -44,7 +46,9 @@ Item {
                                  ? { text: qsTr("Problems"), count: panel.problemCount } : qsTr("Problems"),
                 (panel.bench.references.count ?? 0) > 0
                 ? { text: qsTr("References"), count: panel.bench.references.count } : qsTr("References")]
+        currentIndex: page
         onActivated: index => {
+            page = index
             if (index === 2)
                 panel.referencesTabOpened()
         }
@@ -54,7 +58,7 @@ Item {
         target: panel.bench
 
         function onReferencesChanged() {
-            tabs.currentIndex = 2
+            tabs.page = 2
         }
     }
 

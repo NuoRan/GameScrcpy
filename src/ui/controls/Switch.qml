@@ -5,6 +5,8 @@ import GameScrcpy.Theme
 T.Switch {
     id: control
 
+    checkable: false
+
     implicitWidth: text === "" ? Theme.size.switchWidth : leftPadding + implicitContentWidth
     implicitHeight: Math.max(Theme.size.switchHeight, implicitContentHeight)
     padding: 0
@@ -21,13 +23,11 @@ T.Switch {
     Accessible.onToggleAction: {
         if (!control.enabled)
             return
-        control.toggle()
         control.toggled()
     }
     Accessible.onPressAction: {
         if (!control.enabled)
             return
-        control.toggle()
         control.toggled()
     }
 
@@ -91,5 +91,15 @@ T.Switch {
         font: control.font
         color: Theme.colors.textPrimary
         verticalAlignment: Text.AlignVCenter
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: control.enabled
+        acceptedButtons: Qt.LeftButton
+
+        onPressed: control.forceActiveFocus(Qt.MouseFocusReason)
+        onPressedChanged: control.down = pressed
+        onClicked: control.toggled()
     }
 }

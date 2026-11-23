@@ -92,10 +92,7 @@ Dialog {
                     text: entry.modelData.name
                     enabled: entry.modelData.enabled
                     checked: dialog.chosen.includes(entry.modelData.serial)
-                    onToggled: {
-                        dialog.choose(entry.modelData.serial, pick.checked)
-                        pick.checked = Qt.binding(() => dialog.chosen.includes(entry.modelData.serial))
-                    }
+                    onToggled: dialog.choose(entry.modelData.serial, !pick.checked)
                 }
 
                 Text {

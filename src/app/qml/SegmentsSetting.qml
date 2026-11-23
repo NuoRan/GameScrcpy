@@ -32,7 +32,6 @@ SettingRow {
                 row.confirmationWanted(option)
             else
                 row.commit(option)
-            segments.currentIndex = Qt.binding(() => row.options.indexOf(row.value))
         }
     }
 }

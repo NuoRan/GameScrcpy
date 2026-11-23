@@ -231,10 +231,7 @@ Item {
                                 checked: row.ticked
                                 enabled: !row.granted
                                 Accessible.name: row.modelData.name ?? ""
-                                onToggled: {
-                                    dialog.toggle(row.modelData.id, box.checked)
-                                    box.checked = Qt.binding(() => row.ticked)
-                                }
+                                onToggled: dialog.toggle(row.modelData.id, !box.checked)
                             }
 
                             Icon {

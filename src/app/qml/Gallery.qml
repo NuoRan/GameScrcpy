@@ -113,7 +113,7 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Reduced motion"
                     checked: Theme.reducedMotion
-                    onToggled: Theme.reducedMotion = checked
+                    onToggled: Theme.reducedMotion = !checked
                 }
             }
 
@@ -404,7 +404,7 @@ Window {
                         from: 1
                         to: 30
                         value: 8
-                        valueText: Math.round(value) + " Mb"
+                        valueText: Math.round(shownValue) + " Mb"
                     }
                 }
 
@@ -537,7 +537,7 @@ Window {
                                     from: 1
                                     to: 30
                                     value: 8
-                                    valueText: Math.round(value) + " Mb"
+                                    valueText: Math.round(shownValue) + " Mb"
                                 }
                             }
                             SettingsRow {
@@ -858,13 +858,13 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Debug data"
                         checked: blueprint.debugging
-                        onToggled: checked ? blueprint.startDebugging() : blueprint.stopDebugging()
+                        onToggled: !checked ? blueprint.startDebugging() : blueprint.stopDebugging()
                     }
                     Switch {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Read-only"
                         checked: blueprint.readOnly
-                        onToggled: blueprint.readOnly = checked
+                        onToggled: blueprint.readOnly = !checked
                     }
                     Button {
                         text: "Pulse"

@@ -17,7 +17,7 @@ SettingRow {
 
     function revert() {
         field.errorText = ""
-        field.text = Qt.binding(() => row.shown(row.value))
+        field.text = row.shown(row.value)
     }
 
     function submit() {

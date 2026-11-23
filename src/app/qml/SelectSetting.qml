@@ -17,9 +17,6 @@ SettingRow {
         currentIndex: row.choices.indexOf(row.value)
         Accessible.name: select.displayText !== "" ? select.displayText : row.title
         Accessible.description: row.title
-        onActivated: index => {
-            if (!row.commit(row.choices[index]))
-                select.currentIndex = Qt.binding(() => row.choices.indexOf(row.value))
-        }
+        onActivated: index => row.commit(row.choices[index])
     }
 }

@@ -190,12 +190,9 @@ Window {
                     model: root.bench.phones
                     textRole: "name"
                     currentIndex: chosen
-                    displayText: count > 0 ? currentText : qsTr("No phone is mirroring")
+                    shownText: count > 0 ? currentText : qsTr("No phone is mirroring")
                     Accessible.name: qsTr("Phone to run the logic on")
-                    onActivated: index => {
-                        root.bench.phone = root.bench.phones[index].serial
-                        phoneSelect.currentIndex = Qt.binding(() => phoneSelect.chosen)
-                    }
+                    onActivated: index => root.bench.phone = root.bench.phones[index].serial
                 }
 
                 ToolbarButton {

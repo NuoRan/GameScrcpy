@@ -399,10 +399,7 @@ Item {
                 currentIndex: SettingsCatalog.scoped ? 1 : 0
                 Accessible.name: SettingsCatalog.scoped ? deviceName.text : qsTr("Global default")
                 Accessible.description: qsTr("Applies to")
-                onActivated: index => {
-                    SettingsCatalog.scoped = index === 1
-                    scopeChoice.currentIndex = Qt.binding(() => SettingsCatalog.scoped ? 1 : 0)
-                }
+                onActivated: index => SettingsCatalog.scoped = index === 1
             }
         }
 
@@ -802,10 +799,7 @@ Item {
                             model: touchDevice.choices.map(id => touchDevice.titleOf(id))
                             currentIndex: touchDevice.choices.indexOf(touchDevice.chosen)
                             Accessible.name: touchDevice.title
-                            onActivated: index => {
-                                if (!touchDevice.commit(touchDevice.choices[index]))
-                                    deviceSelect.currentIndex = Qt.binding(() => touchDevice.choices.indexOf(touchDevice.chosen))
-                            }
+                            onActivated: index => touchDevice.commit(touchDevice.choices[index])
                         }
                     }
 
