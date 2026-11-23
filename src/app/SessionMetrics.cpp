@@ -142,23 +142,6 @@ void SessionMetrics::waitForFrameAfter(std::int64_t injectedUs) noexcept
     }
 }
 
-std::optional<double> SessionMetrics::halfFrameInterval() const noexcept
-{
-    std::int64_t sum = 0;
-    std::size_t intervals = 0;
-    for (std::size_t age = 0; age + 1 < m_capturedPts.count; ++age) {
-        const std::int64_t gap = m_capturedPts.at(age) - m_capturedPts.at(age + 1);
-        if (gap > 0 && gap <= kLiveFrameGapUs) {
-            sum += gap;
-            ++intervals;
-        }
-    }
-    if (intervals == 0) {
-        return std::nullopt;
-    }
-    return milliseconds(sum) / static_cast<double>(intervals) / 2.0;
-}
-
 SessionMetrics::Sample SessionMetrics::sample(std::chrono::microseconds elapsed) noexcept
 {
     Sample result;
@@ -214,7 +197,7 @@ SessionMetrics::Sample SessionMetrics::sample(std::chrono::microseconds elapsed)
     } else if (m_clockKnown.load(std::memory_order_acquire)) {
         result.roundTripMs = milliseconds(m_roundTripUs.load(std::memory_order_relaxed));
     }
-    result.frameWaitMs = m_frameWait.count > 0 ? m_frameWait.mean() : halfFrameInterval();
+    result.frameWaitMs = m_frameWait.mean();
     return result;
 }
 

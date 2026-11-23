@@ -81,7 +81,6 @@ private:
 
     void addBeat(std::int64_t sentUs, std::int64_t roundTripUs, std::int64_t oneWayUs) noexcept;
     void waitForFrameAfter(std::int64_t injectedUs) noexcept;
-    [[nodiscard]] std::optional<double> halfFrameInterval() const noexcept;
 
     std::atomic<std::uint64_t> m_frames{0};
     std::atomic<std::uint64_t> m_bytes{0};

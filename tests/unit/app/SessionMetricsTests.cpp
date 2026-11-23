@@ -114,13 +114,25 @@ TEST_CASE("session metrics time an input reaching the phone and its wait for the
     }
     const SessionMetrics::Sample estimated = still.sample(1s);
     CHECK_FALSE(estimated.inputMs);
-    REQUIRE(estimated.frameWaitMs);
-    CHECK(*estimated.frameWaitMs == doctest::Approx(kFrameUs / 2.0 / 1000.0));
+    CHECK_FALSE(estimated.frameWaitMs);
 
     SessionMetrics idle;
     frame(idle, 1'000'000);
     frame(idle, 2'000'000);
     CHECK_FALSE(idle.sample(1s).frameWaitMs);
+}
+
+TEST_CASE("R10: session metrics leave the frame wait empty instead of standing in half a frame interval")
+{
+    constexpr std::int64_t kFrameUs = 16'666;
+    SessionMetrics metrics;
+    for (std::int64_t i = 0; i < 5; ++i) {
+        metrics.videoFrame(1'000, 9'000'000 + i * kFrameUs, 0, 0, 0);
+    }
+    const SessionMetrics::Sample sample = metrics.sample(1s);
+    CHECK(sample.framesPerSecond > 0);
+    CHECK(sample.decodeMs);
+    CHECK_FALSE(sample.frameWaitMs);
 }
 
 TEST_CASE("ADR-0114: session metrics give the most frames the decoder held back during each sample")
