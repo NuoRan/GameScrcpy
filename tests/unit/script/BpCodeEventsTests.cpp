@@ -465,10 +465,12 @@ TEST_CASE("R10: a blueprint's Unbind All takes the handlers code added to its pu
     nlohmann::json file = bpfile(nlohmann::json::array(
         {bpg("g1", "event",
              nlohmann::json::array({bpn("n1", "event.load"),
-                                    bpn("n2", "dispatcher.unbindAll", {{"dispatcher", "d1"}})}),
-             nlohmann::json::array({bpw("n1", "then", "n2", "exec")}))}));
+                                    bpn("n2", "dispatcher.call", {{"dispatcher", "d1"}}),
+                                    bpn("n3", "dispatcher.unbindAll", {{"dispatcher", "d1"}})}),
+             nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
     file["dispatchers"] = nlohmann::json::array(
         {publicDispatcher("hit", {{{"id", "p1"}, {"name", "level"}, {"type", "int"}}})});
+    file["graphs"][0]["nodes"][1]["values"] = {{"p1", 1}};
     gs::script::ScriptFiles modules;
     modules["logic.gsbp"] = compiled(file, "logic.gsbp", *bp_test::context("logic.gsbp"));
 
@@ -478,15 +480,16 @@ TEST_CASE("R10: a blueprint's Unbind All takes the handlers code added to its pu
 hit.on((level) => log.info("code", level));
 
 export async function fire(): Promise<void> {
-    await hit.emit(1);
+    await hit.emit(2);
 }
 )ts");
     harness.load("logic.ts", modules, {"logic.gsbp"});
     harness.runTimers();
+    CHECK_FALSE(harness.failed());
     harness.start("fire");
     harness.runTimers();
     CHECK_FALSE(harness.failed());
-    CHECK(harness.logs().empty());
+    CHECK(joined(harness.logs()) == "code 1");
 }
 
 TEST_CASE("R10: code and blueprint handlers of a public dispatcher run in the order they were added")
