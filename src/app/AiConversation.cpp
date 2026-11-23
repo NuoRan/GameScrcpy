@@ -736,6 +736,8 @@ void AiConversation::clear()
     m_history.clear();
     m_round = AiTurn{};
     m_rounds = 0;
+    m_archivedItems = 0;
+    m_archivedTurns = 0;
     m_streamRow = -1;
     m_thinkRow = -1;
     m_callRows.clear();
@@ -779,6 +781,12 @@ bool AiConversation::archiveNoted() const
     return std::ranges::any_of(m_items, [](const Item& item) {
         return item.kind == Item::Kind::Notice && item.title == kArchiveMark;
     });
+}
+
+void AiConversation::markArchived(qsizetype items, qsizetype turns)
+{
+    m_archivedItems = items;
+    m_archivedTurns = turns;
 }
 
 void AiConversation::readContext()
@@ -1334,6 +1342,8 @@ void AiConversation::restore(const QJsonObject& saved)
     m_items = std::move(items);
     endResetModel();
     m_history = std::move(turns);
+    m_archivedItems = 0;
+    m_archivedTurns = 0;
     emit countChanged();
 }
 

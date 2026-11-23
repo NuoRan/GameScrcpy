@@ -447,6 +447,38 @@ TEST_CASE("R11: spills add to the archive line by line, with both batches in the
     CHECK(jsonOf(lines.at(3)).value(u"value"_s).toObject().value(u"text"_s).toString() == huge);
 }
 
+TEST_CASE("R11: a conversation that keeps growing archives each turn once, however often it saves")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    const QString huge(17'000'000, u'x');
+    const QJsonObject saved{
+        {u"items"_s, QJsonArray{QJsonObject{{u"kind"_s, u"user"_s}, {u"text"_s, u"Hello"_s}}}},
+        {u"history"_s, QJsonArray{QJsonObject{{u"role"_s, u"user"_s}, {u"text"_s, huge}}}}};
+    rig.chats.conversation()->restore(saved);
+    REQUIRE(rig.chats.send(u"First question"_s, {}));
+    const QString id = rig.chats.current();
+    REQUIRE(!id.isEmpty());
+
+    REQUIRE(rig.chats.send(u"Second question"_s, {}));
+    REQUIRE(rig.chats.send(u"Third question"_s, {}));
+
+    const QString archivePath = QDir(folder.path()).filePath(id + u".archive.jsonl"_s);
+    const QStringList lines = jsonLines(archivePath);
+    REQUIRE(lines.size() == 2);
+    CHECK(jsonOf(lines.at(0)).value(u"id"_s).toString() == id);
+    CHECK(jsonOf(lines.at(1)).value(u"kind"_s).toString() == u"turn");
+    CHECK(jsonOf(lines.at(1)).value(u"value"_s).toObject().value(u"text"_s).toString() == huge);
+
+    const QString chatPath = QDir(folder.path()).filePath(id + u".json"_s);
+    CHECK(QFileInfo(chatPath).size() <= static_cast<qint64>(AiChats::kMostFileBytes));
+    for (const QJsonValue& each : readJson(chatPath).value(u"history"_s).toArray()) {
+        CHECK(each.toObject().value(u"text"_s).toString() != huge);
+    }
+}
+
 TEST_CASE("R11: an archive with damaged lines still takes the next spill as a complete line of its own")
 {
     gs::test::McpApplication application;

@@ -138,7 +138,8 @@ private:
     [[nodiscard]] std::filesystem::path archiveOf(const QString& id) const;
     [[nodiscard]] std::filesystem::path archiveLinesOf(const QString& id) const;
     [[nodiscard]] bool hasArchive(const QString& id) const;
-    [[nodiscard]] QString spillArchive(const QString& id, const AiChatSpill& spill);
+    [[nodiscard]] QString spillArchive(const QString& id, const AiChatSpill& spill, qsizetype fromItem,
+                                       qsizetype fromTurn);
 
     static inline AiChats* s_instance = nullptr;
 

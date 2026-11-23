@@ -963,8 +963,10 @@ void AiChats::save()
     if (bytes.size() > static_cast<qsizetype>(kMostFileBytes)) {
         const AiChatSpill spill = aiSpillChat(document, static_cast<qsizetype>(kMostFileBytes));
         if (!spill.empty()) {
-            const QString problem = spillArchive(id, spill);
+            const QString problem =
+                spillArchive(id, spill, m_conversation->archivedItems(), m_conversation->archivedTurns());
             if (problem.isEmpty()) {
+                m_conversation->markArchived(spill.items.size(), spill.history.size());
                 document = spill.kept;
                 bytes = QJsonDocument(document).toJson(QJsonDocument::Compact);
                 if (!m_archived) {
@@ -1068,7 +1070,7 @@ bool AiChats::hasArchive(const QString& id) const
     return false;
 }
 
-QString AiChats::spillArchive(const QString& id, const AiChatSpill& spill)
+QString AiChats::spillArchive(const QString& id, const AiChatSpill& spill, qsizetype fromItem, qsizetype fromTurn)
 {
     const std::filesystem::path file = archiveLinesOf(id);
     std::error_code made;
@@ -1086,22 +1088,29 @@ QString AiChats::spillArchive(const QString& id, const AiChatSpill& spill)
         return tr("the archive file cannot be reached");
     }
     QByteArray lines;
+    qsizetype firstItem = std::max<qsizetype>(0, fromItem);
+    qsizetype firstTurn = std::max<qsizetype>(0, fromTurn);
     if (size == 0) {
         const QJsonObject header{
             {u"format"_s, kArchiveFormat.toString()}, {u"version"_s, kVersion}, {u"id"_s, id}};
         lines += QJsonDocument(header).toJson(QJsonDocument::Compact);
         lines += '\n';
+        firstItem = 0;
+        firstTurn = 0;
     }
     const auto record = [&lines](QStringView kind, const QJsonValue& entry) {
         lines += QJsonDocument(QJsonObject{{u"kind"_s, kind.toString()}, {u"value"_s, entry}})
                      .toJson(QJsonDocument::Compact);
         lines += '\n';
     };
-    for (const QJsonValue& each : spill.items) {
-        record(u"item"_s, each);
+    for (qsizetype index = firstItem; index < spill.items.size(); ++index) {
+        record(u"item"_s, spill.items.at(index));
     }
-    for (const QJsonValue& each : spill.history) {
-        record(u"turn"_s, each);
+    for (qsizetype index = firstTurn; index < spill.history.size(); ++index) {
+        record(u"turn"_s, spill.history.at(index));
+    }
+    if (lines.isEmpty()) {
+        return {};
     }
     const AppendResult appended = appendLines(file, lines, size);
     if (appended == AppendResult::Ok) {
