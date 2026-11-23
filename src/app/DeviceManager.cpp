@@ -694,6 +694,9 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
         if (row.transported) {
             return tr("Online");
         }
+        if (row.reconnecting) {
+            return tr("Reconnecting");
+        }
         switch (row.state) {
         case adb::DeviceState::Device:
             return tr("Online");
