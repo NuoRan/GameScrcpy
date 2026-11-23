@@ -445,6 +445,39 @@ TEST_CASE("error bodies turn into a sentence with what the service says")
     CHECK(gs::app::aiNetworkProblem(QNetworkReply::ConnectionRefusedError, u"localhost"_s, {}).contains(u"localhost"));
 }
 
+TEST_CASE("R11: only an error that names pictures makes the reply offer a retry without them")
+{
+    const auto failure = [](int status, const char* body) { return gs::app::aiFailure(status, body); };
+
+    const AiReply image = failure(400, R"({"error": {"message": "Invalid content type. image_url is only supported by "
+                                                       "certain models.", "type": "invalid_request_error"}})");
+    CHECK(image.rejectedPictures);
+    CHECK(image.serviceSaid.contains(u"image_url"));
+
+    const AiReply picture = failure(
+        422, R"({"detail": [{"loc": ["body", "messages", 0, "content", 1], "msg": "This model does not support images"}]})");
+    CHECK(picture.rejectedPictures);
+    CHECK(picture.serviceSaid.contains(u"does not support images"));
+
+    const AiReply byCode = failure(400, R"({"error": {"message": "The input was refused.", "code": "image_too_large"}})");
+    CHECK(byCode.rejectedPictures);
+
+    const AiReply toolChoice = failure(
+        400, R"({"error": {"message": "tool_choice 'required' is not supported with this model when reasoning is on"}})");
+    CHECK_FALSE(toolChoice.rejectedPictures);
+    CHECK(toolChoice.serviceSaid.contains(u"tool_choice"));
+
+    const AiReply tooLong = failure(400, R"({"error": {"message": "This model's maximum context length is 128000"}})");
+    CHECK_FALSE(tooLong.rejectedPictures);
+
+    const AiReply otherStatus = failure(500, R"({"error": {"message": "image processing failed on our side"}})");
+    CHECK_FALSE(otherStatus.rejectedPictures);
+
+    const AiReply empty = failure(400, "");
+    CHECK_FALSE(empty.rejectedPictures);
+    CHECK(empty.problem.contains(u"HTTP 400"));
+}
+
 TEST_CASE("server-sent events split at any byte give the same events")
 {
     const QByteArray stream = ": keep-alive\r\n"
