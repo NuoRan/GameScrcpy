@@ -250,7 +250,7 @@ for (const line of lines ?? []) {
 }
 ```
 
-- `vision.recognize(引擎, 种类, 区域, 参数)` 在下一帧里识别（0.25 秒内没有新帧时用已经显示的那一帧）：`ocr` 读字、`detect` 找东西、`classify` 分辨画面。结果按引擎给的顺序列出，`x`、`y` 是中心、`width`、`height` 是大小，都是整个画面的比例，`confidence` 是 0～1；2 秒内没有画面时给 `null`。区域可以写 `res/resources.json` 里的区域名，省掉是整个画面。
+- `vision.recognize(引擎, 种类, 区域, 参数)` 在调用之后的下一帧里识别：`ocr` 读字、`detect` 找东西、`classify` 分辨画面。结果按引擎给的顺序列出，`x`、`y` 是中心、`width`、`height` 是大小，都是整个画面的比例，`confidence` 是 0～1；2 秒内没有新画面时以 `GS-API-021` 拒绝。区域可以写 `res/resources.json` 里的区域名，省掉是整个画面。
 - `vision.engines()` 列出引擎：`system` 是 Windows 自带的识字（参数 `language` 写 `en`、`zh-Hans` 这样的语言标签，默认用用户的语言；`words: true` 按词而不是按行给结果），其余是扩展提供的识别引擎 `<扩展 id>/<名字>`，带它认的种类与语言。`vision.engine(id)` 给出一个引擎，它的 `read()`、`detect()`、`classify()` 是 `recognize` 的简写。
 - 扩展的逻辑要权限 `device.screen`；只能在会话脚本里用（应用脚本没有手机，得到 `GS-API-073`）。一个引擎一次处理一张图，扩展的引擎超过 5 秒就不再等。
 - 错误：`GS-API-170`（没有这个引擎，或它的扩展关着、没载入）、`GS-API-171`（引擎不认这一种或这种语言）、`GS-API-172`（引擎、种类或参数不对）、`GS-API-173`（引擎失败或结果不对）、`GS-API-174`（超过 5 秒、还在处理上一张，或已经有 16 张在等）。

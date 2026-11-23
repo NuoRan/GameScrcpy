@@ -374,7 +374,7 @@ TEST_CASE("ADR-0112: vision.recognize takes a frame, runs the engine with the pa
 }
 
 TEST_CASE("ADR-0112: vision.recognize refuses an unknown engine, a kind it does not offer, bad arguments, logic "
-          "without a phone and an extension without device.screen, and gives null without a picture")
+          "without a phone and an extension without device.screen, and says when no new picture came")
 {
     Fixture fixture;
     const auto refused = [&fixture](const LogicCaller& caller, quint64 id, const QString& json) {
@@ -407,7 +407,7 @@ TEST_CASE("ADR-0112: vision.recognize refuses an unknown engine, a kind it does 
     fixture.shot = nullptr;
     fixture.ask(kPhone, 10, QStringLiteral(R"({"engine":"alice.finder/boss","kind":"detect"})"));
     REQUIRE(pumpUntil([&fixture] { return fixture.settled(10); }));
-    CHECK(fixture.answerTo(10) == u"null");
+    CHECK(fixture.refusalOf(10).startsWith(u"GS-API-021 "));
     fixture.grabbing = false;
     fixture.ask(kPhone, 11, QStringLiteral(R"({"engine":"alice.finder/boss","kind":"detect"})"));
     CHECK(fixture.answerTo(11) == u"null");

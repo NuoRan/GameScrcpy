@@ -220,7 +220,7 @@ struct RecordedVision::State {
     std::map<PatternKey, Pattern> patterns;
     std::map<std::uint64_t, Captured> captures;
     std::uint64_t lastCapture = 0;
-    std::map<std::string, vision::Glance> glances;
+    vision::GlanceTable glances{script::kMostChangeLooks};
     bool lost = false;
     std::uint64_t failed = 0;
 
@@ -497,16 +497,7 @@ script::VisionAnswer RecordedVision::changed(Microseconds at, const script::Chan
         area.empty()
             ? vision::Glance{}
             : vision::glanceOf(vision::ImageView(shot->luma.data(), shot->width, shot->height, shot->width).crop(area));
-    bool moved = false;
-    if (const auto found = state.glances.find(query.key); found != state.glances.end()) {
-        moved = vision::changedShare(found->second, seen) > query.threshold;
-        found->second = std::move(seen);
-    } else {
-        if (state.glances.size() >= script::kMostChangeLooks) {
-            state.glances.clear();
-        }
-        state.glances.emplace(query.key, std::move(seen));
-    }
+    const bool moved = state.glances.look(query.key, std::move(seen), query.threshold);
     return {.json = moved ? "true" : "false"};
 }
 

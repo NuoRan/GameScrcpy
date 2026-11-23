@@ -809,7 +809,8 @@ void VisionEngines::framed(const Key& key, std::shared_ptr<const media::LumaSnap
         return;
     }
     if (shot == nullptr) {
-        answer(key, QStringLiteral("null"));
+        refuse(key, QStringLiteral("GS-API-021 no new picture came while waiting for one: the picture has not been "
+                                   "updated since the query"));
         return;
     }
     const auto engine = m_engines.find(found->second.engine);

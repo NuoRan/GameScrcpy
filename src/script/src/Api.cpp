@@ -3466,6 +3466,8 @@ constexpr Failure kFindFailures[] = {
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
     {"GS-API-017", "the threshold is not from 0 to 1, or max is not from 1 to 64", "Use a ratio and a whole number."},
     {"GS-API-019", "match is not \"color\" or \"grey\"", "Write one of the two."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 
@@ -3482,6 +3484,8 @@ constexpr Failure kFindColorFailures[] = {
     {"GS-API-002", "the region is outside the picture", "Regions are picture ratios."},
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
     {"GS-API-017", "the tolerance is not from 0 to 1", "Use a ratio."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 
@@ -3515,6 +3519,8 @@ constexpr Failure kWaitFindFailures[] = {
     {"GS-API-003", "the time is out of range", "Pass milliseconds in the range given."},
     {"GS-API-017", "the threshold is not from 0 to 1, or max is not from 1 to 64", "Use a ratio and a whole number."},
     {"GS-API-019", "match is not \"color\" or \"grey\"", "Write one of the two."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Failure kWatchFailures[] = {
@@ -3525,6 +3531,8 @@ constexpr Failure kWatchFailures[] = {
                    "from vision.capture()",
      "Use a name made in the vision workbench, or a relative path such as \"res/chest.png\"."},
     {"GS-API-018", "there is no template or region with that name", "Use a name from res/resources.json."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kPickColorParams[] = {
@@ -3542,6 +3550,8 @@ constexpr Failure kPickColorFailures[] = {
     {"GS-API-002", "the position is not a point inside the picture", "Pass a point such as point(0.5, 0.5)."},
     {"GS-API-011", "the options are not an object", "Pass a plain object."},
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Failure kMatchColorFailures[] = {
@@ -3552,6 +3562,8 @@ constexpr Failure kMatchColorFailures[] = {
     {"GS-API-011", "the options are not an object", "Pass a plain object."},
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
     {"GS-API-017", "the tolerance is not from 0 to 1", "Use a ratio."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kCaptureParams[] = {
@@ -3564,6 +3576,8 @@ constexpr Failure kCaptureFailures[] = {
     {"GS-API-020", "res/resources.json cannot be read or is not valid", "Open the vision workbench, or fix the file."},
     {"GS-API-011", "the options are not an object", "Pass a plain object."},
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kChangedParams[] = {
@@ -3577,6 +3591,8 @@ constexpr Failure kChangedFailures[] = {
     {"GS-API-011", "the options are not an object", "Pass a plain object."},
     {"GS-API-017", "the threshold is not from 0 to 1", "Use a ratio."},
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kOnChangeParams[] = {
@@ -3593,6 +3609,8 @@ constexpr Failure kOnChangeFailures[] = {
     {"GS-API-002", "the region is outside the picture", "Regions are picture ratios."},
     {"GS-API-018", "there is no region with that name", "Use a name from res/resources.json."},
     {"GS-API-017", "the threshold is not from 0 to 1", "Use a ratio."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kReadTextParams[] = {
@@ -3611,6 +3629,8 @@ constexpr Failure kReadTextFailures[] = {
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
     {"GS-API-039", "this computer has no text recognition for the language, or Windows could not read the picture",
      "Add the language in Windows Settings, Time & language, Language & region, or name one the computer has."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Failure kFindTextFailures[] = {
@@ -3624,6 +3644,8 @@ constexpr Failure kFindTextFailures[] = {
     {"GS-API-003", "the timeout is not more than 0 and at most 10000", "Pass milliseconds."},
     {"GS-API-039", "this computer has no text recognition for the language, or Windows could not read the picture",
      "Add the language in Windows Settings, Time & language, Language & region, or name one the computer has."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-001", "no phone is connected to this script", "Start the script on a phone that is mirroring."},
 };
 constexpr Param kVisionRecognizeParams[] = {
@@ -3653,6 +3675,8 @@ constexpr Failure kVisionRecognizeFailures[] = {
     {"GS-API-174", "the engine took longer than 5 seconds, is still working on an earlier picture, or has 16 pictures "
                    "waiting already",
      "Pass a smaller region, or ask less often."},
+    {"GS-API-021", "no new picture came within the timeout: the picture has not been updated since the query",
+     "Check that the phone is mirroring and its picture is not paused."},
     {"GS-API-002", "the region is outside the picture", "Regions are picture ratios."},
     {"GS-API-018", "there is no region with that name", "Use a name from res/resources.json."},
     {"GS-API-072", "the logic belongs to an extension whose manifest does not ask for the permission device.screen",
@@ -3665,32 +3689,32 @@ constexpr Failure kVisionEngineFailures[] = {
 
 constexpr Function kVision[] = {
     {"find", kFindParams, "Promise<Found | null>",
-     "Looks for a picture in the next frame, or in the picture already shown when no new frame comes within 0.25 s, "
-     "and resolves with the best place; null when it is not there, or when there is no picture before the timeout.",
+     "Looks for a picture in the next frame after the call and resolves with the best place; null when it is not "
+     "there, and rejects with GS-API-021 when no new picture comes within the timeout.",
      "const chest = await vision.find(\"res/chest.png\"); if (chest) await touch.tap(chest.x, chest.y);",
      &findNative, 0, kFindFailures},
     {"findAll", kFindParams, "Promise<Found[]>",
-     "Looks for every place a picture appears in the next frame (or the picture already shown), best first, without "
-     "overlapping matches.",
+     "Looks for every place a picture appears in the next frame after the call, best first, without overlapping "
+     "matches.",
      "const coins = await vision.findAll(\"res/coin.png\", { max: 8 });", &findNative, 1, kFindFailures},
     {"findColor", kFindColorParams, "Promise<Found | null>",
-     "Looks for a color in the next frame (or the picture already shown) and resolves with its largest group of "
-     "pixels: a pixel matches when its red, green and blue each differ from the color by at most tolerance times 255, "
-     "and matching pixels that touch, diagonally too, form one group. x and y are the center of the group's bounding "
-     "box, width and height its size, and score the share of matching pixels in that box; null when no pixel "
-     "matches, or when there is no picture before the timeout.",
+     "Looks for a color in the next frame after the call and resolves with its largest group of pixels: a pixel "
+     "matches when its red, green and blue each differ from the color by at most tolerance times 255, and matching "
+     "pixels that touch, diagonally too, form one group. x and y are the center of the group's bounding box, width "
+     "and height its size, and score the share of matching pixels in that box; null when no pixel matches, and "
+     "rejects with GS-API-021 when no new picture comes within the timeout.",
      "const banner = await vision.findColor(\"#F5C542\", { tolerance: 0.15 }); if (banner) await touch.tap(banner.x, "
      "banner.y);",
      &findColorNative, 0, kFindColorFailures},
     {"pickColor", kPickColorParams, "Promise<HexColor | null>",
-     "Reads the color of one pixel in the next frame, or in the picture already shown when no new frame comes within "
-     "0.25 s, and resolves with it written \"#RRGGBB\"; null when there is no picture before the timeout.",
+     "Reads the color of one pixel in the next frame after the call and resolves with it written \"#RRGGBB\"; null "
+     "when there is no such pixel, and rejects with GS-API-021 when no new picture comes within the timeout.",
      "const sky = await vision.pickColor(point(0.5, 0.05)); log.info(\"sky\", sky);", &pixelColorNative, 0,
      kPickColorFailures},
     {"matchColor", kMatchColorParams, "Promise<boolean>",
-     "Checks one pixel in the next frame (or the picture already shown) against a color: true when its red, green "
-     "and blue each differ from the color by at most tolerance times 255; false when they do not, or when there is "
-     "no picture before the timeout.",
+     "Checks one pixel in the next frame after the call against a color: true when its red, green and blue each "
+     "differ from the color by at most tolerance times 255, false when they do not, and rejects with GS-API-021 when "
+     "no new picture comes within the timeout.",
      "if (await vision.matchColor(point(0.9, 0.1), \"#E53935\")) await touch.tap(0.9, 0.1);", &pixelColorNative, 1,
      kMatchColorFailures},
     {"waitFor", kWaitFindParams, "Promise<Found | null>",
@@ -3712,14 +3736,15 @@ constexpr Function kVision[] = {
      "vision.watch(\"res/revive.png\", (found) => touch.tap(found), () => log.info(\"gone\"));", nullptr, 0,
      kWatchFailures},
     {"capture", kCaptureParams, "Promise<CapturedImage | null>",
-     "Takes part of the next frame, or of the picture already shown when no new frame comes within 0.25 s, as an "
-     "image: look for it later with find(), show it with ui.image() or keep it with save(). Resolves with null when "
-     "there is no picture before the timeout. A script keeps its 8 latest images; older ones can no longer be used.",
+     "Takes part of the next frame after the call as an image: look for it later with find(), show it with "
+     "ui.image() or keep it with save(). Resolves with null when the frame has no color, and rejects with GS-API-021 "
+     "when no new picture comes within the timeout. A script keeps its 8 latest images; older ones can no longer be "
+     "used.",
      "const before = await vision.capture(res.region(\"Score\"));", nullptr, 0, kCaptureFailures},
     {"changed", kChangedParams, "Promise<boolean>",
-     "Looks at part of the next frame (or the picture already shown) and compares it with how it looked the last "
-     "time changed() looked at the same region: true when it changed. The first look only remembers it and resolves "
-     "with false, as does a look without a picture before the timeout.",
+     "Looks at part of the next frame after the call and compares it with how it looked the last time changed() "
+     "looked at the same region: true when it changed. The first look only remembers it and resolves with false; a "
+     "look rejects with GS-API-021 when no new picture comes within the timeout.",
      "if (await vision.changed(res.region(\"Score\"))) log.info(\"the score changed\");", &changedNative, 0,
      kChangedFailures},
     {"onChange", kOnChangeParams, "Subscription",
@@ -3727,19 +3752,19 @@ constexpr Function kVision[] = {
      "look only remembers it. dispose() stops looking.",
      "vision.onChange(res.region(\"Chat\"), () => ui.notify(\"New message\"));", nullptr, 0, kOnChangeFailures},
     {"readText", kReadTextParams, "Promise<TextResult | null>",
-     "Reads the text in the next frame, or in the picture already shown when no new frame comes within 0.25 s, with "
-     "the text recognition that comes with Windows, and resolves with each line and where it is; null when there is "
-     "no picture before the timeout. Chinese and Japanese characters are joined without spaces, other words with one. "
+     "Reads the text in the next frame after the call with the text recognition that comes with Windows, and "
+     "resolves with each line and where it is; rejects with GS-API-021 when no new picture comes within the timeout. "
+     "Chinese and Japanese characters are joined without spaces, other words with one. "
      "Name the language the game is written in: Chinese recognition reads English words poorly and English "
      "recognition cannot read Chinese. Reading a whole picture can take a few tenths of a second, so give a region "
      "when you can.",
      "const gold = await vision.readText({ region: res.region(\"Gold\") }); if (gold) log.info(gold.text);",
      &readTextNative, 0, kReadTextFailures},
     {"findText", kFindTextParams, "Promise<Found | null>",
-     "Reads the text in the next frame (or the picture already shown) and resolves with where a line says it: a line "
-     "that says only that comes first, then the first line from the top that contains it, ignoring capitals and "
-     "spaces. The place covers the words that say it and score is always 1; null when no line says it, or when there "
-     "is no picture before the timeout.",
+     "Reads the text in the next frame after the call and resolves with where a line says it: a line that says only "
+     "that comes first, then the first line from the top that contains it, ignoring capitals and "
+     "spaces. The place covers the words that say it and score is always 1; null when no line says it, and rejects "
+     "with GS-API-021 when no new picture comes within the timeout.",
      "const ok = await vision.findText(\"OK\"); if (ok) await touch.tap(ok);", &readTextNative, 1,
      kFindTextFailures},
     {"engines", {}, "readonly VisionEngineInfo[]",
@@ -3748,9 +3773,10 @@ constexpr Function kVision[] = {
      "for (const engine of vision.engines()) log.info(engine.id, engine.kinds.join(\", \"));"},
     {"recognize", kVisionRecognizeParams, "Promise<readonly VisionResult[] | null>",
      "Recognizes text (\"ocr\"), things (\"detect\") or what the picture shows (\"classify\") with an engine, in the "
-     "next frame or in the picture already shown when no new frame comes within 0.25 s, and resolves with what it "
+     "next frame after the call, and resolves with what it "
      "found, in the order the engine gives: x and y are the middle and width and height the size, as ratios of the "
-     "whole picture, and confidence goes from 0 to 1. Resolves with null when there is no picture within 2 seconds. "
+     "whole picture, and confidence goes from 0 to 1. Rejects with GS-API-021 when no new picture comes within the "
+     "timeout. "
      "An engine works on one picture at a time and stops waiting for an extension's engine after 5 seconds. The "
      "logic of an extension needs the permission device.screen.",
      "const lines = await vision.recognize(\"system\", \"ocr\", res.region(\"Chat\"), { language: \"en\" }); for "
@@ -4293,8 +4319,7 @@ constexpr Namespace kNamespaces[] = {
      "logic of an extension needs the permission speech.listen to listen.",
      kSpeech},
     {"window", "The phone's mirror window.", kWindow},
-    {"vision", "Finding pictures in the phone's picture: the next frame, or the picture already shown when none comes "
-               "within 0.25 s.",
+    {"vision", "Finding pictures in the phone's picture, in the frame that comes after each look.",
      kVision},
     {"res", "The named points, regions and paths of the profile, kept in res/resources.json by the vision workbench.",
      kRes},

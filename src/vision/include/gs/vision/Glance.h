@@ -2,7 +2,10 @@
 
 #include "gs/vision/Image.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace gs::vision {
@@ -22,5 +25,23 @@ struct Glance {
 
 [[nodiscard]] Glance glanceOf(ImageView source);
 [[nodiscard]] double changedShare(const Glance& before, const Glance& after) noexcept;
+
+class GlanceTable
+{
+public:
+    explicit GlanceTable(std::size_t most);
+
+    [[nodiscard]] bool look(const std::string& key, Glance seen, double threshold);
+
+private:
+    struct Entry {
+        Glance glance;
+        std::uint64_t used = 0;
+    };
+
+    std::size_t m_most;
+    std::uint64_t m_clock = 0;
+    std::map<std::string, Entry> m_entries;
+};
 
 }

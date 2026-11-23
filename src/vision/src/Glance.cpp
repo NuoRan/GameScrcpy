@@ -67,4 +67,28 @@ double changedShare(const Glance& before, const Glance& after) noexcept
     return static_cast<double>(changed) / static_cast<double>(before.luma.size());
 }
 
+GlanceTable::GlanceTable(std::size_t most) : m_most(std::max<std::size_t>(most, 1)) {}
+
+bool GlanceTable::look(const std::string& key, Glance seen, double threshold)
+{
+    const auto found = m_entries.find(key);
+    if (found != m_entries.end()) {
+        const bool changed = changedShare(found->second.glance, seen) > threshold;
+        found->second.glance = std::move(seen);
+        found->second.used = ++m_clock;
+        return changed;
+    }
+    if (m_entries.size() >= m_most) {
+        auto oldest = m_entries.begin();
+        for (auto entry = m_entries.begin(); entry != m_entries.end(); ++entry) {
+            if (entry->second.used < oldest->second.used) {
+                oldest = entry;
+            }
+        }
+        m_entries.erase(oldest);
+    }
+    m_entries.emplace(key, Entry{.glance = std::move(seen), .used = ++m_clock});
+    return false;
+}
+
 }
