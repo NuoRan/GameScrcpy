@@ -22,7 +22,7 @@ std::int64_t nowUs() noexcept
 
 UiStallProbe::UiStallProbe(QObject* parent) : QObject(parent)
 {
-    m_beat.setInterval(kBeatIntervalMs);
+    m_beat.setInterval(kBeatIntervalMs); // source-rule-allow R9: the heartbeat is what the stall probe measures
     m_beat.setTimerType(Qt::CoarseTimer);
     connect(&m_beat, &QTimer::timeout, this, &UiStallProbe::beat);
 }

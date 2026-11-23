@@ -766,9 +766,9 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
             emit replayChanged();
         }
     });
-    m_live.setInterval(kLiveMs);
+    m_live.setInterval(kLiveMs); // source-rule-allow R9: the live panel shows the script's values at a fixed rate while it runs
     connect(&m_live, &QTimer::timeout, this, &ScriptWorkbench::refreshLive);
-    m_debugFrames.setInterval(kDebugFrameMs);
+    m_debugFrames.setInterval(kDebugFrameMs); // source-rule-allow R9: the recorded debug frames are taken at a fixed rate while recording
     connect(&m_debugFrames, &QTimer::timeout, this, &ScriptWorkbench::takeDebugFrame);
     connect(&m_record, &DebugRecord::changed, this, [this] {
         if (!m_record.opened()) {

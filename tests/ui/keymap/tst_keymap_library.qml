@@ -16,6 +16,7 @@ Item {
         property var editor: null
 
         function initTestCase() {
+            failOnWarning(/.?/)
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/KeymapEditor.qml"))
             compare(component.status, Component.Ready, component.errorString())
             test.editor = component.createObject(root, {

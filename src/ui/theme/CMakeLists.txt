@@ -19,4 +19,5 @@ qt_add_qml_module(gs_ui_theme
         TextStyle.qml
         Typography.qml
 )
+gs_quiet_qmlcachegen_warnings(gs_ui_theme)
 gs_apply_compiler_policy(gs_ui_theme)

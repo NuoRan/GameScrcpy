@@ -960,9 +960,13 @@ int main(int argc, char* argv[])
         if (graphics->warp()) {
             std::printf("software rendering: the presentation rate of the two windows is printed, not judged\n");
         } else {
-            bothPresent = firstRate >= 0.5 * decodedRate && secondRate >= 0.5 * decodedRate;
+            constexpr double kWindowFloor = 0.9;
+            bothPresent = firstRate >= kWindowFloor * decodedRate && secondRate >= kWindowFloor * decodedRate;
             if (!bothPresent) {
-                std::fprintf(stderr, "a window sharing the device stopped keeping up with the video\n");
+                std::fprintf(stderr,
+                             "a window sharing the device stopped keeping up with the video: each window must present "
+                             "at least %.0f%% of the decoded frames (about %d frames of the 3 s recording)\n",
+                             kWindowFloor * 100.0, static_cast<int>(kWindowFloor * static_cast<double>(decodedFrames)));
             }
         }
     }

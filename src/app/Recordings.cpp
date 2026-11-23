@@ -525,7 +525,7 @@ Recordings::Recordings(AppSettings& settings, QObject* parent)
 {
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
-    m_clock.setInterval(kClockMs);
+    m_clock.setInterval(kClockMs); // source-rule-allow R9: the recording clock shows the elapsed time while it records
     connect(&m_clock, &QTimer::timeout, this, &Recordings::tick);
     connect(&m_settings, &AppSettings::valuesChanged, this, &Recordings::locationChanged);
 }

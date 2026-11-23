@@ -128,7 +128,7 @@ MirrorWindow::MirrorWindow(const render::GraphicsDevice& graphics, std::shared_p
     m_titleRest.setSingleShot(true); // source-rule-allow R9: resting on the title bar is what shows the toolbar
     m_titleRest.setInterval(kTitleRest);
     connect(&m_titleRest, &QTimer::timeout, this, &MirrorWindow::titleRested);
-    m_clipGuard.setInterval(kClipCheck);
+    m_clipGuard.setInterval(kClipCheck); // source-rule-allow R9: Windows drops the cursor clip on its own and pinning it again is the only way
     connect(&m_clipGuard, &QTimer::timeout, this, &MirrorWindow::keepClip);
     QCoreApplication::instance()->installNativeEventFilter(this);
     resize(360, 720);

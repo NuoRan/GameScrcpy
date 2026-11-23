@@ -16,6 +16,7 @@ struct Trend {
     double growth = 0.0;
     double slope = 0.0;
     double peak = 0.0;
+    double span = 0.0;
 };
 
 [[nodiscard]] double medianOf(std::vector<double> values);

@@ -6,6 +6,8 @@ on:
     paths-ignore: ["*.md", "docs/**", ".github/ISSUE_TEMPLATE/**", ".github/PULL_REQUEST_TEMPLATE.md"]
   pull_request:
     paths-ignore: ["*.md", "docs/**", ".github/ISSUE_TEMPLATE/**", ".github/PULL_REQUEST_TEMPLATE.md"]
+  schedule:
+    - cron: "0 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,17 @@ jobs:
           modules: qtshadertools
           cache: true
 
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Java server for the direct interop test
+        working-directory: android
+        run: .\gradlew.bat :server:writeInteropArguments --console=plain
+
       - name: MSVC developer environment
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -54,6 +67,75 @@ jobs:
           $out
           if ($LASTEXITCODE -ne 0 -or ($out | Select-String -Pattern '^(Warning|Error):')) { exit 1 }
 
+  release-lto:
+    name: Release with LTO (build only)
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.10.1"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtshadertools
+          cache: true
+
+      - name: MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure and build the release preset
+        shell: pwsh
+        run: |
+          $env:GS_QT_DIR = $env:QT_ROOT_DIR
+          cmake --preset msvc-release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset msvc-release
+
+  asan:
+    name: AddressSanitizer (weekly and manual, unit tests)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
+      GS_FORCE_WARP: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.10.1"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtshadertools
+          cache: true
+
+      - name: MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure and build with AddressSanitizer
+        shell: pwsh
+        run: |
+          $env:GS_QT_DIR = $env:QT_ROOT_DIR
+          cmake --preset msvc-asan
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset msvc-asan
+
+      - name: Unit tests under AddressSanitizer
+        shell: pwsh
+        run: |
+          ctest --preset msvc-asan --output-on-failure -E "^(gs_app_smoke|gs_app_smoke_mirror|gs_video_render_probe|gs_video_render_sharpness|gs_video_render_filters|gs_video_render_shared)$"
+
   android:
     name: Android (protocol, server, companion)
     runs-on: ubuntu-24.04
@@ -71,3 +153,10 @@ jobs:
       - name: Build, test and lint
         working-directory: android
         run: ./gradlew build --continue --console=plain
+
+      - name: Server build stays under 256 KB (SRV-009)
+        working-directory: android/server/build/outputs/apk/release
+        run: |
+          size=$(stat -c %s server-release-unsigned.apk)
+          echo "server build: $size bytes"
+          test "$size" -lt 262144

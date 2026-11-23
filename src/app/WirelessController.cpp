@@ -62,9 +62,9 @@ WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings
 {
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
-    m_discovery.setInterval(kDiscoveryInterval);
+    m_discovery.setInterval(kDiscoveryInterval); // source-rule-allow R9: wireless adb services are looked up again; adb has no discovery event
     connect(&m_discovery, &QTimer::timeout, this, &WirelessController::poll);
-    m_networkRounds.setInterval(kNetworkRound);
+    m_networkRounds.setInterval(kNetworkRound); // source-rule-allow R9: the probe round is the measurement itself
     connect(&m_networkRounds, &QTimer::timeout, this, &WirelessController::networkTick);
 }
 

@@ -118,7 +118,7 @@ Item {
 
     Timer {
         interval: 1000
-        repeat: true
+        repeat: true // source-rule-allow R9: the task list shows how long each run has been going
         running: page.visible && page.runs.length > 0
         onTriggered: page.now = Date.now()
     }

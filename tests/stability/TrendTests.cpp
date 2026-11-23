@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <vector>
 
 using gs::stability::TrendPoint;
@@ -44,4 +45,17 @@ TEST_CASE("endurance trend: a steady leak grows between the first and the last t
     const gs::stability::Trend spike = gs::stability::trendOf(spiky);
     CHECK(spike.growth == 0.0);
     CHECK(spike.peak == 80.0);
+}
+
+TEST_CASE("R10: the first and last third span the judged window, so a start-up ramp is not a leak")
+{
+    std::vector<TrendPoint> ramp;
+    for (int i = 0; i < 99; ++i) {
+        ramp.push_back({static_cast<double>(i), 100.0 + std::min(i, 27) * 0.5});
+    }
+    const gs::stability::Trend trend = gs::stability::trendOf(ramp);
+    CHECK(trend.span == doctest::Approx(66.0));
+    CHECK(trend.growth == doctest::Approx(5.5));
+    CHECK(trend.slope > 0.05);
+    CHECK(trend.peak == doctest::Approx(113.5));
 }

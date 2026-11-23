@@ -26,6 +26,15 @@ constexpr bool kAddressSanitizer = true;
 constexpr bool kAddressSanitizer = false;
 #endif
 
+#if defined(__SANITIZE_ADDRESS__)
+constexpr const char* kCrashTestName =
+    "REL-004 (skipped under AddressSanitizer: the sanitizer takes over SEH): a crash writes a minidump, a summary and "
+    "the log into a crash folder of its own";
+#else
+constexpr const char* kCrashTestName =
+    "REL-004: a crash writes a minidump, a summary and the log into a crash folder of its own";
+#endif
+
 class TemporaryDirectory
 {
 public:
@@ -58,8 +67,7 @@ std::string contentsOf(const std::filesystem::path& path)
 
 }
 
-TEST_CASE("REL-004: a crash writes a minidump, a summary and the log into a crash folder of its own" *
-          doctest::skip(kAddressSanitizer))
+TEST_CASE(kCrashTestName * doctest::skip(kAddressSanitizer))
 {
     const TemporaryDirectory directory;
     const std::filesystem::path crashes = directory.path() / "crashes";

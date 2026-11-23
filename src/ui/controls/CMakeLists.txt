@@ -58,5 +58,6 @@ qt_add_qml_module(gs_ui_controls
         Tooltip.qml
         Workbench.qml
 )
+gs_quiet_qmlcachegen_warnings(gs_ui_controls)
 target_link_libraries(gs_ui_controls PRIVATE Qt6::QuickTemplates2)
 gs_apply_compiler_policy(gs_ui_controls)

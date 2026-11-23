@@ -183,7 +183,7 @@ NetAccess::NetAccess(QObject* parent)
         .tell = [](std::uint64_t logic, const QString& kind, const QString& id,
                    const QString& json) { static_cast<void>(LogicServices::instance().tell(logic, kind, id, json)); },
     };
-    m_sweep.setInterval(kSweepMs);
+    m_sweep.setInterval(kSweepMs); // source-rule-allow R9: network requests time out and a socket that never answers reports nothing by event
     connect(&m_sweep, &QTimer::timeout, this, &NetAccess::sweep);
 }
 

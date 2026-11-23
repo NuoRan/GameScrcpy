@@ -196,7 +196,7 @@ ExtensionServices::ExtensionServices(QObject* parent)
                        : script::NodeAnswer{{}, "GS-API-060", "the extension that adds it is off or did not load"};
         },
     };
-    m_sweep.setInterval(kSweepMs);
+    m_sweep.setInterval(kSweepMs); // source-rule-allow R9: extension service calls time out and a socket that stays silent sends no event
     connect(&m_sweep, &QTimer::timeout, this, &ExtensionServices::sweep);
 }
 

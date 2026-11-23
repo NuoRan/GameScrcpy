@@ -33,7 +33,6 @@ function(gs_apply_compiler_policy target)
             /utf-8
             /external:W0
             /diagnostics:caret
-            /wd4702
         )
         if(GS_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE /WX)
@@ -45,4 +44,19 @@ function(gs_apply_compiler_policy target)
             _UNICODE
         )
     endif()
+endfunction()
+
+function(gs_quiet_qmlcachegen_warnings target)
+    if(NOT MSVC)
+        return()
+    endif()
+    get_target_property(sources ${target} SOURCES)
+    if(NOT sources)
+        return()
+    endif()
+    foreach(source IN LISTS sources)
+        if(source MATCHES "[.]rcc/qmlcache/.*[.]cpp$")
+            set_source_files_properties("${source}" TARGET_DIRECTORY ${target} PROPERTIES COMPILE_OPTIONS "/wd4702")
+        endif()
+    endforeach()
 endfunction()

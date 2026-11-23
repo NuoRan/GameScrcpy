@@ -11,4 +11,5 @@ qt_add_qml_module(gs_ui_icons
         Icon.qml
         IconPaths.js
 )
+gs_quiet_qmlcachegen_warnings(gs_ui_icons)
 gs_apply_compiler_policy(gs_ui_icons)
