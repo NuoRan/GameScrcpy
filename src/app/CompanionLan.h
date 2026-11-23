@@ -4,6 +4,7 @@
 #include "CompanionLink.h"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -61,9 +62,11 @@ public:
     CompanionLan(const CompanionLan&) = delete;
     CompanionLan& operator=(const CompanionLan&) = delete;
 
-    [[nodiscard]] bool listening() const noexcept { return m_listener != kNoSocket; }
+    [[nodiscard]] bool listening() const noexcept { return m_listener.load() != kNoSocket; }
     [[nodiscard]] std::uint16_t port() const noexcept { return m_port; }
     void expect(std::vector<LanExpectation> expectations);
+    void stop();
+    void detachHandler();
 
 private:
     static constexpr std::uintptr_t kNoSocket = ~std::uintptr_t{0};
@@ -81,12 +84,14 @@ private:
     void serve(Slot& slot);
 
     const std::shared_ptr<const CompanionApk> m_apk;
-    const Arrived m_arrived;
+    Arrived m_arrived;
     const bool m_loopbackOnly;
-    std::uintptr_t m_listener = kNoSocket;
+    std::atomic<std::uintptr_t> m_listener{kNoSocket};
     std::uint16_t m_port = 0;
     std::atomic<bool> m_closing{false};
     std::mutex m_mutex;
+    std::condition_variable m_handlerDone;
+    int m_handling = 0;
     std::vector<LanExpectation> m_expected;
     std::vector<OlderPhone> m_older;
     std::vector<std::shared_ptr<Slot>> m_slots;

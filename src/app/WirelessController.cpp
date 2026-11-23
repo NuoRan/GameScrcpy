@@ -7,6 +7,7 @@
 #include "QrPicture.h"
 
 #include <gs/adb/DeviceIdentity.h>
+#include <gs/base/Reaper.h>
 
 #include <QDebug>
 #include <QHostAddress>
@@ -68,6 +69,17 @@ WirelessController::WirelessController(adb::AdbClient adb, AppSettings& settings
 
 WirelessController::~WirelessController()
 {
+    {
+        const std::lock_guard gate(m_postMutex);
+        m_closing = true;
+    }
+    m_discovery.stop();
+    m_networkRounds.stop();
+    dropProbes();
+    for (std::jthread* task : {&m_connecting, &m_pairingTask, &m_lookup, &m_networkTask, &m_identifyTask,
+                               &m_disconnecting}) {
+        base::Reaper::shared().retireThread(*task);
+    }
     s_instance = nullptr;
 }
 
@@ -93,13 +105,13 @@ void WirelessController::connectTo(const QString& address)
     m_connected.clear();
     emit stateChanged();
     clearPairProblem();
+    base::Reaper::shared().retireThread(m_connecting);
     m_connecting = std::jthread([this, attempt, target, client = m_adb](const std::stop_token& stop) {
         adb::AdbResult<std::string> serial = client.connect(target.toStdString(), stop);
         if (stop.stop_requested()) {
             return;
         }
-        QMetaObject::invokeMethod(
-            this, [this, attempt, serial = std::move(serial)] { finished(attempt, serial); }, Qt::QueuedConnection);
+        post([this, attempt, serial = std::move(serial)] { finished(attempt, serial); });
     });
 }
 
@@ -116,6 +128,7 @@ void WirelessController::cancel()
 
 void WirelessController::disconnectDevice(const QString& serial)
 {
+    base::Reaper::shared().retireThread(m_disconnecting);
     m_disconnecting = std::jthread([serial = serial.toStdString(), client = m_adb] {
         (void)client.disconnect(serial);
     });
@@ -141,15 +154,13 @@ void WirelessController::startPairing(const QString& address, const QString& cod
     m_paired.clear();
     emit pairingChanged();
     clearProblem();
+    base::Reaper::shared().retireThread(m_pairingTask);
     m_pairingTask = std::jthread([this, attempt, target, code, byQrCode, client = m_adb](const std::stop_token& stop) {
         adb::AdbResult<std::string> result = client.pair(target.toStdString(), code.toStdString(), stop);
         if (stop.stop_requested()) {
             return;
         }
-        QMetaObject::invokeMethod(
-            this,
-            [this, attempt, target, byQrCode, result = std::move(result)] { paired(attempt, target, byQrCode, result); },
-            Qt::QueuedConnection);
+        post([this, attempt, target, byQrCode, result = std::move(result)] { paired(attempt, target, byQrCode, result); });
     });
 }
 
@@ -309,15 +320,24 @@ void WirelessController::poll()
         return;
     }
     m_querying = true;
-    m_lookup = std::jthread([this, client = m_adb] {
-        adb::AdbResult<std::vector<adb::WirelessService>> services = client.wirelessServices();
-        QMetaObject::invokeMethod(
-            this, [this, services = std::move(services)] { discovered(services); }, Qt::QueuedConnection);
+    const std::uint64_t attempt = ++m_lookupAttempt;
+    base::Reaper::shared().retireThread(m_lookup);
+    m_lookup = std::jthread([this, attempt, client = m_adb](const std::stop_token& stop) {
+        adb::AdbResult<std::vector<adb::WirelessService>> services = client.wirelessServices(stop);
+        if (stop.stop_requested()) {
+            return;
+        }
+        auto found = std::make_shared<adb::AdbResult<std::vector<adb::WirelessService>>>(std::move(services));
+        post([this, attempt, found] { discovered(attempt, *found); });
     });
 }
 
-void WirelessController::discovered(const adb::AdbResult<std::vector<adb::WirelessService>>& services)
+void WirelessController::discovered(std::uint64_t attempt,
+                                    const adb::AdbResult<std::vector<adb::WirelessService>>& services)
 {
+    if (attempt != m_lookupAttempt) {
+        return;
+    }
     m_querying = false;
     if (!m_discovering) {
         return;
@@ -403,6 +423,7 @@ void WirelessController::connectOverNetwork(const QString& serial, const QString
     m_networkAddress.clear();
     m_networkId.clear();
     setNetwork(QStringLiteral("enabling"));
+    base::Reaper::shared().retireThread(m_networkTask);
     m_networkTask = std::jthread([this, attempt, serial = serial.toStdString(), client = m_adb] {
         std::string id;
         std::optional<adb::AdbError> problem;
@@ -414,9 +435,9 @@ void WirelessController::connectOverNetwork(const QString& serial, const QString
         } else {
             problem = info.error();
         }
-        QMetaObject::invokeMethod(
-            this, [this, attempt, id = std::move(id), problem = std::move(problem)] { networkEnabled(attempt, id, problem); },
-            Qt::QueuedConnection);
+        post([this, attempt, id = std::move(id), problem = std::move(problem)] {
+            networkEnabled(attempt, id, problem);
+        });
     });
 }
 
@@ -503,6 +524,7 @@ void WirelessController::identify(std::vector<std::uint32_t> open)
 {
     m_identifying = true;
     const std::uint64_t attempt = m_networkAttempt;
+    base::Reaper::shared().retireThread(m_identifyTask);
     m_identifyTask = std::jthread([this, attempt, open = std::move(open), id = m_networkId,
                                    client = m_adb](const std::stop_token& stop) {
         std::vector<std::string> known;
@@ -535,10 +557,7 @@ void WirelessController::identify(std::vector<std::uint32_t> open)
             }
             rejected.push_back(host);
         }
-        QMetaObject::invokeMethod(
-            this,
-            [this, attempt, found, rejected = std::move(rejected)] { identified(attempt, found, rejected); },
-            Qt::QueuedConnection);
+        post([this, attempt, found, rejected = std::move(rejected)] { identified(attempt, found, rejected); });
     });
 }
 

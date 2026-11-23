@@ -629,7 +629,7 @@ CompanionLan::CompanionLan(std::shared_ptr<const CompanionApk> apk, Arrived arri
     int size = sizeof(address);
     getsockname(listener, reinterpret_cast<sockaddr*>(&address), &size);
     m_port = ntohs(address.sin_port);
-    m_listener = static_cast<std::uintptr_t>(listener);
+    m_listener.store(static_cast<std::uintptr_t>(listener));
     if (!m_loopbackOnly) {
         m_announcer = std::make_unique<Announcer>();
     }
@@ -639,10 +639,7 @@ CompanionLan::CompanionLan(std::shared_ptr<const CompanionApk> apk, Arrived arri
 
 CompanionLan::~CompanionLan()
 {
-    m_closing = true;
-    if (m_listener != kNoSocket) {
-        closesocket(static_cast<SOCKET>(m_listener));
-    }
+    stop();
     if (m_acceptor.joinable()) {
         m_acceptor.join();
     }
@@ -652,20 +649,43 @@ CompanionLan::~CompanionLan()
         taken.swap(m_slots);
     }
     for (const std::shared_ptr<Slot>& slot : taken) {
-        const std::lock_guard lock(slot->mutex);
-        if (slot->socket != nullptr) {
-            slot->socket->interrupt();
-        }
-    }
-    for (const std::shared_ptr<Slot>& slot : taken) {
         if (slot->thread.joinable()) {
             slot->thread.join();
         }
     }
     m_announcer.reset();
-    if (m_listener != kNoSocket) {
+    if (m_port != 0) {
         log::info(kLog, "stopped listening for the companion");
     }
+}
+
+void CompanionLan::stop()
+{
+    if (!m_closing.exchange(true)) {
+        log::info(kLog, "stopping the companion listener");
+    }
+    if (m_listener.load() != kNoSocket) {
+        closesocket(static_cast<SOCKET>(m_listener.load()));
+        m_listener.store(kNoSocket);
+    }
+    std::vector<std::shared_ptr<Slot>> open;
+    {
+        const std::lock_guard lock(m_mutex);
+        open = m_slots;
+    }
+    for (const std::shared_ptr<Slot>& slot : open) {
+        const std::lock_guard lock(slot->mutex);
+        if (slot->socket != nullptr) {
+            slot->socket->interrupt();
+        }
+    }
+}
+
+void CompanionLan::detachHandler()
+{
+    std::unique_lock lock(m_mutex);
+    m_arrived = {};
+    m_handlerDone.wait(lock, [this] { return m_handling == 0; });
 }
 
 void CompanionLan::expect(std::vector<LanExpectation> expectations)
@@ -688,7 +708,7 @@ void CompanionLan::expect(std::vector<LanExpectation> expectations)
 void CompanionLan::acceptLoop()
 {
     platform::setCurrentThreadName("gs-companion-lan");
-    const auto listener = static_cast<SOCKET>(m_listener);
+    const auto listener = static_cast<SOCKET>(m_listener.load());
     for (;;) {
         const SOCKET client = accept(listener, nullptr, nullptr);
         if (client == INVALID_SOCKET) {
@@ -854,8 +874,20 @@ void CompanionLan::serve(Slot& slot)
     arrival->welcome = *welcome;
     log::info(kLog, "[{}] a companion {} over the local network", arrival->serial,
               arrival->paired ? "paired" : "came back");
-    if (m_arrived) {
-        m_arrived(std::move(*arrival));
+    Arrived arrived;
+    {
+        const std::lock_guard lock(m_mutex);
+        if (m_arrived && !m_closing) {
+            arrived = m_arrived;
+            ++m_handling;
+        }
+    }
+    if (arrived) {
+        arrived(std::move(*arrival));
+        const std::lock_guard lock(m_mutex);
+        if (--m_handling == 0) {
+            m_handlerDone.notify_all();
+        }
     }
 }
 

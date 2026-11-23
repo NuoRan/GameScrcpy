@@ -4,6 +4,8 @@
 #include "LanHosts.h"
 #include "WirelessController.h"
 
+#include <gs/base/Reaper.h>
+
 #include <doctest/doctest.h>
 
 #include <QCoreApplication>
@@ -17,6 +19,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -272,4 +275,46 @@ TEST_CASE("2026-11-14: the phone is looked for on this computer's own networks, 
     CHECK(std::ranges::find(shared, ip(192, 168, 31, 70)) == shared.end());
 
     CHECK(lanHosts(home, 10).size() == 10);
+}
+
+TEST_CASE("R10: a wireless connect asked for while another one is running does not wait for it")
+{
+    const WirelessApplication application;
+    const TemporaryDirectory directory;
+    std::mutex mutex;
+    std::condition_variable going;
+    bool release = false;
+    FakeAdbServer adb([&](FakeConnection& connection) {
+        const std::string request = connection.readRequest();
+        if (request == "host:connect:192.168.1.20:41555") {
+            std::unique_lock lock(mutex);
+            going.wait(lock, [&release] { return release; });
+            connection.write("OKAY" + FakeConnection::prefixed("connected to 192.168.1.20:41555"));
+        } else if (request == "host:connect:192.168.1.30:5555") {
+            connection.write("OKAY" + FakeConnection::prefixed("connected to 192.168.1.30:5555"));
+        } else {
+            connection.write("FAIL" + FakeConnection::prefixed("unexpected request"));
+        }
+    });
+    {
+        AppSettings settings(directory.path());
+        WirelessController wireless(AdbClient(adb.port()), settings);
+        wireless.connectTo(QStringLiteral("192.168.1.20:41555"));
+        REQUIRE(adb.waitForConnections(1));
+
+        const auto before = std::chrono::steady_clock::now();
+        wireless.connectTo(QStringLiteral("192.168.1.30:5555"));
+        const auto spent = std::chrono::steady_clock::now() - before;
+        CHECK(spent < std::chrono::seconds(1));
+        CHECK(wireless.pendingAddress() == QStringLiteral("192.168.1.30:5555"));
+
+        {
+            const std::lock_guard lock(mutex);
+            release = true;
+        }
+        going.notify_all();
+        REQUIRE(waitUntil([&wireless] { return wireless.pendingAddress().isEmpty(); }));
+        CHECK(wireless.connectedAddress() == QStringLiteral("192.168.1.30:5555"));
+    }
+    gs::base::Reaper::shared().drain();
 }

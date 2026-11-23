@@ -4,6 +4,7 @@
 #include "UhidMouse.h"
 
 #include <gs/base/BuildInfo.h>
+#include <gs/base/Reaper.h>
 #include <gs/media/AudioPlayer.h>
 #include <gs/media/LumaSampler.h>
 #include <gs/media/Thumbnailer.h>
@@ -23,6 +24,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <shared_mutex>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -91,12 +93,22 @@ class SessionController::Bridge final : public session::SessionListener, private
 public:
     explicit Bridge(SessionController& controller) : m_controller(controller) {}
 
+    void detach()
+    {
+        const std::unique_lock gate(m_gate);
+        m_attached = false;
+    }
+
     void setAudioMuted(bool muted) noexcept { m_audio.setMuted(muted); }
     void setAudioVolume(float volume) noexcept { m_audio.setVolume(volume); }
     void setAudioTap(media::AudioTap tap) { m_audio.setTap(std::move(tap)); }
 
     void onVideoOpened() override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         const render::GraphicsDevice* graphics = m_controller.m_graphics;
         m_decoder = std::make_unique<media::VideoDecoder>(graphics != nullptr ? graphics->device() : nullptr);
         m_thumbnailer = std::make_unique<media::Thumbnailer>(graphics != nullptr ? graphics->device() : nullptr);
@@ -105,6 +117,10 @@ public:
 
     void onVideoClosed() override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         m_controller.m_snapshots->forget();
         m_previous = media::VideoFrame();
         m_sampler.reset();
@@ -116,6 +132,10 @@ public:
 
     void onVideoPacket(const protocol::MediaPacket& packet) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         keep(packet, protocol::MediaChannel::Video, m_videoHead, m_videoPrimed);
         if (const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session)) {
             if (UhidTouchSink* uhid = m_controller.m_uhidSink.get()) {
@@ -163,10 +183,21 @@ public:
         }
     }
 
-    void onVideoStall(const session::VideoStall& stall) override { m_controller.m_metrics.videoStall(stall); }
+    void onVideoStall(const session::VideoStall& stall) override
+    {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        m_controller.m_metrics.videoStall(stall);
+    }
 
     void onHeartbeat(const session::Heartbeat& heartbeat) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         m_controller.m_metrics.heartbeat(heartbeat);
     }
 
@@ -174,6 +205,10 @@ public:
 
     void onAudioPacket(const protocol::MediaPacket& packet) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         keep(packet, protocol::MediaChannel::Audio, m_audioHead, m_audioPrimed);
         if (const auto pushed = m_audio.push(packet); !pushed && m_audioWorking) {
             m_audioWorking = false;
@@ -183,17 +218,39 @@ public:
 
     void onAudioClosed() override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         m_audio.close();
         m_audioWorking = true;
         m_audioHead.clear();
     }
 
-    void onBulkOpened() override { bulkChanged(true); }
+    void onBulkOpened() override
+    {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        bulkChanged(true);
+    }
 
-    void onBulkClosed() override { bulkChanged(false); }
+    void onBulkClosed() override
+    {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        bulkChanged(false);
+    }
 
     void onStateChanged(const session::SessionState& state) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         if (state.phase == session::SessionPhase::Streaming) {
             m_controller.m_autoScreenOffPending.store(m_controller.m_autoScreenOff.load(std::memory_order_relaxed),
                                                      std::memory_order_release);
@@ -226,11 +283,18 @@ public:
             if (state.phase == session::SessionPhase::Streaming && std::exchange(controller->m_touchMissing, false)) {
                 emit controller->touchUnavailable();
             }
+            if (!controller->active() && controller->m_restartTransport.has_value()) {
+                controller->startQueued();
+            }
         }, Qt::QueuedConnection);
     }
 
     void onTransport(session::TransportKind kind) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, kind] {
             emit controller->transportUsed(kind);
         }, Qt::QueuedConnection);
@@ -238,6 +302,10 @@ public:
 
     void onWelcome(const protocol::Welcome& welcome) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         if (UhidTouchSink* uhid = m_controller.m_uhidSink.get()) {
             uhid->welcomed(welcome.capabilities);
             QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, phone = welcome.capabilities] {
@@ -281,6 +349,10 @@ public:
 
     void onMessage(const protocol::ToClientMessage& message) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         if (const auto* display = std::get_if<protocol::DisplayChanged>(&message)) {
             if (display->display.displayId != 0 || m_controller.showsAppDisplay()) {
                 return;
@@ -443,12 +515,20 @@ private:
 
     void onRestarted() override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         QMetaObject::invokeMethod(&m_controller, [controller = &m_controller] { emit controller->restarted(); },
                                   Qt::QueuedConnection);
     }
 
     void onFrame(media::VideoFrame frame) override
     {
+        const std::shared_lock gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
         m_controller.m_snapshots->offer(frame);
         m_controller.m_snapshots->poll();
         if (auto thumbnail = m_thumbnailer->collect()) {
@@ -538,6 +618,8 @@ private:
     static constexpr int kAssumedDensityDpi = 420;
 
     SessionController& m_controller;
+    std::shared_mutex m_gate;
+    bool m_attached = true;
     std::unique_ptr<media::VideoDecoder> m_decoder;
     std::unique_ptr<media::Thumbnailer> m_thumbnailer;
     std::unique_ptr<media::LumaSampler> m_sampler;
@@ -664,7 +746,13 @@ SessionController::~SessionController()
 {
     m_channel->setTouchObserver({});
     m_frames->setShownListener({});
+    if (m_bridge != nullptr) {
+        m_bridge->detach();
+    }
     releaseSession();
+    if (m_bridge != nullptr) {
+        base::Reaper::shared().retire(std::move(m_bridge));
+    }
 }
 
 void SessionController::releaseSession()
@@ -677,7 +765,9 @@ void SessionController::releaseSession()
         qInfo("%d touches on %s were ignored: the UHID touch screen takes %d fingers at most",
               m_uhidSink->ignoredContacts(), qUtf8Printable(m_serial), kUhidMaxContacts);
     }
-    m_session.reset();
+    if (m_session != nullptr) {
+        m_session->stop();
+    }
     m_uhidSink.reset();
     m_uhidWire.reset();
     m_aoaSink.reset();
@@ -685,6 +775,9 @@ void SessionController::releaseSession()
     m_extensionTouch.reset();
     m_noTouch.reset();
     m_controlSink.reset();
+    if (m_session != nullptr) {
+        base::Reaper::shared().retire(std::move(m_session));
+    }
 }
 
 ControlSink* SessionController::extensionSink(const std::string& key)
@@ -964,8 +1057,20 @@ bool SessionController::active() const noexcept
 void SessionController::start(session::TransportChoice transport, const settings::Settings& settings)
 {
     if (active()) {
+        const bool first = !m_restartTransport.has_value();
+        m_restartTransport = transport;
+        m_restartSettings = settings;
+        if (m_session) {
+            m_session->stop();
+        }
+        if (first) {
+            qInfo("%s is asked to connect while %s; it starts again once that session has stopped",
+                  qUtf8Printable(m_serial), session::phaseName(m_phase));
+        }
         return;
     }
+    m_restartTransport.reset();
+    m_restartSettings.reset();
     releaseSession();
     m_screenOff = false;
     m_phoneAwake = true;
@@ -1058,9 +1163,22 @@ void SessionController::start(session::TransportChoice transport, const settings
 
 void SessionController::stop()
 {
+    m_restartTransport.reset();
+    m_restartSettings.reset();
     if (m_session) {
         m_session->stop();
     }
+}
+
+void SessionController::startQueued()
+{
+    const std::optional<session::TransportChoice> transport = std::exchange(m_restartTransport, std::nullopt);
+    const std::optional<settings::Settings> settings = std::exchange(m_restartSettings, std::nullopt);
+    if (!transport || !settings) {
+        return;
+    }
+    qInfo("%s starts again now that the old session has stopped", qUtf8Printable(m_serial));
+    start(*transport, *settings);
 }
 
 void SessionController::showAppDisplay(const QString& package)
