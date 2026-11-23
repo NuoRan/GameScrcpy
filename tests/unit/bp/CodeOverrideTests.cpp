@@ -166,6 +166,22 @@ TEST_CASE("R10: reading a component folder finds the base code component on the 
     CHECK(gs::bp::findCodeMethod(*context, "plain") == nullptr);
 }
 
+TEST_CASE("R10: a component blueprint in the components folder finds its code base by the ref's name")
+{
+    TempFolder folder;
+    folder.write("components/combo/component.ts", kCode);
+    nlohmann::json file = componentFile(nlohmann::json::array());
+    file["component"]["base"] = "component:mine/combo";
+    folder.write("components/combo-bp/component.gsbp", file.dump());
+    const std::shared_ptr<const gs::bp::Context> context = gs::bp::readContext(
+        folder.root() / "components" / "combo-bp", "component.gsbp", bp_test::api(), &bp_test::labels());
+    REQUIRE(context != nullptr);
+    CHECK(context->baseRef == "mine/combo");
+    REQUIRE(context->codeMethods.size() == 3);
+    CHECK(context->codeMethods.front().name == "onCombo");
+    CHECK(gs::bp::findCodeMethod(*context, "strength") != nullptr);
+}
+
 TEST_CASE("R10: the override event of a code method shows its parameters and the picker lists the method")
 {
     const std::shared_ptr<gs::bp::Context> context = componentContext();

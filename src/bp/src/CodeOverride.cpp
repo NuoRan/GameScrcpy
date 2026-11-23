@@ -559,14 +559,15 @@ void readCodeOverride(Context& context, const std::filesystem::path& folder)
         return;
     }
     const std::size_t slash = context.baseRef.find('/');
-    if (slash == std::string::npos || slash == 0) {
+    const std::string name = slash == std::string::npos ? context.baseRef : context.baseRef.substr(slash + 1);
+    if (name.empty()) {
         return;
     }
-    const std::filesystem::path shelf = folder.parent_path();
-    if (shelf.filename().string() != context.baseRef.substr(0, slash)) {
-        return;
-    }
-    const std::filesystem::path base = shelf.parent_path() / std::filesystem::path(context.baseRef);
+    const std::string shelf = slash == std::string::npos ? std::string() : context.baseRef.substr(0, slash);
+    const std::filesystem::path parent = folder.parent_path();
+    const std::filesystem::path base = !shelf.empty() && parent.filename().string() == shelf
+                                           ? parent.parent_path() / std::filesystem::path(context.baseRef)
+                                           : parent / std::filesystem::path(name);
     for (const char* name : {"component.ts", "component.js"}) {
         const std::filesystem::path file = base / name;
         std::error_code failure;
