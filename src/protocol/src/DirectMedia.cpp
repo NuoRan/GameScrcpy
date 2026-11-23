@@ -103,7 +103,7 @@ Expected<AudioFragment, DecodeError> decodeAudioFragment(std::span<const std::ui
         return makeUnexpected(DecodeError::Truncated);
     }
     AudioFragment fragment;
-    fragment.packet = loadBigEndian<std::uint32_t>(datagram.subspan(kDatagramHeaderSize, 4));
+    fragment.packet = loadBigEndian<std::uint32_t>(datagram.subspan<kDatagramHeaderSize, 4>());
     if (datagram[kAudioCountOffset] != 0) {
         return makeUnexpected(DecodeError::OutOfRange);
     }

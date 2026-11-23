@@ -18,6 +18,7 @@ import com.gamescrcpy.protocol.Enums.ScreenshotProblem;
 import com.gamescrcpy.protocol.Enums.SystemPanelAction;
 import com.gamescrcpy.protocol.Enums.TouchAction;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Enums.VideoSource;
 
 public final class Messages {
