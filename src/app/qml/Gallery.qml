@@ -804,12 +804,14 @@ Window {
 
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Keep it shown"
+                        onToggled: checked = !checked
                     }
                     Switch {
                         id: lockDemo
 
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Camera locked"
+                        onToggled: checked = !checked
                     }
                     Caption {
                         anchors.verticalCenter: parent.verticalCenter

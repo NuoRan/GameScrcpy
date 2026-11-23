@@ -502,10 +502,7 @@ Item {
 
                 TapHandler {
                     enabled: root.usable
-                    onTapped: {
-                        toggle.toggle()
-                        root.send("change", toggle.checked)
-                    }
+                    onTapped: root.send("change", toggle.checked !== true)
                 }
             }
 
