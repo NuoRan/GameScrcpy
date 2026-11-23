@@ -91,6 +91,7 @@ public:
     }
     void onBulkOpened() override { record([&] { ++m_bulkOpenings; }); }
     void onBulkClosed() override { record([&] { ++m_bulkClosings; }); }
+    void onRestarted() override { record([&] { ++m_restarts; }); }
 
     bool waitForPhase(SessionPhase phase, std::size_t occurrences = 1,
                       std::chrono::milliseconds timeout = std::chrono::seconds(5))
@@ -139,6 +140,11 @@ public:
         return waitFor(timeout, [&] { return m_messages.size() >= count; });
     }
 
+    bool waitForRestarts(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_restarts >= count; });
+    }
+
     [[nodiscard]] std::vector<SessionPhase> phases() const
     {
         const std::lock_guard lock(m_mutex);
@@ -183,6 +189,7 @@ public:
     [[nodiscard]] bool audioThreadCorrect() const { return locked([&] { return m_audioThreadCorrect; }); }
     [[nodiscard]] std::size_t bulkOpenings() const { return locked([&] { return m_bulkOpenings; }); }
     [[nodiscard]] std::size_t bulkClosings() const { return locked([&] { return m_bulkClosings; }); }
+    [[nodiscard]] std::size_t restarts() const { return locked([&] { return m_restarts; }); }
 
 private:
     template <typename Read>
@@ -237,6 +244,7 @@ private:
     bool m_audioThreadCorrect = true;
     std::size_t m_bulkOpenings = 0;
     std::size_t m_bulkClosings = 0;
+    std::size_t m_restarts = 0;
 };
 
 }

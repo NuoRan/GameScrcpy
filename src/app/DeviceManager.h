@@ -669,6 +669,7 @@ private:
     void followTrial(const QString& serial, bool switched);
     [[nodiscard]] MirrorWindow* mirrorOf(const QString& serial) const;
     void releaseInput(const QString& serial);
+    void resetInputAfterRestart(const QString& serial);
     void syncCompanion(Row& row);
     void stopCompanion(Row& row);
     void companionNotice(const QString& serial, quint64 ticket, const CompanionNotice& notice);

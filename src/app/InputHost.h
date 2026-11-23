@@ -90,6 +90,7 @@ public:
     void unwatch(const ControlChannel* channel, const LaneObserver* observer, Microseconds now);
     void watchKeys(const ControlChannel* channel, const LaneObserver* observer, std::vector<input::InputSource> keys);
     void forget(const ControlChannel* channel, Microseconds now);
+    void resetInput(const ControlChannel* channel, Microseconds now);
 
     bool pressControl(const ControlChannel* channel, std::string_view id, bool down, Microseconds now);
     bool enableControl(const ControlChannel* channel, std::string_view id, bool on, Microseconds now);

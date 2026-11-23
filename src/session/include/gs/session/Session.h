@@ -71,6 +71,7 @@ public:
     virtual void onAudioPacket(const protocol::MediaPacket&) {}
     virtual void onBulkOpened() {}
     virtual void onBulkClosed() {}
+    virtual void onRestarted() {}
 };
 
 class Session
@@ -89,7 +90,7 @@ public:
 
     void setTouchWaitLimit(std::chrono::microseconds limit) noexcept;
 
-    bool requestKeyFrameIfDue();
+    bool needKeyFrame();
 
     template <typename M>
     bool send(const M& message)

@@ -149,21 +149,49 @@ public:
         m_touchWaitLimitUs.store(std::max<std::int64_t>(0, limit.count()), std::memory_order_relaxed);
     }
 
-    bool keyFrameRequestDue()
+    bool askForKeyFrameIfDue()
     {
         const std::int64_t nowUs = nowMicros();
+        {
+            const std::lock_guard lock(m_keyFrameMutex);
+            if (!m_keyFrameGate || !m_keyFrameGate->requestDue(nowUs)) {
+                return false;
+            }
+            m_keyFrameGate->noteRequest(nowUs);
+        }
+        return send(protocol::RequestKeyFrame{});
+    }
+
+    [[nodiscard]] std::optional<std::int64_t> keyFrameRequestUs()
+    {
         const std::lock_guard lock(m_keyFrameMutex);
         if (!m_keyFrameGate) {
-            return false;
+            return std::nullopt;
         }
-        if (!m_keyFrameGate->waiting()) {
+        return m_keyFrameGate->nextRequestUs();
+    }
+
+    bool needKeyFrame()
+    {
+        bool ask = false;
+        {
+            const std::lock_guard lock(m_keyFrameMutex);
+            if (!m_keyFrameGate) {
+                return false;
+            }
+            const std::int64_t nowUs = nowMicros();
+            if (m_keyFrameGate->need(nowUs)) {
+                ask = true;
+            } else if (m_keyFrameGate->requestDue(nowUs)) {
+                m_keyFrameGate->noteRequest(nowUs);
+                ask = true;
+            }
+        }
+        m_wake.notify_all();
+        if (!ask) {
             return true;
         }
-        if (!m_keyFrameGate->requestDue(nowUs)) {
-            return false;
-        }
-        m_keyFrameGate->noteRequest(nowUs);
-        return true;
+        return send(protocol::RequestKeyFrame{});
     }
 
     bool enqueue(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
@@ -286,9 +314,18 @@ private:
         auto nextPing = SteadyClock::now();
         auto nextReport = nextPing + m_options.reportInterval;
         while (true) {
+            if (askForKeyFrameIfDue()) {
+                log::debug(kLog, "[{}] still waiting for a key frame; asking again", m_id);
+            }
             {
                 std::unique_lock lock(m_eventMutex);
-                m_wake.wait_until(lock, stop, std::min(nextPing, nextReport),
+                auto deadline = std::min(nextPing, nextReport);
+                if (const auto nextUs = keyFrameRequestUs()) {
+                    const auto remaining =
+                        std::chrono::microseconds(std::max<std::int64_t>(0, *nextUs - nowMicros()));
+                    deadline = std::min(deadline, SteadyClock::now() + remaining);
+                }
+                m_wake.wait_until(lock, stop, deadline,
                                   [this] { return m_fatal.has_value() || m_lost.has_value(); });
                 if (stop.stop_requested()) {
                     return std::nullopt;
@@ -423,7 +460,8 @@ private:
             bulk = openBulk(**link, stop);
         }
         if (resuming && !welcome.resumed) {
-            log::warning(kLog, "[{}] the server started over instead of resuming", m_id);
+            log::info(kLog, "[{}] the server started over instead of resuming", m_id);
+            m_listener.onRestarted();
         }
 
         (*link)->control().setSendTimeout(m_options.pongTimeout);
@@ -691,6 +729,9 @@ private:
             }
             if (decision.keyFrameWait) {
                 m_listener.onKeyFrameWait(*decision.keyFrameWait);
+                if (*decision.keyFrameWait) {
+                    m_wake.notify_all();
+                }
             }
             if (decision.askKeyFrame) {
                 if (received->lostBefore != 0) {
@@ -720,16 +761,12 @@ private:
         while (true) {
             const auto frame = channel.receive();
             if (!frame) {
-                if (frame.error().error == ChannelError::Malformed) {
-                    log::warning(kLog, "[{}] malformed data on the bulk channel: {}", m_id,
-                                 protocol::errorName(frame.error().decode));
-                }
+                readerFailed(frame.error(), "bulk");
                 return;
             }
             const auto message = protocol::decodeToClientFrame(protocol::FrameContext::Bulk, *frame);
             if (!message) {
-                log::warning(kLog, "[{}] malformed data on the bulk channel: {}", m_id,
-                             protocol::errorName(message.error()));
+                readerFailed({ChannelError::Malformed, message.error()}, "bulk");
                 return;
             }
             m_listener.onMessage(*message);
@@ -920,9 +957,9 @@ void Session::setTouchWaitLimit(std::chrono::microseconds limit) noexcept
     m_impl->setTouchWaitLimit(limit);
 }
 
-bool Session::requestKeyFrameIfDue()
+bool Session::needKeyFrame()
 {
-    return m_impl->keyFrameRequestDue() && send(protocol::RequestKeyFrame{});
+    return m_impl->needKeyFrame();
 }
 
 bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly)

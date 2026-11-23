@@ -1208,3 +1208,114 @@ TEST_CASE("ADR-0115: a healthy control writer never refuses a touch frame")
     rig.session->stop();
     REQUIRE(rig.listener.waitForEnd());
 }
+
+TEST_CASE("R10: while it waits for a key frame the session asks again every 500 ms even when no packet arrives")
+{
+    FakeServerOptions serverOptions;
+    protocol::VideoSessionInfo info;
+    info.frameWidth = 1080;
+    info.frameHeight = 2400;
+    info.displayWidth = 1080;
+    info.displayHeight = 2400;
+    const std::array<std::uint8_t, 8> config{0, 0, 0, 1, 0x67, 0x42, 0x00, 0x1F};
+    const std::array<std::uint8_t, 7> held{0, 0, 0, 1, 0x41, 0x9A, 0x02};
+    serverOptions.videoPackets.push_back(*protocol::encodeVideoSession(1, info));
+    serverOptions.videoPackets.push_back(*protocol::encodeMediaConfig(protocol::MediaChannel::Video, 1, config));
+    serverOptions.videoPackets.push_back(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 33'000, 9'000, held));
+    FakeDeviceServer server(std::move(serverOptions));
+    RecordingListener listener;
+    Session session(std::make_unique<LossyHost>(server, 2, 3), withVideo(), listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(listener.waitForKeyFrameWaits(1));
+    CHECK(listener.keyFrameWaits() == std::vector<bool>{true});
+    REQUIRE(server.waitForReceived<protocol::RequestKeyFrame>(1));
+
+    REQUIRE(server.waitForReceived<protocol::RequestKeyFrame>(4, 2'500ms));
+
+    const std::array<std::uint8_t, 8> keyFrame{0, 0, 0, 1, 0x65, 0x88, 0x84, 0x01};
+    REQUIRE(server.sendVideoBytes(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {true, false}, 50'000, 9'000, keyFrame)));
+    REQUIRE(listener.waitForKeyFrameWaits(2));
+    CHECK(listener.keyFrameWaits() == std::vector<bool>{true, false});
+
+    const std::size_t askedCount = server.received<protocol::RequestKeyFrame>().size();
+    std::this_thread::sleep_for(1'200ms);
+    CHECK(server.received<protocol::RequestKeyFrame>().size() == askedCount);
+
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+}
+
+TEST_CASE("R10: needKeyFrame makes the session wait for one and ask again, and a key frame ends both")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.listener.waitForVideo(4));
+    CHECK(rig.listener.keyFrameWaits().empty());
+
+    CHECK(rig.session->needKeyFrame());
+    REQUIRE(rig.server.waitForReceived<protocol::RequestKeyFrame>(1));
+    REQUIRE(rig.server.waitForReceived<protocol::RequestKeyFrame>(3, 2'500ms));
+
+    const std::array<std::uint8_t, 8> keyFrame{0, 0, 0, 1, 0x65, 0x88, 0x84, 0x01};
+    REQUIRE(rig.server.sendVideoBytes(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {true, false}, 100'000, 9'000, keyFrame)));
+    REQUIRE(rig.listener.waitForStalls(1));
+    const auto stalls = rig.listener.stalls();
+    REQUIRE(stalls.size() == 1);
+    CHECK(stalls[0].keyFrameRequests >= 2);
+
+    const std::size_t asked = rig.server.received<protocol::RequestKeyFrame>().size();
+    std::this_thread::sleep_for(1'200ms);
+    CHECK(rig.server.received<protocol::RequestKeyFrame>().size() == asked);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK_FALSE(rig.session->needKeyFrame());
+}
+
+TEST_CASE("R10: a server that starts over instead of resuming is told to the listener")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    CHECK(rig.listener.restarts() == 0);
+
+    rig.server.setMode(FakeDeviceServer::Mode::Refuse);
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
+    REQUIRE(rig.host->waitForRestores(2));
+    rig.server.startOver();
+    rig.server.setMode(FakeDeviceServer::Mode::Normal);
+    rig.host->deviceReconnected();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
+    REQUIRE(rig.listener.waitForRestarts(1));
+    CHECK(rig.listener.restarts() == 1);
+    REQUIRE(rig.server.resumedFlags().size() >= 2);
+    CHECK_FALSE(rig.server.resumedFlags()[1]);
+    CHECK_FALSE(rig.listener.welcomes().back().resumed);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
+TEST_CASE("R10: malformed data on the bulk channel is a protocol error like on the other channels")
+{
+    SessionOptions options = withVideo();
+    options.bulk = true;
+    Rig rig(streamingServer(), options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.server.waitForBulkOpens(1));
+
+    const std::array<std::uint8_t, 6> unknown{0x89, 0x99, 0, 0, 0, 0};
+    REQUIRE(rig.server.sendBulkBytes(unknown));
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Failed));
+    const SessionFailure failure = *rig.listener.first(SessionPhase::Failed)->failure;
+    CHECK(failure.kind == FailureKind::ProtocolError);
+    CHECK(failure.detail.find("bulk") != std::string::npos);
+    CHECK(rig.listener.bulkClosings() == 1);
+}

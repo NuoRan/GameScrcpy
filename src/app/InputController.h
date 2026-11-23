@@ -74,6 +74,7 @@ public:
     void watchScriptKeys(const std::shared_ptr<ControlChannel>& channel, const std::shared_ptr<LaneObserver>& observer,
                          std::vector<input::InputSource> keys);
     void forget(const std::shared_ptr<ControlChannel>& channel);
+    void resetInput(const std::shared_ptr<ControlChannel>& channel);
     void setFollowers(const QString& master, const std::shared_ptr<ControlChannel>& channel,
                       const std::vector<SyncFollower>& followers);
     void post(std::function<void(InputHost& host, Microseconds now)> task);

@@ -1477,3 +1477,33 @@ TEST_CASE("the lock key reaches followers like any key, and locking from the win
     host.mouse({.dx = 12, .dy = 3}, 100000us);
     CHECK(sinkB.frames.size() > sent);
 }
+
+TEST_CASE("R10: a session that starts over on the phone releases the keys and fingers held on it")
+{
+    Rig rig;
+    rig.host.setActive(true, 0us);
+    rig.host.setCameraLock(input::Switch::On, 0us);
+    rig.host.key(kSpace, 1000us);
+    rig.host.mouse({.buttonFlags = input::rawmouse::kLeftDown}, 1100us);
+    REQUIRE(rig.host.activeTouches() == 2);
+
+    const std::size_t before = rig.sink.frames.size();
+    rig.host.resetInput(rig.channel.get(), 2000us);
+    CHECK(rig.host.activeTouches() == 0);
+    REQUIRE(rig.sink.frames.size() > before);
+    for (std::size_t i = before; i < rig.sink.frames.size(); ++i) {
+        for (const protocol::TouchPoint& point : rig.sink.frames[i].points) {
+            CHECK(point.action != protocol::TouchAction::Down);
+        }
+    }
+
+    const std::size_t released = rig.sink.frames.size();
+    rig.host.key(kSpaceUp, 3000us);
+    rig.host.mouse({.buttonFlags = input::rawmouse::kLeftUp}, 3100us);
+    CHECK(rig.sink.frames.size() == released);
+
+    rig.host.key(kSpace, 4000us);
+    CHECK(rig.host.activeTouches() == 1);
+    rig.host.key(kSpaceUp, 5000us);
+    CHECK(rig.host.activeTouches() == 0);
+}

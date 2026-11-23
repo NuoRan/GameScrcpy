@@ -411,6 +411,14 @@ void InputController::forget(const std::shared_ptr<ControlChannel>& channel)
     m_capture.post([host = &m_host, channel] { host->forget(channel.get(), platform::InputCapture::now()); });
 }
 
+void InputController::resetInput(const std::shared_ptr<ControlChannel>& channel)
+{
+    if (channel == nullptr) {
+        return;
+    }
+    m_capture.post([host = &m_host, channel] { host->resetInput(channel.get(), platform::InputCapture::now()); });
+}
+
 void InputController::setFollowers(const QString& master, const std::shared_ptr<ControlChannel>& channel,
                                    const std::vector<SyncFollower>& followers)
 {
