@@ -83,6 +83,7 @@ class ExtensionHost : public QObject
     Q_PROPERTY(QVariantMap addOns READ addOns NOTIFY addOnsChanged FINAL)
     Q_PROPERTY(int nativeRevision READ nativeRevision NOTIFY nativeChanged FINAL)
     Q_PROPERTY(QVariantList versionBlocked READ versionBlockedExtensions NOTIFY extensionsChanged FINAL)
+    Q_PROPERTY(QString addOnProblem READ addOnProblem NOTIFY addOnProblemChanged FINAL)
 
 public:
     enum class Mode : std::uint8_t { Normal, SafeRequested, SafeAfterCrash };
@@ -146,6 +147,8 @@ public:
     [[nodiscard]] int nativeRevision() const noexcept { return m_nativeRevision; }
     [[nodiscard]] QVariantList versionBlockedExtensions() const;
     [[nodiscard]] const ExtensionHealth& health() const noexcept { return *m_health; }
+    [[nodiscard]] QString addOnProblem() const { return m_addOnProblem; }
+    Q_INVOKABLE void reportAddOnProblem(const QString& problem);
     [[nodiscard]] std::string diagnosticsText() const;
     [[nodiscard]] std::vector<std::filesystem::path> crashFolders() const;
 
@@ -198,6 +201,7 @@ signals:
     void saveBusy();
     void nativeChanged();
     void addOnsChanged();
+    void addOnProblemChanged();
     void nativeStopped(const QString& name);
     void modulesFailed(const QString& name);
 
@@ -301,6 +305,7 @@ private:
     std::unique_ptr<NativeExtensions> m_native;
     std::unique_ptr<ExtensionHealth> m_health;
     int m_addOnsRevision = 0;
+    QString m_addOnProblem;
     int m_nativeRevision = 0;
     struct Announced {
         std::string version;

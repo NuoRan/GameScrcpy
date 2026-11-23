@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HardwareClaims.h"
+#include "JsonFile.h"
 #include "LogicServices.h"
 
 #include <gs/exthost/Module.h>
@@ -45,6 +46,8 @@ struct HardwareGrant {
 
     friend bool operator==(const HardwareGrant&, const HardwareGrant&) = default;
 };
+
+using HardwareGrants = std::map<QString, std::vector<HardwareGrant>>;
 
 struct HardwareReplies {
     std::function<void(std::uint64_t logic, quint64 request, const QString& json)> answer;
@@ -192,7 +195,9 @@ private:
     void showNextPick();
     void updateScan();
     void loadGrants();
-    void saveGrants() const;
+    [[nodiscard]] bool commitGrants(HardwareGrants next);
+    void takeGrants();
+    [[nodiscard]] bool grantsUnreadable() const;
     void answer(std::uint64_t logic, quint64 request, const QString& json) const;
     void refuse(std::uint64_t logic, quint64 request, const QString& message) const;
     void tell(std::uint64_t logic, const QString& handle, const QString& json) const;
@@ -228,6 +233,7 @@ private:
     std::shared_ptr<Shared> m_shared;
     std::unique_ptr<hardware::Backend> m_backend;
     std::filesystem::path m_grantsFile;
+    std::unique_ptr<JsonFile<HardwareGrants>> m_grants;
     HardwareReplies m_replies;
     Feed m_feed;
     Front m_front;

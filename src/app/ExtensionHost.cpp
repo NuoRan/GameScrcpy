@@ -1216,15 +1216,24 @@ bool ExtensionHost::setGlobalAddOnParam(const QString& id, const QString& name, 
     }
     settings::ExtensionStates states = m_settings.extensions();
     settings::GlobalAddOn& chosen = states[extension].addOns[attachment];
-    nlohmann::json params = chosen.params.empty() || !jsonNestingWithin(chosen.params, kMostJsonNesting)
-                                ? nlohmann::json::object()
-                                : nlohmann::json::parse(chosen.params, nullptr, false);
-    if (!params.is_object()) {
-        params = nlohmann::json::object();
+    nlohmann::json params = nlohmann::json::object();
+    if (!chosen.params.empty()) {
+        if (!jsonNestingWithin(chosen.params, kMostJsonNesting)) {
+            reportAddOnProblem(tr("The saved values of this add-on are nested too deeply to be read, so nothing was "
+                                  "changed. Clear them to start over."));
+            return false;
+        }
+        params = nlohmann::json::parse(chosen.params, nullptr, false);
+        if (params.is_discarded() || !params.is_object()) {
+            reportAddOnProblem(tr("The saved values of this add-on are not the JSON object GameScrcpy writes, so "
+                                  "nothing was changed. Clear them to start over."));
+            return false;
+        }
     }
     params[field] = value;
     std::string text = params.dump();
     if (text.size() > settings::GlobalAddOn::kMaxParamsLength) {
+        reportAddOnProblem(tr("These values are larger than an add-on can keep, so nothing was changed."));
         return false;
     }
     if (text == chosen.params) {
@@ -1233,7 +1242,17 @@ bool ExtensionHost::setGlobalAddOnParam(const QString& id, const QString& name, 
     chosen.params = std::move(text);
     m_settings.setExtensions(states);
     pushGlobals();
+    reportAddOnProblem(QString());
     return true;
+}
+
+void ExtensionHost::reportAddOnProblem(const QString& problem)
+{
+    if (problem == m_addOnProblem) {
+        return;
+    }
+    m_addOnProblem = problem;
+    emit addOnProblemChanged();
 }
 
 void ExtensionHost::pushGlobals()

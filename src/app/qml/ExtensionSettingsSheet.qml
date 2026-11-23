@@ -46,6 +46,8 @@ SettingsSheet {
     objectName: "extensionSettingsSheet"
     title: sheet.entry !== null ? sheet.entry.name : ""
     subtitle: qsTr("Extension · %1").arg(sheet.entry !== null ? sheet.entry.version : "")
+    statusText: ExtensionHost.addOnProblem !== "" ? qsTr("Not saved") : ""
+    statusTone: "bad"
     iconName: ExtensionLook.icon(sheet.lead)
     tone: ExtensionLook.tone(sheet.lead)
     alternativeText: sheet.restorable ? qsTr("Restore defaults") : ""
@@ -171,6 +173,17 @@ SettingsSheet {
         objectName: "extensionAddOns"
         title: qsTr("Add-ons for every profile")
         visible: sheet.addOns.length > 0
+
+        InlineAlert {
+            objectName: "addOnProblem"
+
+            Layout.fillWidth: true
+            visible: ExtensionHost.addOnProblem !== ""
+            tone: "bad"
+            title: ExtensionHost.addOnProblem
+            actionText: qsTr("Dismiss")
+            onActionTriggered: ExtensionHost.reportAddOnProblem("")
+        }
 
         Repeater {
             model: sheet.addOns.length

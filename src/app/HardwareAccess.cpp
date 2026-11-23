@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <mutex>
@@ -97,6 +98,12 @@ QString noPermission()
 QString notGranted()
 {
     return QStringLiteral("GS-API-081 the device has not been allowed; ask for it with hardware.request()");
+}
+
+QString grantsUnreadableText()
+{
+    return QStringLiteral("GS-API-089 the list of allowed devices cannot be read; the file is left as it is until it "
+                          "can be read, then try again");
 }
 
 QString notConnected(const QString& name)
@@ -932,30 +939,31 @@ bool HardwareAccess::allow(const QStringList& ids)
     const QString owner = ownerOf(pick.caller);
     QJsonArray chosen;
     bool changed = false;
+    HardwareGrants next;
     {
         const std::scoped_lock lock(m_shared->mutex);
-        std::vector<HardwareGrant>& list = m_shared->grants[owner];
-        for (const hardware::DeviceInfo& device : m_shared->present) {
-            if (!hardware::matches(device, pick.kind, pick.filters) || !ids.contains(QString::fromStdString(device.id))) {
+        next = m_shared->grants;
+    }
+    std::vector<HardwareGrant>& list = next[owner];
+    for (const hardware::DeviceInfo& device : present()) {
+        if (!hardware::matches(device, pick.kind, pick.filters) || !ids.contains(QString::fromStdString(device.id))) {
+            continue;
+        }
+        HardwareGrant grant{device.id, device.kind, displayName(device).toStdString()};
+        if (std::ranges::none_of(list, [&device](const HardwareGrant& each) { return each.id == device.id; })) {
+            if (list.size() >= kMostGrants) {
                 continue;
             }
-            HardwareGrant grant{device.id, device.kind, displayName(device).toStdString()};
-            if (std::ranges::none_of(list, [&device](const HardwareGrant& each) { return each.id == device.id; })) {
-                if (list.size() >= kMostGrants) {
-                    continue;
-                }
-                list.push_back(grant);
-                changed = true;
-            }
-            chosen.append(grantJson(grant));
+            list.push_back(grant);
+            changed = true;
         }
-        if (list.empty()) {
-            m_shared->grants.erase(owner);
-        }
+        chosen.append(grantJson(grant));
     }
-    if (changed) {
-        saveGrants();
-        emit grantsChanged();
+    if (list.empty()) {
+        next.erase(owner);
+    }
+    if (changed && !commitGrants(std::move(next))) {
+        return false;
     }
     answer(pick.caller.logic, pick.request, compactJson(QJsonDocument(chosen)));
     showNextPick();
@@ -976,15 +984,20 @@ void HardwareAccess::cancelPicker()
 bool HardwareAccess::forget(const QString& owner, const QString& id)
 {
     const std::string wanted = id.toStdString();
-    bool removed = false;
+    HardwareGrants next;
     {
         const std::scoped_lock lock(m_shared->mutex);
-        if (const auto found = m_shared->grants.find(owner); found != m_shared->grants.end()) {
-            removed = std::erase_if(found->second, [&wanted](const HardwareGrant& grant) { return grant.id == wanted; }) > 0;
-            if (found->second.empty()) {
-                m_shared->grants.erase(found);
-            }
+        next = m_shared->grants;
+    }
+    bool removed = false;
+    if (const auto found = next.find(owner); found != next.end()) {
+        removed = std::erase_if(found->second, [&wanted](const HardwareGrant& grant) { return grant.id == wanted; }) > 0;
+        if (found->second.empty()) {
+            next.erase(found);
         }
+    }
+    if (removed && !commitGrants(std::move(next))) {
+        return false;
     }
     std::vector<QString> closing;
     for (const auto& [handle, open] : m_handles) {
@@ -1004,8 +1017,6 @@ bool HardwareAccess::forget(const QString& owner, const QString& id)
         }
     }
     if (removed) {
-        saveGrants();
-        emit grantsChanged();
         if (!m_picks.empty()) {
             emit pickerChanged();
         }
@@ -1276,76 +1287,102 @@ void HardwareAccess::loadGrants()
     if (m_grantsFile.empty()) {
         return;
     }
-    std::string contents;
-    const std::error_code error = platform::readFile(m_grantsFile, kMostGrantsBytes, contents);
-    if (error) {
-        if (!platform::fileMissing(error)) {
-            log::warning("hardware", "the allowed devices could not be read (error {})", error.value());
-        }
-        return;
-    }
-    QJsonParseError problem;
-    const QJsonDocument document = QJsonDocument::fromJson(QByteArray::fromStdString(contents), &problem);
-    const QJsonObject root = document.object();
-    if (problem.error != QJsonParseError::NoError || !document.isObject() ||
-        root.value(u"format").toString() != fromView(kGrantsFormat) || root.value(u"version").toInt() != kGrantsVersion) {
-        log::warning("hardware", "the allowed devices file is not one GameScrcpy can read; starting with none");
-        return;
-    }
-    std::map<QString, std::vector<HardwareGrant>> loaded;
-    const QJsonObject owners = root.value(u"owners").toObject();
-    for (auto it = owners.begin(); it != owners.end(); ++it) {
-        if (!validOwner(it.key()) || !it.value().isArray()) {
-            continue;
-        }
-        std::vector<HardwareGrant> list;
-        for (const QJsonValue& entry : it.value().toArray()) {
-            const QJsonObject fields = entry.toObject();
-            const std::string id = fields.value(u"id").toString().toStdString();
-            const std::optional<hardware::Kind> kind =
-                hardware::kindNamed(fields.value(u"kind").toString().toStdString());
-            const std::string name = fields.value(u"name").toString().toStdString();
-            if (id.empty() || id.size() > kMostIdLength || !kind || name.size() > kMostNameLength ||
-                list.size() >= kMostGrants ||
-                std::ranges::find(list, id, &HardwareGrant::id) != list.end()) {
-                continue;
-            }
-            list.push_back({id, *kind, name});
-        }
-        if (!list.empty()) {
-            loaded.insert_or_assign(it.key(), std::move(list));
-        }
-    }
-    const std::scoped_lock lock(m_shared->mutex);
-    m_shared->grants = std::move(loaded);
+    m_grants = std::make_unique<JsonFile<HardwareGrants>>(
+        m_grantsFile,
+        JsonCodec<HardwareGrants>{
+            .category = "hardware",
+            .kind = StateFileKind::HardwareGrants,
+            .mostBytes = kMostGrantsBytes,
+            .setAsideWhenUnreadable = false,
+            .read =
+                [](std::string_view contents) {
+                    JsonRead<HardwareGrants> read;
+                    QJsonParseError problem;
+                    const QJsonDocument document =
+                        QJsonDocument::fromJson(QByteArray(contents.data(), static_cast<qsizetype>(contents.size())),
+                                                &problem);
+                    const QJsonObject root = document.object();
+                    if (problem.error != QJsonParseError::NoError || !document.isObject() ||
+                        root.value(u"format").toString() != fromView(kGrantsFormat) ||
+                        root.value(u"version").toInt() != kGrantsVersion) {
+                        read.usable = false;
+                        read.problem = problem.error == QJsonParseError::NoError
+                                           ? std::string("it is not one GameScrcpy writes")
+                                           : problem.errorString().toStdString();
+                        return read;
+                    }
+                    const QJsonObject owners = root.value(u"owners").toObject();
+                    for (auto it = owners.begin(); it != owners.end(); ++it) {
+                        if (!validOwner(it.key()) || !it.value().isArray()) {
+                            continue;
+                        }
+                        std::vector<HardwareGrant> list;
+                        for (const QJsonValue& entry : it.value().toArray()) {
+                            const QJsonObject fields = entry.toObject();
+                            const std::string id = fields.value(u"id").toString().toStdString();
+                            const std::optional<hardware::Kind> kind =
+                                hardware::kindNamed(fields.value(u"kind").toString().toStdString());
+                            const std::string name = fields.value(u"name").toString().toStdString();
+                            if (id.empty() || id.size() > kMostIdLength || !kind || name.size() > kMostNameLength ||
+                                list.size() >= kMostGrants ||
+                                std::ranges::find(list, id, &HardwareGrant::id) != list.end()) {
+                                continue;
+                            }
+                            list.push_back({id, *kind, name});
+                        }
+                        if (!list.empty()) {
+                            read.document.insert_or_assign(it.key(), std::move(list));
+                        }
+                    }
+                    return read;
+                },
+            .write =
+                [](const HardwareGrants& grants) {
+                    QJsonObject owners;
+                    for (const auto& [owner, list] : grants) {
+                        QJsonArray entries;
+                        for (const HardwareGrant& grant : list) {
+                            entries.append(grantJson(grant));
+                        }
+                        owners.insert(owner, entries);
+                    }
+                    const QJsonObject root{{QStringLiteral("format"), fromView(kGrantsFormat)},
+                                           {QStringLiteral("version"), kGrantsVersion},
+                                           {QStringLiteral("owners"), owners}};
+                    return QJsonDocument(root).toJson(QJsonDocument::Indented).toStdString();
+                }},
+        std::chrono::milliseconds(500), {}, {}, [this] { takeGrants(); });
+    takeGrants();
 }
 
-void HardwareAccess::saveGrants() const
+bool HardwareAccess::commitGrants(HardwareGrants next)
 {
-    if (m_grantsFile.empty()) {
-        return;
+    if (m_grants != nullptr && !m_grants->update(next)) {
+        return false;
     }
-    QJsonObject owners;
     {
         const std::scoped_lock lock(m_shared->mutex);
-        for (const auto& [owner, list] : m_shared->grants) {
-            QJsonArray entries;
-            for (const HardwareGrant& grant : list) {
-                entries.append(grantJson(grant));
-            }
-            owners.insert(owner, entries);
-        }
+        m_shared->grants = std::move(next);
     }
-    const QJsonObject root{{QStringLiteral("format"), fromView(kGrantsFormat)},
-                           {QStringLiteral("version"), kGrantsVersion},
-                           {QStringLiteral("owners"), owners}};
-    std::error_code error;
-    std::filesystem::create_directories(m_grantsFile.parent_path(), error);
-    error = platform::writeFileAtomically(m_grantsFile, QJsonDocument(root).toJson(QJsonDocument::Indented).toStdString());
-    if (error) {
-        log::warning("hardware", "the allowed devices could not be saved ({}error {})",
-                     platform::fileBusy(error) ? "another program is using the file, " : "", error.value());
+    emit grantsChanged();
+    return true;
+}
+
+void HardwareAccess::takeGrants()
+{
+    if (m_grants == nullptr) {
+        return;
     }
+    {
+        const std::scoped_lock lock(m_shared->mutex);
+        m_shared->grants = m_grants->document();
+    }
+    emit grantsChanged();
+}
+
+bool HardwareAccess::grantsUnreadable() const
+{
+    return m_grants != nullptr && m_grants->unreadable();
 }
 
 void HardwareAccess::answer(std::uint64_t logic, quint64 request, const QString& json) const
@@ -1429,7 +1466,7 @@ void HardwareAccess::openDevice(const LogicCaller& caller, quint64 id, const QSt
         }
     }
     if (!grant) {
-        refuse(caller.logic, id, notGranted());
+        refuse(caller.logic, id, grantsUnreadable() ? grantsUnreadableText() : notGranted());
         return;
     }
     hardware::SerialOptions serial;

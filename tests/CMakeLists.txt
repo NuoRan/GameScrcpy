@@ -530,6 +530,7 @@ if(GS_BUILD_APP)
             unit/app/McpTestSupport.h
             unit/app/McpToolsTests.cpp
             unit/app/MediaFramesTests.cpp
+            unit/app/ModuleStoreTests.cpp
             unit/app/NativeExtensionTests.cpp
             unit/app/NativeMediaTests.cpp
             unit/app/NetAccessTests.cpp

@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <mutex>
 #include <set>
@@ -167,6 +168,12 @@ QString closedHandle(bool folder)
 QString notChosen(const QString& folder)
 {
     return QStringLiteral("GS-API-164 no folder was chosen for %1").arg(folder);
+}
+
+QString grantsUnreadableText()
+{
+    return QStringLiteral("GS-API-169 the list of folders this logic may use cannot be read; the file is left as it is "
+                          "until it can be read, then try again");
 }
 
 QString reasonOf(const std::error_code& error)
@@ -438,6 +445,11 @@ FileAccess::FileAccess(std::filesystem::path foldersFile, QObject* parent)
     };
     m_pool.setMaxThreadCount(1);
     loadFolders();
+}
+
+bool FileAccess::grantsUnreadable() const
+{
+    return m_grants != nullptr && m_grants->unreadable();
 }
 
 FileAccess::~FileAccess()
@@ -755,9 +767,12 @@ void FileAccess::choose(const QString& ticket, const QString& fileOrUrl)
     switch (asked.kind) {
     case PromptKind::Folder:
         if (absolute && fs::is_directory(path, error)) {
-            m_folders[ownerOf(asked.caller)].insert_or_assign(asked.folder, path);
-            saveFolders();
-            emit foldersChanged();
+            FolderGrants next = m_folders;
+            next[ownerOf(asked.caller)].insert_or_assign(asked.folder, path);
+            if (!commitFolders(std::move(next))) {
+                refuse(asked.caller.logic, asked.request, grantsUnreadableText());
+                break;
+            }
             answer(asked.caller.logic, asked.request, openHandle(asked.caller, true, asked.folder, path));
         } else {
             refuse(asked.caller.logic, asked.request, notChosen(asked.folder));
@@ -801,11 +816,16 @@ void FileAccess::cancelPrompt(const QString& ticket)
 bool FileAccess::forgetFolder(const QString& owner, const QString& name)
 {
     const auto found = m_folders.find(owner);
-    if (found == m_folders.end() || found->second.erase(name) == 0) {
+    if (found == m_folders.end() || !found->second.contains(name)) {
         return false;
     }
-    if (found->second.empty()) {
-        m_folders.erase(found);
+    FolderGrants next = m_folders;
+    next[owner].erase(name);
+    if (next[owner].empty()) {
+        next.erase(owner);
+    }
+    if (!commitFolders(std::move(next))) {
+        return false;
     }
     {
         const std::scoped_lock lock(m_shared->mutex);
@@ -813,8 +833,6 @@ bool FileAccess::forgetFolder(const QString& owner, const QString& name)
             return entry.second.folder && entry.second.owner == owner && entry.second.name == name;
         });
     }
-    saveFolders();
-    emit foldersChanged();
     return true;
 }
 
@@ -895,6 +913,10 @@ void FileAccess::openFolder(const LogicCaller& caller, quint64 id, const QJsonOb
     const std::optional<DeclaredFolder> declared = m_shared->declaredFolder(caller.extension, name);
     if (!caller.extension.isEmpty() && !declared) {
         refuse(caller.logic, id, noFolder(name));
+        return;
+    }
+    if (grantsUnreadable()) {
+        refuse(caller.logic, id, grantsUnreadableText());
         return;
     }
     if (handlesOf(caller.logic) >= kMostHandles) {
@@ -1130,61 +1152,82 @@ void FileAccess::loadFolders()
     if (m_foldersFile.empty()) {
         return;
     }
-    std::string contents;
-    const std::error_code error = platform::readFile(m_foldersFile, kMostFoldersBytes, contents);
-    if (error) {
-        if (!platform::fileMissing(error)) {
-            log::warning("files", "the folders chosen for logic could not be read (error {})", error.value());
-        }
-        return;
-    }
-    QJsonParseError problem;
-    const QJsonDocument document = QJsonDocument::fromJson(QByteArray::fromStdString(contents), &problem);
-    const QJsonObject root = document.object();
-    if (problem.error != QJsonParseError::NoError || !document.isObject() ||
-        root.value(u"format").toString() != fromView(kFoldersFormat) || root.value(u"version").toInt() != kFoldersVersion) {
-        log::warning("files", "the folders chosen for logic are in a file GameScrcpy cannot read; starting with none");
-        return;
-    }
-    const QJsonObject owners = root.value(u"owners").toObject();
-    for (auto owner = owners.begin(); owner != owners.end(); ++owner) {
-        if (!validOwner(owner.key()) || !owner.value().isObject()) {
-            continue;
-        }
-        const QJsonObject names = owner.value().toObject();
-        for (auto entry = names.begin(); entry != names.end(); ++entry) {
-            const fs::path path = pathOf(entry.value().toString());
-            if (!validFolderName(entry.key()) || !entry.value().isString() || !path.is_absolute()) {
-                continue;
-            }
-            m_folders[owner.key()].insert_or_assign(entry.key(), path);
-        }
-    }
+    m_grants = std::make_unique<JsonFile<FolderGrants>>(
+        m_foldersFile,
+        JsonCodec<FolderGrants>{
+            .category = "files",
+            .kind = StateFileKind::FolderGrants,
+            .mostBytes = kMostFoldersBytes,
+            .setAsideWhenUnreadable = false,
+            .read =
+                [](std::string_view contents) {
+                    JsonRead<FolderGrants> read;
+                    QJsonParseError problem;
+                    const QJsonDocument document =
+                        QJsonDocument::fromJson(QByteArray(contents.data(), static_cast<qsizetype>(contents.size())),
+                                                &problem);
+                    const QJsonObject root = document.object();
+                    if (problem.error != QJsonParseError::NoError || !document.isObject() ||
+                        root.value(u"format").toString() != fromView(kFoldersFormat) ||
+                        root.value(u"version").toInt() != kFoldersVersion) {
+                        read.usable = false;
+                        read.problem = problem.error == QJsonParseError::NoError
+                                           ? std::string("it is not one GameScrcpy writes")
+                                           : problem.errorString().toStdString();
+                        return read;
+                    }
+                    const QJsonObject owners = root.value(u"owners").toObject();
+                    for (auto owner = owners.begin(); owner != owners.end(); ++owner) {
+                        if (!validOwner(owner.key()) || !owner.value().isObject()) {
+                            continue;
+                        }
+                        const QJsonObject names = owner.value().toObject();
+                        for (auto entry = names.begin(); entry != names.end(); ++entry) {
+                            const fs::path path = pathOf(entry.value().toString());
+                            if (!validFolderName(entry.key()) || !entry.value().isString() || !path.is_absolute()) {
+                                continue;
+                            }
+                            read.document[owner.key()].insert_or_assign(entry.key(), path);
+                        }
+                    }
+                    return read;
+                },
+            .write =
+                [](const FolderGrants& grants) {
+                    QJsonObject owners;
+                    for (const auto& [owner, names] : grants) {
+                        QJsonObject entries;
+                        for (const auto& [name, path] : names) {
+                            entries.insert(name, pathText(path));
+                        }
+                        owners.insert(owner, entries);
+                    }
+                    const QJsonObject root{{QStringLiteral("format"), fromView(kFoldersFormat)},
+                                           {QStringLiteral("version"), kFoldersVersion},
+                                           {QStringLiteral("owners"), owners}};
+                    return QJsonDocument(root).toJson(QJsonDocument::Indented).toStdString();
+                }},
+        std::chrono::milliseconds(500), {}, {}, [this] { takeGrants(); });
+    takeGrants();
 }
 
-void FileAccess::saveFolders() const
+bool FileAccess::commitFolders(FolderGrants next)
 {
-    if (m_foldersFile.empty()) {
+    if (m_grants != nullptr && !m_grants->update(next)) {
+        return false;
+    }
+    m_folders = std::move(next);
+    emit foldersChanged();
+    return true;
+}
+
+void FileAccess::takeGrants()
+{
+    if (m_grants == nullptr) {
         return;
     }
-    QJsonObject owners;
-    for (const auto& [owner, names] : m_folders) {
-        QJsonObject entries;
-        for (const auto& [name, path] : names) {
-            entries.insert(name, pathText(path));
-        }
-        owners.insert(owner, entries);
-    }
-    const QJsonObject root{{QStringLiteral("format"), fromView(kFoldersFormat)},
-                           {QStringLiteral("version"), kFoldersVersion},
-                           {QStringLiteral("owners"), owners}};
-    std::error_code error;
-    std::filesystem::create_directories(m_foldersFile.parent_path(), error);
-    error = platform::writeFileAtomically(m_foldersFile, QJsonDocument(root).toJson(QJsonDocument::Indented).toStdString());
-    if (error) {
-        log::warning("files", "the folders chosen for logic could not be saved ({}error {})",
-                     platform::fileBusy(error) ? "another program is using the file, " : "", error.value());
-    }
+    m_folders = m_grants->document();
+    emit foldersChanged();
 }
 
 void FileAccess::answer(std::uint64_t logic, quint64 request, const QString& json) const

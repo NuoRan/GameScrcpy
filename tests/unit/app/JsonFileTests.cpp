@@ -1,16 +1,20 @@
 #include "JsonFile.h"
 
 #include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
 
 #include <windows.h>
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <vector>
 
 using namespace std::chrono_literals;
 using namespace gs::app::settings;
@@ -135,7 +139,7 @@ TEST_CASE("saved settings are read back, into a directory made for them")
     CHECK(reopened.loadDiagnostics().empty());
 }
 
-TEST_CASE("an unreadable file is set aside and the defaults are used")
+TEST_CASE("an unreadable settings file is set aside and the defaults are used")
 {
     const TemporaryDirectory directory;
     const auto path = directory.file("settings.json");
@@ -150,6 +154,55 @@ TEST_CASE("an unreadable file is set aside and the defaults are used")
     file.flush();
     CHECK(load<Settings>(readFile(path)).document.appearance.theme == ThemeMode::Light);
     CHECK(readFile(aside) == "{ not json");
+}
+
+TEST_CASE("R11: a state file that is not settings keeps the file it cannot read, and refuses every write until it can")
+{
+    struct Marks {
+        std::vector<std::string> owners;
+
+        friend bool operator==(const Marks&, const Marks&) = default;
+    };
+    const TemporaryDirectory directory;
+    const auto path = directory.file("marks.json");
+    writeFile(path, "{ not json");
+    std::atomic<int> changes = 0;
+    gs::app::JsonFile<Marks> file(
+        path,
+        gs::app::JsonCodec<Marks>{
+            .category = "marks",
+            .kind = gs::app::StateFileKind::FolderGrants,
+            .mostBytes = 4096,
+            .setAsideWhenUnreadable = false,
+            .read =
+                [](std::string_view text) {
+                    gs::app::JsonRead<Marks> read;
+                    const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
+                    if (!root.is_object()) {
+                        read.usable = false;
+                        read.problem = "it is not an object";
+                        return read;
+                    }
+                    for (const auto& owner : root) {
+                        read.document.owners.push_back(owner.get<std::string>());
+                    }
+                    return read;
+                },
+            .write = [](const Marks& marks) { return nlohmann::json(marks.owners).dump(); }},
+        20ms, {}, [&] { ++changes; });
+    CHECK(file.unreadable());
+    CHECK(file.saveProblem() == gs::app::SaveProblem::Unreadable);
+    CHECK(changes == 1);
+    CHECK_FALSE(file.update(Marks{.owners = {"mine"}}));
+    file.flush();
+    CHECK(file.writes() == 0);
+    CHECK(readFile(path) == "{ not json");
+
+    writeFile(path, R"(["mine"])");
+    file.retry();
+    CHECK_FALSE(file.unreadable());
+    CHECK(file.saveProblem() == gs::app::SaveProblem::None);
+    CHECK(file.document() == Marks{.owners = {"mine"}});
 }
 
 TEST_CASE("a file from a newer GameScrcpy is left alone")

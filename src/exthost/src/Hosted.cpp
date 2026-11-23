@@ -1111,6 +1111,7 @@ struct HostedModule::Impl {
             case detail::StoreResult::Unavailable:
                 status = ServiceStatus::Unsupported;
                 break;
+            case detail::StoreResult::Unreadable:
             case detail::StoreResult::Failed:
                 status = ServiceStatus::Failed;
                 break;

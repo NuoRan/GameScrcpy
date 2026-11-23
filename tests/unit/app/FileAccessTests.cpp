@@ -1,5 +1,7 @@
 #include "FileAccess.h"
 
+#include "JsonFile.h"
+
 #include <doctest/doctest.h>
 
 #include <QByteArray>
@@ -38,6 +40,9 @@ using gs::app::DeclaredFolder;
 using gs::app::FileAccess;
 using gs::app::FileReplies;
 using gs::app::LogicCaller;
+using gs::app::SaveProblem;
+using gs::app::StateFileKind;
+using gs::app::StateFileProblem;
 
 namespace {
 
@@ -498,4 +503,30 @@ TEST_CASE("ADR-0112: each logic may have 64 files and folders open, whatever oth
     REQUIRE(fixture.settled(102));
     CHECK(fixture.answerOf(102) == QStringLiteral("null"));
     CHECK(fixture.files->handleCount() == FileAccess::kMostHandles + 1);
+}
+
+TEST_CASE("R11: folders that cannot be read are kept, the state says so, and no empty list is written over them")
+{
+    Fixture fixture;
+    const std::filesystem::path exports = fixture.root / "exports";
+    static_cast<void>(std::filesystem::create_directories(exports));
+    fixture.choices.push_back(native(exports));
+    fixture.ask(kOwn, "files.folder", 1, R"({"name":"exports"})");
+    REQUIRE(fixture.settled(1));
+    REQUIRE(fixture.files->folderOf(QStringLiteral("mine"), QStringLiteral("exports")) == exports);
+    const std::filesystem::path file = fixture.root / "data" / "logic-folders.json";
+    fixture.files.reset();
+
+    writeBytes(file, "{ this is not the file GameScrcpy writes");
+    const std::string kept = readBytes(file);
+    {
+        const FileAccess broken(file);
+        CHECK_FALSE(broken.folderOf(QStringLiteral("mine"), QStringLiteral("exports")).has_value());
+        const std::optional<StateFileProblem> problem = firstStateFileProblem();
+        REQUIRE(problem.has_value());
+        CHECK(problem->kind == StateFileKind::FolderGrants);
+        CHECK(problem->problem == SaveProblem::Unreadable);
+    }
+    CHECK(readBytes(file) == kept);
+    CHECK_FALSE(firstStateFileProblem().has_value());
 }

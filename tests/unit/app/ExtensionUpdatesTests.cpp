@@ -638,6 +638,27 @@ TEST_CASE("ADR-0112: an update has to be signed with the key of the installed ve
     CHECK(bench.staged() == 0);
 }
 
+TEST_CASE("R11: an update record that cannot be read is kept, the state says so, and checking writes nothing over it")
+{
+    ApplicationScope application;
+    const Fixture fixture;
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false);
+    writeFile(fixture.data / "extension-updates.json", "{\"format\": \"something else\"}");
+
+    {
+        ExtensionUpdates updates(host, settings, fixture.paths());
+        CHECK(updates.unreadable());
+        CHECK(updates.entries().empty());
+        CHECK_FALSE(updates.lastCheck().has_value());
+        CHECK(updates.saveProblemKind() == gs::app::SaveProblem::Unreadable);
+        CHECK_FALSE(updates.saveProblemText().isEmpty());
+        CHECK(updates.states().isEmpty());
+    }
+    CHECK(readFile(fixture.data / "extension-updates.json") == "{\"format\": \"something else\"}");
+}
+
 TEST_CASE("ADR-0112: a skipped version is not offered again but a newer one is, and the record outlives a restart")
 {
     Bench bench;
@@ -680,6 +701,8 @@ TEST_CASE("ADR-0112: a skipped version is not offered again but a newer one is, 
     bench.open();
     CHECK(bench.updates->entries().empty());
     CHECK_FALSE(bench.updates->lastCheck().has_value());
+    CHECK(bench.updates->unreadable());
+    CHECK(readFile(bench.fixture.data / "extension-updates.json") == "{\"format\": \"something else\"}");
 }
 
 TEST_CASE("ADR-0112: the install dialog for an update lists what it adds and drops, and only more than before asks again")

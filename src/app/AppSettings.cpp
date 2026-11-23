@@ -184,6 +184,7 @@ AppSettings::AppSettings(const std::filesystem::path& directory, QObject* parent
 {
     Q_ASSERT(s_instance == nullptr);
     s_instance = this;
+    setStateFileListener([this] { reportSaveProblem(); });
     m_systemReducedMotion = !platform::systemAnimationsOn();
     m_systemReducedTransparency = !platform::systemTransparencyOn();
     if (auto* application = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
@@ -209,6 +210,7 @@ void AppSettings::refreshSystem()
 
 AppSettings::~AppSettings()
 {
+    setStateFileListener({});
     s_instance = nullptr;
 }
 
@@ -237,12 +239,20 @@ QString AppSettings::saveProblem() const
     if (const SaveProblem problem = m_file.saveProblem(); problem != SaveProblem::None) {
         return saveProblemText(problem);
     }
-    return saveProblemText(m_devices.saveProblem());
+    if (const SaveProblem problem = m_devices.saveProblem(); problem != SaveProblem::None) {
+        return saveProblemText(problem);
+    }
+    if (const std::optional<StateFileProblem> state = firstStateFileProblem(); state.has_value()) {
+        return stateFileProblemText(state->kind, state->problem);
+    }
+    return {};
 }
 
 QString AppSettings::saveProblemText(SaveProblem problem) const
 {
     switch (problem) {
+    case SaveProblem::Unreadable:
+        return tr("the file cannot be read, so it is left as it is");
     case SaveProblem::ReadOnly:
         return tr("the file comes from a newer GameScrcpy");
     case SaveProblem::Busy:
@@ -255,10 +265,46 @@ QString AppSettings::saveProblemText(SaveProblem problem) const
     return {};
 }
 
+QString AppSettings::stateFileProblemText(StateFileKind kind, SaveProblem problem) const
+{
+    const QString what = stateFileText(kind);
+    switch (problem) {
+    case SaveProblem::Unreadable:
+        return tr("the %1 cannot be read, so it is left as it is").arg(what);
+    case SaveProblem::ReadOnly:
+        return tr("the %1 comes from a newer GameScrcpy").arg(what);
+    case SaveProblem::Busy:
+        return tr("the %1 is in use by another program").arg(what);
+    case SaveProblem::Failed:
+        return tr("the %1 could not be saved").arg(what);
+    case SaveProblem::None:
+        break;
+    }
+    return {};
+}
+
+QString AppSettings::stateFileText(StateFileKind kind) const
+{
+    switch (kind) {
+    case StateFileKind::FolderGrants:
+        return tr("list of folders extensions may use");
+    case StateFileKind::HardwareGrants:
+        return tr("list of devices extensions may use");
+    case StateFileKind::ExtensionHealth:
+        return tr("record of what extensions did");
+    case StateFileKind::ExtensionUpdates:
+        return tr("record of extension updates");
+    case StateFileKind::None:
+        break;
+    }
+    return {};
+}
+
 void AppSettings::retrySave()
 {
     m_file.retry();
     m_devices.retry();
+    retryStateFiles();
 }
 
 AppSettings* AppSettings::create(QQmlEngine*, QJSEngine*)
