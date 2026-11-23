@@ -31,10 +31,10 @@ Item {
 
     onTaskIdChanged: {
         scroll.contentY = 0
-        settings.tickOnlyPhone()
+        Qt.callLater(settings.tickOnlyPhone)
     }
 
-    onMirrorsChanged: settings.tickOnlyPhone()
+    onMirrorsChanged: Qt.callLater(settings.tickOnlyPhone)
 
     function tickOnlyPhone() {
         if (settings.task === null || settings.readOnly)
