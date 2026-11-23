@@ -879,9 +879,9 @@ void PhoneFiles::transferUpdated(const QVariantMap& update)
     }
     if (job->state == TransferState::Failed && job->tag == filesTag()) {
         qWarning("phone files: %s failed: %s", qUtf8Printable(job->name), qUtf8Printable(job->message));
-        emit notice(ProblemText::of(job->direction == TransferDirection::Push ? "files.upload-failed"
-                                                                             : "files.download-failed",
-                                    {job->name}, job->message)
+        emit notice(ProblemText::of(job->direction == TransferDirection::Push ? "files.upload-failed-why"
+                                                                             : "files.download-failed-why",
+                                    {job->name, job->message}, job->message)
                         .summary,
                     QStringLiteral("bad"));
     }
@@ -902,7 +902,8 @@ void PhoneFiles::dragUpdated(const TransferJob& job)
         if (failed) {
             qWarning("phone files: preparing %s for dragging failed: %s", qUtf8Printable(name),
                      qUtf8Printable(message));
-            emit notice(ProblemText::of("files.drag-failed", {name}, message).summary, QStringLiteral("bad"));
+            emit notice(ProblemText::of("files.drag-failed-why", {name, message}, message).summary,
+                        QStringLiteral("bad"));
         }
         return;
     }
