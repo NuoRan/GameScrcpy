@@ -149,6 +149,8 @@ std::vector<std::string> declaredNames(const std::string& declarations)
     for (const std::string& line : linesOf(declarations)) {
         if (line.starts_with("export declare function ")) {
             names.push_back(after(line, "export declare function ", "("));
+        } else if (line.starts_with("export declare const ")) {
+            names.push_back(after(line, "export declare const ", ":"));
         }
     }
     std::ranges::sort(names);
