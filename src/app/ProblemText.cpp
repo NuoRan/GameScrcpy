@@ -65,7 +65,7 @@ constexpr Template kTemplates[] = {
     {"record.start-folder-failed", QT_TRANSLATE_NOOP("Problem", "The recording folder %1 cannot be made"), 1},
     {"record.start-failed", QT_TRANSLATE_NOOP("Problem", "The recording could not start"), 0},
     {"record.failed", QT_TRANSLATE_NOOP("Problem", "The recording failed"), 0},
-    {"record.read-failed", QT_TRANSLATE_NOOP("Problem", "This recording cannot be read"), 0},
+    {"record.read-failed", QT_TRANSLATE_NOOP("Problem", "This recording cannot be read: %1"), 1},
     {"GS-CHECK-005", QT_TRANSLATE_NOOP("Problem", "The profile has a problem at %1: %2"), 2},
     {"GS-CHECK-007", QT_TRANSLATE_NOOP("Problem", "The resources file has a problem at %1: %2"), 2},
 };
@@ -149,9 +149,9 @@ ProblemText::Message ProblemText::forRecordingRun(const QString& english)
     return of(code.empty() ? std::string_view("record.failed") : code, {}, english);
 }
 
-ProblemText::Message ProblemText::forRecordingRead(const QString& english)
+ProblemText::Message ProblemText::forRecordingRead(const QString& english, const QString& file)
 {
-    return of("record.read-failed", {}, english);
+    return of("record.read-failed", {file}, english);
 }
 
 ProblemText::Message ProblemText::forCapture(const QString& english)

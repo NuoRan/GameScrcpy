@@ -28,7 +28,7 @@ struct ProblemText
                                     const QString& english = {});
     [[nodiscard]] static Message forRecordingStart(const QString& english);
     [[nodiscard]] static Message forRecordingRun(const QString& english);
-    [[nodiscard]] static Message forRecordingRead(const QString& english);
+    [[nodiscard]] static Message forRecordingRead(const QString& english, const QString& file);
     [[nodiscard]] static Message forCapture(const QString& english);
     [[nodiscard]] static std::span<const Template> templates() noexcept;
     [[nodiscard]] static QString unknownSummary();
