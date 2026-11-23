@@ -40,7 +40,6 @@ FocusScope {
     readonly property string problemDetail: graph.problemDetail ?? ""
     readonly property bool awaitingComponent: graph.awaitingComponent === true
     readonly property real zoom: view.zoom
-    readonly property real pinZoom: zoom >= 1 ? 1 : zoom >= 0.75 ? 0.75 : zoom >= 0.5 ? 0.5 : 0.25
     readonly property string selectedWire: internal.selectedWire
     readonly property bool animating: viewMotion.running || internal.flowing()
     readonly property alias picker: picker
@@ -797,8 +796,28 @@ FocusScope {
             return best
         }
 
+        function pinReach(): real {
+            return Theme.size.bpPinHit / 2
+        }
+
+        function pinWithin(node: string, scene: point): string {
+            const item = nodeItems[node]
+            if (!item)
+                return ""
+            const key = nearestPin(node, scene)
+            if (key === "")
+                return ""
+            const split = key.indexOf(":")
+            const output = key.substring(0, split) === "out"
+            const at = fromScene(scene)
+            const x = (item.x + (output ? item.outX : item.inX) - view.x) * view.zoom
+            const y = (item.y + item.anchorY(key.substring(0, split), key.substring(split + 1)) - view.y) * view.zoom
+            const reach = pinReach()
+            return (x - at.x) * (x - at.x) + (y - at.y) * (y - at.y) <= reach * reach ? key : ""
+        }
+
         function acceptPin(node: string, pin: string, output: bool, scene: point): bool {
-            return nearestPin(node, scene) === (output ? "out:" : "in:") + pin
+            return pinWithin(node, scene) === (output ? "out:" : "in:") + pin
         }
 
         function verdict(from: string, fromPin: string, to: string, toPin: string): string {
@@ -1762,8 +1781,8 @@ FocusScope {
                     targets: internal.targets === null ? null : internal.targets[block.key] ?? ({})
                     keyName: canvas.keyName
                     hintOf: canvas.describePin
-                    zoom: canvas.pinZoom
                     acceptPin: (node, pin, output, scene) => internal.acceptPin(node, pin, output, scene)
+                    pinNear: (node, scene) => internal.pinWithin(node, scene)
                     revealOptional: internal.link !== null && internal.hover !== null && internal.hover.node === block.key
                     Component.onCompleted: {
                         internal.register(internal.nodeItems, block, internal.nodeData)

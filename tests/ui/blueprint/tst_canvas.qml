@@ -268,6 +268,50 @@ Item {
             compare(argsOf(connects, 0), ["moveOff", "exec", "fireUp", "exec"])
         }
 
+        function test_r11_aPinIsHitWithinSixteenScreenPixelsAtEveryZoom() {
+            for (const zoom of [1, 0.9, 0.75, 0.5, 0.25]) {
+                root.storedView = { x: 0, y: 0, zoom: zoom }
+                wait(0)
+                const from = centerOf(pinItem("pressKey", "exec", true))
+                dragBetween(Qt.point(from.x + Theme.size.bpPinHit / 2 - 1, from.y),
+                            centerOf(pinItem("log", "exec", false)))
+                compare(connects.count, 1, "zoom " + zoom)
+                compare(argsOf(connects, 0), ["pressKey", "exec", "log", "exec"])
+                compare(moves.count, 0, "zoom " + zoom)
+                connects.clear()
+                moves.clear()
+            }
+        }
+
+        function test_r11_aPressBeyondSixteenScreenPixelsFromAPinDragsTheBlock() {
+            for (const zoom of [1, 0.9, 0.75, 0.5, 0.25]) {
+                root.storedView = { x: 0, y: 0, zoom: zoom }
+                wait(0)
+                const from = centerOf(pinItem("find", "pos", true))
+                const beyond = Qt.point(from.x + Theme.size.bpPinHit / 2 + 3, from.y)
+                dragBetween(beyond, Qt.point(beyond.x, beyond.y + 80))
+                compare(connects.count, 0, "zoom " + zoom)
+                compare(moves.count, 1, "zoom " + zoom)
+                connects.clear()
+                moves.clear()
+            }
+        }
+
+        function test_r11_theCompactOutputOfAPureBlockIsHitWithinSixteenScreenPixels() {
+            for (const zoom of [1, 0.9, 0.5]) {
+                root.storedView = { x: 0, y: 0, zoom: zoom }
+                wait(0)
+                const dot = pinItem("aiming", "value", true)
+                const centre = centerOf(dot)
+                const beyond = Qt.point(centre.x + Theme.size.bpPinHit / 2 + 3, centre.y)
+                dragBetween(beyond, Qt.point(beyond.x, beyond.y + 80))
+                compare(moves.count, 1, "zoom " + zoom)
+                dragBetween(centre, Qt.point(centre.x, centre.y + 80))
+                compare(moves.count, 1, "zoom " + zoom)
+                moves.clear()
+            }
+        }
+
         function test_dragFromAConnectedOutputToAnotherInputAsksForASecondWire() {
             dragBetween(centerOf(pinItem("pick", "exec", true)), centerOf(pinItem("flash", "exec", false)))
             compare(connects.count, 1)

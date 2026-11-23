@@ -15,7 +15,6 @@ Item {
     property string valueTag: ""
     property var keyName: null
     property var describe: null
-    property real zoom: 1
     property var acceptPin: null
     readonly property bool exec: (pin.type ?? "") === "exec"
     readonly property bool connected: pin.connected === true
@@ -31,9 +30,7 @@ Item {
     }
     readonly property real edge: Theme.space.sm + Theme.space.xxs
     readonly property real gap: Theme.space.xs + Theme.space.xxs
-    readonly property real hitZoom: side.zoom > 0 ? side.zoom : 1
-    readonly property real hitGrowX: Math.max(0, (Theme.size.bpPinHit / side.hitZoom - handle.width) / 2)
-    readonly property real hitGrowY: Math.max(0, (Theme.size.bpPinHit / side.hitZoom - handle.height) / 2)
+    readonly property real reach: (Theme.size.bpPinHit - Theme.size.bpPin) / 2
 
     signal handlePressed(int button, int modifiers, point scene)
     signal handleMoved(point scene)
@@ -128,10 +125,6 @@ Item {
             id: handleArea
 
             anchors.fill: parent
-            anchors.leftMargin: (side.output ? 0 : -side.edge) - side.hitGrowX
-            anchors.rightMargin: (side.output ? -side.edge : 0) - side.hitGrowX
-            anchors.topMargin: -side.hitGrowY
-            anchors.bottomMargin: -side.hitGrowY
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             preventStealing: true
             hoverEnabled: true
@@ -139,7 +132,8 @@ Item {
             onPressed: mouse => {
                 const point = handleArea.mapToItem(null, mouse.x, mouse.y)
                 const ask = side.acceptPin
-                if (typeof ask === "function" && !ask(side.nodeKey, side.pin.name ?? "", side.output, point)) {
+                if (mouse.button === Qt.LeftButton && typeof ask === "function"
+                        && !ask(side.nodeKey, side.pin.name ?? "", side.output, point)) {
                     mouse.accepted = false
                     return
                 }
