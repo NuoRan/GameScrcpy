@@ -647,7 +647,7 @@ TEST_CASE("R10: a component blueprint reads its own setting through its prop")
     CHECK(spec.known);
     CHECK(spec.pure);
     CHECK(spec.problem.empty());
-    CHECK(spec.title == "Part · Gap");
+    CHECK(spec.title == "Get Part · Gap");
     REQUIRE(spec.outputs.size() == 1);
     CHECK(spec.outputs[0].id == "value");
     CHECK(spec.outputs[0].type == "float");
@@ -682,7 +682,7 @@ TEST_CASE("R10: another blueprint reads a component's setting through its prop")
     const gs::bp::NodeSpec spec = gs::bp::specOf(asset, *graph, *found, *context);
     CHECK(spec.known);
     CHECK(spec.problem.empty());
-    CHECK(spec.title == "Part · Speed");
+    CHECK(spec.title == "Get Part · Speed");
     CHECK(spec.subtitle == "controls.part.props.speed");
     REQUIRE(spec.outputs.size() == 1);
     CHECK(spec.outputs[0].type == "float");

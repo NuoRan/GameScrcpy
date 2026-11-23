@@ -2237,7 +2237,7 @@ bool Maker::accessors()
             s.tone = Tone::Pure;
             s.icon = "sliders-horizontal";
             s.pure = true;
-            s.title = name + " · " + label;
+            s.title = fill(say("node:get", "Get %1"), name.empty() ? label : name + " · " + label);
             s.subtitle = own ? "this.props." + prop : "controls." + id + ".props." + prop;
             dataOut("value", pinLabel("pin:value", "Value"),
                     detail::readableSetting(kind) ? detail::settingPinType(kind) : std::string("any"));
@@ -2280,9 +2280,9 @@ bool Maker::accessors()
     if (control) {
         const std::string name = owner != nullptr ? (owner->name.empty() ? owner->id : owner->name)
                                  : (id.empty() && a.kind == AssetKind::Component ? a.component.name : id);
+        const std::string pair = name.empty() ? memberTitle(*member) : name + " · " + memberTitle(*member);
         s.tone = setting ? Tone::Action : Tone::Pure;
-        s.title = setting ? fill(say("node:set", "Set %1"), name + " · " + memberTitle(*member))
-                          : name + " · " + memberTitle(*member);
+        s.title = fill(setting ? say("node:set", "Set %1") : say("node:get", "Get %1"), pair);
         s.icon = "pointer";
     } else {
         s.tone = setting ? Tone::Action : Tone::Pure;

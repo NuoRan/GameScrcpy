@@ -58,6 +58,7 @@ inline const KeyLabels& labels()
         made.texts["reason:badValue"] = "That is not a value this pin takes";
         made.texts["reason:badValueAt"] = "“%1” does not take this value";
         made.texts["badge:code"] = "Code";
+        made.texts["node:get"] = "Get %1";
         return made;
     }();
     return instance;

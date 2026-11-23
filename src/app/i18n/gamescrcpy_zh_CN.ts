@@ -2443,6 +2443,10 @@
         <translation>方向事件</translation>
     </message>
     <message>
+        <source>Event Dispatcher</source>
+        <translation>事件分派器</translation>
+    </message>
+    <message>
         <source>Drawing</source>
         <translation>绘图</translation>
     </message>
@@ -2953,6 +2957,14 @@
     <message>
         <source>JSON</source>
         <translation>JSON</translation>
+    </message>
+    <message>
+        <source>Unbind Event</source>
+        <translation>解绑事件</translation>
+    </message>
+    <message>
+        <source>Bind Event</source>
+        <translation>绑定事件</translation>
     </message>
     <message>
         <source>Follow</source>
@@ -3997,7 +4009,7 @@
     </message>
     <message>
         <source>Alpha</source>
-        <translation>Alpha</translation>
+        <translation>比例</translation>
     </message>
     <message>
         <source>Distance</source>
@@ -5381,10 +5393,6 @@
         <translation>结束计时</translation>
     </message>
     <message>
-        <source>Get Current Time</source>
-        <translation>获取当前时间</translation>
-    </message>
-    <message>
         <source>Tap Screen</source>
         <translation>点击屏幕</translation>
     </message>
@@ -5965,18 +5973,6 @@
         <translation>计算角度</translation>
     </message>
     <message>
-        <source>Get Main Key</source>
-        <translation>获取主按键</translation>
-    </message>
-    <message>
-        <source>Get Name</source>
-        <translation>获取名称</translation>
-    </message>
-    <message>
-        <source>Get Position</source>
-        <translation>获取位置</translation>
-    </message>
-    <message>
         <source>Is Enabled</source>
         <translation>是否启用</translation>
     </message>
@@ -5995,14 +5991,6 @@
     <message>
         <source>Is Key Held</source>
         <translation>按键是否按住</translation>
-    </message>
-    <message>
-        <source>Get Press Time</source>
-        <translation>获取按下时刻</translation>
-    </message>
-    <message>
-        <source>Get Held Duration</source>
-        <translation>获取按住时长</translation>
     </message>
     <message>
         <source>Is Touching</source>
@@ -6053,10 +6041,6 @@
         <translation>结束触摸时</translation>
     </message>
     <message>
-        <source>Get Finger</source>
-        <translation>获取手指</translation>
-    </message>
-    <message>
         <source>Set Position</source>
         <translation>设置位置</translation>
     </message>
@@ -6101,10 +6085,6 @@
         <translation>切换按住</translation>
     </message>
     <message>
-        <source>Get Long Press Duration</source>
-        <translation>获取长按时长</translation>
-    </message>
-    <message>
         <source>Long Press Once</source>
         <translation>长按一次</translation>
     </message>
@@ -6123,10 +6103,6 @@
     <message>
         <source>Reset Long Press Duration</source>
         <translation>重置长按时长</translation>
-    </message>
-    <message>
-        <source>Get Turbo Rate</source>
-        <translation>获取连发频率</translation>
     </message>
     <message>
         <source>Start Turbo</source>
@@ -6151,10 +6127,6 @@
     <message>
         <source>Reset Turbo Rate</source>
         <translation>重置连发频率</translation>
-    </message>
-    <message>
-        <source>Get Swipe Duration</source>
-        <translation>获取滑动时长</translation>
     </message>
     <message>
         <source>Swipe Once</source>
@@ -6189,10 +6161,6 @@
         <translation>获取半径</translation>
     </message>
     <message>
-        <source>Get Push Amount</source>
-        <translation>获取推动幅度</translation>
-    </message>
-    <message>
         <source>Push Stick</source>
         <translation>推动摇杆</translation>
     </message>
@@ -6207,10 +6175,6 @@
     <message>
         <source>Is Moving</source>
         <translation>是否移动中</translation>
-    </message>
-    <message>
-        <source>Get Direction</source>
-        <translation>获取方向</translation>
     </message>
     <message>
         <source>On Move Started</source>
@@ -6233,20 +6197,8 @@
         <translation>重置半径</translation>
     </message>
     <message>
-        <source>Get Walk Scale</source>
-        <translation>获取行走幅度</translation>
-    </message>
-    <message>
-        <source>Get Sprint Scale</source>
-        <translation>获取冲刺幅度</translation>
-    </message>
-    <message>
         <source>Is Walking</source>
         <translation>是否行走中</translation>
-    </message>
-    <message>
-        <source>Get Crossing Time</source>
-        <translation>获取横穿画面耗时</translation>
     </message>
     <message>
         <source>Is Stop on Release</source>
@@ -6377,10 +6329,6 @@
         <translation>获取所在格子</translation>
     </message>
     <message>
-        <source>Get Cell Count</source>
-        <translation>获取格子数</translation>
-    </message>
-    <message>
         <source>Select Cell</source>
         <translation>选择格子</translation>
     </message>
@@ -6391,10 +6339,6 @@
     <message>
         <source>On Cell Selected</source>
         <translation>选中格子时</translation>
-    </message>
-    <message>
-        <source>Get Places</source>
-        <translation>获取按点</translation>
     </message>
     <message>
         <source>Is Cursor Shown</source>
@@ -6413,16 +6357,8 @@
         <translation>获取所指格子</translation>
     </message>
     <message>
-        <source>Get Cell Names</source>
-        <translation>获取格子名称</translation>
-    </message>
-    <message>
         <source>Run Cell</source>
         <translation>执行格子</translation>
-    </message>
-    <message>
-        <source>Get Value</source>
-        <translation>获取值</translation>
     </message>
     <message>
         <source>Toggle Value</source>
@@ -6489,10 +6425,6 @@
         <translation>门是否打开</translation>
     </message>
     <message>
-        <source>Get Elapsed Time</source>
-        <translation>获取经过时间</translation>
-    </message>
-    <message>
         <source>Reset Stopwatch</source>
         <translation>秒表清零</translation>
     </message>
@@ -6507,10 +6439,6 @@
     <message>
         <source>Report Progress</source>
         <translation>报告进度</translation>
-    </message>
-    <message>
-        <source>Get Parameters</source>
-        <translation>获取参数</translation>
     </message>
     <message>
         <source>Fire Event</source>
@@ -7385,6 +7313,70 @@
     <message>
         <source>Variable</source>
         <translation>变量</translation>
+    </message>
+    <message>
+        <source>Get Running Time (ms)</source>
+        <translation>获取运行时长（毫秒）</translation>
+    </message>
+    <message>
+        <source>Main Key</source>
+        <translation>主按键</translation>
+    </message>
+    <message>
+        <source>Press Time</source>
+        <translation>按下时刻</translation>
+    </message>
+    <message>
+        <source>Held Duration</source>
+        <translation>按住时长</translation>
+    </message>
+    <message>
+        <source>Long Press Duration</source>
+        <translation>长按时长</translation>
+    </message>
+    <message>
+        <source>Turbo Rate</source>
+        <translation>连发频率</translation>
+    </message>
+    <message>
+        <source>Tap Duration</source>
+        <translation>点按时长</translation>
+    </message>
+    <message>
+        <source>Swipe Duration</source>
+        <translation>滑动时长</translation>
+    </message>
+    <message>
+        <source>Push Amount</source>
+        <translation>推动幅度</translation>
+    </message>
+    <message>
+        <source>Walk Scale</source>
+        <translation>行走幅度</translation>
+    </message>
+    <message>
+        <source>Sprint Scale</source>
+        <translation>冲刺幅度</translation>
+    </message>
+    <message>
+        <source>Crossing Time</source>
+        <translation>横穿画面耗时</translation>
+    </message>
+    <message>
+        <source>Cell Count</source>
+        <translation>格子数</translation>
+    </message>
+    <message>
+        <source>Place Count</source>
+        <translation>按点数</translation>
+    </message>
+    <message>
+        <source>Cell Names</source>
+        <translation>格子名称</translation>
+    </message>
+    <message>
+        <source>Elapsed Time</source>
+        <translation>经过时间</translation>
     </message>
     <message>
         <source>New variable</source>

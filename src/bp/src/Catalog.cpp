@@ -525,26 +525,27 @@ void Builder::controlMembers()
             }
             const std::string memberTitle = text(c, member->label, member->name);
             const std::string path = control.id + ":" + member->name;
+            const std::string pair = name.empty() ? memberTitle : name + " · " + memberTitle;
             if (isEventMember(*c.api, *member)) {
                 add("event.control:" + path, "events",
                     made("event.control", {{"control", control.id}, {"event", member->name}}),
-                    name + " · " + memberTitle, control.id + " " + control.name + " " + member->name, "event");
+                    pair, control.id + " " + control.name + " " + member->name, "event");
                 continue;
             }
             if (!member->property) {
                 add("call.control:" + path, "components",
                     made("call.control", {{"control", control.id}, {"member", member->name}}),
-                    name + " · " + memberTitle, control.id + " " + control.name + " " + member->name, "function");
+                    pair, control.id + " " + control.name + " " + member->name, "function");
                 continue;
             }
             add("get.control:" + path, "components",
                 made("get.control", {{"control", control.id}, {"member", member->name}}),
-                name + " · " + memberTitle, control.id + " " + control.name + " " + member->name,
+                fill(text(c, "node:get", "Get %1"), pair), control.id + " " + control.name + " " + member->name,
                 member->readonly ? "state" : "property");
             if (!member->readonly) {
                 add("set.control:" + path, "components",
                     made("set.control", {{"control", control.id}, {"member", member->name}}),
-                    fill(text(c, "node:set", "Set %1"), name + " · " + memberTitle),
+                    fill(text(c, "node:set", "Set %1"), pair),
                     control.id + " " + control.name + " " + member->name, "function");
             }
         }
@@ -554,7 +555,8 @@ void Builder::controlMembers()
             }
             const std::string title = setting.label.empty() ? setting.name : setting.label;
             add("get.control:prop:" + control.id + ":" + setting.name, "components",
-                made("get.control", {{"control", control.id}, {"prop", setting.name}}), name + " · " + title,
+                made("get.control", {{"control", control.id}, {"prop", setting.name}}),
+                fill(text(c, "node:get", "Get %1"), name.empty() ? title : name + " · " + title),
                 control.id + " " + control.name + " " + setting.name, "property");
         }
     }
@@ -573,21 +575,23 @@ void Builder::ownMembers()
         }
         const std::string memberTitle = text(c, member->label, member->name);
         const std::string path = "@this:" + member->name;
+        const std::string pair = name.empty() ? memberTitle : name + " · " + memberTitle;
         if (isEventMember(*c.api, *member)) {
             add("event.control:" + path, "events", made("event.control", {{"event", member->name}}),
-                name + " · " + memberTitle, "this " + member->name, "event");
+                pair, "this " + member->name, "event");
             continue;
         }
         if (!member->property) {
             add("call.control:" + path, "components", made("call.control", {{"member", member->name}}),
-                name + " · " + memberTitle, "this " + member->name, "function");
+                pair, "this " + member->name, "function");
             continue;
         }
         add("get.control:" + path, "components", made("get.control", {{"member", member->name}}),
-            name + " · " + memberTitle, "this " + member->name, member->readonly ? "state" : "property");
+            fill(text(c, "node:get", "Get %1"), pair), "this " + member->name,
+            member->readonly ? "state" : "property");
         if (!member->readonly) {
             add("set.control:" + path, "components", made("set.control", {{"member", member->name}}),
-                fill(text(c, "node:set", "Set %1"), name + " · " + memberTitle), "this " + member->name, "function");
+                fill(text(c, "node:set", "Set %1"), pair), "this " + member->name, "function");
         }
     }
     for (const Variable& variable : a.variables) {
@@ -606,8 +610,9 @@ void Builder::ownMembers()
             }
         }
         add("get.control:prop:@this:" + variable.name, "components",
-            made("get.control", {{"prop", variable.name}}), name + " · " + title, "this " + variable.name,
-            "property");
+            made("get.control", {{"prop", variable.name}}),
+            fill(text(c, "node:get", "Get %1"), name.empty() ? title : name + " · " + title),
+            "this " + variable.name, "property");
     }
 }
 
