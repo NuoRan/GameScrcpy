@@ -436,16 +436,28 @@ class VideoControllerTest {
     }
 
     @Test
-    void aDisplayThatKeepsTurningSidewaysIsStreamedAsItIs() {
+    void r10AnIndependentDisplayKeepsFollowingEveryTurn() {
         final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
         apps.configure(independent(0, 0, 0));
         apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
         apps.displayChanged(snapshot(7, 1080, 2400, 3, 420));
         apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
-        assertEquals(2, screens.calls.stream().filter(call -> call.startsWith("resize")).count());
-        apps.displayChanged(snapshot(7, 2400, 1080, 0, 420));
-        apps.displayChanged(snapshot(7, 1080, 2400, 1, 420));
-        assertEquals(3, screens.calls.stream().filter(call -> call.startsWith("resize")).count());
+        apps.displayChanged(snapshot(7, 1080, 2400, 3, 420));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        assertEquals(List.of("resize 7 2400x1080 420", "resize 7 1080x2400 420", "resize 7 2400x1080 420",
+                "resize 7 1080x2400 420", "resize 7 2400x1080 420"),
+                List.copyOf(screens.calls.subList(1, screens.calls.size())));
+        apps.close();
+    }
+
+    @Test
+    void r10ADisplayThatAlreadyHasTheSnapshotsSizeIsNotResizedAgain() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(0, 0, 0));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        apps.displayChanged(snapshot(7, 2400, 1080, 1, 420));
+        assertEquals(1, screens.calls.stream().filter(call -> call.startsWith("resize")).count());
         apps.close();
     }
 
