@@ -28,6 +28,7 @@ public final class DirectInteropServer {
         boolean close;
         int audioPackets = AUDIO_PACKETS;
         int audioGapMillis = 5;
+        int audioBytes;
     }
 
     public static void main(String[] args) throws Exception {
@@ -45,6 +46,7 @@ public final class DirectInteropServer {
                 }
                 case "audioPackets" -> plan.audioPackets = value;
                 case "audioGapMillis" -> plan.audioGapMillis = value;
+                case "audioBytes" -> plan.audioBytes = value;
                 default -> throw new IllegalArgumentException("unknown option " + arg);
             }
         }
@@ -93,7 +95,7 @@ public final class DirectInteropServer {
     private static void streamAudio(MediaEndpoint media, Plan plan) {
         try {
             for (int i = 0; i < plan.audioPackets; ++i) {
-                final byte[] payload = new byte[60 + i % 40];
+                final byte[] payload = new byte[plan.audioBytes > 0 ? plan.audioBytes : 60 + i % 40];
                 for (int j = 0; j < payload.length; ++j) {
                     payload[j] = (byte) (i * 11 + j * 7);
                 }

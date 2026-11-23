@@ -181,15 +181,68 @@ class DirectMediaTest {
     }
 
     @Test
-    void r10WriteAudioAcceptsTheLargestPacketOneDirectDatagramHolds() {
-        assertEquals(1_185, DirectMedia.MAX_AUDIO_PACKET_SIZE);
+    void r11AnAudioPacketTooLargeForOneDatagramIsSplitIntoFixedFragments() throws IOException {
+        final JSONObject vector = vector();
+        final long connection = vector.getLong("connection");
+        final JSONObject audio = vector.getJSONObject("audio");
+        assertEquals(audio.getInt("fragmentPayload"), DirectMedia.AUDIO_FRAGMENT_PAYLOAD);
+        assertEquals(audio.getInt("packetLimit"), DirectMedia.AUDIO_PACKET_LIMIT);
+        assertEquals(audio.getInt("wholePacketLimit"), DirectMedia.MAX_WHOLE_AUDIO_PACKET_SIZE);
+
         final byte[] out = new byte[Reliable.DATAGRAM_LIMIT];
-        final byte[] packet = new byte[DirectMedia.MAX_AUDIO_PACKET_SIZE];
-        assertEquals(Reliable.DATAGRAM_LIMIT, DirectMedia.writeAudio(out, 1, 0, packet, packet.length, null, 0));
-        final byte[] tooBig = new byte[DirectMedia.MAX_AUDIO_PACKET_SIZE + 1];
+        final JSONObject whole = audio.getJSONObject("whole1185");
+        final byte[] wholePacket = Json.fromHex(whole.getString("bytes"));
+        assertEquals(DirectMedia.MAX_WHOLE_AUDIO_PACKET_SIZE, wholePacket.length);
+        assertEquals(Reliable.DATAGRAM_LIMIT, DirectMedia.writeAudio(out, connection, whole.getLong("packet"),
+                wholePacket, wholePacket.length, null, 0));
+        assertEquals(whole.getString("datagram"), Json.toHex(out));
+        final byte[] tooBig = new byte[DirectMedia.MAX_WHOLE_AUDIO_PACKET_SIZE + 1];
         final EncodeException error = assertThrows(EncodeException.class,
-                () -> DirectMedia.writeAudio(out, 1, 0, tooBig, tooBig.length, null, 0));
+                () -> DirectMedia.writeAudio(out, connection, 0, tooBig, tooBig.length, null, 0));
         assertEquals(EncodeError.VALUE_OUT_OF_RANGE, error.error());
+
+        final JSONArray cases = audio.getJSONArray("fragmentCases");
+        for (int c = 0; c < cases.length(); ++c) {
+            final JSONObject entry = cases.getJSONObject(c);
+            final String name = entry.getString("name");
+            final byte[] packet = Json.fromHex(entry.getString("bytes"));
+            final int total = entry.getInt("total");
+            assertEquals(packet.length, total, name);
+            final JSONArray expected = entry.getJSONArray("fragments");
+            final List<String> written = new ArrayList<>();
+            for (int offset = 0; offset < total; offset += DirectMedia.AUDIO_FRAGMENT_PAYLOAD) {
+                final int length = DirectMedia.writeAudioFragment(out, connection, entry.getLong("packet"), total,
+                        offset, packet);
+                written.add(Json.toHex(out, 0, length));
+            }
+            assertEquals(expected.length(), written.size(), name);
+            for (int i = 0; i < expected.length(); ++i) {
+                assertEquals(expected.getString(i), written.get(i), name + " fragment " + i);
+                final byte[] datagram = Json.fromHex(expected.getString(i));
+                assertTrue(datagram.length <= Reliable.DATAGRAM_LIMIT, name);
+                final DirectMedia.AudioFragment fragment = DirectMedia.decodeAudioFragment(datagram, datagram.length);
+                assertEquals(entry.getLong("packet"), fragment.packet, name);
+                assertEquals(total, fragment.total, name);
+                assertEquals(i * DirectMedia.AUDIO_FRAGMENT_PAYLOAD, fragment.offset, name);
+                assertEquals(Math.min(DirectMedia.AUDIO_FRAGMENT_PAYLOAD, total - fragment.offset), fragment.size,
+                        name);
+                assertArrayEquals(Arrays.copyOfRange(packet, fragment.offset, fragment.offset + fragment.size),
+                        Arrays.copyOfRange(datagram, fragment.dataOffset, datagram.length), name);
+            }
+        }
+    }
+
+    @Test
+    void r11MalformedAudioFragmentsReportTheErrorTheSpecificationOrders() throws IOException {
+        final JSONObject vector = vector();
+        final JSONArray malformed = vector.getJSONArray("audioFragmentMalformed");
+        for (int i = 0; i < malformed.length(); ++i) {
+            final JSONObject entry = malformed.getJSONObject(i);
+            final byte[] data = Json.fromHex(entry.getString("hex"));
+            final DecodeException error = assertThrows(DecodeException.class,
+                    () -> DirectMedia.decodeAudioFragment(data, data.length), entry.getString("name"));
+            assertEquals(entry.getString("error"), error.error().specName(), entry.getString("name"));
+        }
     }
 
     @Test

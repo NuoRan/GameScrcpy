@@ -415,7 +415,6 @@ class UdpTransportTest {
             assertEquals(Datagram.HEADER_SIZE, opened.get(0).length);
             final MediaEndpoint video = handler.media.poll(2, TimeUnit.SECONDS);
             assertNotNull(video);
-            assertEquals(DirectMedia.MAX_PACKET_SIZE, video.packetLimit());
             sendOpen(client, DirectMedia.VIDEO_CHANNEL);
             assertEquals(Datagram.HEADER_SIZE, datagramsOn(client, DirectMedia.VIDEO_CHANNEL, 1).get(0).length);
             assertNull(handler.media.poll(200, TimeUnit.MILLISECONDS));
@@ -452,49 +451,76 @@ class UdpTransportTest {
     }
 
     @Test
-    void r10AnAudioPacketTooLargeForOneDatagramIsDroppedWithoutUsingASequenceNumber() throws Exception {
+    void r11AnAudioPacketTooLargeForOneDatagramIsSplitIntoFragmentDatagrams() throws Exception {
         final int port = start(config());
         try (Client client = new Client(port)) {
             assertNull(client.handshake(TOKEN));
             assertInstanceOf(Welcome.class, client.read(FrameContext.HANDSHAKE, 2_000));
             final MediaEndpoint audio = openAudio(client);
-            assertEquals(DirectMedia.MAX_AUDIO_PACKET_SIZE, audio.packetLimit());
 
             final byte[] header = new byte[Constants.MEDIA_HEADER_SIZE];
             header[0] = 2;
-            final byte[] big = new byte[DirectMedia.MAX_AUDIO_PACKET_SIZE - header.length];
-            new Random(5).nextBytes(big);
+            final byte[] twoFragments = new byte[1_300 - header.length];
+            new Random(5).nextBytes(twoFragments);
+            final byte[] fourFragments = new byte[3_828 - header.length];
+            new Random(6).nextBytes(fourFragments);
             final byte[] small = new byte[80];
             final byte[] next = new byte[100];
 
-            audio.writePacket(header, ByteBuffer.wrap(big));
-            audio.writePacket(header, ByteBuffer.wrap(new byte[1_300]));
+            audio.writePacket(header, ByteBuffer.wrap(twoFragments));
+            audio.writePacket(header, ByteBuffer.wrap(fourFragments));
             audio.writePacket(header, ByteBuffer.wrap(small));
 
-            final List<byte[]> datagrams = datagramsOn(client, DirectMedia.AUDIO_CHANNEL, 2);
-            assertEquals(2, datagrams.size());
+            final List<byte[]> datagrams = datagramsOn(client, DirectMedia.AUDIO_CHANNEL, 7);
+            assertEquals(7, datagrams.size());
+
+            int at = 0;
+            final byte[][] payloads = {twoFragments, fourFragments};
+            for (int index = 0; index < payloads.length; ++index) {
+                final byte[] packet = new byte[header.length + payloads[index].length];
+                System.arraycopy(header, 0, packet, 0, header.length);
+                System.arraycopy(payloads[index], 0, packet, header.length, payloads[index].length);
+                final int fragments = (packet.length + DirectMedia.AUDIO_FRAGMENT_PAYLOAD - 1)
+                        / DirectMedia.AUDIO_FRAGMENT_PAYLOAD;
+                for (int i = 0; i < fragments; ++i) {
+                    final byte[] datagram = datagrams.get(at++);
+                    assertTrue(datagram.length <= Reliable.DATAGRAM_LIMIT);
+                    final DirectMedia.AudioFragment fragment =
+                            DirectMedia.decodeAudioFragment(datagram, datagram.length);
+                    assertEquals(index, fragment.packet);
+                    assertEquals(packet.length, fragment.total);
+                    assertEquals(i * DirectMedia.AUDIO_FRAGMENT_PAYLOAD, fragment.offset);
+                    assertEquals(Math.min(DirectMedia.AUDIO_FRAGMENT_PAYLOAD, packet.length - fragment.offset),
+                            fragment.size);
+                    assertArrayEquals(Arrays.copyOfRange(packet, fragment.offset, fragment.offset + fragment.size),
+                            Arrays.copyOfRange(datagram, fragment.dataOffset, fragment.dataOffset + fragment.size));
+                }
+            }
+            final DirectMedia.AudioDatagram whole =
+                    DirectMedia.decodeAudio(datagrams.get(at), datagrams.get(at).length);
             assertEquals(Reliable.DATAGRAM_LIMIT, datagrams.get(0).length);
-            final DirectMedia.AudioDatagram first = DirectMedia.decodeAudio(datagrams.get(0), datagrams.get(0).length);
-            assertEquals(0, first.packet);
-            assertEquals(1, first.count);
-            assertEquals(DirectMedia.MAX_AUDIO_PACKET_SIZE, first.sizes[0]);
-            assertArrayEquals(big, Arrays.copyOfRange(datagrams.get(0), first.offsets[0] + header.length,
-                    first.offsets[0] + first.sizes[0]));
-            final DirectMedia.AudioDatagram second = DirectMedia.decodeAudio(datagrams.get(1), datagrams.get(1).length);
-            assertEquals(1, second.packet);
-            assertEquals(1, second.count);
-            assertEquals(header.length + small.length, second.sizes[0]);
+            assertEquals(2, whole.packet);
+            assertEquals(1, whole.count);
+            assertEquals(header.length + small.length, whole.sizes[0]);
 
             audio.writePacket(header, ByteBuffer.wrap(next));
             final List<byte[]> more = datagramsOn(client, DirectMedia.AUDIO_CHANNEL, 1);
             assertEquals(1, more.size());
-            final DirectMedia.AudioDatagram third = DirectMedia.decodeAudio(more.get(0), more.get(0).length);
-            assertEquals(2, third.packet);
-            assertEquals(2, third.count);
-            assertEquals(header.length + next.length, third.sizes[0]);
-            assertEquals(header.length + small.length, third.sizes[1]);
-            assertArrayEquals(small, Arrays.copyOfRange(more.get(0), third.offsets[1] + header.length,
-                    third.offsets[1] + third.sizes[1]));
+            final DirectMedia.AudioDatagram following = DirectMedia.decodeAudio(more.get(0), more.get(0).length);
+            assertEquals(3, following.packet);
+            assertEquals(2, following.count);
+            assertEquals(header.length + next.length, following.sizes[0]);
+            assertEquals(header.length + small.length, following.sizes[1]);
+
+            audio.writePacket(header, ByteBuffer.wrap(small));
+            final List<byte[]> copied = datagramsOn(client, DirectMedia.AUDIO_CHANNEL, 1);
+            assertEquals(1, copied.size());
+            final DirectMedia.AudioDatagram withPrevious =
+                    DirectMedia.decodeAudio(copied.get(0), copied.get(0).length);
+            assertEquals(4, withPrevious.packet);
+            assertEquals(2, withPrevious.count);
+            assertEquals(header.length + small.length, withPrevious.sizes[0]);
+            assertEquals(header.length + next.length, withPrevious.sizes[1]);
         }
     }
 

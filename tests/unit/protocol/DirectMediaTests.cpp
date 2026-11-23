@@ -7,6 +7,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -302,4 +303,175 @@ TEST_CASE("under random shard loss every packet handed out is the one sent, and 
     CHECK(sent.size() - delivered - lostBefore <= VideoAssembler::kMaxPending);
     CHECK(assembler.stats().shardsRecovered > 0);
     CHECK(assembler.stats().packetsLost == lostBefore);
+}
+
+TEST_CASE("R11: an audio packet too large for one datagram travels as fixed 1179-byte fragments (SPEC 10.6, ADR-0135)")
+{
+    const json vector = mediaVector();
+    const json audio = vector.at("audio");
+    CHECK(audio.at("fragmentPayload").get<std::size_t>() == kAudioFragmentPayload);
+    CHECK(audio.at("packetLimit").get<std::size_t>() == kAudioPacketLimit);
+    CHECK(audio.at("wholePacketLimit").get<std::size_t>() ==
+          kReliableDatagramLimit - kDatagramHeaderSize - kAudioHeaderSize - 2);
+    CHECK(kAudioFragmentPayload == 1179);
+
+    const json whole = audio.at("whole1185");
+    const auto wholeDatagram = fromHex(whole.at("datagram").get<std::string>());
+    const auto wholePacket = fromHex(whole.at("bytes").get<std::string>());
+    CHECK(wholePacket.size() == kReliableDatagramLimit - kDatagramHeaderSize - kAudioHeaderSize - 2);
+    const auto wholeDecoded = decodeAudioDatagram(wholeDatagram);
+    REQUIRE(wholeDecoded.has_value());
+    CHECK(wholeDecoded->packet == whole.at("packet").get<std::uint32_t>());
+    CHECK(wholeDecoded->count == 1);
+    CHECK(toHex(wholeDecoded->packets[0]) == whole.at("bytes").get<std::string>());
+    CHECK_FALSE(decodeAudioFragment(wholeDatagram).has_value());
+
+    for (const json& entry : audio.at("fragmentCases")) {
+        CAPTURE(entry.at("name").get<std::string>());
+        const auto packet = fromHex(entry.at("bytes").get<std::string>());
+        const auto total = entry.at("total").get<std::size_t>();
+        CHECK(packet.size() == total);
+        std::vector<std::uint8_t> rebuilt(total, 0);
+        std::size_t fragments = 0;
+        for (const json& hex : entry.at("fragments")) {
+            const auto datagram = fromHex(hex.get<std::string>());
+            CHECK(datagram.size() <= kReliableDatagramLimit);
+            const auto fragment = decodeAudioFragment(datagram);
+            REQUIRE(fragment.has_value());
+            CHECK(fragment->packet == entry.at("packet").get<std::uint32_t>());
+            CHECK(fragment->total == total);
+            CHECK(fragment->offset == fragments * kAudioFragmentPayload);
+            CHECK(fragment->bytes.size() ==
+                  std::min<std::size_t>(kAudioFragmentPayload, total - fragment->offset));
+            std::ranges::copy(fragment->bytes, rebuilt.begin() + fragment->offset);
+            ++fragments;
+        }
+        CHECK(fragments == entry.at("fragments").size());
+        CHECK((total + kAudioFragmentPayload - 1) / kAudioFragmentPayload == fragments);
+        CHECK(rebuilt == packet);
+    }
+    CHECK(audio.at("fragmentCases").at(0).at("fragments").size() == 2);
+    CHECK(audio.at("fragmentCases").at(1).at("fragments").size() == 4);
+    CHECK(audio.at("fragmentCases").at(2).at("fragments").size() == 56);
+}
+
+TEST_CASE("R11: malformed audio fragments report the error the specification orders (SPEC 10.6)")
+{
+    const json vector = mediaVector();
+    for (const json& entry : vector.at("audioFragmentMalformed")) {
+        CAPTURE(entry.at("name").get<std::string>());
+        const auto fragment = decodeAudioFragment(fromHex(entry.at("hex").get<std::string>()));
+        REQUIRE_FALSE(fragment.has_value());
+        CHECK(std::string(errorName(fragment.error())) == entry.at("error").get<std::string>());
+    }
+}
+
+TEST_CASE("R11: fragments arriving out of order and twice rebuild the packet byte for byte (ADR-0135)")
+{
+    std::vector<std::uint8_t> packet(3828);
+    for (std::size_t i = 0; i < packet.size(); ++i) {
+        packet[i] = static_cast<std::uint8_t>(i * 29 + 7);
+    }
+    std::array<AudioFragment, 4> fragments{};
+    for (std::size_t i = 0; i < fragments.size(); ++i) {
+        const std::size_t offset = i * kAudioFragmentPayload;
+        const std::size_t size = std::min(kAudioFragmentPayload, packet.size() - offset);
+        fragments[i] = AudioFragment{
+            .packet = 0,
+            .total = static_cast<std::uint32_t>(packet.size()),
+            .offset = static_cast<std::uint32_t>(offset),
+            .bytes = std::span<const std::uint8_t>(packet).subspan(offset, size),
+        };
+    }
+    REQUIRE(fragments[3].bytes.size() == packet.size() - 3 * kAudioFragmentPayload);
+
+    AudioFragmentAssembler assembler;
+    AudioAssembler audio;
+    for (const std::size_t i : std::array<std::size_t, 6>{2, 0, 3, 0, 1, 2}) {
+        assembler.add(fragments[i], audio);
+    }
+    CHECK(audio.hasDelivery());
+    const auto delivered = audio.next();
+    REQUIRE(delivered.has_value());
+    CHECK(delivered->bytes == packet);
+    CHECK(delivered->lostBefore == 0);
+    CHECK_FALSE(audio.hasDelivery());
+}
+
+TEST_CASE("R11: a missing fragment loses the whole packet and the next packet counts it (ADR-0135)")
+{
+    std::vector<std::uint8_t> first(60, 0x22);
+    AudioAssembler audio;
+    AudioDatagram beginning;
+    beginning.packet = 0;
+    beginning.count = 1;
+    beginning.packets[0] = first;
+    audio.add(beginning);
+    REQUIRE(audio.hasDelivery());
+    CHECK(audio.next().has_value());
+
+    std::vector<std::uint8_t> split(1300, 0x77);
+    AudioFragmentAssembler fragments;
+    const AudioFragment zero{.packet = 1, .total = 1300, .offset = 0,
+                             .bytes = std::span<const std::uint8_t>(split).first(kAudioFragmentPayload)};
+    fragments.add(zero, audio);
+    CHECK_FALSE(audio.hasDelivery());
+
+    std::vector<std::uint8_t> third(90, 0x33);
+    AudioDatagram next;
+    next.packet = 2;
+    next.count = 1;
+    next.packets[0] = third;
+    audio.add(next);
+    CHECK(audio.hasDelivery());
+    const auto delivered = audio.next();
+    REQUIRE(delivered.has_value());
+    CHECK(delivered->bytes == third);
+    CHECK(delivered->lostBefore == 1);
+    CHECK(audio.packetsLost() == 1);
+}
+
+TEST_CASE("R11: a fragment whose total disagrees with the first is dropped (ADR-0135)")
+{
+    const json vector = mediaVector();
+    const json entry = vector.at("audio").at("fragmentCases").at(1);
+    const auto packet = entry.at("packet").get<std::uint32_t>();
+    const auto datagrams = datagramsOf(entry.at("fragments"));
+    REQUIRE(datagrams.size() == 4);
+    std::vector<std::uint8_t> other(400, 0x44);
+
+    AudioFragmentAssembler fragments;
+    AudioAssembler audio;
+    fragments.add(*decodeAudioFragment(datagrams[0]), audio);
+    const AudioFragment conflicting{.packet = packet, .total = static_cast<std::uint32_t>(other.size()), .offset = 0,
+                                    .bytes = other};
+    fragments.add(conflicting, audio);
+    CHECK_FALSE(audio.hasDelivery());
+    for (std::size_t i = 1; i < datagrams.size(); ++i) {
+        fragments.add(*decodeAudioFragment(datagrams[i]), audio);
+    }
+    CHECK(audio.hasDelivery());
+    const auto delivered = audio.next();
+    REQUIRE(delivered.has_value());
+    CHECK(delivered->bytes == fromHex(entry.at("bytes").get<std::string>()));
+}
+
+TEST_CASE("R11: at most eight packets wait for their fragments, the oldest goes first (ADR-0135)")
+{
+    AudioFragmentAssembler fragments;
+    AudioAssembler audio;
+    const std::vector<std::uint8_t> fragment(100, 0x55);
+    for (std::uint32_t packet = 0; packet < 10; ++packet) {
+        fragments.add(AudioFragment{.packet = packet, .total = 2000, .offset = 0, .bytes = fragment}, audio);
+    }
+    CHECK_FALSE(audio.hasDelivery());
+    std::vector<std::uint8_t> whole(50, 0x66);
+    const AudioFragment last{.packet = 10, .total = static_cast<std::uint32_t>(whole.size()), .offset = 0,
+                             .bytes = whole};
+    fragments.add(last, audio);
+    CHECK(audio.hasDelivery());
+    const auto delivered = audio.next();
+    REQUIRE(delivered.has_value());
+    CHECK(delivered->bytes == whole);
+    CHECK(delivered->lostBefore == 10);
 }
