@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gamescrcpy.server.Log;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -33,5 +37,46 @@ class ProcessEnvironmentTest {
         assertFalse(controller);
         assertTrue(ProcessEnvironment.attempt("the bound application info", "samsung SM-G991B", () -> {
         }));
+    }
+
+    @Test
+    void r10EveryPlatformPartThatIsMissingIsTriedOnItsOwn() {
+        final List<String> tried = new ArrayList<>();
+        final boolean controller = ProcessEnvironment.attempt("the configuration controller", "samsung SM-G991B",
+                () -> {
+                    tried.add("controller");
+                    throw new NoSuchMethodException("mConfigurationController");
+                });
+        final boolean bindData = ProcessEnvironment.attempt("the bound application info", "samsung SM-G991B",
+                () -> {
+                    tried.add("bindData");
+                    throw new IllegalStateException("no AppBindData");
+                });
+        final boolean application = ProcessEnvironment.attempt("the application object", "samsung SM-G991B",
+                () -> tried.add("application"));
+        assertFalse(controller);
+        assertFalse(bindData);
+        assertTrue(application);
+        assertEquals(List.of("controller", "bindData", "application"), tried);
+    }
+
+    @Test
+    void r10TheWarningNamesThePartThePhoneAndTheReason() {
+        Log.setMinimum(Log.Level.INFO);
+        final PrintStream original = System.err;
+        final ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            ProcessEnvironment.attempt("the bound application info", "ONYX Boox Palma", () -> {
+                throw new NoSuchFieldException("mBoundApplication");
+            });
+        } finally {
+            System.setErr(original);
+        }
+        final String warning = captured.toString(StandardCharsets.UTF_8);
+        assertTrue(warning.contains("WARNING"), warning);
+        assertTrue(warning.contains("the bound application info"), warning);
+        assertTrue(warning.contains("ONYX Boox Palma"), warning);
+        assertTrue(warning.contains("NoSuchFieldException"), warning);
     }
 }
