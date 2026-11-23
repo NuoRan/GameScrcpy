@@ -28,6 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -41,22 +42,34 @@ class UhidManagerTest {
     private final BlockingQueue<UhidOutput> outputs = new LinkedBlockingQueue<>();
     private final BlockingQueue<UhidStatus> statuses = new LinkedBlockingQueue<>();
     private final FakeInputs inputs = new FakeInputs();
-    private final AtomicInteger pauses = new AtomicInteger();
-    private final UhidManager manager = new UhidManager(this::open, this::sent, inputs, this::pause);
+    private final UhidManager manager = new UhidManager(this::open, this::sent, inputs);
 
     private static final class FakeInputs implements UhidManager.Inputs {
         final List<InputDevices.Device> devices = new CopyOnWriteArrayList<>();
         final Set<Integer> vibrating = ConcurrentHashMap.newKeySet();
-        volatile Runnable onPause = () -> { };
+        final BlockingQueue<Consumer<InputDevices.Device>> watchers = new LinkedBlockingQueue<>();
+        final AtomicInteger listed = new AtomicInteger();
+        volatile boolean deaf;
 
         @Override
         public List<InputDevices.Device> list() {
+            listed.incrementAndGet();
             return List.copyOf(devices);
         }
 
         @Override
         public boolean vibrates(int id) {
             return vibrating.contains(id);
+        }
+
+        @Override
+        public AutoCloseable watch(Consumer<InputDevices.Device> added) {
+            if (deaf) {
+                throw new IllegalStateException("this phone has no input manager");
+            }
+            watchers.add(added);
+            return () -> {
+            };
         }
     }
 
@@ -79,10 +92,10 @@ class UhidManagerTest {
         }
     }
 
-    private void pause(long millis) {
-        assertEquals(UhidManager.STATUS_STEP_MS, millis);
-        pauses.incrementAndGet();
-        inputs.onPause.run();
+    private Consumer<InputDevices.Device> watcher() throws InterruptedException {
+        final Consumer<InputDevices.Device> added = inputs.watchers.poll(5, TimeUnit.SECONDS);
+        assertNotNull(added, "no input device listener was registered");
+        return added;
     }
 
     private static UhidCreate create(int id, byte[] descriptor) {
@@ -234,22 +247,36 @@ class UhidManagerTest {
     }
 
     @Test
-    void aNewInputDeviceWithTheSameIdsIsReportedWithItsVibrator() throws Exception {
+    void r10ANewInputDeviceIsReportedFromTheListenerCallback() throws Exception {
         inputs.devices.add(new InputDevices.Device(3, 0x045E, 0x0B13));
-        inputs.onPause = () -> {
-            if (pauses.get() == 2) {
-                inputs.vibrating.add(11);
-                inputs.devices.add(new InputDevices.Device(11, VENDOR, PRODUCT));
-            }
-        };
         manager.create(create(1));
+        final Consumer<InputDevices.Device> added = watcher();
+        inputs.vibrating.add(11);
+        added.accept(new InputDevices.Device(11, VENDOR, PRODUCT));
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(1, status.id);
         assertTrue(status.recognized);
         assertTrue(status.vibration);
-        assertEquals(2, pauses.get());
         assertNull(statuses.poll(200, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void r10TheCallbackWaitsWithoutListingThePhonesInputDevicesAgain() throws Exception {
+        manager.create(create(1));
+        watcher();
+        final int once = inputs.listed.get();
+        TimeUnit.MILLISECONDS.sleep(400);
+        assertEquals(once, inputs.listed.get(), "the input devices were listed again while waiting");
+        assertNull(statuses.poll(100, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void r10ADeviceWithOtherIdsFromTheListenerDoesNotCountAsTheNewOne() throws Exception {
+        manager.create(create(1));
+        final Consumer<InputDevices.Device> added = watcher();
+        added.accept(new InputDevices.Device(12, 0x1234, 0x5678));
+        assertNull(statuses.poll(300, TimeUnit.MILLISECONDS));
     }
 
     @Test
@@ -262,7 +289,6 @@ class UhidManagerTest {
         assertEquals(2, status.id);
         assertFalse(status.recognized);
         assertFalse(status.vibration);
-        assertEquals(UhidManager.STATUS_LIMIT_MS / UhidManager.STATUS_STEP_MS, pauses.get());
     }
 
     @Test
@@ -271,27 +297,37 @@ class UhidManagerTest {
             final FakeUhidFile file = new FakeUhidFile();
             file.refuseWrites = true;
             return file;
-        }, this::sent, inputs, this::pause);
+        }, this::sent, inputs);
         refusing.create(create(6));
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(6, status.id);
         assertFalse(status.recognized);
         assertFalse(status.vibration);
-        assertEquals(0, pauses.get());
+        assertTrue(inputs.watchers.isEmpty());
     }
 
     @Test
-    void withoutAListOfInputDevicesEveryDeviceCountsAsRecognized() throws Exception {
-        final UhidManager blind = new UhidManager(this::open, this::sent, null, this::pause);
+    void r10WithoutAListOfInputDevicesADeviceIsReportedUnconfirmed() throws Exception {
+        final UhidManager blind = new UhidManager(this::open, this::sent, null);
         blind.create(create(9));
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(9, status.id);
-        assertTrue(status.recognized);
+        assertFalse(status.recognized);
         assertFalse(status.vibration);
-        assertEquals(0, pauses.get());
         blind.connectionLost();
+    }
+
+    @Test
+    void r10APhoneThatCannotHearOfNewInputDevicesReportsTheDeviceUnconfirmed() throws Exception {
+        inputs.deaf = true;
+        manager.create(create(5));
+        final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
+        assertNotNull(status);
+        assertEquals(5, status.id);
+        assertFalse(status.recognized);
+        assertFalse(status.vibration);
     }
 
     @Test
@@ -409,7 +445,7 @@ class UhidManagerTest {
             file.refuseWrites = true;
             refused.add(file);
             return file;
-        }, this::sent, inputs, this::pause);
+        }, this::sent, inputs);
         refusing.create(create(1));
         assertEquals(1, refused.size());
         assertTrue(refused.get(0).closed());

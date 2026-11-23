@@ -2,9 +2,12 @@ package com.gamescrcpy.server.wrappers;
 
 import android.content.Context;
 import android.hardware.input.InputManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.InputDevice;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public final class InputDevices {
 
@@ -36,12 +39,44 @@ public final class InputDevices {
     public List<Device> list() {
         final List<Device> devices = new ArrayList<>();
         for (int id : manager.getInputDeviceIds()) {
-            final InputDevice device = manager.getInputDevice(id);
+            final Device device = device(id);
             if (device != null) {
-                devices.add(new Device(id, device.getVendorId(), device.getProductId()));
+                devices.add(device);
             }
         }
         return devices;
+    }
+
+    public AutoCloseable watch(Consumer<Device> added) {
+        final InputManager.InputDeviceListener listener = new InputManager.InputDeviceListener() {
+            @Override
+            public void onInputDeviceAdded(int deviceId) {
+                report(deviceId, added);
+            }
+
+            @Override
+            public void onInputDeviceRemoved(int deviceId) {
+            }
+
+            @Override
+            public void onInputDeviceChanged(int deviceId) {
+                report(deviceId, added);
+            }
+        };
+        manager.registerInputDeviceListener(listener, new Handler(Looper.getMainLooper()));
+        return () -> manager.unregisterInputDeviceListener(listener);
+    }
+
+    private void report(int deviceId, Consumer<Device> added) {
+        final Device device = device(deviceId);
+        if (device != null) {
+            added.accept(device);
+        }
+    }
+
+    private Device device(int id) {
+        final InputDevice device = manager.getInputDevice(id);
+        return device != null ? new Device(id, device.getVendorId(), device.getProductId()) : null;
     }
 
     @SuppressWarnings("deprecation")
