@@ -313,11 +313,13 @@ Item {
         id: header
 
         readonly property real gap: Theme.space.sm
+        readonly property real titleGap: Theme.space.xs + Theme.space.xxs
+        readonly property bool led: breakpointDot.visible || leadIcon.visible
 
         visible: !node.reroute
         width: parent.width
         height: node.pure ? Theme.size.bpPure : Theme.size.bpHeader
-        implicitWidth: 2 * internal.edge + lead.implicitWidth + titleText.implicitWidth
+        implicitWidth: 2 * internal.edge + (led ? lead.implicitWidth + titleGap : 0) + titleText.implicitWidth
                        + (tail.implicitWidth > 0 ? gap + tail.implicitWidth : 0)
         topLeftRadius: face.radius - Theme.size.stroke
         topRightRadius: face.radius - Theme.size.stroke
@@ -376,23 +378,22 @@ Item {
             }
 
             Icon {
+                id: leadIcon
+
+                objectName: "bpNodeIcon_" + node.key
                 anchors.verticalCenter: parent.verticalCenter
                 visible: (node.info.icon ?? "") !== ""
                 name: node.info.icon ?? ""
                 size: node.pure ? Theme.size.iconSmall - Theme.space.xxs : Theme.size.iconSmall
                 color: BlueprintLook.ink(node.tone)
             }
-
-            Item {
-                width: 0
-                height: Theme.size.stroke
-            }
         }
 
         Text {
             id: titleText
 
-            x: lead.x + lead.width
+            objectName: "bpNodeTitle_" + node.key
+            x: lead.x + (header.led ? lead.width + header.titleGap : 0)
             width: Math.max(0, Math.min(implicitWidth, tail.x - (tail.implicitWidth > 0 ? header.gap : 0) - x))
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText

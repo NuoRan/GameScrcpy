@@ -258,23 +258,20 @@ Item {
                 spacing: Theme.space.sm
 
                 Icon {
+                    id: stateIcon
+
                     anchors.verticalCenter: parent.verticalCenter
                     visible: (card.info.icon ?? "") !== ""
                     name: card.info.icon ?? ""
                     size: Theme.size.iconSmall
                     color: card.active ? Theme.colors.accentText : Theme.colors.textSecondary
                 }
-
-                Item {
-                    width: 0
-                    height: Theme.size.stroke
-                }
             }
 
             Text {
                 id: titleText
 
-                x: lead.width
+                x: stateIcon.visible ? lead.width + Theme.space.xs + Theme.space.xxs : 0
                 width: Math.max(0, (clockLoader.active ? clockLoader.x - Theme.space.xs : parent.width) - x)
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !card.renaming
@@ -289,7 +286,7 @@ Item {
             Loader {
                 id: nameLoader
 
-                x: lead.width
+                x: titleText.x
                 width: parent.width - x
                 anchors.verticalCenter: parent.verticalCenter
                 active: card.renaming

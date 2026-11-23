@@ -594,6 +594,17 @@ Item {
             fuzzyCompare((60 - canvas.viewState.y) * canvas.viewState.zoom, Theme.space.xl, 0.01)
         }
 
+        function test_r10_aHeaderKeepsAGapBetweenItsIconAndTitle() {
+            canvas.graph = mock.eventGraph()
+            const icon = findChild(canvas, "bpNodeIcon_fTap")
+            const title = findChild(canvas, "bpNodeTitle_fTap")
+            verify(icon !== null && title !== null)
+            tryVerify(() => icon.visible && icon.width > 0)
+            const iconBox = icon.mapToItem(title.parent, 0, 0)
+            fuzzyCompare(title.x - (iconBox.x + icon.width), Theme.space.xs + Theme.space.xxs, 0.5)
+            fuzzyCompare(iconBox.y + icon.height / 2, title.y + title.height / 2, 1)
+        }
+
         function test_doubleClickOnAWireAsksForAReroute() {
             const spy = createTemporaryObject(spyComponent, root, { signalName: "rerouteRequested" })
             const wire = findChild(canvas, "bpWire_w1")
