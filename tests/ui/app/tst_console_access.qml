@@ -35,7 +35,8 @@ Item {
         function test_R10_eachConsoleLineIsAReadableListItem() {
             const view = findChild(root.panel, "console")
             tryCompare(view, "count", 2)
-            const line = findChild(view, "consoleLine")
+            tryVerify(() => findChild(view.contentItem, "consoleLine") !== null)
+            const line = findChild(view.contentItem, "consoleLine")
             verify(line !== null)
             compare(line.Accessible.role, Accessible.ListItem)
             compare(line.Accessible.name, "hello Ada")

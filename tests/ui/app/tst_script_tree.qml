@@ -42,6 +42,7 @@ Item {
             root.tree.renameProblem = ""
             const list = findChild(root.tree, "fileTree")
             tryCompare(list, "count", 2)
+            tryVerify(() => list.itemAtIndex(0) !== null)
             list.forceActiveFocus()
         }
 
@@ -72,7 +73,7 @@ Item {
             compare(bench.currentPath, "library.ts")
             keyClick(Qt.Key_F2)
             tryCompare(root.tree, "renaming", "library.ts")
-            const field = findChild(list, "renameFileName")
+            const field = findChild(list.contentItem, "renameFileName")
             verify(field !== null)
             tryCompare(field, "visible", true)
             verify(field.activeFocus)
