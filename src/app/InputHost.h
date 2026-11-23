@@ -75,6 +75,8 @@ public:
     InputHost& operator=(const InputHost&) = delete;
 
     void setChannel(std::shared_ptr<ControlChannel> channel, Microseconds now);
+    void setScreenWake(std::function<void()> wake);
+    void screenChanged(Microseconds now);
     void setProfile(std::shared_ptr<const input::Profile> profile, Microseconds now, bool revision = false);
     void setLockKey(std::optional<input::Chord> key, Microseconds now);
     void setModules(std::shared_ptr<input::ModuleFactory> modules, Microseconds now);
@@ -205,6 +207,7 @@ private:
     void deliverAll(const Events& events, Microseconds now);
 
     Callbacks m_callbacks;
+    std::function<void()> m_screenWake;
     std::vector<std::unique_ptr<Lane>> m_lanes;
     Lane* m_target = nullptr;
     std::shared_ptr<const input::Profile> m_profile;

@@ -131,10 +131,12 @@ class ControlChannel
 {
 public:
     using TouchObserver = std::function<void(const protocol::TouchFrame& frame, std::int64_t sentUs)>;
+    using ScreenObserver = std::function<void()>;
 
     void attach(ControlSink& sink);
     void detach();
     void setTouchObserver(TouchObserver observer);
+    void setScreenObserver(ScreenObserver observer);
     void setOperationObserver(std::shared_ptr<OperationObserver> observer);
     void setVideo(std::uint16_t videoSession, std::uint16_t width, std::uint16_t height);
     void setRefreshHz(double hz);
@@ -180,6 +182,7 @@ private:
     int m_senders = 0;
     ControlSink* m_sink = nullptr;
     TouchObserver m_touchObserver;
+    ScreenObserver m_screenObserver;
     std::shared_ptr<OperationObserver> m_operations;
     std::optional<InputScreen> m_screen;
     double m_refreshHz = 60.0;

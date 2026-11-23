@@ -188,6 +188,29 @@ TEST_CASE("ADR-0114: every touch frame a lane sends reaches the channel's merge 
     CHECK(idle.maxUs == 0);
 }
 
+TEST_CASE("R11: a session change rebuilds the held fingers on the new session without another input")
+{
+    Rig rig;
+    rig.host.setActive(true, 0us);
+    rig.host.key(kSpace, 1000us);
+    REQUIRE(rig.host.activeTouches() == 1);
+
+    rig.channel->setVideo(8, 1080, 2400);
+    rig.host.screenChanged(2000us);
+    REQUIRE(rig.sink.frames.size() == 3);
+    CHECK(rig.sink.frames[1].videoSession == 7);
+    CHECK(rig.sink.frames[1].points[0].action == protocol::TouchAction::Cancel);
+    CHECK(rig.sink.frames[2].videoSession == 8);
+    CHECK(rig.sink.frames[2].points[0].action == protocol::TouchAction::Down);
+    CHECK(rig.host.activeTouches() == 1);
+
+    rig.host.key(kSpaceUp, 3000us);
+    REQUIRE(rig.sink.frames.size() == 4);
+    CHECK(rig.sink.frames[3].videoSession == 8);
+    CHECK(rig.sink.frames[3].points[0].action == protocol::TouchAction::Up);
+    CHECK(rig.host.activeTouches() == 0);
+}
+
 TEST_CASE("a new video session releases held touches and rebuilds, a detached channel sends nothing (ADR-0069)")
 {
     Rig rig;
@@ -196,7 +219,7 @@ TEST_CASE("a new video session releases held touches and rebuilds, a detached ch
     REQUIRE(rig.host.activeTouches() == 1);
 
     rig.channel->setVideo(8, 1080, 2400);
-    rig.host.key({.makeCode = 0x11}, 2000us);
+    rig.host.screenChanged(2000us);
     REQUIRE(rig.sink.frames.size() == 3);
     CHECK(rig.sink.frames[1].videoSession == 7);
     CHECK(rig.sink.frames[1].points[0].action == protocol::TouchAction::Cancel);
@@ -1478,7 +1501,7 @@ TEST_CASE("the lock key reaches followers like any key, and locking from the win
     CHECK(sinkB.frames.size() > sent);
 }
 
-TEST_CASE("R10: a session that starts over on the phone releases the keys and fingers held on it")
+TEST_CASE("R11: a session that starts over on the phone releases the keys and fingers it held and presses the ones still held again")
 {
     Rig rig;
     rig.host.setActive(true, 0us);
@@ -1489,18 +1512,19 @@ TEST_CASE("R10: a session that starts over on the phone releases the keys and fi
 
     const std::size_t before = rig.sink.frames.size();
     rig.host.resetInput(rig.channel.get(), 2000us);
-    CHECK(rig.host.activeTouches() == 0);
     REQUIRE(rig.sink.frames.size() > before);
+    bool resends = false;
     for (std::size_t i = before; i < rig.sink.frames.size(); ++i) {
         for (const protocol::TouchPoint& point : rig.sink.frames[i].points) {
-            CHECK(point.action != protocol::TouchAction::Down);
+            resends = resends || point.action == protocol::TouchAction::Down;
         }
     }
+    CHECK(resends);
+    CHECK(rig.host.activeTouches() == 2);
 
-    const std::size_t released = rig.sink.frames.size();
     rig.host.key(kSpaceUp, 3000us);
     rig.host.mouse({.buttonFlags = input::rawmouse::kLeftUp}, 3100us);
-    CHECK(rig.sink.frames.size() == released);
+    CHECK(rig.host.activeTouches() == 0);
 
     rig.host.key(kSpace, 4000us);
     CHECK(rig.host.activeTouches() == 1);
