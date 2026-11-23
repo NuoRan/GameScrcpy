@@ -2,6 +2,7 @@ package com.gamescrcpy.server.video;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,10 +16,16 @@ class BlockModelPumpTest {
     private static final long FRAME_NANOS = 1_000_000_000L;
 
     private static final class FakeImage implements BlockModelPump.Image {
+        private final String name;
         private final long timestampNanos;
         private int closes;
 
         FakeImage(long timestampNanos) {
+            this("frame", timestampNanos);
+        }
+
+        FakeImage(String name, long timestampNanos) {
+            this.name = name;
             this.timestampNanos = timestampNanos;
         }
 
@@ -34,6 +41,11 @@ class BlockModelPumpTest {
 
         boolean closed() {
             return closes > 0;
+        }
+
+        @Override
+        public String toString() {
+            return name;
         }
     }
 
@@ -94,13 +106,11 @@ class BlockModelPumpTest {
     }
 
     private BlockModelPump pump(int maxFps) {
-        return new BlockModelPump(sink(), Runnable::run, timer, clock, 3,
-                MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX, maxFps);
+        return new BlockModelPump(sink(), Runnable::run, timer, clock, 3, maxFps);
     }
 
     private BlockModelPump pumpWithPostedDrains() {
-        return new BlockModelPump(sink(), posted::add, timer, clock, 3,
-                MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX, 0);
+        return new BlockModelPump(sink(), posted::add, timer, clock, 3, 0);
     }
 
     @Test
@@ -129,6 +139,66 @@ class BlockModelPumpTest {
     }
 
     @Test
+    void r11NoImageIsClosedBeforeTheEncoderOutputsIt() {
+        final BlockModelPump pump = pump(0);
+        final List<FakeImage> images = new ArrayList<>();
+        pump.slotAvailable(0);
+        for (int i = 0; i < 6; ++i) {
+            final FakeImage image = new FakeImage("frame " + i, FRAME_NANOS + i * 8_000_000L);
+            images.add(image);
+            pump.frame(image);
+            pump.slotAvailable(0);
+        }
+        for (FakeImage image : images) {
+            assertFalse(image.closed(), image + " was closed before the encoder output it");
+        }
+        assertEquals(6, pump.framesAwaitingOutput());
+
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_001_000L, 1_000, false, 1, null,
+                false));
+        assertTrue(images.get(0).closed());
+        assertFalse(images.get(1).closed());
+        assertFalse(images.get(5).closed());
+    }
+
+    @Test
+    void r11NoNewFrameIsTakenWhileEveryImageIsInUse() {
+        final BlockModelPump pump = pump(0);
+        for (int slot = 0; slot < 5; ++slot) {
+            pump.slotAvailable(slot);
+        }
+        final List<FakeImage> images = new ArrayList<>();
+        for (int i = 0; i < 5; ++i) {
+            final FakeImage image = new FakeImage("frame " + i, FRAME_NANOS + i * 8_000_000L);
+            images.add(image);
+            pump.frame(image);
+        }
+        assertEquals(List.of(0, 1, 2), slots);
+        assertEquals(1, pump.skippedFrames());
+        assertTrue(images.get(3).closed());
+        assertFalse(images.get(4).closed());
+
+        pump.slotAvailable(0);
+        assertEquals(List.of(0, 1, 2, 0), slots);
+        assertEquals(1_032_000L, stamps.get(3).longValue());
+        assertFalse(images.get(0).closed());
+    }
+
+    @Test
+    void r11TheSessionFailsOnlyWhenTheEncoderStopsProducingOutput() {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        for (int i = 0; i < 6; ++i) {
+            pump.frame(new FakeImage(FRAME_NANOS + i * 8_000_000L));
+            pump.slotAvailable(0);
+        }
+        assertEquals(6, pump.framesAwaitingOutput());
+
+        pump.fail("the encoder failed");
+        assertThrows(EncoderException.class, () -> pump.next(EncodingSession.NO_DEADLINE));
+    }
+
+    @Test
     void adr0117OnlyTheNewestWaitingFrameIsKept() {
         final BlockModelPump pump = pump(0);
         final FakeImage older = new FakeImage(FRAME_NANOS);
@@ -137,7 +207,8 @@ class BlockModelPumpTest {
         pump.frame(newer);
         assertTrue(older.closed());
         assertFalse(newer.closed());
-        assertEquals(1, pump.droppedFrames());
+        assertEquals(1, pump.skippedFrames());
+        assertEquals(0, pump.droppedFrames());
 
         pump.slotAvailable(0);
         assertEquals(List.of(0), slots);
@@ -188,6 +259,7 @@ class BlockModelPumpTest {
         assertTrue(tooSoon.closed());
         assertEquals(1, slots.size());
         assertEquals(1, pump.droppedFrames());
+        assertEquals(0, pump.skippedFrames());
 
         pump.slotAvailable(0);
         final FakeImage later = new FakeImage(FRAME_NANOS + 40_000_000L);
@@ -206,11 +278,33 @@ class BlockModelPumpTest {
         assertTrue(ignored.closed());
         assertEquals(List.of(), slots);
         assertEquals(0, pump.droppedFrames());
+        assertEquals(0, pump.skippedFrames());
 
         pump.pause(false);
         pump.frame(new FakeImage(FRAME_NANOS + 8_000_000L));
         assertEquals(1, slots.size());
         assertEquals(1_008_000L, stamps.get(0).longValue());
+    }
+
+    @Test
+    void r11PausingDoesNotCloseAFrameTheEncoderIsReading() {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        final FakeImage sent = new FakeImage(FRAME_NANOS);
+        pump.frame(sent);
+        assertEquals(1, slots.size());
+
+        pump.pause(true);
+        assertFalse(sent.closed());
+
+        pump.slotAvailable(0);
+        assertFalse(sent.closed());
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, false, 1, null,
+                false));
+        assertFalse(sent.closed(), "the last frame is kept to repeat while the screen is idle");
+
+        final BlockModelPump.Closing closing = pump.close();
+        assertEquals(List.of(sent), closing.images());
     }
 
     @Test
@@ -260,22 +354,6 @@ class BlockModelPumpTest {
     }
 
     @Test
-    void r10TheOldestFrameIsClosedWhenTooManyWaitForAnOutput() {
-        final BlockModelPump pump = pump(0);
-        final List<FakeImage> images = new ArrayList<>();
-        pump.slotAvailable(0);
-        for (int i = 0; i < MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX + 1; ++i) {
-            final FakeImage image = new FakeImage(FRAME_NANOS + i * 8_000_000L);
-            images.add(image);
-            pump.frame(image);
-            pump.slotAvailable(0);
-        }
-        assertTrue(images.get(0).closed());
-        assertFalse(images.get(1).closed());
-        assertFalse(images.get(images.size() - 1).closed());
-    }
-
-    @Test
     void r10ClosingReleasesEveryFrameWaitingForAnOutput() {
         final BlockModelPump pump = pump(0);
         final List<FakeImage> images = new ArrayList<>();
@@ -288,10 +366,23 @@ class BlockModelPumpTest {
         }
         assertFalse(images.get(0).closed());
 
-        pump.close();
+        final BlockModelPump.Closing closing = pump.close();
+        assertEquals(3, closing.images().size());
         for (FakeImage image : images) {
-            assertTrue(image.closed());
+            assertTrue(closing.images().contains(image), image + " was not returned for closing");
         }
+        assertTrue(closing.outputs().isEmpty());
+        assertEquals(EncodingSession.Kind.END, pump.next(EncodingSession.NO_DEADLINE).kind);
+    }
+
+    @Test
+    void r11NothingIsClosedUntilTheCallerCleansUpAfterClose() {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(0);
+        final FakeImage image = new FakeImage(FRAME_NANOS);
+        pump.frame(image);
+        pump.close();
+        assertFalse(image.closed());
     }
 
     @Test
@@ -354,11 +445,11 @@ class BlockModelPumpTest {
         assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000, 2_000, false, 5, "block",
                 false));
 
-        final List<EncodingSession.Output> leftovers = pump.close();
-        assertEquals(1, leftovers.size());
-        assertEquals(5, leftovers.get(0).index);
-        assertEquals("block", leftovers.get(0).payload);
-        assertTrue(image.closed());
+        final BlockModelPump.Closing closing = pump.close();
+        assertEquals(1, closing.outputs().size());
+        assertEquals(5, closing.outputs().get(0).index);
+        assertEquals("block", closing.outputs().get(0).payload);
+        assertEquals(List.of(image), closing.images());
         assertEquals(EncodingSession.Kind.END, pump.next(EncodingSession.NO_DEADLINE).kind);
     }
 
@@ -396,22 +487,6 @@ class BlockModelPumpTest {
     }
 
     @Test
-    void adr0118NoMoreThanTheLimitOfFramesIsInTheEncoderAtOnce() {
-        final BlockModelPump pump = pump(0);
-        for (int slot = 0; slot < 5; ++slot) {
-            pump.slotAvailable(slot);
-        }
-        for (int i = 0; i < 4; ++i) {
-            pump.frame(new FakeImage(FRAME_NANOS + i * 8_000_000L));
-        }
-        assertEquals(List.of(0, 1, 2), slots);
-
-        pump.slotAvailable(1);
-        assertEquals(List.of(0, 1, 2, 1), slots);
-        assertEquals(1_024_000L, stamps.get(3).longValue());
-    }
-
-    @Test
     void adr0118ASlotThatComesBackLetsTheInputThreadHandOverTheWaitingFrame() {
         final BlockModelPump pump = pumpWithPostedDrains();
         pump.frame(new FakeImage(FRAME_NANOS));
@@ -444,5 +519,14 @@ class BlockModelPumpTest {
         final BlockModelPump pump = pump(0);
         pump.interrupt();
         assertFalse(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1, 1, false, 3, null, false));
+    }
+
+    @Test
+    void r11ACloseOfNothingHeldIsEmpty() {
+        final BlockModelPump pump = pump(0);
+        final BlockModelPump.Closing closing = pump.close();
+        assertNotNull(closing);
+        assertTrue(closing.images().isEmpty());
+        assertTrue(closing.outputs().isEmpty());
     }
 }

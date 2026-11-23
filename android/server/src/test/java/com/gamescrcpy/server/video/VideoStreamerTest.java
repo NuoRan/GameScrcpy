@@ -14,7 +14,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class VideoStreamerTest {
@@ -25,11 +24,6 @@ class VideoStreamerTest {
     private final FakeEncoding.Displays displays = new FakeEncoding.Displays();
     private VideoStreamer streamer;
     private Thread thread;
-
-    @BeforeEach
-    void forgetUnresponsiveEncoders() {
-        VideoStreamer.forgetUnresponsiveEncoders();
-    }
 
     private static VideoSettings settings(VideoCodec codec) {
         return new VideoSettings(0, codec, 0, 0, 8_000_000, 0);
@@ -291,7 +285,7 @@ class VideoStreamerTest {
     }
 
     @Test
-    void r10TwoSecondsOfFramesWithoutAKeyFrameMarkTheEncoderUnresponsive() throws Exception {
+    void r10TwoSecondsOfFramesWithoutAKeyFrameFallBackToTenSecondKeyFramesInThisSession() throws Exception {
         factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(9_000, true, 0x65));
         start(VideoCodec.H264);
 
@@ -308,11 +302,63 @@ class VideoStreamerTest {
         for (int i = 0; i < 3; ++i) {
             expect(MediaKind.FRAME);
         }
+        assertTrue(listener.nextNotice().contains("did not answer 2 key-frame requests"));
         expectSession(2);
         final FakeEncoding.Session fallback = factory.awaitOpened();
         assertFalse(fallback.keyFramesOnRequest);
         assertTrue(ignoring.closed);
-        assertTrue(VideoStreamer.ignoresKeyFrameRequests("avc.hw"));
+    }
+
+    @Test
+    void r11AKeyFrameFailureIsForgottenWhenTheEncoderSettingsChange() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(9_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session ignoring = factory.awaitOpened();
+        awaitFirstFrameHandled(ignoring);
+        streamer.requestKeyFrame();
+        ignoring.queue.add(FakeEncoding.frame(2_000_000, false, 0x41));
+        ignoring.queue.add(FakeEncoding.frame(3_000_000, false, 0x41));
+        ignoring.queue.add(FakeEncoding.frame(4_000_000, false, 0x41));
+        for (int i = 0; i < 3; ++i) {
+            expect(MediaKind.FRAME);
+        }
+        assertTrue(listener.nextNotice().contains("did not answer 2 key-frame requests"));
+        expectSession(2);
+        assertFalse(factory.awaitOpened().keyFramesOnRequest);
+
+        streamer.updateSettings(new VideoSettings(0, VideoCodec.H264, 0, 30, 8_000_000, 0));
+        expectSession(3);
+        assertTrue(factory.awaitOpened().keyFramesOnRequest,
+                "a new frame rate must ask the encoder for key frames again");
+    }
+
+    @Test
+    void r11AKeyFrameFailureStaysInsideTheSettingsItWasFoundWith() throws Exception {
+        factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(9_000, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session ignoring = factory.awaitOpened();
+        awaitFirstFrameHandled(ignoring);
+        streamer.requestKeyFrame();
+        ignoring.queue.add(FakeEncoding.frame(2_000_000, false, 0x41));
+        ignoring.queue.add(FakeEncoding.frame(3_000_000, false, 0x41));
+        ignoring.queue.add(FakeEncoding.frame(4_000_000, false, 0x41));
+        for (int i = 0; i < 3; ++i) {
+            expect(MediaKind.FRAME);
+        }
+        assertTrue(listener.nextNotice().contains("did not answer 2 key-frame requests"));
+
+        streamer.displayChanged(displays.current.get());
+        displays.current.set(FakeEncoding.display(2400, 1080, 1, true));
+        streamer.displayChanged(displays.current.get());
+        expectSession(2);
+        assertFalse(factory.awaitOpened().keyFramesOnRequest,
+                "the same settings keep the same decision instead of asking again every session");
     }
 
     @Test
@@ -342,17 +388,76 @@ class VideoStreamerTest {
         }
         assertFalse(answering.closed);
         assertEquals(1, factory.attempts.size());
-        assertFalse(VideoStreamer.ignoresKeyFrameRequests("avc.hw"));
     }
 
     @Test
-    void adr0114AtMostSixteenEncodersAreRemembered() {
-        for (int i = 0; i < VideoStreamer.MAX_UNRESPONSIVE_ENCODERS; ++i) {
-            assertTrue(VideoStreamer.noteUnresponsive("encoder" + i));
-        }
-        assertFalse(VideoStreamer.noteUnresponsive("encoder0"));
-        assertFalse(VideoStreamer.noteUnresponsive("encoder16"));
-        assertTrue(VideoStreamer.ignoresKeyFrameRequests("encoder15"));
-        assertFalse(VideoStreamer.ignoresKeyFrameRequests("encoder16"));
+    void r11ABlockModelFallbackIsReportedWithItsReason() throws Exception {
+        final Script broken = new Script().frame(1_000, true, 0x65);
+        broken.blockModelProblem = "avc.hw cannot use the block model (IllegalStateException no block model)";
+        factory.then(broken);
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        assertTrue(factory.awaitOpened().blockModelRequested());
+        assertTrue(listener.nextNotice().contains("cannot use the block model"));
+    }
+
+    @Test
+    void r11TheBlockModelIsTriedAgainOnceTheGeometryChanges() throws Exception {
+        final Script broken = new Script().frame(1_000, true, 0x65);
+        broken.blockModelProblem = "avc.hw cannot use the block model (IllegalStateException no block model)";
+        final Script fine = new Script().frame(2_000, true, 0x65);
+        factory.then(broken).then(fine);
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        assertTrue(listener.nextNotice().contains("cannot use the block model"));
+        streamer.displayChanged(displays.current.get());
+        displays.current.set(FakeEncoding.display(2400, 1080, 1, true));
+        streamer.displayChanged(displays.current.get());
+
+        expectSession(2);
+        assertTrue(factory.awaitOpened().blockModelRequested(),
+                "a new picture size must try the block model again instead of remembering the failure");
+    }
+
+    @Test
+    void r11TheBlockModelIsNotTriedAgainUntilTheGeometryOrSettingsChange() throws Exception {
+        final Script broken = new Script().frame(1_000, true, 0x65);
+        broken.blockModelProblem = "avc.hw cannot use the block model (IllegalStateException no block model)";
+        final Script again = new Script().frame(2_000, true, 0x65);
+        again.blockModelProblem = broken.blockModelProblem;
+        factory.then(broken).then(again);
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        assertTrue(listener.nextNotice().contains("cannot use the block model"));
+
+        streamer.setPaused(false);
+        final FakeEncoding.Session second = factory.awaitOpened();
+        second.queue.add(FakeEncoding.frame(3_000, true, 0x65));
+        expect(MediaKind.FRAME);
+        assertFalse(second.blockModelRequested(),
+                "the same encoder and picture size does not retry a block model that just failed");
+    }
+
+    @Test
+    void r11SkippedFramesAreReportedWhenTheSessionEnds() throws Exception {
+        final Script script = new Script().frame(1_000, true, 0x65);
+        script.skipped = 7;
+        factory.then(script);
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        final FakeEncoding.Session session = factory.awaitOpened();
+        session.queue.add(FakeEncoding.frame(2_000, false, 0x41));
+        expect(MediaKind.FRAME);
+        streamer.stop();
+        awaitEnd();
+        assertTrue(listener.nextNotice().contains("skipped 7 source frames"));
     }
 }

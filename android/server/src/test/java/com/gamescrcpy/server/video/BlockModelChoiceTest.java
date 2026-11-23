@@ -8,7 +8,6 @@ import android.os.Build;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
 import com.gamescrcpy.server.Options;
 import com.gamescrcpy.server.device.DisplaySnapshot;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class BlockModelChoiceTest {
@@ -17,32 +16,23 @@ class BlockModelChoiceTest {
         return new VideoSettings(0, VideoCodec.H264, 0, maxFps, VideoSettings.DEFAULT_BITRATE, 0);
     }
 
-    @AfterEach
-    void forgetFailures() {
-        MediaCodecSessionFactory.forgetBlockModelFailures();
-    }
-
     @Test
     void adr0117TheBlockModelIsUsedForCodec2EncodersFromAndroidElevenOn() {
         final int on = Options.BLOCK_INPUT_ON;
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", on, Build.VERSION_CODES.R, false,
-                60));
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.android.hevc.encoder", on, 36, false, 60));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", on, Build.VERSION_CODES.Q,
-                false, 120));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("OMX.qcom.video.encoder.avc", on, 34, false, 120));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", Options.BLOCK_INPUT_OFF, 34,
-                false, 120));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", on, 34, true, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", on, Build.VERSION_CODES.R, 60));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.android.hevc.encoder", on, 36, 60));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", on, Build.VERSION_CODES.Q, 120));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("OMX.qcom.video.encoder.avc", on, 34, 120));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", Options.BLOCK_INPUT_OFF, 34, 120));
     }
 
     @Test
     void adr0118OnItsOwnTheBlockModelIsUsedOnlyAboveAHundredFramesASecond() {
         final int automatic = Options.BLOCK_INPUT_AUTOMATIC;
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, false, 120));
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, false, 101));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, false, 100));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, false, 60));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, 101));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, 100));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, 60));
     }
 
     @Test
@@ -59,36 +49,31 @@ class BlockModelChoiceTest {
     @Test
     void r10OnItsOwnTheBlockModelIsUsedForEveryCodec2EncoderAboveAHundredFrames() {
         final int automatic = Options.BLOCK_INPUT_AUTOMATIC;
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, false, 120));
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", automatic, 36, false, 120));
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.exynos.avc.encoder", automatic, 36, false, 120));
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.unisoc.avc.encoder", automatic, 36, false, 120));
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.android.avc.encoder", automatic, 36, false, 120));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", automatic, 36, false, 100));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", automatic, 36, true, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", automatic, 36, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.exynos.avc.encoder", automatic, 36, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.unisoc.avc.encoder", automatic, 36, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.android.avc.encoder", automatic, 36, 120));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", automatic, 36, 100));
 
         final int on = Options.BLOCK_INPUT_ON;
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", on, 36, false, 120));
-        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", on, 36, false, 60));
-        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", Options.BLOCK_INPUT_OFF, 36, false,
-                120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", on, 36, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", on, 36, 60));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", Options.BLOCK_INPUT_OFF, 36, 120));
     }
 
     @Test
-    void adr0117AnEncoderThatFailedOnceIsNotTriedAgainInThisProcess() {
-        assertFalse(MediaCodecSessionFactory.blockModelFailed("c2.qti.avc.encoder"));
-        assertTrue(MediaCodecSessionFactory.noteBlockModelFailed("c2.qti.avc.encoder"));
-        assertTrue(MediaCodecSessionFactory.blockModelFailed("c2.qti.avc.encoder"));
-        assertFalse(MediaCodecSessionFactory.noteBlockModelFailed("c2.qti.avc.encoder"));
-    }
-
-    @Test
-    void adr0117AtMostSixteenEncodersAreRemembered() {
-        for (int i = 0; i < MediaCodecSessionFactory.MAX_BLOCK_MODEL_FAILURES; ++i) {
-            assertTrue(MediaCodecSessionFactory.noteBlockModelFailed("encoder" + i));
+    void r11TheBlockModelChoiceIsTheSameForEverySessionWithTheSameSettings() {
+        final int automatic = Options.BLOCK_INPUT_AUTOMATIC;
+        for (int session = 0; session < 5; ++session) {
+            assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", automatic, 36, 120),
+                    "session " + session + " did not try the block model again");
         }
-        assertFalse(MediaCodecSessionFactory.noteBlockModelFailed("encoder16"));
-        assertTrue(MediaCodecSessionFactory.blockModelFailed("encoder15"));
-        assertFalse(MediaCodecSessionFactory.blockModelFailed("encoder16"));
+    }
+
+    @Test
+    void r11ImagesHeldByTheBlockModelOutnumberTheFramesItMayHandOver() {
+        assertTrue(MediaCodecSessionFactory.BLOCK_MODEL_IMAGE_COUNT
+                > MediaCodecSessionFactory.BLOCK_MODEL_MAX_IN_FLIGHT + 2);
     }
 }

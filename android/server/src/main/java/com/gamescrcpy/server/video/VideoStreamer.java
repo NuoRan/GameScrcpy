@@ -9,9 +9,9 @@ import com.gamescrcpy.server.MediaClock;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
 import java.io.IOException;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -22,25 +22,6 @@ public final class VideoStreamer implements Runnable {
     static final long KEY_FRAME_REQUEST_MERGE_US = TimeUnit.MILLISECONDS.toMicros(500);
     static final long KEY_FRAME_RESPONSE_TIMEOUT_US = TimeUnit.SECONDS.toMicros(1);
     static final int KEY_FRAME_RESPONSE_STRIKES = 2;
-    static final int MAX_UNRESPONSIVE_ENCODERS = 16;
-
-    private static final Set<String> unresponsiveEncoders = new LinkedHashSet<>();
-
-    static synchronized boolean ignoresKeyFrameRequests(String encoder) {
-        return unresponsiveEncoders.contains(encoder);
-    }
-
-    static synchronized boolean noteUnresponsive(String encoder) {
-        if (unresponsiveEncoders.contains(encoder) || unresponsiveEncoders.size() >= MAX_UNRESPONSIVE_ENCODERS) {
-            return false;
-        }
-        unresponsiveEncoders.add(encoder);
-        return true;
-    }
-
-    static synchronized void forgetUnresponsiveEncoders() {
-        unresponsiveEncoders.clear();
-    }
 
     public interface DisplaySource {
         DisplaySnapshot snapshot(int displayId);
@@ -64,6 +45,8 @@ public final class VideoStreamer implements Runnable {
     private final Object lock = new Object();
     private final AtomicLong keyFrameRequests = new AtomicLong();
     private final EncodeDelayWindow encodeDelays = new EncodeDelayWindow();
+    private final Map<String, String> blockModelRefusals = new LinkedHashMap<>();
+    private final Map<String, String> keyFrameRefusals = new LinkedHashMap<>();
     private VideoSettings settings;
     private DisplaySnapshot sessionDisplay;
     private EncodingSession current;
@@ -184,11 +167,7 @@ public final class VideoStreamer implements Runnable {
                     resetRequested = false;
                     wanted = settings;
                 }
-                if (!wanted.sameLadder(ladderSettings)) {
-                    ladder = new EncoderLadder(wanted.codec(), encoders, wanted.maxSize(), sizeSupport);
-                    ladderSettings = wanted;
-                    streamRetries = 0;
-                }
+                rebuildLadderIfNeeded(wanted);
                 final DisplaySnapshot display = displays.snapshot(wanted.displayId());
                 if (display == null) {
                     listener.notice(NoticeLevel.ERROR, ErrorCode.NOT_FOUND,
@@ -211,15 +190,52 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
+    private void rebuildLadderIfNeeded(VideoSettings wanted) {
+        if (wanted.sameEncoding(ladderSettings)) {
+            return;
+        }
+        ladder = new EncoderLadder(wanted.codec(), encoders, wanted.maxSize(), sizeSupport);
+        ladderSettings = wanted;
+        streamRetries = 0;
+        forgetEncoderFailures();
+    }
+
+    private void forgetEncoderFailures() {
+        synchronized (lock) {
+            blockModelRefusals.clear();
+            keyFrameRefusals.clear();
+        }
+    }
+
+    private boolean blockModelAllowed(String key) {
+        synchronized (lock) {
+            return !blockModelRefusals.containsKey(key);
+        }
+    }
+
+    private boolean keyFramesAllowed(String key) {
+        synchronized (lock) {
+            return !keyFrameRefusals.containsKey(key);
+        }
+    }
+
+    private static String attemptKey(EncoderLadder.Attempt attempt) {
+        return attempt.codec().specName() + " " + attempt.encoder() + " " + attempt.size();
+    }
+
     private void stream(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings wanted)
             throws IOException {
+        final String key = attemptKey(attempt);
+        final boolean blockModelAllowed = blockModelAllowed(key);
+        final boolean keyFramesOnRequest = keyFramesAllowed(key);
         final EncodingSession session;
         try {
-            session = factory.open(attempt, display, wanted, !ignoresKeyFrameRequests(attempt.encoder()));
+            session = factory.open(attempt, display, wanted, keyFramesOnRequest, blockModelAllowed);
         } catch (EncoderException e) {
             fallBack(attempt, display, e.describe());
             return;
         }
+        reportBlockModelFallback(session, attempt, key);
         final boolean startPaused;
         try {
             synchronized (lock) {
@@ -248,7 +264,7 @@ public final class VideoStreamer implements Runnable {
                         ? ", no first-frame deadline (display state " + display.state() + ", paused " + startPaused + ")"
                         : ", first frame due within " + TimeUnit.NANOSECONDS.toMillis(firstFrameTimeoutNanos) + " ms"));
             }
-            drain(session, attempt, display, number, deadline);
+            drain(session, attempt, display, number, deadline, key);
         } finally {
             synchronized (lock) {
                 current = null;
@@ -258,8 +274,8 @@ public final class VideoStreamer implements Runnable {
     }
 
     private void drain(EncodingSession session, EncoderLadder.Attempt attempt, DisplaySnapshot display, int number,
-                       long firstFrameDeadline) throws IOException {
-        final boolean judgeKeyFrameRequests = !ignoresKeyFrameRequests(attempt.encoder());
+                       long firstFrameDeadline, String key) throws IOException {
+        final boolean judgeKeyFrameRequests = keyFramesAllowed(key);
         boolean formatReported = false;
         long handledRequests = keyFrameRequests.get();
         long keyFrameWaitStartUs = 0;
@@ -271,7 +287,7 @@ public final class VideoStreamer implements Runnable {
             try {
                 output = session.next(frameSeen ? EncodingSession.NO_DEADLINE : firstFrameDeadline);
             } catch (BlockModelException e) {
-                Log.i(attempt + ": " + e.describe() + "; using the input surface");
+                reportBlockModelStopped(session, attempt, key, e);
                 return;
             } catch (EncoderException e) {
                 if (frameSeen && streamRetries < MAX_STREAM_RETRIES) {
@@ -291,6 +307,7 @@ public final class VideoStreamer implements Runnable {
             try {
                 switch (output.kind) {
                     case END -> {
+                        reportSkippedFrames(session, attempt, number);
                         return;
                     }
                     case CONFIG -> packets.config(number, output.data);
@@ -324,7 +341,7 @@ public final class VideoStreamer implements Runnable {
                                 && output.readyUs - keyFrameWaitStartUs >= KEY_FRAME_RESPONSE_TIMEOUT_US) {
                             keyFrameWaitStartUs = output.readyUs;
                             if (++unresponsiveStrikes >= KEY_FRAME_RESPONSE_STRIKES) {
-                                ignoreKeyFrameRequest(attempt);
+                                ignoreKeyFrameRequest(attempt, key);
                                 return;
                             }
                         }
@@ -340,10 +357,55 @@ public final class VideoStreamer implements Runnable {
         }
     }
 
-    private void ignoreKeyFrameRequest(EncoderLadder.Attempt attempt) {
-        if (noteUnresponsive(attempt.encoder())) {
-            Log.i(attempt.encoder() + " does not honour key-frame requests; using a key frame every 10 s");
+    private void reportBlockModelFallback(EncodingSession session, EncoderLadder.Attempt attempt, String key) {
+        final String problem = session.fallbackReason();
+        if (problem == null) {
+            return;
         }
+        final boolean first;
+        synchronized (lock) {
+            first = blockModelRefusals.put(key, problem) == null;
+        }
+        Log.i(problem + "; frames go through the input surface");
+        if (!first) {
+            return;
+        }
+        listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
+                problem + "; frames go through the input surface until the video settings change");
+    }
+
+    private void reportBlockModelStopped(EncodingSession session, EncoderLadder.Attempt attempt, String key,
+                                         BlockModelException e) {
+        final String problem = attempt.encoder() + " stopped producing frames through the block model ("
+                + e.describe() + ") after " + session.skippedFrames() + " skipped source frames";
+        synchronized (lock) {
+            blockModelRefusals.put(key, problem);
+        }
+        Log.i(problem + "; using the input surface");
+        listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE, problem + "; using the input surface");
+    }
+
+    private void reportSkippedFrames(EncodingSession session, EncoderLadder.Attempt attempt, int number) {
+        final long skipped = session.skippedFrames();
+        if (skipped <= 0) {
+            return;
+        }
+        final String message = "video session " + number + ": " + attempt.encoder() + " skipped " + skipped
+                + " source frames while the encoder caught up";
+        Log.i(message);
+        listener.notice(NoticeLevel.INFO, ErrorCode.ENCODER_FAILURE, message);
+    }
+
+    private void ignoreKeyFrameRequest(EncoderLadder.Attempt attempt, String key) {
+        final String problem = attempt.encoder() + " did not answer " + KEY_FRAME_RESPONSE_STRIKES
+                + " key-frame requests within " + TimeUnit.MICROSECONDS.toMillis(KEY_FRAME_RESPONSE_TIMEOUT_US)
+                + " ms";
+        synchronized (lock) {
+            keyFrameRefusals.put(key, problem);
+        }
+        Log.i(problem + "; asking for a key frame every 10 s until the video settings change");
+        listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
+                problem + "; the picture gets a key frame every 10 s until the video settings change");
         synchronized (lock) {
             interruptLocked();
         }
