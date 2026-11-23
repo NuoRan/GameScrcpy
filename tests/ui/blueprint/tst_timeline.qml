@@ -42,6 +42,10 @@ Item {
         name: "TimelineEditor"
         when: windowShown
 
+        function init() {
+            failOnWarning(/.?/)
+        }
+
         function load() {
             fake.lastField = ""
             fake.lastValue = null

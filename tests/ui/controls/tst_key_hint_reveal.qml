@@ -16,6 +16,7 @@ Item {
         when: windowShown
 
         function init() {
+            failOnWarning(/.?/)
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/KeyHintLayer.qml"))
             compare(component.status, Component.Ready, component.errorString())
             testCase.hintLayer = component.createObject(root, { width: root.width, height: root.height, shown: true,

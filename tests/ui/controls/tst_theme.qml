@@ -5,6 +5,10 @@ import GameScrcpy.Theme
 TestCase {
     name: "ThemePalette"
 
+    function init() {
+        failOnWarning(/.?/)
+    }
+
     function cleanup() {
         Theme.palette = {}
         Theme.dark = true

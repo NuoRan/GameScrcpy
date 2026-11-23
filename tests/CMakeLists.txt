@@ -271,16 +271,17 @@ add_test(NAME gs_cli_check_broken_blueprint
 set_tests_properties(gs_cli_check_broken_blueprint PROPERTIES PASS_REGULAR_EXPRESSION
     "task[.]gsbp: error [^\n]*n2")
 add_test(NAME gs_cli_check_broken_blueprint_json
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken" --json)
-set_tests_properties(gs_cli_check_broken_blueprint_json PROPERTIES PASS_REGULAR_EXPRESSION
-    "\"ok\": false")
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=ok: false"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken" -DARG3=--json
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 add_test(NAME gs_cli_check_broken_blueprint_exit
     COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
 set_tests_properties(gs_cli_check_broken_blueprint_exit PROPERTIES WILL_FAIL TRUE)
 
 add_test(NAME gs_cli_check_blueprint_import
-    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports")
-set_tests_properties(gs_cli_check_blueprint_import PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=0 "-DREGEX=no problems"
+            -DARG1=check "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports"
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
 add_test(NAME gs_cli_check_blueprint_import_wrong
     COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong")
 set_tests_properties(gs_cli_check_blueprint_import_wrong PROPERTIES PASS_REGULAR_EXPRESSION
@@ -345,9 +346,15 @@ target_compile_definitions(gs_session_tests PRIVATE
     GS_PROTOCOL_VECTOR_DIR="${PROJECT_SOURCE_DIR}/protocol/vectors"
 )
 target_sources(gs_session_tests PRIVATE unit/session/AcceptanceSessionTests.cpp)
-target_compile_definitions(gs_session_tests PRIVATE
+
+add_executable(gs_server_package_tests unit/session/ServerPackageTests.cpp)
+target_link_libraries(gs_server_package_tests PRIVATE gs::doctest)
+target_compile_definitions(gs_server_package_tests PRIVATE
     GS_SERVER_PACKAGE_FILE="${PROJECT_SOURCE_DIR}/android/server/build/outputs/apk/release/server-release-unsigned.apk"
 )
+gs_apply_compiler_policy(gs_server_package_tests)
+add_test(NAME gs_server_package_tests COMMAND gs_server_package_tests)
+set_tests_properties(gs_server_package_tests PROPERTIES SKIP_RETURN_CODE 77 LABELS package)
 
 gs_add_unit_test(gs_media_tests
     SOURCES
@@ -475,6 +482,7 @@ if(GS_BUILD_APP)
             unit/app/DevicePresentationTests.cpp
             unit/app/DiagnosticsBundleTests.cpp
             unit/app/DraftDiffTests.cpp
+            unit/app/EnvironmentTests.cpp
             unit/app/ExtensionBisectTests.cpp
             unit/app/ExtensionCompatibilityTests.cpp
             unit/app/ExtensionHostInstallTests.cpp

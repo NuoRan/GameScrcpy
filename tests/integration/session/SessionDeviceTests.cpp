@@ -5,8 +5,9 @@
 //   GS_ADB_TEST_RESTART=1     also kill the adb server mid-session and resume once it is back (SES-006)
 //   GS_ADB_EXECUTABLE         adb.exe for that restart (default %ANDROID_HOME%\platform-tools)
 //   GS_SERVER_APK             the server build (default: the Gradle release output)
-//   GS_SESSION_TEST_CYCLES    sessions opened and closed in a row (default 5; SES-004 asks for 100)
-//   GS_SESSION_TEST_LAUNCHES  launches in a row that must not race (default 5; SES-007 asks for 1000)
+//   GS_SESSION_TEST_CYCLES    sessions opened and closed in a row (default 5; the acceptance asks for 100)
+//   GS_SESSION_TEST_LAUNCHES  launches in a row that must not race (default 5; the acceptance asks for 1000)
+//   GS_ENDURANCE_ROUNDS       sets both counts when the two above are not given
 //   GS_SESSION_TEST_LOG=1     print every session and server log line, not only warnings
 //
 // The WiFi direct cases need a device on wireless adb (GS_ADB_TEST_SERIAL=ip:port) and skip
@@ -592,7 +593,7 @@ TEST_CASE("two devices stream at the same time (SES-002)")
     CHECK(serverGone(g_otherSerial));
 }
 
-TEST_CASE("sessions opened and closed in a row leave nothing behind (SES-004)")
+TEST_CASE("sessions opened and closed in a row leave nothing behind (SES-004, the acceptance asks for 100 sessions)")
 {
     DWORD baseline = 0;
     double baselineMemory = 0;
@@ -611,18 +612,22 @@ TEST_CASE("sessions opened and closed in a row leave nothing behind (SES-004)")
         }
     }
     const double memory = privateMegabytes();
-    MESSAGE(std::format("{} sessions; handles {} after the first, {} after the last; private memory {:.1f} MB, then {:.1f} MB",
+    MESSAGE(std::format("{} of the 100 sessions the acceptance asks for; handles {} after the first, {} after the last; "
+                        "private memory {:.1f} MB, then {:.1f} MB (set GS_SESSION_TEST_CYCLES or GS_ENDURANCE_ROUNDS "
+                        "for the acceptance run)",
                         g_cycles, baseline, handleCount(), baselineMemory, memory));
     CHECK(sessionThreads() == 0);
     CHECK(handleCount() <= baseline + 16);
 #if !defined(__SANITIZE_ADDRESS__)
     CHECK(memory <= baselineMemory + 8.0);
+#else
+    MESSAGE("AddressSanitizer keeps freed memory in its quarantine, so the private memory is recorded, not judged");
 #endif
     CHECK_FALSE(forwarded(g_serial));
     CHECK(serverGone(g_serial));
 }
 
-TEST_CASE("launches in a row never race the server's readiness (SES-007)")
+TEST_CASE("launches in a row never race the server's readiness (SES-007, the acceptance asks for 1000 launches)")
 {
     int failures = 0;
     std::vector<double> streamingMs;
@@ -645,8 +650,10 @@ TEST_CASE("launches in a row never race the server's readiness (SES-007)")
     CHECK(serverGone(g_serial));
     if (!streamingMs.empty()) {
         std::ranges::sort(streamingMs);
-        MESSAGE(std::format("{} launches: start to streaming min {:.0f} ms, median {:.0f} ms, max {:.0f} ms", g_launches,
-                            streamingMs.front(), streamingMs[streamingMs.size() / 2], streamingMs.back()));
+        MESSAGE(std::format("{} of the 1000 launches the acceptance asks for: start to streaming min {:.0f} ms, median "
+                            "{:.0f} ms, max {:.0f} ms (set GS_SESSION_TEST_LAUNCHES or GS_ENDURANCE_ROUNDS for the "
+                            "acceptance run)",
+                            g_launches, streamingMs.front(), streamingMs[streamingMs.size() / 2], streamingMs.back()));
     }
 }
 
@@ -962,6 +969,10 @@ int main(int argc, char** argv)
     if (!g_package) {
         std::printf("gs_session_device_tests: no server build at %s; run gradlew :server:assembleRelease\n", apk.c_str());
         return 1;
+    }
+    if (const std::string rounds = environment("GS_ENDURANCE_ROUNDS"); !rounds.empty()) {
+        g_cycles = std::max(1, std::atoi(rounds.c_str()));
+        g_launches = std::max(1, std::atoi(rounds.c_str()));
     }
     if (const std::string cycles = environment("GS_SESSION_TEST_CYCLES"); !cycles.empty()) {
         g_cycles = std::max(1, std::atoi(cycles.c_str()));

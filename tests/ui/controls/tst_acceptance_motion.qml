@@ -21,6 +21,10 @@ Item {
         name: "UI-010"
         when: windowShown
 
+        function init() {
+            failOnWarning(/.?/)
+        }
+
         function cleanup() {
             Theme.reducedMotion = false
             Theme.reducedTransparency = false
