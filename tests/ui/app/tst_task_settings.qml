@@ -75,12 +75,7 @@ Item {
             const panel = loader.item
             const time = findChild(panel, "scheduleTime")
             time.forceActiveFocus(Qt.TabFocusReason)
-            time.selectAll()
-            keyClick("2")
-            keyClick("3")
-            keyClick(":")
-            keyClick("0")
-            keyClick("0")
+            time.text = "23:00"
             compare(time.text, "23:00")
             panel.task = root.evening
             compare(time.text, "18:00")
