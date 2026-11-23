@@ -108,7 +108,7 @@ Item {
             const card = findChild(dialog.contentItem, "taskExample")
             verify(card !== null)
             card.forceActiveFocus(Qt.TabFocusReason)
-            keyClick(card, Qt.Key_Return)
+            keyClick(Qt.Key_Return)
             compare(copied.count, 1)
             compare(copied.signalArguments[0][0], "copied")
             compare(copied.signalArguments[0][1], "Find and tap")
@@ -140,7 +140,7 @@ Item {
             tryVerify(() => root.templateTiles(dialog).length === 2)
             const shooter = root.templateTiles(dialog)[1]
             shooter.forceActiveFocus(Qt.TabFocusReason)
-            keyClick(shooter, Qt.Key_Return)
+            keyClick(Qt.Key_Return)
             compare(dialog.chosen, 1)
             verify(shooter.checked)
             compare(shooter.Accessible.checked, true)
