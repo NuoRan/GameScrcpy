@@ -51,9 +51,37 @@ std::string fillTemplate(std::string_view text, std::string_view first, std::str
 
 namespace {
 
-bool wideChar(char c)
+char32_t firstPoint(std::string_view text)
 {
-    return static_cast<unsigned char>(c) >= 0x80;
+    if (text.empty()) {
+        return 0;
+    }
+    const auto lead = static_cast<unsigned char>(text.front());
+    const std::size_t size = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+    if (text.size() < size) {
+        return 0;
+    }
+    char32_t point = size == 1 ? lead : static_cast<char32_t>(lead & (0x7F >> size));
+    for (std::size_t at = 1; at < size; ++at) {
+        point = (point << 6) | (static_cast<unsigned char>(text[at]) & 0x3F);
+    }
+    return point;
+}
+
+char32_t lastPoint(std::string_view text)
+{
+    std::size_t at = text.size();
+    while (at > 0 && (static_cast<unsigned char>(text[at - 1]) & 0xC0) == 0x80) {
+        --at;
+    }
+    return at > 0 ? firstPoint(text.substr(at - 1)) : 0;
+}
+
+bool widePoint(char32_t point)
+{
+    return (point >= 0x2E80 && point <= 0x9FFF) || (point >= 0xF900 && point <= 0xFAFF)
+           || (point >= 0xFE30 && point <= 0xFE4F) || (point >= 0xFF00 && point <= 0xFFEF)
+           || (point >= 0x20000 && point <= 0x3FFFF);
 }
 
 }
@@ -77,7 +105,7 @@ std::string joinName(std::string_view pattern, std::string_view name)
         if (piece.empty()) {
             return;
         }
-        if (!out.empty() && !(wideChar(out.back()) && wideChar(piece.front()))) {
+        if (!out.empty() && !(widePoint(lastPoint(out)) && widePoint(firstPoint(piece)))) {
             out.push_back(' ');
         }
         out.append(piece);

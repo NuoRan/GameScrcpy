@@ -602,6 +602,22 @@ TEST_CASE("R10: Break joins a Chinese name without a space and an English name w
     CHECK(made.title == "构建 Stats");
 }
 
+TEST_CASE("R10: a name that starts with an accented letter still takes the space an English name takes")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["node:make"] = "Make %1";
+    labels.texts["node:breakStruct"] = "拆分 %1";
+    gs::bp::Context context = baseContext();
+    context.labels = &labels;
+    context.codeStructs.push_back(gs::bp::StructDef{.id = "code:Accent", .name = "États", .fields = {}});
+    context.codeStructs.push_back(gs::bp::StructDef{.id = "code:Dot", .name = "A · B", .fields = {}});
+
+    CHECK(specOfNode(context, "struct.make", {{"struct", "code:Accent"}}).title == "Make États");
+    CHECK(specOfNode(context, "struct.make", {{"struct", "code:Dot"}}).title == "Make A · B");
+    CHECK(specOfNode(context, "struct.break", {{"struct", "code:Accent"}}).title == "拆分 États");
+}
+
 TEST_CASE("R10: searching 拆分 finds the break block of a user structure by its translated title")
 {
     bp_test::KeyLabels labels;
