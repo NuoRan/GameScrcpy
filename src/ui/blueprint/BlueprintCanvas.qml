@@ -423,7 +423,7 @@ FocusScope {
         }
 
         function unregister(items: var, item: var) {
-            if (item && items[item.key] === item)
+            if (item)
                 delete items[item.key]
             Qt.callLater(internal.bump)
         }
