@@ -572,7 +572,7 @@ Item {
                 visible: AppCatalog.selecting
                 enabled: false
                 opacity: 1
-                checked: tile.checked
+                checkState: tile.checked ? Qt.Checked : Qt.Unchecked
             }
 
             HoverHandler {

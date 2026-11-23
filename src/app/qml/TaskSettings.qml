@@ -141,7 +141,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             checked: switchRow.on
             Accessible.name: switchRow.label
-            onToggled: switchRow.toggled(!toggle.checked)
+            onToggled: on => switchRow.toggled(on)
         }
     }
 
@@ -255,8 +255,8 @@ Item {
                         width: parent.width - phoneState.width - Theme.space.md
                         enabled: !settings.readOnly
                         text: phoneRow.modelData.name
-                        checked: settings.phoneTicked(phoneRow.modelData.serial)
-                        onToggled: settings.togglePhone(phoneRow.modelData.serial, !checked)
+                        checkState: settings.phoneTicked(phoneRow.modelData.serial) ? Qt.Checked : Qt.Unchecked
+                        onToggled: on => settings.togglePhone(phoneRow.modelData.serial, on)
                     }
 
                     StatusPill {

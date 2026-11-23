@@ -10,16 +10,23 @@ TextField {
     property bool automatic: false
     property string word
     property bool clampInput: false
-    property bool typed: false
+    property bool editing: false
 
     readonly property string shownText: word !== "" ? word : numbers.text(value)
 
     signal submitted(real value)
 
+    function syncText() {
+        if (control.editing)
+            return
+        if (text !== control.shownText)
+            text = control.shownText
+    }
+
     function revert() {
-        typed = false
+        control.editing = false
         errorText = ""
-        text = shownText
+        control.syncText()
     }
 
     function rangeText(): string {
@@ -68,17 +75,22 @@ TextField {
     horizontalAlignment: TextInput.AlignRight
     inputMethodHints: Qt.ImhFormattedNumbersOnly
     color: automatic && !activeFocus ? Theme.colors.textSecondary : Theme.colors.textPrimary
-    text: shownText
-    onTextEdited: typed = true
+
+    Component.onCompleted: control.syncText()
+    onShownTextChanged: control.syncText()
+    onTextEdited: control.editing = true
     onEditingFinished: submit()
     onActiveFocusChanged: {
         if (activeFocus) {
-            typed = false
-            if (word !== "")
-                text = ""
-        } else if (text.trim() === "") {
-            revert()
+            if (word !== "") {
+                control.editing = true
+                if (text !== "")
+                    text = ""
+            }
+            return
         }
+        if (text.trim() === "")
+            revert()
     }
     Keys.onEscapePressed: event => {
         event.accepted = text !== shownText || errorText !== ""
@@ -91,14 +103,5 @@ TextField {
         enabled: control.activeFocus
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => control.nudge(event.angleDelta.y > 0 ? 1 : -1)
-    }
-
-    Connections {
-        target: control
-
-        function onShownTextChanged() {
-            if (!control.activeFocus || !control.typed)
-                control.text = control.shownText
-        }
     }
 }

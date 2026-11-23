@@ -493,7 +493,7 @@ Item {
                 focusPolicy: Qt.TabFocus
                 Accessible.name: root.title
                 Component.onCompleted: toggle.checked = root.node?.value === true
-                onToggled: root.send("change", !toggle.checked)
+                onToggled: on => root.send("change", on)
             }
 
             Text {

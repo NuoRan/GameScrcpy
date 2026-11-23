@@ -12,6 +12,6 @@ SettingRow {
 
         checked: row.value === true
         Accessible.name: row.title
-        onToggled: row.commit(!checked)
+        onToggled: on => row.commit(on)
     }
 }

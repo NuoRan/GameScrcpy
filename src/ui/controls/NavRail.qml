@@ -17,7 +17,6 @@ T.Control {
         const page = Math.max(0, Math.min(index, pages.count - 1))
         if (page === currentIndex)
             return
-        currentIndex = page
         activated(page)
     }
 

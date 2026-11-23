@@ -393,7 +393,7 @@ Item {
                         checked: cell.field.value === true
                         enabled: cell.field.enabled !== false
                         Accessible.name: cell.field.title ?? ""
-                        onToggled: row.write(cell.field.key ?? "", !toggle.checked)
+                        onToggled: on => row.write(cell.field.key ?? "", on)
                     }
                 }
 

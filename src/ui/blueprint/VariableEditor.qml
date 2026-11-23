@@ -592,8 +592,8 @@ Item {
                 objectName: "bpVarKeep"
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Keep it for next time")
-                checked: editor.keep
-                onToggled: editor.keep = !keepBox.checked
+                checkState: editor.keep ? Qt.Checked : Qt.Unchecked
+                onToggled: on => editor.keep = on
             }
 
             InfoButton {
@@ -615,8 +615,8 @@ Item {
                 objectName: "bpVarEditable"
                 text: qsTr("Change it in the property panel")
                 enabled: editor.kindEditable
-                checked: editor.editable && editor.kindEditable
-                onToggled: editor.editable = !editableBox.checked
+                checkState: editor.editable && editor.kindEditable ? Qt.Checked : Qt.Unchecked
+                onToggled: on => editor.editable = on
             }
 
             Text {

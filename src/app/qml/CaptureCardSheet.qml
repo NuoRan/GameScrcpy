@@ -232,7 +232,7 @@ SettingsSheet {
                 objectName: "captureSound"
                 checked: sheet.capture.sound === true
                 Accessible.name: qsTr("Sound")
-                onToggled: DeviceManager.setCaptureOption(sheet.serial, "sound", !soundSwitch.checked)
+                onToggled: on => DeviceManager.setCaptureOption(sheet.serial, "sound", on)
             }
         }
     }

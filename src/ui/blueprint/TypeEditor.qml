@@ -398,7 +398,7 @@ T.Popup {
                                         anchors.verticalCenter: parent.verticalCenter
                                         checked: fieldRow.modelData.optional === true
                                         Accessible.name: qsTr("Optional")
-                                        onToggled: editor.edit("field." + fieldRow.fieldName + ".optional", !checked)
+                                        onToggled: on => editor.edit("field." + fieldRow.fieldName + ".optional", on)
                                     }
                                 }
                             }
@@ -514,8 +514,8 @@ T.Popup {
 
                             checked: memberRow.modelData.private === true
                             Accessible.name: qsTr("Private")
-                            onToggled: editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".private",
-                                                   !checked)
+                            onToggled: on => editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".private",
+                                                         on)
                         }
 
                         Button {

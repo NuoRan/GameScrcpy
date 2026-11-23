@@ -91,8 +91,8 @@ Dialog {
                     objectName: "syncCandidate"
                     text: entry.modelData.name
                     enabled: entry.modelData.enabled
-                    checked: dialog.chosen.includes(entry.modelData.serial)
-                    onToggled: dialog.choose(entry.modelData.serial, !pick.checked)
+                    checkState: dialog.chosen.includes(entry.modelData.serial) ? Qt.Checked : Qt.Unchecked
+                    onToggled: on => dialog.choose(entry.modelData.serial, on)
                 }
 
                 Text {

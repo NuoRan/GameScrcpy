@@ -115,7 +115,7 @@ Column {
             visible: field.inline
             checked: field.spec.value === true
             Accessible.name: field.spec.label ?? ""
-            onToggled: field.edited(!toggle.checked)
+            onToggled: on => field.edited(on)
         }
     }
 

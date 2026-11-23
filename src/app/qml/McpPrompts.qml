@@ -35,14 +35,14 @@ Item {
         if (McpServer.approval !== "") {
             approval.client = McpServer.approval
             approval.answered = false
-            remember.checked = false
+            remember.checkState = Qt.Unchecked
             approval.open()
             return
         }
         if (McpServer.confirmation.id !== undefined) {
             confirm.shown = McpServer.confirmation
             confirm.answered = false
-            quiet.checked = false
+            quiet.checkState = Qt.Unchecked
             confirm.open()
         }
     }
@@ -154,7 +154,7 @@ Item {
 
                 objectName: "mcpRemember"
                 text: qsTr("Remember this client")
-                onToggled: checked = !checked
+                onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
             }
         }
     }
@@ -502,7 +502,7 @@ Item {
                     visible: (confirm.running || confirm.tooling) && confirm.shown.quiet === true
                     text: confirm.tooling ? qsTr("Don't ask again for this tool until GameScrcpy closes")
                                           : qsTr("Don't ask again for this phone until GameScrcpy closes")
-                    onToggled: checked = !checked
+                    onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
                 }
             }
         }

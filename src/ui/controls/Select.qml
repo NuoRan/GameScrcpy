@@ -16,225 +16,249 @@ FocusScope {
     property int focusPolicy: Qt.StrongFocus
     property real leftPadding: Theme.space.md
     property real rightPadding: Theme.space.md + Theme.size.iconSmall + Theme.space.sm
+    property int highlighted: 0
 
-    readonly property int count: inner.count
-    readonly property bool hovered: inner.hovered
-    readonly property bool visualFocus: inner.visualFocus
-    readonly property string currentText: inner.currentText
+    readonly property int count: rows.count
+    readonly property bool hovered: hover.hovered
+    readonly property bool visualFocus: control.activeFocus
+    readonly property string currentText: {
+        const all = rows.texts
+        return currentIndex >= 0 && currentIndex < all.length ? all[currentIndex] : ""
+    }
     readonly property string displayText: shownText !== "" ? shownText : currentText
-    property alias popup: inner.popup
-    property alias font: inner.font
+    property alias popup: choices
+    property alias font: label.font
 
     signal activated(int index)
 
     function textAt(index: int): string {
-        return inner.textAt(index)
+        return rows.textAt(index)
     }
 
     function valueAt(index: int): var {
-        return inner.valueAt(index)
+        return rows.valueAt(index)
     }
 
     function indexOfValue(value: var): int {
-        return inner.indexOfValue(value)
+        return rows.indexOfValue(value)
     }
 
     function widestText(): real {
+        const all = rows.texts
         let widest = 0
-        for (let index = 0; index < count; ++index) {
-            measure.text = textAt(index)
+        for (let index = 0; index < all.length; ++index) {
+            measure.text = all[index]
             widest = Math.max(widest, measure.advanceWidth)
         }
         return widest
     }
 
-    implicitWidth: inner.implicitWidth
-    implicitHeight: inner.implicitHeight
+    function step(direction: int) {
+        if (count === 0)
+            return
+        if (choices.visible) {
+            control.highlighted = Math.max(0, Math.min(control.highlighted + direction, count - 1))
+            return
+        }
+        const next = control.currentIndex + direction
+        if (next < 0 || next >= count)
+            return
+        control.activated(next)
+    }
+
+    function choose(index: int) {
+        choices.close()
+        control.activated(index)
+    }
+
+    function togglePopup() {
+        if (choices.visible)
+            choices.close()
+        else
+            choices.open()
+    }
+
+    implicitWidth: Math.max(Theme.size.fieldWidth, label.implicitWidth + leftPadding + rightPadding)
+    implicitHeight: Theme.size.control
     width: implicitWidth
     height: implicitHeight
     activeFocusOnTab: focusPolicy === Qt.StrongFocus || focusPolicy === Qt.TabFocus
 
     Accessible.role: Accessible.ComboBox
-    Accessible.onPressAction: {
-        if (inner.popup.opened)
-            inner.popup.close()
-        else
-            inner.popup.open()
+    Accessible.name: displayText
+    Accessible.onPressAction: control.togglePopup()
+
+    Keys.onDownPressed: control.step(1)
+    Keys.onUpPressed: control.step(-1)
+    Keys.onSpacePressed: control.togglePopup()
+    Keys.onReturnPressed: control.togglePopup()
+    Keys.onEnterPressed: control.togglePopup()
+    Keys.onEscapePressed: event => {
+        event.accepted = choices.visible
+        choices.close()
+    }
+
+    SelectModel {
+        id: rows
+
+        source: control.model
+        textRole: control.textRole
+        valueRole: control.valueRole
     }
 
     TextMetrics {
         id: measure
 
-        font: inner.font
+        font: label.font
     }
 
-    T.ComboBox {
-        id: inner
+    HoverHandler {
+        id: hover
+    }
 
+    TapHandler {
+        onTapped: {
+            control.forceActiveFocus(Qt.MouseFocusReason)
+            control.togglePopup()
+        }
+    }
+
+    FieldFrame {
         anchors.fill: parent
-        focus: true
-        activeFocusOnTab: false
-        implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
-                                implicitContentWidth + leftPadding + rightPadding)
-        implicitHeight: Theme.size.control
-        hoverEnabled: true
-        opacity: enabled ? 1 : Theme.disabledOpacity
+        focused: control.visualFocus || choices.visible
+        hovered: control.hovered
+    }
+
+    Text {
+        id: label
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: control.rightPadding
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: control.displayText
         font.pixelSize: Theme.type.label.size
-        model: control.model
-        textRole: control.textRole
-        valueRole: control.valueRole
-        currentIndex: control.currentIndex
-        leftPadding: control.leftPadding
-        rightPadding: control.rightPadding
-        displayText: control.shownText !== "" ? control.shownText : currentText
+        color: Theme.colors.textPrimary
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+    }
 
-        Accessible.ignored: true
+    Icon {
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.space.md
+        anchors.verticalCenter: parent.verticalCenter
+        name: "chevron-down"
+        size: Theme.size.iconSmall
+        color: Theme.colors.textSecondary
+        rotation: choices.visible ? 180 : 0
 
-        onActivated: index => {
-            control.activated(index)
-            inner.currentIndex = control.currentIndex
-        }
-        onCountChanged: inner.currentIndex = control.currentIndex
-
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: control.displayText
-            font: inner.font
-            color: Theme.colors.textPrimary
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-
-        indicator: Icon {
-            x: inner.width - Theme.space.md - width
-            y: (inner.height - height) / 2
-            name: "chevron-down"
-            size: Theme.size.iconSmall
-            color: Theme.colors.textSecondary
-            rotation: inner.popup.visible ? 180 : 0
-
-            Behavior on rotation {
-                NumberAnimation {
-                    duration: Theme.motion.fast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.standard
-                }
-            }
-        }
-
-        background: FieldFrame {
-            implicitWidth: Theme.size.fieldWidth
-            focused: inner.visualFocus || inner.popup.visible
-            hovered: inner.hovered
-        }
-
-        delegate: T.ItemDelegate {
-            id: row
-
-            required property var model
-            required property int index
-            readonly property bool current: index === control.currentIndex
-
-            width: ListView.view.width
-            implicitHeight: Theme.size.menuItem
-            horizontalPadding: Theme.space.sm + Theme.space.xxs
-            text: inner.textRole === "" ? model.modelData : model[inner.textRole]
-            highlighted: inner.highlightedIndex === index
-            hoverEnabled: true
-            font: inner.font
-
-            contentItem: Item {
-                implicitWidth: label.implicitWidth + Theme.space.md + Theme.size.iconSmall
-                implicitHeight: label.implicitHeight
-
-                Text {
-                    id: label
-
-                    anchors.left: parent.left
-                    anchors.right: check.left
-                    anchors.rightMargin: Theme.space.sm
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: row.text
-                    font: row.font
-                    color: Theme.colors.textPrimary
-                    elide: Text.ElideRight
-                }
-
-                Icon {
-                    id: check
-
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: row.current
-                    name: "check"
-                    size: Theme.size.iconSmall
-                    color: Theme.colors.accentText
-                }
-            }
-
-            background: Rectangle {
-                radius: Theme.radius.sm
-                color: row.highlighted ? Theme.colors.statePress : "transparent"
-            }
-        }
-
-        popup: T.Popup {
-            id: choices
-
-            y: inner.height + Theme.space.xs
-            width: inner.width
-            implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
-            padding: Theme.space.xs + Theme.space.xxs
-            margins: Theme.space.sm
-            onAboutToShow: {
-                inner.currentIndex = control.currentIndex
-                choices.width = Math.max(inner.width, control.widestText() + choices.leftPadding + choices.rightPadding
-                                         + 2 * (Theme.space.sm + Theme.space.xxs) + Theme.space.md
-                                         + Theme.size.iconSmall + Theme.space.sm)
-            }
-
-            contentItem: ListView {
-                implicitHeight: Math.min(contentHeight, Theme.size.selectListMax)
-                clip: true
-                model: inner.delegateModel
-                currentIndex: inner.highlightedIndex
-                highlightMoveDuration: 0
-                boundsBehavior: Flickable.StopAtBounds
-
-                T.ScrollBar.vertical: ScrollBar {}
-            }
-
-            background: PopupSurface {}
-
-            enter: Transition {
-                NumberAnimation {
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    duration: Theme.motion.fast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.standard
-                }
-            }
-
-            exit: Transition {
-                NumberAnimation {
-                    property: "opacity"
-                    to: 0
-                    duration: Theme.motion.fast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.motion.exit
-                }
+        Behavior on rotation {
+            NumberAnimation {
+                duration: Theme.motion.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.standard
             }
         }
     }
 
-    Connections {
-        target: control
+    T.Popup {
+        id: choices
 
-        function onCurrentIndexChanged() {
-            inner.currentIndex = control.currentIndex
+        y: control.height + Theme.space.xs
+        width: Math.max(control.width, control.widestText() + leftPadding + rightPadding
+                        + 2 * (Theme.space.sm + Theme.space.xxs) + Theme.space.md + Theme.size.iconSmall + Theme.space.sm)
+        implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
+        padding: Theme.space.xs + Theme.space.xxs
+        margins: Theme.space.sm
+        onAboutToShow: control.highlighted = Math.max(0, Math.min(control.currentIndex, control.count - 1))
+
+        contentItem: ListView {
+            implicitHeight: Math.min(contentHeight, Theme.size.selectListMax)
+            clip: true
+            model: rows.texts
+            currentIndex: control.highlighted
+            highlightMoveDuration: 0
+            boundsBehavior: Flickable.StopAtBounds
+
+            delegate: T.ItemDelegate {
+                id: row
+
+                required property string modelData
+                required property int index
+                readonly property bool current: index === control.currentIndex
+
+                width: ListView.view.width
+                implicitHeight: Theme.size.menuItem
+                horizontalPadding: Theme.space.sm + Theme.space.xxs
+                text: modelData
+                highlighted: control.highlighted === index
+                hoverEnabled: true
+                font: control.font
+
+                onClicked: control.choose(index)
+
+                contentItem: Item {
+                    implicitWidth: choiceText.implicitWidth + Theme.space.md + Theme.size.iconSmall
+                    implicitHeight: choiceText.implicitHeight
+
+                    Text {
+                        id: choiceText
+
+                        anchors.left: parent.left
+                        anchors.right: check.left
+                        anchors.rightMargin: Theme.space.sm
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: row.modelData
+                        font: row.font
+                        color: Theme.colors.textPrimary
+                        elide: Text.ElideRight
+                    }
+
+                    Icon {
+                        id: check
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: row.current
+                        name: "check"
+                        size: Theme.size.iconSmall
+                        color: Theme.colors.accentText
+                    }
+                }
+
+                background: Rectangle {
+                    radius: Theme.radius.sm
+                    color: row.highlighted ? Theme.colors.statePress : "transparent"
+                }
+            }
+
+            T.ScrollBar.vertical: ScrollBar {}
+        }
+
+        background: PopupSurface {}
+
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.motion.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.standard
+            }
+        }
+
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: Theme.motion.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.exit
+            }
         }
     }
 }

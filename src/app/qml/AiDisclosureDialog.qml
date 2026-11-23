@@ -15,7 +15,7 @@ Dialog {
     title: qsTr("What the AI assistant sends")
     acceptText: qsTr("Send")
     rejectText: qsTr("Cancel")
-    onAboutToShow: rememberBox.checked = false
+    onAboutToShow: rememberBox.checkState = Qt.Unchecked
 
     Column {
         width: parent.width
@@ -82,7 +82,7 @@ Dialog {
 
             objectName: "aiDisclosureRemember"
             text: qsTr("Don't show this again")
-            onToggled: checked = !checked
+            onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
         }
     }
 

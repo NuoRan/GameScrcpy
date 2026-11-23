@@ -7,6 +7,9 @@ qt_add_qml_module(gs_ui_controls
     URI GameScrcpy.Controls
     VERSION 1.0
     IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}"
+    SOURCES
+        ControlsBase.cpp
+        ControlsBase.h
     QML_FILES
         Button.qml
         Card.qml

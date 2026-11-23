@@ -269,7 +269,7 @@ Item {
         } else if (choice === "closeWindow") {
             overlay.closeAnyway()
         } else {
-            rememberClose.checked = false
+            rememberClose.checkState = Qt.Unchecked
             closeChoice.closeWindowChosen = false
             closeChoice.open()
         }
@@ -2067,14 +2067,14 @@ Item {
                     checked: !closeChoice.closeWindowChosen
                     text: overlay.editor !== null && overlay.editor.dirty ? qsTr("Save and leave editing")
                                                                            : qsTr("Leave editing")
-                    onToggled: closeChoice.closeWindowChosen = false
+                    onToggled: on => closeChoice.closeWindowChosen = !on
                 }
 
                 RadioButton {
                     objectName: "closeMirrorWindow"
                     checked: closeChoice.closeWindowChosen
                     text: qsTr("Close the mirror window")
-                    onToggled: closeChoice.closeWindowChosen = true
+                    onToggled: on => closeChoice.closeWindowChosen = on
                 }
             }
 
@@ -2083,7 +2083,7 @@ Item {
 
                 objectName: "rememberClose"
                 text: qsTr("Don't ask again")
-                onToggled: checked = !checked
+                onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
             }
         }
 

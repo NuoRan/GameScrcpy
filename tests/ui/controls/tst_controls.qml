@@ -31,13 +31,13 @@ Item {
         Switch {
             id: toggle
 
-            onToggled: checked = !checked
+            onToggled: on => checked = on
         }
         Checkbox {
             id: check
 
             tristate: true
-            onToggled: checkState = root.nextCheckState(checkState)
+            onToggled: on => checkState = root.nextCheckState(checkState)
         }
         SegmentedControl {
             id: segmented
@@ -1126,7 +1126,7 @@ Item {
 
         function test_R10_aSwitchOnlyReportsTheUsersChoice() {
             const plain = createTemporaryQmlObject(
-                'import QtQuick\nimport GameScrcpy.Controls\nSwitch { x: 20; y: 700; property int asked: 0; onToggled: asked++ }', root)
+                'import QtQuick\nimport GameScrcpy.Controls\nSwitch { x: 20; y: 700; property int asked: 0; onToggled: on => asked++ }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
             spy.target = plain
             mouseClick(plain, plain.width / 2, plain.height / 2)
@@ -1146,7 +1146,7 @@ Item {
         function test_R10_aSwitchFollowsAModelItsCallerWrites() {
             const wired = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\n'
-                + 'Switch { objectName: "wired"; x: 20; y: 700; property bool on: false; checked: on; onToggled: on = !on }', root)
+                + 'Switch { objectName: "wired"; x: 20; y: 700; property bool on: false; checked: on; onToggled: value => on = value }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
             spy.target = wired
             verify(!wired.checked)
@@ -1265,7 +1265,7 @@ Item {
             const row = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\n'
                 + 'SettingsRow { id: setting; width: 480; title: "A"; property bool stored: true\n'
-                + '  Switch { objectName: "rowToggle"; checked: setting.stored; onToggled: setting.stored = !checked } }', root)
+                + '  Switch { objectName: "rowToggle"; checked: setting.stored; onToggled: value => setting.stored = value } }', root)
             const box = findChild(row, "rowToggle")
             verify(box.checked)
             mouseClick(box, box.width / 2, box.height / 2)

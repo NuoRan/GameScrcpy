@@ -8,7 +8,7 @@ T.Menu {
     readonly property int firstEnabledIndex: {
         for (let index = 0; index < control.count; ++index) {
             const item = control.itemAt(index)
-            if (item !== null && item.visible && item.enabled && item.activeFocusOnTab)
+            if (item !== null && item.visible && item.enabled)
                 return index
         }
         return -1

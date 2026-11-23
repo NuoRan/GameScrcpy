@@ -83,7 +83,7 @@ Column {
                     visible: entry.inline
                     checked: entry.value === true
                     Accessible.name: entry.modelData.title ?? ""
-                    onToggled: entry.send(!checked)
+                    onToggled: on => entry.send(on)
                 }
             }
 

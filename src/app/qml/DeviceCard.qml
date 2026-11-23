@@ -241,9 +241,9 @@ Card {
                     x: (card.isPhone ? phoneFrame.x : 0) - Theme.space.xs
                     y: -Theme.space.xs
                     visible: DeviceManager.batch.selecting || cardHover.hovered || pick.checked || pick.visualFocus
-                    checked: DeviceManager.batch.selected.includes(card.serial)
+                    checkState: DeviceManager.batch.selected.includes(card.serial) ? Qt.Checked : Qt.Unchecked
                     Accessible.name: qsTr("Select %1").arg(card.name)
-                    onToggled: DeviceManager.batch.setSelected(card.serial, !pick.checked)
+                    onToggled: on => DeviceManager.batch.setSelected(card.serial, on)
                 }
             }
 

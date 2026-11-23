@@ -321,7 +321,7 @@ T.AbstractButton {
                 Switch {
                     checked: picker.current.think === true
                     Accessible.name: qsTr("Deep thinking")
-                    onToggled: picker.choose({ think: !checked })
+                    onToggled: on => picker.choose({ think: on })
                 }
             }
 
@@ -357,7 +357,7 @@ T.AbstractButton {
                 Switch {
                     checked: picker.current.longContext === true
                     Accessible.name: qsTr("Long context")
-                    onToggled: picker.choose({ longContext: !checked })
+                    onToggled: on => picker.choose({ longContext: on })
                 }
             }
 

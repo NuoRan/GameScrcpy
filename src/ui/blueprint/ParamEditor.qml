@@ -356,7 +356,7 @@ Column {
                             anchors.verticalCenter: parent.verticalCenter
                             checked: entry.modelData.default === true
                             Accessible.name: qsTr("Default value")
-                            onToggled: editor.change(entry.index, { "default": !checked }, ["defaultText"])
+                            onToggled: on => editor.change(entry.index, { "default": on }, ["defaultText"])
                         }
                     }
 
