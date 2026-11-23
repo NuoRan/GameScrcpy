@@ -1442,6 +1442,7 @@ Item {
             visible: view.bench.debugging && blueprintCanvas.visible
             state: view.debugPause !== null ? "paused" : "running"
             pausedTitle: view.debugPause !== null ? view.debugTitle(view.debugPause) : ""
+            problem: view.bench.debugProblem
             shortcutsEnabled: view.visible && view.blueprint && view.debugPause !== null
             onContinueClicked: view.step(0)
             onStepOverClicked: view.step(1)

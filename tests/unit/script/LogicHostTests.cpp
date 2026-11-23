@@ -1,5 +1,7 @@
 #include "ScriptFixture.h"
 
+#include "Api.h"
+
 #include "gs/script/LogicHost.h"
 #include "gs/script/Permissions.h"
 #include "gs/script/Resources.h"
@@ -10,12 +12,14 @@
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -119,6 +123,26 @@ std::filesystem::path nowhere()
            ("gs_nowhere_" + std::to_string(std::random_device{}()) + std::to_string(std::random_device{}()));
 }
 
+class ThrowingServices final : public ChannelServices
+{
+public:
+    enum class Throw : std::uint8_t { Runtime, Unknown, Memory };
+
+    Throw mode = Throw::Runtime;
+
+    void tap(std::uint64_t, Point, double) override
+    {
+        switch (mode) {
+        case Throw::Runtime:
+            throw std::runtime_error("boom");
+        case Throw::Unknown:
+            throw 42;
+        case Throw::Memory:
+            throw std::bad_alloc();
+        }
+    }
+};
+
 constexpr std::string_view kCodeOf = R"js(
 const codeOf = (action) => {
     try {
@@ -175,6 +199,115 @@ TEST_CASE("one table names the permission and whether a phone is needed for ever
     CHECK(permissionProblem("mapping").find("\"mapping\"") != std::string::npos);
     CHECK(permissionProblem(kNeverGranted).starts_with("GS-API-072"));
     CHECK(phoneProblem().starts_with("GS-API-073"));
+}
+
+TEST_CASE("R10: an event kind, an app event or a channel service that the table does not name is refused")
+{
+    using namespace gs::script;
+    CHECK(eventRule("mcp2", "7").permission == kNeverGranted);
+    CHECK(eventRule("anything", "").permission == kNeverGranted);
+    CHECK(eventRule("app", "rotation2").permission == kNeverGranted);
+    CHECK(eventRule("app", "").permission == kNeverGranted);
+    CHECK(channelRule("ui.nothing").permission == kNeverGranted);
+    CHECK(channelRule("files.unknown").permission == kNeverGranted);
+    CHECK(channelRule("").permission == kNeverGranted);
+    CHECK_FALSE(eventRule("mcp2", "7").phone);
+    CHECK_FALSE(channelRule("ui.nothing").phone);
+
+    CHECK(eventRule("extEvent", "weather").permission.empty());
+    CHECK(eventRule("mcp", "7").permission.empty());
+    CHECK(eventRule("app", "focus").permission.empty());
+    CHECK(channelRule("ui.render").permission.empty());
+    CHECK(channelRule("net.fetch").permission.empty());
+    CHECK(channelRule("files.pick").permission.empty());
+    CHECK(channelRule("hardware.open").permission.empty());
+    CHECK(channelRule("speech.say").permission.empty());
+    CHECK(channelRule("panel.show").permission.empty());
+    CHECK(channelRule("ext.call").permission.empty());
+    CHECK(channelRule("native.jobStart").permission.empty());
+    CHECK(channelRule("media.close").permission.empty());
+    CHECK(channelRule("vision.engines").permission.empty());
+}
+
+TEST_CASE("R10: every method the script library gates on a permission has an entry in the table")
+{
+    using namespace gs::script;
+    std::vector<std::string_view> seen;
+    for (const std::string_view method : detail::api::gateMethods()) {
+        INFO(method);
+        CHECK(!method.empty());
+        CHECK(serviceKnown(method));
+        CHECK(std::ranges::find(seen, method) == seen.end());
+        seen.push_back(method);
+    }
+    CHECK(!seen.empty());
+    CHECK(serviceKnown("saveCapture"));
+    CHECK_FALSE(serviceKnown("somethingNew"));
+}
+
+TEST_CASE("R10: a run whose instrumentation fails still runs and says that breakpoints will not stop")
+{
+    Recorder recorder;
+    ScriptHost host(recorder.sink(), gs::script::Limits{}, std::make_shared<ChannelServices>());
+    ScriptFolder folder;
+    folder.write("main.ts", "log.info(\"still running\");\n");
+    ScriptSource source = folder.source("main.ts");
+    source.transform = [](const std::string&, const std::string&, std::string& problem) -> std::optional<std::string> {
+        problem = "line 2: a block that cannot be stepped";
+        return std::nullopt;
+    };
+
+    const auto entry = loadScript(host, recorder, source);
+    REQUIRE(entry.has_value());
+    CHECK(entry->kind == ReportKind::ScriptLoaded);
+    CHECK(recorder.count(logged("still running")) == 1);
+
+    const auto said = recorder.waitFor([](const Report& report) {
+        return report.kind == ReportKind::DebugUnavailable;
+    });
+    REQUIRE(said.has_value());
+    CHECK(said->report.level == gs::log::Level::Warning);
+    CHECK(said->report.location.module == "main.ts");
+    CHECK(said->report.message == "line 2: a block that cannot be stepped");
+    CHECK(gs::script::describe(said->report).find("main.ts") != std::string::npos);
+}
+
+TEST_CASE("R10: a native function names the C++ exception it met, and only a bad allocation says out of memory")
+{
+    Recorder recorder;
+    const auto services = std::make_shared<ThrowingServices>();
+    ScriptHost host(recorder.sink(), gs::script::Limits{}, services);
+    ScriptFolder folder;
+    folder.write("main.js", R"js(
+const said = (action) => {
+    try {
+        action();
+        return "none";
+    } catch (error) {
+        return error.message;
+    }
+};
+log.info(said(() => touch.tap(0.5, 0.5)));
+)js");
+
+    const auto load = [&](ThrowingServices::Throw mode) {
+        services->mode = mode;
+        const std::size_t before = recorder.size();
+        const auto entry = loadScript(host, recorder, folder.source());
+        REQUIRE(entry.has_value());
+        REQUIRE(entry->kind == ReportKind::ScriptLoaded);
+        return before;
+    };
+
+    const std::size_t runtime = load(ThrowingServices::Throw::Runtime);
+    CHECK(recorder.count(logged("internal error in tapNative: boom"), runtime) == 1);
+    CHECK(recorder.count(logged("out of memory"), runtime) == 0);
+
+    const std::size_t unknown = load(ThrowingServices::Throw::Unknown);
+    CHECK(recorder.count(logged("internal error in tapNative"), unknown) == 1);
+
+    const std::size_t memory = load(ThrowingServices::Throw::Memory);
+    CHECK(recorder.count(logged("out of memory"), memory) == 1);
 }
 
 TEST_CASE("logic loads from the files it is given, TypeScript and resources too, and never from its folder")

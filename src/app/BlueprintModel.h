@@ -27,7 +27,7 @@ class QTextDocument;
 namespace gs::app {
 
 [[nodiscard]] std::optional<std::string> instrumentModule(const std::string& module,
-                                                          const std::string& typescript);
+                                                          const std::string& typescript, std::string& problem);
 
 struct TextChange {
     int start = 0;

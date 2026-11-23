@@ -225,6 +225,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QVariantList liveVars READ liveVars NOTIFY liveChanged FINAL)
     Q_PROPERTY(bool replaying READ replaying NOTIFY replayChanged FINAL)
     Q_PROPERTY(bool debugging READ debugging NOTIFY debugChanged FINAL)
+    Q_PROPERTY(QString debugProblem READ debugProblem NOTIFY debugChanged FINAL)
     Q_PROPERTY(gs::app::DebugRecord* debugRecord READ debugRecord CONSTANT FINAL)
     Q_PROPERTY(QUrl debugRecordsFolder READ debugRecordsFolder CONSTANT FINAL)
     Q_PROPERTY(QString replayNote READ replayNote NOTIFY replayChanged FINAL)
@@ -320,6 +321,7 @@ public:
     [[nodiscard]] DebugRecord* debugRecord() noexcept { return &m_record; }
     [[nodiscard]] QUrl debugRecordsFolder() const;
     [[nodiscard]] bool debugging() const noexcept { return m_debugging; }
+    [[nodiscard]] QString debugProblem() const { return m_debugProblem; }
     Q_INVOKABLE void runOnRecording(const QUrl& recording);
     Q_INVOKABLE QUrl recordingsFolder() const;
     [[nodiscard]] LogicTests* tests() noexcept { return &m_tests; }
@@ -423,6 +425,7 @@ private:
     QVariantList m_phoneList;
     QString m_phone;
     bool m_debugging = false;
+    QString m_debugProblem;
     bool m_frameBusy = false;
     std::uint64_t m_lastFrame = 0;
     qint64 m_lastFrameAt = 0;

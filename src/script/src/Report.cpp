@@ -84,6 +84,8 @@ std::string_view kindName(ReportKind kind) noexcept
         return "debug-paused";
     case ReportKind::DebugResumed:
         return "debug-resumed";
+    case ReportKind::DebugUnavailable:
+        return "debug-unavailable";
     }
     return "unknown";
 }
@@ -131,6 +133,8 @@ std::string describe(const Report& report)
     case ReportKind::DebugPaused:
     case ReportKind::DebugResumed:
         return report.message;
+    case ReportKind::DebugUnavailable:
+        return at + report.message;
     }
     return report.message;
 }

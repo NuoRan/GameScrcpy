@@ -29,6 +29,7 @@ enum class ReportKind : std::uint8_t {
     DebugHits,
     DebugPaused,
     DebugResumed,
+    DebugUnavailable,
 };
 
 enum class StepMode : std::uint8_t { Continue, Over, Into, Out };

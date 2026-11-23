@@ -1123,8 +1123,8 @@ McpOutcome replayed(const ReplayPlan& plan)
                       (problem.node.empty() ? std::string() : " node " + problem.node) + ": " + problem.text);
     }
     if (plan.trace) {
-        options.source.transform = [](const std::string& module, const std::string& code) {
-            return instrumentModule(module, code);
+        options.source.transform = [](const std::string& module, const std::string& code, std::string& problem) {
+            return instrumentModule(module, code, problem);
         };
     }
     options.events = session->events;

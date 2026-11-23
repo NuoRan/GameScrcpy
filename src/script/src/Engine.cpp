@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <exception>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -399,7 +400,7 @@ int initApiModule(JSContext* ctx, JSModuleDef* module) noexcept
             }
         }
     } catch (...) {
-        JS_ThrowOutOfMemory(ctx);
+        api::throwScriptFailure(ctx, __func__);
         result = -1;
     }
     JS_FreeValue(ctx, global);
@@ -1143,7 +1144,7 @@ JSValue Engine::jsDebug(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
         }
         }
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return api::throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1381,18 +1382,30 @@ void Engine::evaluate(Script& script)
     }
     if (!compiledSource && entryName == script.entry && isTypeScriptModule(script.entry)) {
         std::optional<std::string> debugged;
+        std::string problem;
         if (script.transform) {
             const Microseconds started = m_clock.now();
             try {
-                debugged = script.transform(script.entry, source);
+                debugged = script.transform(script.entry, source, problem);
+            } catch (const std::exception& error) {
+                problem = error.what();
             } catch (...) {
-                debugged.reset();
+                problem.clear();
             }
             excuse(m_clock.now() - started);
         }
         if (debugged) {
             source = std::move(*debugged);
         } else {
+            if (script.transform) {
+                Report report;
+                report.kind = ReportKind::DebugUnavailable;
+                report.level = log::Level::Warning;
+                report.script = script.id;
+                report.location = SourceLocation{.module = script.entry};
+                report.message = problem.empty() ? std::string("the debugger could not instrument it") : problem;
+                emit(report);
+            }
             tsstrip::Result stripped = tsstrip::strip(source);
             if (!stripped.problems.empty()) {
                 const tsstrip::Problem& first = stripped.problems.front();
@@ -2082,7 +2095,7 @@ JSValue Engine::wait(JSContext* ctx, std::optional<Microseconds> delay, bool hos
         JS_FreeValue(ctx, functions[0]);
         JS_FreeValue(ctx, functions[1]);
         JS_FreeValue(ctx, promise);
-        return JS_ThrowOutOfMemory(ctx);
+        return api::throwScriptFailure(ctx, __func__);
     }
     if (task != nullptr) {
         ++task->waits;
@@ -2496,7 +2509,7 @@ char* Engine::jsNormalize(JSContext* ctx, const char* base, const char* name, vo
         }
         return js_strdup(ctx, resolved->c_str());
     } catch (...) {
-        JS_ThrowOutOfMemory(ctx);
+        api::throwScriptFailure(ctx, __func__);
         return nullptr;
     }
 }
@@ -2554,19 +2567,32 @@ JSModuleDef* Engine::jsLoadModule(JSContext* ctx, const char* name, void*, JSVal
         }
         if (!prepared && isTypeScriptModule(name)) {
             std::optional<std::string> debugged;
+            std::string problem;
             if (script->transform && !part) {
                 Engine& engine = of(ctx);
                 const Microseconds started = engine.m_clock.now();
                 try {
-                    debugged = script->transform(std::string(wanted), source);
+                    debugged = script->transform(std::string(wanted), source, problem);
+                } catch (const std::exception& error) {
+                    problem = error.what();
                 } catch (...) {
-                    debugged.reset();
+                    problem.clear();
                 }
                 engine.excuse(engine.m_clock.now() - started);
             }
             if (debugged) {
                 source = std::move(*debugged);
             } else {
+                if (script->transform && !part) {
+                    Engine& engine = of(ctx);
+                    Report report;
+                    report.kind = ReportKind::DebugUnavailable;
+                    report.level = log::Level::Warning;
+                    report.script = script->id;
+                    report.location = SourceLocation{.module = std::string(wanted)};
+                    report.message = problem.empty() ? std::string("the debugger could not instrument it") : problem;
+                    engine.emit(report);
+                }
                 tsstrip::Result stripped = tsstrip::strip(source);
                 if (!stripped.problems.empty()) {
                     throwStripProblem(ctx, name, stripped);
@@ -2584,7 +2610,7 @@ JSModuleDef* Engine::jsLoadModule(JSContext* ctx, const char* name, void*, JSVal
         JS_FreeValue(ctx, compiled);
         return module;
     } catch (...) {
-        JS_ThrowOutOfMemory(ctx);
+        api::throwScriptFailure(ctx, __func__);
         return nullptr;
     }
 }
@@ -2608,7 +2634,7 @@ JSValue Engine::jsSleep(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
         }
         return of(ctx).wait(ctx, Microseconds{static_cast<std::int64_t>(std::ceil(ms * 1000.0))});
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return api::throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -2617,7 +2643,7 @@ JSValue Engine::jsNextFrame(JSContext* ctx, JSValueConst, int, JSValueConst*) no
     try {
         return of(ctx).wait(ctx, std::nullopt);
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return api::throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -2648,7 +2674,7 @@ JSValue Engine::jsLog(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv
         engine.emit(report);
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return api::throwScriptFailure(ctx, __func__);
     }
 }
 

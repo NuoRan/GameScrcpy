@@ -17,7 +17,8 @@
 
 namespace gs::script {
 
-using SourceTransform = std::function<std::optional<std::string>(const std::string& module, const std::string& source)>;
+using SourceTransform = std::function<std::optional<std::string>(const std::string& module, const std::string& source,
+                                                                 std::string& problem)>;
 using ScriptFiles = std::map<std::string, std::string, std::less<>>;
 
 struct Limits {

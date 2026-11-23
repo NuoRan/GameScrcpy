@@ -532,7 +532,7 @@ bool get(Reader& in, script::Report& value)
     std::int32_t column = 0;
     std::uint64_t bytes = 0;
     std::uint64_t byteLimit = 0;
-    const bool read = enumIn(in, value.kind, script::ReportKind::DebugResumed) &&
+    const bool read = enumIn(in, value.kind, script::ReportKind::DebugUnavailable) &&
                       enumIn(in, value.level, log::Level::Error) && in.u32(value.script) && in.u64(value.task) &&
                       in.text(value.handler) && in.text(value.message) && in.text(value.location.module) &&
                       in.i32(line) && in.i32(column) && in.text(value.location.function) &&

@@ -4700,6 +4700,10 @@ void DeviceManager::syncLogic(Row& row)
     connect(row.logic.get(), &ScriptRuntime::debugResumed, this, [this, serial, logicFolder](quint64 pause) {
         emit logicResumed(serial, logicFolder, pause);
     });
+    connect(row.logic.get(), &ScriptRuntime::debugUnavailable, this,
+            [this, serial, logicFolder](const QString& problem) {
+                emit logicDebugUnavailable(serial, logicFolder, problem);
+            });
     connect(row.logic.get(), &ScriptRuntime::handedOverChanged, this, [this, serial](const QStringList& controls) {
         if (ProfileEditor* editor = editorOf(serial)) {
             editor->setHandedOver(controls);

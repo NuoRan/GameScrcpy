@@ -100,14 +100,93 @@ constexpr Named kAppRequests[] = {
 constexpr Named kAppEvents[] = {
     {"foreground", {kApps, false}},
     {"inputBox", {kInput, false}},
+    {"rotation", {{}, false}},
+    {"focus", {{}, false}},
+    {"blur", {{}, false}},
+    {"reconnect", {{}, false}},
+    {"disconnect", {{}, false}},
 };
 
-constexpr std::string_view kMappingEvents[] = {"control", "state", "enabled", "status", "lock", "global"};
+constexpr Named kEventKinds[] = {
+    {"control", {kMapping, false}},
+    {"state", {kMapping, false}},
+    {"enabled", {kMapping, false}},
+    {"status", {kMapping, false}},
+    {"lock", {kMapping, false}},
+    {"global", {kMapping, false}},
+    {"key", {kRead, false}},
+    {"profile", {{}, false}},
+    {"nodes", {{}, false}},
+    {"extEvent", {{}, false}},
+    {"mcp", {{}, false}},
+};
 
 constexpr Named kChannelServices[] = {
     {"ai.ask", {kAi, false}},
     {"media.frames", {kMediaRead, true}},
     {"vision.recognize", {kScreen, true}},
+    {"ui.render", {{}, false}},
+    {"ui.status", {{}, false}},
+    {"ui.menu", {{}, false}},
+    {"ui.close", {{}, false}},
+    {"ui.toolbar", {{}, false}},
+    {"ui.contextMenu", {{}, false}},
+    {"ui.tray", {{}, false}},
+    {"panel.show", {{}, false}},
+    {"media.done", {{}, false}},
+    {"media.close", {{}, false}},
+    {"vision.engines", {{}, false}},
+    {"mcp.register", {{}, false}},
+    {"mcp.unregister", {{}, false}},
+    {"mcp.result", {{}, false}},
+    {"ext.call", {{}, false}},
+    {"ext.provide", {{}, false}},
+    {"ext.withdraw", {{}, false}},
+    {"ext.answer", {{}, false}},
+    {"ext.fail", {{}, false}},
+    {"native.jobStart", {{}, false}},
+    {"native.jobCancel", {{}, false}},
+    {"native.jobResult", {{}, false}},
+    {"convert.input", {{}, false}},
+    {"convert.read", {{}, false}},
+    {"convert.write", {{}, false}},
+    {"convert.done", {{}, false}},
+    {"net.fetch", {{}, false}},
+    {"net.fetch.part", {{}, false}},
+    {"net.socket", {{}, false}},
+    {"net.socket.part", {{}, false}},
+    {"net.socket.send", {{}, false}},
+    {"net.socket.close", {{}, false}},
+    {"net.listen", {{}, false}},
+    {"net.respond", {{}, false}},
+    {"net.close", {{}, false}},
+    {"files.part", {{}, false}},
+    {"files.pick", {{}, false}},
+    {"files.pick.read", {{}, false}},
+    {"files.pick.write", {{}, false}},
+    {"files.pick.close", {{}, false}},
+    {"files.folder", {{}, false}},
+    {"files.folder.read", {{}, false}},
+    {"files.folder.write", {{}, false}},
+    {"files.folder.list", {{}, false}},
+    {"files.folder.remove", {{}, false}},
+    {"files.folder.close", {{}, false}},
+    {"hardware.list", {{}, false}},
+    {"hardware.input", {{}, false}},
+    {"hardware.release", {{}, false}},
+    {"hardware.request", {{}, false}},
+    {"hardware.open", {{}, false}},
+    {"hardware.write", {{}, false}},
+    {"hardware.control", {{}, false}},
+    {"hardware.close", {{}, false}},
+    {"hardware.forget", {{}, false}},
+    {"hardware.claim", {{}, false}},
+    {"speech.say", {{}, false}},
+    {"speech.stop", {{}, false}},
+    {"speech.voices", {{}, false}},
+    {"speech.engines", {{}, false}},
+    {"speech.listen", {{}, false}},
+    {"speech.close", {{}, false}},
 };
 
 }
@@ -126,23 +205,43 @@ ServiceRule appRule(std::string_view request) noexcept
 
 ServiceRule eventRule(std::string_view kind, std::string_view id) noexcept
 {
-    if (std::ranges::find(kMappingEvents, kind) != std::end(kMappingEvents)) {
-        return {kMapping, false};
-    }
-    if (kind == "key") {
-        return {kRead, false};
-    }
     if (kind == "app") {
         const auto found = std::ranges::find(kAppEvents, id, &Named::name);
-        return found != std::end(kAppEvents) ? found->rule : ServiceRule{{}, false};
+        return found != std::end(kAppEvents) ? found->rule : ServiceRule{kNeverGranted, false};
     }
-    return {{}, false};
+    const auto found = std::ranges::find(kEventKinds, kind, &Named::name);
+    return found != std::end(kEventKinds) ? found->rule : ServiceRule{kNeverGranted, false};
 }
 
 ServiceRule channelRule(std::string_view service) noexcept
 {
     const auto found = std::ranges::find(kChannelServices, service, &Named::name);
-    return found != std::end(kChannelServices) ? found->rule : ServiceRule{{}, false};
+    return found != std::end(kChannelServices) ? found->rule : ServiceRule{kNeverGranted, false};
+}
+
+bool serviceKnown(std::string_view method) noexcept
+{
+    return std::ranges::find(kServices, method, &Named::name) != std::end(kServices);
+}
+
+bool appRequestKnown(std::string_view request) noexcept
+{
+    return std::ranges::find(kAppRequests, request, &Named::name) != std::end(kAppRequests);
+}
+
+bool eventKindKnown(std::string_view kind) noexcept
+{
+    return std::ranges::find(kEventKinds, kind, &Named::name) != std::end(kEventKinds);
+}
+
+bool appEventKnown(std::string_view id) noexcept
+{
+    return std::ranges::find(kAppEvents, id, &Named::name) != std::end(kAppEvents);
+}
+
+bool channelKnown(std::string_view service) noexcept
+{
+    return std::ranges::find(kChannelServices, service, &Named::name) != std::end(kChannelServices);
 }
 
 bool permits(const std::vector<std::string>& granted, std::string_view permission)

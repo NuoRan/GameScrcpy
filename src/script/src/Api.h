@@ -79,6 +79,8 @@ struct Value {
     std::string_view example;
 };
 
+JSValue throwScriptFailure(JSContext* ctx, std::string_view function) noexcept;
+[[nodiscard]] std::span<const std::string_view> gateMethods();
 [[nodiscard]] std::span<const Function> globals() noexcept;
 [[nodiscard]] std::span<const Namespace> namespaces() noexcept;
 [[nodiscard]] std::span<const Namespace> attached() noexcept;
