@@ -279,6 +279,10 @@ add_test(NAME gs_cli_check_broken_blueprint_json
 add_test(NAME gs_cli_check_broken_blueprint_exit
     COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
 set_tests_properties(gs_cli_check_broken_blueprint_exit PROPERTIES WILL_FAIL TRUE)
+add_test(NAME gs_cli_check_broken_blueprint_once
+    COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/bp/engine-broken")
+set_tests_properties(gs_cli_check_broken_blueprint_once PROPERTIES PASS_REGULAR_EXPRESSION
+    "task[.]gsbp: error bp[.]unknownNode node n2: This version does not know the node [^\n]*no[.]such[.]node[^\n]*\n1 problem\n")
 
 add_test(NAME gs_cli_check_blueprint_import
     COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=0 "-DREGEX=no problems"

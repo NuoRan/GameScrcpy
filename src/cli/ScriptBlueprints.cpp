@@ -57,14 +57,6 @@ nlohmann::json nodeSpaces(const std::vector<script::NodeInfo>& nodes)
     return spaces;
 }
 
-class KeyLabels final : public bp::Labels
-{
-public:
-    [[nodiscard]] std::string text(std::string_view key) const override { return std::string(key); }
-    [[nodiscard]] std::string english(std::string_view key) const override { return std::string(key); }
-    [[nodiscard]] std::string keyName(std::string_view key) const override { return std::string(key); }
-};
-
 }
 
 std::shared_ptr<const script::ScriptFiles> compileBlueprints(const std::filesystem::path& folder, bool debug,
@@ -139,9 +131,8 @@ BlueprintBuild buildBlueprints(const std::filesystem::path& folder, bool debug)
                                 .error = true});
     }
     const std::shared_ptr<const bp::Api> api = apiLoad.api;
-    static const KeyLabels labels;
     const bp::ContextFor contextFor = [folder, api](const std::string& module) {
-        return bp::readContext(folder, module, api, &labels);
+        return bp::readContext(folder, module, api, nullptr);
     };
     const bp::FolderResult result = bp::compileFolder(folder, contextFor, debug);
     auto compiled = std::make_shared<script::ScriptFiles>();

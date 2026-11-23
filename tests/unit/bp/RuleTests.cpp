@@ -1,6 +1,7 @@
 #include "Fixture.h"
 
 #include <gs/bp/Blueprint.h>
+#include <gs/bp/Compile.h>
 #include <gs/bp/Nodes.h>
 #include <gs/bp/Rules.h>
 #include <gs/bp/Types.h>
@@ -584,6 +585,35 @@ TEST_CASE("R10: an unknown node type is an error")
     const gs::bp::Diagnostic* found = findCode(list, "bp.unknownNode");
     REQUIRE(found != nullptr);
     CHECK(found->node == "n1");
+}
+
+TEST_CASE("R11: an unknown node is one problem whose sentence names its type")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "event.load"));
+    addNode(sheet, node("n2", "no.such.node"));
+    addWire(sheet, wire("n1", "then", "n2", "exec"));
+    const gs::bp::Asset made = make(document({sheet}));
+    auto context = bp_test::context();
+    context->labels = nullptr;
+
+    const std::vector<gs::bp::Diagnostic> rules = gs::bp::validate(made, *context);
+    REQUIRE(rules.size() == std::size_t{1});
+    CHECK(rules[0].code == "bp.unknownNode");
+    CHECK(rules[0].node == "n2");
+    CHECK(rules[0].text == "This version does not know the node “no.such.node”");
+
+    const gs::bp::CompileResult compiled =
+        gs::bp::compile(made, *context, gs::bp::CompileOptions{.module = "logic.gsbp", .debug = false});
+    CHECK_FALSE(compiled.ok);
+    CHECK(compiled.javascript.empty());
+    std::size_t unknown = 0;
+    for (const gs::bp::Diagnostic& item : compiled.diagnostics) {
+        if (item.code == "bp.unknownNode") {
+            ++unknown;
+        }
+    }
+    CHECK(unknown == std::size_t{1});
 }
 
 TEST_CASE("R10: a bad wire type is an error")

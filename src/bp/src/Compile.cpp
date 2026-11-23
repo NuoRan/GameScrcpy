@@ -1465,7 +1465,9 @@ CompileResult compile(const Asset& asset, const Context& context, const CompileO
     build.diagnostics = validate(healed, context);
     const std::size_t validated = build.diagnostics.size();
     CompileResult result;
-    emitModule(build);
+    if (!hasErrors(build.diagnostics)) {
+        emitModule(build);
+    }
     declarations(build, result.declarations);
     for (std::size_t at = validated; at < build.diagnostics.size(); ++at) {
         std::string& node = build.diagnostics[at].node;
