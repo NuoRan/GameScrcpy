@@ -242,7 +242,7 @@ SettingsSheet {
         SettingsRow {
             width: parent.width
             divider: true
-            visible: (sheet.capture.encoderHardware ?? undefined) !== undefined
+            visible: sheet.capture.encoderHardware === true || sheet.capture.encoderHardware === false
             title: qsTr("Recording encoder")
             note: sheet.capture.encoderHardware === true ? qsTr("Hardware encoding") : qsTr("Software encoding")
         }
