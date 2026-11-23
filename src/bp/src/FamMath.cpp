@@ -271,6 +271,7 @@ PinSpec mathInput(const PinDef& def, bool numeric, const Asset& asset, const Con
         pin.group = "value";
         pin.editor = "number";
         pin.defaultValue = 0;
+        pin.alwaysShown = true;
     }
     return pin;
 }
@@ -311,6 +312,7 @@ bool mathSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
             pin.group = "value";
             pin.editor = "number";
             pin.defaultValue = 0;
+            pin.alwaysShown = true;
             spec.inputs.push_back(std::move(pin));
         }
         spec.outputs.push_back(

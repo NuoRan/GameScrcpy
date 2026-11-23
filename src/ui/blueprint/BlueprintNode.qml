@@ -162,11 +162,13 @@ Item {
         }
 
         function shows(pin: var, all: bool): bool {
-            return !pin.optional || pin.connected === true || (pin.value ?? "") !== "" || all
+            return !pin.optional || pin.alwaysShown === true || pin.connected === true || (pin.value ?? "") !== ""
+                   || all
         }
 
         function hideable(pin: var): bool {
-            return pin.optional === true && pin.connected !== true && (pin.value ?? "") === ""
+            return pin.optional === true && pin.alwaysShown !== true && pin.connected !== true
+                   && (pin.value ?? "") === ""
         }
 
         function arrange(info: var, all: bool): var {

@@ -652,6 +652,25 @@ void Builder::functions()
         add("call.function:" + graph.id, "functions", made("call.function", {{"function", graph.id}}), graph.name,
             "call function " + graph.name);
     }
+    if (a.kind == AssetKind::Component) {
+        const std::string overrideTitle = text(c, "node:override", "Override");
+        for (const OverrideChoice& choice : overridableMembers(c)) {
+            if (!choice.code || !choice.returns) {
+                continue;
+            }
+            const bool exists = std::ranges::any_of(a.graphs, [&choice](const Graph& graph) {
+                return graph.kind == GraphKind::Function
+                    && (graph.name == choice.name || codeOverrideOf(graph) == choice.name);
+            });
+            if (exists) {
+                continue;
+            }
+            add("override:" + choice.name, "functions", made("override", {{"event", choice.name}}), choice.title,
+                "override function " + choice.name, "function");
+            items.back().entry.title = overrideTitle + " · " + choice.title;
+            items.back().entry.icon = "puzzle";
+        }
+    }
     for (const Graph& graph : a.graphs) {
         if (graph.kind != GraphKind::Event) {
             continue;

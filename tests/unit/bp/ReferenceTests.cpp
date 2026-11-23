@@ -59,7 +59,9 @@ std::string_view fixture()
         { "id": "n13", "type": "call.api", "x": 640, "y": 440, "data": { "member": "touch.tap" } },
         { "id": "n14", "type": "get.api", "x": 840, "y": 440, "data": { "member": "touch.tap" } },
         { "id": "n15", "type": "var.get", "x": 40, "y": 640, "data": { "profileVar": "vars.inCar" } },
-        { "id": "n16", "type": "event.custom", "x": 40, "y": 540, "data": { "name": "ready", "params": [] } }
+        { "id": "n16", "type": "event.custom", "x": 40, "y": 540, "data": { "name": "ready", "params": [] } },
+        { "id": "n17", "type": "struct.break", "x": 640, "y": 540, "data": { "struct": "t1" } },
+        { "id": "n18", "type": "struct.setMembers", "x": 840, "y": 540, "data": { "struct": "t1" } }
       ],
       "wires": [
         { "from": [ "n16", "delegate" ], "to": [ "n7", "event" ] }
@@ -186,7 +188,11 @@ TEST_CASE("R10: references find structures and enums in nodes and in types")
 {
     const Blueprint bp = document(refsAsset(), refsContext());
     const nlohmann::ordered_json structs = bp.references("struct:t1");
-    CHECK(rowOf(structs, "n8", "make") != nullptr);
+    CHECK(rowOf(structs, "n8", "structMake") != nullptr);
+    CHECK(rowOf(structs, "n17", "structBreak") != nullptr);
+    CHECK(rowOf(structs, "n18", "structSet") != nullptr);
+    CHECK(rowOf(structs, "n8", "make") == nullptr);
+    CHECK(rowOf(structs, "n17", "break") == nullptr);
     CHECK(rowOf(structs, "", "variable") != nullptr);
     for (const nlohmann::ordered_json& row : structs) {
         if (row["node"].get<std::string>().empty() && row["title"] == "target") {

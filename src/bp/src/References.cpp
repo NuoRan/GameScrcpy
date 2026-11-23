@@ -284,9 +284,9 @@ std::string nodeMatch(const Graph& graph, const Node& node, const Context& conte
         if ((node.type == "struct.make" || node.type == "struct.break" || node.type == "struct.setMembers")
             && dataText(node.data, "struct") == target.id) {
             if (node.type == "struct.make") {
-                return "make";
+                return "structMake";
             }
-            return node.type == "struct.break" ? "break" : "set";
+            return node.type == "struct.break" ? "structBreak" : "structSet";
         }
         return {};
     case RefKind::EnumDef:
