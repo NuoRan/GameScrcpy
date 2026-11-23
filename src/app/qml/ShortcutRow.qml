@@ -20,6 +20,7 @@ Item {
     property bool divider: false
     property bool capturing: false
     property string pending: ""
+    property string removed: ""
     readonly property var taken: pending === "" ? [] : Commands.conflicts(commandId, pending)
     readonly property var shown: pending !== "" ? Commands.keyCapsOf(pending) : keys
     readonly property int inset: Theme.space.lg + Theme.space.xxs
@@ -27,6 +28,7 @@ Item {
                                         ? qsTr("Also used by “%1”. Using it here removes it there.").arg(taken.join("”, “"))
                                         : ""
     readonly property string message: warning !== "" ? warning
+                                      : removed !== "" ? removed
                                       : !capturing && conflicted ? qsTr("Not in effect: another command uses these keys.")
                                                                  : ""
     readonly property string spokenTitle: shown.length > 0 ? qsTr("%1 · %2").arg(title).arg(shown.join(" "))
@@ -52,13 +54,17 @@ Item {
             return
         }
         finish()
-        Commands.setShortcut(commandId, keys)
+        apply(Commands.setShortcut(commandId, keys))
     }
 
     function confirm() {
         const keys = pending
         finish()
-        Commands.setShortcut(commandId, keys)
+        apply(Commands.setShortcut(commandId, keys))
+    }
+
+    function apply(taken: var) {
+        row.removed = taken.length > 0 ? qsTr("Its keys no longer work in “%1”.").arg(taken.join("”, “")) : ""
     }
 
     function restore() {
