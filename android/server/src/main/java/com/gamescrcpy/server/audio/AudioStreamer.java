@@ -121,6 +121,8 @@ final class AudioStreamer {
             }
         } catch (IllegalStateException e) {
             fail(ErrorCode.ENCODER_FAILURE, "the audio encoder failed: " + e.getMessage());
+        } catch (RuntimeException e) {
+            fail(ErrorCode.INTERNAL_ERROR, "the audio capture failed: " + e);
         }
     }
 
@@ -160,6 +162,8 @@ final class AudioStreamer {
             if (!ended.get()) {
                 Log.d("audio channel closed: " + e.getMessage());
             }
+        } catch (RuntimeException e) {
+            fail(ErrorCode.INTERNAL_ERROR, "the audio sender failed: " + e);
         }
     }
 

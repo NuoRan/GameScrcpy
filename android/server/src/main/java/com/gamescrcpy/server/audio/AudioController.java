@@ -49,7 +49,11 @@ public final class AudioController {
         }
         session = session % 65535 + 1;
         final MediaEndpoint target = channel;
-        streamer = new AudioStreamer(new AudioPackets(target::writePacket), session, bitrate, notifier::notice);
+        final int rate = AudioBitrate.limit(bitrate, target.packetLimit());
+        if (rate < bitrate) {
+            Log.i("audio bitrate limited from " + bitrate + " to " + rate + " bps to fit one direct datagram");
+        }
+        streamer = new AudioStreamer(new AudioPackets(target::writePacket), session, rate, notifier::notice);
         try {
             streamer.start();
         } catch (AudioException e) {
