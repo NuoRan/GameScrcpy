@@ -9761,6 +9761,8 @@ QVariantMap DeviceManager::captureState(const Row& row) const
     const QString phone =
         assignment == CaptureAssignment::Assigned ? QString::fromStdString(wanted.phone) : QString();
     const int owner = phoneIndexOf(phone);
+    const std::optional<bool> encoderHardware =
+        state.feed != nullptr ? state.feed->recordingHardware() : std::optional<bool>();
     return {{QStringLiteral("isCapture"), true},
             {QStringLiteral("assignment"), assignmentName(assignment)},
             {QStringLiteral("phone"), phone},
@@ -9778,8 +9780,7 @@ QVariantMap DeviceManager::captureState(const Row& row) const
             {QStringLiteral("soundProblem"), state.feed != nullptr ? state.feed->soundProblem() : QString()},
             {QStringLiteral("formatNote"), state.feed != nullptr ? state.feed->formatNote() : QString()},
             {QStringLiteral("encoderHardware"),
-             state.feed != nullptr && state.feed->recordingHardware() ? QVariant(*state.feed->recordingHardware())
-                                                                    : QVariant()},
+             encoderHardware ? QVariant(*encoderHardware) : QVariant()},
             {QStringLiteral("manualCrop"), manualCropOf(wanted).has_value()},
             {QStringLiteral("touchMethods"), methods},
             {QStringLiteral("profileId"), profile},
