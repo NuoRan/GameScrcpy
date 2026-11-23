@@ -25,6 +25,28 @@ app::HealthEvent crash(std::chrono::sys_seconds at, std::uint32_t code = 0xC0000
 
 }
 
+TEST_CASE("R11: a health record that cannot be written says so, and trying again once the file can be written clears it")
+{
+    Scratch scratch;
+    const fs::path file = scratch / "extension-health.json";
+    app::ExtensionHealth health(file);
+    health.record("gstest.board", crash(kStart));
+    REQUIRE(health.find("gstest.board") != nullptr);
+    CHECK(health.saveProblem() == app::SaveProblem::None);
+
+    std::filesystem::create_directories(file);
+    health.record("gstest.board", crash(kStart + 1s));
+    CHECK(health.saveProblem() != app::SaveProblem::None);
+    CHECK(health.find("gstest.board")->events.size() == 2);
+
+    std::filesystem::remove_all(file);
+    health.retrySave();
+    CHECK(health.saveProblem() == app::SaveProblem::None);
+    const app::ExtensionHealth again(file);
+    REQUIRE(again.find("gstest.board") != nullptr);
+    CHECK(again.find("gstest.board")->events.size() == 2);
+}
+
 TEST_CASE("ADR-0112: the health of an extension keeps what went wrong, and why it was turned off until it is turned on")
 {
     Scratch scratch;
@@ -88,14 +110,25 @@ TEST_CASE("ADR-0112: the health record keeps the last 20 events of an extension 
     CHECK(health.find("gstest.e63") != nullptr);
 }
 
-TEST_CASE("ADR-0112: a health record that GameScrcpy cannot read starts empty, and bad entries are left out")
+TEST_CASE("R11: a health record that GameScrcpy cannot read is kept, the state says so, and bad entries are left out")
 {
     Scratch scratch;
     const fs::path file = scratch / "extension-health.json";
     writeFile(file, "not json");
-    CHECK(app::ExtensionHealth(file).find("gstest.board") == nullptr);
+    {
+        const app::ExtensionHealth health(file);
+        CHECK(health.find("gstest.board") == nullptr);
+        CHECK(health.unreadable());
+        CHECK(health.saveProblem() == app::SaveProblem::Unreadable);
+    }
+    CHECK(readFile(file) == "not json");
     writeFile(file, R"({"format":"gamescrcpy.extension-health","version":2,"extensions":{"gstest.board":{"off":"stopped"}}})");
-    CHECK(app::ExtensionHealth(file).find("gstest.board") == nullptr);
+    {
+        const app::ExtensionHealth health(file);
+        CHECK(health.find("gstest.board") == nullptr);
+        CHECK(health.unreadable());
+    }
+    CHECK(readFile(file) == R"({"format":"gamescrcpy.extension-health","version":2,"extensions":{"gstest.board":{"off":"stopped"}}})");
     writeFile(file, R"({"format":"gamescrcpy.extension-health","version":1,"extensions":{
         "gstest.board":{"off":"crashed","events":[
             {"at":"2026-11-11T07:00:00Z","version":"1.0.0","kind":"crashed","code":3221225477,"report":"..\\up"},
@@ -106,6 +139,7 @@ TEST_CASE("ADR-0112: a health record that GameScrcpy cannot read starts empty, a
         "gstest.quiet":{"events":[]},
         "gstest.off":{"off":"modulesFailed"}}})");
     const app::ExtensionHealth health(file);
+    CHECK_FALSE(health.unreadable());
     const app::HealthRecord* board = health.find("gstest.board");
     REQUIRE(board != nullptr);
     CHECK_FALSE(board->off.has_value());

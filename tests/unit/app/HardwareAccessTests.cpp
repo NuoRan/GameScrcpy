@@ -1,6 +1,8 @@
 #include "HardwareAccess.h"
 #include "HardwareClaims.h"
 
+#include "unit/ext/TestFiles.h"
+
 #include <gs/hardware/FakeBackend.h>
 #include <gs/input/InputSource.h>
 
@@ -654,4 +656,29 @@ TEST_CASE("ADR-0112: a task that stops while its wait for hardware is still open
     }
     CHECK_FALSE(claims.holds("serial:COM9", "logic:1"));
     CHECK(claims.claim("serial:COM9", box, false) == gs::exthost::ClaimResult::Claimed);
+}
+
+TEST_CASE("R11: allowed devices that cannot be read are kept, the state says so, and no empty list is written over them")
+{
+    Fixture fixture;
+    fixture.grant(kDeck, 1, R"({"kind":"serial","filters":[{"vendorId":6790}]})", {QStringLiteral("serial:board")});
+    REQUIRE(fixture.access->grantsOf(QStringLiteral("com.example.deck")).size() == 1);
+    const std::filesystem::path file = fixture.grantsFile;
+    const std::string kept = gs::ext::test::readFile(file);
+    fixture.access.reset();
+
+    gs::ext::test::writeFile(file, "{ this is not the file GameScrcpy writes");
+    const std::string broken = gs::ext::test::readFile(file);
+    {
+        auto made = std::make_unique<gs::hardware::FakeBackend>();
+        HardwareAccess access(std::move(made), file);
+        access.setPermitted({QStringLiteral("com.example.deck")});
+        CHECK(access.grantsOf(QStringLiteral("com.example.deck")).empty());
+        const std::optional<gs::app::StateFileProblem> problem = gs::app::firstStateFileProblem();
+        REQUIRE(problem.has_value());
+        CHECK(problem->kind == gs::app::StateFileKind::HardwareGrants);
+        CHECK(problem->problem == gs::app::SaveProblem::Unreadable);
+    }
+    CHECK(gs::ext::test::readFile(file) == broken);
+    CHECK_FALSE(kept.empty());
 }

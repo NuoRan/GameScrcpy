@@ -1403,8 +1403,8 @@ TEST_CASE("ADR-0112: the extension host gives a native extension its settings an
           nlohmann::json{{"global", {{"port", "COM3"}, {"speed", 5}}}, {"devices", {{"phone-1", {{"port", "COM9"}}}}}});
 }
 
-TEST_CASE("ADR-0112: add-on parameters in the settings nested more than 64 levels deep are shown and changed as if "
-          "none were chosen, so that they cannot overflow the stack of GameScrcpy")
+TEST_CASE("R11: add-on parameters in the settings nested more than 64 levels deep are refused, and the saved values "
+          "stay as they are")
 {
     Scratch scratch;
     const fs::path builtin = scratch / "builtin";
@@ -1444,9 +1444,19 @@ TEST_CASE("ADR-0112: add-on parameters in the settings nested more than 64 level
     app::settings::ExtensionStates states = settings.extensions();
     states["gamescrcpy.addon-probe"].addOns["shift"].params = deep;
     settings.setExtensions(states);
+    CHECK_FALSE(host.setGlobalAddOnParam(QStringLiteral("gamescrcpy.addon-probe"), QStringLiteral("shift"),
+                                        QStringLiteral("sleepMs"), QStringLiteral("5")));
+    CHECK(settings.extensions().at("gamescrcpy.addon-probe").addOns.at("shift").params == deep);
+    CHECK_FALSE(host.addOnProblem().isEmpty());
+
+    app::settings::ExtensionStates kept = settings.extensions();
+    kept["gamescrcpy.addon-probe"].addOns["shift"].params = R"({"dx":0.5,"fromAnOlderManifest":"kept"})";
+    settings.setExtensions(kept);
     CHECK(host.setGlobalAddOnParam(QStringLiteral("gamescrcpy.addon-probe"), QStringLiteral("shift"),
                                    QStringLiteral("sleepMs"), QStringLiteral("5")));
-    CHECK(settings.extensions().at("gamescrcpy.addon-probe").addOns.at("shift").params == R"({"sleepMs":5})");
+    CHECK(settings.extensions().at("gamescrcpy.addon-probe").addOns.at("shift").params ==
+          R"({"dx":0.5,"fromAnOlderManifest":"kept","sleepMs":5})");
+    CHECK(host.addOnProblem().isEmpty());
 }
 
 TEST_CASE("ADR-0112: a DLL's device provider lists its devices, says when they change and does their actions, in "
