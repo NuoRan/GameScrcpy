@@ -280,5 +280,31 @@ Item {
             compare(JSON.stringify(node.host.sent), JSON.stringify([["change", "rate", 60], ["click", "apply", null]]))
             drop(node)
         }
+
+        function named(under, objectName, found) {
+            for (let index = 0; index < under.children.length; ++index) {
+                const child = under.children[index]
+                if (child.objectName === objectName)
+                    found.push(child)
+                named(child, objectName, found)
+            }
+            return found
+        }
+
+        function test_R10_tableCellsSayWhatIsInThem() {
+            const node = settle(make({ type: "table", columns: ["Name", "State"],
+                                       rows: [["Device", "On"], ["Profile", "Off"]] }))
+            const headers = named(node, "tableHeader", [])
+            const body = named(node, "tableCell", [])
+            compare(headers.length, 2)
+            compare(body.length, 4)
+            compare(headers[0].Accessible.role, Accessible.ColumnHeader)
+            compare(headers[0].Accessible.name, "Name")
+            compare(headers[1].Accessible.name, "State")
+            compare(body[0].Accessible.role, Accessible.Cell)
+            compare(body[0].Accessible.name, "Device")
+            compare(body[3].Accessible.name, "Off")
+            drop(node)
+        }
     }
 }
