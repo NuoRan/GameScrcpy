@@ -11,6 +11,7 @@
 #include <gs/ext/NativeCheck.h>
 #include <gs/ext/Package.h>
 #include <gs/ext/Resolution.h>
+#include <gs/ext/Signing.h>
 #include <gs/ext/Version.h>
 #include <gs/render/VideoFilter.h>
 
