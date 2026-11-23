@@ -431,3 +431,22 @@ TEST_CASE("ADR-0112: ext.call and ext.provide are typed members of Extensions, a
                                       {"provide.it", "", "now", {}, NodeType::String, "", {}}}) ==
           "interface Extensions {}\n");
 }
+
+TEST_CASE("R11: a service provided in a handler stays after its task and is withdrawn when the script unloads")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+ui.panel("tools").on("click", () => {
+    ext.provide("late", () => 1);
+    log.info("provided");
+});
+export {};
+)js");
+    fixture.host->event("ui", "tools", R"({"type":"click","id":"go","value":null})");
+    REQUIRE(fixture.recorder.waitFor(logged("provided")).has_value());
+    REQUIRE(fixture.services->waitForLine(R"(ext.provide {"name":"late"})"));
+    CHECK(fixture.services->seenStarting("ext.withdraw ").empty());
+
+    fixture.host->unload(script);
+    REQUIRE(fixture.services->waitForLine(R"(ext.withdraw {"name":"late"})"));
+}

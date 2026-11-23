@@ -96,6 +96,7 @@ public:
     [[nodiscard]] double randomNumber();
     [[nodiscard]] double wallMilliseconds() const;
     [[nodiscard]] TaskId currentTask() const noexcept { return m_owner.task; }
+    [[nodiscard]] bool taskAlive(TaskId id) const;
     [[nodiscard]] JSValue spawn(JSContext* ctx, JSValueConst function, const std::string& label, JSValueConst extra);
     void cancelFromScript(JSContext* ctx, TaskId id);
 
@@ -136,6 +137,7 @@ private:
         std::size_t waits = 0;
         bool aborted = false;
         bool ended = false;
+        bool disposed = false;
         std::optional<std::vector<std::string>> limit;
     };
 
@@ -157,6 +159,8 @@ private:
         JSValue cancelled = JS_UNDEFINED;
         JSValue dispatch = JS_UNDEFINED;
         JSValue ended = JS_UNDEFINED;
+        JSValue releasing = JS_UNDEFINED;
+        JSValue released = JS_UNDEFINED;
         JSValue drawn = JS_UNDEFINED;
         JSValue release = JS_UNDEFINED;
         JSValue startTask = JS_UNDEFINED;
@@ -246,11 +250,16 @@ private:
     void invoke(Script& script, TaskId id, JSValueConst function, JSValueConst extra);
     void deliver(std::string_view kind, const std::string& id, const std::string& json);
     void taskEnded(ScriptId script, TaskId id);
+    void releaseScopes(ScriptId script);
+    void disposeTask(ScriptId script, TaskId id);
+    void callEnded(ScriptId script, TaskId id);
+    void missedRequest(std::string_view what, std::uint64_t request);
     void startPending(ScriptId id);
     void abortTask(TaskId id);
     void endTask(TaskId id, ReportKind kind, const ErrorInfo* error,
                  Microseconds ran = Microseconds{0});
     void releaseTaskIfDone(TaskId id);
+    void disposeNow(ScriptId script, TaskId id);
     void taskSettled(JSContext* ctx, TaskId id, bool rejected, JSValueConst value);
     void loadSettled(JSContext* ctx, ScriptId id, bool rejected, JSValueConst value);
     void failLoad(ScriptId id, ErrorInfo error, Microseconds ran = Microseconds{0});

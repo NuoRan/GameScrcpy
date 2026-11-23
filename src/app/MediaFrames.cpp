@@ -677,7 +677,7 @@ void MediaFrames::offerServices()
     services.offerRequest(
         std::string(kFrames),
         [this](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, kFrames, id, json); },
-        [](const LogicCaller&, quint64) {});
+        [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;
 }
@@ -1014,10 +1014,24 @@ void MediaFrames::request(const LogicCaller& caller, std::string_view service, q
         return;
     }
     const quint64 handle = ++m_lastHandle;
-    m_subscriptions.emplace(handle, Subscription{.logic = caller.logic, .owner = caller.extension, .serial = caller.device});
+    m_subscriptions.emplace(handle, Subscription{.logic = caller.logic, .owner = caller.extension, .serial = caller.device,
+                                                 .request = id});
     feed->addWant(Feed::Want{.handle = handle, .fps = fps, .size = static_cast<int>(size), .region = region});
     if (m_replies.answer) {
         m_replies.answer(caller.logic, id, compactJson(QJsonObject{{QStringLiteral("handle"), handleText(handle)}}));
+    }
+}
+
+void MediaFrames::drop(const LogicCaller& caller, quint64 id)
+{
+    std::vector<quint64> handles;
+    for (const auto& [handle, subscription] : m_subscriptions) {
+        if (subscription.logic == caller.logic && subscription.request == id) {
+            handles.push_back(handle);
+        }
+    }
+    for (const quint64 handle : handles) {
+        close(caller.logic, handle, QStringLiteral("cancelled"));
     }
 }
 

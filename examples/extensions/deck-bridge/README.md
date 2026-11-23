@@ -16,7 +16,7 @@
 
 1. `gs validate examples\extensions\deck-bridge`，`gs check examples\extensions\deck-bridge`。
 2. `gs pack examples\extensions\deck-bridge -o deck-bridge.gsext`，在扩展页“从文件安装…”，打开它并同意权限。
-3. 左栏多了“按键桥”一页，写着 `Listening on http://127.0.0.1:8765`。端口可以在页面上改，改完点“Listen again”。
+3. 左栏多了“按键桥”一页，写着 `Listening on http://127.0.0.1:8765`。端口可以在页面上改，改完点“Listen again”：`net.listen` 带 `{ scope: "logic" }`，所以服务活到脚本停止或重载，不随这次点击结束。
 4. 在键位编辑器里给一个点击组件绑键：等按键时运行下面的命令，就录成了 `Ext.example.deck-bridge.deck.k1`。
 
    ```powershell

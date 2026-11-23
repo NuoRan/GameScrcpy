@@ -110,6 +110,7 @@ async function restart(): Promise<void> {
                 engine: engine === "" ? undefined : engine,
                 language: language === "" ? undefined : language,
                 confidence,
+                scope: "logic",
             });
             if (mine !== generation) {
                 made.close();

@@ -71,6 +71,7 @@ public:
     [[nodiscard]] script::ServiceAnswer call(const LogicCaller& caller, std::string_view service,
                                              std::string_view json);
     void endLogic(std::uint64_t logic);
+    void drop(const LogicCaller& caller, quint64 id);
 
     [[nodiscard]] QVariantMap ports() const;
 

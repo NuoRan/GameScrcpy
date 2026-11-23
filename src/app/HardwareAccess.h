@@ -202,6 +202,7 @@ private:
     void writeDevice(const LogicCaller& caller, quint64 id, const QString& json);
     void controlDevice(const LogicCaller& caller, quint64 id, const QString& json);
     void closeDevice(const LogicCaller& caller, quint64 id, const QString& json);
+    void closeByLogic(std::uint64_t logic, const QString& handle);
     void forgetDevice(const LogicCaller& caller, quint64 id, const QString& json);
     void claimHardware(const LogicCaller& caller, quint64 id, const QString& json);
     [[nodiscard]] QString claimerName(const QString& owner) const;

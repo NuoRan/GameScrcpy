@@ -27,6 +27,7 @@ using gs::script::ScriptId;
 using gs::script::ServiceAnswer;
 using gs::script::StateInfo;
 using gs::script::TaskId;
+using gs::script::test::kindIs;
 using gs::script::test::loadScript;
 using gs::script::test::logged;
 using gs::script::test::Recorder;
@@ -59,15 +60,19 @@ public:
 
     bool offersService(std::string_view name) override
     {
-        return name.starts_with("hardware.") || name.starts_with("net.") || name.starts_with("speech.");
+        return name.starts_with("hardware.") || name.starts_with("net.") || name.starts_with("speech.") ||
+               name.starts_with("mcp.") || name.starts_with("ext.");
     }
 
     ServiceAnswer callService(std::string_view name, std::string_view json) override
     {
-        const std::scoped_lock lock(m_mutex);
-        m_calls.push_back(std::string(name) + " " + std::string(json));
-        if (m_denied) {
-            return {"null", "GS-API-080", "this extension may not use devices"};
+        {
+            const std::scoped_lock lock(m_mutex);
+            m_calls.push_back(std::string(name) + " " + std::string(json));
+            m_trail.push_back(m_calls.back());
+            if (m_denied) {
+                return {"null", "GS-API-080", "this extension may not use devices"};
+            }
         }
         if (name == "hardware.list") {
             return {R"([{"id":"serial:a","kind":"serial","name":"Board","present":true}])", {}, {}};
@@ -86,6 +91,7 @@ public:
         {
             const std::scoped_lock lock(m_mutex);
             m_asked.push_back({id, std::string(name), std::string(json)});
+            m_trail.push_back(m_asked.back().service + " " + m_asked.back().json);
         }
         m_changed.notify_all();
     }
@@ -111,6 +117,20 @@ public:
         return m_calls;
     }
 
+    std::vector<std::string> trail() const
+    {
+        const std::scoped_lock lock(m_mutex);
+        return m_trail;
+    }
+
+    bool waitForCalls(const std::string& call, std::size_t count)
+    {
+        std::unique_lock lock(m_mutex);
+        return m_changed.wait_for(lock, std::chrono::seconds(30), [&] {
+            return static_cast<std::size_t>(std::ranges::count(m_calls, call)) >= count;
+        });
+    }
+
     void deny()
     {
         const std::scoped_lock lock(m_mutex);
@@ -122,6 +142,7 @@ private:
     std::condition_variable m_changed;
     std::vector<Asked> m_asked;
     std::vector<std::string> m_calls;
+    std::vector<std::string> m_trail;
     std::vector<std::uint64_t> m_dropped;
     bool m_denied = false;
 };
@@ -197,9 +218,8 @@ export async function pick() {
     const Asked signals = fixture.asked(4, "hardware.control");
     CHECK(signals.json == R"({"handle":"d1","op":"signals","dtr":false})");
     fixture.host->answer(signals.id, "null");
-    const Asked close = fixture.asked(5, "hardware.close");
-    CHECK(close.json == R"({"handle":"d1"})");
-    fixture.host->answer(close.id, "null");
+    REQUIRE(fixture.recorder.waitFor(logged("closed false")).has_value());
+    REQUIRE(fixture.services->waitForCalls(R"(hardware.close {"handle":"d1"})", 1));
 
     const Report ended = fixture.finish(task);
     INFO(gs::script::describe(ended));
@@ -209,7 +229,8 @@ export async function pick() {
               logged(R"(listed [{"id":"serial:a","kind":"serial","name":"Board","present":true}])")) == 1);
     CHECK(fixture.recorder.count(logged("opened serial Board true [object SerialDevice]")) == 1);
     CHECK(fixture.recorder.count(logged("closed false")) == 1);
-    CHECK(fixture.services->calls() == std::vector<std::string>{"hardware.list {}"});
+    CHECK(fixture.services->calls() == std::vector<std::string>{"hardware.list {}",
+                                                               R"(hardware.close {"handle":"d1"})"});
 }
 
 TEST_CASE("SCR-026: data, reports and notifications reach the device's listeners, and a closed event ends the device")
@@ -261,8 +282,12 @@ export async function listen() {
 
     fixture.host->cancel(task);
     CHECK(fixture.finish(task).kind == ReportKind::TaskCancelled);
-    CHECK(fixture.asked(5, "hardware.close").json == R"({"handle":"d2"})");
-    CHECK(fixture.asked(6, "hardware.close").json == R"({"handle":"d3"})");
+    const std::vector<std::string> calls = fixture.services->calls();
+    const auto second = std::ranges::find(calls, std::string(R"(hardware.close {"handle":"d2"})"));
+    const auto third = std::ranges::find(calls, std::string(R"(hardware.close {"handle":"d3"})"));
+    REQUIRE(second != calls.end());
+    REQUIRE(third != calls.end());
+    CHECK(second < third);
     CHECK(fixture.recorder.count(logged("data 4,5")) == 0);
 }
 
@@ -584,4 +609,185 @@ export async function talk() {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     CHECK(fixture.services->calls() == called);
+}
+
+TEST_CASE("R11: a device opened in a handler with scope logic outlives the task and closes when the script is unloaded")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+export async function connect() {
+    const port = await hardware.open("serial:a", { baudRate: 9600, scope: "logic" });
+    log.info("opened", port.isOpen);
+}
+)js");
+    const TaskId task = fixture.host->start(script, "connect");
+    const Asked open = fixture.asked(0, "hardware.open");
+    CHECK(open.json == R"({"id":"serial:a","options":{"baudRate":9600}})");
+    fixture.host->answer(open.id, R"({"handle":"d1","id":"serial:a","kind":"serial","name":"Board"})");
+    CHECK(fixture.finish(task).kind == ReportKind::TaskFinished);
+    CHECK(fixture.recorder.count(logged("opened true")) == 1);
+    CHECK(fixture.services->calls().empty());
+
+    fixture.host->unload(script);
+    REQUIRE(fixture.services->waitForCalls(R"(hardware.close {"handle":"d1"})", 1));
+    CHECK(fixture.recorder.count(logged("GS-API-021")) == 0);
+}
+
+TEST_CASE("R11: a device opened in a task without a scope closes when that task ends")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+export async function connect() {
+    const port = await hardware.open("serial:a");
+    log.info("opened", port.isOpen);
+}
+)js");
+    const TaskId task = fixture.host->start(script, "connect");
+    fixture.host->answer(fixture.asked(0, "hardware.open").id,
+                         R"({"handle":"d1","id":"serial:a","kind":"serial","name":"Board"})");
+    CHECK(fixture.finish(task).kind == ReportKind::TaskFinished);
+    REQUIRE(fixture.services->waitForCalls(R"(hardware.close {"handle":"d1"})", 1));
+}
+
+TEST_CASE("R11: a device whose open answers after its task ended is closed, and the caller gets an AbortError")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+export function connect() {
+    hardware.open("serial:a").then(
+        (port) => log.info("late", port.isOpen),
+        (error) => log.info("late", error.name));
+}
+)js");
+    const TaskId task = fixture.host->start(script, "connect");
+    const Asked open = fixture.asked(0, "hardware.open");
+    CHECK(fixture.finish(task).kind == ReportKind::TaskFinished);
+    fixture.host->answer(open.id, R"({"handle":"d1","id":"serial:a","kind":"serial","name":"Board"})");
+    REQUIRE(fixture.recorder.waitFor(logged("late AbortError")).has_value());
+    REQUIRE(fixture.services->waitForCalls(R"(hardware.close {"handle":"d1"})", 1));
+}
+
+TEST_CASE("R11: a server, a speech listener and a socket opened with scope logic outlive the task and close on unload")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+export async function start() {
+    const server = await net.listen(8765, () => "ok", { scope: "logic" });
+    const listener = await speech.listen(["go"], () => {}, { scope: "logic" });
+    const live = await net.socket("wss://live.example.com/feed", { scope: "logic" });
+    log.info("started", server.isOpen, listener.isOpen, live.isOpen);
+}
+)js");
+    const TaskId task = fixture.host->start(script, "start");
+    fixture.host->answer(fixture.asked(0, "net.listen").id, R"({"handle":"n1","port":8765})");
+    fixture.host->answer(fixture.asked(1, "speech.listen").id, R"({"handle":"s1"})");
+    fixture.host->answer(fixture.asked(2, "net.socket").id,
+                         R"({"handle":"w1","url":"wss://live.example.com/feed","protocol":""})");
+    CHECK(fixture.finish(task).kind == ReportKind::TaskFinished);
+    CHECK(fixture.recorder.count(logged("started true true true")) == 1);
+    CHECK(fixture.services->calls().empty());
+
+    fixture.host->unload(script);
+    for (const std::string close : {R"(net.close {"handle":"n1"})", R"(speech.close {"handle":"s1"})",
+                                    R"(net.socket.close {"handle":"w1"})"}) {
+        REQUIRE(fixture.services->waitForCalls(close, 1));
+    }
+}
+
+TEST_CASE("R11: an mcp tool and a provided service made in a handler stay after its task and go when the script unloads")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+export function publish() {
+    mcp.tool("greet", { description: "Says hello" }, (input) => "Hello " + input.name);
+    ext.provide("answer", () => 42);
+    log.info("published");
+}
+)js");
+    const TaskId task = fixture.host->start(script, "publish");
+    CHECK(fixture.finish(task).kind == ReportKind::TaskFinished);
+    CHECK(fixture.recorder.count(logged("published")) == 1);
+    CHECK(fixture.services->calls() ==
+          std::vector<std::string>{R"(mcp.register {"name":"greet","description":"Says hello","input":{"type":"object"}})",
+                                   R"(ext.provide {"name":"answer"})"});
+
+    fixture.host->unload(script);
+    for (const std::string call : {R"(ext.withdraw {"name":"answer"})", R"(mcp.unregister {"name":"greet"})"}) {
+        REQUIRE(fixture.services->waitForCalls(call, 1));
+    }
+}
+
+TEST_CASE("R11: the scope of a listener or a claim is checked, and an unknown one is refused with GS-API-021")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+export function wrong() {
+    const codes = [];
+    try {
+        every(1000, () => {}, { scope: "session" });
+    } catch (error) {
+        codes.push(error.message.split(" ")[0] + " " + error.name);
+    }
+    try {
+        hardware.claim("serial:COM9", { scope: 3 });
+    } catch (error) {
+        codes.push(error.message.split(" ")[0] + " " + error.name);
+    }
+    log.info(codes.join(" | "));
+}
+)js");
+    const TaskId task = fixture.host->start(script, "wrong");
+    CHECK(fixture.finish(task).kind == ReportKind::TaskFinished);
+    CHECK(fixture.recorder.count(logged("GS-API-021 RangeError | GS-API-021 RangeError")) == 1);
+}
+
+TEST_CASE("R11: a handler restarted with again restart closes the old resource before the new one opens")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+ui.panel("p").on("click", async () => {
+    const port = await hardware.open("serial:a");
+    log.info("opened", port.isOpen);
+    await sleep(60000);
+}, { again: "restart" });
+void 0;
+)js");
+    fixture.host->event("ui", "p", R"({"type":"click","id":"go","value":null})");
+    fixture.host->answer(fixture.asked(0, "hardware.open").id,
+                         R"({"handle":"d1","id":"serial:a","kind":"serial","name":"Board"})");
+    REQUIRE(fixture.recorder.waitFor(logged("opened true")).has_value());
+    fixture.host->event("ui", "p", R"({"type":"click","id":"go","value":null})");
+    REQUIRE(fixture.services->waitForAsk(1).has_value());
+    const std::vector<std::string> trail = fixture.services->trail();
+    const auto closeAt = std::ranges::find(trail, std::string(R"(hardware.close {"handle":"d1"})"));
+    const auto reopenAt = std::ranges::find(trail, std::string(R"(hardware.open {"id":"serial:a","options":{}})"));
+    REQUIRE(closeAt != trail.end());
+    REQUIRE(reopenAt != trail.end());
+    CHECK(closeAt < reopenAt);
+    const auto cancelled = fixture.recorder.waitFor(kindIs(ReportKind::TaskCancelled));
+    REQUIRE(cancelled.has_value());
+}
+
+
+TEST_CASE("R11: unloading a script closes the resources of its running tasks and the ones of the logic")
+{
+    Fixture fixture;
+    const ScriptId script = fixture.load(R"js(
+export async function hold() {
+    const server = await net.listen(8765, () => "ok", { scope: "logic" });
+    const port = await hardware.open("serial:a");
+    log.info("holding", server.isOpen, port.isOpen);
+    await sleep(60000);
+}
+)js");
+    const TaskId task = fixture.host->start(script, "hold");
+    fixture.host->answer(fixture.asked(0, "net.listen").id, R"({"handle":"n1","port":8765})");
+    fixture.host->answer(fixture.asked(1, "hardware.open").id,
+                         R"({"handle":"d1","id":"serial:a","kind":"serial","name":"Board"})");
+    REQUIRE(fixture.recorder.waitFor(logged("holding true true")).has_value());
+
+    fixture.host->unload(script);
+    CHECK(fixture.finish(task).kind == ReportKind::TaskCancelled);
+    REQUIRE(fixture.services->waitForCalls(R"(hardware.close {"handle":"d1"})", 1));
+    REQUIRE(fixture.services->waitForCalls(R"(net.close {"handle":"n1"})", 1));
 }

@@ -25,7 +25,30 @@ The logic of an extension is written in TypeScript (or JavaScript) against the s
 
 - A function that needs a permission the extension did not ask for, or the user did not allow, throws `GS-API-072`, naming the permission. The user's own logic has no such limits.
 - Scripts can import other files of the package with `import ... from "./util.ts"`. GameScrcpy does not compile TypeScript, it only erases the types, so `enum`, namespaces with code, constructor parameter properties, decorators, `import x = …` and `export =` cannot be used.
-- What a task opens (a task started by an event handler, `every` and the like) closes when the task ends, and what the top level opens closes when the logic stops: listeners, servers of `net.listen`, speech listeners, hardware devices and claims alike.
+- Resources live in one of two scopes. **Task scope**: an event handler is itself a task, and what it opens closes when that task ends. **Logic scope**: what the top level opens closes when the logic stops or the script reloads. Each function's lifetime:
+
+  | Function | Without `scope` | Why |
+  |:--|:--|:--|
+  | `hardware.open`, `hardware.claim` | task | 2.x keeps the old behavior; 3.0 turns it to logic |
+  | `net.listen`, `speech.listen`, `net.socket`, `media.frames` | task | the same |
+  | `ext.provide`, `mcp.tool` | logic | long-lived entries, as the documentation always said |
+  | `files.pick`, `files.folder` | logic | the handle lives until `close()` or the logic stops |
+  | `ui.*.on`, `events.on`, `window.onFocus`, `every`, `after`, `vision.watch`, `vision.onChange`, `mapping.bind` | task | interaction state, undone with the task |
+  | `touch.down`, `ui.box` and other drawings | task only | they must go with the task or its cancellation |
+  | listeners on a device or a connection (`onData`, `onMessage`…) | the resource's scope | they end with the resource |
+
+  Every one of these options takes `scope: "task" | "logic"`. To open something from a handler that may run again, such as a button, write `scope: "logic"`:
+
+  ```ts
+  page.on("click", async ({ id }) => {
+      if (id !== "listen") return;
+      const server = await net.listen(port, answer, { scope: "logic" });
+      log.info("listening on", server.port);
+  });
+  ```
+
+  The server keeps running after the handler returns, until `server.close()`, the logic stops or the script reloads. In return, a resource opened with `scope: "logic"` is yours to close: nothing else closes it. When the task ends before the resource comes back (a handler that is not awaited, for one), a task-scope resource is closed the moment it arrives and the caller gets an `AbortError`; a logic-scope resource still goes to the logic.
+- Reloading the script (saving a logic file, changing the profile, replacing the extension) ends that logic: the task-scope cleanup of every task runs in the script's own context first, then the logic-scope cleanup, and only then is the script released. That is why the same port can be listened on again and the same serial port opened again after a reload.
 - `store.get` / `store.set` is the script's own store (up to 1 MiB of JSON, one for each phone in a session script), kept across restarts. Scripts cannot read the values of the manifest's `settings`; they only get the `settings.changed` event (with the keys that changed). Keep a script's own options in a panel and in `store`.
 - `log.info` and the like write to the program log (`logic <name> on <phone>: …`).
 - When the sandbox process of an app script stops unexpectedly, GameScrcpy starts it again a second later; after three stops within a minute, it stops the extension's logic.
@@ -156,7 +179,7 @@ log.info("listening on", server.port);
 - The answer: nothing gives 204; a text gives 200 as plain text; an object gives `{ status, headers, text | json | bytes }`. A handler that throws answers 500. The answer has to come within 10 seconds, or 504 goes back.
 - Safety: the server listens on `127.0.0.1` only, so other computers cannot reach it; `Host` must be `127.0.0.1:<port>` or `localhost:<port>`; a request with an `Origin` passes only from pages of the server itself and the sites in the `origins` option (up to 16, written as `https://example.com`), and the program answers their preflight requests; an `Origin` of `null` (local files, and sandboxed frames that any site can open) is refused. Headers are at most 16 KiB and bodies 1 MiB, each server takes at most 16 connections at once, and every answer closes its connection. It speaks HTTP only, not WebSocket.
 - A web page can make a browser send a GET without an `Origin` (an image, for one), so accept actions that change something only as POST and use GET for reading.
-- When the user turns the switch off, the servers close; turning it on again does not reopen them, so the logic has to call `net.listen` again (or the extension be restarted). A server's `isOpen` tells whether it is still open.
+- When the user turns the switch off, the servers close; turning it on again does not reopen them, so the logic has to call `net.listen` again (or the extension be restarted), writing `{ scope: "logic" }` there. A server's `isOpen` tells whether it is still open.
 
 A complete example: [deck-bridge](../../examples/extensions/deck-bridge).
 
@@ -174,7 +197,7 @@ if (reply.status === 200) {
 
 - `net.fetch(url, { method, headers, body, timeoutMs })` has GameScrcpy make an https request and resolves with the answer whatever its status: `{ status, url, headers, text, bytes, json() }` (`url` is the address after redirects, header names are lowercase). The logic of an extension needs the permission `network` and reaches only the hosts listed in `hosts` of the manifest (the rules are in the [manifest reference](manifest.en.md#permissions)), following redirects only to them and at most 5 times; the user's own logic may reach any https address.
 - The body is at most 1 MiB and the answer at most 8 MiB, and each logic has at most 8 requests going at once; `timeoutMs` is 1000 to 60000 (15000 by default) for the whole request. Cookies are not kept and nothing is cached; set the `cookie` header yourself when a service needs one. The headers GameScrcpy sets itself, such as `host` and `content-length`, and those starting with `proxy-` or `sec-` cannot be set. An invalid certificate always fails. Cancelling the task cancels the request.
-- `net.socket(url, { protocols })` opens a WebSocket over wss and resolves with a `NetSocket` once the server took it: `send(text or bytes)` (at most 1 MiB each), `close(code, reason)`, `onMessage(handler)` (queued by default, so none is lost), `onClose(handler)`, `isOpen` and `protocol`. The hosts are those of `net.fetch`, and each logic has at most 4 sockets open; one opened in a task closes when the task ends, one opened at the top level when the logic stops.
+- `net.socket(url, { protocols, scope })` opens a WebSocket over wss and resolves with a `NetSocket` once the server took it: `send(text or bytes)` (at most 1 MiB each), `close(code, reason)`, `onMessage(handler)` (queued by default, so none is lost), `onClose(handler)`, `isOpen` and `protocol`. The hosts are those of `net.fetch`, and each logic has at most 4 sockets open. Without `scope` it closes when the task that opened it ends; with `"logic"` it lives until `close()` or the logic stops.
 - Errors: `GS-API-155` (no permission, an unlisted host, or a redirect to an unlisted host or an address that is not https), `GS-API-156` (not an https / wss address, a method or header that is not allowed, a body that is neither text nor bytes, `timeoutMs` out of range), `GS-API-157` (too large a body, answer or backlog, or too many requests or sockets), `GS-API-158` (unreachable, invalid certificate, broken connection, too many redirects, timeout; the message says which), `GS-API-159` (sending on a closed socket).
 
 ## Files
@@ -211,7 +234,7 @@ const listener = await speech.listen(["open map", "close map"], async ({ phrase,
 ```
 
 - `speech.say(text, { engine, voice, rate, volume, interrupt })` reads 1 to 1000 characters aloud and gives `true` once it is read, `false` when it is cut off by interrupt, `speech.stop()`, a cancelled task or the logic stopping. Each engine reads one text at a time and the others wait; `interrupt: true` cuts off what is being read and drops what waits. Reading aloud needs no permission.
-- `speech.listen(commands, handler, { engine, language, confidence })` listens to the microphone for 1 to 256 commands of 1 to 64 characters each; each command heard with at least `confidence` (0.6 by default) runs the handler, one after another, with `{ phrase, text, confidence }`. With an engine that takes any words, the commands can be `null`. It needs the permission `speech.listen` (otherwise `GS-API-113`). A listener opened in a task closes with the task and one opened at the top level when the logic stops; it also closes when its engine stops, and the log says why; `isOpen` tells whether it still listens.
+- `speech.listen(commands, handler, { engine, language, confidence, scope })` listens to the microphone for 1 to 256 commands of 1 to 64 characters each; each command heard with at least `confidence` (0.6 by default) runs the handler, one after another, with `{ phrase, text, confidence }`. With an engine that takes any words, the commands can be `null`. It needs the permission `speech.listen` (otherwise `GS-API-113`). A listener closes with the task that opened it; write `scope: "logic"` to keep it until `close()` or the logic stops. It also closes when its engine stops, and the log says why; `isOpen` tells whether it still listens. A handler that restarts the listener after a setting changes writes `{ scope: "logic" }`.
 - `speech.engines()` lists the engines: `system` is the one built into Windows (classic and OneCore voices for reading aloud; the installed recognizers, with a list of commands only, for listening), the others are `<extension id>/<name>` engines from extensions. `speech.voices({ engine })` lists voices. Options left out come from Settings › Audio › "Reading aloud and voice commands".
 - Errors: `GS-API-110` (no such engine, or it cannot read aloud, cannot listen, does not know the language or has no such voice), `GS-API-111` (wrong arguments, or too many texts waiting or listeners open), `GS-API-112` (the engine failed, such as without a microphone), `GS-API-113` (the permission is missing).
 
@@ -219,8 +242,8 @@ A complete example: [voice-commands](../../examples/extensions/voice-commands).
 
 ## Hardware and home-made devices
 
-- `hardware.request({ kind, filters })` lists the connected serial ports, HID or Bluetooth LE devices for the user to tick; `hardware.list()` lists those already allowed; `hardware.open(id, serial options)` opens one (a device can be open only once in GameScrcpy); `hardware.forget(id)` gives it up. A device opened in a task closes with the task, one opened at the top level when the logic stops. The logic of an extension needs the permission `hardware` (`GS-API-080`), and every logic can only open the devices the user ticked (`GS-API-081`).
-- `hardware.claim(resource, { wait, onWanted })` / `hardware.release(resource)` tell other extensions and GameScrcpy's own sessions that this logic is using the hardware; resources are named as for the native `claim`, and `hardware.open` claims a device by itself.
+- `hardware.request({ kind, filters })` lists the connected serial ports, HID or Bluetooth LE devices for the user to tick; `hardware.list()` lists those already allowed; `hardware.open(id, serial options & { scope })` opens one (a device can be open only once in GameScrcpy); `hardware.forget(id)` gives it up. A device closes with the task that opened it; write `scope: "logic"` to keep it until `close()` or the logic stops, which is what a button or a setting handler does. `hardware.close` calls the program at once, so it reaches it while the script unloads as well. The logic of an extension needs the permission `hardware` (`GS-API-080`), and every logic can only open the devices the user ticked (`GS-API-081`).
+- `hardware.claim(resource, { wait, onWanted, scope })` / `hardware.release(resource)` tell other extensions and GameScrcpy's own sessions that this logic is using the hardware; resources are named as for the native `claim`, and `hardware.open` claims a device by itself. A claim lets go when the task that made it ends; write `scope: "logic"` to keep it until `hardware.release()` or the logic stops.
 - `input.source(name)` gives an input source: `press(key)`, `release(key)` and `axis(key, x, y)` feed keys and axes into the key mapping, which profiles bind as `Ext.<extension id>.<name>.<key>` (`Ext.mine.<name>.<key>` for the user's own logic), and while the key editor waits for a key, a press is recorded. An app script has no phone, so its keys go to the phone whose mirror window is in front. The logic of an extension needs the permission `hardware`.
 
 ## Native nodes and jobs
@@ -239,7 +262,7 @@ A node gives its result at once (within 100 ms); a job gives an `ExtensionJob`: 
 
 ## Frames of the phone's picture
 
-A session script gets a few frames of the phone's picture with `media.frames(handler, { fps, size, region })` (0.1 to 10 a second, 2 by default; the long side 64 to 1920 pixels, 640 by default), for analysis or AI: the handler gets `{ image, time }`, where `image` is what `vision.capture()` gives. The logic of an extension needs the permission `media.read`; an app script has no phone and gets `GS-API-073`; wrong options give `GS-API-120`, a phone without a picture (such as a touch box without a capture card) `GS-API-121`, and a fifth subscription `GS-API-122`.
+A session script gets a few frames of the phone's picture with `media.frames(handler, { fps, size, region, scope })` (0.1 to 10 a second, 2 by default; the long side 64 to 1920 pixels, 640 by default), for analysis or AI: the handler gets `{ image, time }`, where `image` is what `vision.capture()` gives. The logic of an extension needs the permission `media.read`; an app script has no phone and gets `GS-API-073`; wrong options give `GS-API-120`, a phone without a picture (such as a touch box without a capture card) `GS-API-121`, and a fifth subscription `GS-API-122`.
 
 ## Recognition
 

@@ -134,7 +134,7 @@ async function listen(): Promise<void> {
     server?.close();
     server = null;
     try {
-        const made = await net.listen(port, answer);
+        const made = await net.listen(port, answer, { scope: "logic" });
         if (!made.isOpen) {
             throw new Error(`the program opened port ${port} but stopped taking connections on it`);
         }

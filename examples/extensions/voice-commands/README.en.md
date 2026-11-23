@@ -23,7 +23,7 @@ The engine built into Windows listens only for a list of commands, in the speech
 
 ## How it works
 
-- When it starts or a setting changes, `restart()` closes the old listener and calls `speech.listen` again with the current commands, engine, language and confidence.
+- When it starts or a setting changes, `restart()` closes the old listener and calls `speech.listen` again with the current commands, engine, language and confidence, with `{ scope: "logic" }`, so the listener outlives the click or change.
 - For each command heard, `heard()` holds the command's key for 80 milliseconds (`keys.press` / `keys.release`) and answers with `speech.say(…, { interrupt: true })`, cutting off an answer still being read.
 - The commands, the engine, the language and the switch are kept in `store` across restarts. The logic of an extension cannot read the manifest's settings, so its options live on its own page.
 - An app script has no phone, so the keys go to the phone whose mirror window is in front.

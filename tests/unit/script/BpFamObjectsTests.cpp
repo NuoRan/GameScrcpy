@@ -130,6 +130,8 @@ public:
 
     void control(std::string_view id, bool down) { m_engine.controlEvent(std::string(id), down); }
 
+    void unload() { m_engine.unload(1); }
+
     void writeFile(std::string_view name, std::string_view text) { m_folder.write(name, text); }
 
     void loadControl(std::string_view module, const std::string& javascript)
@@ -504,4 +506,38 @@ TEST_CASE("R10: a control blueprint calls its own members through an empty targe
     harness.frame();
     CHECK_FALSE(harness.failed());
     CHECK(harness.events() == "control holdF|control holdF");
+}
+
+TEST_CASE("R11: a bind made while the logic loads outlives that task, so a press after the load still reaches it")
+{
+    const nlohmann::json bound = bpg(
+        "g1", "event",
+        nlohmann::json::array({bpn("n1", "event.custom",
+                                   {{"name", "pressed"}, {"params", nlohmann::json::array()}, {"public", true}}),
+                               logNode("n2", "pressed"),
+                               bpn("n3", "event.load"),
+                               bpn("n4", "call.api", {{"member", "mapping.get"}}, {{"id", "holdF"}}),
+                               bpn("n5", "object.bind", {{"owner", "Component"}, {"event", "onPress"}})}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n3", "then", "n5", "exec"),
+                               bpw("n4", "result", "n5", "target"), bpw("n1", "delegate", "n5", "delegate")}));
+    Harness harness;
+    harness.setControls({{.id = "holdF", .name = "Fire", .type = "Hold", .enabled = false, .props = "{}"}});
+    harness.load(compiled(bpfile(nlohmann::json::array({bound}))));
+    harness.frame();
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(harness.logs().empty());
+    harness.control("holdF", true);
+    harness.control("holdF", false);
+    harness.frame();
+    CHECK(joined(harness.logs()) == "pressed");
+    harness.control("holdF", true);
+    harness.control("holdF", false);
+    harness.frame();
+    CHECK(joined(harness.logs()) == "pressed|pressed");
+    harness.unload();
+    harness.control("holdF", true);
+    harness.control("holdF", false);
+    harness.frame();
+    CHECK(joined(harness.logs()) == "pressed|pressed");
 }

@@ -521,7 +521,6 @@ void Engine::unload(ScriptId id)
         return;
     }
     if (!script->unloading) {
-        script->unloading = true;
         if (script->state == ScriptState::Loading) {
             script->state = ScriptState::Failed;
             Report report = reportFor(ReportKind::ScriptFailed, log::Level::Error, Owner{id, 0});
@@ -529,28 +528,34 @@ void Engine::unload(ScriptId id)
             report.location.module = script->entry;
             emit(report);
         }
-        for (const TaskId task : tasksOf(id, false)) {
-            if (m_runtime == nullptr || halted()) {
-                break;
+        releaseScopes(id);
+        script = findScript(id);
+        if (script == nullptr) {
+            return;
+        }
+    }
+    script->unloading = true;
+    for (const TaskId task : tasksOf(id, false)) {
+        if (m_runtime == nullptr || halted()) {
+            break;
+        }
+        slice(Owner{id, task}, [this, task] { abortTask(task); });
+    }
+    if (m_runtime != nullptr && !halted() && hasWaits(Owner{id, 0})) {
+        slice(Owner{id, 0}, [this, id] {
+            Script* current = findScript(id);
+            if (current == nullptr) {
+                return;
             }
-            slice(Owner{id, task}, [this, task] { abortTask(task); });
-        }
-        if (m_runtime != nullptr && !halted() && hasWaits(Owner{id, 0})) {
-            slice(Owner{id, 0}, [this, id] {
-                Script* current = findScript(id);
-                if (current == nullptr) {
-                    return;
-                }
-                JSValue reason =
-                    JS_Call(current->context, current->cancelled, JS_UNDEFINED, 0, nullptr);
-                if (JS_IsException(reason)) {
-                    uncaught(current->context, JS_GetException(current->context));
-                    return;
-                }
-                rejectWaits(Owner{id, 0}, reason);
-                JS_FreeValue(current->context, reason);
-            });
-        }
+            JSValue reason =
+                JS_Call(current->context, current->cancelled, JS_UNDEFINED, 0, nullptr);
+            if (JS_IsException(reason)) {
+                uncaught(current->context, JS_GetException(current->context));
+                return;
+            }
+            rejectWaits(Owner{id, 0}, reason);
+            JS_FreeValue(current->context, reason);
+        });
     }
     script = findScript(id);
     if (script == nullptr) {
@@ -571,6 +576,48 @@ void Engine::unload(ScriptId id)
     }
     script->pending.clear();
     releaseScript(id);
+}
+
+void Engine::releaseScopes(ScriptId id)
+{
+    Script* script = findScript(id);
+    if (script == nullptr || script->context == nullptr || m_runtime == nullptr || halted()) {
+        return;
+    }
+    const auto call = [this, id](JSValueConst function) {
+        Script* current = findScript(id);
+        if (current == nullptr) {
+            return;
+        }
+        JSContext* ctx = current->context;
+        JSValue result = JS_Call(ctx, function, JS_UNDEFINED, 0, nullptr);
+        if (JS_IsException(result)) {
+            uncaught(ctx, JS_GetException(ctx));
+        } else {
+            JS_FreeValue(ctx, result);
+        }
+    };
+    const JSValue releasing = script->releasing;
+    if (JS_IsFunction(script->context, releasing)) {
+        slice(Owner{id, 0}, [&call, releasing] { call(releasing); });
+    }
+    for (const TaskId task : tasksOf(id, false)) {
+        if (m_runtime == nullptr || halted()) {
+            return;
+        }
+        disposeTask(id, task);
+    }
+    if (m_runtime == nullptr || halted()) {
+        return;
+    }
+    script = findScript(id);
+    if (script == nullptr) {
+        return;
+    }
+    const JSValue released = script->released;
+    if (JS_IsFunction(script->context, released)) {
+        slice(Owner{id, 0}, [&call, released] { call(released); });
+    }
 }
 
 void Engine::start(TaskId id, ScriptId scriptId, const std::string& handler)
@@ -594,10 +641,12 @@ void Engine::start(TaskId id, ScriptId scriptId, const std::string& handler)
 void Engine::cancel(TaskId id)
 {
     if (Task* task = findTask(id)) {
+        const ScriptId scriptId = task->script;
         if (!task->aborted && m_runtime != nullptr && !halted()) {
             const Owner owner{task->script, id};
             slice(owner, [this, id] { abortTask(id); });
         }
+        disposeNow(scriptId, id);
         endTask(id, ReportKind::TaskCancelled, nullptr);
         flushDeferred();
         return;
@@ -750,6 +799,8 @@ void Engine::freeRuntime()
         JS_FreeValueRT(m_runtime, script.cancelled);
         JS_FreeValueRT(m_runtime, script.dispatch);
         JS_FreeValueRT(m_runtime, script.ended);
+        JS_FreeValueRT(m_runtime, script.releasing);
+        JS_FreeValueRT(m_runtime, script.released);
         JS_FreeValueRT(m_runtime, script.drawn);
         JS_FreeValueRT(m_runtime, script.release);
         JS_FreeValueRT(m_runtime, script.startTask);
@@ -858,6 +909,8 @@ bool Engine::prepare(Script& script)
     script.cancelled = JS_GetPropertyStr(ctx, hooks, "cancelled");
     script.dispatch = JS_GetPropertyStr(ctx, hooks, "dispatch");
     script.ended = JS_GetPropertyStr(ctx, hooks, "ended");
+    script.releasing = JS_GetPropertyStr(ctx, hooks, "releasing");
+    script.released = JS_GetPropertyStr(ctx, hooks, "released");
     script.drawn = JS_GetPropertyStr(ctx, hooks, "drawn");
     script.release = JS_GetPropertyStr(ctx, hooks, "release");
     script.startTask = JS_GetPropertyStr(ctx, hooks, "startTask");
@@ -868,7 +921,9 @@ bool Engine::prepare(Script& script)
     JS_FreeValue(ctx, hooks);
     if (!JS_IsFunction(ctx, script.createTask) || !JS_IsFunction(ctx, script.abortSignal) ||
         !JS_IsFunction(ctx, script.cancelled) || !JS_IsFunction(ctx, script.dispatch) ||
-        !JS_IsFunction(ctx, script.ended) || !JS_IsFunction(ctx, script.drawn) || !JS_IsFunction(ctx, script.release) ||
+        !JS_IsFunction(ctx, script.ended) || !JS_IsFunction(ctx, script.releasing) ||
+        !JS_IsFunction(ctx, script.released) || !JS_IsFunction(ctx, script.drawn) ||
+        !JS_IsFunction(ctx, script.release) ||
         !JS_IsFunction(ctx, script.startTask) || !JS_IsFunction(ctx, script.mount) ||
         !JS_IsFunction(ctx, script.startConvert) || !JS_IsFunction(ctx, action) || !JS_IsObject(library)) {
         JS_FreeValue(ctx, action);
@@ -1195,6 +1250,7 @@ void Engine::answer(std::uint64_t request, const std::string& json)
     }
     auto node = m_waits.extract(request);
     if (node.empty()) {
+        missedRequest("answer", request);
         return;
     }
     Wait wait = std::move(node.mapped());
@@ -1219,6 +1275,7 @@ void Engine::refuse(std::uint64_t request, const std::string& message)
     }
     auto node = m_waits.extract(request);
     if (node.empty()) {
+        missedRequest("refusal", request);
         return;
     }
     Wait wait = std::move(node.mapped());
@@ -1235,6 +1292,14 @@ void Engine::refuse(std::uint64_t request, const std::string& message)
         JS_FreeValue(wait.context, error);
     });
     flushDeferred();
+}
+
+void Engine::missedRequest(std::string_view what, std::uint64_t request)
+{
+    Report report = reportFor(ReportKind::Log, log::Level::Warning, Owner{});
+    report.message = std::format("The {} of request {} arrived when nothing was waiting for it, so it was dropped",
+                                 what, request);
+    emit(report);
 }
 
 std::string Engine::ownerOf(JSContext* ctx) const
@@ -1766,9 +1831,11 @@ void Engine::cancelFromScript(JSContext* ctx, TaskId id)
     if (script == nullptr || task == nullptr || task->script != script->id || task->ended) {
         return;
     }
+    const ScriptId scriptId = script->id;
     if (!task->aborted) {
         abortTask(id);
     }
+    disposeNow(scriptId, id);
     endTask(id, ReportKind::TaskCancelled, nullptr);
 }
 
@@ -1836,17 +1903,49 @@ void Engine::taskEnded(ScriptId scriptId, TaskId id)
     if (script == nullptr || script->unloading || script->context == nullptr || m_runtime == nullptr || halted()) {
         return;
     }
-    slice(Owner{scriptId, 0}, [script, id, this] {
-        JSContext* ctx = script->context;
-        JSValue argument = JS_NewInt64(ctx, static_cast<std::int64_t>(id));
-        JSValue result = JS_Call(ctx, script->ended, JS_UNDEFINED, 1, &argument);
-        JS_FreeValue(ctx, argument);
-        if (JS_IsException(result)) {
-            uncaught(ctx, JS_GetException(ctx));
-        } else {
-            JS_FreeValue(ctx, result);
-        }
-    });
+    if (const Task* task = findTask(id); task == nullptr || task->disposed) {
+        return;
+    }
+    disposeTask(scriptId, id);
+}
+
+void Engine::disposeTask(ScriptId scriptId, TaskId id)
+{
+    if (m_slice.active) {
+        callEnded(scriptId, id);
+        return;
+    }
+    slice(Owner{scriptId, 0}, [this, scriptId, id] { callEnded(scriptId, id); });
+}
+
+void Engine::callEnded(ScriptId scriptId, TaskId id)
+{
+    Script* script = findScript(scriptId);
+    if (script == nullptr || script->context == nullptr || m_runtime == nullptr || halted()) {
+        return;
+    }
+    const Owner outer = m_owner;
+    std::string outerHandler = m_ownerHandler;
+    m_owner = Owner{scriptId, 0};
+    m_ownerHandler.clear();
+    JSContext* ctx = script->context;
+    JSValue argument = JS_NewInt64(ctx, static_cast<std::int64_t>(id));
+    JSValue result = JS_Call(ctx, script->ended, JS_UNDEFINED, 1, &argument);
+    JS_FreeValue(ctx, argument);
+    m_owner = outer;
+    m_ownerHandler = std::move(outerHandler);
+    if (Task* found = findTask(id); found != nullptr) {
+        found->disposed = true;
+    }
+    if (script != findScript(scriptId)) {
+        return;
+    }
+    if (JS_IsException(result)) {
+        uncaught(ctx, JS_GetException(ctx));
+    } else {
+        JS_FreeValue(ctx, result);
+    }
+    releaseTaskIfDone(id);
 }
 
 void Engine::startPending(ScriptId id)
@@ -1941,11 +2040,26 @@ void Engine::releaseTaskIfDone(TaskId id)
     if (found == m_tasks.end() || !found->second.ended || found->second.waits > 0) {
         return;
     }
+    if (!found->second.disposed) {
+        return;
+    }
     if (m_runtime != nullptr) {
         JS_FreeValueRT(m_runtime, found->second.signal);
         JS_FreeValueRT(m_runtime, found->second.reason);
     }
     m_tasks.erase(found);
+}
+
+void Engine::disposeNow(ScriptId scriptId, TaskId id)
+{
+    Script* script = findScript(scriptId);
+    if (script == nullptr || script->context == nullptr || m_runtime == nullptr || halted() || script->unloading) {
+        return;
+    }
+    if (const Task* task = findTask(id); task == nullptr || task->disposed) {
+        return;
+    }
+    disposeTask(scriptId, id);
 }
 
 void Engine::taskSettled(JSContext* ctx, TaskId id, bool rejected, JSValueConst value)
@@ -2269,6 +2383,8 @@ void Engine::releaseScript(ScriptId id)
         JS_FreeValueRT(m_runtime, script.cancelled);
         JS_FreeValueRT(m_runtime, script.dispatch);
         JS_FreeValueRT(m_runtime, script.ended);
+        JS_FreeValueRT(m_runtime, script.releasing);
+        JS_FreeValueRT(m_runtime, script.released);
         JS_FreeValueRT(m_runtime, script.drawn);
         JS_FreeValueRT(m_runtime, script.release);
         JS_FreeValueRT(m_runtime, script.startTask);
@@ -2395,6 +2511,12 @@ Engine::Task* Engine::findTask(TaskId id)
 {
     const auto found = m_tasks.find(id);
     return found == m_tasks.end() ? nullptr : &found->second;
+}
+
+bool Engine::taskAlive(TaskId id) const
+{
+    const auto found = m_tasks.find(id);
+    return found != m_tasks.end() && !found->second.ended;
 }
 
 Report Engine::reportFor(ReportKind kind, log::Level level, Owner owner) const
