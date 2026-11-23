@@ -3100,8 +3100,8 @@ void ScriptRuntime::load()
         source.phone = m_lane->channel() != nullptr;
     }
     if (m_debugging) {
-        source.transform = [](const std::string& module, const std::string& code) {
-            return instrumentModule(module, code);
+        source.transform = [](const std::string& module, const std::string& code, std::string& problem) {
+            return instrumentModule(module, code, problem);
         };
     }
     if (m_source.profile != nullptr) {
@@ -3271,6 +3271,15 @@ void ScriptRuntime::handle(const script::Report& report)
     case script::ReportKind::MemoryWarning:
         qWarning("logic %s on %s: %s", name.constData(), device.constData(), text.c_str());
         return;
+    case script::ReportKind::DebugUnavailable: {
+        qWarning("logic %s on %s: %s", name.constData(), device.constData(), text.c_str());
+        const QString file = QFileInfo(QString::fromStdString(report.location.module)).fileName();
+        emit debugUnavailable(file.isEmpty()
+                                  ? QString::fromStdString(report.message)
+                                  : tr("%1 cannot be debugged: %2")
+                                        .arg(file, QString::fromStdString(report.message)));
+        return;
+    }
     case script::ReportKind::ScriptFailed:
     case script::ReportKind::TaskFailed:
     case script::ReportKind::TaskInterrupted:

@@ -6,14 +6,18 @@
 #include "gs/script/Services.h"
 #include "gs/script/TextSearch.h"
 
+#include <gs/base/Log.h>
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <exception>
 #include <format>
 #include <iterator>
+#include <new>
 #include <optional>
 #include <string>
 #include <utility>
@@ -163,7 +167,7 @@ JSValue tapNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, in
             ctx, millis(ms), [services, at = Point{x, y}, ms](std::uint64_t id) { services->tap(id, at, ms); },
             [services](std::uint64_t id) { services->lift(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -186,7 +190,7 @@ JSValue swipeNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
             ctx, millis(ms), [services, from, to, ms](std::uint64_t id) { services->swipe(id, from, to, ms); },
             [services](std::uint64_t id) { services->lift(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -205,7 +209,7 @@ JSValue pressKeyNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
         services->key(name, true);
         return Engine::of(ctx).delay(ctx, millis(kTapMs), [services, name] { services->key(name, false); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -296,7 +300,7 @@ JSValue deviceInfoNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) 
         }
         return result;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -309,7 +313,7 @@ JSValue controlsNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) no
         }
         return controlList(ctx, services->controls());
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -319,7 +323,7 @@ JSValue hostControlsNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int
         ScriptServices* services = Engine::of(ctx).services();
         return controlList(ctx, services != nullptr ? services->controls() : std::vector<ControlInfo>{});
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -346,7 +350,7 @@ JSValue hostStatesNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) 
         }
         return list;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -367,7 +371,7 @@ JSValue stateValueNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
         }
         return varValue(ctx, *value);
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -391,7 +395,7 @@ JSValue setStateNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -405,7 +409,7 @@ JSValue spawnNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
         }
         return Engine::of(ctx).spawn(ctx, function, label, argument(argc, argv, 2));
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -421,7 +425,7 @@ JSValue cancelNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -449,7 +453,7 @@ JSValue limitNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
         Engine::of(ctx).limit(std::move(permissions));
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -473,7 +477,7 @@ JSValue limitsNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) noex
         }
         return list;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -482,7 +486,7 @@ JSValue wallNowNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) noe
     try {
         return JS_NewFloat64(ctx, Engine::of(ctx).wallMilliseconds());
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -519,7 +523,7 @@ JSValue holdControlNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
             static_cast<void>(services->pressControl(id, false));
         });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -546,7 +550,7 @@ JSValue enableControlNative(JSContext* ctx, JSValueConst, int argc, JSValueConst
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -673,7 +677,7 @@ JSValue storeNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
         JS_FreeValue(ctx, store);
         return result;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -723,7 +727,7 @@ JSValue toastNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
         services->toast(clipped(std::move(message), kMostToastChars));
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -771,7 +775,7 @@ JSValue promptNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
             ctx, [services, &prompt](std::uint64_t id) { services->ask(id, prompt); },
             [services](std::uint64_t id) { services->withdraw(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -800,7 +804,7 @@ JSValue cursorNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) noex
         }
         return point;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -820,7 +824,7 @@ JSValue keyDownNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv
         }
         return JS_NewBool(ctx, services->keyDown(name));
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -835,7 +839,7 @@ JSValue deviceKeyNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int ke
         services->key(name, true);
         return Engine::of(ctx).delay(ctx, millis(kTapMs), [services, name] { services->key(name, false); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -856,7 +860,7 @@ JSValue typeNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, i
         services->type(words);
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -869,7 +873,7 @@ JSValue clipboardReadNative(JSContext* ctx, JSValueConst, int, JSValueConst*, in
         }
         return Engine::of(ctx).request(ctx, [services](std::uint64_t id) { services->readClipboard(id); }, {});
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -890,7 +894,7 @@ JSValue clipboardWriteNative(JSContext* ctx, JSValueConst, int argc, JSValueCons
         return Engine::of(ctx).request(
             ctx, [services, &words](std::uint64_t id) { services->writeClipboard(id, words); }, {});
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -914,7 +918,7 @@ JSValue pressNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -937,7 +941,7 @@ JSValue actNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, in
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -959,7 +963,7 @@ JSValue tuneNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, i
         }
         return JS_NewStringLen(ctx, settings->data(), settings->size());
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -973,7 +977,7 @@ JSValue saveProfileNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int)
         return Engine::of(ctx).request(
             ctx, [services](std::uint64_t id) { services->saveProfile(id); }, [](std::uint64_t) {});
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1008,7 +1012,7 @@ JSValue statusNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
         }
         return result;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1028,7 +1032,7 @@ JSValue claimKeyNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
         ScriptServices* services = Engine::of(ctx).services();
         return JS_NewBool(ctx, services == nullptr || services->claimKey(name));
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1045,7 +1049,7 @@ JSValue handOverNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1060,7 +1064,7 @@ JSValue globalNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
         const std::optional<std::string> json = services != nullptr ? services->globalValue(name) : std::nullopt;
         return json ? parsedJson(ctx, *json) : JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1082,7 +1086,7 @@ JSValue setGlobalNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
         services->setGlobal(name, json);
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1100,7 +1104,7 @@ JSValue appNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, in
         }
         return parsedJson(ctx, services->app(request, json));
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1113,7 +1117,7 @@ JSValue connectedNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) n
         }
         return JS_NewBool(ctx, services->connected());
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1126,7 +1130,7 @@ JSValue awaitConnectionNative(JSContext* ctx, JSValueConst, int, JSValueConst*, 
         }
         return Engine::of(ctx).request(ctx, [services](std::uint64_t id) { services->awaitConnection(id); }, {});
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1145,7 +1149,7 @@ JSValue fingerDownNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
         services->hold(id, at);
         return JS_NewFloat64(ctx, static_cast<double>(id));
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1164,7 +1168,7 @@ JSValue fingerMoveNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1180,7 +1184,7 @@ JSValue fingerUpNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1194,7 +1198,7 @@ JSValue liftAllNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) noe
         services->liftAll();
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1290,7 +1294,7 @@ JSValue drawNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, i
         }
         return shownDrawing(ctx, drawing, durationMs);
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1306,7 +1310,7 @@ JSValue eraseNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
         }
         return JS_UNDEFINED;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1560,7 +1564,7 @@ JSValue findNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, i
             ctx, [services, &query](std::uint64_t id) { services->find(id, query); },
             [services](std::uint64_t id) { services->cancelFind(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1600,7 +1604,7 @@ JSValue imageNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, 
         }
         return shownDrawing(ctx, drawing, durationMs);
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1645,7 +1649,7 @@ JSValue captureNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv
             ctx, [services, &query](std::uint64_t id) { services->capture(id, query); },
             [services](std::uint64_t id) { services->cancelFind(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1676,7 +1680,7 @@ JSValue changedNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv
             ctx, [services, &query](std::uint64_t id) { services->changed(id, query); },
             [services](std::uint64_t id) { services->cancelFind(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1702,7 +1706,7 @@ JSValue saveCaptureNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
             ctx, [services, capture, &name](std::uint64_t id) { services->saveCapture(id, capture, name); },
             [services](std::uint64_t id) { services->cancelFind(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1790,7 +1794,7 @@ JSValue findColorNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
             ctx, [services, &query](std::uint64_t id) { services->findColor(id, query); },
             [services](std::uint64_t id) { services->cancelFind(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1850,7 +1854,7 @@ JSValue readTextNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
             ctx, [services, &query](std::uint64_t id) { services->readText(id, query); },
             [services](std::uint64_t id) { services->cancelFind(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1884,7 +1888,7 @@ JSValue pixelColorNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
             ctx, [services, &query](std::uint64_t id) { services->pickColor(id, query); },
             [services](std::uint64_t id) { services->cancelFind(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -1973,7 +1977,7 @@ JSValue resourceNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
         unknownName(ctx, wanted, name);
         return JS_EXCEPTION;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -2145,7 +2149,7 @@ JSValue nodesNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) noexc
         }
         return list;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -2207,7 +2211,7 @@ JSValue callNodeNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
         }
         return nodeResult(ctx, answer.value, found->returns, path);
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -2293,7 +2297,7 @@ JSValue serviceCallNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
         }
         return value;
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -2316,7 +2320,7 @@ JSValue serviceRequestNative(JSContext* ctx, JSValueConst, int argc, JSValueCons
             },
             [services](std::uint64_t id) { services->dropService(id); });
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -2387,7 +2391,7 @@ JSValue gatedNative(JSContext* ctx, JSValueConst self, int argc, JSValueConst* a
         }
         return gate.native(ctx, self, argc, argv, magic);
     } catch (...) {
-        return JS_ThrowOutOfMemory(ctx);
+        return throwScriptFailure(ctx, __func__);
     }
 }
 
@@ -5947,6 +5951,39 @@ int requiredCount(std::span<const Param> params) noexcept
     return count;
 }
 
+}
+
+JSValue throwScriptFailure(JSContext* ctx, std::string_view function) noexcept
+{
+    const std::exception_ptr failure = std::current_exception();
+    try {
+        if (failure != nullptr) {
+            std::rethrow_exception(failure);
+        }
+    } catch (const std::bad_alloc&) {
+        log::warning("logic", "{} ran out of memory", function);
+        return JS_ThrowOutOfMemory(ctx);
+    } catch (const std::exception& error) {
+        log::warning("logic", "{} failed: {}", function, error.what());
+        return JS_ThrowInternalError(ctx, "internal error in %.*s: %s", static_cast<int>(function.size()),
+                                     function.data(), error.what());
+    } catch (...) {
+        log::warning("logic", "{} failed with an unknown exception", function);
+    }
+    return JS_ThrowInternalError(ctx, "internal error in %.*s", static_cast<int>(function.size()), function.data());
+}
+
+std::span<const std::string_view> gateMethods()
+{
+    static const std::vector<std::string_view> methods = [] {
+        std::vector<std::string_view> made;
+        made.reserve(std::size(kGates));
+        for (const Gate& gate : kGates) {
+            made.push_back(gate.method);
+        }
+        return made;
+    }();
+    return methods;
 }
 
 std::span<const Function> globals() noexcept

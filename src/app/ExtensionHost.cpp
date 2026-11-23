@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <set>
@@ -364,6 +365,14 @@ QVariantMap supersededProblem(const ext::Version& version)
     return hostProblem(ext::Severity::Warning, QStringLiteral("superseded-by-builtin"),
                        QString::fromStdString(version.text()),
                        ExtensionHost::tr("The same version is built in, so this copy is not used. You can remove it."));
+}
+
+QVariantMap stepTimeoutProblem(std::uint64_t count)
+{
+    return hostProblem(ext::Severity::Warning, QStringLiteral("step-timeout"),
+                       ExtensionHost::tr("Component steps timed out: %1").arg(static_cast<qulonglong>(count)),
+                       ExtensionHost::tr("A step has a few milliseconds to finish; one that takes longer is "
+                                         "dropped and the control lets go of the phone."));
 }
 
 QString hintOf(ext::Code code)
@@ -1539,6 +1548,14 @@ QVariantList ExtensionHost::entries() const
         QVariantList problems = problemList(diagnostics);
         if (extension->superseded) {
             problems.prepend(supersededProblem(extension->manifest->version));
+        }
+        if (extension->manifest) {
+            if (const NativeExtensions* native = NativeExtensions::instance()) {
+                const std::uint64_t skipped = native->skippedSteps(extension->manifest->id);
+                if (skipped > 0) {
+                    problems.append(stepTimeoutProblem(skipped));
+                }
+            }
         }
         row.insert(QStringLiteral("problems"), problems);
         rows.append(row);

@@ -148,6 +148,7 @@ Item {
             bar.pausedTitle = "找图"
             bar.othersPaused = 0
             bar.shortcutsEnabled = true
+            bar.problem = ""
             const data = mock.debugTimeline()
             timeline.span = data.span
             timeline.playhead = data.playhead
@@ -181,6 +182,12 @@ Item {
             bar.state = "running"
             compare(findChild(bar, "bpDebugState").text, "Debugging")
             verify(!findChild(bar, "bpContinue").visible)
+            bar.problem = "main.ts cannot be debugged: line 2"
+            compare(findChild(bar, "bpDebugState").text, "Breakpoints off")
+            verify(findChild(bar, "bpDebugProblem").visible)
+            compare(findChild(bar, "bpDebugProblem").text, bar.problem)
+            bar.problem = ""
+            verify(!findChild(bar, "bpDebugProblem").visible)
             bar.state = ""
             verify(!findChild(bar, "bpDebugState").visible)
         }

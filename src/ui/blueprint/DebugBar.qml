@@ -10,6 +10,7 @@ Item {
     id: bar
 
     property string pausedTitle: ""
+    property string problem: ""
     property int othersPaused: 0
     property bool shortcutsEnabled: true
     readonly property bool paused: state === "paused"
@@ -108,9 +109,23 @@ Item {
 
             objectName: "bpDebugState"
             anchors.verticalCenter: parent.verticalCenter
-            tone: bar.paused ? "warn" : "live"
-            text: bar.paused ? (bar.pausedTitle !== "" ? qsTr("Paused · %1").arg(bar.pausedTitle) : qsTr("Paused"))
-                             : qsTr("Debugging")
+            tone: bar.paused || bar.problem !== "" ? "warn" : "live"
+            text: bar.problem !== "" ? qsTr("Breakpoints off")
+                                     : bar.paused ? (bar.pausedTitle !== "" ? qsTr("Paused · %1").arg(bar.pausedTitle) : qsTr("Paused"))
+                                                  : qsTr("Debugging")
+        }
+
+        Text {
+            objectName: "bpDebugProblem"
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: bar.problem !== ""
+            width: Math.min(implicitWidth, Theme.size.workbenchSidebar)
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: bar.problem
+            color: Theme.colors.warningText
+            font.pixelSize: Theme.type.caption.size
         }
 
         StepButton {

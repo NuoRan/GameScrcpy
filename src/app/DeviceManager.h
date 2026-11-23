@@ -401,6 +401,7 @@ signals:
     void logicDebugHits(const QString& serial, const QString& folder, const QVariantList& hits);
     void logicPaused(const QString& serial, const QString& folder, const QVariantMap& pause);
     void logicResumed(const QString& serial, const QString& folder, quint64 pause);
+    void logicDebugUnavailable(const QString& serial, const QString& folder, const QString& problem);
     void logicChanged(const QString& serial);
     void taskRunsChanged();
     void mainWindowWanted();

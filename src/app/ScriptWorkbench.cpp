@@ -785,6 +785,13 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
                     emit debugResumed(pause);
                 }
             });
+    connect(&m_devices, &DeviceManager::logicDebugUnavailable, this,
+            [this](const QString& serial, const QString& folder, const QString& problem) {
+                if (serial == m_phone && sameFolder(folder, m_folder)) {
+                    m_debugProblem = problem;
+                    emit debugChanged();
+                }
+            });
     connect(&m_devices, &DeviceManager::taskRunsChanged, this, &ScriptWorkbench::refreshRun);
     connect(&m_devices, &QAbstractItemModel::dataChanged, this,
             [this](const QModelIndex& first, const QModelIndex& last, const QList<int>& roles) {
@@ -1586,6 +1593,7 @@ void ScriptWorkbench::debug(bool on)
         return;
     }
     m_debugging = on;
+    m_debugProblem.clear();
     if (on) {
         m_record.start(freshLiveFolder());
         m_lastFrame = 0;

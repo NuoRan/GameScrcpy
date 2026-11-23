@@ -630,7 +630,7 @@ TEST_CASE("ADR-0091: a debugged script stops one task at a breakpoint, shows its
     Fixture fixture;
     fixture.folder.write("main.ts", "export default async function () {}\n");
     gs::script::ScriptSource source = fixture.folder.source("main.ts");
-    source.transform = [](const std::string& module, const std::string&) -> std::optional<std::string> {
+    source.transform = [](const std::string& module, const std::string&, std::string&) -> std::optional<std::string> {
         if (module != "main.ts") {
             return std::nullopt;
         }
@@ -697,7 +697,7 @@ TEST_CASE("ADR-0091: making the debugged copy of the modules is not counted agai
                                     "export default async function () {}\n");
     fixture.folder.write("lib.ts", "export const value: number = 7;\n");
     gs::script::ScriptSource source = fixture.folder.source("main.ts");
-    source.transform = [](const std::string& module, const std::string&) -> std::optional<std::string> {
+    source.transform = [](const std::string& module, const std::string&, std::string&) -> std::optional<std::string> {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         if (module == "main.ts") {
             return std::string("import { value } from \"./lib.ts\";\nlog.info(\"loaded \" + value);\n"
@@ -726,7 +726,7 @@ TEST_CASE("R10: a debugged blueprint stops by block id, shows its pins and steps
     Fixture fixture;
     fixture.folder.write("main.ts", "export default async function () {}\n");
     gs::script::ScriptSource source = fixture.folder.source("main.ts");
-    source.transform = [](const std::string& module, const std::string&) -> std::optional<std::string> {
+    source.transform = [](const std::string& module, const std::string&, std::string&) -> std::optional<std::string> {
         if (module != "main.ts") {
             return std::nullopt;
         }

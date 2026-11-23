@@ -204,6 +204,7 @@ signals:
     void debugHits(const QVariantList& hits);
     void debugPaused(const QVariantMap& pause);
     void debugResumed(quint64 pause);
+    void debugUnavailable(const QString& problem);
     void handedOverChanged(const QStringList& controls);
 
 private:

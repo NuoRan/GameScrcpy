@@ -2,7 +2,21 @@
 
 #include "ScriptRuntime.h"
 
+#include <gs/base/Log.h>
+#include <gs/script/Permissions.h>
+
 namespace gs::app {
+
+namespace {
+
+void noteChannelService(std::string_view name)
+{
+    if (!script::channelKnown(name) && script::servicePermission(name).empty()) {
+        log::error("extensions", "the service {} has no entry in the permission table", name);
+    }
+}
+
+}
 
 LogicServices& LogicServices::instance()
 {
@@ -12,12 +26,14 @@ LogicServices& LogicServices::instance()
 
 void LogicServices::offerCall(std::string name, Call handler)
 {
+    noteChannelService(name);
     const std::scoped_lock lock(m_mutex);
     m_calls.insert_or_assign(std::move(name), std::move(handler));
 }
 
 void LogicServices::offerRequest(std::string name, Request handler, Drop dropped)
 {
+    noteChannelService(name);
     const std::scoped_lock lock(m_mutex);
     m_requests.insert_or_assign(std::move(name), std::pair{std::move(handler), std::move(dropped)});
 }

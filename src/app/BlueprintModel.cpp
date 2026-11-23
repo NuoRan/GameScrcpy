@@ -200,12 +200,15 @@ std::vector<bp::ExtensionInfo> extensionEntries()
 
 }
 
-std::optional<std::string> instrumentModule(const std::string& module, const std::string& typescript)
+std::optional<std::string> instrumentModule(const std::string& module, const std::string& typescript,
+                                            std::string& problem)
 {
     const codedebug::Instrumented made = codedebug::instrument(typescript);
     if (!made.problems.empty()) {
+        problem = made.problems.front();
         return std::nullopt;
     }
+    problem.clear();
     return "const __gs=__gsFor(" + nlohmann::json(module).dump() + ");" + made.javascript;
 }
 

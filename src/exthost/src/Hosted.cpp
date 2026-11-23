@@ -5,6 +5,7 @@
 #include "TapSection.h"
 #include "ImageSection.h"
 #include "Container.h"
+#include "StepWatch.h"
 #include "Store.h"
 #include "Wire.h"
 
@@ -44,6 +45,7 @@ constexpr std::size_t kMostContainedTransportChanges = 4;
 constexpr std::size_t kMostContainedSourceChanges = 4;
 constexpr std::size_t kMostContainedInputs = 2 * kMostInputSources * kMostInputEventsPerSecond;
 constexpr std::chrono::seconds kPaceWindow{1};
+constexpr std::chrono::seconds kStepTimeoutLogWindow{60};
 constexpr std::chrono::seconds kNoticeWindow{10};
 constexpr std::array<std::wstring_view, 14> kContainedVariables{
     L"ComSpec",          L"LOCALAPPDATA",          L"NUMBER_OF_PROCESSORS", L"OS",
@@ -1438,7 +1440,7 @@ struct HostedModule::Impl {
     std::uint64_t stepWaiting = 0;
     std::optional<StepOutput> stepAnswer;
     std::uint64_t generation = 0;
-    std::uint64_t skipped = 0;
+    detail::StepWatch steps;
     std::uint64_t nextInstance = 0;
     std::map<std::uint64_t, Remote> instances;
     std::map<std::uint64_t, JobEvents> jobs;
@@ -1761,16 +1763,26 @@ StepOutput HostedModule::step(std::uint64_t instance, const StepInput& input)
     if (armed) {
         CancelWaitableTimer(d.stepTimer);
     }
-    const std::scoped_lock lock(d.mutex);
-    d.stepWaiting = 0;
-    if (!d.stepAnswer) {
-        ++d.skipped;
-        return {.status = StepStatus::Skipped};
+    std::string timeoutLine;
+    {
+        const std::scoped_lock lock(d.mutex);
+        d.stepWaiting = 0;
+        if (!d.stepAnswer) {
+            if (d.steps.note(Steady::now(), kStepTimeoutLogWindow)) {
+                timeoutLine = std::format("a step timed out after {} microseconds, {} so far",
+                                          d.options.stepLimit.count(), d.steps.count);
+            }
+        } else {
+            StepOutput result = std::move(*d.stepAnswer);
+            d.stepAnswer.reset();
+            result.fresh = fresh;
+            return result;
+        }
     }
-    StepOutput result = std::move(*d.stepAnswer);
-    d.stepAnswer.reset();
-    result.fresh = fresh;
-    return result;
+    if (!timeoutLine.empty() && d.options.log) {
+        d.options.log(kWarning, timeoutLine);
+    }
+    return {.status = StepStatus::Skipped};
 }
 
 void HostedModule::resetInstance(std::uint64_t instance)
@@ -1805,7 +1817,7 @@ void HostedModule::closeInstance(std::uint64_t instance)
 std::uint64_t HostedModule::skippedSteps() const noexcept
 {
     const std::scoped_lock lock(m_impl->mutex);
-    return m_impl->skipped;
+    return m_impl->steps.count;
 }
 
 std::uint64_t HostedModule::startJob(std::size_t job, std::string_view args, JobEvents events)
