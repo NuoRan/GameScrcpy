@@ -54,6 +54,7 @@ import com.gamescrcpy.server.device.SystemPanels;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import com.gamescrcpy.server.input.InjectionReports;
 import com.gamescrcpy.server.input.InputController;
+import com.gamescrcpy.server.input.InputDispatch;
 import com.gamescrcpy.server.input.TextInjector;
 import com.gamescrcpy.server.input.TouchGeometry;
 import com.gamescrcpy.server.session.ControlWriter;
@@ -89,7 +90,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final VideoController video;
     private final AudioController audio = new AudioController(
             (code, message) -> notice(NoticeLevel.WARNING, code, message));
-    private final InputController input;
+    private final InputDispatch input;
     private final ClipboardSync clipboard;
     private final ScreenPower screen;
     private final ScreenStateReporter screenState;
@@ -118,6 +119,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         this.clipboard = clipboard == null ? null : new ClipboardSync(clipboard, new ClipboardPeer());
         InputController created = null;
+        String inputProblem = "";
         try {
             final InputInjector injector = InputInjector.create(reason -> notice(ErrorCode.INJECTION_DENIED,
                     "input injection is not permitted (INJECT_EVENTS): " + reason));
@@ -130,8 +132,10 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                     touchLeadMillis, refusals);
         } catch (PlatformException e) {
             Log.w("input will not be injected", e);
+            inputProblem = "the phone does not take injected input: " + e.getMessage();
         }
-        this.input = created;
+        this.input = new InputDispatch(created, inputProblem,
+                problem -> notice(NoticeLevel.ERROR, ErrorCode.INJECTION_DENIED, problem));
         ScreenPower screenPower = null;
         try {
             screenPower = new ScreenPower(DisplayPower.create());
@@ -224,7 +228,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (clipboard != null) {
             capabilities |= Constants.CAPABILITY_CLIPBOARD;
         }
-        if (input != null) {
+        if (input.available()) {
             capabilities |= Constants.CAPABILITY_TEXT;
         }
         if (uhid != null) {
@@ -247,7 +251,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         if (apps != null) {
             capabilities |= Constants.CAPABILITY_APPS;
-            if (input != null && video.supportsIndependentDisplays()) {
+            if (input.available() && video.supportsIndependentDisplays()) {
                 capabilities |= Constants.CAPABILITY_INDEPENDENT_DISPLAY;
             }
         }
@@ -262,6 +266,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     public void controlConnected(FrameEndpoint newControl) {
         control.attach(newControl);
         video.controlConnected(newControl, control);
+        input.connected();
         if (clipboard != null) {
             clipboard.controlConnected();
         }
@@ -316,25 +321,15 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     @Override
     public void handle(Message message, FrameEndpoint channel) {
         if (message instanceof TouchFrame touch) {
-            if (input != null) {
-                input.touch(touch);
-            }
+            input.touch(touch);
         } else if (message instanceof Key key) {
-            if (input != null) {
-                input.key(key);
-            }
+            input.key(key);
         } else if (message instanceof Text text) {
-            if (input != null) {
-                input.text(text);
-            }
+            input.text(text);
         } else if (message instanceof Scroll scroll) {
-            if (input != null) {
-                input.scroll(scroll);
-            }
+            input.scroll(scroll);
         } else if (message instanceof BackOrScreenOn back) {
-            if (input != null) {
-                input.backOrScreenOn(back);
-            }
+            input.backOrScreenOn(back);
         } else if (message instanceof UhidCreate create) {
             if (uhid != null) {
                 uhid.create(create);
@@ -442,9 +437,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     @Override
     public void connectionLost() {
-        if (input != null) {
-            input.releaseAll();
-        }
+        input.releaseAll();
         if (uhid != null) {
             uhid.connectionLost();
         }
@@ -472,9 +465,6 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
         @Override
         public void pressKey(int keycode) {
-            if (input == null) {
-                return;
-            }
             final Key key = new Key();
             key.keycode = keycode;
             key.action = KeyAction.DOWN;
