@@ -29,11 +29,7 @@ Item {
 
     signal notify(string message, string tone)
 
-    onTaskIdChanged: {
-        scroll.contentY = 0
-        nameField.text = settings.task !== null ? settings.task.name : ""
-        timeField.text = settings.task !== null ? settings.task.time : ""
-    }
+    onTaskIdChanged: scroll.contentY = 0
 
     function phoneTicked(serial: string): bool {
         if (settings.task === null)
@@ -189,15 +185,16 @@ Item {
                         bare: true
                         dense: true
                         showsMessage: false
-                        text: settings.task !== null ? settings.task.name : ""
+                        value: settings.task !== null ? settings.task.name : ""
                         Accessible.name: qsTr("Task name")
-                        onEditingFinished: {
+                        onEdited: entered => {
                             if (settings.task === null)
                                 return
-                            const wanted = text.trim()
-                            if (wanted !== "" && wanted !== settings.task.name)
-                                TaskLibrary.rename(settings.task.id, wanted)
-                            text = settings.task !== null ? settings.task.name : ""
+                            const wanted = entered.trim()
+                            if (wanted !== "" && wanted !== settings.task.name
+                                    && TaskLibrary.rename(settings.task.id, wanted))
+                                return
+                            nameField.revert()
                         }
                     }
 
@@ -339,17 +336,18 @@ Item {
                     dense: true
                     mono: true
                     showsMessage: false
-                    text: settings.task !== null ? settings.task.time : ""
+                    value: settings.task !== null ? settings.task.time : ""
                     validator: RegularExpressionValidator {
                         regularExpression: /^([01][0-9]|2[0-3]):[0-5][0-9]$/
                     }
                     Accessible.name: qsTr("Start time")
-                    onEditingFinished: {
+                    onEdited: entered => {
                         if (settings.task === null)
                             return
                         if (acceptableInput)
-                            TaskLibrary.setSchedule(settings.task.id, settings.task.schedule, text)
-                        text = settings.task.time
+                            TaskLibrary.setSchedule(settings.task.id, settings.task.schedule, entered)
+                        else
+                            timeField.revert()
                     }
                 }
             }
@@ -401,9 +399,9 @@ Item {
                         visible: param.modelData.kind === "text"
                         width: parent.width
                         showsMessage: false
-                        text: param.modelData.kind === "text" ? param.modelData.value : ""
+                        value: param.modelData.kind === "text" ? param.modelData.value : ""
                         Accessible.name: param.modelData.label
-                        onEditingFinished: TaskLibrary.setValue(settings.task.id, param.modelData.name, text)
+                        onEdited: entered => TaskLibrary.setValue(settings.task.id, param.modelData.name, entered)
                     }
 
                     SwitchRow {

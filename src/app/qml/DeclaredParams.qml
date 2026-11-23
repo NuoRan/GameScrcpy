@@ -305,8 +305,6 @@ Column {
                     TextField {
                         id: colorText
 
-                        readonly property string shown: typeof entry.value === "string" ? entry.value : ""
-
                         objectName: "paramColor"
                         x: swatch.width + Theme.space.sm
                         width: parent.width - x
@@ -314,15 +312,15 @@ Column {
                         mono: true
                         showsMessage: false
                         maximumLength: 7
-                        text: shown
+                        value: typeof entry.value === "string" ? entry.value : ""
                         Accessible.name: entry.modelData.title ?? ""
-                        onEditingFinished: {
-                            const typed = text.trim()
-                            if (/^#[0-9A-Fa-f]{6}$/.test(typed) && typed.toUpperCase() !== shown.toUpperCase())
+                        onEdited: entered => {
+                            const typed = entered.trim()
+                            if (/^#[0-9A-Fa-f]{6}$/.test(typed)
+                                    && typed.toUpperCase() !== colorText.value.toUpperCase())
                                 entry.send(typed.toUpperCase())
-                            text = shown
+                            colorText.revert()
                         }
-                        onShownChanged: if (!activeFocus) text = shown
                     }
                 }
             }

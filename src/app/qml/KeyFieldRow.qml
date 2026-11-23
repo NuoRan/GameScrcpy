@@ -155,10 +155,10 @@ Item {
 
                     TextField {
                         objectName: "text"
-                        text: cell.field.value ?? ""
+                        value: cell.field.value ?? ""
                         maximumLength: 255
                         Accessible.name: cell.field.title ?? ""
-                        onEditingFinished: row.write(cell.field.key ?? "", text)
+                        onEdited: entered => row.write(cell.field.key ?? "", entered)
                     }
                 }
 

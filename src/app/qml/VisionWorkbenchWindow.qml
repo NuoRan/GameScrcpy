@@ -1359,13 +1359,6 @@ Window {
                 TextField {
                     id: nameField
 
-                    function commit() {
-                        const problem = root.bench.rename(properties.kind, properties.name, nameField.text)
-                        if (problem !== "")
-                            toast.show(problem, "bad")
-                        nameField.text = properties.name
-                    }
-
                     objectName: "propertyName"
                     x: headerThumb.x + headerThumb.width + Theme.space.sm
                     y: headerThumb.y - Theme.space.xxs
@@ -1374,13 +1367,18 @@ Window {
                     dense: true
                     bare: true
                     maximumLength: 64
-                    text: properties.name
+                    value: properties.name
                     font.pixelSize: Theme.type.heading.size
                     font.weight: Theme.type.heading.weight
                     Accessible.name: qsTr("Name")
-                    onEditingFinished: nameField.commit()
+                    onEdited: entered => {
+                        const problem = root.bench.rename(properties.kind, properties.name, entered)
+                        if (problem !== "")
+                            toast.show(problem, "bad")
+                        nameField.revert()
+                    }
                     Keys.onEscapePressed: {
-                        nameField.text = properties.name
+                        nameField.revert()
                         nameField.focus = false
                     }
                 }
@@ -1607,12 +1605,12 @@ Window {
                                     width: Theme.size.numberFieldWide
                                     mono: true
                                     maximumLength: 7
-                                    text: properties.item.color ?? ""
+                                    value: properties.item.color ?? ""
                                     Accessible.name: qsTr("Color")
-                                    onEditingFinished: {
-                                        if (!root.bench.setValue("color", properties.name, "color", hexField.text))
+                                    onEdited: entered => {
+                                        if (!root.bench.setValue("color", properties.name, "color", entered))
                                             toast.show(qsTr("Write the color as #RRGGBB"), "bad")
-                                        hexField.text = properties.item.color ?? ""
+                                        hexField.revert()
                                     }
                                 }
                             }
