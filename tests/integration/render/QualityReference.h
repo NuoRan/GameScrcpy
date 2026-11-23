@@ -36,4 +36,7 @@ struct Comparison {
 [[nodiscard]] Comparison compare(const QImage& grab, const Nv12Picture& picture, const QRectF& content,
                                  const QRectF& crop, Filter filter);
 
+[[nodiscard]] QImage simulate(const Nv12Picture& picture, const QRectF& content, const QRectF& crop, QSize size,
+                              Filter filter);
+
 }

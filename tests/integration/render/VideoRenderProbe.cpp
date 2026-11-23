@@ -419,7 +419,7 @@ bool pump(QQuickWindow& window, const std::function<bool()>& condition, int time
 }
 
 bool checkQuality(QQuickWindow& window, gs::render::VideoItem& video, gs::render::FrameSlot& slot,
-                  const Nv12Picture& picture)
+                  const Nv12Picture& picture, const QString& saveFolder)
 {
     if (window.devicePixelRatio() != 1.0) {
         std::fprintf(stderr, "quality check failed: the window is at device pixel ratio %.2f\n",
@@ -473,6 +473,14 @@ bool checkQuality(QQuickWindow& window, gs::render::VideoItem& video, gs::render
         (void)window.grabWindow();
         const QImage grab = window.grabWindow();
         ++index;
+        if (!saveFolder.isEmpty()) {
+            QString file = QString::fromLatin1(item.name);
+            file.replace(QLatin1Char(' '), QLatin1Char('-')).replace(QLatin1Char(':'), QLatin1Char('_'));
+            (void)grab.save(saveFolder + QLatin1Char('/') + file + QStringLiteral(".png"));
+            (void)gs::render::quality::simulate(picture, video.contentRect(), item.crop, item.window,
+                                                Filter::Bilinear)
+                .save(saveFolder + QLatin1Char('/') + file + QStringLiteral("-single-bilinear.png"));
+        }
         if (grab.isNull() || grab.size() != item.window) {
             std::fprintf(stderr, "quality check failed: %s grabbed %dx%d instead of %dx%d\n",
                          item.name, grab.width(), grab.height(), item.window.width(),
@@ -592,10 +600,12 @@ int main(int argc, char* argv[])
     const QCommandLineOption qualityOption(
         "check-quality", "Compare the synthetic picture at several sizes with CPU references and fail below the "
                          "quality thresholds.");
+    const QCommandLineOption saveOption("save-dir", "Write each picture --check-quality grabs into this folder.",
+                                        "folder");
     parser.addOptions({secondsOption, resizeOption, debugOption, softwareOption, sharpnessOption,
                        lowLatencyOption, checkOption, filterOption, paramOption, checkFilterOption,
                        secondWindowOption, fpsOption, guiBusyOption, fullScreenOption, onTopOption, gpuTimeOption,
-                       arrivalOption, jitterOption, patternOption, qualityOption});
+                       arrivalOption, jitterOption, patternOption, qualityOption, saveOption});
     parser.process(app);
     const bool pattern = parser.isSet(patternOption);
     const bool checkQualityMode = parser.isSet(qualityOption);
@@ -774,7 +784,7 @@ int main(int argc, char* argv[])
             if (!holds) {
                 std::fprintf(stderr, "quality check failed: the test picture never reached the window\n");
             } else if (checkQualityMode) {
-                holds = checkQuality(window, *video, *slot, picture);
+                holds = checkQuality(window, *video, *slot, picture, parser.value(saveOption));
             } else {
                 QTimer::singleShot(std::chrono::seconds(parser.value(secondsOption).toInt()), &app,
                                    [] { QCoreApplication::quit(); });

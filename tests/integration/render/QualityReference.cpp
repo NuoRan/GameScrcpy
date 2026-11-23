@@ -202,6 +202,11 @@ int outputEdge(const QRectF& content, double fraction)
     return static_cast<int>(std::lround(content.x() + fraction * content.width()));
 }
 
+int outputEdgeY(const QRectF& content, double fraction)
+{
+    return static_cast<int>(std::lround(content.y() + fraction * content.height()));
+}
+
 }
 
 QRectF flatFieldSource()
@@ -393,9 +398,9 @@ Comparison compare(const QImage& grab, const Nv12Picture& picture, const QRectF&
     const double bottom = std::min(1.0, (flat.bottom() - crop.y()) / crop.height());
     if (right > left && bottom > top) {
         const int firstX = std::max(area.left(), outputEdge(content, left) + 1);
-        const int firstY = std::max(area.top(), outputEdge(content, top) + 1);
+        const int firstY = std::max(area.top(), outputEdgeY(content, top) + 1);
         const int lastX = std::min(area.left() + area.width(), outputEdge(content, right) - 1);
-        const int lastY = std::min(area.top() + area.height(), outputEdge(content, bottom) - 1);
+        const int lastY = std::min(area.top() + area.height(), outputEdgeY(content, bottom) - 1);
         if (lastX - firstX >= 8 && lastY - firstY >= 8) {
             double sum = 0.0;
             double sumOfSquares = 0.0;
@@ -415,6 +420,36 @@ Comparison compare(const QImage& grab, const Nv12Picture& picture, const QRectF&
         }
     }
     return result;
+}
+
+QImage simulate(const Nv12Picture& picture, const QRectF& content, const QRectF& crop, QSize size, Filter filter)
+{
+    QImage image(size, QImage::Format_RGB32);
+    image.fill(Qt::black);
+    if (picture.width <= 0 || picture.height <= 0 || content.width() <= 0.0 || content.height() <= 0.0) {
+        return image;
+    }
+    const int chromaWidth = (picture.width + 1) / 2;
+    const int chromaHeight = (picture.height + 1) / 2;
+    const Plane planes[3] = {{picture.width, picture.height, 1, picture.luma.data()},
+                             {chromaWidth, chromaHeight, 2, picture.chroma.data()},
+                             {chromaWidth, chromaHeight, 2, picture.chroma.data() + 1}};
+    const media::ColorMatrix matrix = matrixOf(picture);
+    const double footprintX = crop.width() * static_cast<double>(picture.width) / content.width();
+    const double footprintY = crop.height() * static_cast<double>(picture.height) / content.height();
+    const QRect area = content.toAlignedRect().intersected(image.rect());
+    for (int y = area.top(); y <= area.bottom(); ++y) {
+        auto* line = reinterpret_cast<QRgb*>(image.scanLine(y));
+        for (int x = area.left(); x <= area.right(); ++x) {
+            const double u = crop.x() + (static_cast<double>(x) + 0.5 - content.x()) / content.width() * crop.width();
+            const double v = crop.y() + (static_cast<double>(y) + 0.5 - content.y()) / content.height() * crop.height();
+            const std::array<double, 3> color = colorAt(picture, planes, u, v, footprintX, footprintY, filter, matrix);
+            line[x] = qRgb(static_cast<int>(std::lround(std::clamp(color[0], 0.0, 255.0))),
+                           static_cast<int>(std::lround(std::clamp(color[1], 0.0, 255.0))),
+                           static_cast<int>(std::lround(std::clamp(color[2], 0.0, 255.0))));
+        }
+    }
+    return image;
 }
 
 }

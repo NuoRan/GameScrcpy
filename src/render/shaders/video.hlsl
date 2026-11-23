@@ -1,7 +1,8 @@
-// Draws one video picture into its content rectangle (PLAN 4.5). Compiled by fxc at build time:
+// Draws one video picture into its content rectangle (PLAN 4.5), shrinking it with a filter as wide as each
+// screen pixel and enlarging it with Catmull-Rom. Compiled by fxc at build time:
 // vsMain, and psMain with NV12 (decoder surfaces: luma + interleaved chroma) or PLANAR (software
-// pictures: luma, Cb and Cr planes) defined. With sharpen.x above 0 the luma gets a clamped unsharp
-// mask over its four neighbouring texels; chroma is left as it is.
+// pictures: luma, Cb and Cr planes) defined. With sharpen.x above 0 the scaled luma gets a clamped unsharp
+// mask over its four neighbours; chroma is left as it is.
 
 cbuffer Parameters : register(b0)
 {
@@ -70,11 +71,12 @@ float lumaPoint(float2 uv)
 
 float2 chromaPoint(float2 uv)
 {
-    const float3 point = float3(pictureUv(uv), 0.0);
+    const float2 texel = 2.0 * texelSize();
+    const float3 at = float3(clamp(uv, 0.5 * texel, extra.yz - 0.5 * texel), 0.0);
 #if defined(NV12)
-    return chroma.SampleLevel(bilinear, point, 0.0);
+    return chroma.SampleLevel(bilinear, at, 0.0);
 #else
-    return float2(cb.SampleLevel(bilinear, point, 0.0), cr.SampleLevel(bilinear, point, 0.0));
+    return float2(cb.SampleLevel(bilinear, at, 0.0), cr.SampleLevel(bilinear, at, 0.0));
 #endif
 }
 
@@ -156,24 +158,26 @@ float scaledLuma(float2 uv, float2 delta)
 {
     const float2 footprint = delta / texelSize();
     const float span = max(footprint.x, footprint.y);
+    float result = 0.0;
     [branch] if (span > 1.2) {
-        return shrinkLuma(uv, delta);
+        result = shrinkLuma(uv, delta);
+    } else if (span < 0.8) {
+        result = cubicLuma(pictureUv(uv));
+    } else {
+        result = lumaPoint(uv);
     }
-    [branch] if (span < 0.8) {
-        return cubicLuma(pictureUv(uv));
-    }
-    return lumaPoint(uv);
+    return result;
 }
 
 float lumaAt(float2 uv, float2 delta)
 {
     float y = scaledLuma(uv, delta);
     [branch] if (sharpen.x > 0.0) {
-        const float2 texel = texelSize();
-        const float left = scaledLuma(uv - float2(texel.x, 0.0), delta);
-        const float right = scaledLuma(uv + float2(texel.x, 0.0), delta);
-        const float up = scaledLuma(uv - float2(0.0, texel.y), delta);
-        const float down = scaledLuma(uv + float2(0.0, texel.y), delta);
+        const float2 step = max(texelSize(), delta);
+        const float left = scaledLuma(uv - float2(step.x, 0.0), delta);
+        const float right = scaledLuma(uv + float2(step.x, 0.0), delta);
+        const float up = scaledLuma(uv - float2(0.0, step.y), delta);
+        const float down = scaledLuma(uv + float2(0.0, step.y), delta);
         const float lowest = min(y, min(min(left, right), min(up, down)));
         const float highest = max(y, max(max(left, right), max(up, down)));
         const float blur = (left + right + up + down) * 0.25;
@@ -186,12 +190,12 @@ float2 scaledChroma(float2 uv, float2 delta)
 {
     const float2 footprint = 0.5 * delta / texelSize();
     const float span = max(footprint.x, footprint.y);
+    float2 total = float2(0.0, 0.0);
     [branch] if (span > 1.2) {
         const int count = (int)clamp(ceil(span / 1.5), 1.0, 2.0);
         const float4 weights = binomial(count);
         const float2 spacing = delta / float(count);
         const float2 center = pictureUv(uv);
-        float2 total = float2(0.0, 0.0);
         for (int j = 0; j < 2; ++j) {
             if (j >= count) {
                 break;
@@ -206,9 +210,10 @@ float2 scaledChroma(float2 uv, float2 delta)
                 total += chromaPoint(center + offset) * weightAt(weights, i) * weightY;
             }
         }
-        return total;
+    } else {
+        total = chromaPoint(uv);
     }
-    return chromaPoint(uv);
+    return total;
 }
 
 float4 psMain(Vertex input) : SV_Target
