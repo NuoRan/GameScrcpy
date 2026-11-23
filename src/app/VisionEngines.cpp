@@ -737,9 +737,14 @@ void VisionEngines::request(const LogicCaller& caller, std::string_view service,
                                             .stage = Stage::Framing});
     const bool color = asked->engine != fromView(kSystem);
     const bool grabbing =
-        m_frames.grab && m_frames.grab(caller, id, color, [shared = m_shared, key](std::shared_ptr<const media::LumaSnapshot> shot) {
-            shared->post([key, shot = std::move(shot)](VisionEngines& self) { self.framed(key, shot); });
-        });
+        m_frames.grab && m_frames.grab(caller, id, color,
+                                       [shared = m_shared, key](std::shared_ptr<const media::LumaSnapshot> shot,
+                                                                std::string problem) {
+                                           shared->post([key, shot = std::move(shot), problem = std::move(problem)](
+                                                            VisionEngines& self) {
+                                               self.framed(key, shot, problem);
+                                           });
+                                       });
     if (!grabbing) {
         answer(key, QStringLiteral("null"));
     }
@@ -802,14 +807,17 @@ std::vector<VisionEngineInfo> VisionEngines::engines() const
     return m_shared->engines;
 }
 
-void VisionEngines::framed(const Key& key, std::shared_ptr<const media::LumaSnapshot> shot)
+void VisionEngines::framed(const Key& key, std::shared_ptr<const media::LumaSnapshot> shot, const std::string& problem)
 {
     const auto found = m_pending.find(key);
     if (found == m_pending.end() || found->second.stage != Stage::Framing) {
         return;
     }
     if (shot == nullptr) {
-        answer(key, QStringLiteral("null"));
+        refuse(key, problem.empty()
+                        ? QStringLiteral("GS-API-021 no new picture came while waiting for one: the picture has not "
+                                         "been updated since the query")
+                        : QString::fromStdString(problem));
         return;
     }
     const auto engine = m_engines.find(found->second.engine);

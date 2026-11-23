@@ -2882,6 +2882,26 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
     };
     const lookBefore = (image, find, deadline) =>
         globalThis.vision.find(image, { ...find, timeoutMs: Math.min(10000, Math.max(1, Math.ceil(deadline - now()))) });
+    const noPicture = (error) =>
+        error instanceof Error && typeof error.message === "string" && error.message.startsWith("GS-API-021 ");
+    const lookOrBlind = (image, find, deadline) =>
+        lookBefore(image, find, deadline).then(
+            (found) => ({ found }),
+            (error) => {
+                if (!noPicture(error)) {
+                    throw error;
+                }
+                return { blind: error };
+            });
+    const changedOrBlind = (look) =>
+        look.then(
+            (changed) => ({ changed }),
+            (error) => {
+                if (!noPicture(error)) {
+                    throw error;
+                }
+                return { blind: error };
+            });
     const gapBefore = (intervalMs, deadline) => Math.max(1, Math.min(intervalMs, Math.ceil(deadline - now())));
     const timeoutError = (ms, what) =>
         new DOMException("GS-API-030 " + what + " did not come true within " + ms + " ms", "TimeoutError");
@@ -4703,27 +4723,39 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         "vision.waitFor": (image, options) => {
             const { timeoutMs, intervalMs, find } = lookOptions(options, 10000, 250);
             const deadline = now() + timeoutMs;
-            const first = lookBefore(image, find, deadline);
             return (async () => {
-                let found = await first;
-                while (found === null && now() < deadline) {
+                for (;;) {
+                    const look = await lookOrBlind(image, find, deadline);
+                    if (look.blind !== undefined) {
+                        if (now() >= deadline) {
+                            throw look.blind;
+                        }
+                    } else if (look.found !== null) {
+                        return look.found;
+                    } else if (now() >= deadline) {
+                        return null;
+                    }
                     await host.sleep(gapBefore(intervalMs, deadline));
-                    found = await lookBefore(image, find, deadline);
                 }
-                return found;
             })();
         },
         "vision.waitGone": (image, options) => {
             const { timeoutMs, intervalMs, find } = lookOptions(options, 10000, 250);
             const deadline = now() + timeoutMs;
-            const first = lookBefore(image, find, deadline);
             return (async () => {
-                let found = await first;
-                while (found !== null && now() < deadline) {
+                for (;;) {
+                    const look = await lookOrBlind(image, find, deadline);
+                    if (look.blind !== undefined) {
+                        if (now() >= deadline) {
+                            throw look.blind;
+                        }
+                    } else if (look.found === null) {
+                        return true;
+                    } else if (now() >= deadline) {
+                        return false;
+                    }
                     await host.sleep(gapBefore(intervalMs, deadline));
-                    found = await lookBefore(image, find, deadline);
                 }
-                return found === null;
             })();
         },
         "vision.findAndTap": (image, options) => {
@@ -4741,25 +4773,29 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             const appear = makeListener(onAppear, options, "vision.watch");
             const gone = onGone === undefined || onGone === null ? null : makeListener(onGone, options, "vision.watch");
             const { intervalMs, find } = lookOptions(options, undefined, 500);
-            let look = globalThis.vision.find(image, find);
+            const lookMs = find.timeoutMs ?? 2000;
+            const look = () => lookOrBlind(image, find, now() + lookMs);
+            let pending = look();
             let shown = false;
             const looker = host.spawn(async ({ signal }) => {
                 for (;;) {
-                    const found = await look;
-                    if (found !== null && !shown) {
-                        shown = true;
-                        react(appear, found);
-                    } else if (found === null && shown) {
-                        shown = false;
-                        if (gone !== null) {
-                            react(gone, {});
+                    const seen = await pending;
+                    if (seen.found !== undefined) {
+                        if (seen.found !== null && !shown) {
+                            shown = true;
+                            react(appear, seen.found);
+                        } else if (seen.found === null && shown) {
+                            shown = false;
+                            if (gone !== null) {
+                                react(gone, {});
+                            }
                         }
                     }
                     await host.sleep(intervalMs);
                     if (signal.aborted) {
                         return;
                     }
-                    look = globalThis.vision.find(image, find);
+                    pending = look();
                 }
             }, "vision.watch", {});
             const dispose = () => {
@@ -4784,11 +4820,11 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             const listener = makeListener(handler, options, "vision.onChange");
             const { intervalMs, find } = lookOptions(options, undefined, 500);
             const key = "onChange " + ++changeWatches;
-            const look = () => host.changed(key, region, { threshold: find.threshold });
+            const look = () => changedOrBlind(host.changed(key, region, { threshold: find.threshold }));
             let pending = look();
             const looker = host.spawn(async ({ signal }) => {
                 for (;;) {
-                    if (await pending) {
+                    if ((await pending).changed === true) {
                         react(listener, {});
                     }
                     await host.sleep(intervalMs);

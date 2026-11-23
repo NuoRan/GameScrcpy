@@ -66,7 +66,7 @@ public:
                                           quint64 frames) const;
     void forgetFrames(std::uint64_t logic, quint64 frames) const;
 
-    using FrameTaken = std::function<void(std::shared_ptr<const media::LumaSnapshot> shot)>;
+    using FrameTaken = std::function<void(std::shared_ptr<const media::LumaSnapshot> shot, std::string problem)>;
     [[nodiscard]] bool grab(std::uint64_t logic, quint64 id, bool color, FrameTaken taken) const;
     void ungrab(std::uint64_t logic, quint64 id) const;
 

@@ -619,7 +619,7 @@ public:
         , m_shared(std::make_shared<Shared>())
     {
         if (m_snapshots != nullptr) {
-            m_snapshots->setListener(
+            m_subscription = m_snapshots->subscribe(
                 [shared = std::weak_ptr<Shared>(m_shared)](const std::shared_ptr<const media::LumaSnapshot>& made) {
                     if (const std::shared_ptr<Shared> alive = shared.lock()) {
                         {
@@ -635,10 +635,10 @@ public:
 
     ~Seer()
     {
-        if (m_snapshots != nullptr) {
-            m_snapshots->setListener({});
-        }
         m_thread.request_stop();
+        if (m_snapshots != nullptr) {
+            m_snapshots->unsubscribe(m_subscription);
+        }
     }
 
     Seer(const Seer&) = delete;
@@ -728,7 +728,6 @@ private:
     using Query = std::variant<script::FindQuery, script::ColorQuery, script::PixelQuery, script::CaptureQuery,
                                script::ChangeQuery, script::TextQuery>;
 
-    static constexpr auto kFreshFrameGrace = std::chrono::milliseconds(250);
     static constexpr std::size_t kMostPatterns = 64;
     static constexpr std::size_t kMostCaptures = script::kMostCaptures;
     static constexpr std::size_t kMostFrames = 2;
@@ -739,9 +738,8 @@ private:
         Query query;
         bool color = false;
         std::uint64_t after = 0;
-        Clock::time_point grace;
+        double timeoutMs = 0;
         Clock::time_point deadline;
-        bool tried = false;
         LogicServices::FrameTaken taken;
     };
 
@@ -797,7 +795,7 @@ private:
     {
         if (m_snapshots == nullptr) {
             if (taken) {
-                taken(nullptr);
+                taken(nullptr, "GS-API-001 no phone is connected to this script: there is no picture to look at");
             } else {
                 m_answer(id, nothing(query));
             }
@@ -813,9 +811,8 @@ private:
                                                  .query = std::move(query),
                                                  .color = color,
                                                  .after = m_snapshots->offered(),
-                                                 .grace = now + std::min<Clock::duration>(wait, kFreshFrameGrace),
+                                                 .timeoutMs = timeoutMs,
                                                  .deadline = now + wait,
-                                                 .tried = false,
                                                  .taken = std::move(taken)});
         }
         m_snapshots->request(color);
@@ -838,8 +835,7 @@ private:
                 };
                 std::optional<Clock::time_point> due;
                 for (const Request& request : waiting) {
-                    const Clock::time_point next = request.tried ? request.deadline : request.grace;
-                    due = due ? std::min(*due, next) : next;
+                    due = due ? std::min(*due, request.deadline) : request.deadline;
                 }
                 if (due) {
                     m_shared->wake.wait_until(lock, stop, *due, ready);
@@ -886,32 +882,13 @@ private:
             const auto freshFor = [&fresh](const Request& request) {
                 return fresh != nullptr && fresh->frame > request.after && (!request.color || fresh->colored());
             };
-            const bool colorDue = std::ranges::any_of(waiting, [&](const Request& request) {
-                return request.color && !request.tried && now >= request.grace && !freshFor(request);
-            });
-            std::shared_ptr<const media::LumaSnapshot> current;
-            bool captured = false;
             std::erase_if(waiting, [&](Request& request) {
                 if (freshFor(request)) {
                     deliver(request, fresh);
                     return true;
                 }
-                if (!request.tried && now >= request.grace) {
-                    if (!std::exchange(captured, true)) {
-                        current = m_snapshots->capture(colorDue);
-                    }
-                    if (current != nullptr) {
-                        deliver(request, current);
-                        return true;
-                    }
-                    request.tried = true;
-                }
                 if (now >= request.deadline) {
-                    if (request.taken) {
-                        request.taken(nullptr);
-                    } else {
-                        m_answer(request.id, nothing(request.query));
-                    }
+                    noNewFrame(request);
                     return true;
                 }
                 return false;
@@ -922,10 +899,26 @@ private:
     void deliver(const Request& request, const std::shared_ptr<const media::LumaSnapshot>& shot)
     {
         if (request.taken) {
-            request.taken(shot);
+            request.taken(shot, {});
             return;
         }
         serve(request, *shot);
+    }
+
+    static std::string noNewFrameProblem(double timeoutMs)
+    {
+        return std::format("GS-API-021 no new picture came within {} ms: the picture has not been updated since the "
+                           "query",
+                           std::lround(timeoutMs));
+    }
+
+    void noNewFrame(const Request& request) const
+    {
+        if (request.taken) {
+            request.taken(nullptr, noNewFrameProblem(request.timeoutMs));
+            return;
+        }
+        m_refuse(request.id, noNewFrameProblem(request.timeoutMs));
     }
 
     void serve(const Request& request, const media::LumaSnapshot& shot)
@@ -961,16 +954,7 @@ private:
                 area.empty() ? vision::Glance{}
                              : vision::glanceOf(vision::ImageView(shot.luma.data(), shot.width, shot.height, shot.width)
                                                     .crop(area));
-            bool changed = false;
-            if (const auto found = m_glances.find(query->key); found != m_glances.end()) {
-                changed = vision::changedShare(found->second, seen) > query->threshold;
-                found->second = std::move(seen);
-            } else {
-                if (m_glances.size() >= kMostGlances) {
-                    m_glances.clear();
-                }
-                m_glances.emplace(query->key, std::move(seen));
-            }
+            const bool changed = m_glances.look(query->key, std::move(seen), query->threshold);
             m_answer(request.id, changed ? "true" : "false");
             return;
         }
@@ -1202,10 +1186,11 @@ private:
     const std::shared_ptr<Shared> m_shared;
     std::map<std::string, Picture> m_pictures;
     std::map<PatternKey, Pattern> m_patterns;
-    std::map<std::string, vision::Glance> m_glances;
+    vision::GlanceTable m_glances{kMostGlances};
     std::uint64_t m_lastCapture = 0;
     std::mutex m_capturesMutex;
     std::map<std::uint64_t, Captured> m_captures;
+    std::uint64_t m_subscription = 0;
     std::jthread m_thread;
 };
 

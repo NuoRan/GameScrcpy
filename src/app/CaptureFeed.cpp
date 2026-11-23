@@ -36,7 +36,7 @@ CaptureFeed::CaptureFeed(ID3D11Device* device, std::unique_ptr<capture::CaptureS
 {
     m_builder = std::make_unique<capture::FrameBuilder>(device,
                                                         [this](media::VideoFrame built) { publish(std::move(built)); });
-    m_whole->setListener([this](const std::shared_ptr<const media::LumaSnapshot>& shot) {
+    m_wholeSubscription = m_whole->subscribe([this](const std::shared_ptr<const media::LumaSnapshot>& shot) {
         if (shot == nullptr || shot->luma.empty()) {
             return;
         }
@@ -51,7 +51,7 @@ CaptureFeed::~CaptureFeed()
 {
     setRecorder(nullptr);
     stop();
-    m_whole->setListener({});
+    m_whole->unsubscribe(m_wholeSubscription);
 }
 
 bool CaptureFeed::start(const CaptureOptions& options)

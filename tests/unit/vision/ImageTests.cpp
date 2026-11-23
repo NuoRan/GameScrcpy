@@ -132,3 +132,23 @@ TEST_CASE("vision image: a glance averages a region down to at most 64 a side, a
     CHECK(changedShare(before, glanceOf(flat.view().crop({0, 0, 100, 100}))) == 1.0);
     CHECK(changedShare(Glance{}, before) == 1.0);
 }
+
+TEST_CASE("R11: a glance table keeps the newest regions and forgets only the one looked at longest ago")
+{
+    const auto glanceOfValue = [](std::uint8_t value) {
+        Glance glance;
+        glance.width = 2;
+        glance.height = 2;
+        glance.luma.assign(4, value);
+        return glance;
+    };
+    GlanceTable table(2);
+    CHECK_FALSE(table.look("one", glanceOfValue(10), 0.05));
+    CHECK_FALSE(table.look("two", glanceOfValue(20), 0.05));
+    CHECK_FALSE(table.look("one", glanceOfValue(10), 0.05));
+    CHECK_FALSE(table.look("three", glanceOfValue(30), 0.05));
+    CHECK(table.look("one", glanceOfValue(200), 0.05));
+    CHECK_FALSE(table.look("two", glanceOfValue(20), 0.05));
+    CHECK_FALSE(table.look("two", glanceOfValue(20), 0.05));
+    CHECK(table.look("two", glanceOfValue(200), 0.05));
+}

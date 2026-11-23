@@ -185,7 +185,7 @@ private:
     [[nodiscard]] static script::ServiceAnswer callWith(const std::shared_ptr<Shared>& shared,
                                                         std::string_view service);
 
-    void framed(const Key& key, std::shared_ptr<const media::LumaSnapshot> shot);
+    void framed(const Key& key, std::shared_ptr<const media::LumaSnapshot> shot, const std::string& problem);
     void finished(const Key& key, const VisionReply& reply);
     void forget(const Key& key);
     void answer(const Key& key, const QString& json);

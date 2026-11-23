@@ -50,7 +50,8 @@ public:
     FrameSnapshots(const FrameSnapshots&) = delete;
     FrameSnapshots& operator=(const FrameSnapshots&) = delete;
 
-    void setListener(Listener listener);
+    std::uint64_t subscribe(Listener listener);
+    void unsubscribe(std::uint64_t listener);
     void setCrop(double x, double y, double width, double height);
     void clearCrop();
     void request(bool color = false) noexcept;
