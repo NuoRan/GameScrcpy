@@ -3,6 +3,7 @@
 #include "gs/adb/AdbClient.h"
 #include "gs/platform/TcpStream.h"
 
+#include <chrono>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -10,6 +11,7 @@
 
 namespace gs::adb::detail {
 
+using platform::IoStatus;
 using platform::TcpStream;
 
 [[nodiscard]] Unexpected<AdbError> failure(AdbErrorKind kind, std::string message);
@@ -18,7 +20,12 @@ using platform::TcpStream;
 
 [[nodiscard]] AdbResult<TcpStream> connectServer(std::uint16_t port, std::chrono::milliseconds timeout);
 
-[[nodiscard]] AdbResult<void> sendRequest(TcpStream& stream, std::string_view request);
+[[nodiscard]] AdbErrorKind kindOf(IoStatus status) noexcept;
+[[nodiscard]] std::string ioProblem(IoStatus status, std::string_view during, std::chrono::milliseconds timeout);
+
+[[nodiscard]] Unexpected<AdbError> readFailure(const TcpStream& stream, std::string_view during);
+[[nodiscard]] Unexpected<AdbError> writeFailure(const TcpStream& stream, std::string_view during);
+
 [[nodiscard]] AdbResult<void> readStatus(TcpStream& stream);
 [[nodiscard]] AdbResult<std::string> readLengthPrefixed(TcpStream& stream);
 [[nodiscard]] AdbResult<std::string> readTextOrFailure(TcpStream& stream);

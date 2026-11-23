@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +9,8 @@
 #include <string_view>
 
 namespace gs::platform {
+
+enum class IoStatus : std::uint8_t { Done, Closed, TimedOut, Interrupted, Failed };
 
 class TcpStream
 {
@@ -23,12 +26,17 @@ public:
 
     void setReadTimeout(std::chrono::milliseconds timeout) noexcept;
     void setWriteTimeout(std::chrono::milliseconds timeout) noexcept;
+    [[nodiscard]] std::chrono::milliseconds readTimeout() const noexcept { return m_readTimeout; }
+    [[nodiscard]] std::chrono::milliseconds writeTimeout() const noexcept { return m_writeTimeout; }
 
     [[nodiscard]] bool writeAll(std::span<const std::uint8_t> bytes) noexcept;
     [[nodiscard]] bool writeAll(std::string_view text) noexcept;
     [[nodiscard]] bool readExact(std::span<std::uint8_t> bytes) noexcept;
     [[nodiscard]] std::size_t readSome(std::span<std::uint8_t> bytes) noexcept;
-    [[nodiscard]] bool readTimedOut() const noexcept { return m_readTimedOut; }
+
+    [[nodiscard]] IoStatus lastRead() const noexcept { return m_lastRead; }
+    [[nodiscard]] IoStatus lastWrite() const noexcept { return m_lastWrite; }
+    [[nodiscard]] bool readTimedOut() const noexcept { return m_lastRead == IoStatus::TimedOut; }
 
     void interrupt() noexcept;
 
@@ -39,7 +47,11 @@ private:
     void close() noexcept;
 
     std::uintptr_t m_socket = kInvalid;
-    bool m_readTimedOut = false;
+    std::chrono::milliseconds m_readTimeout{0};
+    std::chrono::milliseconds m_writeTimeout{0};
+    IoStatus m_lastRead = IoStatus::Done;
+    IoStatus m_lastWrite = IoStatus::Done;
+    std::atomic<bool> m_interrupted{false};
 };
 
 }

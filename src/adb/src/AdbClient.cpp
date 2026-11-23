@@ -19,15 +19,15 @@ namespace gs::adb {
 
 using detail::bytesOf;
 using detail::failure;
+using detail::readFailure;
 using detail::readLengthPrefixed;
 using detail::readStatus;
 using detail::request;
+using detail::writeFailure;
 using platform::TcpStream;
 
 namespace {
 
-constexpr auto kRequestTimeout = std::chrono::seconds(10);
-constexpr auto kWirelessTimeout = std::chrono::seconds(45);
 constexpr std::size_t kMaxTcpipReply = 1024;
 constexpr std::size_t kMaxShellOutput = 16U << 20U;
 constexpr std::size_t kSyncDataMax = 64U * 1024U;
@@ -53,14 +53,10 @@ std::optional<T> parseNumber(std::string_view text, int base) noexcept
     return value;
 }
 
-AdbResult<TcpStream> connectServer(std::uint16_t port)
+AdbResult<std::string> hostQuery(std::uint16_t port, std::string_view text, const std::stop_token& stop,
+                                 std::chrono::milliseconds timeout)
 {
-    return detail::connectServer(port, kRequestTimeout);
-}
-
-AdbResult<std::string> hostQuery(std::uint16_t port, std::string_view text, const std::stop_token& stop = {})
-{
-    AdbResult<TcpStream> stream = connectServer(port);
+    AdbResult<TcpStream> stream = detail::connectServer(port, timeout);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -71,9 +67,10 @@ AdbResult<std::string> hostQuery(std::uint16_t port, std::string_view text, cons
     return readLengthPrefixed(*stream);
 }
 
-AdbResult<std::string> hostServiceQuery(std::uint16_t port, std::string_view text, const std::stop_token& stop)
+AdbResult<std::string> hostServiceQuery(std::uint16_t port, std::string_view text, const std::stop_token& stop,
+                                        std::chrono::milliseconds timeout)
 {
-    AdbResult<TcpStream> stream = detail::connectServer(port, kWirelessTimeout);
+    AdbResult<TcpStream> stream = detail::connectServer(port, timeout);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -84,36 +81,42 @@ AdbResult<std::string> hostServiceQuery(std::uint16_t port, std::string_view tex
     return detail::readTextOrFailure(*stream);
 }
 
-AdbResult<TcpStream> hostSerialRequest(std::uint16_t port, std::string_view serial, std::string_view service)
+AdbResult<TcpStream> hostSerialRequest(std::uint16_t port, std::string_view serial, std::string_view service,
+                                       std::stop_token stop, std::chrono::milliseconds timeout)
 {
-    AdbResult<TcpStream> stream = connectServer(port);
+    AdbResult<TcpStream> stream = detail::connectServer(port, timeout);
     if (!stream) {
         return stream;
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     if (AdbResult<void> routed = request(*stream, std::format("host-serial:{}:{}", serial, service)); !routed) {
         return makeUnexpected(std::move(routed.error()));
     }
     return stream;
 }
 
-AdbResult<TcpStream> openTransport(std::uint16_t port, std::string_view serial)
+AdbResult<TcpStream> openTransport(std::uint16_t port, std::string_view serial, std::stop_token stop,
+                                   std::chrono::milliseconds timeout)
 {
-    AdbResult<TcpStream> stream = connectServer(port);
+    AdbResult<TcpStream> stream = detail::connectServer(port, timeout);
     if (!stream) {
         return stream;
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     if (AdbResult<void> switched = request(*stream, std::format("host:transport:{}", serial)); !switched) {
         return makeUnexpected(std::move(switched.error()));
     }
     return stream;
 }
 
-AdbResult<TcpStream> openService(std::uint16_t port, std::string_view serial, std::string_view service)
+AdbResult<TcpStream> openService(std::uint16_t port, std::string_view serial, std::string_view service,
+                                 std::stop_token stop, std::chrono::milliseconds timeout)
 {
-    AdbResult<TcpStream> stream = openTransport(port, serial);
+    AdbResult<TcpStream> stream = openTransport(port, serial, stop, timeout);
     if (!stream) {
         return stream;
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     if (AdbResult<void> opened = request(*stream, service); !opened) {
         return makeUnexpected(std::move(opened.error()));
     }
@@ -128,12 +131,18 @@ void appendSyncHeader(std::vector<std::uint8_t>& out, std::string_view id, std::
     out.insert(out.end(), encoded.begin(), encoded.end());
 }
 
-AdbResult<TcpStream> openSync(std::uint16_t port, std::string_view serial, std::string_view remotePath)
+AdbResult<TcpStream> openSync(std::uint16_t port, std::string_view serial, std::string_view remotePath,
+                              std::stop_token stop, std::chrono::milliseconds requestTimeout,
+                              std::chrono::milliseconds transferTimeout)
 {
     if (remotePath.empty() || remotePath.size() > kSyncPathMax) {
         return failure(AdbErrorKind::Protocol, "remote path is empty or too long");
     }
-    return openService(port, serial, "sync:");
+    AdbResult<TcpStream> stream = openService(port, serial, "sync:", stop, requestTimeout);
+    if (stream) {
+        stream->setReadTimeout(transferTimeout);
+    }
+    return stream;
 }
 
 void quitSync(TcpStream& stream)
@@ -143,6 +152,29 @@ void quitSync(TcpStream& stream)
     (void)stream.writeAll(quit);
 }
 
+std::string errnoText(std::uint32_t number)
+{
+    switch (number) {
+    case 1:
+        return "operation not permitted";
+    case 2:
+        return "no such file or directory";
+    case 13:
+        return "permission denied";
+    case 20:
+        return "not a directory";
+    case 21:
+        return "is a directory";
+    case 28:
+        return "no space left";
+    case 30:
+        return "read-only file system";
+    default:
+        break;
+    }
+    return std::format("error {}", number);
+}
+
 constexpr std::uint32_t kTypeMask = 0170000;
 constexpr std::uint32_t kDirectoryType = 0040000;
 constexpr std::size_t kSyncHeader = 8;
@@ -150,8 +182,6 @@ constexpr std::size_t kListEntryV1 = 20;
 constexpr std::size_t kListEntryV2 = 76;
 constexpr std::size_t kStatV2 = 72;
 constexpr std::size_t kMostShellCommand = 32U * 1024U;
-constexpr auto kTransferFinishTimeout = std::chrono::seconds(60);
-constexpr std::string_view kCancelled = "cancelled";
 
 bool hasFeature(const std::vector<std::string>& features, std::string_view name)
 {
@@ -174,14 +204,17 @@ Unexpected<AdbError> syncFailure(TcpStream& stream, std::uint32_t length, std::s
     }
     std::string reason(length, '\0');
     if (!reason.empty() && !stream.readExact(bytesOf(reason))) {
-        return failure(AdbErrorKind::Io, std::format("connection closed inside the failure reason during {}", during));
+        return readFailure(stream, std::format("inside the failure reason during {}", during));
     }
     return failure(AdbErrorKind::Rejected, std::move(reason));
 }
 
 Unexpected<AdbError> interrupted(const std::stop_token& stop, std::string_view what)
 {
-    return failure(AdbErrorKind::Io, stop.stop_requested() ? std::string(kCancelled) : std::string(what));
+    if (stop.stop_requested()) {
+        return failure(AdbErrorKind::Cancelled, "cancelled");
+    }
+    return failure(AdbErrorKind::Io, std::string(what));
 }
 
 struct SyncStat {
@@ -192,12 +225,12 @@ struct SyncStat {
 AdbResult<SyncStat> syncStat(TcpStream& stream, std::string_view remotePath, bool v2)
 {
     if (!sendSyncRequest(stream, v2 ? "STA2" : "STAT", remotePath)) {
-        return failure(AdbErrorKind::Io, "connection closed during stat");
+        return writeFailure(stream, "during stat");
     }
     std::array<std::uint8_t, kStatV2> reply{};
     const std::size_t size = v2 ? kStatV2 : 16;
     if (!stream.readExact(std::span(reply).first(size))) {
-        return failure(AdbErrorKind::Io, "connection closed before the stat reply");
+        return readFailure(stream, "before the stat reply");
     }
     if (!hasId(reply, v2 ? "STA2" : "STAT")) {
         return failure(AdbErrorKind::Protocol, "unexpected stat reply");
@@ -205,35 +238,38 @@ AdbResult<SyncStat> syncStat(TcpStream& stream, std::string_view remotePath, boo
     if (!v2) {
         return SyncStat{detail::loadLe32(reply.data() + 4), detail::loadLe32(reply.data() + 8)};
     }
-    if (detail::loadLe32(reply.data() + 4) != 0) {
-        return SyncStat{};
+    const std::uint32_t error = detail::loadLe32(reply.data() + 4);
+    if (error != 0) {
+        return failure(AdbErrorKind::Rejected,
+                       std::format("{} could not be read: {}", remotePath, errnoText(error)));
     }
     return SyncStat{detail::loadLe32(reply.data() + 24), detail::loadLe64(reply.data() + 40)};
 }
 
-std::uint32_t localMode(const std::filesystem::path& local)
+std::optional<std::uint32_t> localMode(const std::filesystem::path& local)
 {
     std::error_code error;
     const std::filesystem::perms permissions = std::filesystem::status(local, error).permissions();
     if (error) {
-        return 0644;
+        return std::nullopt;
     }
     return (permissions & std::filesystem::perms::owner_write) != std::filesystem::perms::none ? 0644U : 0444U;
 }
 
-std::uint32_t localModified(const std::filesystem::path& local)
+std::optional<std::uint32_t> localModified(const std::filesystem::path& local)
 {
     std::error_code error;
     const std::filesystem::file_time_type written = std::filesystem::last_write_time(local, error);
-    if (!error) {
-        const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
-                                 std::chrono::clock_cast<std::chrono::system_clock>(written).time_since_epoch())
-                                 .count();
-        if (seconds > 0 && seconds <= std::numeric_limits<std::uint32_t>::max()) {
-            return static_cast<std::uint32_t>(seconds);
-        }
+    if (error) {
+        return std::nullopt;
     }
-    return static_cast<std::uint32_t>(std::time(nullptr));
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
+                             std::chrono::clock_cast<std::chrono::system_clock>(written).time_since_epoch())
+                             .count();
+    if (seconds <= 0 || seconds > std::numeric_limits<std::uint32_t>::max()) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint32_t>(seconds);
 }
 
 std::string trimmed(std::string text)
@@ -246,9 +282,10 @@ std::string trimmed(std::string text)
     return text;
 }
 
-AdbResult<void> runChecked(const AdbClient& client, std::string_view serial, const std::string& command)
+AdbResult<void> runChecked(const AdbClient& client, std::string_view serial, const std::string& command,
+                           std::stop_token stop)
 {
-    AdbResult<ShellResult> result = client.shell(serial, command);
+    AdbResult<ShellResult> result = client.shell(serial, command, stop);
     if (!result) {
         return makeUnexpected(std::move(result.error()));
     }
@@ -279,7 +316,7 @@ std::string quotedList(std::string_view prefix, std::span<const std::string> pat
 
 template <typename Build>
 AdbResult<void> runBatched(const AdbClient& client, std::string_view serial, std::span<const std::string> paths,
-                           Build build)
+                           std::stop_token stop, Build build)
 {
     std::size_t first = 0;
     while (first < paths.size()) {
@@ -289,7 +326,7 @@ AdbResult<void> runBatched(const AdbClient& client, std::string_view serial, std
             length += shellQuote(paths[last]).size() + 1;
             ++last;
         }
-        if (AdbResult<void> done = runChecked(client, serial, build(paths.subspan(first, last - first))); !done) {
+        if (AdbResult<void> done = runChecked(client, serial, build(paths.subspan(first, last - first)), stop); !done) {
             return done;
         }
         first = last;
@@ -371,9 +408,9 @@ std::string_view rebootService(RebootMode mode) noexcept
     return "reboot:";
 }
 
-AdbResult<int> AdbClient::serverVersion() const
+AdbResult<int> AdbClient::serverVersion(std::stop_token stop) const
 {
-    AdbResult<std::string> text = hostQuery(m_port, "host:version");
+    AdbResult<std::string> text = hostQuery(m_port, "host:version", stop, m_timeouts.request);
     if (!text) {
         return makeUnexpected(std::move(text.error()));
     }
@@ -384,21 +421,22 @@ AdbResult<int> AdbClient::serverVersion() const
     return *version;
 }
 
-AdbResult<std::vector<DeviceEntry>> AdbClient::devices() const
+AdbResult<std::vector<DeviceEntry>> AdbClient::devices(std::stop_token stop) const
 {
-    AdbResult<std::string> text = hostQuery(m_port, "host:devices-l");
+    AdbResult<std::string> text = hostQuery(m_port, "host:devices-l", stop, m_timeouts.request);
     if (!text) {
         return makeUnexpected(std::move(text.error()));
     }
     return parseDeviceList(*text);
 }
 
-AdbResult<std::vector<std::string>> AdbClient::features(std::string_view serial) const
+AdbResult<std::vector<std::string>> AdbClient::features(std::string_view serial, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, "features");
+    AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, "features", stop, m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     AdbResult<std::string> text = readLengthPrefixed(*stream);
     if (!text) {
         return makeUnexpected(std::move(text.error()));
@@ -417,7 +455,8 @@ AdbResult<std::vector<std::string>> AdbClient::features(std::string_view serial)
 
 AdbResult<std::string> AdbClient::connect(std::string_view address, std::stop_token stop) const
 {
-    AdbResult<std::string> reply = hostServiceQuery(m_port, std::format("host:connect:{}", address), stop);
+    AdbResult<std::string> reply =
+        hostServiceQuery(m_port, std::format("host:connect:{}", address), stop, m_timeouts.wireless);
     if (!reply) {
         return reply;
     }
@@ -435,7 +474,8 @@ AdbResult<std::string> AdbClient::connect(std::string_view address, std::stop_to
 
 AdbResult<std::string> AdbClient::pair(std::string_view address, std::string_view code, std::stop_token stop) const
 {
-    AdbResult<std::string> reply = hostServiceQuery(m_port, std::format("host:pair:{}:{}", code, address), stop);
+    AdbResult<std::string> reply =
+        hostServiceQuery(m_port, std::format("host:pair:{}:{}", code, address), stop, m_timeouts.wireless);
     if (!reply) {
         return reply;
     }
@@ -447,33 +487,39 @@ AdbResult<std::string> AdbClient::pair(std::string_view address, std::string_vie
 
 AdbResult<std::vector<WirelessService>> AdbClient::wirelessServices(std::stop_token stop) const
 {
-    AdbResult<std::string> text = hostQuery(m_port, "host:mdns:services", stop);
+    AdbResult<std::string> text = hostQuery(m_port, "host:mdns:services", stop, m_timeouts.wireless);
     if (!text) {
         return makeUnexpected(std::move(text.error()));
     }
     return parseWirelessServices(*text);
 }
 
-AdbResult<void> AdbClient::disconnect(std::string_view address) const
+AdbResult<void> AdbClient::disconnect(std::string_view address, std::stop_token stop) const
 {
-    AdbResult<std::string> reply = hostQuery(m_port, std::format("host:disconnect:{}", address));
+    AdbResult<std::string> reply =
+        hostQuery(m_port, std::format("host:disconnect:{}", address), stop, m_timeouts.request);
     if (!reply) {
         return makeUnexpected(std::move(reply.error()));
     }
     return {};
 }
 
-AdbResult<std::string> AdbClient::tcpip(std::string_view serial, std::uint16_t port) const
+AdbResult<std::string> AdbClient::tcpip(std::string_view serial, std::uint16_t port, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = openService(m_port, serial, std::format("tcpip:{}", port));
+    AdbResult<TcpStream> stream =
+        openService(m_port, serial, std::format("tcpip:{}", port), stop, m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     std::string reply;
     std::array<std::uint8_t, 256> buffer{};
     while (reply.size() < kMaxTcpipReply) {
         const std::size_t received = stream->readSome(buffer);
         if (received == 0) {
+            if (stream->lastRead() != platform::IoStatus::Closed) {
+                return readFailure(*stream, "while the phone was restarting adb over Wi-Fi");
+            }
             break;
         }
         reply.append(reinterpret_cast<const char*>(buffer.data()), received);
@@ -489,7 +535,8 @@ AdbResult<std::string> AdbClient::tcpip(std::string_view serial, std::uint16_t p
 
 AdbResult<void> AdbClient::waitForDevice(std::string_view serial, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, "wait-for-any-device");
+    AdbResult<TcpStream> stream =
+        hostSerialRequest(m_port, serial, "wait-for-any-device", stop, m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -499,7 +546,7 @@ AdbResult<void> AdbClient::waitForDevice(std::string_view serial, std::stop_toke
 
 AdbResult<void> AdbClient::reboot(std::string_view serial, RebootMode mode) const
 {
-    AdbResult<TcpStream> accepted = openService(m_port, serial, rebootService(mode));
+    AdbResult<TcpStream> accepted = openService(m_port, serial, rebootService(mode), {}, m_timeouts.request);
     if (!accepted) {
         return makeUnexpected(std::move(accepted.error()));
     }
@@ -508,10 +555,12 @@ AdbResult<void> AdbClient::reboot(std::string_view serial, RebootMode mode) cons
 
 AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_view command, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = openService(m_port, serial, std::format("shell,v2,raw:{}", command));
+    AdbResult<TcpStream> stream =
+        openService(m_port, serial, std::format("shell,v2,raw:{}", command), stop, m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    stream->setReadTimeout(m_timeouts.shellIdle);
     const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     ShellResult result;
     ShellPacketParser parser;
@@ -546,7 +595,7 @@ AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_vie
         }
         const std::size_t received = stream->readSome(buffer);
         if (received == 0) {
-            return failure(AdbErrorKind::Io, "shell ended without an exit status");
+            return readFailure(*stream, "before the shell gave an exit status");
         }
         parser.feed(std::span(buffer).first(received));
     }
@@ -554,7 +603,8 @@ AdbResult<ShellResult> AdbClient::shell(std::string_view serial, std::string_vie
 
 AdbResult<ShellProcess> AdbClient::spawn(std::string_view serial, std::string_view command) const
 {
-    AdbResult<TcpStream> stream = openService(m_port, serial, std::format("shell,v2,raw:{}", command));
+    AdbResult<TcpStream> stream =
+        openService(m_port, serial, std::format("shell,v2,raw:{}", command), {}, m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -566,7 +616,8 @@ AdbResult<ShellProcess> AdbClient::spawn(std::string_view serial, std::string_vi
 AdbResult<void> AdbClient::push(std::string_view serial, std::span<const std::uint8_t> content,
                                 std::string_view remotePath, std::uint32_t permissions, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = openSync(m_port, serial, remotePath);
+    AdbResult<TcpStream> stream =
+        openSync(m_port, serial, remotePath, stop, m_timeouts.request, m_timeouts.transferIdle);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -582,18 +633,18 @@ AdbResult<void> AdbClient::push(std::string_view serial, std::span<const std::ui
         message.insert(message.end(), content.begin(), content.begin() + static_cast<std::ptrdiff_t>(chunk));
         content = content.subspan(chunk);
         if (!stream->writeAll(message)) {
-            return failure(AdbErrorKind::Io, "connection closed during push");
+            return writeFailure(*stream, "during push");
         }
         message.clear();
     }
     appendSyncHeader(message, "DONE", static_cast<std::uint32_t>(std::time(nullptr)));
     if (!stream->writeAll(message)) {
-        return failure(AdbErrorKind::Io, "connection closed during push");
+        return writeFailure(*stream, "during push");
     }
 
     std::array<std::uint8_t, 8> reply{};
     if (!stream->readExact(reply)) {
-        return failure(AdbErrorKind::Io, "connection closed before the push status");
+        return readFailure(*stream, "before the push status");
     }
     const std::uint32_t length = detail::loadLe32(reply.data() + 4);
     if (hasId(reply, "OKAY")) {
@@ -603,7 +654,7 @@ AdbResult<void> AdbClient::push(std::string_view serial, std::span<const std::ui
     if (hasId(reply, "FAIL") && length <= kSyncDataMax) {
         std::string reason(length, '\0');
         if (!reason.empty() && !stream->readExact(bytesOf(reason))) {
-            return failure(AdbErrorKind::Io, "connection closed inside the push status");
+            return readFailure(*stream, "inside the push status");
         }
         return failure(AdbErrorKind::Rejected, std::move(reason));
     }
@@ -613,7 +664,8 @@ AdbResult<void> AdbClient::push(std::string_view serial, std::span<const std::ui
 AdbResult<std::optional<RemoteFileStat>> AdbClient::stat(std::string_view serial, std::string_view remotePath,
                                                          std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = openSync(m_port, serial, remotePath);
+    AdbResult<TcpStream> stream =
+        openSync(m_port, serial, remotePath, stop, m_timeouts.request, m_timeouts.transferIdle);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -622,11 +674,11 @@ AdbResult<std::optional<RemoteFileStat>> AdbClient::stat(std::string_view serial
     appendSyncHeader(message, "STAT", static_cast<std::uint32_t>(remotePath.size()));
     message.insert(message.end(), remotePath.begin(), remotePath.end());
     if (!stream->writeAll(message)) {
-        return failure(AdbErrorKind::Io, "connection closed during stat");
+        return writeFailure(*stream, "during stat");
     }
     std::array<std::uint8_t, 16> reply{};
     if (!stream->readExact(reply)) {
-        return failure(AdbErrorKind::Io, "connection closed before the stat reply");
+        return readFailure(*stream, "before the stat reply");
     }
     if (!hasId(reply, "STAT")) {
         return failure(AdbErrorKind::Protocol, "unexpected stat reply");
@@ -643,7 +695,8 @@ AdbResult<std::optional<RemoteFileStat>> AdbClient::stat(std::string_view serial
 AdbResult<std::uint16_t> AdbClient::forward(std::string_view serial, std::string_view remote,
                                             std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, std::format("forward:tcp:0;{}", remote));
+    AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, std::format("forward:tcp:0;{}", remote), stop,
+                                                    m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -664,7 +717,8 @@ AdbResult<std::uint16_t> AdbClient::forward(std::string_view serial, std::string
 
 AdbResult<void> AdbClient::removeForward(std::string_view serial, std::uint16_t localPort, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = hostSerialRequest(m_port, serial, std::format("killforward:tcp:{}", localPort));
+    AdbResult<TcpStream> stream =
+        hostSerialRequest(m_port, serial, std::format("killforward:tcp:{}", localPort), stop, m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -672,40 +726,47 @@ AdbResult<void> AdbClient::removeForward(std::string_view serial, std::uint16_t 
     return readStatus(*stream);
 }
 
-AdbResult<void> AdbClient::reverse(std::string_view serial, std::string_view remote, std::uint16_t localPort) const
+AdbResult<void> AdbClient::reverse(std::string_view serial, std::string_view remote, std::uint16_t localPort,
+                                   std::stop_token stop) const
 {
     AdbResult<TcpStream> stream =
-        openService(m_port, serial, std::format("reverse:forward:{};tcp:{}", remote, localPort));
+        openService(m_port, serial, std::format("reverse:forward:{};tcp:{}", remote, localPort), stop,
+                    m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     return readStatus(*stream);
 }
 
-AdbResult<void> AdbClient::removeReverse(std::string_view serial, std::string_view remote) const
+AdbResult<void> AdbClient::removeReverse(std::string_view serial, std::string_view remote, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = openService(m_port, serial, std::format("reverse:killforward:{}", remote));
+    AdbResult<TcpStream> stream = openService(m_port, serial, std::format("reverse:killforward:{}", remote), stop,
+                                              m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     return readStatus(*stream);
 }
 
-AdbResult<std::vector<ForwardEntry>> AdbClient::forwards() const
+AdbResult<std::vector<ForwardEntry>> AdbClient::forwards(std::stop_token stop) const
 {
-    AdbResult<std::string> text = hostQuery(m_port, "host:list-forward");
+    AdbResult<std::string> text = hostQuery(m_port, "host:list-forward", stop, m_timeouts.request);
     if (!text) {
         return makeUnexpected(std::move(text.error()));
     }
     return parseForwardList(*text);
 }
 
-AdbResult<std::vector<ForwardEntry>> AdbClient::reverses(std::string_view serial) const
+AdbResult<std::vector<ForwardEntry>> AdbClient::reverses(std::string_view serial, std::stop_token stop) const
 {
-    AdbResult<TcpStream> stream = openService(m_port, serial, "reverse:list-forward");
+    AdbResult<TcpStream> stream =
+        openService(m_port, serial, "reverse:list-forward", stop, m_timeouts.request);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
+    const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     AdbResult<std::string> text = readLengthPrefixed(*stream);
     if (!text) {
         return makeUnexpected(std::move(text.error()));
@@ -716,25 +777,26 @@ AdbResult<std::vector<ForwardEntry>> AdbClient::reverses(std::string_view serial
 AdbResult<std::vector<RemoteEntry>> AdbClient::list(std::string_view serial, std::string_view remoteDir,
                                                      std::stop_token stop) const
 {
-    AdbResult<std::vector<std::string>> supported = features(serial);
+    AdbResult<std::vector<std::string>> supported = features(serial, stop);
     if (!supported) {
         return makeUnexpected(std::move(supported.error()));
     }
     const bool v2 = hasFeature(*supported, "ls_v2");
-    AdbResult<TcpStream> stream = openSync(m_port, serial, remoteDir);
+    AdbResult<TcpStream> stream =
+        openSync(m_port, serial, remoteDir, stop, m_timeouts.request, m_timeouts.transferIdle);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
     const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     if (!sendSyncRequest(*stream, v2 ? "LIS2" : "LIST", remoteDir)) {
-        return failure(AdbErrorKind::Io, "connection closed during list");
+        return writeFailure(*stream, "during list");
     }
     const std::size_t entrySize = v2 ? kListEntryV2 : kListEntryV1;
     std::array<std::uint8_t, kListEntryV2> header{};
     std::vector<RemoteEntry> entries;
     for (;;) {
         if (!stream->readExact(std::span(header).first(kSyncHeader))) {
-            return failure(AdbErrorKind::Io, "connection closed inside the list");
+            return readFailure(*stream, "inside the list");
         }
         if (hasId(header, "FAIL")) {
             return syncFailure(*stream, detail::loadLe32(header.data() + 4), "list");
@@ -744,7 +806,7 @@ AdbResult<std::vector<RemoteEntry>> AdbClient::list(std::string_view serial, std
             return failure(AdbErrorKind::Protocol, "unexpected list entry");
         }
         if (!stream->readExact(std::span(header).subspan(kSyncHeader, entrySize - kSyncHeader))) {
-            return failure(AdbErrorKind::Io, "connection closed inside a list entry");
+            return readFailure(*stream, "inside a list entry");
         }
         if (done) {
             break;
@@ -755,7 +817,7 @@ AdbResult<std::vector<RemoteEntry>> AdbClient::list(std::string_view serial, std
         }
         std::string name(nameLength, '\0');
         if (!name.empty() && !stream->readExact(bytesOf(name))) {
-            return failure(AdbErrorKind::Io, "connection closed inside a list entry name");
+            return readFailure(*stream, "inside a list entry name");
         }
         RemoteEntry entry;
         if (v2) {
@@ -793,12 +855,20 @@ AdbResult<void> AdbClient::pushFile(std::string_view serial, const std::filesyst
     if (!file) {
         return failure(AdbErrorKind::Io, "the local file cannot be read");
     }
-    const std::string pathAndMode = std::format("{},{}", remote, kRegularFile | localMode(local));
+    const std::optional<std::uint32_t> mode = localMode(local);
+    if (!mode) {
+        return failure(AdbErrorKind::Io, "the permissions of the local file cannot be read");
+    }
+    const std::optional<std::uint32_t> modified = localModified(local);
+    if (!modified) {
+        return failure(AdbErrorKind::Io, "the last write time of the local file cannot be read");
+    }
+    const std::string pathAndMode = std::format("{},{}", remote, kRegularFile | *mode);
     if (pathAndMode.size() > kSyncPathMax) {
         return failure(AdbErrorKind::Protocol, "remote path is too long");
     }
-    const std::uint32_t modified = localModified(local);
-    AdbResult<TcpStream> stream = openSync(m_port, serial, remote);
+    AdbResult<TcpStream> stream =
+        openSync(m_port, serial, remote, stop, m_timeouts.request, m_timeouts.transferIdle);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
@@ -823,7 +893,7 @@ AdbResult<void> AdbClient::pushFile(std::string_view serial, const std::filesyst
             const auto* bytes = reinterpret_cast<const std::uint8_t*>(chunk.data());
             message.insert(message.end(), bytes, bytes + got);
             if (!stream->writeAll(message)) {
-                return interrupted(stop, "connection closed during push");
+                return writeFailure(*stream, "during push");
             }
             message.clear();
             done += got;
@@ -841,14 +911,13 @@ AdbResult<void> AdbClient::pushFile(std::string_view serial, const std::filesyst
     if (stop.stop_requested()) {
         return interrupted(stop, "push stopped");
     }
-    appendSyncHeader(message, "DONE", modified);
+    appendSyncHeader(message, "DONE", *modified);
     if (!stream->writeAll(message)) {
-        return interrupted(stop, "connection closed during push");
+        return writeFailure(*stream, "during push");
     }
-    stream->setReadTimeout(kTransferFinishTimeout);
     std::array<std::uint8_t, kSyncHeader> reply{};
     if (!stream->readExact(reply)) {
-        return interrupted(stop, "connection closed before the push status");
+        return readFailure(*stream, "before the push status");
     }
     if (hasId(reply, "OKAY")) {
         quitSync(*stream);
@@ -864,22 +933,20 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
                                     const std::filesystem::path& local, TransferProgress progress,
                                     std::stop_token stop) const
 {
-    AdbResult<std::vector<std::string>> supported = features(serial);
+    AdbResult<std::vector<std::string>> supported = features(serial, stop);
     if (!supported) {
         return makeUnexpected(std::move(supported.error()));
     }
     const bool statV2 = hasFeature(*supported, "stat_v2");
     const bool recvV2 = hasFeature(*supported, "sendrecv_v2");
-    AdbResult<TcpStream> stream = openSync(m_port, serial, remote);
+    AdbResult<TcpStream> stream =
+        openSync(m_port, serial, remote, stop, m_timeouts.request, m_timeouts.transferIdle);
     if (!stream) {
         return makeUnexpected(std::move(stream.error()));
     }
     const std::stop_callback cancel(stop, [&stream] { stream->interrupt(); });
     AdbResult<SyncStat> info = syncStat(*stream, remote, statV2);
     if (!info) {
-        if (stop.stop_requested()) {
-            return interrupted(stop, {});
-        }
         return makeUnexpected(std::move(info.error()));
     }
     if (info->mode == 0) {
@@ -907,7 +974,7 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
     }
     if (!stream->writeAll(request)) {
         discard();
-        return interrupted(stop, "connection closed during pull");
+        return writeFailure(*stream, "during pull");
     }
     const std::uint64_t total = info->size;
     std::uint64_t done = 0;
@@ -919,7 +986,7 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
     for (;;) {
         if (!stream->readExact(header)) {
             discard();
-            return interrupted(stop, "connection closed during pull");
+            return readFailure(*stream, "during pull");
         }
         const std::uint32_t length = detail::loadLe32(header.data() + 4);
         if (hasId(header, "DONE")) {
@@ -935,7 +1002,7 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
         }
         if (!stream->readExact(std::span(chunk).first(length))) {
             discard();
-            return interrupted(stop, "connection closed during pull");
+            return readFailure(*stream, "during pull");
         }
         file.write(reinterpret_cast<const char*>(chunk.data()), static_cast<std::streamsize>(length));
         if (!file) {
@@ -982,29 +1049,32 @@ std::string AdbClient::makeFoldersCommand(std::span<const std::string> remoteDir
     return quotedList("mkdir -p", remoteDirs);
 }
 
-AdbResult<void> AdbClient::removePaths(std::string_view serial, std::span<const std::string> remotePaths) const
+AdbResult<void> AdbClient::removePaths(std::string_view serial, std::span<const std::string> remotePaths,
+                                      std::stop_token stop) const
 {
     if (!std::ranges::all_of(remotePaths, [](const std::string& path) { return removablePath(path); })) {
         return failure(AdbErrorKind::Protocol, "only absolute paths below the root can be removed");
     }
-    return runBatched(*this, serial, remotePaths,
+    return runBatched(*this, serial, remotePaths, stop,
                       [](std::span<const std::string> batch) { return removeCommand(batch); });
 }
 
-AdbResult<void> AdbClient::renamePath(std::string_view serial, std::string_view from, std::string_view to) const
+AdbResult<void> AdbClient::renamePath(std::string_view serial, std::string_view from, std::string_view to,
+                                     std::stop_token stop) const
 {
     if (!removablePath(from) || !removablePath(to)) {
         return failure(AdbErrorKind::Protocol, "only absolute paths below the root can be renamed");
     }
-    return runChecked(*this, serial, renameCommand(from, to));
+    return runChecked(*this, serial, renameCommand(from, to), stop);
 }
 
-AdbResult<void> AdbClient::makeFolders(std::string_view serial, std::span<const std::string> remoteDirs) const
+AdbResult<void> AdbClient::makeFolders(std::string_view serial, std::span<const std::string> remoteDirs,
+                                      std::stop_token stop) const
 {
     if (!std::ranges::all_of(remoteDirs, [](const std::string& path) { return removablePath(path); })) {
         return failure(AdbErrorKind::Protocol, "only absolute paths below the root can be made");
     }
-    return runBatched(*this, serial, remoteDirs,
+    return runBatched(*this, serial, remoteDirs, stop,
                       [](std::span<const std::string> batch) { return makeFoldersCommand(batch); });
 }
 
