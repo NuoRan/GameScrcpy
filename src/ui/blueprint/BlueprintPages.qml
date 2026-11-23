@@ -86,6 +86,17 @@ Item {
                     strip.pageChosen(tab.modelData.key ?? "")
             }
             onDoubleClicked: strip.startRename(tab.modelData)
+            Keys.onPressed: event => {
+                if (tab.renamingHere || !strip.canEditPage(tab.modelData))
+                    return
+                if (event.key === Qt.Key_F2) {
+                    strip.startRename(tab.modelData)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Delete) {
+                    strip.pageDeleted(tab.modelData.key ?? "")
+                    event.accepted = true
+                }
+            }
 
             background: Rectangle {
                 color: tab.selected ? Theme.colors.stateHover : "transparent"

@@ -426,6 +426,28 @@ Item {
             compare(renameTabs.renaming, "")
         }
 
+        function test_r10_aFocusedEventTabTakesF2AndDelete() {
+            const tab = findChild(renameTabs, "bpPage_g2")
+            verify(tab !== null)
+            tab.forceActiveFocus()
+            keyClick(Qt.Key_F2)
+            const field = findChild(renameTabs, "bpPageRename_g2")
+            tryVerify(() => field.visible && field.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !field.visible)
+            compare(renamedPages.count, 0)
+            tab.forceActiveFocus()
+            keyClick(Qt.Key_Delete)
+            compare(deletedPages.count, 1)
+            compare(deletedPages.signalArguments[0][0], "g2")
+            const other = findChild(renameTabs, "bpPage_m1")
+            other.forceActiveFocus()
+            keyClick(Qt.Key_Delete)
+            keyClick(Qt.Key_F2)
+            compare(deletedPages.count, 1)
+            compare(renameTabs.renaming, "")
+        }
+
         function test_detailsEditFields() {
             compare(findChild(details, "bpDetailsTitle").text, "按键事件")
             const segments = findChild(details, "bpFieldSegments_when")
