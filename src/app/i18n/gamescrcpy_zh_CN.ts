@@ -20,8 +20,8 @@
         <translation>诊断信息</translation>
     </message>
     <message>
-        <source>Saves the logs, the settings, the device list and the newest crash report in one zip file to attach to a problem report. Serial numbers, addresses, user names, Wi-Fi names and clipboard text are taken out.</source>
-        <translation>把日志、设置、设备列表和最近一次崩溃报告存成一个 zip 文件，可附在问题反馈里。序列号、地址、用户名、Wi-Fi 名称和剪贴板内容会被去掉。</translation>
+        <source>Logs, settings and the newest crash report in one zip file, with personal details taken out.</source>
+        <translation>把日志、设置和最新的崩溃报告打成一个 zip 文件，个人信息已去掉。</translation>
     </message>
     <message>
         <source>Export diagnostics…</source>
@@ -879,10 +879,6 @@
         <source>Thinking…</source>
         <translation>思考中…</translation>
     </message>
-    <message>
-        <source>It knows the help, the blocks, the settings, the shortcuts and what you have open here, and reads the connection log when a phone won&apos;t connect. It can place keys, write and test logic and blueprints, and make tasks and components. Its changes wait in a draft until you apply them.</source>
-        <translation>它了解帮助、方块、设置、快捷键和你在这里打开的东西，手机连不上时会读连接日志帮你排查；能摆放键位、编写并测试逻辑与蓝图、建任务和组件。它的改动先放进草稿，你采用后才生效。</translation>
-    </message>
     <message numerus="yes">
         <source>Thought for %n second(s)</source>
         <translation>
@@ -1132,12 +1128,6 @@
         <source>Anthropic</source>
         <translation>Anthropic</translation>
     </message>
-    <message numerus="yes">
-        <source>Every conversation with the assistant is kept on this computer. The newest %n are in the Recent menu of the assistant; all of them are in its own window.</source>
-        <translation>
-            <numerusform>和小助手的所有对话都保存在这台电脑上。最新的 %n 段在小助手的“最近对话”菜单里，全部对话在它的单独窗口里。</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Show all</source>
         <translation>查看全部</translation>
@@ -1171,10 +1161,6 @@
         <translation>API Key</translation>
     </message>
     <message>
-        <source>Kept in Windows Credential Manager under %1 and never shown again. A service on this computer, such as Ollama, may need none.</source>
-        <translation>保存在 Windows 凭据管理器里（目标名 %1），不会再显示出来。本机上的服务（如 Ollama）可能不需要 Key。</translation>
-    </message>
-    <message>
         <source>A key is saved.</source>
         <translation>已保存 Key。</translation>
     </message>
@@ -1203,24 +1189,12 @@
         <translation>每次回答前都会先思考</translation>
     </message>
     <message>
-        <source>This model always thinks first and cannot be told not to; the assistant shows the thinking above the answer.</source>
-        <translation>这个模型总会先思考，没法关掉；小助手会把思考过程显示在回答上方。</translation>
-    </message>
-    <message>
         <source>Long context</source>
         <translation>长上下文</translation>
     </message>
     <message>
-        <source>This model always reads up to a million tokens of the conversation, so there is nothing to turn on.</source>
-        <translation>这个模型本来就能读入对话里最多 100 万 token，不用另外开。</translation>
-    </message>
-    <message>
         <source>Test connection</source>
         <translation>测试连接</translation>
-    </message>
-    <message>
-        <source>Sends one short message with these settings and shows whether the service answers.</source>
-        <translation>用这些设置发一条最短的消息，显示服务是否有回应。</translation>
     </message>
     <message>
         <source>Waiting for the service…</source>
@@ -1293,6 +1267,14 @@
     <message>
         <source>None yet</source>
         <translation>还没有</translation>
+    </message>
+    <message>
+        <source>Kept in Windows Credential Manager.</source>
+        <translation>保存在 Windows 凭据管理器里。</translation>
+    </message>
+    <message>
+        <source>Always on for this model.</source>
+        <translation>这个模型总是开着。</translation>
     </message>
     <message numerus="yes">
         <source>%n saved</source>
@@ -1465,16 +1447,12 @@
         <translation>在独立显示器上启动</translation>
     </message>
     <message>
-        <source>Opens in its own window; the phone&apos;s screen is not affected</source>
-        <translation>在单独的窗口里打开，手机屏幕不受影响</translation>
-    </message>
-    <message>
         <source>Open the desktop on an independent display</source>
         <translation>在独立显示器上打开桌面</translation>
     </message>
     <message>
-        <source>The phone&apos;s home screen in its own window</source>
-        <translation>在单独的窗口里显示手机桌面</translation>
+        <source>Opens in its own window</source>
+        <translation>在单独的窗口里打开</translation>
     </message>
     <message>
         <source>Force stop</source>
@@ -2181,16 +2159,1564 @@
         <translation>重复</translation>
     </message>
     <message>
+        <source>Reverse</source>
+        <translation>反转</translation>
+    </message>
+    <message>
+        <source>Is Empty</source>
+        <translation>是否为空</translation>
+    </message>
+    <message>
+        <source>Equal (Ignore Case)</source>
+        <translation>等于（忽略大小写）</translation>
+    </message>
+    <message>
+        <source>Get Character</source>
+        <translation>获取字符</translation>
+    </message>
+    <message>
+        <source>Find Last</source>
+        <translation>从后查找</translation>
+    </message>
+    <message>
+        <source>Right Pad</source>
+        <translation>右侧补齐</translation>
+    </message>
+    <message>
+        <source>Number to Text</source>
+        <translation>数字转文字</translation>
+    </message>
+    <message>
         <source>Print String</source>
         <translation>打印文字</translation>
+    </message>
+    <message>
+        <source>Radians</source>
+        <translation>弧度</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>网格</translation>
+    </message>
+    <message>
+        <source>Delta Time</source>
+        <translation>时间增量</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>速度</translation>
+    </message>
+    <message>
+        <source>Shift</source>
+        <translation>移位数</translation>
+    </message>
+    <message>
+        <source>On %1</source>
+        <translation>%1 时</translation>
+    </message>
+    <message>
+        <source>Event dispatcher</source>
+        <translation>事件分派器</translation>
+    </message>
+    <message>
+        <source>Choose the event dispatcher</source>
+        <translation>选择事件分派器</translation>
+    </message>
+    <message>
+        <source>Date &amp; Time</source>
+        <translation>日期与时间</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>现在</translation>
+    </message>
+    <message>
+        <source>Make Date Time</source>
+        <translation>创建日期时间</translation>
+    </message>
+    <message>
+        <source>Break Date Time</source>
+        <translation>拆分日期时间</translation>
+    </message>
+    <message>
+        <source>Format Date Time</source>
+        <translation>格式化日期时间</translation>
+    </message>
+    <message>
+        <source>Add Time</source>
+        <translation>加上时间</translation>
+    </message>
+    <message>
+        <source>Time Between</source>
+        <translation>相隔时间</translation>
+    </message>
+    <message>
+        <source>Start of Day</source>
+        <translation>当天零点</translation>
+    </message>
+    <message>
+        <source>Today At</source>
+        <translation>今天的某时刻</translation>
+    </message>
+    <message>
+        <source>Is Time of Day Between</source>
+        <translation>时刻是否在范围内</translation>
+    </message>
+    <message>
+        <source>Year</source>
+        <translation>年</translation>
+    </message>
+    <message>
+        <source>Month</source>
+        <translation>月</translation>
+    </message>
+    <message>
+        <source>Day</source>
+        <translation>日</translation>
+    </message>
+    <message>
+        <source>Hour</source>
+        <translation>时</translation>
+    </message>
+    <message>
+        <source>Minute</source>
+        <translation>分</translation>
+    </message>
+    <message>
+        <source>Second</source>
+        <translation>秒</translation>
+    </message>
+    <message>
+        <source>Millisecond</source>
+        <translation>毫秒</translation>
+    </message>
+    <message>
+        <source>Day of Week</source>
+        <translation>星期几</translation>
+    </message>
+    <message>
+        <source>Day of Year</source>
+        <translation>一年中的第几天</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>数量</translation>
+    </message>
+    <message>
+        <source>Milliseconds</source>
+        <translation>毫秒</translation>
+    </message>
+    <message>
+        <source>Seconds</source>
+        <translation>秒</translation>
+    </message>
+    <message>
+        <source>Minutes</source>
+        <translation>分钟</translation>
+    </message>
+    <message>
+        <source>Hours</source>
+        <translation>小时</translation>
+    </message>
+    <message>
+        <source>Days</source>
+        <translation>天</translation>
+    </message>
+    <message>
+        <source>Abort Signal</source>
+        <translation>中止信号</translation>
+    </message>
+    <message>
+        <source>Action</source>
+        <translation>动作</translation>
+    </message>
+    <message>
+        <source>AI Ask Options</source>
+        <translation>AI 提问选项</translation>
+    </message>
+    <message>
+        <source>Ask Options</source>
+        <translation>输入框选项</translation>
+    </message>
+    <message>
+        <source>Binding</source>
+        <translation>绑定</translation>
+    </message>
+    <message>
+        <source>BLE Characteristic</source>
+        <translation>蓝牙特征</translation>
+    </message>
+    <message>
+        <source>BLE Device</source>
+        <translation>蓝牙设备</translation>
+    </message>
+    <message>
+        <source>BLE Service</source>
+        <translation>蓝牙服务</translation>
+    </message>
+    <message>
+        <source>BLE Write Options</source>
+        <translation>蓝牙写入选项</translation>
+    </message>
+    <message>
+        <source>Box Options</source>
+        <translation>方框选项</translation>
+    </message>
+    <message>
+        <source>Built-In Class</source>
+        <translation>内置类</translation>
+    </message>
+    <message>
+        <source>Captured Image</source>
+        <translation>截图</translation>
+    </message>
+    <message>
+        <source>Cell Event</source>
+        <translation>格子事件</translation>
+    </message>
+    <message>
+        <source>Change Options</source>
+        <translation>变化选项</translation>
+    </message>
+    <message>
+        <source>Color Options</source>
+        <translation>颜色选项</translation>
+    </message>
+    <message>
+        <source>Component Class</source>
+        <translation>组件类</translation>
+    </message>
+    <message>
+        <source>Component Finger</source>
+        <translation>组件手指</translation>
+    </message>
+    <message>
+        <source>Component Options</source>
+        <translation>组件选项</translation>
+    </message>
+    <message>
+        <source>Component Setting</source>
+        <translation>组件设置</translation>
+    </message>
+    <message>
+        <source>Confirm Options</source>
+        <translation>确认框选项</translation>
+    </message>
+    <message>
+        <source>Component Event Data</source>
+        <translation>组件事件数据</translation>
+    </message>
+    <message>
+        <source>Component Info</source>
+        <translation>组件信息</translation>
+    </message>
+    <message>
+        <source>Convert Input</source>
+        <translation>转换输入</translation>
+    </message>
+    <message>
+        <source>Convert Output</source>
+        <translation>转换输出</translation>
+    </message>
+    <message>
+        <source>Device Close Event</source>
+        <translation>设备关闭事件</translation>
+    </message>
+    <message>
+        <source>Device Data Event</source>
+        <translation>设备数据事件</translation>
+    </message>
+    <message>
+        <source>Device Info</source>
+        <translation>设备信息</translation>
+    </message>
+    <message>
+        <source>Device Notify Event</source>
+        <translation>设备通知事件</translation>
+    </message>
+    <message>
+        <source>Device Report Event</source>
+        <translation>设备报告事件</translation>
+    </message>
+    <message>
+        <source>Direction Event</source>
+        <translation>方向事件</translation>
+    </message>
+    <message>
+        <source>Drawing</source>
+        <translation>绘图</translation>
+    </message>
+    <message>
+        <source>Extension Job</source>
+        <translation>扩展任务</translation>
+    </message>
+    <message>
+        <source>File Filter</source>
+        <translation>文件类型</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>File Pick Options</source>
+        <translation>选择文件选项</translation>
+    </message>
+    <message>
+        <source>Find Options</source>
+        <translation>查找选项</translation>
+    </message>
+    <message>
+        <source>Finger</source>
+        <translation>手指</translation>
+    </message>
+    <message>
+        <source>Folder Entry</source>
+        <translation>文件夹条目</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>文件夹</translation>
+    </message>
+    <message>
+        <source>Foreground App</source>
+        <translation>前台应用</translation>
+    </message>
+    <message>
+        <source>Global Change</source>
+        <translation>全局变量变化</translation>
+    </message>
+    <message>
+        <source>Hardware Claim Options</source>
+        <translation>硬件占用选项</translation>
+    </message>
+    <message>
+        <source>Hardware Device</source>
+        <translation>硬件设备</translation>
+    </message>
+    <message>
+        <source>Hardware Filter</source>
+        <translation>硬件筛选</translation>
+    </message>
+    <message>
+        <source>Hardware Info</source>
+        <translation>硬件信息</translation>
+    </message>
+    <message>
+        <source>Hardware Request</source>
+        <translation>硬件申请</translation>
+    </message>
+    <message>
+        <source>HID Device</source>
+        <translation>HID 设备</translation>
+    </message>
+    <message>
+        <source>Key Hint</source>
+        <translation>按键提示</translation>
+    </message>
+    <message>
+        <source>Input Box</source>
+        <translation>输入框</translation>
+    </message>
+    <message>
+        <source>Input Source</source>
+        <translation>输入来源</translation>
+    </message>
+    <message>
+        <source>Blueprint Interface</source>
+        <translation>蓝图接口</translation>
+    </message>
+    <message>
+        <source>Key Listen Options</source>
+        <translation>按键监听选项</translation>
+    </message>
+    <message>
+        <source>Launch Options</source>
+        <translation>启动选项</translation>
+    </message>
+    <message>
+        <source>Listen Options</source>
+        <translation>监听选项</translation>
+    </message>
+    <message>
+        <source>Machine Step</source>
+        <translation>状态机步骤</translation>
+    </message>
+    <message>
+        <source>Mark Options</source>
+        <translation>标记选项</translation>
+    </message>
+    <message>
+        <source>MCP Tool Spec</source>
+        <translation>MCP 工具说明</translation>
+    </message>
+    <message>
+        <source>Media Frame Options</source>
+        <translation>媒体帧选项</translation>
+    </message>
+    <message>
+        <source>Network Close Event</source>
+        <translation>网络关闭事件</translation>
+    </message>
+    <message>
+        <source>Network Fetch Options</source>
+        <translation>网络请求选项</translation>
+    </message>
+    <message>
+        <source>Network Listen Options</source>
+        <translation>网络监听选项</translation>
+    </message>
+    <message>
+        <source>Network Message Event</source>
+        <translation>网络消息事件</translation>
+    </message>
+    <message>
+        <source>Network Request</source>
+        <translation>网络请求</translation>
+    </message>
+    <message>
+        <source>Network Response</source>
+        <translation>网络响应</translation>
+    </message>
+    <message>
+        <source>Network Server</source>
+        <translation>网络服务</translation>
+    </message>
+    <message>
+        <source>Network Socket</source>
+        <translation>网络连接</translation>
+    </message>
+    <message>
+        <source>Network Socket Options</source>
+        <translation>网络连接选项</translation>
+    </message>
+    <message>
+        <source>Number Setting Options</source>
+        <translation>数值设置选项</translation>
+    </message>
+    <message>
+        <source>On Change Options</source>
+        <translation>变化监听选项</translation>
+    </message>
+    <message>
+        <source>Parameter Options</source>
+        <translation>参数选项</translation>
+    </message>
+    <message>
+        <source>Picture Path</source>
+        <translation>画面路径</translation>
+    </message>
+    <message>
+        <source>Pixel Match Options</source>
+        <translation>像素比较选项</translation>
+    </message>
+    <message>
+        <source>Pixel Options</source>
+        <translation>像素选项</translation>
+    </message>
+    <message>
+        <source>Profile Info</source>
+        <translation>方案信息</translation>
+    </message>
+    <message>
+        <source>Setting Options</source>
+        <translation>设置选项</translation>
+    </message>
+    <message>
+        <source>Read Text Options</source>
+        <translation>识别文字选项</translation>
+    </message>
+    <message>
+        <source>Serial Device</source>
+        <translation>串口设备</translation>
+    </message>
+    <message>
+        <source>Serial Options</source>
+        <translation>串口选项</translation>
+    </message>
+    <message>
+        <source>Serial Signals</source>
+        <translation>串口信号线</translation>
+    </message>
+    <message>
+        <source>Service Context</source>
+        <translation>服务上下文</translation>
+    </message>
+    <message>
+        <source>Speech Engine Info</source>
+        <translation>语音引擎信息</translation>
+    </message>
+    <message>
+        <source>Speech Heard</source>
+        <translation>听到的语音</translation>
+    </message>
+    <message>
+        <source>Speech Listen Options</source>
+        <translation>语音监听选项</translation>
+    </message>
+    <message>
+        <source>Speech Listener</source>
+        <translation>语音监听</translation>
+    </message>
+    <message>
+        <source>Speech Say Options</source>
+        <translation>朗读选项</translation>
+    </message>
+    <message>
+        <source>Speech Voice</source>
+        <translation>语音</translation>
+    </message>
+    <message>
+        <source>Speech Voices Options</source>
+        <translation>语音列表选项</translation>
+    </message>
+    <message>
+        <source>Task Class</source>
+        <translation>任务类</translation>
+    </message>
+    <message>
+        <source>Task Context</source>
+        <translation>任务上下文</translation>
+    </message>
+    <message>
+        <source>Task Parameter</source>
+        <translation>任务参数</translation>
+    </message>
+    <message>
+        <source>Text Options</source>
+        <translation>文字选项</translation>
+    </message>
+    <message>
+        <source>Text Result</source>
+        <translation>识别结果</translation>
+    </message>
+    <message>
+        <source>Button</source>
+        <translation>按钮</translation>
+    </message>
+    <message>
+        <source>Canvas</source>
+        <translation>画布</translation>
+    </message>
+    <message>
+        <source>Chart</source>
+        <translation>图表</translation>
+    </message>
+    <message>
+        <source>Choice</source>
+        <translation>单选</translation>
+    </message>
+    <message>
+        <source>Choice Event</source>
+        <translation>选择事件</translation>
+    </message>
+    <message>
+        <source>Column</source>
+        <translation>列</translation>
+    </message>
+    <message>
+        <source>Card Menu</source>
+        <translation>卡片菜单</translation>
+    </message>
+    <message>
+        <source>Device Item</source>
+        <translation>设备条目</translation>
+    </message>
+    <message>
+        <source>UI Event</source>
+        <translation>界面事件</translation>
+    </message>
+    <message>
+        <source>Input Field</source>
+        <translation>文本框</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>分组</translation>
+    </message>
+    <message>
+        <source>Key-Value Rows</source>
+        <translation>键值列表</translation>
+    </message>
+    <message>
+        <source>Key-Value Row</source>
+        <translation>键值行</translation>
+    </message>
+    <message>
+        <source>List Item</source>
+        <translation>列表项</translation>
+    </message>
+    <message>
+        <source>Menu Item</source>
+        <translation>菜单项</translation>
+    </message>
+    <message>
+        <source>Number Field</source>
+        <translation>数字框</translation>
+    </message>
+    <message>
+        <source>Side Panel</source>
+        <translation>侧边面板</translation>
+    </message>
+    <message>
+        <source>Progress Bar</source>
+        <translation>进度条</translation>
+    </message>
+    <message>
+        <source>QR Code</source>
+        <translation>二维码</translation>
+    </message>
+    <message>
+        <source>Row</source>
+        <translation>行</translation>
+    </message>
+    <message>
+        <source>Divider</source>
+        <translation>分隔线</translation>
+    </message>
+    <message>
+        <source>Chart Series</source>
+        <translation>图表数据组</translation>
+    </message>
+    <message>
+        <source>Slider</source>
+        <translation>滑块</translation>
+    </message>
+    <message>
+        <source>Status Widget</source>
+        <translation>状态小部件</translation>
+    </message>
+    <message>
+        <source>Status Icon</source>
+        <translation>状态图标</translation>
+    </message>
+    <message>
+        <source>Status Row</source>
+        <translation>状态行</translation>
+    </message>
+    <message>
+        <source>Step List</source>
+        <translation>步骤列表</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>表格</translation>
+    </message>
+    <message>
+        <source>Toolbar Button</source>
+        <translation>工具栏按钮</translation>
+    </message>
+    <message>
+        <source>Toolbar State</source>
+        <translation>工具栏状态</translation>
+    </message>
+    <message>
+        <source>Tray Menu</source>
+        <translation>托盘菜单</translation>
+    </message>
+    <message>
+        <source>Until Options</source>
+        <translation>等待条件选项</translation>
+    </message>
+    <message>
+        <source>Variable Change</source>
+        <translation>变量变化</translation>
+    </message>
+    <message>
+        <source>Recognized Class</source>
+        <translation>识别类别</translation>
+    </message>
+    <message>
+        <source>Vision Engine</source>
+        <translation>识别引擎</translation>
+    </message>
+    <message>
+        <source>Vision Engine Info</source>
+        <translation>识别引擎信息</translation>
+    </message>
+    <message>
+        <source>Wait Options</source>
+        <translation>等待选项</translation>
+    </message>
+    <message>
+        <source>Watch Options</source>
+        <translation>监视选项</translation>
+    </message>
+    <message>
+        <source>Wheel Choice</source>
+        <translation>轮盘选择</translation>
+    </message>
+    <message>
+        <source>Extension</source>
+        <translation>扩展</translation>
+    </message>
+    <message>
+        <source>Aborted</source>
+        <translation>已中止</translation>
+    </message>
+    <message>
+        <source>Add Event Listener</source>
+        <translation>添加事件监听</translation>
+    </message>
+    <message>
+        <source>On Abort</source>
+        <translation>中止时</translation>
+    </message>
+    <message>
+        <source>Remove Event Listener</source>
+        <translation>移除事件监听</translation>
+    </message>
+    <message>
+        <source>Throw If Aborted</source>
+        <translation>已中止时报错</translation>
+    </message>
+    <message>
+        <source>Until</source>
+        <translation>等到</translation>
+    </message>
+    <message>
+        <source>Dispose</source>
+        <translation>释放</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Is Still Open</source>
+        <translation>是否仍打开</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>On Close</source>
+        <translation>关闭时</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>读取</translation>
+    </message>
+    <message>
+        <source>Get Services</source>
+        <translation>获取服务</translation>
+    </message>
+    <message>
+        <source>Subscribe</source>
+        <translation>订阅</translation>
+    </message>
+    <message>
+        <source>Write</source>
+        <translation>写入</translation>
+    </message>
+    <message>
+        <source>Implements</source>
+        <translation>实现的接口</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>新建</translation>
     </message>
     <message>
         <source>Width</source>
         <translation>宽</translation>
     </message>
     <message>
+        <source>Bind Setting</source>
+        <translation>绑定设置</translation>
+    </message>
+    <message>
+        <source>Make Event</source>
+        <translation>创建事件</translation>
+    </message>
+    <message>
+        <source>Input Keys</source>
+        <translation>输入按键</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Move To</source>
+        <translation>移动到</translation>
+    </message>
+    <message>
+        <source>Lift</source>
+        <translation>抬起</translation>
+    </message>
+    <message>
+        <source>Bytes</source>
+        <translation>字节</translation>
+    </message>
+    <message>
+        <source>JSON</source>
+        <translation>JSON</translation>
+    </message>
+    <message>
+        <source>Follow</source>
+        <translation>跟踪</translation>
+    </message>
+    <message>
+        <source>On Log</source>
+        <translation>有日志时</translation>
+    </message>
+    <message>
+        <source>On Output</source>
+        <translation>输出时</translation>
+    </message>
+    <message>
+        <source>On Progress</source>
+        <translation>进度变化时</translation>
+    </message>
+    <message>
+        <source>Read Text</source>
+        <translation>读取文字</translation>
+    </message>
+    <message>
+        <source>List Files</source>
+        <translation>列出文件</translation>
+    </message>
+    <message>
+        <source>Get Feature Report</source>
+        <translation>读取特征报告</translation>
+    </message>
+    <message>
+        <source>On Report</source>
+        <translation>收到报告时</translation>
+    </message>
+    <message>
+        <source>Send Feature Report</source>
+        <translation>发送特征报告</translation>
+    </message>
+    <message>
+        <source>Send Output Report</source>
+        <translation>发送输出报告</translation>
+    </message>
+    <message>
+        <source>Flash</source>
+        <translation>闪烁</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>隐藏</translation>
+    </message>
+    <message>
+        <source>Set Text</source>
+        <translation>设置文字</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>显示</translation>
+    </message>
+    <message>
+        <source>Set Axis</source>
+        <translation>设置轴</translation>
+    </message>
+    <message>
+        <source>Press Key</source>
+        <translation>按下按键</translation>
+    </message>
+    <message>
+        <source>Release Key</source>
+        <translation>松开按键</translation>
+    </message>
+    <message>
+        <source>Get All</source>
+        <translation>获取全部</translation>
+    </message>
+    <message>
+        <source>Pressed At</source>
+        <translation>按下时间</translation>
+    </message>
+    <message>
+        <source>Headers</source>
+        <translation>标头</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>路径</translation>
+    </message>
+    <message>
+        <source>Query</source>
+        <translation>查询参数</translation>
+    </message>
+    <message>
+        <source>Status Code</source>
+        <translation>状态码</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>网址</translation>
+    </message>
+    <message>
+        <source>On Message</source>
+        <translation>收到消息时</translation>
+    </message>
+    <message>
+        <source>Protocol</source>
+        <translation>协议</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>发送</translation>
+    </message>
+    <message>
+        <source>On Data</source>
+        <translation>收到数据时</translation>
+    </message>
+    <message>
+        <source>Set Signals</source>
+        <translation>设置信号线</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>运行</translation>
+    </message>
+    <message>
+        <source>On Item Picked</source>
+        <translation>选中菜单项时</translation>
+    </message>
+    <message>
+        <source>Set Items</source>
+        <translation>设置菜单项</translation>
+    </message>
+    <message>
+        <source>On Panel Event</source>
+        <translation>面板事件时</translation>
+    </message>
+    <message>
+        <source>Render</source>
+        <translation>绘制</translation>
+    </message>
+    <message>
+        <source>On Click</source>
+        <translation>点击时</translation>
+    </message>
+    <message>
+        <source>Set State</source>
+        <translation>设置状态</translation>
+    </message>
+    <message>
+        <source>Classify</source>
+        <translation>识别画面内容</translation>
+    </message>
+    <message>
+        <source>Detect</source>
+        <translation>查找物体</translation>
+    </message>
+    <message>
+        <source>Call Service</source>
+        <translation>调用服务</translation>
+    </message>
+    <message>
+        <source>Provide Service</source>
+        <translation>提供服务</translation>
+    </message>
+    <message>
+        <source>On Change</source>
+        <translation>变化时</translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Ask AI</source>
+        <translation>询问 AI</translation>
+    </message>
+    <message>
+        <source>Pick Folder</source>
+        <translation>选择文件夹</translation>
+    </message>
+    <message>
+        <source>Pick File</source>
+        <translation>选择文件</translation>
+    </message>
+    <message>
+        <source>Claim Hardware Device</source>
+        <translation>独占硬件设备</translation>
+    </message>
+    <message>
+        <source>Forget Hardware Device</source>
+        <translation>忘记硬件设备</translation>
+    </message>
+    <message>
+        <source>List Hardware Devices</source>
+        <translation>列出硬件设备</translation>
+    </message>
+    <message>
+        <source>Open Hardware Device</source>
+        <translation>打开硬件设备</translation>
+    </message>
+    <message>
+        <source>Release Hardware Device</source>
+        <translation>释放硬件设备</translation>
+    </message>
+    <message>
+        <source>Request Hardware Access</source>
+        <translation>申请使用硬件</translation>
+    </message>
+    <message>
+        <source>Get Input Source</source>
+        <translation>获取输入来源</translation>
+    </message>
+    <message>
+        <source>Register MCP Tool</source>
+        <translation>注册 MCP 工具</translation>
+    </message>
+    <message>
+        <source>Watch Media Frames</source>
+        <translation>监视媒体帧</translation>
+    </message>
+    <message>
+        <source>Fetch URL</source>
+        <translation>请求网址</translation>
+    </message>
+    <message>
+        <source>Connect WebSocket</source>
+        <translation>连接 WebSocket</translation>
+    </message>
+    <message>
+        <source>Get Speech Engines</source>
+        <translation>获取语音引擎</translation>
+    </message>
+    <message>
+        <source>Say Text</source>
+        <translation>朗读文字</translation>
+    </message>
+    <message>
+        <source>Stop Speaking</source>
+        <translation>停止朗读</translation>
+    </message>
+    <message>
+        <source>Get Speech Voices</source>
+        <translation>获取语音列表</translation>
+    </message>
+    <message>
+        <source>Get Card Menu</source>
+        <translation>获取卡片菜单</translation>
+    </message>
+    <message>
+        <source>Get Picture Menu</source>
+        <translation>获取画面菜单</translation>
+    </message>
+    <message>
+        <source>Get Side Panel</source>
+        <translation>获取侧边面板</translation>
+    </message>
+    <message>
+        <source>Get Status Widget</source>
+        <translation>获取状态组件</translation>
+    </message>
+    <message>
+        <source>Get Toolbar Button</source>
+        <translation>获取工具栏按钮</translation>
+    </message>
+    <message>
+        <source>Get Tray Menu</source>
+        <translation>获取托盘菜单</translation>
+    </message>
+    <message>
+        <source>Change Amount</source>
+        <translation>变化量</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>最大值</translation>
+    </message>
+    <message>
+        <source>Row Name</source>
+        <translation>行名称</translation>
+    </message>
+    <message>
+        <source>Again Rule</source>
+        <translation>重复规则</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation>混合比例</translation>
+    </message>
+    <message>
+        <source>Android Version</source>
+        <translation>安卓版本</translation>
+    </message>
+    <message>
+        <source>Arguments</source>
+        <translation>参数</translation>
+    </message>
+    <message>
+        <source>Baud Rate</source>
+        <translation>波特率</translation>
+    </message>
+    <message>
+        <source>Binary</source>
+        <translation>二进制</translation>
+    </message>
+    <message>
+        <source>Request Body</source>
+        <translation>请求正文</translation>
+    </message>
+    <message>
+        <source>Case 1</source>
+        <translation>分支 1</translation>
+    </message>
+    <message>
+        <source>Case 2</source>
+        <translation>分支 2</translation>
+    </message>
+    <message>
+        <source>Caller</source>
+        <translation>调用方</translation>
+    </message>
+    <message>
+        <source>Cancel Button</source>
+        <translation>取消按钮</translation>
+    </message>
+    <message>
+        <source>Cell</source>
+        <translation>格子</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>中心</translation>
+    </message>
+    <message>
+        <source>Characteristic</source>
+        <translation>特征</translation>
+    </message>
+    <message>
+        <source>Characteristics</source>
+        <translation>特征列表</translation>
+    </message>
+    <message>
+        <source>Checked</source>
+        <translation>已勾选</translation>
+    </message>
+    <message>
+        <source>Children</source>
+        <translation>子项</translation>
+    </message>
+    <message>
+        <source>Choices</source>
+        <translation>选项</translation>
+    </message>
+    <message>
+        <source>Clean Close</source>
+        <translation>正常关闭</translation>
+    </message>
+    <message>
+        <source>Close Code</source>
+        <translation>关闭码</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>各列</translation>
+    </message>
+    <message>
+        <source>Compute</source>
+        <translation>计算函数</translation>
+    </message>
+    <message>
+        <source>Confidence</source>
+        <translation>置信度</translation>
+    </message>
+    <message>
+        <source>Consume the Key</source>
+        <translation>接管按键</translation>
+    </message>
+    <message>
+        <source>Context</source>
+        <translation>上下文</translation>
+    </message>
+    <message>
+        <source>Data</source>
+        <translation>数据</translation>
+    </message>
+    <message>
+        <source>Data Bits</source>
+        <translation>数据位</translation>
+    </message>
+    <message>
+        <source>Delay (ms)</source>
+        <translation>延迟（毫秒）</translation>
+    </message>
+    <message>
+        <source>Dictation</source>
+        <translation>听写</translation>
+    </message>
+    <message>
+        <source>DTR Line</source>
+        <translation>DTR 线</translation>
+    </message>
+    <message>
+        <source>X Offset</source>
+        <translation>横向偏移</translation>
+    </message>
+    <message>
+        <source>Y Offset</source>
+        <translation>纵向偏移</translation>
+    </message>
+    <message>
+        <source>Elapsed Time (ms)</source>
+        <translation>已用时间（毫秒）</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>已启用</translation>
+    </message>
+    <message>
+        <source>File Extensions</source>
+        <translation>扩展名</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>筛选器</translation>
+    </message>
+    <message>
+        <source>Flow Control</source>
+        <translation>流控制</translation>
+    </message>
+    <message>
+        <source>Is Folder</source>
+        <translation>是否文件夹</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>格式</translation>
+    </message>
+    <message>
+        <source>Frames per Second</source>
+        <translation>每秒帧数</translation>
+    </message>
+    <message>
+        <source>Is Game</source>
+        <translation>是否游戏</translation>
+    </message>
+    <message>
+        <source>Held Time (ms)</source>
+        <translation>按住时长（毫秒）</translation>
+    </message>
+    <message>
+        <source>Highest</source>
+        <translation>最大值</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>图标</translation>
+    </message>
+    <message>
+        <source>Initial Text</source>
+        <translation>初始文字</translation>
+    </message>
+    <message>
+        <source>Input Schema</source>
+        <translation>输入格式</translation>
+    </message>
+    <message>
+        <source>Input Type</source>
+        <translation>输入类型</translation>
+    </message>
+    <message>
+        <source>Interrupt</source>
+        <translation>打断</translation>
+    </message>
+    <message>
+        <source>Kinds</source>
+        <translation>识别类型</translation>
+    </message>
+    <message>
+        <source>Languages</source>
+        <translation>语言列表</translation>
+    </message>
+    <message>
+        <source>Lines</source>
+        <translation>各行</translation>
+    </message>
+    <message>
+        <source>Can Listen</source>
+        <translation>能监听</translation>
+    </message>
+    <message>
+        <source>Listener</source>
+        <translation>监听函数</translation>
+    </message>
+    <message>
+        <source>Lowest</source>
+        <translation>最小值</translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation>最小值</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>型号</translation>
+    </message>
+    <message>
+        <source>Modified Time</source>
+        <translation>修改时间</translation>
+    </message>
+    <message>
+        <source>Multi-line</source>
+        <translation>多行</translation>
+    </message>
+    <message>
+        <source>Name Prefix</source>
+        <translation>名称前缀</translation>
+    </message>
+    <message>
+        <source>OK Button</source>
+        <translation>确定按钮</translation>
+    </message>
+    <message>
+        <source>When Someone Wants It</source>
+        <translation>别人要用时</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>不透明度</translation>
+    </message>
+    <message>
+        <source>Orientation</source>
+        <translation>屏幕方向</translation>
+    </message>
+    <message>
+        <source>Allowed Origins</source>
+        <translation>允许的来源</translation>
+    </message>
+    <message>
+        <source>Package</source>
+        <translation>包名</translation>
+    </message>
+    <message>
+        <source>Package Name</source>
+        <translation>包名</translation>
+    </message>
+    <message>
+        <source>Parity</source>
+        <translation>校验位</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>权限</translation>
+    </message>
+    <message>
+        <source>Phrase</source>
+        <translation>短语</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>画面</translation>
+    </message>
+    <message>
+        <source>Placeholder</source>
+        <translation>占位提示</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>点位</translation>
+    </message>
+    <message>
+        <source>Plugged In</source>
+        <translation>已插入</translation>
+    </message>
+    <message>
+        <source>Product ID</source>
+        <translation>产品 ID</translation>
+    </message>
+    <message>
+        <source>Setting Name</source>
+        <translation>设置名称</translation>
+    </message>
+    <message>
+        <source>Protocols</source>
+        <translation>子协议</translation>
+    </message>
+    <message>
+        <source>Prototype</source>
+        <translation>原型</translation>
+    </message>
+    <message>
+        <source>Question</source>
+        <translation>问题</translation>
+    </message>
+    <message>
+        <source>Rate</source>
+        <translation>语速</translation>
+    </message>
+    <message>
+        <source>Report ID</source>
+        <translation>报告 ID</translation>
+    </message>
+    <message>
+        <source>Resource</source>
+        <translation>资源</translation>
+    </message>
+    <message>
+        <source>Expect a Response</source>
+        <translation>需要回应</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>重启</translation>
+    </message>
+    <message>
+        <source>Retry Count</source>
+        <translation>重试次数</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>旋转</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>各行</translation>
+    </message>
+    <message>
+        <source>RTS Line</source>
+        <translation>RTS 线</translation>
+    </message>
+    <message>
+        <source>Save Dialog</source>
+        <translation>保存对话框</translation>
+    </message>
+    <message>
+        <source>Can Say</source>
+        <translation>能朗读</translation>
+    </message>
+    <message>
+        <source>Score</source>
+        <translation>匹配度</translation>
+    </message>
+    <message>
+        <source>Selectable</source>
+        <translation>可选</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>选中项</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <translation>数据组</translation>
+    </message>
+    <message>
+        <source>Service</source>
+        <translation>服务</translation>
+    </message>
+    <message>
+        <source>Service IDs</source>
+        <translation>服务 ID</translation>
+    </message>
+    <message>
+        <source>Shapes</source>
+        <translation>图形</translation>
+    </message>
+    <message>
+        <source>Shown</source>
+        <translation>已显示</translation>
+    </message>
+    <message>
+        <source>Signals</source>
+        <translation>信号线</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>Tool Spec</source>
+        <translation>工具说明</translation>
+    </message>
+    <message>
+        <source>State Text</source>
+        <translation>状态文字</translation>
+    </message>
+    <message>
+        <source>Step</source>
+        <translation>步长</translation>
+    </message>
+    <message>
+        <source>Steps</source>
+        <translation>各步</translation>
+    </message>
+    <message>
+        <source>Stop Bits</source>
+        <translation>停止位</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>样式</translation>
+    </message>
+    <message>
+        <source>Subtitle</source>
+        <translation>副标题</translation>
+    </message>
+    <message>
+        <source>Suggested Name</source>
+        <translation>建议名称</translation>
+    </message>
+    <message>
+        <source>Tone</source>
+        <translation>色调</translation>
+    </message>
+    <message>
+        <source>Topic</source>
+        <translation>主题</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>界面树</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation>单位</translation>
+    </message>
+    <message>
+        <source>Usage</source>
+        <translation>用途</translation>
+    </message>
+    <message>
+        <source>Usage Page</source>
+        <translation>用途页</translation>
+    </message>
+    <message>
+        <source>UUID</source>
+        <translation>UUID</translation>
+    </message>
+    <message>
+        <source>Vendor ID</source>
+        <translation>厂商 ID</translation>
+    </message>
+    <message>
+        <source>Voice</source>
+        <translation>语音</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>音量</translation>
+    </message>
+    <message>
+        <source>Wait</source>
+        <translation>等待</translation>
+    </message>
+    <message>
+        <source>Wait Time (ms)</source>
+        <translation>等待时间（毫秒）</translation>
+    </message>
+    <message>
         <source>Fill</source>
         <translation>填充</translation>
+    </message>
+    <message>
+        <source>Decimals</source>
+        <translation>小数位数</translation>
+    </message>
+    <message>
+        <source>Group digits</source>
+        <translation>千位分隔</translation>
     </message>
     <message>
         <source>To Screen</source>
@@ -2330,6 +3856,36 @@
     <message>
         <source>To Array</source>
         <translation>转成列表</translation>
+    </message>
+    <message>
+        <source>Random Item</source>
+        <translation>随机一项</translation>
+    </message>
+    <message>
+        <source>First</source>
+        <comment>list item</comment>
+        <translation>第一项</translation>
+    </message>
+    <message>
+        <source>Last</source>
+        <comment>list item</comment>
+        <translation>最后一项</translation>
+    </message>
+    <message>
+        <source>Sum</source>
+        <translation>求和</translation>
+    </message>
+    <message>
+        <source>Average</source>
+        <translation>平均值</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>交换</translation>
+    </message>
+    <message>
+        <source>Resize</source>
+        <translation>调整长度</translation>
     </message>
     <message>
         <source>Map</source>
@@ -2580,8 +4136,105 @@
         <translation>随机真假</translation>
     </message>
     <message>
+        <source>Wrap</source>
+        <translation>环绕</translation>
+    </message>
+    <message>
+        <source>Fraction</source>
+        <comment>math</comment>
+        <translation>小数部分</translation>
+    </message>
+    <message>
+        <source>Snap to Grid</source>
+        <translation>对齐网格</translation>
+    </message>
+    <message>
+        <source>Interp To</source>
+        <translation>插值趋近</translation>
+    </message>
+    <message>
+        <source>Ease</source>
+        <translation>缓动</translation>
+    </message>
+    <message>
+        <source>Log (Base)</source>
+        <translation>对数（底数）</translation>
+    </message>
+    <message>
+        <source>Square</source>
+        <translation>平方</translation>
+    </message>
+    <message>
+        <source>Degrees to Radians</source>
+        <translation>角度转弧度</translation>
+    </message>
+    <message>
+        <source>Radians to Degrees</source>
+        <translation>弧度转角度</translation>
+    </message>
+    <message>
+        <source>Bitwise AND</source>
+        <translation>按位与</translation>
+    </message>
+    <message>
+        <source>Bitwise OR</source>
+        <translation>按位或</translation>
+    </message>
+    <message>
+        <source>Bitwise XOR</source>
+        <translation>按位异或</translation>
+    </message>
+    <message>
+        <source>Bitwise NOT</source>
+        <translation>按位取反</translation>
+    </message>
+    <message>
+        <source>Shift Left</source>
+        <translation>左移</translation>
+    </message>
+    <message>
+        <source>Shift Right</source>
+        <translation>右移</translation>
+    </message>
+    <message>
         <source>Clamped</source>
         <translation>限制在范围内</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>曲线</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>线性</translation>
+    </message>
+    <message>
+        <source>Sine In</source>
+        <translation>正弦缓入</translation>
+    </message>
+    <message>
+        <source>Sine Out</source>
+        <translation>正弦缓出</translation>
+    </message>
+    <message>
+        <source>Sine In Out</source>
+        <translation>正弦缓入缓出</translation>
+    </message>
+    <message>
+        <source>Ease In</source>
+        <translation>缓入</translation>
+    </message>
+    <message>
+        <source>Ease Out</source>
+        <translation>缓出</translation>
+    </message>
+    <message>
+        <source>Ease In Out</source>
+        <translation>缓入缓出</translation>
+    </message>
+    <message>
+        <source>That curve does not exist</source>
+        <translation>没有这种曲线</translation>
     </message>
     <message>
         <source>In Min</source>
@@ -4868,6 +6521,10 @@
         <translation>事件触发时</translation>
     </message>
     <message>
+        <source>Code types</source>
+        <translation>代码类型</translation>
+    </message>
+    <message>
         <source>Construct %1</source>
         <translation>构造 %1</translation>
     </message>
@@ -4930,6 +6587,22 @@
     <message>
         <source>Types</source>
         <translation>类型</translation>
+    </message>
+    <message>
+        <source>“%1” waits, so it cannot be pure</source>
+        <translation>“%1”会等待，不能是纯函数</translation>
+    </message>
+    <message>
+        <source>“%1” is deprecated: %2</source>
+        <translation>“%1”已弃用：%2</translation>
+    </message>
+    <message>
+        <source>“%1” is deprecated</source>
+        <translation>“%1”已弃用</translation>
+    </message>
+    <message>
+        <source>From %1</source>
+        <translation>来自 %1</translation>
     </message>
     <message>
         <source>newEventDispatcher</source>
@@ -5019,6 +6692,50 @@
     <message>
         <source>Hide Unconnected Pins</source>
         <translation>隐藏未连接的引脚</translation>
+    </message>
+    <message>
+        <source>Method</source>
+        <translation>方法</translation>
+    </message>
+    <message>
+        <source>Call Parent</source>
+        <translation>调用父类</translation>
+    </message>
+    <message>
+        <source>Override · %1</source>
+        <translation>重写 · %1</translation>
+    </message>
+    <message>
+        <source>“%1” returns a value: override it as a function page</source>
+        <translation>“%1”有返回值：请在函数页里重写它</translation>
+    </message>
+    <message>
+        <source>Only a component blueprint based on a code component can override its methods</source>
+        <translation>只有基于代码组件的组件蓝图才能重写它的方法</translation>
+    </message>
+    <message>
+        <source>“%1” is not a method marked @blueprintEvent</source>
+        <translation>“%1”不是标了 @blueprintEvent 的方法</translation>
+    </message>
+    <message>
+        <source>“%1” has no return value: override it with an Override event</source>
+        <translation>“%1”没有返回值：请用重写事件来重写它</translation>
+    </message>
+    <message>
+        <source>“%1” has no default implementation to call</source>
+        <translation>“%1”没有可调用的默认实现</translation>
+    </message>
+    <message>
+        <source>“%1” returns a value, so it is overridden as a function page</source>
+        <translation>“%1”有返回值，所以在函数页里重写</translation>
+    </message>
+    <message>
+        <source>“%1” is no longer a code method, so this page is a plain function</source>
+        <translation>“%1”已经不是代码里的方法了，这一页成了普通函数</translation>
+    </message>
+    <message>
+        <source>Call Parent works only inside an override of “%1”</source>
+        <translation>“调用父类”只能用在“%1”的重写里</translation>
     </message>
     <message>
         <source>Local Variables</source>
@@ -6097,8 +7814,8 @@
         <translation>停用断点</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>打开</translation>
+        <source>Go to definition</source>
+        <translation>转到定义</translation>
     </message>
     <message>
         <source>Add a comment box</source>
@@ -6354,6 +8071,17 @@
     </message>
 </context>
 <context>
+    <name>BlueprintPages</name>
+    <message>
+        <source>Parent: %1</source>
+        <translation>父类：%1</translation>
+    </message>
+    <message>
+        <source>Open the component this one is based on</source>
+        <translation>打开这个组件所基于的组件</translation>
+    </message>
+</context>
+<context>
     <name>BlueprintPicker</name>
     <message>
         <source>Favorites</source>
@@ -6447,6 +8175,10 @@
         <translation>这个方案里没有匹配 %1 的东西</translation>
     </message>
     <message>
+        <source>Nothing searched yet</source>
+        <translation>还没有查找</translation>
+    </message>
+    <message>
         <source>Nothing in this profile uses %1</source>
         <translation>这个方案里没有地方用到 %1</translation>
     </message>
@@ -6519,6 +8251,10 @@
     <message>
         <source>Blueprint interface</source>
         <translation>蓝图接口</translation>
+    </message>
+    <message>
+        <source>Code function library</source>
+        <translation>代码函数库</translation>
     </message>
     <message>
         <source>Add to “%1”</source>
@@ -6750,16 +8486,8 @@
         <translation>采集卡</translation>
     </message>
     <message>
-        <source>Touch is chosen in the settings of the phone this card shows.</source>
-        <translation>触控方式在这张卡显示的那台手机的设置里选。</translation>
-    </message>
-    <message>
         <source>Touch method</source>
         <translation>触控方式</translation>
-    </message>
-    <message>
-        <source>How your taps reach the phone: not at all, so you only watch the picture; over the phone&apos;s USB cable with AOA; or through a way an extension adds, such as a touch box on the devices page.</source>
-        <translation>你的点击怎样传到手机：不传，只看画面；经手机的 USB 线用 AOA 传；或用扩展加的方式，比如设备页上的触控盒。</translation>
     </message>
     <message>
         <source>Phone on USB</source>
@@ -7558,10 +9286,6 @@
         <translation>一句说明</translation>
     </message>
     <message>
-        <source>Shown in the library</source>
-        <translation>组件库里显示</translation>
-    </message>
-    <message>
         <source>Icon</source>
         <translation>图标</translation>
     </message>
@@ -7572,10 +9296,6 @@
     <message>
         <source>Profiles that use it</source>
         <translation>用到它的方案</translation>
-    </message>
-    <message>
-        <source>They change with it</source>
-        <translation>改了一起变</translation>
     </message>
     <message>
         <source>No profile uses it yet</source>
@@ -7721,10 +9441,6 @@
     <message>
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
-    </message>
-    <message>
-        <source>Drag to look back at each step: the picture and what was found</source>
-        <translation>拖动回看每一步当时的画面与识别结果</translation>
     </message>
     <message>
         <source>Back to now</source>
@@ -7890,10 +9606,6 @@
     <message>
         <source>Control</source>
         <translation>控制</translation>
-    </message>
-    <message>
-        <source>Opens a window without a picture: the keys, mouse and keyboard work the phone through %1</source>
-        <translation>打开一个没有画面的窗口：按键、鼠标与键盘通过 %1 操作手机</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -8205,10 +9917,6 @@
     <message>
         <source>Close</source>
         <translation>关闭</translation>
-    </message>
-    <message>
-        <source>Newer versions of these extensions may fit this GameScrcpy, from their authors or through Check for updates.</source>
-        <translation>这些扩展的新版本也许适合这个 GameScrcpy：可以向作者要，也可以点“检查更新”。</translation>
     </message>
 </context>
 <context>
@@ -10356,10 +12064,6 @@
         <source>Overview</source>
         <translation>总览</translation>
     </message>
-    <message>
-        <source>Made from the program itself, so it always matches your version.</source>
-        <translation>由程序本身生成，总和你用的版本一致。</translation>
-    </message>
 </context>
 <context>
     <name>HelpLibrary</name>
@@ -10493,10 +12197,6 @@
     <message>
         <source>This package can&apos;t be installed.</source>
         <translation>这个扩展包无法安装。</translation>
-    </message>
-    <message>
-        <source>Ask its author for a version made for this GameScrcpy, or check for updates.</source>
-        <translation>请向作者要适合这个 GameScrcpy 的版本，或者检查更新。</translation>
     </message>
     <message>
         <source>What changes from version %1</source>
@@ -10720,248 +12420,8 @@
 <context>
     <name>KeyProperties</name>
     <message>
-        <source>Tap</source>
-        <translation>点一下</translation>
-    </message>
-    <message>
-        <source>Tap several times</source>
-        <translation>连点几下</translation>
-    </message>
-    <message>
-        <source>When pressed</source>
-        <translation>按下时</translation>
-    </message>
-    <message>
-        <source>When released</source>
-        <translation>松开时</translation>
-    </message>
-    <message>
-        <source>Press</source>
-        <translation>按下</translation>
-    </message>
-    <message>
-        <source>Release</source>
-        <translation>松开</translation>
-    </message>
-    <message>
-        <source>Hold a while</source>
-        <translation>按住一会儿</translation>
-    </message>
-    <message>
-        <source>Press or release</source>
-        <translation>按下或松开</translation>
-    </message>
-    <message>
-        <source>When the press starts</source>
-        <translation>长按开始时</translation>
-    </message>
-    <message>
-        <source>When the press ends</source>
-        <translation>长按结束时</translation>
-    </message>
-    <message>
-        <source>Long press</source>
-        <translation>长按</translation>
-    </message>
-    <message>
-        <source>Start firing</source>
-        <translation>开始连发</translation>
-    </message>
-    <message>
-        <source>Stop firing</source>
-        <translation>停止连发</translation>
-    </message>
-    <message>
-        <source>Fire a few</source>
-        <translation>连发几下</translation>
-    </message>
-    <message>
-        <source>When the swipe starts</source>
-        <translation>开始滑动时</translation>
-    </message>
-    <message>
-        <source>When the swipe ends</source>
-        <translation>滑完时</translation>
-    </message>
-    <message>
-        <source>Swipe</source>
-        <translation>滑一次</translation>
-    </message>
-    <message>
-        <source>Zoom in</source>
-        <translation>放大</translation>
-    </message>
-    <message>
-        <source>Zoom out</source>
-        <translation>缩小</translation>
-    </message>
-    <message>
-        <source>When it starts moving</source>
-        <translation>开始移动时</translation>
-    </message>
-    <message>
-        <source>When it stops</source>
-        <translation>回中时</translation>
-    </message>
-    <message>
-        <source>When it turns</source>
-        <translation>换方向时</translation>
-    </message>
-    <message>
-        <source>Push toward</source>
-        <translation>推向</translation>
-    </message>
-    <message>
-        <source>Walk a while</source>
-        <translation>走一会儿</translation>
-    </message>
-    <message>
-        <source>Let go</source>
-        <translation>松开摇杆</translation>
-    </message>
-    <message>
-        <source>When walking starts</source>
-        <translation>开始行走时</translation>
-    </message>
-    <message>
-        <source>When walking stops</source>
-        <translation>停止行走时</translation>
-    </message>
-    <message>
-        <source>Walk to</source>
-        <translation>走到</translation>
-    </message>
-    <message>
-        <source>Stop walking</source>
-        <translation>停下</translation>
-    </message>
-    <message>
-        <source>When locked</source>
-        <translation>锁定时</translation>
-    </message>
-    <message>
-        <source>When unlocked</source>
-        <translation>解锁时</translation>
-    </message>
-    <message>
-        <source>Lock</source>
-        <translation>锁定</translation>
-    </message>
-    <message>
-        <source>Unlock</source>
-        <translation>解锁</translation>
-    </message>
-    <message>
-        <source>Recenter</source>
-        <translation>回正</translation>
-    </message>
-    <message>
-        <source>Turn</source>
-        <translation>转动</translation>
-    </message>
-    <message>
-        <source>When turning starts</source>
-        <translation>开始转动时</translation>
-    </message>
-    <message>
-        <source>When looking starts</source>
-        <translation>开始环顾时</translation>
-    </message>
-    <message>
-        <source>When looking ends</source>
-        <translation>结束环顾时</translation>
-    </message>
-    <message>
-        <source>Look around</source>
-        <translation>环顾四周</translation>
-    </message>
-    <message>
-        <source>Stop looking</source>
-        <translation>结束环顾</translation>
-    </message>
-    <message>
-        <source>When aiming starts</source>
-        <translation>开始瞄准时</translation>
-    </message>
-    <message>
-        <source>When cast</source>
-        <translation>施放时</translation>
-    </message>
-    <message>
-        <source>When cancelled</source>
-        <translation>取消时</translation>
-    </message>
-    <message>
-        <source>Aim</source>
-        <translation>瞄准</translation>
-    </message>
-    <message>
-        <source>Cast</source>
-        <translation>施放</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
-    </message>
-    <message>
         <source>Pressing %1 only runs the logic</source>
         <translation>按 %1 只运行逻辑</translation>
-    </message>
-    <message>
-        <source>When the key goes down</source>
-        <translation>按键按下时</translation>
-    </message>
-    <message>
-        <source>When the key comes up</source>
-        <translation>按键松开时</translation>
-    </message>
-    <message>
-        <source>When turned on</source>
-        <translation>打开时</translation>
-    </message>
-    <message>
-        <source>When turned off</source>
-        <translation>关闭时</translation>
-    </message>
-    <message>
-        <source>Turn on</source>
-        <translation>打开</translation>
-    </message>
-    <message>
-        <source>Turn off</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <source>Turn on or off</source>
-        <translation>开或关</translation>
-    </message>
-    <message>
-        <source>When it opens</source>
-        <translation>按下展开时</translation>
-    </message>
-    <message>
-        <source>When a cell is chosen</source>
-        <translation>选中一格时</translation>
-    </message>
-    <message>
-        <source>Choose a cell</source>
-        <translation>选一格</translation>
-    </message>
-    <message>
-        <source>When the cursor comes out</source>
-        <translation>出光标时</translation>
-    </message>
-    <message>
-        <source>When the cursor goes back</source>
-        <translation>收回光标时</translation>
-    </message>
-    <message>
-        <source>Run a cell</source>
-        <translation>执行一格</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>重置</translation>
     </message>
     <message>
         <source>Name</source>
@@ -10974,10 +12434,6 @@
     <message>
         <source>Open component</source>
         <translation>打开组件</translation>
-    </message>
-    <message>
-        <source>See or change how it works. Every profile that uses it changes with it.</source>
-        <translation>看或改它怎么做的。用到它的方案一起变。</translation>
     </message>
     <message>
         <source>More</source>
@@ -11020,16 +12476,8 @@
         <translation>逻辑里写作 controls.%1</translation>
     </message>
     <message>
-        <source>Shown in the logic as controls.%1. It follows the key until you change it here.</source>
-        <translation>逻辑里写作 controls.%1。在这里改过之前，它会跟着按键变。</translation>
-    </message>
-    <message>
         <source>On at start</source>
         <translation>开始时打开</translation>
-    </message>
-    <message>
-        <source>When this is off, the component does nothing after the profile loads until logic turns it on.</source>
-        <translation>关掉时，方案加载后这个组件先不生效，要由逻辑来打开。</translation>
     </message>
     <message>
         <source>Cells</source>
@@ -11088,10 +12536,6 @@
         <translation>从上到下依次生效</translation>
     </message>
     <message>
-        <source>Add-ons from extensions change what this component gets from the keys or how it touches the screen.</source>
-        <translation>扩展里的附加可以改变这个组件从按键收到的输入，或它按屏幕的方式。</translation>
-    </message>
-    <message>
         <source>Global · change it in this extension&apos;s settings on the Extensions page</source>
         <translation>全局 · 在扩展页这个扩展的设置里改</translation>
     </message>
@@ -11126,18 +12570,6 @@
     <message>
         <source>A component takes at most %1 add-ons</source>
         <translation>一个组件最多挂 %1 个附加</translation>
-    </message>
-    <message>
-        <source>Usable in logic</source>
-        <translation>在蓝图里能用</translation>
-    </message>
-    <message>
-        <source>Red: events · Blue: functions</source>
-        <translation>红色事件 · 蓝色函数</translation>
-    </message>
-    <message>
-        <source>Use it in logic</source>
-        <translation>在蓝图里引用它</translation>
     </message>
     <message>
         <source>Add-ons</source>
@@ -11772,8 +13204,8 @@
         <translation>把组件拖到游戏里对应的按钮上，然后点一下它，按下你想用的键。</translation>
     </message>
     <message>
-        <source>The selected component&apos;s settings: its key, its name and how it feels, such as how fast a turbo taps or how far a swipe goes. Use it in logic is here too.</source>
-        <translation>选中组件的设置：按键、名字和手感，比如连发有多快、滑动滑多远。“在蓝图里引用它”也在这里。</translation>
+        <source>The selected component&apos;s settings: its key, its name and how it feels, such as how fast a turbo taps or how far a swipe goes.</source>
+        <translation>选中组件的设置：按键、名字和手感，比如连发点得多快、滑动滑得多远。</translation>
     </message>
     <message>
         <source>Placed lists every component on the picture with its key, and marks keys that clash.</source>
@@ -12050,8 +13482,8 @@
         <translation>导入</translation>
     </message>
     <message>
-        <source>%1 contains logic code. While you use it, it taps, swipes and presses keys on the phone by itself, can read the keys you hold and where the pointer is in the mirror window, and can read and write the phone&apos;s clipboard. Only import profiles you trust.</source>
-        <translation>%1 带逻辑代码。用到它时会自动在手机上点击、滑动和按键，能读取你在投屏窗口里按着的键与光标位置，还能读写手机剪贴板。只导入你信任的方案。</translation>
+        <source>%1 contains logic that works the phone by itself and can read its clipboard. Only import profiles you trust.</source>
+        <translation>%1 里有会自己操作手机、能读取手机剪贴板的逻辑。只导入你信任的方案。</translation>
     </message>
     <message>
         <source>, </source>
@@ -12144,6 +13576,10 @@
         <translation>新建蓝图接口…</translation>
     </message>
     <message>
+        <source>Not saved</source>
+        <translation>未保存</translation>
+    </message>
+    <message>
         <source>New blueprint</source>
         <translation>新建蓝图</translation>
     </message>
@@ -12180,20 +13616,12 @@
         <translation>取消</translation>
     </message>
     <message>
-        <source>The changes are lost if you close the file without saving them.</source>
-        <translation>不保存就关闭，改动会丢失。</translation>
-    </message>
-    <message>
         <source>Replace “%1” with another component</source>
         <translation>把“%1”换成别的组件</translation>
     </message>
     <message>
         <source>Replace</source>
         <translation>替换</translation>
-    </message>
-    <message>
-        <source>Every block that used the old component will use the one you choose here.</source>
-        <translation>用到原来那个组件的方块都会改用你在这里选的组件。</translation>
     </message>
     <message>
         <source>Edit…</source>
@@ -12311,6 +13739,10 @@
         <translation>%1 — 逻辑</translation>
     </message>
     <message>
+        <source>Choose a recording</source>
+        <translation>选择录像</translation>
+    </message>
+    <message>
         <source>Read only</source>
         <translation>只读</translation>
     </message>
@@ -12321,6 +13753,14 @@
     <message>
         <source>Saved</source>
         <translation>已保存</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>运行</translation>
+    </message>
+    <message>
+        <source>Run on a recording…</source>
+        <translation>在录像上运行…</translation>
     </message>
     <message>
         <source>Stop debugging</source>
@@ -12406,6 +13846,18 @@
     <message>
         <source>%1: video filters take %2 ms a frame</source>
         <translation>%1：画面滤镜每帧耗时 %2 ms</translation>
+    </message>
+    <message>
+        <source>Close GameScrcpy</source>
+        <translation>关闭 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>Minimize to the tray</source>
+        <translation>最小化到托盘</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again</source>
+        <translation>不再询问</translation>
     </message>
     <message>
         <source>Turn off</source>
@@ -12536,24 +13988,8 @@
         <translation>松开即可导入方案</translation>
     </message>
     <message>
-        <source>Close the main window?</source>
-        <translation>关闭主窗口？</translation>
-    </message>
-    <message>
-        <source>Keep running in the tray</source>
-        <translation>留在托盘中运行</translation>
-    </message>
-    <message>
         <source>Quit GameScrcpy</source>
         <translation>退出 GameScrcpy</translation>
-    </message>
-    <message>
-        <source>Keeping GameScrcpy in the notification area leaves mirror windows and scheduled tasks going. Quitting closes the mirror windows and ends GameScrcpy.</source>
-        <translation>留在通知区域时，投屏窗口和计划任务照常运行。退出会关闭投屏窗口并结束 GameScrcpy。</translation>
-    </message>
-    <message>
-        <source>Remember my choice</source>
-        <translation>记住我的选择</translation>
     </message>
     <message>
         <source>About GameScrcpy</source>
@@ -12860,14 +14296,6 @@
         <source>Open preview</source>
         <translation>打开预览</translation>
     </message>
-    <message>
-        <source>Shows the draft in the key mapping editor, marked up, where you can apply it too. The draft is kept.</source>
-        <translation>在键位编辑器里标出草稿改了哪些，也可以在那里应用。草稿会保留。</translation>
-    </message>
-    <message>
-        <source>The profile becomes a folder so that it can hold these files.</source>
-        <translation>方案会变成文件夹，以便放下这些文件。</translation>
-    </message>
     <message numerus="yes">
         <source>It stops after %n second(s) at the latest.</source>
         <translation>
@@ -12929,8 +14357,12 @@
         <translation>已批准的客户端</translation>
     </message>
     <message>
-        <source>The clients you allowed and asked GameScrcpy to remember. They connect without asking again; removing one disconnects it at once.</source>
-        <translation>你允许并让 GameScrcpy 记住的客户端。它们再连接时不再询问；移除后立即断开它的连接。</translation>
+        <source>Until GameScrcpy closes.</source>
+        <translation>直到 GameScrcpy 关闭。</translation>
+    </message>
+    <message>
+        <source>A short guide for Cursor and Claude Code.</source>
+        <translation>写给 Cursor 和 Claude Code 的简短说明。</translation>
     </message>
     <message>
         <source>None yet.</source>
@@ -12943,10 +14375,6 @@
     <message>
         <source>Allowed without asking</source>
         <translation>已放开、不再询问的</translation>
-    </message>
-    <message>
-        <source>Until GameScrcpy closes, these clients run scripts or use tools without asking you each time. Take one back to be asked again.</source>
-        <translation>在关掉 GameScrcpy 之前，这些客户端运行脚本或使用工具时不再每次问你。收回后会重新询问。</translation>
     </message>
     <message>
         <source>%1 · uses %2</source>
@@ -12965,10 +14393,6 @@
         <translation>给 AI 客户端的配置</translation>
     </message>
     <message>
-        <source>Copies what an AI client, such as Claude Desktop or Cursor, needs to start GameScrcpy&apos;s MCP server. Paste it into the client&apos;s MCP settings.</source>
-        <translation>复制 AI 客户端（如 Claude Desktop、Cursor）启动 GameScrcpy 的 MCP 服务所需的配置，粘贴到该客户端的 MCP 设置里。</translation>
-    </message>
-    <message>
         <source>Copied. Paste it into the AI client&apos;s MCP settings.</source>
         <translation>已复制。粘贴到 AI 客户端的 MCP 设置里。</translation>
     </message>
@@ -12979,10 +14403,6 @@
     <message>
         <source>Skill for AI coding apps</source>
         <translation>给 AI 编程工具的技能说明</translation>
-    </message>
-    <message>
-        <source>Installs a short guide that teaches Cursor and Claude Code how to work with GameScrcpy: what to ask you first, which tools to use and how to check their work.</source>
-        <translation>安装一份简短的说明，教 Cursor 和 Claude Code 怎么用 GameScrcpy：先问你什么、用哪些工具、怎么检查自己做的。</translation>
     </message>
     <message>
         <source>Install</source>
@@ -13292,28 +14712,28 @@
         <translation>录像不在了</translation>
     </message>
     <message>
-        <source>Leave editing or close the window?</source>
-        <translation>退出编辑，还是关闭投屏窗口？</translation>
+        <source>Save the changes to %1?</source>
+        <translation>保存对 %1 的改动吗？</translation>
+    </message>
+    <message>
+        <source>Close while editing keys</source>
+        <translation>编辑键位时关闭</translation>
+    </message>
+    <message>
+        <source>Save and leave editing</source>
+        <translation>保存并退出编辑</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again</source>
+        <translation>不再询问</translation>
     </message>
     <message>
         <source>Leave editing</source>
         <translation>退出编辑</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
-    </message>
-    <message>
         <source>Close the mirror window</source>
         <translation>关闭投屏窗口</translation>
-    </message>
-    <message>
-        <source>Leaving editing saves your changes, like Done, and keeps the mirror window open.</source>
-        <translation>退出编辑会像点“完成”一样保存改动，投屏窗口不关。</translation>
-    </message>
-    <message>
-        <source>Remember my choice</source>
-        <translation>记住我的选择</translation>
     </message>
     <message>
         <source>Restore</source>
@@ -13448,10 +14868,6 @@
         <translation>键位方案 (*.json *.gsprofile)</translation>
     </message>
     <message>
-        <source>Save the changes to this profile?</source>
-        <translation>保存对这个方案的改动吗？</translation>
-    </message>
-    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -13462,10 +14878,6 @@
     <message>
         <source>Don&apos;t save</source>
         <translation>不保存</translation>
-    </message>
-    <message>
-        <source>You are closing the window while %1 has changes that are not saved.</source>
-        <translation>正在关闭窗口，%1 还有没保存的改动。</translation>
     </message>
 </context>
 <context>
@@ -14519,6 +15931,10 @@
             <numerusform>%n 个键位</numerusform>
         </translation>
     </message>
+    <message>
+        <source>See what %1 changed</source>
+        <translation>查看 %1 改了什么</translation>
+    </message>
     <message numerus="yes">
         <source>%n warning(s)</source>
         <translation>
@@ -14635,10 +16051,6 @@
     <message>
         <source>%1&apos;s draft</source>
         <translation>%1 的草稿</translation>
-    </message>
-    <message>
-        <source>See what %1 changed; nothing changes until you apply it</source>
-        <translation>看看 %1 改了什么；你应用之前什么都不会变</translation>
     </message>
     <message>
         <source>Delete…</source>
@@ -15205,10 +16617,6 @@
     <message>
         <source>Save</source>
         <translation>保存</translation>
-    </message>
-    <message>
-        <source>The new profile keeps the linked game, and you go on editing it. %1 stays as it was last saved.</source>
-        <translation>新方案沿用关联的游戏，你接着编辑新方案；%1 保持上次保存时的样子。</translation>
     </message>
     <message>
         <source>Name</source>
@@ -16880,6 +18288,10 @@
     <message>
         <source>The options of a control&apos;s key events: again as for other events, and consume. With consume true (the default), the profile&apos;s logic takes the key of a tap, hold, long press, turbo, swipe or multi-press control it listens to: pressing the key no longer touches the phone, and the control touches only when the logic calls it, such as with press() or tap(), a few milliseconds later than its own touch would. consume: false keeps the control&apos;s own touch, which comes before the handler runs. Only the profile&apos;s own logic takes keys: tasks, extension scripts and scripts an AI client runs only listen, the event methods a component class overrides keep the built-in touch, and other controls always keep working.</source>
         <translation>组件按键事件的选项：again 同其他事件，另有 consume。consume 为 true（默认）时，方案的逻辑会拿走它监听的点击、按住、长按、连发、滑动、多点同按组件的键：按这个键不再触摸手机，组件只在逻辑调用它时（如 press() 或 tap()）才触摸，比它自己按晚几毫秒。consume: false 保留组件自己的触摸，它在处理函数运行之前发生。只有方案自己的逻辑会拿走按键：任务、扩展的脚本和 AI 运行的脚本只旁听，组件类改写的事件方法照常让本体先按，其他组件始终照常工作。</translation>
+    </message>
+    <message>
+        <source>An event dispatcher declared with createDispatcher(). on() adds a handler and gives a Subscription that removes it, off() removes one handler, and emit() runs every handler with the values given.</source>
+        <translation>用 createDispatcher() 声明的事件分派器。on() 添加处理并返回可移除它的 Subscription，off() 移除一个处理，emit() 用给定的值运行所有处理。</translation>
     </message>
     <message>
         <source>What onDirectionChange receives: the new direction in degrees.</source>
@@ -20251,10 +21663,6 @@
         <translation>（空）</translation>
     </message>
     <message>
-        <source>Choose a recording</source>
-        <translation>选择一段录像</translation>
-    </message>
-    <message>
         <source>Choose a debug record</source>
         <translation>选择调试记录</translation>
     </message>
@@ -20291,20 +21699,16 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>Run on a recording…</source>
-        <translation>在录像上运行…</translation>
+        <source>A task run does not stop at breakpoints. Breakpoints work when a profile&apos;s logic runs in Debug.</source>
+        <translation>运行任务时不会在断点处停下。方案的逻辑以“调试”运行时，断点才起作用。</translation>
     </message>
     <message>
-        <source>Plays a recording&apos;s picture, keys and answers through this logic, without the phone</source>
-        <translation>用录像里的画面、按键和回答运行这个逻辑，不用手机</translation>
+        <source>Breakpoints stop the logic only while Debug is on.</source>
+        <translation>只有开着“调试”时，断点才会让逻辑停下。</translation>
     </message>
     <message>
         <source>Run tests</source>
         <translation>运行测试</translation>
-    </message>
-    <message>
-        <source>Plays the recording of each test in the tests folder through this logic and compares what it does with what it did when the test was saved</source>
-        <translation>用这段逻辑回放 tests 文件夹里每个测试的录像，并和保存测试时的结果对比</translation>
     </message>
     <message>
         <source>Open a debug record…</source>
@@ -20430,20 +21834,12 @@
         <translation>工具栏</translation>
     </message>
     <message>
-        <source>Rest the pointer at the top of the mirror window, or touch the grip there, to show the toolbar; a press always goes to the phone. Pinned keeps it in a bar above the picture.</source>
-        <translation>指针在投屏窗口顶部停一下，或碰到那里的把手，工具栏才出现；按下去总是交给手机。“固定”时工具栏在画面上方单独一条。</translation>
-    </message>
-    <message>
         <source>toolbar title bar pin buttons</source>
         <translation>工具栏 标题栏 固定 图钉 按钮</translation>
     </message>
     <message>
         <source>Interface language</source>
         <translation>界面语言</translation>
-    </message>
-    <message>
-        <source>Following Windows shows Chinese on a Chinese Windows and English elsewhere.</source>
-        <translation>跟随 Windows：中文系统显示中文，其他系统显示英文。</translation>
     </message>
     <message>
         <source>language chinese english locale</source>
@@ -20454,20 +21850,12 @@
         <translation>插上手机时自动打开投屏窗口</translation>
     </message>
     <message>
-        <source>A phone connected by USB with USB debugging allowed opens its mirror window by itself. Once you close that window it stays closed until the phone is unplugged and plugged in again, or GameScrcpy restarts. A phone that is already mirrored over Wi-Fi is not opened a second time.</source>
-        <translation>用数据线连接、并且允许了 USB 调试的手机会自己打开投屏窗口。关掉这个窗口后，在拔下再插上手机或重新启动 GameScrcpy 之前不会再自动打开。已经通过 Wi-Fi 投屏的手机不会再开第二个窗口。</translation>
-    </message>
-    <message>
         <source>auto automatic mirror usb cable plug unplug connect open window launch start</source>
         <translation>自动 投屏 USB 数据线 插上 拔下 连接 打开 窗口 启动</translation>
     </message>
     <message>
         <source>Check extensions for updates</source>
         <translation>检查扩展更新</translation>
-    </message>
-    <message>
-        <source>Once a day at startup, GameScrcpy reads the update lists your extensions name and shows newer versions on the Extensions page. Nothing is installed until you choose Update, and nothing about what you have installed is sent.</source>
-        <translation>每天启动时最多检查一次：GameScrcpy 会读取扩展写明的更新列表，在“扩展”页显示新版本。在你点“更新”之前不会安装任何东西，也不会发送你装了哪些扩展。</translation>
     </message>
     <message>
         <source>update upgrade new version check extension index online download</source>
@@ -20478,20 +21866,12 @@
         <translation>主题</translation>
     </message>
     <message>
-        <source>Dark, light, or as Windows is set.</source>
-        <translation>深色、浅色，或跟随 Windows。</translation>
-    </message>
-    <message>
         <source>dark light mode color scheme</source>
         <translation>深色 浅色 模式 配色 dark light</translation>
     </message>
     <message>
         <source>Accent color</source>
         <translation>强调色</translation>
-    </message>
-    <message>
-        <source>Marks the main action, the selection and the focus.</source>
-        <translation>用于主操作、选中项与焦点。</translation>
     </message>
     <message>
         <source>color highlight</source>
@@ -20502,20 +21882,12 @@
         <translation>减少动态效果</translation>
     </message>
     <message>
-        <source>Turns animations off. Following Windows uses the animation effects switch in Windows settings.</source>
-        <translation>关闭界面动画。“跟随 Windows”时按 Windows 设置里的“动画效果”开关。</translation>
-    </message>
-    <message>
         <source>animation motion accessibility</source>
         <translation>动画 动效 辅助功能 animation</translation>
     </message>
     <message>
         <source>Reduce transparency</source>
         <translation>降低透明度</translation>
-    </message>
-    <message>
-        <source>Draws solid surfaces instead of see-through ones. Following Windows uses the transparency effects switch in Windows settings.</source>
-        <translation>用不透明的表面代替半透明效果。“跟随 Windows”时按 Windows 设置里的“透明效果”开关。</translation>
     </message>
     <message>
         <source>transparent opacity blur accessibility</source>
@@ -20526,20 +21898,12 @@
         <translation>最大分辨率</translation>
     </message>
     <message>
-        <source>Limits the longer side of the picture; its proportions stay.</source>
-        <translation>限制画面的长边，画面比例不变。</translation>
-    </message>
-    <message>
         <source>size resolution scale 1080p 1920</source>
         <translation>尺寸 分辨率 清晰度 缩放 1080p 1920</translation>
     </message>
     <message>
         <source>Frame rate limit</source>
         <translation>帧率上限</translation>
-    </message>
-    <message>
-        <source>Follow phone sends as many frames as the phone&apos;s screen shows, whether 60, 90, 120 or 144 Hz. A lower limit saves bandwidth and battery.</source>
-        <translation>选“跟随手机”时，手机屏幕是 60、90、120 还是 144 Hz，就传多少帧；限得低一些可以省带宽和电量。</translation>
     </message>
     <message>
         <source>fps frames refresh smooth</source>
@@ -20550,20 +21914,12 @@
         <translation>视频编码</translation>
     </message>
     <message>
-        <source>H.265 and AV1 need less bandwidth where the phone&apos;s encoder has them; H.264 works everywhere.</source>
-        <translation>H.265 与 AV1 更省带宽，取决于手机的编码器；H.264 所有手机都支持。</translation>
-    </message>
-    <message>
         <source>h264 h265 hevc av1 encoder format</source>
         <translation>编码器 格式 h264 h265 hevc av1</translation>
     </message>
     <message>
         <source>Bit rate limit</source>
         <translation>码率上限</translation>
-    </message>
-    <message>
-        <source>Lowered by itself when the network gets worse, and back to this when it recovers.</source>
-        <translation>网络变差时自动降低，恢复后回到这里。</translation>
     </message>
     <message>
         <source>bitrate quality bandwidth mbps</source>
@@ -20574,20 +21930,12 @@
         <translation>独立显示器分辨率</translation>
     </message>
     <message>
-        <source>The size of the display opened for an app on its own, in the phone&apos;s proportions. With the density left at the phone&apos;s, apps keep the layout they have on the phone at any size. It is never larger than the video&apos;s size limit. Used by app displays opened afterwards.</source>
-        <translation>单独为应用打开的显示器的尺寸，保持手机的比例。密度保持“与手机相同”时，不论多大，应用的布局都和在手机上一样。它不会超过视频的分辨率上限。对之后打开的独立显示器生效。</translation>
-    </message>
-    <message>
         <source>independent display virtual screen resolution size 720p 1080p 1440p</source>
         <translation>独立显示器 虚拟屏 分辨率 尺寸 720p 1080p 1440p</translation>
     </message>
     <message>
         <source>Independent display width</source>
         <translation>独立显示器宽度</translation>
-    </message>
-    <message>
-        <source>Used with a custom resolution. Rounded to a multiple of 8 for the video encoder.</source>
-        <translation>自定义分辨率时使用。会取最近的 8 的倍数，便于视频编码器。</translation>
     </message>
     <message>
         <source>independent display width pixels custom</source>
@@ -20606,20 +21954,12 @@
         <translation>独立显示器密度</translation>
     </message>
     <message>
-        <source>0 keeps each app&apos;s layout the size it is on the phone. More dots per inch make the same layout smaller on the screen.</source>
-        <translation>0 表示应用的布局和在手机上一样大。每英寸点数越大，同样的布局在屏幕上越小。</translation>
-    </message>
-    <message>
         <source>independent display density dpi scaling</source>
         <translation>独立显示器 密度 dpi 缩放</translation>
     </message>
     <message>
         <source>Low-latency mode</source>
         <translation>低延迟模式</translation>
-    </message>
-    <message>
-        <source>Shows each picture as soon as it arrives instead of waiting for the screen&apos;s refresh: the least delay, with occasional tearing. Applies to mirror windows opened afterwards.</source>
-        <translation>画面一到就显示，不等屏幕刷新：延迟最低，偶尔会有撕裂。之后打开的投屏窗口生效。</translation>
     </message>
     <message>
         <source>latency delay lag vsync tearing</source>
@@ -20630,20 +21970,12 @@
         <translation>画面锐化</translation>
     </message>
     <message>
-        <source>Restores detail when the picture is shown larger than the phone sends it.</source>
-        <translation>画面放大显示时补偿细节。</translation>
-    </message>
-    <message>
         <source>sharpen sharpness detail clarity blur</source>
         <translation>锐化 清晰 细节 模糊 sharpen</translation>
     </message>
     <message>
         <source>Title bar</source>
         <translation>标题栏</translation>
-    </message>
-    <message>
-        <source>Fixed keeps the window&apos;s title and buttons in a bar above the picture, so nothing covers the top of the game; otherwise they appear over the picture together with the toolbar.</source>
-        <translation>固定时，窗口标题与按钮放在画面上方的一栏里，不遮挡游戏顶部；否则平时隐藏，与工具栏一起浮在画面上出现。</translation>
     </message>
     <message>
         <source>title bar caption hide frame window buttons</source>
@@ -20654,20 +21986,12 @@
         <translation>状态胶囊</translation>
     </message>
     <message>
-        <source>Shows the frame rate, delay and connection method in a corner of the mirror window. Automatic shows them for a few seconds when something changes, and keeps them while there is a problem.</source>
-        <translation>在投屏窗口一角显示帧率、延迟和连接方式。“自动”时，有变化就显示几秒，有问题时一直显示。</translation>
-    </message>
-    <message>
         <source>fps latency statistics overlay</source>
         <translation>帧率 延迟 统计 浮层 状态</translation>
     </message>
     <message>
         <source>Phone status</source>
         <translation>手机状态</translation>
-    </message>
-    <message>
-        <source>Shows the phone&apos;s battery level, charging, battery temperature and CPU use in one line at the top right of the picture, updated every 2 seconds.</source>
-        <translation>在画面右上角用一行小字显示手机的电量、是否在充电、电池温度和 CPU 占用，每 2 秒刷新一次。</translation>
     </message>
     <message>
         <source>battery charge charging temperature heat cpu load usage phone status overlay</source>
@@ -20678,20 +22002,12 @@
         <translation>视角锁定时窗口边缘发光</translation>
     </message>
     <message>
-        <source>Lights the edges of the mirror window while the mouse turns the camera, so you can tell that the lock is on.</source>
-        <translation>鼠标在转视角时，投屏窗口边缘亮起一圈光，一眼就知道视角锁着。</translation>
-    </message>
-    <message>
         <source>camera lock glow edge border outline orange frame</source>
         <translation>视角 锁定 发光 边缘 描边 橙色 边框</translation>
     </message>
     <message>
         <source>Turn the phone&apos;s screen off while mirroring</source>
         <translation>投屏时关闭手机屏幕</translation>
-    </message>
-    <message>
-        <source>Turns the phone&apos;s screen off as soon as its picture appears, so the phone uses less power and stays cool; the picture, touches and keys keep working. Turn it back on with the screen button at any time.</source>
-        <translation>画面一出现就关闭手机屏幕，手机更省电、不易发热；画面、触摸和按键照常可用。随时可以用屏幕按钮重新点亮。</translation>
     </message>
     <message>
         <source>screen off dark sleep power saving turn off while mirroring</source>
@@ -20702,20 +22018,12 @@
         <translation>编辑键位时点关闭</translation>
     </message>
     <message>
-        <source>What the close button of the mirror window does while you edit the key mapping: ask each time, only leave editing, or close the mirror window.</source>
-        <translation>编辑键位时，投屏窗口的关闭按钮做什么：每次都问、只退出编辑，或关闭投屏窗口。</translation>
-    </message>
-    <message>
         <source>close window edit editing key mapping exit leave ask remember</source>
         <translation>关闭 窗口 编辑 键位 退出 询问 记住</translation>
     </message>
     <message>
         <source>Sound</source>
         <translation>声音</translation>
-    </message>
-    <message>
-        <source>Plays the phone&apos;s sound on this computer (Android 11 and later).</source>
-        <translation>在电脑上播放手机的声音（Android 11 及以上）。</translation>
     </message>
     <message>
         <source>audio sound volume</source>
@@ -20726,20 +22034,12 @@
         <translation>声音码率</translation>
     </message>
     <message>
-        <source>Higher sounds better and needs a little more bandwidth.</source>
-        <translation>越高音质越好，所需带宽稍多。</translation>
-    </message>
-    <message>
         <source>audio quality opus kbps</source>
         <translation>音频 音质 opus kbps</translation>
     </message>
     <message>
         <source>Speech engine</source>
         <translation>朗读引擎</translation>
-    </message>
-    <message>
-        <source>What reads text aloud when logic calls speech.say: Windows, or an engine that an extension provides.</source>
-        <translation>逻辑调用 speech.say 时用什么朗读：Windows，或扩展提供的引擎。</translation>
     </message>
     <message>
         <source>speech say read aloud voice tts text to speech engine</source>
@@ -20750,20 +22050,12 @@
         <translation>声音</translation>
     </message>
     <message>
-        <source>The voice that reads aloud; without one, the engine&apos;s own default.</source>
-        <translation>朗读用的声音；不选时用引擎自己的默认声音。</translation>
-    </message>
-    <message>
         <source>speech voice read aloud tts</source>
         <translation>朗读 声音 嗓音 语音 tts</translation>
     </message>
     <message>
         <source>Speaking rate</source>
         <translation>语速</translation>
-    </message>
-    <message>
-        <source>How fast text is read aloud; 100% is the voice&apos;s usual pace.</source>
-        <translation>朗读的快慢；100% 是这个声音平常的语速。</translation>
     </message>
     <message>
         <source>speech rate speed fast slow tts</source>
@@ -20774,20 +22066,12 @@
         <translation>朗读音量</translation>
     </message>
     <message>
-        <source>How loud text is read aloud.</source>
-        <translation>朗读的音量大小。</translation>
-    </message>
-    <message>
         <source>speech volume loud quiet tts</source>
         <translation>朗读 音量 大声 小声 tts</translation>
     </message>
     <message>
         <source>Voice command engine</source>
         <translation>语音命令引擎</translation>
-    </message>
-    <message>
-        <source>What listens for the commands of speech.listen in logic: Windows, or an engine that an extension provides.</source>
-        <translation>逻辑里的 speech.listen 用什么听语音命令：Windows，或扩展提供的引擎。</translation>
     </message>
     <message>
         <source>speech listen voice command recognition microphone engine</source>
@@ -20798,20 +22082,12 @@
         <translation>语音命令的语言</translation>
     </message>
     <message>
-        <source>The language voice commands are spoken in; without one, the interface&apos;s language when the engine knows it.</source>
-        <translation>说语音命令用的语言；不选时，引擎认得界面语言就用界面语言。</translation>
-    </message>
-    <message>
         <source>speech listen voice command language chinese english</source>
         <translation>语音命令 语言 中文 英文 普通话</translation>
     </message>
     <message>
         <source>Switch profiles with the game</source>
         <translation>按游戏自动切换方案</translation>
-    </message>
-    <message>
-        <source>Uses the profile of the game in front on the phone, or the one you last chose for it.</source>
-        <translation>手机前台打开的是哪个游戏，就用关联了它的方案；为这个游戏选过方案时，用上次选的。</translation>
     </message>
     <message>
         <source>keymap profile automatic game app switch</source>
@@ -20822,20 +22098,12 @@
         <translation>显示键位提示</translation>
     </message>
     <message>
-        <source>Shows on the picture which key does what.</source>
-        <translation>在画面上标出每个键的作用。</translation>
-    </message>
-    <message>
         <source>keymap overlay labels keys show</source>
         <translation>键位 覆盖层 标签 按键 显示</translation>
     </message>
     <message>
         <source>Opacity</source>
         <translation>不透明度</translation>
-    </message>
-    <message>
-        <source>How strongly the hints show over the game once they have faded.</source>
-        <translation>提示淡出后在游戏画面上的显示程度。</translation>
     </message>
     <message>
         <source>keymap hint transparency opacity fade</source>
@@ -20846,20 +22114,12 @@
         <translation>换方案时先完整显示</translation>
     </message>
     <message>
-        <source>Shows the hints fully for a few seconds when a profile opens or changes, then fades them.</source>
-        <translation>打开或切换方案时先完整显示提示几秒，再淡出。</translation>
-    </message>
-    <message>
         <source>keymap hint fade start</source>
         <translation>键位 提示 淡出 开始</translation>
     </message>
     <message>
         <source>How long to show in full</source>
         <translation>完整显示的时长</translation>
-    </message>
-    <message>
-        <source>How long the hints stay fully shown before they fade to the set opacity.</source>
-        <translation>提示完整显示多久，再淡到设定的不透明度。</translation>
     </message>
     <message>
         <source>keymap hint fade duration seconds</source>
@@ -20870,10 +22130,6 @@
         <translation>触控方式</translation>
     </message>
     <message>
-        <source>How taps and swipes reach the phone. Normal works on every phone; a UHID touch screen is a virtual touch screen the phone treats as its own; AOA is a touch screen, mouse and keyboard on the USB cable that work even without USB debugging; None only shows the picture. Takes effect the next time the phone connects.</source>
-        <translation>点击和滑动怎样送到手机。普通方式所有手机都能用；UHID 触摸屏是手机当作自己屏幕的虚拟触摸屏；AOA 是数据线上的触摸屏、鼠标和键盘，不开 USB 调试也能用；不触控只看画面。下次连接这台手机时生效。</translation>
-    </message>
-    <message>
         <source>touch uhid inject injection multitouch fingers hid aoa usb otg accessory winusb zadig driver none no touch view only</source>
         <translation>touch uhid inject injection multitouch fingers hid aoa usb otg accessory winusb zadig driver none no touch view only 触控 注入 多指 配件 驱动 数据线 不触控 只看画面</translation>
     </message>
@@ -20882,16 +22138,8 @@
         <translation>扩展的触控方式</translation>
     </message>
     <message>
-        <source>A touch method an extension adds, chosen after Normal, UHID and AOA. While the extension is off or fails, touches go the normal way. Takes effect the next time the phone connects.</source>
-        <translation>扩展添加的触控方式，排在普通、UHID 和 AOA 之后供选择。扩展关闭或出错时，触控照常走普通方式。下次手机连接时生效。</translation>
-    </message>
-    <message>
         <source>Device for the touch method</source>
         <translation>触控方式使用的设备</translation>
-    </message>
-    <message>
-        <source>The serial, USB or Bluetooth device a touch method from an extension sends the touches through, for methods that ask for one. Takes effect the next time the phone connects.</source>
-        <translation>扩展的触控方式经由哪台串口、USB 或蓝牙设备发出触控（只用于需要设备的触控方式）。下次手机连接时生效。</translation>
     </message>
     <message>
         <source>touch device serial usb hid bluetooth box port</source>
@@ -20902,20 +22150,12 @@
         <translation>触控发送频率</translation>
     </message>
     <message>
-        <source>How many times a second finger moves go to the phone. Automatic sends twice as often as the phone&apos;s screen refreshes, 240 times at 120 Hz. A higher rate gets each move there a little sooner but makes the phone work harder.</source>
-        <translation>每秒把手指的移动发给手机几次。自动时按手机屏幕刷新率的两倍发，120 Hz 时每秒 240 次。调高能让每次移动早一点到，但手机要多干些活。</translation>
-    </message>
-    <message>
         <source>touch send rate frequency hz moves latency aim camera smooth polling</source>
         <translation>touch send rate frequency hz moves latency aim camera smooth polling 触控 发送 频率 回报率 移动 延迟 转视角 跟手 平滑</translation>
     </message>
     <message>
         <source>Picture source</source>
         <translation>画面来源</translation>
-    </message>
-    <message>
-        <source>Where the mirror window&apos;s picture comes from. Phone mirroring sends the phone&apos;s own screen over USB debugging or wireless debugging; Capture card shows the HDMI picture of the capture card chosen for this phone, while taps and keys still go the way the touch method says; No picture only controls the phone while you look at it. Takes effect the next time the phone is mirrored.</source>
-        <translation>投屏窗口的画面从哪里来。手机投屏经 USB 调试或无线调试传来手机自己的屏幕；采集卡显示指定给这台手机的采集卡的 HDMI 画面，点击和按键仍按触控方式送到手机；无画面只控制手机，你看着手机操作。下次投屏这台手机时生效。</translation>
     </message>
     <message>
         <source>picture source capture card hdmi screen mirror none no picture</source>
@@ -20926,20 +22166,12 @@
         <translation>录像位置</translation>
     </message>
     <message>
-        <source>The folder new recordings go into, each as a folder of its own; exported videos are saved next to it. Empty uses GameScrcpy in your Videos folder.</source>
-        <translation>新的录像放在这个文件夹里，每段录像是一个文件夹；导出的视频存在它旁边。留空时用“视频”文件夹下的 GameScrcpy。</translation>
-    </message>
-    <message>
         <source>recording record video folder location save path mp4</source>
         <translation>recording record video folder location save path mp4 录像 录制 视频 文件夹 位置 保存 路径</translation>
     </message>
     <message>
         <source>Show the cursor on the phone</source>
         <translation>在手机上显示光标</translation>
-    </message>
-    <message>
-        <source>While the mouse is over the picture, the phone&apos;s own screen shows where it points, through the GameScrcpy Companion app. The first time, GameScrcpy offers to install the app on the phone.</source>
-        <translation>鼠标在画面上时，手机自己的屏幕上也显示它指着哪里，由 GameScrcpy 伴侣 App 显示。第一次使用时，GameScrcpy 会提示在手机上安装这个 App。</translation>
     </message>
     <message>
         <source>cursor pointer mouse arrow companion overlay phone</source>
@@ -20950,20 +22182,12 @@
         <translation>用电脑键盘打字</translation>
     </message>
     <message>
-        <source>While mirroring, the phone uses the GameScrcpy Companion input method: when an input box opens, the keys pause and what you type, Chinese included, goes straight into the box. The phone&apos;s own keyboard comes back when mirroring ends.</source>
-        <translation>投屏期间，手机使用 GameScrcpy 伴侣输入法：输入框打开时键位暂停，你打的字（包括中文）直接进入输入框。投屏结束后恢复手机自己的输入法。</translation>
-    </message>
-    <message>
         <source>keyboard typing input method ime chat text chinese companion</source>
         <translation>keyboard typing input method ime chat text chinese companion 键盘 打字 输入法 聊天 文字 中文 伴侣</translation>
     </message>
     <message>
         <source>Show key hints on the phone</source>
         <translation>在手机上显示键位提示</translation>
-    </message>
-    <message>
-        <source>Draws the key hints on the phone&apos;s own screen too, as in the mirror window. Without a picture, such as over AOA, they show there by themselves.</source>
-        <translation>像投屏窗口里一样，也在手机自己的屏幕上画出键位提示。没有画面时（如经 AOA）会自动显示在手机上。</translation>
     </message>
     <message>
         <source>key hints keymap overlay labels phone companion</source>
@@ -20974,20 +22198,12 @@
         <translation>手机上键位提示的不透明度</translation>
     </message>
     <message>
-        <source>How strongly the key hints on the phone&apos;s own screen show once they have faded. GameScrcpy Companion on the phone can change it too.</source>
-        <translation>键位提示淡出后在手机自己的屏幕上显示得多明显。手机上的 GameScrcpy 伴侣也能修改它。</translation>
-    </message>
-    <message>
         <source>key hints opacity transparency fade phone companion</source>
         <translation>键位 提示 不透明度 透明度 淡出 手机 伴侣</translation>
     </message>
     <message>
         <source>Connect again by itself over Wi-Fi</source>
         <translation>经 Wi-Fi 自动重新连接</translation>
-    </message>
-    <message>
-        <source>GameScrcpy Companion on a phone paired over Wi-Fi looks for this computer by itself and connects again after the connection drops. The phone can change it too.</source>
-        <translation>经 Wi-Fi 配对的手机上的 GameScrcpy 伴侣会自己寻找这台电脑，连接断开后自动重新连接。手机上也能修改它。</translation>
     </message>
     <message>
         <source>auto connect reconnect wifi lan wireless pair companion phone</source>
@@ -20998,20 +22214,12 @@
         <translation>允许 AI 通过 MCP 连接</translation>
     </message>
     <message>
-        <source>Lets AI clients on this computer, such as Claude Desktop or Cursor, use GameScrcpy through MCP. Each client asks you once; every change to a profile and every script run on a phone asks you again. No network port is opened.</source>
-        <translation>让这台电脑上的 AI 客户端（如 Claude Desktop、Cursor）通过 MCP 使用 GameScrcpy。每个客户端第一次连接时问你一次；每次修改方案、每次在手机上运行脚本都会再问你。不开任何网络端口。</translation>
-    </message>
-    <message>
         <source>mcp ai assistant agent claude cursor model llm</source>
         <translation>mcp ai assistant agent claude cursor model llm 助手 智能体 模型 大模型</translation>
     </message>
     <message>
         <source>Address</source>
         <translation>地址</translation>
-    </message>
-    <message>
-        <source>Where the service answers; empty uses the service&apos;s own address. The assistant connects only to this address, through the Windows proxy when there is one.</source>
-        <translation>模型服务的地址；留空则用该服务自己的地址。助手只连这个地址，Windows 设了代理时经代理连接。</translation>
     </message>
     <message>
         <source>ai assistant address url endpoint base api server ollama proxy</source>
@@ -21022,16 +22230,8 @@
         <translation>模型</translation>
     </message>
     <message>
-        <source>The model&apos;s name as the service writes it, such as gpt-4.1, deepseek-chat, qwen-plus, llama3.1 or claude-sonnet-4-5. A model that understands pictures can also look at the phone&apos;s screen.</source>
-        <translation>按服务的写法填写模型名，例如 gpt-4.1、deepseek-chat、qwen-plus、llama3.1 或 claude-sonnet-4-5。能看懂图片的模型还能看手机画面。</translation>
-    </message>
-    <message>
         <source>ai assistant model name gpt claude deepseek qwen kimi llama</source>
         <translation>AI 助手 模型 名称 gpt claude deepseek 通义千问 kimi llama</translation>
-    </message>
-    <message>
-        <source>New conversations let the model think before it answers, when the model can; the assistant shows the thinking above the answer. Slower and uses more of your quota.</source>
-        <translation>新对话里让模型先思考再回答（模型支持时）；小助手会把思考过程显示在回答上方。回答会更慢，也更费额度。</translation>
     </message>
     <message>
         <source>ai assistant think thinking reasoning claude qwen openai slow quota</source>
@@ -21042,16 +22242,8 @@
         <translation>思考强度</translation>
     </message>
     <message>
-        <source>How hard new conversations let the model think, for models that take an effort; automatic leaves it to the service. Higher is slower and uses more of your quota.</source>
-        <translation>新对话里模型思考的强度，只对支持强度的模型生效；“自动”交给服务决定。越高越慢，也越费额度。</translation>
-    </message>
-    <message>
         <source>Long context</source>
         <translation>长上下文</translation>
-    </message>
-    <message>
-        <source>New conversations ask models that offer it for a context of a million tokens, so long conversations forget less. Costs more past the usual length, and the account must be allowed to use it.</source>
-        <translation>新对话向支持它的模型申请 100 万 token 的上下文，长对话不容易忘掉前面的内容。超出常规长度的部分费用更高，账号也需要有使用权限。</translation>
     </message>
     <message>
         <source>ai assistant long context max million tokens 1m claude sonnet</source>
@@ -21062,16 +22254,8 @@
         <translation>AI 服务提供者</translation>
     </message>
     <message>
-        <source>The model service an extension adds, written as the extension&apos;s id, a slash and the provider&apos;s name. It stays chosen when the extension goes away; the assistant and logic then get an error until it is back or another service is chosen.</source>
-        <translation>扩展添加的模型服务，写作扩展 id、斜杠和提供者的名字。扩展不在了也仍保持选中；这时助手和逻辑会报错，直到扩展回来或换用别的服务。</translation>
-    </message>
-    <message>
         <source>ai assistant provider extension model service plugin</source>
         <translation>AI 助手 提供者 扩展 模型 服务 插件</translation>
-    </message>
-    <message>
-        <source>One of the models that the extension&apos;s provider lists, as the extension names it.</source>
-        <translation>扩展的提供者列出的模型之一，名字照扩展的写法。</translation>
     </message>
     <message>
         <source>ai assistant model name extension provider</source>
@@ -21082,16 +22266,16 @@
         <translation>模型服务</translation>
     </message>
     <message>
+        <source>Compatible with OpenAI also covers DeepSeek, Qwen, Kimi and Ollama.</source>
+        <translation>“兼容 OpenAI”也适用于 DeepSeek、通义千问、Kimi 和 Ollama。</translation>
+    </message>
+    <message>
         <source>ai assistant llm chat model service openai anthropic claude deepseek qwen kimi ollama api key</source>
         <translation>AI 助手 大模型 对话 模型服务 openai anthropic claude deepseek 通义 kimi ollama api key 密钥</translation>
     </message>
     <message>
         <source>Explain what is sent</source>
         <translation>说明会发送什么</translation>
-    </message>
-    <message>
-        <source>Before the first message, shows what the assistant sends to the service and what it never sends.</source>
-        <translation>发第一条消息前，说明助手会发给模型服务什么、绝不会发送什么。</translation>
     </message>
     <message>
         <source>ai assistant privacy data sent disclosure</source>
@@ -21102,10 +22286,6 @@
         <translation>允许逻辑调用 AI</translation>
     </message>
     <message>
-        <source>Logic can ask the AI service you set up, for example about a part of the picture. Each call spends your quota; each logic may ask at most 10 times a minute.</source>
-        <translation>逻辑可以向你设置好的 AI 服务提问，例如问画面上的某一块。每次调用都会花你的额度；每段逻辑每分钟最多问 10 次。</translation>
-    </message>
-    <message>
         <source>ai logic script ask question picture quota api model llm</source>
         <translation>AI 逻辑 脚本 提问 问题 画面 额度 API 模型 大模型 llm</translation>
     </message>
@@ -21114,20 +22294,12 @@
         <translation>小助手气泡</translation>
     </message>
     <message>
-        <source>A round button in the bottom right corner of each window opens the assistant. Its shortcut opens it too, even with the bubble hidden.</source>
-        <translation>每个窗口右下角的圆形按钮，点开就是 AI 小助手。关掉气泡后，用快捷键照样能打开。</translation>
-    </message>
-    <message>
         <source>ai assistant bubble chat corner button helper</source>
         <translation>ai 小助手 助手 气泡 对话 右下角 按钮</translation>
     </message>
     <message>
         <source>Bubble in mirror windows</source>
         <translation>投屏窗口里也显示</translation>
-    </message>
-    <message>
-        <source>Shows the bubble in mirror windows too, where the assistant can look at the picture to answer. The More menu of a mirror window switches it as well.</source>
-        <translation>投屏窗口里也显示气泡，助手可以看着画面回答你。投屏窗口的“更多”菜单里也能开关。</translation>
     </message>
     <message>
         <source>ai assistant bubble mirror window picture frame</source>
@@ -21142,24 +22314,108 @@
         <translation>关闭主窗口时</translation>
     </message>
     <message>
-        <source>Keeping GameScrcpy running in the notification area lets mirror windows and scheduled tasks go on; quit from the menu of its icon there. Quit closes the mirror windows and ends GameScrcpy. Ask asks each time, and can remember the answer.</source>
-        <translation>留在通知区域运行时，投屏窗口和计划任务照常进行；要退出就用那里图标的菜单。“退出”会关闭投屏窗口并结束 GameScrcpy。“每次询问”在每次关闭时询问，并可以记住回答。</translation>
-    </message>
-    <message>
         <source>tray notification area background keep running close exit quit mirror window minimize</source>
         <translation>托盘 通知区域 后台 保持运行 关闭 退出 投屏 窗口 最小化</translation>
+    </message>
+    <message>
+        <source>Lower saves bandwidth and battery.</source>
+        <translation>调低可以省带宽和电量。</translation>
+    </message>
+    <message>
+        <source>H.265 and AV1 need less bandwidth; H.264 works on every phone.</source>
+        <translation>H.265 和 AV1 占用带宽更少；H.264 每台手机都能用。</translation>
+    </message>
+    <message>
+        <source>Lowered by itself when the network gets worse.</source>
+        <translation>网络变差时自动调低。</translation>
+    </message>
+    <message>
+        <source>The least delay, with occasional tearing.</source>
+        <translation>延迟最低，偶尔会有画面撕裂。</translation>
+    </message>
+    <message>
+        <source>Frame rate, delay and connection method.</source>
+        <translation>帧率、延迟和连接方式。</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s battery, temperature and CPU use.</source>
+        <translation>手机的电量、温度和 CPU 占用。</translation>
+    </message>
+    <message>
+        <source>The picture, touches and keys keep working.</source>
+        <translation>画面、触控和按键照常工作。</translation>
+    </message>
+    <message>
+        <source>Android 11 and later.</source>
+        <translation>Android 11 及以上。</translation>
+    </message>
+    <message>
+        <source>Uses the profile linked to the game in front.</source>
+        <translation>使用和前台游戏关联的方案。</translation>
+    </message>
+    <message>
+        <source>After the hints fade.</source>
+        <translation>提示淡出之后。</translation>
+    </message>
+    <message>
+        <source>Applies the next time the phone connects.</source>
+        <translation>下次连接手机时生效。</translation>
     </message>
     <message>
         <source>touch extension dll native box board method</source>
         <translation>触控 扩展 原生 触控盒 开发板 方式</translation>
     </message>
     <message>
+        <source>Automatic is twice the screen&apos;s refresh rate.</source>
+        <translation>“自动”是屏幕刷新率的两倍。</translation>
+    </message>
+    <message>
+        <source>Applies the next time the phone is mirrored.</source>
+        <translation>下次投屏时生效。</translation>
+    </message>
+    <message>
+        <source>Empty uses GameScrcpy in your Videos folder.</source>
+        <translation>留空时使用“视频”文件夹下的 GameScrcpy。</translation>
+    </message>
+    <message>
+        <source>Uses GameScrcpy Companion on the phone.</source>
+        <translation>使用手机上的 GameScrcpy 伴侣。</translation>
+    </message>
+    <message>
+        <source>For AI clients on this computer, such as Claude Desktop or Cursor.</source>
+        <translation>给这台电脑上的 AI 客户端用，例如 Claude Desktop 或 Cursor。</translation>
+    </message>
+    <message>
+        <source>Empty uses the service&apos;s own address.</source>
+        <translation>留空时使用服务自己的地址。</translation>
+    </message>
+    <message>
+        <source>Such as gpt-4.1, deepseek-chat or qwen-plus.</source>
+        <translation>例如 gpt-4.1、deepseek-chat 或 qwen-plus。</translation>
+    </message>
+    <message>
+        <source>Slower, and uses more of your quota.</source>
+        <translation>更慢，也更费额度。</translation>
+    </message>
+    <message>
+        <source>Higher is slower and uses more of your quota.</source>
+        <translation>越高越慢，也越费额度。</translation>
+    </message>
+    <message>
         <source>ai assistant reasoning effort strength minimal low medium high xhigh max think gpt claude deepseek</source>
         <translation>AI 小助手 助手 思考强度 推理 强度 最低 低 中 高 超高 最高 思考 gpt claude deepseek</translation>
     </message>
     <message>
-        <source>Compatible with OpenAI covers OpenAI, DeepSeek, Qwen, Kimi, a local Ollama and many more through the Chat Completions protocol; OpenAI Responses is OpenAI&apos;s newer protocol; Anthropic is Claude. Each keeps its own address, model and API key. Extensions can add more services, which bring their own models.</source>
-        <translation>“兼容 OpenAI”经 Chat Completions 协议接 OpenAI、DeepSeek、通义千问、Kimi、本机的 Ollama 等很多服务；“OpenAI Responses”是 OpenAI 较新的协议；Anthropic 就是 Claude。每种各自记住地址、模型和 API 密钥。扩展还可以添加更多服务，各自带有自己的模型。</translation>
+        <source>A million tokens where the model offers it; costs more.</source>
+        <translation>模型支持时用一百万 token 的上下文；费用更高。</translation>
+    </message>
+    <message>
+        <source>Each call spends your quota.</source>
+        <translation>每次调用都会消耗额度。</translation>
+    </message>
+    <message>
+        <source>The round button at the bottom right of each window.</source>
+        <translation>每个窗口右下角的圆形按钮。</translation>
     </message>
 </context>
 <context>
@@ -21316,10 +22572,6 @@
         <translation>关闭窗口</translation>
     </message>
     <message>
-        <source>Keep running in the tray</source>
-        <translation>留在托盘中运行</translation>
-    </message>
-    <message>
         <source>Quit GameScrcpy</source>
         <translation>退出 GameScrcpy</translation>
     </message>
@@ -21370,10 +22622,6 @@
     <message>
         <source>AI model</source>
         <translation>AI 模型</translation>
-    </message>
-    <message>
-        <source>Used by the AI assistant and by ai.ask in logic</source>
-        <translation>AI 小助手和逻辑里的 ai.ask 都用它</translation>
     </message>
     <message>
         <source>Let other AI apps connect (MCP)</source>
@@ -21456,10 +22704,6 @@
         <translation>录制</translation>
     </message>
     <message>
-        <source>What the camera lock key and each mouse button do belongs to the key components of each profile; set them in the key editor.</source>
-        <translation>视角锁定键和每个鼠标键做什么，属于各个方案里的键位组件，在键位编辑器里设置。</translation>
-    </message>
-    <message>
         <source>s</source>
         <translation>秒</translation>
     </message>
@@ -21534,10 +22778,6 @@
     <message>
         <source>Independent displays</source>
         <translation>独立显示器</translation>
-    </message>
-    <message>
-        <source>Used by app displays opened afterwards.</source>
-        <translation>对之后打开的独立显示器生效。</translation>
     </message>
     <message>
         <source>Same as the phone</source>
@@ -21644,10 +22884,6 @@
         <translation>屏幕刷新率的两倍</translation>
     </message>
     <message>
-        <source>The same commands as in the command palette. When the current profile binds a key too, the game gets it first.</source>
-        <translation>与命令面板里的是同一组命令。当前方案也绑定了同一个键时，按键先给游戏。</translation>
-    </message>
-    <message>
         <source>Mirror window</source>
         <translation>投屏窗口</translation>
     </message>
@@ -21660,16 +22896,16 @@
         <translation>连接</translation>
     </message>
     <message>
+        <source>Minimize to the tray</source>
+        <translation>最小化到托盘</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>更新</translation>
     </message>
     <message>
         <source>Hidden devices</source>
         <translation>隐藏的设备</translation>
-    </message>
-    <message>
-        <source>Capture devices you chose not to show on the Devices page. Show brings one back.</source>
-        <translation>你设为不在设备页显示的采集设备。点“显示”可以让它回到设备页。</translation>
     </message>
     <message>
         <source>Not shown on the Devices page</source>
@@ -21798,28 +23034,16 @@
         <translation>“%1”也在用这组键，改用到这里会从那边移除。</translation>
     </message>
     <message>
-        <source>Keys without Ctrl, Alt or Win also work buttons and lists, which then stop responding to this one.</source>
-        <translation>不带 Ctrl、Alt 或 Win 的键也用来操作按钮和列表，设为快捷键后它们将不再响应这个键。</translation>
-    </message>
-    <message>
-        <source>Plain Esc only works in the mirror window; elsewhere it still stops typing, closes dialogs and clears search. Add Ctrl, Alt or Shift to use it in every window.</source>
-        <translation>单独的 Esc 只在投屏窗口里当快捷键；在别处按 Esc 仍是停止打字、关闭对话框、清空搜索。想在所有窗口都能用，请加上 Ctrl、Alt 或 Shift。</translation>
-    </message>
-    <message>
         <source>Not in effect: another command uses these keys.</source>
         <translation>未生效：另一个命令占用了这组键。</translation>
-    </message>
-    <message>
-        <source>Backspace clears</source>
-        <translation>Backspace 清除</translation>
     </message>
     <message>
         <source>Use here</source>
         <translation>改用到这里</translation>
     </message>
     <message>
-        <source>Use anyway</source>
-        <translation>仍然使用</translation>
+        <source>Press keys or a mouse button…</source>
+        <translation>按下按键或鼠标键…</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -21840,10 +23064,6 @@
     <message>
         <source>Restore the default (%1)</source>
         <translation>恢复默认（%1）</translation>
-    </message>
-    <message>
-        <source>Press the new keys…</source>
-        <translation>按下新的快捷键…</translation>
     </message>
     <message>
         <source>Set</source>
@@ -21876,10 +23096,6 @@
         <translation>朗读与语音命令</translation>
     </message>
     <message>
-        <source>Used by speech.say and speech.listen in logic</source>
-        <translation>供逻辑里的 speech.say 与 speech.listen 使用</translation>
-    </message>
-    <message>
         <source>Windows has no voice; add one under Time &amp; language, Speech.</source>
         <translation>Windows 没有可以朗读的声音；可以在 Windows 设置的「时间和语言 → 语音」里添加。</translation>
     </message>
@@ -21890,10 +23106,6 @@
     <message>
         <source>Try it</source>
         <translation>试听</translation>
-    </message>
-    <message>
-        <source>Reads a short sentence with the engine, voice, rate and volume above.</source>
-        <translation>用上面的引擎、声音、语速和音量读一句话。</translation>
     </message>
     <message>
         <source>Read aloud</source>
@@ -22217,10 +23429,6 @@
         <translation>在哪些手机上跑</translation>
     </message>
     <message>
-        <source>Each ticked phone runs its own copy and looks at its own picture.</source>
-        <translation>勾选的每台手机各跑一份，各看各的画面。</translation>
-    </message>
-    <message>
         <source>Running</source>
         <translation>运行中</translation>
     </message>
@@ -22239,10 +23447,6 @@
     <message>
         <source>How it starts</source>
         <translation>怎么开始</translation>
-    </message>
-    <message>
-        <source>At that time GameScrcpy connects the ticked phones, turns their screens on and starts the task, and tells you when it is done or fails.</source>
-        <translation>到点时 GameScrcpy 会连上勾选的手机、点亮屏幕并开始任务，完成或出错时通知你。</translation>
     </message>
     <message>
         <source>By hand</source>
@@ -22810,6 +24014,10 @@
         <translation>单个</translation>
     </message>
     <message>
+        <source>Defined in code; this type is read-only here</source>
+        <translation>在代码里定义，这里只能查看</translation>
+    </message>
+    <message>
         <source>Remove “%1”</source>
         <translation>去掉“%1”</translation>
     </message>
@@ -22978,6 +24186,10 @@
     <message>
         <source>health</source>
         <translation>血量</translation>
+    </message>
+    <message>
+        <source>Enter a name</source>
+        <translation>请输入名称</translation>
     </message>
     <message>
         <source>Type</source>
@@ -23474,6 +24686,14 @@
     <message>
         <source>Pair with a QR code</source>
         <translation>二维码配对</translation>
+    </message>
+    <message>
+        <source>Enter the address as 192.168.1.5:37123.</source>
+        <translation>地址按 192.168.1.5:37123 这样的格式输入。</translation>
+    </message>
+    <message>
+        <source>Pair</source>
+        <translation>配对</translation>
     </message>
     <message>
         <source>%1 takes adb connections on port 5555 until it restarts. Unplug the cable and put the phone on the same network as this computer; GameScrcpy finds it.</source>
@@ -26166,6 +27386,10 @@
     <message>
         <source>%1 is not a recording: choose a folder whose name ends in .gsrec</source>
         <translation>%1 不是录像：请选择名字以 .gsrec 结尾的文件夹</translation>
+    </message>
+    <message>
+        <source>Could not save %1 before running on the recording</source>
+        <translation>在录像上运行前没能保存 %1</translation>
     </message>
     <message>
         <source>Could not run on the recording: gs.exe is missing next to GameScrcpy</source>

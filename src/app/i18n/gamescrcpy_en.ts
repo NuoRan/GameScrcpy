@@ -100,13 +100,6 @@
 <context>
     <name>AiSettings</name>
     <message numerus="yes">
-        <source>Every conversation with the assistant is kept on this computer. The newest %n are in the Recent menu of the assistant; all of them are in its own window.</source>
-        <translation>
-            <numerusform>Every conversation with the assistant is kept on this computer. The newest %n is in the Recent menu of the assistant; all of them are in its own window.</numerusform>
-            <numerusform>Every conversation with the assistant is kept on this computer. The newest %n are in the Recent menu of the assistant; all of them are in its own window.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>%n saved</source>
         <translation>
             <numerusform>%n saved</numerusform>
