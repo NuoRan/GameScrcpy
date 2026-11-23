@@ -1493,7 +1493,11 @@ void touched(Module& module, Link& link, std::map<std::uint64_t, std::uint64_t>&
         std::uint32_t down = 0;
         if (found != sessions.end() && in.u32(key.keycode) && in.u32(down) && in.u32(key.repeat) && in.u32(key.meta)) {
             key.down = down != 0;
-            static_cast<void>(module.key(found->second, key));
+            if (!module.key(found->second, key)) {
+                module.closeTouch(found->second);
+                sessions.erase(found);
+                lost(link, message.id, "the key method failed");
+            }
         }
         return;
     }
@@ -1501,7 +1505,11 @@ void touched(Module& module, Link& link, std::map<std::uint64_t, std::uint64_t>&
         const auto found = sessions.find(message.id);
         std::string typed;
         if (found != sessions.end() && in.text(typed, kMostTextBytes)) {
-            static_cast<void>(module.text(found->second, typed));
+            if (!module.text(found->second, typed)) {
+                module.closeTouch(found->second);
+                sessions.erase(found);
+                lost(link, message.id, "the text method failed");
+            }
         }
         return;
     }
@@ -1515,7 +1523,11 @@ void touched(Module& module, Link& link, std::map<std::uint64_t, std::uint64_t>&
             mouse.dx = static_cast<std::int32_t>(dx);
             mouse.dy = static_cast<std::int32_t>(dy);
             mouse.wheel = static_cast<std::int32_t>(wheel);
-            static_cast<void>(module.mouse(found->second, mouse));
+            if (!module.mouse(found->second, mouse)) {
+                module.closeTouch(found->second);
+                sessions.erase(found);
+                lost(link, message.id, "the mouse method failed");
+            }
         }
         return;
     }
@@ -1529,7 +1541,11 @@ void touched(Module& module, Link& link, std::map<std::uint64_t, std::uint64_t>&
             pad.leftY = static_cast<std::int32_t>(axes[1]);
             pad.rightX = static_cast<std::int32_t>(axes[2]);
             pad.rightY = static_cast<std::int32_t>(axes[3]);
-            static_cast<void>(module.gamepad(found->second, pad));
+            if (!module.gamepad(found->second, pad)) {
+                module.closeTouch(found->second);
+                sessions.erase(found);
+                lost(link, message.id, "the gamepad method failed");
+            }
         }
         return;
     }

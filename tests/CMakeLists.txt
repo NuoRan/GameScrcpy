@@ -1283,6 +1283,7 @@ set_tests_properties(gs_adb_device_tests PROPERTIES SKIP_RETURN_CODE 77 LABELS d
 
 gs_add_unit_test(gs_bp_tests
     SOURCES
+        unit/bp/ApiTests.cpp
         unit/bp/AssetTests.cpp
         unit/bp/CodeEventsTests.cpp
         unit/bp/CodeTypesTests.cpp
@@ -1332,6 +1333,7 @@ gs_add_unit_test(gs_codedebug_tests
     LIBRARIES
         gs::codedebug
         gs::quickjs
+        gs::script
         gs::tsstrip
 )
 target_compile_definitions(gs_codedebug_tests PRIVATE

@@ -5,6 +5,7 @@
 
 #include <gs/bp/Nodes.h>
 #include <gs/codedebug/Instrument.h>
+#include <gs/script/EventEntries.h>
 
 #include <nlohmann/json.hpp>
 
@@ -639,7 +640,9 @@ QVariantMap BlueprintModel::instrument(const QString& source) const
         problems.push_back(
             translated(QStringLiteral("A blueprint is compiled, not instrumented: debug it with breakpoints on blocks")));
     } else {
-        const codedebug::Instrumented made = codedebug::instrument(source.toStdString());
+        const gs::script::EventEntryNames names = gs::script::eventEntryNames();
+        const codedebug::Instrumented made =
+            codedebug::instrument(source.toStdString(), {names.globals, names.members});
         javascript = textOf(made.javascript);
         for (const codedebug::Probe& probe : made.probes) {
             probes.push_back(QVariantMap{{QStringLiteral("position"), textOf(probe.position)},

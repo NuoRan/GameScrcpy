@@ -55,6 +55,7 @@ public:
     void resume(std::uint64_t pause, script::StepMode mode) override;
 
     [[nodiscard]] SandboxMode mode() const;
+    [[nodiscard]] bool uiRestricted() const;
     [[nodiscard]] bool alive() const;
     void kill();
 

@@ -69,7 +69,8 @@ inline constexpr double kLongestReplayMs = 24.0 * 3600.0 * 1000.0;
 [[nodiscard]] std::filesystem::path sessionFileOf(const std::filesystem::path& sessionOrRecording);
 [[nodiscard]] ReplayRun replaySession(const ReplayRequest& request, const ReplayKit& kit);
 [[nodiscard]] std::vector<std::string> outputLines(const std::vector<ReplayLine>& lines);
-[[nodiscard]] std::vector<std::filesystem::path> testFiles(const std::filesystem::path& folder);
+[[nodiscard]] Expected<std::vector<std::filesystem::path>, std::string> testFiles(
+    const std::filesystem::path& folder);
 [[nodiscard]] TestOutcome runTest(const std::filesystem::path& file, const std::filesystem::path& folder,
                                   std::string_view entry, bool update, const ReplayKit& kit,
                                   std::shared_ptr<const ScriptFiles> compiled = {});

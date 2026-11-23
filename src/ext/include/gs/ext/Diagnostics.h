@@ -119,6 +119,8 @@ enum class Code : std::uint8_t {
     LocaleInvalid,
     PermissionPathsFixed,
     GameScrcpyVersionMissing,
+    PublisherNotRemembered,
+    FolderUnreadable,
 };
 
 struct Diagnostic {

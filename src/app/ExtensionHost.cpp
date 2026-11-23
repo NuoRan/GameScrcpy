@@ -1995,7 +1995,11 @@ void ExtensionHost::start(bool safeModeRequested, std::filesystem::path runMarke
              : interrupted && !bisecting ? Mode::SafeAfterCrash
                                          : Mode::Normal;
     if (!m_roots.user.empty()) {
-        ext::clearStaging(m_roots.user);
+        std::vector<ext::Diagnostic> problems;
+        ext::clearStaging(m_roots.user, &problems);
+        for (const ext::Diagnostic& problem : problems) {
+            log::warning("ext", "{} {}: {}", problem.path, ext::codeName(problem.code), problem.detail);
+        }
     }
     reload();
 }
@@ -2686,7 +2690,9 @@ void ExtensionHost::reload()
         if (root->empty()) {
             continue;
         }
-        for (ext::InstalledExtension& found : ext::scanInstalled(*root, {.official = builtin})) {
+        std::vector<ext::Diagnostic> problems;
+        for (ext::InstalledExtension& found :
+             ext::scanInstalled(*root, {.official = builtin}, &problems)) {
             Extension extension{
                 std::move(found.directory), std::move(found.manifest), std::move(found.diagnostics), builtin};
             extension.superseded = !builtin && extension.usable() &&
@@ -2696,6 +2702,9 @@ void ExtensionHost::reload()
                     ext::checkSignedSums(ext::directoryContents(extension.directory), extension.manifest->authorKey);
             }
             m_extensions.push_back(std::move(extension));
+        }
+        for (const ext::Diagnostic& problem : problems) {
+            log::warning("ext", "cannot read {}: {}", problem.path, problem.detail);
         }
     }
     m_publishers.clear();
@@ -2708,7 +2717,10 @@ void ExtensionHost::reload()
         std::optional<ext::MinisignKey> remembered = ext::rememberedPublisher(m_roots.user, id);
         if (!remembered && extension.signature.state == ext::SignatureState::Valid && extension.signature.key) {
             remembered = extension.signature.key;
-            static_cast<void>(ext::rememberPublisher(m_roots.user, id, *remembered));
+            if (const std::error_code kept = ext::rememberPublisher(m_roots.user, id, *remembered)) {
+                log::warning("ext", "{}: the publisher could not be remembered: {}", id,
+                             kept.message());
+            }
         }
         if (remembered) {
             m_publishers.emplace(id, *remembered);

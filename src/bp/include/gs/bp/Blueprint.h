@@ -74,6 +74,7 @@ public:
     [[nodiscard]] const std::shared_ptr<const Asset>& shared() const noexcept { return m_asset; }
     [[nodiscard]] const Context& context() const noexcept { return *m_context; }
     [[nodiscard]] const Sizes& sizes() const noexcept { return m_sizes; }
+    [[nodiscard]] bool awaitsControl() const;
     [[nodiscard]] const std::vector<Diagnostic>& diagnostics() const;
 
     [[nodiscard]] nlohmann::ordered_json pages() const;

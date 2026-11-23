@@ -39,9 +39,10 @@ struct InstalledExtension {
                                                        const Version& version);
 [[nodiscard]] InstalledExtension installPackage(const std::filesystem::path& archive, const std::filesystem::path& root,
                                                 const LoadOptions& options = {});
-[[nodiscard]] std::vector<InstalledExtension> scanInstalled(const std::filesystem::path& root,
-                                                            const LoadOptions& options = {});
+[[nodiscard]] std::vector<InstalledExtension> scanInstalled(
+    const std::filesystem::path& root, const LoadOptions& options = {},
+    std::vector<Diagnostic>* problems = nullptr);
 [[nodiscard]] bool removeInstalled(const std::filesystem::path& root, std::string_view id, const Version& version);
-void clearStaging(const std::filesystem::path& root);
+void clearStaging(const std::filesystem::path& root, std::vector<Diagnostic>* problems = nullptr);
 
 }

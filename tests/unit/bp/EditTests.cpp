@@ -324,6 +324,28 @@ TEST_CASE("R10: a component blueprint without a default action starts with ghost
     CHECK(stickCanvas.wires.empty());
 }
 
+TEST_CASE("R10: a control blueprint made before its component is known fills in the ghost events when it arrives")
+{
+    std::shared_ptr<Context> blind = context("controls/camera.gsbp");
+    blind->controls.clear();
+    const Asset empty = Blueprint::starter(AssetKind::Control, *blind);
+    REQUIRE(empty.graphs.size() == 1);
+    CHECK(empty.graphs.front().nodes.empty());
+
+    Blueprint waiting(std::make_shared<const Asset>(empty), blind);
+    CHECK(waiting.awaitsControl());
+    CHECK(waiting.asset().graphs.front().nodes.empty());
+    CHECK(waiting.graph("g1", {}).value("awaitingComponent", false));
+
+    std::shared_ptr<Context> ready = context("controls/camera.gsbp");
+    Blueprint healed(std::make_shared<const Asset>(empty), std::move(ready));
+    CHECK_FALSE(healed.awaitsControl());
+    REQUIRE(healed.asset().graphs.size() == 1);
+    REQUIRE(healed.asset().graphs.front().nodes.size() == 3);
+    CHECK(healed.asset().graphs.front().nodes.front().data["event"] == "onEnabled");
+    CHECK_FALSE(healed.graph("g1", {}).contains("awaitingComponent"));
+}
+
 TEST_CASE("R10: a wire from a ghost event turns it into a real block")
 {
     Session current = session(parse(ghostCanvasJson()), "controls/camera.gsbp");

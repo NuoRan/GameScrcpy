@@ -76,6 +76,13 @@ std::optional<std::uint64_t> seedOf(const Json& value)
     return seed == 0 ? std::nullopt : std::optional<std::uint64_t>(seed);
 }
 
+std::string readProblem(const fs::path& file, const std::error_code& error)
+{
+    return "cannot read " + utf8(file) + ": " + (error == std::errc::file_too_large
+                                                     ? std::string("the file is larger than 64 MiB")
+                                                     : error.message());
+}
+
 std::string specProblem(const Json& spec, bool update)
 {
     if (spec.is_discarded() || !spec.is_object()) {
@@ -209,9 +216,10 @@ std::vector<std::string> outputLines(const std::vector<ReplayLine>& lines)
     return shown;
 }
 
-std::vector<fs::path> testFiles(const fs::path& folder)
+Expected<std::vector<fs::path>, std::string> testFiles(const fs::path& folder)
 {
     std::vector<fs::path> files;
+    std::string problem;
     std::error_code error;
     for (auto at = fs::directory_iterator(folder / pathOf(kTestsFolder), error); !error && at != fs::directory_iterator();
          at.increment(error)) {
@@ -219,7 +227,13 @@ std::vector<fs::path> testFiles(const fs::path& folder)
             files.push_back(at->path());
         }
     }
+    if (error && error != std::errc::no_such_file_or_directory) {
+        problem = "cannot list " + utf8(folder / pathOf(kTestsFolder)) + ": " + error.message();
+    }
     std::ranges::sort(files);
+    if (!problem.empty()) {
+        return makeUnexpected(std::move(problem));
+    }
     return files;
 }
 
@@ -233,8 +247,20 @@ TestOutcome runTest(const fs::path& file, const fs::path& folder, std::string_vi
         outcome.name.resize(outcome.name.size() - kTestSuffix.size());
     }
     std::string text;
-    Json spec = platform::readFile(file, kMostTestBytes, text) ? Json() : Json::parse(text, nullptr, false);
-    std::string problem = specProblem(spec, update);
+    Json spec = Json();
+    std::string problem;
+    if (const std::error_code read = platform::readFile(file, kMostTestBytes, text)) {
+        problem = readProblem(file, read);
+    } else {
+        try {
+            spec = Json::parse(text);
+        } catch (const Json::exception& error) {
+            problem = "the test is not valid JSON: " + std::string(error.what());
+        }
+        if (problem.empty()) {
+            problem = specProblem(spec, update);
+        }
+    }
     ReplayRun run;
     if (problem.empty()) {
         const fs::path given = pathOf(spec.at("session").get_ref<const std::string&>());

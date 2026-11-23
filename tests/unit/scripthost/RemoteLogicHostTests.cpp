@@ -422,6 +422,20 @@ log.info("listening");
     CHECK(p99 < 20000.0);
 }
 
+TEST_CASE("R10: the sandbox job keeps its UI restrictions unless Windows refuses them")
+{
+    Recorder recorder;
+    ScriptFolder folder;
+    folder.write("main.js", "export function ping() {}\n");
+    RemoteLogicHost host(recorder.sink(), gs::script::Limits{}, nullptr, options());
+    const ScriptId script = host.load(extensionSource(folder, {}));
+    const auto loaded = recorder.waitFor(loadedOrFailed(script));
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->report.kind == ReportKind::ScriptLoaded);
+    CHECK(host.mode() != SandboxMode::None);
+    CHECK(host.uiRestricted());
+}
+
 TEST_CASE("a compiled blueprint reaches the sandbox in the load message and runs there")
 {
     Recorder recorder;

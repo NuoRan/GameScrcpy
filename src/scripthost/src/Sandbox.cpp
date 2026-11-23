@@ -433,19 +433,28 @@ std::optional<Launched> launch(const std::filesystem::path& program, SandboxMode
     HANDLE job = sandboxJob(true);
     bool placed = job != nullptr && AssignProcessToJobObject(job, started.hProcess) != FALSE;
     DWORD placing = placed ? ERROR_SUCCESS : GetLastError();
+    bool uiRestricted = true;
+    DWORD uiError = 0;
     if (!placed && placing == ERROR_INVALID_PARAMETER) {
+        uiError = placing;
         if (job != nullptr) {
             CloseHandle(job);
         }
         job = sandboxJob(false);
         placed = job != nullptr && AssignProcessToJobObject(job, started.hProcess) != FALSE;
         placing = placed ? ERROR_SUCCESS : GetLastError();
+        uiRestricted = false;
     }
     if (!placed) {
         problem = failure("gs-scripthost.exe could not be put in its job", placing);
         TerminateProcess(started.hProcess, kAbandoned);
         closeAll({started.hThread, started.hProcess, job, toChild, fromChild});
         return std::nullopt;
+    }
+    if (!uiRestricted) {
+        log::warning("logic", "the logic sandbox job has no UI restrictions: its windows, the clipboard and desktop "
+                              "switching are not blocked (error {})",
+                     uiError);
     }
     ResumeThread(started.hThread);
     CloseHandle(started.hThread);
@@ -454,7 +463,8 @@ std::optional<Launched> launch(const std::filesystem::path& program, SandboxMode
                     .toChild = toChild,
                     .fromChild = fromChild,
                     .id = started.dwProcessId,
-                    .mode = mode};
+                    .mode = mode,
+                    .uiRestricted = uiRestricted};
 }
 
 void closeLaunched(Launched& launched) noexcept

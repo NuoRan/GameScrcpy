@@ -92,18 +92,29 @@ std::string blueprintDeclarationsFile(std::string_view module)
 BlueprintBuild buildBlueprints(const std::filesystem::path& folder, bool debug)
 {
     BlueprintBuild out;
-    if (folder.empty() || bp::blueprintModules(folder).empty()) {
+    std::string listing;
+    const std::vector<std::string> modules = folder.empty() ? std::vector<std::string>()
+                                                           : bp::blueprintModules(folder, &listing);
+    if (!listing.empty()) {
+        out.problems.push_back({.module = std::string(),
+                                .node = std::string(),
+                                .code = std::string(),
+                                .text = listing,
+                                .error = true});
+    }
+    if (modules.empty()) {
         return out;
     }
     static std::mutex mutex;
+    static bool loaded = false;
     static std::string cachedNodes;
-    static std::shared_ptr<const bp::Api> cached;
+    static bp::ApiLoad cached;
     const nlohmann::json spaces = nodeSpaces(installedNodes());
     const std::string key = spaces.dump();
-    std::shared_ptr<const bp::Api> api;
+    bp::ApiLoad apiLoad;
     {
         const std::scoped_lock lock(mutex);
-        if (cached == nullptr || key != cachedNodes) {
+        if (!loaded || key != cachedNodes) {
             std::string report = apiTexts().report;
             if (!spaces.empty()) {
                 nlohmann::json root = nlohmann::json::parse(report, nullptr, false);
@@ -116,9 +127,18 @@ BlueprintBuild buildBlueprints(const std::filesystem::path& folder, bool debug)
             }
             cached = bp::loadApi(report, apiTexts().declarations);
             cachedNodes = key;
+            loaded = true;
         }
-        api = cached;
+        apiLoad = cached;
     }
+    if (!apiLoad.error.empty()) {
+        out.problems.push_back({.module = std::string(),
+                                .node = std::string(),
+                                .code = "GS-CHECK-009",
+                                .text = "cannot read the API description: " + apiLoad.error,
+                                .error = true});
+    }
+    const std::shared_ptr<const bp::Api> api = apiLoad.api;
     static const KeyLabels labels;
     const bp::ContextFor contextFor = [folder, api](const std::string& module) {
         return bp::readContext(folder, module, api, &labels);

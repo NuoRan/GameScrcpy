@@ -225,6 +225,10 @@ std::string_view codeName(Code code) noexcept
         return "permission-paths-fixed";
     case Code::GameScrcpyVersionMissing:
         return "gamescrcpy-missing";
+    case Code::PublisherNotRemembered:
+        return "publisher-not-remembered";
+    case Code::FolderUnreadable:
+        return "folder-unreadable";
     }
     return "unknown";
 }
@@ -513,6 +517,10 @@ std::string_view fixHint(Code code) noexcept
                "files.folder(name); the user picks each real folder the first time.";
     case Code::GameScrcpyVersionMissing:
         return "Write the GameScrcpy version you built the extension against, such as \"gamescrcpy\": \"2.1\".";
+    case Code::PublisherNotRemembered:
+        return "Allow writing in the extensions folder, or the next update of this extension asks about its key again.";
+    case Code::FolderUnreadable:
+        return "Close the program that holds the folder, or start GameScrcpy again.";
     }
     return "";
 }

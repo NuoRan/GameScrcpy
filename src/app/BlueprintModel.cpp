@@ -17,6 +17,7 @@
 #include <gs/input/Profile.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
+#include <gs/script/EventEntries.h>
 #include <gs/script/Resources.h>
 
 #include <nlohmann/json.hpp>
@@ -206,7 +207,9 @@ std::vector<bp::ExtensionInfo> extensionEntries()
 std::optional<std::string> instrumentModule(const std::string& module, const std::string& typescript,
                                             std::string& problem)
 {
-    const codedebug::Instrumented made = codedebug::instrument(typescript);
+    const script::EventEntryNames names = script::eventEntryNames();
+    const codedebug::Instrumented made =
+        codedebug::instrument(typescript, {names.globals, names.members});
     if (!made.problems.empty()) {
         problem = made.problems.front();
         return std::nullopt;
@@ -1053,6 +1056,18 @@ void BlueprintModel::publish()
         QVariantMap row = value.toMap();
         row.insert(QStringLiteral("pageTitle"), referenceTitle(utf8(row.value(QStringLiteral("page")).toString())));
         value = row;
+    }
+    const QString apiProblem = blueprintApiProblem();
+    if (!apiProblem.isEmpty()) {
+        ++m_errorCount;
+        m_results.prepend(QVariantMap{{QStringLiteral("severity"), QStringLiteral("error")},
+                                      {QStringLiteral("code"), QStringLiteral("bp.api")},
+                                      {QStringLiteral("page"), QString()},
+                                      {QStringLiteral("node"), QString()},
+                                      {QStringLiteral("pin"), QString()},
+                                      {QStringLiteral("title"), QString()},
+                                      {QStringLiteral("text"), apiProblem},
+                                      {QStringLiteral("pageTitle"), QString()}});
     }
     m_compileState = m_errorCount > 0   ? QStringLiteral("errors")
                      : m_warningCount > 0 ? QStringLiteral("warnings")

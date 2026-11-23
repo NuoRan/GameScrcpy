@@ -1,5 +1,6 @@
 add_library(gs_script STATIC
     include/gs/script/ApiFiles.h
+    include/gs/script/EventEntries.h
     include/gs/script/LogicHost.h
     include/gs/script/Permissions.h
     include/gs/script/Replay.h
@@ -15,6 +16,7 @@ add_library(gs_script STATIC
     src/ApiFiles.cpp
     src/Engine.cpp
     src/Engine.h
+    src/EventEntries.cpp
     src/LoadMeter.cpp
     src/LoadMeter.h
     src/ModulePath.cpp

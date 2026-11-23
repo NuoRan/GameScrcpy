@@ -1244,7 +1244,8 @@ TEST_CASE("R10: one API model answers type questions from several threads at onc
     }
     gs::bp::Context cold = baseContext();
     cold.api = gs::bp::loadApi(bp_test::readFile(std::filesystem::path(GS_SDK_DIR) / "api-report.json"),
-                               bp_test::readFile(std::filesystem::path(GS_SDK_DIR) / "types" / "gamescrcpy.d.ts"));
+                               bp_test::readFile(std::filesystem::path(GS_SDK_DIR) / "types" / "gamescrcpy.d.ts"))
+                   .api;
     std::atomic<int> mismatches{0};
     std::vector<std::thread> threads;
     for (int worker = 0; worker < 8; ++worker) {

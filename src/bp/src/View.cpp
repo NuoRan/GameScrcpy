@@ -575,6 +575,9 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                     {"comments", Ordered::array()},
                     {"problem", ""},
                     {"problemLine", 0}};
+    if (awaitsControl()) {
+        missing["awaitingComponent"] = true;
+    }
     const Graph* found = findGraph(*m_asset, page);
     if (found == nullptr) {
         return missing;
@@ -778,6 +781,9 @@ Ordered Blueprint::graph(std::string_view page, const ViewState& state) const
                  {"comments", std::move(comments)},
                  {"problem", ""},
                  {"problemLine", 0}};
+    if (awaitsControl()) {
+        made["awaitingComponent"] = true;
+    }
     if (state.view) {
         made["view"] = *state.view;
     }

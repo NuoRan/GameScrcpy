@@ -873,6 +873,10 @@ int32_t frameTouch(void*, void*, const gs_ext_touch_frame* frame)
 int32_t keyTouch(void*, void*, const gs_ext_key* key)
 {
     const std::scoped_lock lock(g_mutex);
+    if (g_breakTouch) {
+        g_breakTouch = false;
+        return GS_EXT_FAILED;
+    }
     appendEntry("[\"key\"," + std::to_string(key->keycode) + "," + std::to_string(key->down) + "]");
     return GS_EXT_OK;
 }
@@ -880,6 +884,10 @@ int32_t keyTouch(void*, void*, const gs_ext_key* key)
 int32_t textTouch(void*, void*, const char* text, size_t size)
 {
     const std::scoped_lock lock(g_mutex);
+    if (g_breakTouch) {
+        g_breakTouch = false;
+        return GS_EXT_FAILED;
+    }
     std::string entry = "[\"text\",";
     appendText(entry, text, size);
     appendEntry(entry + "]");
@@ -889,6 +897,10 @@ int32_t textTouch(void*, void*, const char* text, size_t size)
 int32_t mouseTouch(void*, void*, const gs_ext_mouse* mouse)
 {
     const std::scoped_lock lock(g_mutex);
+    if (g_breakTouch) {
+        g_breakTouch = false;
+        return GS_EXT_FAILED;
+    }
     appendEntry("[\"mouse\"," + std::to_string(mouse->buttons) + "," + std::to_string(mouse->dx) + "," +
                 std::to_string(mouse->dy) + "," + std::to_string(mouse->wheel) + "]");
     return GS_EXT_OK;
@@ -897,6 +909,10 @@ int32_t mouseTouch(void*, void*, const gs_ext_mouse* mouse)
 int32_t padTouch(void*, void*, const gs_ext_gamepad* pad)
 {
     const std::scoped_lock lock(g_mutex);
+    if (g_breakTouch) {
+        g_breakTouch = false;
+        return GS_EXT_FAILED;
+    }
     appendEntry("[\"pad\"," + std::to_string(pad->buttons) + "," + std::to_string(pad->hat) + "," +
                 std::to_string(pad->left_x) + "," + std::to_string(pad->left_y) + "," + std::to_string(pad->right_x) +
                 "," + std::to_string(pad->right_y) + "," + std::to_string(pad->left_trigger) + "," +

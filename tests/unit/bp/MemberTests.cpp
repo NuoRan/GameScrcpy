@@ -1259,6 +1259,32 @@ TEST_CASE("R10: two new structure fields get different names and no duplicate-na
     CHECK_FALSE(duplicate);
 }
 
+TEST_CASE("R10: a misspelled type for a dispatcher parameter or a function pin is refused")
+{
+    Fixture fixture;
+    gs::bp::Outcome outcome = fixture.blueprint->editType("changed", "param.p3.type", "intt");
+    CHECK_FALSE(outcome.ok());
+    CHECK(outcome.reason.find("intt") != std::string::npos);
+    CHECK(outcome.reason.find("open") != std::string::npos);
+    REQUIRE(gs::bp::findDispatcher(*fixture.asset, "d1") != nullptr);
+    CHECK(gs::bp::findDispatcher(*fixture.asset, "d1")->params[0].type == "bool");
+
+    outcome = fixture.blueprint->editType("f1", "input.p4.type", "intt");
+    CHECK_FALSE(outcome.ok());
+    CHECK(outcome.reason.find("intt") != std::string::npos);
+    CHECK(outcome.reason.find("times") != std::string::npos);
+    REQUIRE(gs::bp::findGraph(*fixture.asset, "f1") != nullptr);
+    CHECK(gs::bp::findGraph(*fixture.asset, "f1")->inputs[0].type == "int");
+
+    outcome = fixture.blueprint->editType("f1", "output.p5.type", "intt");
+    CHECK_FALSE(outcome.ok());
+    CHECK(outcome.reason.find("done") != std::string::npos);
+
+    outcome = fixture.blueprint->editType("changed", "param.p3.type", "text");
+    REQUIRE(outcome.ok());
+    CHECK(gs::bp::findDispatcher(*outcome.asset, "d1")->params[0].type == "text");
+}
+
 TEST_CASE("R10: an enum option can be added, renamed and removed and the uses follow")
 {
     Fixture fixture;

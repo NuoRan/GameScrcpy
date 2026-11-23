@@ -3,12 +3,16 @@
 #include "BlueprintLabels.h"
 #include "ComponentLibrary.h"
 #include "NativeExtensions.h"
+#include "QtConversions.h"
 
 #include <gs/bp/Compile.h>
 #include <gs/script/ApiFiles.h>
 #include <gs/script/Services.h>
 
 #include <nlohmann/json.hpp>
+
+#include <QCoreApplication>
+#include <QString>
 
 #include <algorithm>
 #include <iterator>
@@ -82,7 +86,13 @@ void compileFolderInto(const std::filesystem::path& folder, const std::string& p
                        script::ScriptFiles& into, std::vector<BlueprintProblem>& problems,
                        const std::shared_ptr<const bp::Api>& api, const bp::Labels* labels)
 {
-    if (folder.empty() || bp::blueprintModules(folder).empty()) {
+    std::string listing;
+    const std::vector<std::string> modules = folder.empty() ? std::vector<std::string>()
+                                                           : bp::blueprintModules(folder, &listing);
+    if (!listing.empty()) {
+        problems.push_back({.module = prefix, .text = listing, .error = true});
+    }
+    if (modules.empty()) {
         return;
     }
     const bp::ContextFor contextFor = [folder, api, labels](const std::string& module) {
@@ -119,19 +129,27 @@ void compileFolderInto(const std::filesystem::path& folder, const std::string& p
 
 }
 
-nlohmann::json installedApiSpaces()
+namespace {
+
+struct ApiCache {
+    std::mutex mutex;
+    bool loaded = false;
+    std::string nodes;
+    bp::ApiLoad load;
+};
+
+ApiCache& apiCache()
 {
-    return nodeSpaces(installedNodes());
+    static ApiCache cache;
+    return cache;
 }
 
-std::shared_ptr<const bp::Api> blueprintApiFor(const nlohmann::json& spaces)
+bp::ApiLoad blueprintApiLoadFor(const nlohmann::json& spaces)
 {
-    static std::mutex mutex;
-    static std::string cachedNodes;
-    static std::shared_ptr<const bp::Api> cached;
+    ApiCache& cache = apiCache();
     const std::string key = spaces.dump();
-    const std::scoped_lock lock(mutex);
-    if (cached == nullptr || key != cachedNodes) {
+    const std::scoped_lock lock(cache.mutex);
+    if (!cache.loaded || key != cache.nodes) {
         std::string report = apiTexts().report;
         if (!spaces.empty()) {
             nlohmann::json root = nlohmann::json::parse(report, nullptr, false);
@@ -142,15 +160,43 @@ std::shared_ptr<const bp::Api> blueprintApiFor(const nlohmann::json& spaces)
                 report = root.dump();
             }
         }
-        cached = bp::loadApi(report, apiTexts().declarations);
-        cachedNodes = key;
+        cache.load = bp::loadApi(report, apiTexts().declarations);
+        cache.nodes = key;
+        cache.loaded = true;
     }
-    return cached;
+    return cache.load;
+}
+
+}
+
+nlohmann::json installedApiSpaces()
+{
+    return nodeSpaces(installedNodes());
+}
+
+std::shared_ptr<const bp::Api> blueprintApiFor(const nlohmann::json& spaces)
+{
+    return blueprintApiLoadFor(spaces).api;
 }
 
 std::shared_ptr<const bp::Api> blueprintApi()
 {
     return blueprintApiFor(installedApiSpaces());
+}
+
+QString blueprintApiProblem()
+{
+    ApiCache& cache = apiCache();
+    std::string error;
+    {
+        const std::scoped_lock lock(cache.mutex);
+        error = cache.load.error;
+    }
+    if (error.empty()) {
+        return {};
+    }
+    return QCoreApplication::translate("BlueprintApi", "The script API description cannot be read: %1")
+        .arg(toQString(error));
 }
 
 const bp::Labels* blueprintLabels()

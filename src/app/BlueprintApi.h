@@ -6,6 +6,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QString>
+
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -18,6 +20,7 @@ namespace gs::app {
 [[nodiscard]] std::shared_ptr<const bp::Api> blueprintApiFor(const nlohmann::json& spaces);
 [[nodiscard]] std::shared_ptr<const bp::Api> blueprintApi();
 [[nodiscard]] const bp::Labels* blueprintLabels();
+[[nodiscard]] QString blueprintApiProblem();
 
 struct BlueprintProblem {
     std::string module;

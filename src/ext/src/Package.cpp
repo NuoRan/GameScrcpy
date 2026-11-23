@@ -356,13 +356,21 @@ InstalledExtension installPackage(const std::filesystem::path& archive, const st
         fs::remove_all(previous, error);
     }
     if (incoming.state == SignatureState::Valid && incoming.key) {
-        static_cast<void>(rememberPublisher(root, result.manifest->id, *incoming.key));
+        const std::error_code kept = rememberPublisher(root, result.manifest->id, *incoming.key);
+        if (kept) {
+            result.diagnostics.push_back({Severity::Warning, Code::PublisherNotRemembered,
+                                          std::string(kPublishersFolder) + "/" + result.manifest->id + ".pub",
+                                          "the publisher could not be remembered, so the next update asks about its "
+                                          "key again: " +
+                                              kept.message()});
+        }
     }
     result.directory = target;
     return result;
 }
 
-std::vector<InstalledExtension> scanInstalled(const std::filesystem::path& root, const LoadOptions& options)
+std::vector<InstalledExtension> scanInstalled(const std::filesystem::path& root, const LoadOptions& options,
+                                              std::vector<Diagnostic>* problems)
 {
     std::vector<InstalledExtension> found;
     std::error_code error;
@@ -389,6 +397,13 @@ std::vector<InstalledExtension> scanInstalled(const std::filesystem::path& root,
             }
             found.push_back(std::move(extension));
         }
+        if (inner && inner != std::errc::no_such_file_or_directory && problems != nullptr) {
+            problems->push_back(
+                {Severity::Error, Code::FolderUnreadable, textOf(ids->path()), inner.message()});
+        }
+    }
+    if (error && error != std::errc::no_such_file_or_directory && problems != nullptr) {
+        problems->push_back({Severity::Error, Code::FolderUnreadable, textOf(root), error.message()});
     }
     std::ranges::sort(found, {}, &InstalledExtension::directory);
     return found;
@@ -410,7 +425,7 @@ bool removeInstalled(const std::filesystem::path& root, std::string_view id, con
     return true;
 }
 
-void clearStaging(const std::filesystem::path& root)
+void clearStaging(const std::filesystem::path& root, std::vector<Diagnostic>* problems)
 {
     const fs::path staging = root / pathOf(kStagingFolder);
     std::vector<std::string> journals;
@@ -422,10 +437,16 @@ void clearStaging(const std::filesystem::path& root)
             journals.push_back(std::move(name));
         }
     }
+    if (error && error != std::errc::no_such_file_or_directory && problems != nullptr) {
+        problems->push_back({Severity::Warning, Code::FolderUnreadable, textOf(staging), error.message()});
+    }
     for (const std::string& name : journals) {
         restoreInterrupted(root, staging, name);
     }
+    error.clear();
     fs::remove_all(staging, error);
-}
+    if (error && problems != nullptr) {
+        problems->push_back({Severity::Warning, Code::FolderUnreadable, textOf(staging), error.message()});
+    }}
 
 }

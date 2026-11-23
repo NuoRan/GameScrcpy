@@ -27,7 +27,8 @@ inline std::shared_ptr<const gs::bp::Api> api()
 {
     static const std::shared_ptr<const gs::bp::Api> loaded =
         gs::bp::loadApi(readFile(std::filesystem::path(GS_SDK_DIR) / "api-report.json"),
-                        readFile(std::filesystem::path(GS_SDK_DIR) / "types" / "gamescrcpy.d.ts"));
+                        readFile(std::filesystem::path(GS_SDK_DIR) / "types" / "gamescrcpy.d.ts"))
+            .api;
     return loaded;
 }
 
@@ -57,6 +58,7 @@ inline const KeyLabels& labels()
         KeyLabels made;
         made.texts["reason:badValue"] = "That is not a value this pin takes";
         made.texts["reason:badValueAt"] = "“%1” does not take this value";
+        made.texts["reason:pinType"] = "“%1” is not a type for the pin “%2”";
         made.texts["badge:code"] = "Code";
         made.texts["node:get"] = "Get %1";
         return made;
