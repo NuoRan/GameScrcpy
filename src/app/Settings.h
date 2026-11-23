@@ -618,6 +618,7 @@ struct Hints {
 
     bool mirrorToolbar = false;
     bool setupGuide = false;
+    std::int32_t disclaimer = 0;
     std::string crashNotice;
     std::vector<std::string> tours;
     std::int32_t launches = 0;
@@ -628,6 +629,7 @@ struct Hints {
     {
         v.boolean("mirrorToolbar", m.mirrorToolbar);
         v.boolean("setupGuide", m.setupGuide);
+        v.integer("disclaimer", m.disclaimer, 0, 1);
         v.text("crashNotice", m.crashNotice, kMaxCrashLength);
         v.textList("tours", m.tours, kMaxTours, kMaxTourNameLength);
         v.integer("launches", m.launches, 0, kMaxLaunches);

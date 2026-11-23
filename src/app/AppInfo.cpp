@@ -61,4 +61,9 @@ QString AppInfo::sponsorUrl() const
     return QString::fromLatin1(kSponsorUrl);
 }
 
+QString AppInfo::authorUrl() const
+{
+    return QStringLiteral("https://space.bilibili.com/14198451");
+}
+
 }

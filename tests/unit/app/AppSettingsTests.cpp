@@ -291,6 +291,28 @@ TEST_CASE("the mirror toolbar hint is due until marked shown, and stays shown af
     CHECK(reloaded.mirrorToolbarHintShown());
 }
 
+TEST_CASE("R10: the disclaimer is due until it is accepted, and stays accepted after a restart")
+{
+    const TemporaryDirectory directory;
+    {
+        int hints = 0;
+        int values = 0;
+        AppSettings settings(directory.path());
+        count(settings, &AppSettings::hintsChanged, hints);
+        count(settings, &AppSettings::valuesChanged, values);
+        CHECK_FALSE(settings.disclaimerShown());
+
+        settings.markDisclaimerShown();
+        CHECK(settings.disclaimerShown());
+        CHECK(hints == 1);
+        settings.markDisclaimerShown();
+        CHECK(hints == 1);
+        CHECK(values == 0);
+    }
+    const AppSettings reloaded(directory.path());
+    CHECK(reloaded.disclaimerShown());
+}
+
 TEST_CASE("ADR-0109: the sponsor question is due at the 10th, 50th, 100th and 200th launch, each once")
 {
     using gs::app::sponsorMilestoneDue;
