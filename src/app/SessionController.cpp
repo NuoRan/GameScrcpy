@@ -74,6 +74,7 @@ public:
         m_decoder = std::make_unique<media::VideoDecoder>(graphics != nullptr ? graphics->device() : nullptr);
         m_thumbnailer = std::make_unique<media::Thumbnailer>(graphics != nullptr ? graphics->device() : nullptr);
         m_awaitingKeyFrame = false;
+        m_gateWaitingForKeyFrame = false;
     }
 
     void onVideoClosed() override
@@ -84,7 +85,9 @@ public:
         m_thumbnailer.reset();
         m_decoder.reset();
         m_videoHead.clear();
-        reportKeyFrameWait(false);
+        m_awaitingKeyFrame = false;
+        m_gateWaitingForKeyFrame = false;
+        reportKeyFrameWait();
     }
 
     void onVideoPacket(const protocol::MediaPacket& packet) override
@@ -129,20 +132,26 @@ public:
                 const session::VideoStall stall{.waited = std::chrono::microseconds(receivedUs - m_awaitingSinceUs),
                                                 .keyFrameRequests = 1};
                 m_controller.m_metrics.videoStall(stall);
-                reportKeyFrameWait(false);
+                reportKeyFrameWait();
             }
-        } else if (!m_awaitingKeyFrame) {
-            m_awaitingKeyFrame = true;
-            m_awaitingSinceUs = receivedUs;
-            qWarning("video of %s: %s", qUtf8Printable(m_controller.m_serial), pushed.error().message.c_str());
-            m_controller.m_session->send(protocol::RequestKeyFrame{});
-            reportKeyFrameWait(true);
+        } else {
+            if (!m_awaitingKeyFrame) {
+                m_awaitingKeyFrame = true;
+                m_awaitingSinceUs = receivedUs;
+                qWarning("video of %s: %s", qUtf8Printable(m_controller.m_serial), pushed.error().message.c_str());
+                m_controller.m_session->send(protocol::RequestKeyFrame{});
+                reportKeyFrameWait();
+            }
         }
     }
 
     void onVideoStall(const session::VideoStall& stall) override { m_controller.m_metrics.videoStall(stall); }
 
-    void onKeyFrameWait(bool waiting) override { reportKeyFrameWait(waiting); }
+    void onKeyFrameWait(bool waiting) override
+    {
+        m_gateWaitingForKeyFrame = waiting;
+        reportKeyFrameWait();
+    }
 
     void onHeartbeat(const session::Heartbeat& heartbeat) override
     {
@@ -420,8 +429,9 @@ private:
         }, Qt::QueuedConnection);
     }
 
-    void reportKeyFrameWait(bool waiting)
+    void reportKeyFrameWait()
     {
+        const bool waiting = m_gateWaitingForKeyFrame || m_awaitingKeyFrame;
         QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, waiting] {
             controller->keyFrameWaitChanged(waiting);
         }, Qt::QueuedConnection);
@@ -526,6 +536,7 @@ private:
     std::atomic<int> m_densityDpi{0};
     std::chrono::steady_clock::time_point m_nextThumbnail;
     bool m_awaitingKeyFrame = false;
+    bool m_gateWaitingForKeyFrame = false;
     std::int64_t m_awaitingSinceUs = 0;
     media::AudioPlayer m_audio;
     bool m_audioWorking = true;
