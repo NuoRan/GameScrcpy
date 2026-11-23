@@ -68,10 +68,8 @@ constexpr Template kTemplates[] = {
     {"record.start-failed", QT_TRANSLATE_NOOP("Problem", "The recording could not start"), 0},
     {"record.failed", QT_TRANSLATE_NOOP("Problem", "The recording failed"), 0},
     {"record.read-failed", QT_TRANSLATE_NOOP("Problem", "This recording cannot be read"), 0},
-    {"demo.decode", QT_TRANSLATE_NOOP("Problem", "The recording cannot be decoded"), 0},
     {"GS-CHECK-005", QT_TRANSLATE_NOOP("Problem", "The profile has a problem at %1: %2"), 2},
     {"GS-CHECK-007", QT_TRANSLATE_NOOP("Problem", "The resources file has a problem at %1: %2"), 2},
-    {"problem.unknown", QT_TRANSLATE_NOOP("Problem", "The operation did not finish"), 0},
 };
 
 const Template* find(std::string_view code)
