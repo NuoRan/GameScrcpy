@@ -29,13 +29,17 @@
 
 .EXAMPLE
     .\tools\package.ps1 -NoSetup -Smoke
+
+.EXAMPLE
+    .\tools\package.ps1 -SelfTest
 #>
 [CmdletBinding()]
 param(
     [string]$BuildDir,
     [string]$OutDir,
     [switch]$NoSetup,
-    [switch]$Smoke
+    [switch]$Smoke,
+    [switch]$SelfTest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -88,12 +92,99 @@ function Get-ProjectInfo {
     }
 }
 
+function Get-BinarySignature([string]$Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 0x40 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { return $null }
+    $peAt = [BitConverter]::ToInt32($bytes, 0x3C)
+    if ($peAt -lt 0 -or $peAt + 0x18 -gt $bytes.Length) { return $null }
+    $optional = $peAt + 0x18
+    $magic = [BitConverter]::ToUInt16($bytes, $optional)
+    $directory = if ($magic -eq 0x20B) { $optional + 0x70 } elseif ($magic -eq 0x10B) { $optional + 0x60 } else { return $null }
+    $debugAt = $directory + 6 * 8
+    if ($debugAt + 8 -gt $bytes.Length) { return $null }
+    $rva = [BitConverter]::ToUInt32($bytes, $debugAt)
+    $size = [BitConverter]::ToUInt32($bytes, $debugAt + 4)
+    if ($rva -eq 0 -or $size -eq 0) { return $null }
+    $sections = $peAt + 0x18 + [BitConverter]::ToUInt16($bytes, $peAt + 0x14)
+    $fileAt = -1
+    for ($index = 0; $index -lt [BitConverter]::ToUInt16($bytes, $peAt + 0x6); ++$index) {
+        $header = $sections + $index * 0x28
+        if ($header + 0x28 -gt $bytes.Length) { break }
+        $virtualSize = [BitConverter]::ToUInt32($bytes, $header + 0x8)
+        $virtualAt = [BitConverter]::ToUInt32($bytes, $header + 0xC)
+        $rawSize = [BitConverter]::ToUInt32($bytes, $header + 0x10)
+        $rawAt = [BitConverter]::ToUInt32($bytes, $header + 0x14)
+        if ($rva -ge $virtualAt -and $rva -lt $virtualAt + [Math]::Max($virtualSize, $rawSize)) {
+            $fileAt = $rawAt + ($rva - $virtualAt)
+            break
+        }
+    }
+    if ($fileAt -lt 0 -or $fileAt + 0x18 -gt $bytes.Length) { return $null }
+    $entry = [BitConverter]::ToUInt32($bytes, $fileAt + 4)
+    $stamp = [BitConverter]::ToUInt32($bytes, $fileAt + 8)
+    $age = [BitConverter]::ToUInt32($bytes, $fileAt + 12)
+    if ($entry -ne 2 -or $fileAt + 24 + 16 + 4 -gt $bytes.Length) { return $null }
+    $guid = [guid]::new([BitConverter]::ToInt32($bytes, $fileAt + 24),
+                        [BitConverter]::ToInt16($bytes, $fileAt + 28),
+                        [BitConverter]::ToInt16($bytes, $fileAt + 30),
+                        $bytes[($fileAt + 32)..($fileAt + 39)])
+    [pscustomobject]@{ Guid = $guid; Age = $age; Stamp = $stamp }
+}
+
+function Get-SymbolSignature([string]$Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 0x20 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 32) -ne 'Microsoft C/C++ MSF 7.00' + [char]13 +
+        [char]10 + [char]26 + 'DS') { return $null }
+    $pageSize = [BitConverter]::ToUInt32($bytes, 32)
+    if ($pageSize -eq 0 -or $bytes.Length -lt $pageSize * 2) { return $null }
+    $streamCount = [BitConverter]::ToUInt32($bytes, $pageSize + 16)
+    $streamSizes = [BitConverter]::ToUInt32($bytes, $pageSize + 20)
+    if ($streamCount -eq 0 -or $streamSizes -eq 0) { return $null }
+    $first = [BitConverter]::ToUInt32($bytes, $streamSizes)
+    $info = [BitConverter]::ToUInt32($bytes, $streamSizes + 4)
+    $lookup = @{}
+    for ($index = 0; $index -lt $streamCount; ++$index) { $lookup[$index] = [BitConverter]::ToUInt32($bytes, $streamSizes + 4 * $index) }
+    $infoAt = $info * $pageSize
+    if ($infoAt + 8 -gt $bytes.Length) { return $null }
+    $version = [BitConverter]::ToUInt32($bytes, $infoAt)
+    if ($version -ne 20000404) { return $null }
+    $age = [BitConverter]::ToUInt32($bytes, $infoAt + 8)
+    $guid = [guid]::new([BitConverter]::ToInt32($bytes, $infoAt + 12),
+                        [BitConverter]::ToInt16($bytes, $infoAt + 16),
+                        [BitConverter]::ToInt16($bytes, $infoAt + 18),
+                        $bytes[($infoAt + 20)..($infoAt + 27)])
+    [pscustomobject]@{ Guid = $guid; Age = $age; First = $first }
+}
+
+function Assert-SymbolsMatch {
+    $pairs = @(
+        @{ Binary = 'GameScrcpy.exe'; Symbol = 'GameScrcpy.pdb' },
+        @{ Binary = 'gs.exe'; Symbol = 'gs.pdb' },
+        @{ Binary = 'gs-exthost.exe'; Symbol = 'gs-exthost.pdb' },
+        @{ Binary = 'gs-scripthost.exe'; Symbol = 'gs-scripthost.pdb' }
+    )
+    foreach ($pair in $pairs) {
+        $binary = Join-Path $bin $pair.Binary
+        $symbol = Join-Path $bin $pair.Symbol
+        if (-not (Test-Path -LiteralPath $binary)) { throw "$($pair.Binary) is not in ${bin}" }
+        if (-not (Test-Path -LiteralPath $symbol)) { throw "$($pair.Symbol) is not in ${bin}" }
+        $fromBinary = Get-BinarySignature $binary
+        $fromSymbol = Get-SymbolSignature $symbol
+        if (-not $fromBinary) { throw "$($pair.Binary) carries no debug directory: build it with debug symbols" }
+        if (-not $fromSymbol) { throw "$($pair.Symbol) is not a PDB that this script can read" }
+        if ($fromBinary.Guid -ne $fromSymbol.Guid -or $fromBinary.Age -ne $fromSymbol.Age) {
+            throw "$($pair.Symbol) does not belong to $($pair.Binary): the binary asks for $($fromBinary.Guid) age $($fromBinary.Age), the symbols say $($fromSymbol.Guid) age $($fromSymbol.Age)"
+        }
+    }
+}
+
 function Assert-ReleaseBuild {
     foreach ($name in $Needed) {
         if (-not (Test-Path -LiteralPath (Join-Path $bin $name))) {
             throw "$name is not in ${bin}: build the msvc-release preset first"
         }
     }
+    Assert-SymbolsMatch
     $companionMeta = Join-Path $bin 'gs-companion.json'
     if (-not (Test-Path -LiteralPath $companionMeta)) {
         throw "gs-companion.json is not in ${bin}: the companion app would ship without its version"
@@ -379,6 +470,69 @@ function Write-Zip([string]$Path, [object[]]$Entries) {
     }
 }
 
+function Test-Packaging {
+    $failures = 0
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ("gs-package-selftest-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    try {
+        $guid = [guid]::new('00112233-4455-6677-8899-aabbccddeeff')
+        $age = [uint32]7
+        $binary = New-Object byte[] 2048
+        $binary[0] = 0x4D
+        $binary[1] = 0x5A
+        [BitConverter]::GetBytes([int]0x80).CopyTo($binary, 0x3C)
+        $pe = 0x80
+        $binary[$pe] = 0x50
+        $binary[$pe + 1] = 0x45
+        [BitConverter]::GetBytes([uint16]0x8664).CopyTo($binary, $pe + 4)
+        [BitConverter]::GetBytes([uint16]1).CopyTo($binary, $pe + 6)
+        [BitConverter]::GetBytes([uint16]0xF0).CopyTo($binary, $pe + 0x14)
+        $optional = $pe + 0x18
+        [BitConverter]::GetBytes([uint16]0x20B).CopyTo($binary, $optional)
+        $section = $optional + 0xF0
+        [BitConverter]::GetBytes([uint32]0x1000).CopyTo($binary, $section)
+        [BitConverter]::GetBytes([uint32]0x1000).CopyTo($binary, $section + 0x8)
+        [BitConverter]::GetBytes([uint32]0x1000).CopyTo($binary, $section + 0xC)
+        [BitConverter]::GetBytes([uint32]0x400).CopyTo($binary, $section + 0x10)
+        [BitConverter]::GetBytes([uint32]0x400).CopyTo($binary, $section + 0x14)
+        $debug = $optional + 0x70 + 6 * 8
+        [BitConverter]::GetBytes([uint32]0x1000).CopyTo($binary, $debug)
+        [BitConverter]::GetBytes([uint32]28).CopyTo($binary, $debug + 4)
+        $entry = 0x400
+        [BitConverter]::GetBytes([uint32]0).CopyTo($binary, $entry)
+        [BitConverter]::GetBytes([uint32]2).CopyTo($binary, $entry + 4)
+        [BitConverter]::GetBytes([uint32]0x12345678).CopyTo($binary, $entry + 8)
+        [BitConverter]::GetBytes([uint32]$age).CopyTo($binary, $entry + 12)
+        $raw = $guid.ToByteArray()
+        for ($index = 0; $index -lt 16; ++$index) { $binary[$entry + 24 + $index] = $raw[$index] }
+        $binaryPath = Join-Path $folder 'fake.exe'
+        [IO.File]::WriteAllBytes($binaryPath, $binary)
+        $parsed = Get-BinarySignature $binaryPath
+        if (-not $parsed) {
+            Write-Host 'self-test: the debug directory of a made-up binary was not found'
+            $failures += 1
+        } elseif ($parsed.Guid -ne $guid -or $parsed.Age -ne $age) {
+            Write-Host "self-test: the binary asked for $($parsed.Guid) age $($parsed.Age)"
+            $failures += 1
+        }
+        if (Get-BinarySignature (Join-Path $root 'CMakeLists.txt')) {
+            Write-Host 'self-test: a file that is not a binary was read as one'
+            $failures += 1
+        }
+    } finally {
+        Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    if ($failures -ne 0) {
+        throw "package.ps1 self-test: $failures failure(s)"
+    }
+    Write-Host 'package.ps1 self-test: ok'
+}
+
+if ($SelfTest) {
+    Test-Packaging
+    return
+}
+
 $project = Get-ProjectInfo
 $version = $project.Version
 Assert-ReleaseBuild
@@ -422,10 +576,6 @@ if (-not $NoSetup) {
 $portable = Join-Path $OutDir "$name-portable.zip"
 Write-Zip $portable (@(Get-FolderEntries $stage "$name/") + [pscustomobject]@{ File = $null; Name = "$name/portable.flag" })
 $outputs += $portable
-$missingSymbols = @($Symbols | Where-Object { -not (Test-Path -LiteralPath (Join-Path $bin $_)) })
-if ($missingSymbols.Count -gt 0) {
-    throw "the symbols package needs $($Symbols -join ', '); missing from ${bin}: $($missingSymbols -join ', ')"
-}
 $symbolEntries = @($Symbols | ForEach-Object { Join-Path $bin $_ } |
     ForEach-Object { [pscustomobject]@{ File = $_; Name = Split-Path $_ -Leaf } })
 $symbols = Join-Path $OutDir "$name-symbols.zip"
