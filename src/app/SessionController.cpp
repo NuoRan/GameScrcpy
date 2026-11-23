@@ -24,7 +24,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
-#include <shared_mutex>
+#include <mutex>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -95,7 +95,7 @@ public:
 
     void detach()
     {
-        const std::unique_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         m_attached = false;
     }
 
@@ -105,7 +105,7 @@ public:
 
     void onVideoOpened() override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -117,7 +117,7 @@ public:
 
     void onVideoClosed() override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -132,7 +132,7 @@ public:
 
     void onVideoPacket(const protocol::MediaPacket& packet) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -185,7 +185,7 @@ public:
 
     void onVideoStall(const session::VideoStall& stall) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -194,7 +194,7 @@ public:
 
     void onHeartbeat(const session::Heartbeat& heartbeat) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -205,7 +205,7 @@ public:
 
     void onAudioPacket(const protocol::MediaPacket& packet) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -218,7 +218,7 @@ public:
 
     void onAudioClosed() override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -229,7 +229,7 @@ public:
 
     void onBulkOpened() override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -238,7 +238,7 @@ public:
 
     void onBulkClosed() override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -247,7 +247,7 @@ public:
 
     void onStateChanged(const session::SessionState& state) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -291,7 +291,7 @@ public:
 
     void onTransport(session::TransportKind kind) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -302,7 +302,7 @@ public:
 
     void onWelcome(const protocol::Welcome& welcome) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -349,7 +349,7 @@ public:
 
     void onMessage(const protocol::ToClientMessage& message) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -515,7 +515,7 @@ private:
 
     void onRestarted() override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -525,7 +525,7 @@ private:
 
     void onFrame(media::VideoFrame frame) override
     {
-        const std::shared_lock gate(m_gate);
+        const std::lock_guard gate(m_gate);
         if (!m_attached) {
             return;
         }
@@ -618,7 +618,7 @@ private:
     static constexpr int kAssumedDensityDpi = 420;
 
     SessionController& m_controller;
-    std::shared_mutex m_gate;
+    std::recursive_mutex m_gate;
     bool m_attached = true;
     std::unique_ptr<media::VideoDecoder> m_decoder;
     std::unique_ptr<media::Thumbnailer> m_thumbnailer;
