@@ -8,6 +8,10 @@ public interface MediaEndpoint extends Closeable {
 
     void writePacket(byte[] header, ByteBuffer payload) throws IOException;
 
+    default int packetLimit() {
+        return Integer.MAX_VALUE;
+    }
+
     default void setSendBufferSize(int bytes) throws IOException {
     }
 
