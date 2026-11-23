@@ -92,3 +92,8 @@ TEST_CASE("the build names its configuration, the compiler and the Qt it runs on
     CHECK(build.contains(QStringLiteral("MSVC ")));
     CHECK(build.contains(QString::fromLatin1(qVersion())));
 }
+
+TEST_CASE("R10: the about page opens the author's Bilibili page")
+{
+    CHECK(AppInfo().authorUrl() == QStringLiteral("https://space.bilibili.com/14198451"));
+}

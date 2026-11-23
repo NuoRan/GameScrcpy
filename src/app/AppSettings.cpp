@@ -594,6 +594,22 @@ void AppSettings::markSetupGuideShown()
     emit hintsChanged();
 }
 
+bool AppSettings::disclaimerShown() const
+{
+    return m_file.document().hints.disclaimer == 1;
+}
+
+void AppSettings::markDisclaimerShown()
+{
+    if (disclaimerShown()) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.hints.disclaimer = 1;
+    m_file.update(next);
+    emit hintsChanged();
+}
+
 QStringList AppSettings::toursSeen() const
 {
     QStringList keys;

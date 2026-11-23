@@ -201,7 +201,8 @@ TEST_CASE("every help article in the index is bundled in English and in Chinese,
                                QStringLiteral("capture-card"), QStringLiteral("mirror-window"),
                                QStringLiteral("keymap-editor"), QStringLiteral("profiles"), QStringLiteral("scripts"),
                                QStringLiteral("blueprints"), QStringLiteral("tours"), QStringLiteral("companion"),
-                               QStringLiteral("extensions"), QStringLiteral("extension-features"), QStringLiteral("faq")});
+                               QStringLiteral("extensions"), QStringLiteral("extension-features"), QStringLiteral("faq"),
+                               QStringLiteral("disclaimer")});
     for (const QString& language : {kEnglish, kChinese}) {
         for (const QString& slug : slugs) {
             const QString path = QStringLiteral(":/help/%1/%2.md").arg(language, slug);
@@ -568,7 +569,7 @@ TEST_CASE("the help home lists the guides with their look, the popular questions
 
     const QVariantMap home = help.home();
     const QVariantList guides = home.value(QStringLiteral("guides")).toList();
-    REQUIRE(guides.size() == 14);
+    REQUIRE(guides.size() == 15);
     const QVariantMap connecting = guides.front().toMap();
     CHECK(connecting.value(QStringLiteral("slug")).toString() == QStringLiteral("connecting"));
     CHECK(connecting.value(QStringLiteral("title")).toString() == QStringLiteral("连接手机"));
@@ -577,10 +578,14 @@ TEST_CASE("the help home lists the guides with their look, the popular questions
     CHECK_FALSE(connecting.value(QStringLiteral("summary")).toString().isEmpty());
     CHECK(connecting.value(QStringLiteral("count")).toInt() == 8);
     CHECK(connecting.value(QStringLiteral("minutes")).toInt() >= 2);
-    const QVariantMap faq = guides.back().toMap();
+    const QVariantMap faq = guides.at(guides.size() - 2).toMap();
     CHECK(faq.value(QStringLiteral("layout")).toString() == QStringLiteral("faq"));
     CHECK(faq.value(QStringLiteral("count")).toInt() == 18);
     CHECK(faq.value(QStringLiteral("groups")).toInt() == 4);
+    const QVariantMap disclaimer = guides.back().toMap();
+    CHECK(disclaimer.value(QStringLiteral("slug")).toString() == QStringLiteral("disclaimer"));
+    CHECK(disclaimer.value(QStringLiteral("title")).toString() == QStringLiteral("使用须知"));
+    CHECK(disclaimer.value(QStringLiteral("tile")).toString() == QStringLiteral("amber"));
     for (const QVariant& guide : guides) {
         CHECK_FALSE(guide.toMap().value(QStringLiteral("tile")).toString().isEmpty());
     }

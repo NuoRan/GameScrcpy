@@ -42,6 +42,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool otherVideoExpanded READ otherVideoExpanded WRITE setOtherVideoExpanded NOTIFY otherVideoChanged FINAL)
     Q_PROPERTY(bool mirrorToolbarHintShown READ mirrorToolbarHintShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool setupGuideShown READ setupGuideShown NOTIFY hintsChanged FINAL)
+    Q_PROPERTY(bool disclaimerShown READ disclaimerShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool toursQuiet READ toursQuiet WRITE setToursQuiet NOTIFY toursQuietChanged FINAL)
     Q_PROPERTY(int sponsorMilestone READ sponsorMilestone NOTIFY hintsChanged FINAL)
 
@@ -101,6 +102,8 @@ public:
     Q_INVOKABLE void markMirrorToolbarHintShown();
     [[nodiscard]] bool setupGuideShown() const;
     Q_INVOKABLE void markSetupGuideShown();
+    [[nodiscard]] bool disclaimerShown() const;
+    Q_INVOKABLE void markDisclaimerShown();
     [[nodiscard]] QStringList toursSeen() const;
     Q_INVOKABLE bool tourSeen(const QString& key) const;
     Q_INVOKABLE void markTourSeen(const QString& key);
