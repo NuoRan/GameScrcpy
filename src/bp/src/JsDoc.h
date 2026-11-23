@@ -101,7 +101,7 @@ inline std::vector<std::string> linesBefore(const std::vector<std::string_view>&
     return {};
 }
 
-inline std::string sentence(const std::vector<std::string>& doc)
+inline std::string firstSentence(const std::vector<std::string>& doc)
 {
     std::string text;
     for (const std::string& line : doc) {
@@ -114,13 +114,21 @@ inline std::string sentence(const std::vector<std::string>& doc)
         text.append(line);
         const std::size_t stop = text.find(". ");
         if (stop != std::string::npos) {
-            text.resize(stop);
+            text.resize(stop + 1);
             break;
         }
         if (text.ends_with('.')) {
-            text.pop_back();
             break;
         }
+    }
+    return text;
+}
+
+inline std::string sentence(const std::vector<std::string>& doc)
+{
+    std::string text = firstSentence(doc);
+    if (text.ends_with('.')) {
+        text.pop_back();
     }
     return text;
 }

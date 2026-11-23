@@ -364,7 +364,7 @@ std::vector<CodeMethod> codeOverrideMethods(std::string_view typescript)
                 if (hasTag(doc, "@blueprintEvent")) {
                     CodeMethod method;
                     method.name = std::string(tokens[nameAt].text);
-                    method.description = jsdoc::sentence(doc);
+                    method.description = jsdoc::firstSentence(doc);
                     if (!validName(method.name)) {
                         at = close + 1;
                         continue;
