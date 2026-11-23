@@ -216,12 +216,15 @@ std::optional<std::string> typescriptErrors(const std::filesystem::path& folder)
         return std::nullopt;
     }
     const std::filesystem::path output = folder / "tsc.txt";
-    const std::wstring line = L"\"" + compiler.wstring() + L"\" -p \"" + (folder / "tsconfig.json").wstring()
-                            + L"\" --noEmit --pretty false > \"" + output.wstring() + L"\" 2>&1";
-    if (::_wsystem(line.c_str()) == -1 || !std::filesystem::is_regular_file(output, error)) {
-        return std::nullopt;
+    const std::wstring line = L"\"\"" + compiler.wstring() + L"\" -p \"" + (folder / "tsconfig.json").wstring()
+                              + L"\" --noEmit --pretty false > \"" + output.wstring() + L"\" 2>&1\"";
+    const int status = ::_wsystem(line.c_str());
+    const bool written = std::filesystem::is_regular_file(output, error);
+    const std::string errors = written ? bp_test::readFile(output) : std::string();
+    if (errors.empty() && status != 0) {
+        return "the TypeScript compiler produced no result (exit code " + std::to_string(status) + ")";
     }
-    return bp_test::readFile(output);
+    return errors;
 #else
     static_cast<void>(folder);
     return std::nullopt;

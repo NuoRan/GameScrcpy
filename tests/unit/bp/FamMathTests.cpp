@@ -555,10 +555,10 @@ TEST_CASE("R10: the compiled math blocks call the runtime helpers")
     CHECK(result.javascript.find("__bp.math.truncate") == std::string::npos);
     CHECK(result.javascript.find("__bp.math.trunc(-2.7)") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.mapRange(0.5, 0, 0, 0, 0, true)") != std::string::npos);
-    CHECK(result.javascript.find("__bp.math.min(null, null, null)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.min(0, 0, 0)") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.randomBool()") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.atan2(0, 0)") != std::string::npos);
-    CHECK(result.javascript.find("__bp.math.modulo(null, null)") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.modulo(0, 0)") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.add(1, 2)") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.subtract(5, 2)") != std::string::npos);
     CHECK(result.javascript.find("__bp.math.multiply(3, 4)") != std::string::npos);
