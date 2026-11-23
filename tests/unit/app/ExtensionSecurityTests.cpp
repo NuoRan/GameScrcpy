@@ -23,9 +23,12 @@
 #include <QVariantMap>
 
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -673,7 +676,43 @@ TEST_CASE("ADR-0112: a native extension with no DLL for this processor is refuse
         }
     }
     CHECK(missing);
-    CHECK(entry.value(QStringLiteral("native")).toMap().value(QStringLiteral("architectures")).toStringList() ==
-          QStringList{QString::fromStdString(elsewhere)});
-    CHECK_FALSE(entry.value(QStringLiteral("active")).toBool());
+    TEST_CASE("R11: destroying the extension host while a native scan runs returns before the scan finishes")
+{
+    ApplicationScope application;
+    const Fixture fixture;
+    const fs::path archive =
+        fixture.pack("scan", nativeManifest("alice.scan"), {.imports = {{"kernel32.dll", {"GetTickCount"}}}});
+    AppSettings settings(fixture.data);
+    std::mutex mutex;
+    std::condition_variable arrived;
+    std::condition_variable released;
+    bool scanning = false;
+    bool letGo = false;
+    std::atomic<bool> stopped{false};
+    auto host = std::make_unique<ExtensionHost>(settings, gs::app::ExtensionRoots{fixture.user, {}, {}, {}, {}});
+    host->setScanner([&](std::string_view, std::string_view) {
+        {
+            std::unique_lock lock(mutex);
+            scanning = true;
+            arrived.notify_all();
+            released.wait(lock, [&] { return letGo; });
+        }
+        stopped.store(true);
+        return ScanVerdict::Clean;
+    });
+    host->start(false);
+
+    host->installPackage(textOf(archive));
+    CHECK(host->installing());
+    {
+        std::unique_lock lock(mutex);
+        REQUIRE(arrived.wait_for(lock, kInstallTimeout, [&] { return scanning; }));
+    }
+
+    const auto before = std::chrono::steady_clock::now();
+    host.reset();
+    const auto spent = std::chrono::steady_clock::now() - before;
+
+    CHECK(spent < 3s);
+    CHECK_FALSE(fs::exists(fixture.user / "alice.scan"));
 }

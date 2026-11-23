@@ -292,11 +292,11 @@ std::filesystem::path installedDirectory(const std::filesystem::path& root, std:
 }
 
 InstalledExtension installPackage(const std::filesystem::path& archive, const std::filesystem::path& root,
-                                  const LoadOptions& options)
+                                  const LoadOptions& options, std::stop_token stop)
 {
     InstalledExtension result;
     const fs::path staging = root / pathOf(kStagingFolder) / randomName();
-    result.diagnostics = extractArchive(archive, staging);
+    result.diagnostics = extractArchive(archive, staging, {}, stop);
     if (hasErrors(result.diagnostics)) {
         return result;
     }
@@ -319,6 +319,11 @@ InstalledExtension installPackage(const std::filesystem::path& archive, const st
         }
     }
     if (!result.ok()) {
+        fs::remove_all(staging, error);
+        return result;
+    }
+    if (stop.stop_requested()) {
+        result.diagnostics.push_back({Severity::Error, Code::Cancelled, "$", {}});
         fs::remove_all(staging, error);
         return result;
     }

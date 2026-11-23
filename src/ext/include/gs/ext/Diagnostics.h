@@ -121,6 +121,7 @@ enum class Code : std::uint8_t {
     GameScrcpyVersionMissing,
     PublisherNotRemembered,
     FolderUnreadable,
+    Cancelled,
 };
 
 struct Diagnostic {
