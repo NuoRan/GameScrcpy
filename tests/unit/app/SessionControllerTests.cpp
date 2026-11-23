@@ -237,6 +237,32 @@ TEST_CASE("ADR-0108: a phone that sends its own picture asks for the video and s
     CHECK(rig.stop());
 }
 
+TEST_CASE("R10: the picture priority goes out at the start of a session and again when the setting changes")
+{
+    const Application application;
+    Rig rig;
+    Settings settings = wantedSettings();
+    settings.video.priority = gs::app::settings::PicturePriority::Quality;
+    rig.controller().start(session::TransportChoice::AdbTunnel, settings);
+
+    REQUIRE(rig.device().waitForReceived<protocol::SetVideoPriority>(1, 20s));
+    CHECK(rig.device().received<protocol::SetVideoPriority>().front().priority == protocol::VideoPriority::Quality);
+    const std::vector<protocol::ToServerMessage> first = rig.device().receivedAll();
+    CHECK(firstOf<protocol::ConfigureVideo>(first) < firstOf<protocol::SetVideoPriority>(first));
+
+    rig.controller().setVideoPriority(gs::app::settings::PicturePriority::Latency);
+    REQUIRE(rig.device().waitForReceived<protocol::SetVideoPriority>(2, 20s));
+    CHECK(rig.device().received<protocol::SetVideoPriority>().back().priority ==
+          protocol::VideoPriority::Latency);
+
+    rig.controller().setVideoPriority(gs::app::settings::PicturePriority::Balanced);
+    REQUIRE(rig.device().waitForReceived<protocol::SetVideoPriority>(3, 20s));
+    CHECK(rig.device().received<protocol::SetVideoPriority>().back().priority ==
+          protocol::VideoPriority::Balanced);
+
+    CHECK(rig.stop());
+}
+
 TEST_CASE("ADR-0108: a phone shown without a picture gets a virtual mouse that follows the computer's mouse")
 {
     const Application application;

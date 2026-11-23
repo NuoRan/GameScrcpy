@@ -12,6 +12,7 @@ import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.MediaKind;
 import com.gamescrcpy.protocol.Enums.NoticeLevel;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Enums.VideoSource;
 import com.gamescrcpy.protocol.FrameContext;
 import com.gamescrcpy.protocol.Media;
@@ -214,6 +215,34 @@ class VideoControllerTest {
         video.configure(changed);
         assertEquals(2, pipe.nextPacket().header.session);
         assertEquals(2_000_000, factory.awaitOpened().settings.bitrate());
+    }
+
+    @Test
+    void r10ThePicturePriorityReachesTheEncoderAndOnlyCrossingQualityRebuildsIt() throws Exception {
+        factory.then(new Script().frame(1, true, 0x65)).then(new Script().frame(2, true, 0x65))
+                .then(new Script().frame(3, true, 0x65));
+        video.configure(configure(VideoSource.DISPLAY));
+        final Pipe pipe = new Pipe();
+        video.videoChannelOpened(new StreamEndpoint(pipe));
+        assertEquals(1, pipe.nextPacket().header.session);
+        pipe.nextPacket();
+        assertEquals(VideoPriority.BALANCED, factory.awaitOpened().settings.priority());
+
+        video.setPriority(VideoPriority.LATENCY);
+        assertNull(pipe.packets.poll(300, TimeUnit.MILLISECONDS), "a latency-only change rebuilt the encoder");
+        assertEquals(1, video.sessionNumber());
+
+        video.setPriority(VideoPriority.QUALITY);
+        assertEquals(2, pipe.nextPacket().header.session);
+        assertEquals(VideoPriority.QUALITY, factory.awaitOpened().settings.priority());
+
+        video.setPriority(VideoPriority.BALANCED);
+        assertEquals(3, pipe.nextPacket().header.session);
+        assertEquals(VideoPriority.BALANCED, factory.awaitOpened().settings.priority());
+
+        video.setPriority(VideoPriority.LATENCY);
+        assertNull(pipe.packets.poll(300, TimeUnit.MILLISECONDS), "a latency-only change rebuilt the encoder");
+        assertEquals(3, video.sessionNumber());
     }
 
     private static ReceiverReport report(long delayMinUs, long delayMeanUs, long bytes) {

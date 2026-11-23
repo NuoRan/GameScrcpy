@@ -35,6 +35,7 @@ TOUCH_ACTION = ["down", "up", "move", "cancel"]
 KEY_ACTION = ["down", "up"]
 VIDEO_SOURCE = ["display", "virtualDisplay"]
 VIDEO_CODEC = {"h264": 1, "h265": 2, "av1": 3}
+VIDEO_PRIORITY = ["balanced", "quality", "latency"]
 AUDIO_CODEC = {"opus": 1}
 COPY_KEY = ["none", "copy", "cut"]
 ORIENTATION = ["follow", "lock0", "lock90", "lock180", "lock270"]
@@ -301,6 +302,11 @@ def _request_key_frame(w: Writer, f: dict) -> None:
 @message("SetVideoPaused", 0x0205, "control")
 def _set_video_paused(w: Writer, f: dict) -> None:
     w.boolean(f["paused"])
+
+
+@message("SetVideoPriority", 0x0206, "control")
+def _set_video_priority(w: Writer, f: dict) -> None:
+    w.u8(enum_value(VIDEO_PRIORITY, f["priority"]))
 
 
 @message("ConfigureAudio", 0x0211, "control")
@@ -852,6 +858,9 @@ def media_config_vectors() -> list[dict]:
         ok("request-key-frame", "RequestKeyFrame", {}),
         ok("set-video-paused-true", "SetVideoPaused", {"paused": True}),
         ok("set-video-paused-false", "SetVideoPaused", {"paused": False}),
+        ok("set-video-priority-balanced", "SetVideoPriority", {"priority": "balanced"}),
+        ok("set-video-priority-quality", "SetVideoPriority", {"priority": "quality"}),
+        ok("set-video-priority-latency", "SetVideoPriority", {"priority": "latency"}),
         ok("configure-audio-enabled", "ConfigureAudio", {"enabled": True, "bitrate": 128000}),
         ok("configure-audio-disabled", "ConfigureAudio", {"enabled": False, "bitrate": 0}),
         ok("configure-audio-max", "ConfigureAudio", {"enabled": True, "bitrate": 0xFFFFFFFF}),
@@ -1360,6 +1369,10 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0402, struct.pack(">H", len(ERROR_CODE)))),
         bad("request-key-frame-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x0204, b"\x00")),
+        bad("set-video-priority-invalid", "control", "toServer", "InvalidEnum",
+            raw_frame(0x0206, b"\x03")),
+        bad("set-video-priority-trailing", "control", "toServer", "TrailingBytes",
+            raw_frame(0x0206, b"\x01\x00")),
         bad("start-home-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x030C, b"\x00")),
         bad("channel-open-control-channel", "handshake", "toServer", "InvalidEnum",

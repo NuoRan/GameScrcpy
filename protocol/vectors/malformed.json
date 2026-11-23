@@ -403,6 +403,20 @@
       "hex": "02040000000100"
     },
     {
+      "name": "set-video-priority-invalid",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "InvalidEnum",
+      "hex": "02060000000103"
+    },
+    {
+      "name": "set-video-priority-trailing",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "TrailingBytes",
+      "hex": "0206000000020100"
+    },
+    {
       "name": "start-home-trailing",
       "channel": "control",
       "direction": "toServer",

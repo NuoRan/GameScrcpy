@@ -23,6 +23,7 @@ public enum MessageType {
     SET_MAX_FPS(0x0203, "SetMaxFps", Messages.SetMaxFps::new),
     REQUEST_KEY_FRAME(0x0204, "RequestKeyFrame", Messages.RequestKeyFrame::new),
     SET_VIDEO_PAUSED(0x0205, "SetVideoPaused", Messages.SetVideoPaused::new),
+    SET_VIDEO_PRIORITY(0x0206, "SetVideoPriority", Messages.SetVideoPriority::new),
     CONFIGURE_AUDIO(0x0211, "ConfigureAudio", Messages.ConfigureAudio::new),
 
     SET_CLIPBOARD(0x0301, "SetClipboard", Messages.SetClipboard::new),

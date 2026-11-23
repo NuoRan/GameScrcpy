@@ -99,7 +99,8 @@ public:
                           protocol::contextOf(type) == protocol::FrameContext::Control,
                       "only control messages travel to the server");
         if constexpr (std::is_same_v<M, protocol::ConfigureVideo> || std::is_same_v<M, protocol::SetVideoBitrate> ||
-                      std::is_same_v<M, protocol::SetMaxFps> || std::is_same_v<M, protocol::SetVideoPaused>) {
+                      std::is_same_v<M, protocol::SetMaxFps> || std::is_same_v<M, protocol::SetVideoPaused> ||
+                      std::is_same_v<M, protocol::SetVideoPriority>) {
             rememberVideo(message);
         }
         bool moveOnly = false;
@@ -128,6 +129,7 @@ private:
     void rememberVideo(const protocol::SetVideoBitrate& message);
     void rememberVideo(const protocol::SetMaxFps& message);
     void rememberVideo(const protocol::SetVideoPaused& message);
+    void rememberVideo(const protocol::SetVideoPriority& message);
 
     std::unique_ptr<Impl> m_impl;
 };

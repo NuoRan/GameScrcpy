@@ -231,6 +231,12 @@ public:
         m_videoPaused = message.paused;
     }
 
+    void rememberVideo(const protocol::SetVideoPriority& message)
+    {
+        const std::lock_guard lock(m_videoMutex);
+        m_videoPriority = message.priority;
+    }
+
 private:
     struct Interruption {
         SessionFailure failure;
@@ -395,10 +401,12 @@ private:
         GS_ASSERT_ON_THREAD(m_onSessionThread);
         std::optional<protocol::ConfigureVideo> videoConfig;
         std::optional<bool> videoPaused;
+        std::optional<protocol::VideoPriority> videoPriority;
         {
             const std::lock_guard lock(m_videoMutex);
             videoConfig = m_videoConfig;
             videoPaused = m_videoPaused;
+            videoPriority = m_videoPriority;
         }
         auto link = m_transport->establish(m_params.token, m_options.clientVersion, stop);
         if (!link) {
@@ -463,6 +471,11 @@ private:
         }
         if (videoConfig) {
             send(*videoConfig);
+        }
+        if (videoPriority) {
+            protocol::SetVideoPriority priority;
+            priority.priority = *videoPriority;
+            send(priority);
         }
         if (m_audio) {
             send(*m_options.audio);
@@ -883,6 +896,7 @@ private:
     std::mutex m_videoMutex;
     std::optional<protocol::ConfigureVideo> m_videoConfig;
     std::optional<bool> m_videoPaused;
+    std::optional<protocol::VideoPriority> m_videoPriority;
 
     std::mutex m_eventMutex;
     std::condition_variable_any m_wake;
@@ -946,6 +960,11 @@ void Session::rememberVideo(const protocol::SetMaxFps& message)
 }
 
 void Session::rememberVideo(const protocol::SetVideoPaused& message)
+{
+    m_impl->rememberVideo(message);
+}
+
+void Session::rememberVideo(const protocol::SetVideoPriority& message)
 {
     m_impl->rememberVideo(message);
 }

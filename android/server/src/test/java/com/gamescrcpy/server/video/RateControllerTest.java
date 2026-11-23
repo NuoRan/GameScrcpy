@@ -3,6 +3,7 @@ package com.gamescrcpy.server.video;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Messages.ReceiverReport;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -291,5 +292,93 @@ class RateControllerTest {
         assertEquals(200_000, overloaded(8_000_000));
         assertEquals(200_000, overloaded(1_000_000));
         assertEquals(150_000, overloaded(150_000));
+    }
+
+    private static long qualityReport(RateController controller, long nowUs, long meanDelayUs) {
+        return controller.report(report(12, 200_000, 50_000, meanDelayUs), nowUs, 0, 200_000);
+    }
+
+    private static void reachTheQualityFloor(RateController controller, long nowUs) {
+        for (int i = 0; i < 3 * 4; ++i) {
+            nowUs += REPORT_US;
+            qualityReport(controller, nowUs, 1_500_000);
+        }
+    }
+
+    @Test
+    void r10QualityOnlyLowersAfterThreeReportsMoreThanASecondBehindAndNeverBelowHalfTheSetting() {
+        final RateController controller = new RateController(8_000_000);
+        controller.setPriority(VideoPriority.QUALITY);
+        long now = SECOND;
+        assertEquals(8_000_000, qualityReport(controller, now, 50_000));
+        now += REPORT_US;
+        assertEquals(8_000_000, qualityReport(controller, now, 1_500_000));
+        now += REPORT_US;
+        assertEquals(8_000_000, qualityReport(controller, now, 1_500_000));
+        now += REPORT_US;
+        assertEquals(6_000_000, qualityReport(controller, now, 1_500_000));
+
+        for (int i = 0; i < 3; ++i) {
+            now += REPORT_US;
+            qualityReport(controller, now, 1_500_000);
+        }
+        assertEquals(4_500_000, controller.rate());
+        for (int i = 0; i < 3; ++i) {
+            now += REPORT_US;
+            qualityReport(controller, now, 1_500_000);
+        }
+        assertEquals(4_000_000, controller.rate());
+        for (int i = 0; i < 3; ++i) {
+            now += REPORT_US;
+            qualityReport(controller, now, 1_500_000);
+        }
+        assertEquals(4_000_000, controller.rate());
+    }
+
+    @Test
+    void r10QualityClimbsEightPercentPerQuietReportAndStopsAtTheSetting() {
+        final RateController controller = new RateController(8_000_000);
+        controller.setPriority(VideoPriority.QUALITY);
+        reachTheQualityFloor(controller, SECOND);
+        assertEquals(4_000_000, controller.rate());
+
+        long now = 4 * SECOND;
+        now += REPORT_US;
+        assertEquals(4_320_000, qualityReport(controller, now, 50_000));
+        now += REPORT_US;
+        assertEquals(4_665_600, qualityReport(controller, now, 50_000));
+        for (int i = 0; i < 12; ++i) {
+            now += REPORT_US;
+            qualityReport(controller, now, 50_000);
+        }
+        assertEquals(8_000_000, controller.rate());
+        now += REPORT_US;
+        assertEquals(8_000_000, qualityReport(controller, now, 50_000));
+    }
+
+    @Test
+    void r10QualityHoldsThroughShortQueueingAndThroughTheSendQueueAlone() {
+        final RateController controller = new RateController(8_000_000);
+        controller.setPriority(VideoPriority.QUALITY);
+        long now = SECOND;
+        assertEquals(8_000_000, qualityReport(controller, now, 50_000));
+        for (int i = 0; i < 6; ++i) {
+            now += REPORT_US;
+            assertEquals(8_000_000, qualityReport(controller, now, 900_000));
+        }
+        for (int i = 0; i < 6; ++i) {
+            now += REPORT_US;
+            assertEquals(8_000_000, controller.report(report(0, 0, 0, 0), now, 2_000_000, 0));
+        }
+    }
+
+    @Test
+    void r10TheLatencyPriorityKeepsTheRateControlItHad() {
+        final RateController controller = new RateController(8_000_000);
+        controller.setPriority(VideoPriority.LATENCY);
+        controller.report(report(12, 200_000, 50_000, 52_000), SECOND, 0, 200_000);
+        assertEquals(8_000_000, controller.rate());
+        assertEquals(8_000_000, controller.report(report(0, 0, 0, 0), SECOND + REPORT_US, 60_000, 0));
+        assertEquals(6_800_000, controller.report(report(0, 0, 0, 0), SECOND + 2 * REPORT_US, 60_000, 0));
     }
 }

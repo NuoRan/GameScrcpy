@@ -88,6 +88,8 @@ public:
     void setAudioTap(media::AudioTap tap);
     void setScreenOff(bool off);
     void wakeScreen();
+    void setVideoPriority(protocol::VideoPriority priority);
+    void setVideoPriority(settings::PicturePriority priority);
     [[nodiscard]] bool screenOff() const noexcept;
     [[nodiscard]] bool phoneAwake() const noexcept { return m_phoneAwake; }
     [[nodiscard]] bool phoneDisplayOff() const noexcept { return m_phoneDisplayOff; }
@@ -201,6 +203,7 @@ private:
     bool m_mouseReady = false;
     std::uint8_t m_mouseButtons = 0;
     protocol::OrientationMode m_orientation = protocol::OrientationMode::Follow;
+    protocol::VideoPriority m_videoPriority = protocol::VideoPriority::Balanced;
     bool m_statusReports = false;
     QString m_appPackage;
     bool m_appDisplay = false;

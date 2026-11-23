@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Enums.MediaKind;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Media;
 import com.gamescrcpy.protocol.MediaChannel;
 import java.io.IOException;
@@ -301,6 +302,43 @@ class VideoSendQueueTest {
         frame(3, Media.FLAG_KEY_FRAME);
         channel.awaitWritten(3);
         assertEquals(List.of("key 1", "frame 2", "key 3"), channel.written);
+    }
+
+    @Test
+    void r10EachPicturePriorityHasItsOwnFrameLimit() {
+        assertEquals(150_000, VideoSendQueue.limitFor(VideoPriority.BALANCED));
+        assertEquals(400_000, VideoSendQueue.limitFor(VideoPriority.QUALITY));
+        assertEquals(100_000, VideoSendQueue.limitFor(VideoPriority.LATENCY));
+    }
+
+    @Test
+    void r10TheQualityLimitKeepsFramesThreeHundredMillisecondsBehind() throws Exception {
+        queue.setFrameLimitUs(VideoSendQueue.QUALITY_LIMIT_US);
+        stallOnFirstFrame();
+        frame(2, 0);
+        now.addAndGet(300_000);
+        frame(3, 0);
+        assertEquals(2, queue.queued());
+        assertEquals(0, queue.droppedFrames());
+        channel.permits.release(10);
+        channel.awaitWritten(3);
+        assertEquals(List.of("frame 1", "frame 2", "frame 3"), channel.written);
+    }
+
+    @Test
+    void r10TheLatencyLimitDropsFramesPastOneHundredMilliseconds() throws Exception {
+        queue.setFrameLimitUs(VideoSendQueue.LATENCY_LIMIT_US);
+        stallOnFirstFrame();
+        frame(2, 0);
+        now.addAndGet(150_000);
+        frame(3, 0);
+        assertEquals(0, queue.queued());
+        assertEquals(2, queue.droppedFrames());
+        frame(4, Media.FLAG_KEY_FRAME);
+        assertEquals(1, queue.queued());
+        channel.permits.release(10);
+        channel.awaitWritten(2);
+        assertEquals(List.of("frame 1", "key 4"), channel.written);
     }
 
     @Test

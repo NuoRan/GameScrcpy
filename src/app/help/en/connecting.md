@@ -75,6 +75,8 @@ You can mirror several phones at the same time. Each phone gets its own mirror w
 
 The settings button on a phone's card opens **Device settings**. There the phone can have its own resolution, frame rate, video codec, bit rate and sound settings; everything you do not change follows the global settings.
 
+**Picture priority** chooses what to give up when the network cannot carry everything. **Balanced** behaves as before. **Picture quality** keeps the bit rate steady and drops fewer frames, so a weak network adds delay instead of blur. **Low latency** drops frames sooner to stay current. The choice applies while mirroring.
+
 ## More on the phone's card
 
 The **More** button (…) on a mirrored phone's card has **Apps**, the phone's screen and orientation, its Back, Home and Recent apps keys and the diagnostics overlay. Phones on Wi‑Fi also have **End wireless debugging connection**, and phones on a USB cable have **Connect over the network**.

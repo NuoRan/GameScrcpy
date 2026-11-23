@@ -7836,9 +7836,12 @@ void DeviceManager::applyLiveSettings()
     m_keyHints = m_settings.effective({}).keymap.hints;
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
+        const settings::Settings effective = m_settings.effective(row.deviceId.toStdString());
         syncTouchRate(row);
+        if (row.controller != nullptr) {
+            row.controller->setVideoPriority(effective.video.priority);
+        }
         if (row.mirror != nullptr) {
-            const settings::Settings effective = m_settings.effective(row.deviceId.toStdString());
             row.mirror->setSharpness(effective.display.sharpness / 100.0);
             row.mirror->setTitleBarFixed(effective.display.titleBar == settings::TitleBarMode::Fixed);
             row.mirror->setToolbarPinned(effective.display.toolbar == settings::ToolbarMode::Pinned);

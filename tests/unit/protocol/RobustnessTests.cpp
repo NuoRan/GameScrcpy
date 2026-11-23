@@ -424,3 +424,27 @@ TEST_CASE("UTF-8 validation is strict")
     CHECK_FALSE(isValidUtf8(asBytes("\x80")));
     CHECK_FALSE(isValidUtf8(asBytes("\xf8\x88\x80\x80\x80")));
 }
+
+TEST_CASE("R10: the picture priority message is one byte on the control channel and an unknown level is refused")
+{
+    for (const VideoPriority priority : {VideoPriority::Balanced, VideoPriority::Quality, VideoPriority::Latency}) {
+        const SetVideoPriority message{.priority = priority};
+        const auto frame = encodeFrame(message);
+        REQUIRE(frame.has_value());
+        CHECK(frame->size() == kFrameHeaderSize + 1);
+        const auto decoded = decodeToServerFrame(FrameContext::Control, *frame);
+        REQUIRE(decoded.has_value());
+        REQUIRE(std::holds_alternative<SetVideoPriority>(*decoded));
+        CHECK(std::get<SetVideoPriority>(*decoded).priority == priority);
+    }
+
+    const Bytes unknown{0x02, 0x06, 0x00, 0x00, 0x00, 0x01, 0x03};
+    const auto refused = decodeToServerFrame(FrameContext::Control, unknown);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == DecodeError::InvalidEnum);
+
+    const SetVideoPriority remote{.priority = VideoPriority::Latency};
+    const auto onBulk = encodeFrame(remote);
+    REQUIRE(onBulk.has_value());
+    CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *onBulk).has_value());
+}

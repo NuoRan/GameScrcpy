@@ -465,6 +465,17 @@ public final class Messages {
         }
     }
 
+    public static final class SetVideoPriority implements Message {
+        public VideoPriority priority = VideoPriority.BALANCED;
+
+        @Override public MessageType type() { return MessageType.SET_VIDEO_PRIORITY; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            priority = v.enumeration("priority", priority, VideoPriority.CODEC);
+        }
+    }
+
     public static final class ConfigureAudio implements Message {
         public boolean enabled;
         public long bitrate;

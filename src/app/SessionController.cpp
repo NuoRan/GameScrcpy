@@ -59,6 +59,19 @@ TouchBackend backendOf(settings::TouchMethod method) noexcept
     return TouchBackend::Injection;
 }
 
+protocol::VideoPriority priorityOf(settings::PicturePriority priority) noexcept
+{
+    switch (priority) {
+    case settings::PicturePriority::Quality:
+        return protocol::VideoPriority::Quality;
+    case settings::PicturePriority::Latency:
+        return protocol::VideoPriority::Latency;
+    case settings::PicturePriority::Balanced:
+        break;
+    }
+    return protocol::VideoPriority::Balanced;
+}
+
 QSize primaryScreenPixels()
 {
     const QScreen* screen = QGuiApplication::primaryScreen();
@@ -1048,6 +1061,10 @@ void SessionController::start(session::TransportChoice transport, const settings
         host = std::make_unique<session::AdbServerHost>(m_adb, m_serial.toStdString(), m_package, transport);
     }
     m_session = std::make_unique<session::Session>(std::move(host), options, *m_bridge);
+    m_videoPriority = priorityOf(settings.video.priority);
+    protocol::SetVideoPriority priority;
+    priority.priority = m_videoPriority;
+    m_session->send(priority);
     if (controlOnly) {
         protocol::SetVideoPaused pause;
         pause.paused = true;
@@ -1249,6 +1266,24 @@ void SessionController::setOrientation(protocol::OrientationMode mode)
     }
     m_orientation = mode;
     sendOrientation();
+}
+
+void SessionController::setVideoPriority(protocol::VideoPriority priority)
+{
+    if (priority == m_videoPriority) {
+        return;
+    }
+    m_videoPriority = priority;
+    if (m_session) {
+        protocol::SetVideoPriority message;
+        message.priority = priority;
+        m_session->send(message);
+    }
+}
+
+void SessionController::setVideoPriority(settings::PicturePriority priority)
+{
+    setVideoPriority(priorityOf(priority));
 }
 
 void SessionController::applyScreen()

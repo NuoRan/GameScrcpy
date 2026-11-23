@@ -465,6 +465,11 @@ Item {
                         fact: (page.phone.codecs ?? []).length > 0
                               ? qsTr("This phone supports %1").arg(page.phone.codecs.join(" · ")) : ""
                     }
+                    SelectSetting {
+                        path: "video.priority"
+                        labels: ({ balanced: qsTr("Balanced"), quality: qsTr("Picture quality"),
+                                   latency: qsTr("Low latency") })
+                    }
                     SliderSetting {
                         path: "video.bitrateKbps"
                         unit: "Mb/s"

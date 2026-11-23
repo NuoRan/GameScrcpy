@@ -149,11 +149,15 @@ struct Appearance {
 enum class Codec : std::uint8_t { H264, H265, Av1 };
 inline constexpr std::array<std::string_view, 3> kCodecNames{"h264", "h265", "av1"};
 
+enum class PicturePriority : std::uint8_t { Balanced, Quality, Latency };
+inline constexpr std::array<std::string_view, 3> kPicturePriorityNames{"balanced", "quality", "latency"};
+
 struct Video {
     std::int32_t maxSize = 0;
     std::int32_t maxFps = 0;
     Codec codec = Codec::H264;
     std::int32_t bitrateKbps = 8000;
+    PicturePriority priority = PicturePriority::Balanced;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -172,6 +176,12 @@ struct Video {
                   .description = GS_TRANSLATE_NOOP("Settings", "H.265 and AV1 need less bandwidth; H.264 works on every phone."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "h264 h265 hevc av1 encoder format"),
                   .scope = Scope::Device});
+        v.choice("priority", m.priority, kPicturePriorityNames,
+                 {.title = GS_TRANSLATE_NOOP("Settings", "Picture priority"),
+                  .description = GS_TRANSLATE_NOOP("Settings", "Picture quality keeps the bit rate steady and drops fewer frames, so a weak network adds delay instead of blur. Low latency drops frames sooner to stay current."),
+                  .keywords = GS_TRANSLATE_NOOP("Settings", "quality latency delay smooth sharp blur priority"),
+                  .scope = Scope::Device,
+                  .live = true});
         v.integer("bitrateKbps", m.bitrateKbps, 500, 100'000,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Bit rate limit"),
                    .description = GS_TRANSLATE_NOOP("Settings", "Lowered by itself when the network gets worse."),

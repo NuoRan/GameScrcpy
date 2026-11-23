@@ -38,6 +38,7 @@ enum class MessageType : std::uint16_t {
     SetMaxFps = 0x0203,
     RequestKeyFrame = 0x0204,
     SetVideoPaused = 0x0205,
+    SetVideoPriority = 0x0206,
     ConfigureAudio = 0x0211,
 
     SetClipboard = 0x0301,
@@ -590,6 +591,21 @@ struct SetVideoPaused {
     }
 
     friend bool operator==(const SetVideoPaused&, const SetVideoPaused&) = default;
+};
+
+struct SetVideoPriority {
+    static constexpr MessageType kType = MessageType::SetVideoPriority;
+    static constexpr std::string_view kName = "SetVideoPriority";
+
+    VideoPriority priority = VideoPriority::Balanced;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.enumeration("priority", m.priority);
+    }
+
+    friend bool operator==(const SetVideoPriority&, const SetVideoPriority&) = default;
 };
 
 struct ConfigureAudio {

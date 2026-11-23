@@ -54,6 +54,7 @@ enum class TouchAction : std::uint8_t { Down = 0, Up = 1, Move = 2, Cancel = 3 }
 enum class KeyAction : std::uint8_t { Down = 0, Up = 1 };
 enum class VideoSource : std::uint8_t { Display = 0, VirtualDisplay = 1 };
 enum class VideoCodec : std::uint8_t { H264 = 1, H265 = 2, Av1 = 3 };
+enum class VideoPriority : std::uint8_t { Balanced = 0, Quality = 1, Latency = 2 };
 enum class AudioCodec : std::uint8_t { Opus = 1 };
 enum class CopyKey : std::uint8_t { None = 0, Copy = 1, Cut = 2 };
 enum class OrientationMode : std::uint8_t { Follow = 0, Lock0 = 1, Lock90 = 2, Lock180 = 3, Lock270 = 4 };
@@ -147,6 +148,15 @@ struct EnumTraits<VideoCodec> {
         {VideoCodec::H264, "h264"},
         {VideoCodec::H265, "h265"},
         {VideoCodec::Av1, "av1"},
+    }};
+};
+
+template <>
+struct EnumTraits<VideoPriority> {
+    static constexpr std::array<EnumEntry<VideoPriority>, 3> entries{{
+        {VideoPriority::Balanced, "balanced"},
+        {VideoPriority::Quality, "quality"},
+        {VideoPriority::Latency, "latency"},
     }};
 };
 

@@ -3,6 +3,7 @@ package com.gamescrcpy.server.video;
 import android.os.Looper;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.NoticeLevel;
+import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Enums.VideoSource;
 import com.gamescrcpy.protocol.Messages.ConfigureVideo;
 import com.gamescrcpy.protocol.Messages.Notice;
@@ -76,6 +77,7 @@ public final class VideoController {
     private Independent shown;
     private int uprightTurns;
     private VideoSettings settings;
+    private VideoPriority priority = VideoPriority.BALANCED;
     private RateController rate;
     private boolean paused;
     private MediaEndpoint channel;
@@ -198,7 +200,8 @@ public final class VideoController {
                 displayId = (int) message.displayId;
             }
             synchronized (this) {
-                final VideoSettings requested = VideoSettings.from(message).withDisplayId(displayId);
+                final VideoSettings requested = VideoSettings.from(message).withDisplayId(displayId)
+                        .withPriority(priority);
                 if (streamer != null && requested.equals(settings)) {
                     return;
                 }
@@ -207,6 +210,7 @@ public final class VideoController {
                 fallback.reset();
                 if (rate == null) {
                     rate = new RateController(settings.bitrate());
+                    rate.setPriority(priority);
                 } else {
                     rate.setCeiling(settings.bitrate());
                 }
@@ -328,6 +332,23 @@ public final class VideoController {
         }
     }
 
+    public synchronized void setPriority(VideoPriority newPriority) {
+        final boolean encoderChanged = (priority == VideoPriority.QUALITY) != (newPriority == VideoPriority.QUALITY);
+        priority = newPriority;
+        if (settings != null) {
+            settings = settings.withPriority(newPriority);
+        }
+        if (rate != null) {
+            rate.setPriority(newPriority);
+        }
+        if (queue != null) {
+            queue.setFrameLimitUs(VideoSendQueue.limitFor(newPriority));
+        }
+        if (streamer != null && encoderChanged) {
+            streamer.updateSettings(streamed());
+        }
+    }
+
     public void receiverReport(ReceiverReport report) {
         final Runnable announcement;
         final MediaEndpoint media;
@@ -434,7 +455,8 @@ public final class VideoController {
             return;
         }
         final long frameUs = settings.maxFps() > 0 ? 1_000_000L / settings.maxFps() : DEFAULT_FRAME_US;
-        queue = new VideoSendQueue(channel::writePacket, this::requestKeyFrame, frameUs, clock);
+        queue = new VideoSendQueue(channel::writePacket, this::requestKeyFrame, frameUs, clock,
+                VideoSendQueue.limitFor(priority));
         final StreamerListener listener = new StreamerListener();
         final VideoStreamer started = new VideoStreamer(factory, encoders.get(), sizeSupport, displays, queue, counter,
                 listener, streamed(), paused, firstFrameTimeoutNanos);

@@ -69,6 +69,22 @@ public final class Enums {
         @Override public String specName() { return name; }
     }
 
+    public enum VideoPriority implements WireEnum {
+        BALANCED(0, "balanced"), QUALITY(1, "quality"), LATENCY(2, "latency");
+
+        public static final EnumCodec<VideoPriority> CODEC = EnumCodec.u8(VideoPriority.class);
+        private final int value;
+        private final String name;
+
+        VideoPriority(int value, String name) {
+            this.value = value;
+            this.name = name;
+        }
+
+        @Override public int wireValue() { return value; }
+        @Override public String specName() { return name; }
+    }
+
     public enum AudioCodec implements WireEnum {
         OPUS(1, "opus");
 
