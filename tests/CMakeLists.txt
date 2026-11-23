@@ -8,6 +8,8 @@ add_test(NAME gs_icons_generated
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/gen_icons.py" --check)
 add_test(NAME gs_example_images_current
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/make_example_images.py" --check)
+add_test(NAME gs_compare_patches_selftest
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_patches.py" --self-test)
 find_program(GS_POWERSHELL NAMES powershell pwsh)
 if(GS_POWERSHELL)
     add_test(NAME gs_libusb_build_selftest

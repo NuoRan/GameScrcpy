@@ -10,6 +10,7 @@ without interlacing; standard library only.
 
 import argparse
 import struct
+import subprocess
 import sys
 import zlib
 
@@ -77,13 +78,38 @@ def average(picture: tuple[int, int, int, bytearray], fx: float, fy: float, size
     return tuple(round(total / count) for total in totals)
 
 
+def write_png(path: str, width: int, height: int, rgb: tuple[int, int, int]) -> None:
+    raw = bytearray()
+    for _ in range(height):
+        raw.append(0)
+        raw.extend(bytes(rgb) * width)
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    with open(path, "wb") as file:
+        file.write(b"\x89PNG\r\n\x1a\n")
+        file.write(chunk(b"IHDR", header))
+        file.write(chunk(b"IDAT", zlib.compress(bytes(raw))))
+        file.write(chunk(b"IEND", b""))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("reference")
-    parser.add_argument("candidate")
-    parser.add_argument("--points", required=True, help='space-separated "x,y" fractions')
+    parser.add_argument("reference", nargs="?")
+    parser.add_argument("candidate", nargs="?")
+    parser.add_argument("--points", help='space-separated "x,y" fractions')
     parser.add_argument("--size", type=int, default=9)
+    parser.add_argument("--max-difference", type=int, default=None,
+                        help="exit with 1 when the largest difference is above this; without it the pictures are "
+                             "only reported")
+    parser.add_argument("--self-test", action="store_true", help="check this script itself and exit")
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    if args.reference is None or args.candidate is None or args.points is None:
+        parser.error("two pictures and --points are needed unless --self-test is given")
     reference, candidate = read_png(args.reference), read_png(args.candidate)
     worst = 0
     for point in args.points.split():
@@ -93,7 +119,44 @@ def main() -> int:
         worst = max(worst, difference)
         print(f"{point:>12}  reference {expected}  candidate {actual}  difference {difference}")
     print(f"largest difference: {worst}")
+    if args.max_difference is not None and worst > args.max_difference:
+        print(f"the largest difference {worst} is above {args.max_difference}")
+        return 1
     return 0
+
+
+def self_test() -> int:
+    import tempfile
+    from pathlib import Path
+
+    failures = 0
+    with tempfile.TemporaryDirectory() as folder:
+        black = Path(folder) / "black.png"
+        white = Path(folder) / "white.png"
+        write_png(str(black), 1, 1, (0, 0, 0))
+        write_png(str(white), 1, 1, (255, 255, 255))
+        width, height, channels, pixels = read_png(str(white))
+        if (width, height, channels) != (1, 1, 3) or tuple(pixels) != (255, 255, 255):
+            print("self-test: the picture written and read back is not the one asked for")
+            failures += 1
+        if average(read_png(str(black)), 0.0, 0.0, 1) != (0, 0, 0):
+            print("self-test: a black picture does not average to black")
+            failures += 1
+        command = [sys.executable, __file__, str(black), str(white), "--points", "0,0", "--size", "1"]
+        if subprocess.run(command, capture_output=True).returncode != 0:
+            print("self-test: two different pictures are reported as a failure without --max-difference")
+            failures += 1
+        if subprocess.run(command + ["--max-difference", "10"], capture_output=True).returncode != 1:
+            print("self-test: a difference of 255 is not above --max-difference 10")
+            failures += 1
+        relaxed = subprocess.run(
+            [sys.executable, __file__, str(black), str(black), "--points", "0,0", "--size", "1",
+             "--max-difference", "10"], capture_output=True)
+        if relaxed.returncode != 0:
+            print("self-test: a picture is reported as different from itself")
+            failures += 1
+    print("self-test:", "FAILED" if failures else "ok")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
