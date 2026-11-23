@@ -115,7 +115,9 @@ std::vector<script::NodeInfo> scannedNodes()
         if (root.empty()) {
             continue;
         }
-        for (const ext::InstalledExtension& installed : ext::scanInstalled(root, {.official = official})) {
+        std::vector<ext::Diagnostic> problems;
+        for (const ext::InstalledExtension& installed :
+             ext::scanInstalled(root, {.official = official}, &problems)) {
             if (!installed.ok() || !installed.manifest->contributes.native) {
                 continue;
             }
@@ -125,6 +127,10 @@ std::vector<script::NodeInfo> scannedNodes()
             } else if (same->version < installed.manifest->version) {
                 *same = *installed.manifest;
             }
+        }
+        for (const ext::Diagnostic& problem : problems) {
+            std::cerr << "extensions: cannot read " << problem.path << ": " << problem.detail
+                      << '\n';
         }
     }
     std::vector<script::NodeInfo> nodes;
@@ -402,7 +408,7 @@ bool skipped(const fs::path& name)
     return text.starts_with('.') || text == "node_modules" || text == "types";
 }
 
-std::vector<fs::path> sourceFiles(const fs::path& folder)
+std::vector<fs::path> sourceFiles(const fs::path& folder, std::vector<Problem>& problems)
 {
     std::vector<fs::path> files;
     std::error_code error;
@@ -417,6 +423,10 @@ std::vector<fs::path> sourceFiles(const fs::path& folder)
             && (extension == ".ts" || extension == ".mts" || extension == ".js" || extension == ".mjs")) {
             files.push_back(at->path());
         }
+    }
+    if (error && error != std::errc::no_such_file_or_directory) {
+        problems.push_back({utf8(folder), 0, 0, "error", "GS-CHECK-008",
+                            "the folder cannot be read: " + error.message(), "check"});
     }
     std::ranges::sort(files);
     return files;
@@ -783,7 +793,7 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
             }
         }
     }
-    const std::vector<fs::path> files = sourceFiles(folder);
+    const std::vector<fs::path> files = sourceFiles(folder, problems);
     sourceProblems(folder, files, problems);
     const BlueprintBuild build = buildBlueprints(folder, false);
     for (const BlueprintProblem& problem : build.problems) {

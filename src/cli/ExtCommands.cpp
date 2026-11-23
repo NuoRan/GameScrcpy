@@ -194,13 +194,18 @@ std::optional<Target> resolveTarget(std::wstring_view given, std::string& proble
         if (root.empty()) {
             continue;
         }
-        for (const ext::InstalledExtension& installed : ext::scanInstalled(root, {.official = official})) {
+        std::vector<ext::Diagnostic> problems;
+        for (const ext::InstalledExtension& installed :
+             ext::scanInstalled(root, {.official = official}, &problems)) {
             if (!installed.manifest || installed.manifest->id != id) {
                 continue;
             }
             if (!best || best->first < installed.manifest->version) {
                 best.emplace(installed.manifest->version, Target{.folder = installed.directory, .official = official});
             }
+        }
+        for (const ext::Diagnostic& problem : problems) {
+            std::cerr << "gs ext: cannot read " << problem.path << ": " << problem.detail << '\n';
         }
     }
     if (!best) {

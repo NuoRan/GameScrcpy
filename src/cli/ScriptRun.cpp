@@ -205,7 +205,12 @@ int runTestCommand(const std::vector<std::wstring_view>& args)
             return testUsage();
         }
     }
-    const std::vector<fs::path> files = script::testFiles(folder);
+    const gs::Expected<std::vector<fs::path>, std::string> listed = script::testFiles(folder);
+    if (!listed) {
+        std::cerr << "gs test: " << listed.error() << '\n';
+        return kProblems;
+    }
+    const std::vector<fs::path>& files = *listed;
     if (files.empty()) {
         std::cerr << "gs test: no tests in " << utf8(folder / "tests") << " (files named <name>.test.json)\n";
         return kProblems;
