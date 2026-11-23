@@ -1291,6 +1291,23 @@ std::string outputType(Build& b, const std::vector<Param>& outputs)
     return text;
 }
 
+std::string codeMethodDeclaration(Build& b, const CodeMethod& method)
+{
+    std::string params;
+    for (const Param& param : method.params) {
+        if (!params.empty()) {
+            params += ", ";
+        }
+        const bool optional = param.extra.is_object() && param.extra.value("optional", false);
+        params += param.name + (optional ? "?: " : ": ") + detail::tsType(b, param.type);
+    }
+    std::string result = method.returnType.empty() ? "void" : detail::tsType(b, method.returnType);
+    if (method.latent) {
+        result = "Promise<" + result + ">";
+    }
+    return method.name + "(" + params + "): " + result;
+}
+
 void declarations(Build& b, std::string& out)
 {
     const auto line = [&out](std::string text) {
@@ -1301,12 +1318,15 @@ void declarations(Build& b, std::string& out)
     if (b.asset.kind == AssetKind::Component) {
         line("export default class " + componentClassName(b.asset) + " extends " + componentBase(b.asset) + " {");
         line("    static props: Record<string, unknown>;");
+        for (const CodeMethod& method : b.context.codeMethods) {
+            line("    " + codeMethodDeclaration(b, method) + ";");
+        }
         line("}");
         return;
     }
     if (b.asset.kind == AssetKind::Task) {
         line("export default class BlueprintTask extends Task {");
-        line("    async run(context: TaskContext): Promise<void>;");
+        line("    run(context: TaskContext): Promise<void>;");
         line("}");
     }
     for (const Graph& graph : b.asset.graphs) {
