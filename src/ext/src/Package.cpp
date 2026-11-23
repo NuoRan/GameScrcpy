@@ -221,9 +221,9 @@ PackageCheck checkFiles(const ArchiveListing& listing, const Reader& reader, con
     });
     if (leftOut != listing.files.end()) {
         const PackageContents contents{.files = listing.files, .problems = {}, .read = reader};
-        if (checkSignature(contents, loaded.manifest.authorKey).state != SignatureState::Valid) {
+        if (checkSignature(contents, loaded.manifest.authorKey).state == SignatureState::Unsigned) {
             add(check.diagnostics, Code::SignatureMissing, leftOut->path,
-                "a package leaves this file out when it is packed, so SHA512SUMS and its signature have to cover it");
+                "an unsigned package cannot carry a file or folder whose name starts with a dot");
         }
     }
     check.manifest = std::move(loaded.manifest);

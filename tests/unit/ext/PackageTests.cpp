@@ -304,7 +304,7 @@ TEST_CASE("a package without a manifest is reported at the manifest file")
     CHECK(reports(checkDirectory(scratch / "nowhere").diagnostics, Code::ArchiveUnreadable));
 }
 
-TEST_CASE("files and folders whose names start with a dot are not packed, but checking a folder lists them")
+TEST_CASE("files and folders whose names start with a dot are left out of a package, and a listing says so on request")
 {
     Scratch scratch;
     writeExtension(scratch / "folder");
@@ -325,8 +325,8 @@ TEST_CASE("files and folders whose names start with a dot are not packed, but ch
                                                        {"manifest.json", kManifest.size()},
                                                        {"shaders/.cache/x.bin", 1},
                                                        {"shaders/crt.hlsl", kShader.size()}});
-    CHECK(directoryContents(scratch / "folder").files == everything.files);
-    CHECK(directoryContents(scratch / "folder", false).files == packed.files);
+    CHECK(directoryContents(scratch / "folder").files == packed.files);
+    CHECK(directoryContents(scratch / "folder", true).files == everything.files);
 }
 
 TEST_CASE("R11: the files that are checked and hashed are the files the package extracts, down to dot files")
@@ -346,7 +346,7 @@ TEST_CASE("R11: the files that are checked and hashed are the files the package 
 
     const fs::path staging = scratch / "staging";
     REQUIRE(extractArchive(archive, staging).empty());
-    const PackageContents contents = directoryContents(staging);
+    const PackageContents contents = directoryContents(staging, true);
     std::vector<std::string> checked;
     for (const ArchiveEntry& entry : contents.files) {
         checked.push_back(entry.path);
@@ -366,6 +366,7 @@ TEST_CASE("R11: the files that are checked and hashed are the files the package 
     const InstalledExtension installed = installPackage(archive, scratch / "extensions");
     INFO(listed(installed.diagnostics));
     CHECK_FALSE(installed.ok());
+    CHECK(reports(installed.diagnostics, Code::SignatureMissing, ".hidden/payload.js"));
     CHECK_FALSE(fs::exists(scratch / "extensions/alice.crt/1.2.0"));
     CHECK(emptyOrMissing(scratch / "extensions/.staging"));
 }
