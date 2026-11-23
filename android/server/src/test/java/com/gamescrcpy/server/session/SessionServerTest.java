@@ -227,11 +227,12 @@ class SessionServerTest {
     @Test
     void aProtocolVersionMismatchFailsWithAReadableMessage() throws Exception {
         start(fastConfig());
+        final int other = Constants.PROTOCOL_VERSION + 1;
         try (Client client = new Client(port())) {
-            final HandshakeError error = assertInstanceOf(HandshakeError.class, client.clientHello(2, TOKEN));
+            final HandshakeError error = assertInstanceOf(HandshakeError.class, client.clientHello(other, TOKEN));
             assertEquals(ErrorCode.VERSION_MISMATCH, error.code);
-            assertTrue(error.message.contains("client protocol 2"), error.message);
-            assertTrue(error.message.contains("server protocol 1"), error.message);
+            assertTrue(error.message.contains("client protocol " + other), error.message);
+            assertTrue(error.message.contains("server protocol " + Constants.PROTOCOL_VERSION), error.message);
         }
         listener.close();
     }
@@ -295,8 +296,9 @@ class SessionServerTest {
                         intruder.clientHello(Constants.PROTOCOL_VERSION, wrong));
                 assertEquals(ErrorCode.UNEXPECTED_MESSAGE, error.code);
             }
-            try (Client older = new Client(port())) {
-                final HandshakeError error = assertInstanceOf(HandshakeError.class, older.clientHello(2, TOKEN));
+            try (Client other = new Client(port())) {
+                final HandshakeError error = assertInstanceOf(HandshakeError.class,
+                        other.clientHello(Constants.PROTOCOL_VERSION + 1, TOKEN));
                 assertEquals(ErrorCode.UNEXPECTED_MESSAGE, error.code);
             }
             final Ping ping = new Ping();
