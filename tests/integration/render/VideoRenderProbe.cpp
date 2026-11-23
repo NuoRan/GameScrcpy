@@ -13,6 +13,8 @@
 // and at 1, and also fails unless the two differ, neither is black and sharpening raised the
 // high-frequency energy.
 
+#include "QualityReference.h"
+
 #include <gs/media/VideoDecoder.h>
 #include <gs/protocol/Codec.h>
 #include <gs/protocol/Constants.h>
@@ -37,11 +39,13 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <mutex>
 #include <optional>
@@ -354,6 +358,176 @@ bool checkFilters(QQuickWindow& window, gs::render::VideoItem& video,
     return true;
 }
 
+constexpr int kPatternWidth = 1080;
+constexpr int kPatternHeight = 2400;
+constexpr std::uint16_t kPatternSession = 1;
+
+using gs::render::quality::Comparison;
+using gs::render::quality::Filter;
+using gs::render::quality::Nv12Picture;
+
+enum class Rule { Absolute, Gain3, Gain0, Informative };
+
+struct QualityCase {
+    const char* name = "";
+    QSize window;
+    QRectF crop;
+    Filter filter = Filter::Bilinear;
+    Rule rule = Rule::Absolute;
+    bool required = false;
+};
+
+QRectF fitInto(const QSize& picture, const QRectF& bounds)
+{
+    const qreal scale = std::min(bounds.width() / static_cast<qreal>(picture.width()),
+                                 bounds.height() / static_cast<qreal>(picture.height()));
+    const QSizeF size(static_cast<qreal>(picture.width()) * scale,
+                      static_cast<qreal>(picture.height()) * scale);
+    return {bounds.x() + (bounds.width() - size.width()) / 2.0,
+            bounds.y() + (bounds.height() - size.height()) / 2.0, size.width(), size.height()};
+}
+
+QSize croppedPicture(const QSize& picture, const QRectF& crop)
+{
+    const auto scaled = [](int length, qreal fraction) {
+        return std::max(1, static_cast<int>(std::lround(static_cast<qreal>(length) * fraction)));
+    };
+    return {scaled(picture.width(), crop.width()), scaled(picture.height(), crop.height())};
+}
+
+void putPattern(gs::render::FrameSlot& slot, const Nv12Picture& picture, std::int64_t ptsUs)
+{
+    const int chromaPitch = ((picture.width + 1) / 2) * 2;
+    slot.put(gs::media::VideoFrame::copyNv12(picture.luma.data(), picture.width,
+                                             picture.chroma.data(), chromaPitch, picture.width,
+                                             picture.height, ptsUs, kPatternSession, 0,
+                                             {gs::media::VideoMatrix::Bt601, false}));
+}
+
+bool pump(QQuickWindow& window, const std::function<bool()>& condition, int timeoutMs)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (!condition()) {
+        if (timer.elapsed() >= timeoutMs) {
+            return false;
+        }
+        (void)window.grabWindow();
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    return true;
+}
+
+bool checkQuality(QQuickWindow& window, gs::render::VideoItem& video, gs::render::FrameSlot& slot,
+                  const Nv12Picture& picture)
+{
+    if (window.devicePixelRatio() != 1.0) {
+        std::fprintf(stderr, "quality check failed: the window is at device pixel ratio %.2f\n",
+                     window.devicePixelRatio());
+        return false;
+    }
+    const QSize frame(picture.width, picture.height);
+    const QRectF whole(0.0, 0.0, 1.0, 1.0);
+    const QualityCase cases[] = {
+        {"1:1 1080x2400", QSize(1080, 2400), whole, Filter::Bilinear, Rule::Absolute, false},
+        {"1:1 crop 270x600", QSize(270, 600), QRectF(0.45, 0.30, 0.25, 0.25), Filter::Bilinear,
+         Rule::Absolute, true},
+        {"shrink 2x 540x1200", QSize(540, 1200), whole, Filter::Box, Rule::Informative, false},
+        {"shrink 2.75x 393x874", QSize(393, 874), whole, Filter::Box, Rule::Gain3, true},
+        {"shrink 4x 270x600", QSize(270, 600), whole, Filter::Box, Rule::Gain3, true},
+        {"magnify 1.5x 1620x3600", QSize(1620, 3600), whole, Filter::CatmullRom, Rule::Gain0, false},
+        {"magnify 2x crop 270x600", QSize(270, 600), QRectF(0.45, 0.32, 0.125, 0.125),
+         Filter::CatmullRom, Rule::Gain0, true},
+    };
+    bool holds = true;
+    int index = 0;
+    for (const QualityCase& item : cases) {
+        video.setCrop(item.crop);
+        window.resize(item.window);
+        const QRectF bounds(0.0, 0.0, static_cast<qreal>(item.window.width()),
+                            static_cast<qreal>(item.window.height()));
+        const QRectF expected = fitInto(croppedPicture(frame, item.crop), bounds);
+        const bool sized = pump(
+            window,
+            [&] {
+                return window.size() == item.window &&
+                       std::abs(video.contentRect().width() - expected.width()) < 1.0 &&
+                       std::abs(video.contentRect().height() - expected.height()) < 1.0;
+            },
+            5000);
+        if (!sized) {
+            if (item.required) {
+                std::fprintf(stderr, "quality check failed: %s needs a %dx%d window, the window is "
+                                     "%dx%d\n",
+                             item.name, item.window.width(), item.window.height(), window.width(),
+                             window.height());
+                holds = false;
+            } else {
+                std::printf("quality %s: skipped, the window is %dx%d instead of %dx%d\n", item.name,
+                            window.width(), window.height(), item.window.width(),
+                            item.window.height());
+            }
+            continue;
+        }
+        putPattern(slot, picture, static_cast<std::int64_t>(index) * 16'667);
+        (void)window.grabWindow();
+        const QImage grab = window.grabWindow();
+        ++index;
+        if (grab.isNull() || grab.size() != item.window) {
+            std::fprintf(stderr, "quality check failed: %s grabbed %dx%d instead of %dx%d\n",
+                         item.name, grab.width(), grab.height(), item.window.width(),
+                         item.window.height());
+            holds = false;
+            continue;
+        }
+        if (!measure(grab).lit) {
+            std::fprintf(stderr, "quality check failed: %s is black\n", item.name);
+            holds = false;
+            continue;
+        }
+        const QRectF content = video.contentRect();
+        const Comparison result =
+            gs::render::quality::compare(grab, picture, content, item.crop, item.filter);
+        std::printf("quality %s: %dx%d window, %.1fx%.1f content, %d pixels, rgb %.2f dB, "
+                    "luma %.2f dB",
+                    item.name, item.window.width(), item.window.height(), content.width(),
+                    content.height(), result.comparedPixels, result.rgbPsnr, result.lumaPsnr);
+        if (item.rule != Rule::Absolute) {
+            std::printf(", single bilinear rgb %.2f dB (gain %.2f dB)", result.bilinearRgbPsnr,
+                        result.rgbPsnr - result.bilinearRgbPsnr);
+        }
+        if (item.rule == Rule::Informative) {
+            std::printf(", at exactly 2:1 the single bilinear tap is already the box average");
+        }
+        if (result.flatMeasured) {
+            std::printf(", flat std %.2f", result.flatStd);
+        }
+        std::printf("\n");
+        if (result.comparedPixels < 64) {
+            std::fprintf(stderr, "quality check failed: %s compares only %d pixels\n", item.name,
+                         result.comparedPixels);
+            holds = false;
+            continue;
+        }
+        const double needed = item.rule == Rule::Gain3   ? result.bilinearRgbPsnr + 3.0
+                              : item.rule == Rule::Gain0 ? result.bilinearRgbPsnr
+                                                         : 45.0;
+        if (item.rule != Rule::Informative && result.rgbPsnr < needed) {
+            std::fprintf(stderr, "quality check failed: %s reaches %.2f dB, needs %.2f dB\n",
+                         item.name, result.rgbPsnr, needed);
+            holds = false;
+        }
+        if (result.flatMeasured && result.flatStd > 1.5) {
+            std::fprintf(stderr,
+                         "quality check failed: %s has a flat field standard deviation of %.2f\n",
+                         item.name, result.flatStd);
+            holds = false;
+        }
+    }
+    video.setCrop(whole);
+    return holds;
+}
+
 }
 
 int main(int argc, char* argv[])
@@ -366,7 +540,9 @@ int main(int argc, char* argv[])
     if (!qEnvironmentVariableIsSet("QT_QPA_UPDATE_IDLE_TIME")) {
         qputenv("QT_QPA_UPDATE_IDLE_TIME", "0");
     }
-    if (std::any_of(argv + 1, argv + argc, [](const char* argument) { return std::strcmp(argument, "--check-filter") == 0; })) {
+    if (std::any_of(argv + 1, argv + argc, [](const char* argument) {
+            return std::strcmp(argument, "--check-filter") == 0 || std::strcmp(argument, "--check-quality") == 0;
+        })) {
         qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
     }
     QGuiApplication app(argc, argv);
@@ -411,22 +587,41 @@ int main(int argc, char* argv[])
                    "surface at 120 fps) or jitter (each frame early or late at random).",
         "pattern", "even");
     const QCommandLineOption jitterOption("jitter-ms", "The standard deviation of the arrival jitter.", "ms", "3.5");
+    const QCommandLineOption patternOption(
+        "nv12-pattern", "Feed a synthetic 1080x2400 NV12 test picture instead of a recording.");
+    const QCommandLineOption qualityOption(
+        "check-quality", "Compare the synthetic picture at several sizes with CPU references and fail below the "
+                         "quality thresholds.");
     parser.addOptions({secondsOption, resizeOption, debugOption, softwareOption, sharpnessOption,
                        lowLatencyOption, checkOption, filterOption, paramOption, checkFilterOption,
                        secondWindowOption, fpsOption, guiBusyOption, fullScreenOption, onTopOption, gpuTimeOption,
-                       arrivalOption, jitterOption});
+                       arrivalOption, jitterOption, patternOption, qualityOption});
     parser.process(app);
+    const bool pattern = parser.isSet(patternOption);
+    const bool checkQualityMode = parser.isSet(qualityOption);
+    if (pattern && checkQualityMode && parser.isSet(sharpnessOption) &&
+        parser.value(sharpnessOption).toDouble() != 0.0) {
+        std::fprintf(stderr, "--check-quality measures the scaling alone, leave --sharpness at 0\n");
+        return 2;
+    }
     const std::vector<gs::render::VideoFilter> filters =
         readFilters(parser.values(filterOption), parser.values(paramOption));
     if (filters.size() != static_cast<std::size_t>(parser.values(filterOption).size())) {
         return 2;
     }
-    if (parser.positionalArguments().size() != 1) {
+    if (pattern ? !parser.positionalArguments().isEmpty() : parser.positionalArguments().size() != 1) {
         parser.showHelp(2);
     }
+    if (checkQualityMode && !pattern) {
+        std::fprintf(stderr, "--check-quality needs --nv12-pattern\n");
+        return 2;
+    }
 
-    std::ifstream file(parser.positionalArguments().front().toStdWString(), std::ios::binary);
-    const std::vector<std::uint8_t> recording{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    std::vector<std::uint8_t> recording;
+    if (!pattern) {
+        std::ifstream file(parser.positionalArguments().front().toStdWString(), std::ios::binary);
+        recording.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    }
     std::vector<gs::protocol::MediaPacket> packets;
     for (std::size_t offset = 0; offset < recording.size();) {
         auto packet = gs::protocol::decodeMediaPacket(gs::protocol::MediaChannel::Video,
@@ -568,6 +763,27 @@ int main(int argc, char* argv[])
     if (parser.isSet(gpuTimeOption)) {
         slot->setGpuTimeListener([&latency](double ms) { latency.gpu(ms); });
         slot->setGpuTiming(true);
+    }
+    if (pattern) {
+        bool holds = true;
+        QTimer::singleShot(0, &app, [&] {
+            const gs::render::quality::Nv12Picture picture =
+                gs::render::quality::makeTestPicture(kPatternWidth, kPatternHeight);
+            putPattern(*slot, picture, 0);
+            holds = pump(window, [&] { return !video->frameSize().isEmpty(); }, 10000);
+            if (!holds) {
+                std::fprintf(stderr, "quality check failed: the test picture never reached the window\n");
+            } else if (checkQualityMode) {
+                holds = checkQuality(window, *video, *slot, picture);
+            } else {
+                QTimer::singleShot(std::chrono::seconds(parser.value(secondsOption).toInt()), &app,
+                                   [] { QCoreApplication::quit(); });
+                return;
+            }
+            QCoreApplication::quit();
+        });
+        app.exec();
+        return holds ? 0 : 1;
     }
     std::atomic<bool> failed{false};
     std::jthread player([&](std::stop_token stop) {
