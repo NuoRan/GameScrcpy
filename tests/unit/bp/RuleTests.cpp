@@ -502,6 +502,34 @@ TEST_CASE("R10: a deprecated code function warns where it is used and an ignored
     CHECK(waits->text == "WAITS waitThen");
 }
 
+TEST_CASE("R10: a one-line @deprecated note reaches the warning of the block that uses it")
+{
+    Json sheet = graph("g1");
+    addNode(sheet, node("n1", "call.library", Json{{"file", "library.ts"}, {"name", "oldAdd"}}));
+    addNode(sheet, node("n2", "call.library", Json{{"file", "library.ts"}, {"name", "addTwo"}}));
+    auto context = bp_test::context();
+    context->external = gs::bp::codeLibraryFunctions(
+        "/** Adds the old way. @deprecated Use Add Two. */\n"
+        "export function oldAdd(): number { return 1; }\n"
+        "\n"
+        "/** Adds. */\n"
+        "export function addTwo(): number { return 2; }\n");
+    TestLabels labels;
+    labels.texts["diag:deprecated"] = "DEP %1 %2";
+    context->labels = &labels;
+
+    const std::vector<gs::bp::Diagnostic> list = gs::bp::validate(make(document({sheet})), *context);
+    REQUIRE_FALSE(hasCode(list, "bp.missingExternal"));
+    const gs::bp::Diagnostic* note = findCode(list, "bp.deprecated");
+    REQUIRE(note != nullptr);
+    CHECK(note->severity == gs::bp::Severity::Warning);
+    CHECK(note->node == "n1");
+    CHECK(note->text == "DEP oldAdd Use Add Two.");
+    for (const gs::bp::Diagnostic& item : list) {
+        CHECK(item.node != "n2");
+    }
+}
+
 
 TEST_CASE("R10: an unknown node type is an error")
 {

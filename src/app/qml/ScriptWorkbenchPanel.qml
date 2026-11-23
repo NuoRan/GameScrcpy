@@ -14,8 +14,21 @@ Item {
     property bool blueprintMode: false
     property var blueprintProblems: []
 
-    readonly property var problemRows: panel.blueprintMode ? (panel.blueprintProblems ?? [])
-                                                           : (panel.bench.problems ?? [])
+    readonly property var problemRows: {
+        const rows = []
+        if (panel.blueprintMode) {
+            const blueprint = panel.blueprintProblems ?? []
+            for (let index = 0; index < blueprint.length; ++index)
+                rows.push(blueprint[index])
+        }
+        const code = panel.bench.problems ?? []
+        for (let index = 0; index < code.length; ++index) {
+            if (panel.blueprintMode && (code[index].source ?? "") === "blueprint")
+                continue
+            rows.push(code[index])
+        }
+        return rows
+    }
     readonly property int problemCount: (panel.problemRows ?? []).length
 
     signal jumped(string path, int line, int column)
@@ -71,7 +84,7 @@ Item {
         Text {
             objectName: "checking"
             anchors.verticalCenter: parent.verticalCenter
-            visible: tabs.currentIndex === 1 && !panel.blueprintMode && panel.bench.checking
+            visible: tabs.currentIndex === 1 && panel.bench.checking
             textFormat: Text.PlainText
             text: qsTr("Checking…")
             color: Theme.colors.textTertiary
@@ -227,7 +240,7 @@ Item {
 
         header: Text {
             width: problemsView.width
-            visible: !panel.blueprintMode && panel.bench.checkNotice !== "" && panel.problemCount > 0
+            visible: panel.bench.checkNotice !== "" && panel.problemCount > 0
             height: visible ? implicitHeight : 0
             leftPadding: Theme.space.lg
             rightPadding: Theme.space.lg
@@ -244,20 +257,21 @@ Item {
             id: problem
 
             required property var modelData
+            readonly property bool codeRow: problem.modelData.message !== undefined
             readonly property string label: {
-                if (!panel.blueprintMode)
+                if (problem.codeRow)
                     return String(problem.modelData.message ?? "")
                 const text = String(problem.modelData.text ?? "")
                 return text !== "" ? text : String(problem.modelData.title ?? "")
             }
             readonly property string detail: {
                 let parts = [problem.modelData.place, problem.modelData.code]
-                if (panel.blueprintMode)
+                if (!problem.codeRow)
                     parts = [problem.modelData.title, problem.modelData.pageTitle]
                 return parts.map(part => String(part ?? "")).filter(part => part !== "").join(" \u00B7 ")
             }
             readonly property bool reachable: {
-                if (panel.blueprintMode) {
+                if (!problem.codeRow) {
                     return String(problem.modelData.node ?? "") !== ""
                            || String(problem.modelData.page ?? "") !== ""
                 }
@@ -284,7 +298,7 @@ Item {
             TapHandler {
                 enabled: problem.reachable
                 onTapped: {
-                    if (panel.blueprintMode) {
+                    if (!problem.codeRow) {
                         panel.blueprintProblemChosen(String(problem.modelData.page ?? ""),
                                                      String(problem.modelData.node ?? ""))
                     } else {
@@ -339,12 +353,12 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        text: panel.blueprintMode ? qsTr("No problems")
-              : panel.bench.checkNotice !== "" ? panel.bench.checkNotice
+        text: panel.bench.checkNotice !== "" ? panel.bench.checkNotice
+              : panel.bench.checking ? qsTr("Checking…")
+              : panel.blueprintMode ? qsTr("No problems")
               : !panel.bench.hasLogic ? qsTr("Add logic to check it")
-              : panel.bench.checking ? qsTr("Checking…") : qsTr("No problems")
-        color: !panel.blueprintMode && panel.bench.checkNotice !== "" ? Theme.colors.warningText
-                                                                     : Theme.colors.textTertiary
+              : qsTr("No problems")
+        color: panel.bench.checkNotice !== "" ? Theme.colors.warningText : Theme.colors.textTertiary
         font.pixelSize: Theme.type.label.size
 
         Accessible.role: Accessible.StaticText

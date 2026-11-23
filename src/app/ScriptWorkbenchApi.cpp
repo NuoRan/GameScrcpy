@@ -4,6 +4,7 @@
 #include "QtConversions.h"
 #include "ScriptHighlighter.h"
 
+#include <gs/bp/Context.h>
 #include <gs/input/Profile.h>
 #include <gs/script/ApiFiles.h>
 
@@ -196,6 +197,32 @@ std::vector<CompletionItem> finishCompletions(std::vector<CompletionItem> items,
     return items;
 }
 
+QString sketchType(std::string_view type)
+{
+    if (type.empty() || type == "any") {
+        return QStringLiteral("unknown");
+    }
+    if (type == "float" || type == "int" || type == "duration") {
+        return QStringLiteral("number");
+    }
+    if (type == "text") {
+        return QStringLiteral("string");
+    }
+    if (type == "bool") {
+        return QStringLiteral("boolean");
+    }
+    if (type == "list<float>") {
+        return QStringLiteral("number[]");
+    }
+    if (type == "list<text>") {
+        return QStringLiteral("string[]");
+    }
+    if (type == "list<bool>") {
+        return QStringLiteral("boolean[]");
+    }
+    return toQString(type);
+}
+
 }
 
 ScriptApi::ScriptApi(std::string_view completions, std::string_view declarations)
@@ -267,6 +294,37 @@ QVariantList ScriptApi::list() const
                                 {QStringLiteral("detail"), entry.kind == u"namespace" ? QString() : entry.detail},
                                 {QStringLiteral("documentation"), shownDocumentation(entry.documentation)},
                                 {QStringLiteral("example"), entry.example}});
+    }
+    return list;
+}
+
+QVariantList ownBlueprintEvents(std::string_view typescript, const QString& note)
+{
+    QVariantList list;
+    for (const gs::bp::CodeMethod& method : gs::bp::codeOverrideMethods(typescript)) {
+        QString detail = QStringLiteral("(");
+        bool first = true;
+        for (const gs::bp::Param& param : method.params) {
+            if (!first) {
+                detail += QStringLiteral(", ");
+            }
+            first = false;
+            const bool optional = param.extra.is_object() && param.extra.value("optional", false);
+            detail += toQString(param.name) + (optional ? QStringLiteral("?: ") : QStringLiteral(": "))
+                    + sketchType(param.type);
+        }
+        QString result = method.returnType.empty() ? QStringLiteral("void") : sketchType(method.returnType);
+        if (method.latent) {
+            result = QStringLiteral("Promise<%1>").arg(result);
+        }
+        detail += QStringLiteral("): ") + result;
+        const QString description = toQString(method.description);
+        list.append(QVariantMap{{QStringLiteral("label"), toQString(method.name)},
+                                {QStringLiteral("kind"), QStringLiteral("method")},
+                                {QStringLiteral("detail"), detail},
+                                {QStringLiteral("documentation"),
+                                 description.isEmpty() ? note : description + u' ' + note},
+                                {QStringLiteral("example"), QString()}});
     }
     return list;
 }

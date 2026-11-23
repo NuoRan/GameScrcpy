@@ -37,6 +37,7 @@ add_library(gs_bp STATIC
     src/Families.cpp
     src/Families.h
     src/Interface.cpp
+    src/JsDoc.h
     src/Literals.cpp
     src/Macro.cpp
     src/MacroShared.h

@@ -21,10 +21,12 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QTranslator>
+#include <QVariantMap>
 
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -441,6 +443,89 @@ TEST_CASE("the file tree hides dot-names, node_modules and types and keeps folde
     CHECK(logicEntryIn(dir.path()) == QStringLiteral("logic.ts"));
 }
 
+TEST_CASE("R10: the type checker's generic erasable error is dropped when the eraser already named the syntax")
+{
+    const CheckOutcome outcome = parseCheckOutput(
+        QByteArrayLiteral(R"({"ok": false, "problems": [
+  {"file": "library.ts", "line": 22, "column": 8, "severity": "error", "code": "GS0001",
+   "message": "enum cannot be used; use a const object or a union of literal types instead", "source": "erase"},
+  {"file": "library.ts", "line": 22, "column": 13, "severity": "error", "code": "TS1294",
+   "message": "This syntax is not allowed when 'erasableSyntaxOnly' is enabled.", "source": "types"},
+  {"file": "library.ts", "line": 30, "column": 5, "severity": "error", "code": "TS1294",
+   "message": "This syntax is not allowed when 'erasableSyntaxOnly' is enabled.", "source": "types"}]})"),
+        QStringLiteral("C:/Profiles/demo"));
+    REQUIRE(outcome.ran);
+    REQUIRE(outcome.problems.size() == 2);
+    CHECK(outcome.problems[0].code == QStringLiteral("GS0001"));
+    CHECK(outcome.problems[0].line == 22);
+    CHECK(outcome.problems[1].code == QStringLiteral("TS1294"));
+    CHECK(outcome.problems[1].line == 30);
+}
+
+TEST_CASE("R10: a run failure shares the problem list with the check and is not listed twice")
+{
+    ScriptProblem checked;
+    checked.file = QStringLiteral("library.ts");
+    checked.inside = true;
+    checked.line = 22;
+    checked.column = 8;
+    checked.severity = QStringLiteral("error");
+    checked.code = QStringLiteral("GS0001");
+    checked.message = QStringLiteral("enum cannot be used; use a const object or a union of literal types instead");
+    checked.source = QStringLiteral("erase");
+
+    ScriptProblem run = checked;
+    run.column = 13;
+    run.message = QStringLiteral("SyntaxError: GS0001 enum cannot be used");
+    run.source = QStringLiteral("run");
+
+    const std::vector<ScriptProblem> merged = mergedProblems({checked}, {run});
+    REQUIRE(merged.size() == 1);
+    CHECK(merged.front().source == QStringLiteral("erase"));
+
+    ScriptProblem elsewhere = run;
+    elsewhere.file = QStringLiteral("task.ts");
+    elsewhere.line = 8;
+    const std::vector<ScriptProblem> both = mergedProblems({checked}, {run, elsewhere});
+    REQUIRE(both.size() == 2);
+    CHECK(both[0].source == QStringLiteral("erase"));
+    CHECK(both[1].file == QStringLiteral("task.ts"));
+    CHECK(both[1].source == QStringLiteral("run"));
+}
+
+TEST_CASE("R10: a code component's interface tab lists its own @blueprintEvent methods")
+{
+    const std::string text =
+        "export default class Combo extends Tap {\n"
+        "    /** Runs when a combo lands. @blueprintEvent */\n"
+        "    onCombo(hits: number): void {}\n"
+        "    /** How strong the next hit is. @blueprintEvent */\n"
+        "    strength(level: number): number { return level * 2; }\n"
+        "    /** @blueprintEvent */\n"
+        "    async landLater(ms: number, depth?: number): Promise<void> { await sleep(ms); }\n"
+        "    plain(): void {}\n"
+        "}\n";
+    const QVariantList own = ownBlueprintEvents(text, QStringLiteral("NOTE"));
+    REQUIRE(own.size() == 3);
+    const QVariantMap first = own[0].toMap();
+    CHECK(first.value(QStringLiteral("label")).toString() == QStringLiteral("onCombo"));
+    CHECK(first.value(QStringLiteral("kind")).toString() == QStringLiteral("method"));
+    CHECK(first.value(QStringLiteral("detail")).toString() == QStringLiteral("(hits: number): void"));
+    CHECK(first.value(QStringLiteral("documentation")).toString() ==
+          QStringLiteral("Runs when a combo lands. NOTE"));
+    const QVariantMap second = own[1].toMap();
+    CHECK(second.value(QStringLiteral("label")).toString() == QStringLiteral("strength"));
+    CHECK(second.value(QStringLiteral("detail")).toString() == QStringLiteral("(level: number): number"));
+    CHECK(second.value(QStringLiteral("documentation")).toString() ==
+          QStringLiteral("How strong the next hit is. NOTE"));
+    const QVariantMap third = own[2].toMap();
+    CHECK(third.value(QStringLiteral("label")).toString() == QStringLiteral("landLater"));
+    CHECK(third.value(QStringLiteral("detail")).toString() ==
+          QStringLiteral("(ms: number, depth?: number): Promise<void>"));
+    CHECK(third.value(QStringLiteral("documentation")).toString() == QStringLiteral("NOTE"));
+    CHECK(ownBlueprintEvents("export default class Empty {}\n", QStringLiteral("NOTE")).isEmpty());
+}
+
 TEST_CASE("problems come from the recorded gs check --json output, placed inside the profile folder (M9)")
 {
     const CheckOutcome outcome =
@@ -780,6 +865,19 @@ TEST_CASE("R10: inside an import clause the completion lists a blueprint's expor
       ],
       "wires": [ { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] } ],
       "comments": []
+    },
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "Events",
+      "nodes": [
+        { "id": "n9", "type": "event.custom", "x": 0, "y": 0,
+          "data": { "name": "ping", "public": true,
+                    "params": [ { "id": "q2", "name": "times", "type": "int" } ] },
+          "values": {}, "comment": "" }
+      ],
+      "wires": [],
+      "comments": []
     }
   ]
 })"));
@@ -802,13 +900,16 @@ TEST_CASE("R10: inside an import clause the completion lists a blueprint's expor
     const std::vector<CompletionItem> every = completionsAt(
         fixtureApi(), fixtureNames(), QStringLiteral("import {  } from \"./library.gsbp\";"), 10, kScriptPlain,
         false, &imports);
-    REQUIRE(every.size() == 2);
+    REQUIRE(every.size() == 3);
     CHECK(every[0].label == QStringLiteral("bossFound"));
     CHECK(every[0].kind == QStringLiteral("variable"));
     CHECK(every[0].detail == QStringLiteral("((level: number) => void) & Dispatcher<[level: number]>"));
     CHECK(every[0].documentation.isEmpty());
     CHECK(every[0].insert == QStringLiteral("bossFound"));
     CHECK(every[1].label == QStringLiteral("combo"));
+    CHECK(every[2].label == QStringLiteral("ping"));
+    CHECK(every[2].kind == QStringLiteral("function"));
+    CHECK(every[2].detail == QStringLiteral("(times: number): Promise<void>"));
 
     const std::vector<CompletionItem> missing = completionsAt(
         fixtureApi(), fixtureNames(), QStringLiteral("import { co } from \"./nothing.gsbp\";"), 11, kScriptPlain,

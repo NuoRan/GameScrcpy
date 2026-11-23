@@ -59,6 +59,9 @@ struct ScriptProblem {
     QString source;
 };
 
+[[nodiscard]] std::vector<ScriptProblem> mergedProblems(const std::vector<ScriptProblem>& checked,
+                                                        const std::vector<ScriptProblem>& run);
+
 struct CheckOutcome {
     bool ran = false;
     QString failure;

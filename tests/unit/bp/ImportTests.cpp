@@ -1,10 +1,16 @@
 #include "Fixture.h"
 
 #include <gs/bp/Compile.h>
+#include <gs/bp/Context.h>
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -167,6 +173,79 @@ bool anyError(const std::vector<gs::bp::Diagnostic>& diagnostics)
     return false;
 }
 
+class TempFolder
+{
+public:
+    TempFolder()
+    {
+        static int count = 0;
+        std::error_code error;
+        m_root = std::filesystem::temp_directory_path(error) / ("gs_bp_types_" + std::to_string(++count));
+        std::filesystem::remove_all(m_root, error);
+        std::filesystem::create_directories(m_root, error);
+    }
+
+    ~TempFolder()
+    {
+        std::error_code error;
+        std::filesystem::remove_all(m_root, error);
+    }
+
+    TempFolder(const TempFolder&) = delete;
+    TempFolder& operator=(const TempFolder&) = delete;
+
+    void write(std::string_view name, std::string_view text) const
+    {
+        std::ofstream out(m_root / std::filesystem::path(std::string(name)), std::ios::binary);
+        out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    }
+
+    [[nodiscard]] const std::filesystem::path& root() const noexcept { return m_root; }
+
+private:
+    std::filesystem::path m_root;
+};
+
+std::optional<std::string> typescriptErrors(const std::filesystem::path& folder)
+{
+#ifdef _WIN32
+    const std::filesystem::path compiler =
+        std::filesystem::path(GS_SDK_DIR).parent_path() / "third_party" / "typescript" / "lib" / "tsc.exe";
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(compiler, error)) {
+        return std::nullopt;
+    }
+    const std::filesystem::path output = folder / "tsc.txt";
+    const std::wstring line = L"\"" + compiler.wstring() + L"\" -p \"" + (folder / "tsconfig.json").wstring()
+                            + L"\" --noEmit --pretty false > \"" + output.wstring() + L"\" 2>&1";
+    if (::_wsystem(line.c_str()) == -1 || !std::filesystem::is_regular_file(output, error)) {
+        return std::nullopt;
+    }
+    return bp_test::readFile(output);
+#else
+    static_cast<void>(folder);
+    return std::nullopt;
+#endif
+}
+
+constexpr std::string_view kTypeCheckConfig = R"json({
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "moduleDetection": "force",
+    "moduleResolution": "bundler",
+    "lib": ["es2023"],
+    "strict": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "allowArbitraryExtensions": true,
+    "verbatimModuleSyntax": true
+  },
+  "files": ["gamescrcpy.d.ts", "task.d.gsbp.ts", "component.d.gsbp.ts", "main.ts"]
+}
+)json";
+
 }
 
 TEST_CASE("R10: the declarations name exactly what the compiled module exports")
@@ -309,8 +388,102 @@ TEST_CASE("R10: a component declares only its class and a task declares its clas
     INFO((taskResult.diagnostics.empty() ? std::string() : taskResult.diagnostics.front().text));
     REQUIRE(taskResult.ok);
     CHECK(taskResult.declarations.find("export default class BlueprintTask extends Task {") != std::string::npos);
+    CHECK(taskResult.declarations.find("    run(context: TaskContext): Promise<void>;\n") != std::string::npos);
+    CHECK(taskResult.declarations.find("async") == std::string::npos);
     CHECK(taskResult.declarations.find("export declare function combo(): void;") != std::string::npos);
     CHECK(taskResult.declarations.find("export {};") == std::string::npos);
+}
+
+TEST_CASE("R10: a component declaration names the code methods a blueprint component overrides")
+{
+    nlohmann::json component =
+        fileOf(nlohmann::json::array({graphOf("g1", "event", "events",
+                                              nlohmann::json::array({node("n1", "event.ready")}),
+                                              nlohmann::json::array())}),
+               "component");
+    component["component"] = {{"name", "Combo BP"}, {"base", "component:mine/combo"}};
+    auto context = bp_test::context("component.gsbp");
+    context->baseRef = "mine/combo";
+    context->codeMethods = gs::bp::codeOverrideMethods(
+        "export default class Combo extends Tap {\n"
+        "    /** Runs when a combo lands. @blueprintEvent */\n"
+        "    onCombo(hits: number): void {}\n"
+        "    /** How strong the next hit is. @blueprintEvent */\n"
+        "    strength(level: number): number { return level * 2; }\n"
+        "    /** Waits and then lands. @blueprintEvent */\n"
+        "    async landLater(ms: number, depth?: number): Promise<void> { await sleep(ms); }\n"
+        "}\n");
+    const gs::bp::CompileResult result =
+        gs::bp::compile(bp_test::parse(component.dump()), *context,
+                        gs::bp::CompileOptions{.module = "component.gsbp", .debug = false});
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.declarations == "export default class BlueprintComponent extends Component {\n"
+                                 "    static props: Record<string, unknown>;\n"
+                                 "    onCombo(hits: number): void;\n"
+                                 "    strength(level: number): number;\n"
+                                 "    landLater(ms: number, depth?: number): Promise<void>;\n"
+                                 "}\n");
+}
+
+TEST_CASE("R10: the generated task and component declarations type-check with no errors")
+{
+    const nlohmann::json inputs = nlohmann::json::array(
+        {{{"id", "p1"}, {"name", "a"}, {"type", "float"}}, {{"id", "p2"}, {"name", "b"}, {"type", "float"}}});
+    const nlohmann::json outputs = nlohmann::json::array({{{"id", "p3"}, {"name", "result"}, {"type", "float"}}});
+    const nlohmann::json task = fileOf(
+        nlohmann::json::array({functionOf("f1", "Add2", true, inputs, outputs, body(), bodyWires()),
+                               graphOf("g1", "event", "start", nlohmann::json::array({node("n9", "event.task")}),
+                                       nlohmann::json::array())}),
+        "task");
+    const gs::bp::CompileResult taskResult = compileOf(task, "task.gsbp");
+    INFO((taskResult.diagnostics.empty() ? std::string() : taskResult.diagnostics.front().text));
+    REQUIRE(taskResult.ok);
+
+    nlohmann::json component =
+        fileOf(nlohmann::json::array({graphOf("g1", "event", "events",
+                                              nlohmann::json::array({node("n1", "event.ready")}),
+                                              nlohmann::json::array())}),
+               "component");
+    component["component"] = {{"name", "Combo BP"}, {"base", "component:mine/combo"}};
+    auto context = bp_test::context("component.gsbp");
+    context->baseRef = "mine/combo";
+    context->codeMethods = gs::bp::codeOverrideMethods(
+        "export default class Combo extends Tap {\n"
+        "    /** Runs when a combo lands. @blueprintEvent */\n"
+        "    onCombo(hits: number): void {}\n"
+        "    /** How strong the next hit is. @blueprintEvent */\n"
+        "    strength(level: number): number { return level * 2; }\n"
+        "}\n");
+    const gs::bp::CompileResult componentResult =
+        gs::bp::compile(bp_test::parse(component.dump()), *context,
+                        gs::bp::CompileOptions{.module = "component.gsbp", .debug = false});
+    INFO((componentResult.diagnostics.empty() ? std::string() : componentResult.diagnostics.front().text));
+    REQUIRE(componentResult.ok);
+
+    TempFolder folder;
+    folder.write("gamescrcpy.d.ts",
+                 bp_test::readFile(std::filesystem::path(GS_SDK_DIR) / "types" / "gamescrcpy.d.ts"));
+    folder.write("task.d.gsbp.ts", taskResult.declarations);
+    folder.write("component.d.gsbp.ts", componentResult.declarations);
+    folder.write("main.ts", R"ts(import BlueprintTask, { Add2 } from "./task.gsbp";
+import BlueprintComponent from "./component.gsbp";
+
+const task = new BlueprintTask();
+void task.run({} as TaskContext);
+const sum: { result: number } = Add2(1, 2);
+const component = new BlueprintComponent();
+component.onCombo(3);
+const strength: number = component.strength(4);
+log.info(sum.result, strength);
+)ts");
+    folder.write("tsconfig.json", kTypeCheckConfig);
+    const std::optional<std::string> errors = typescriptErrors(folder.root());
+    if (!errors) {
+        MESSAGE("the TypeScript compiler is not available, so the declarations were not type-checked");
+        return;
+    }
+    CHECK_MESSAGE(errors->empty(), *errors);
 }
 
 TEST_CASE("R10: a blueprint with nothing public still declares a module")

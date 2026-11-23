@@ -757,7 +757,7 @@ void Builder::dispatchers()
 void Builder::externals()
 {
     for (const External& external : c.external) {
-        if (external.signature.deprecated || external.kind == ExternalKind::Dispatcher) {
+        if (external.kind == ExternalKind::Dispatcher) {
             continue;
         }
         const bool library = external.file == kCodeLibrary || external.file == kBlueprintLibrary;
@@ -780,11 +780,13 @@ void Builder::externals()
             add("call.blueprint:" + external.file + ":" + external.name, "events",
                 made("call.blueprint", {{"file", external.file}, {"name", external.name}}), shown, keywords);
             items.back().entry.description = external.signature.description;
+            items.back().entry.deprecated = external.signature.deprecated;
             continue;
         }
         add(type + ":" + external.file + ":" + external.name, group,
             made(type, {{"file", external.file}, {"name", external.name}}), shown, keywords);
         items.back().entry.description = external.signature.description;
+        items.back().entry.deprecated = external.signature.deprecated;
         if (!category.empty()) {
             items.back().entry.groupTitle = categoryTail(category);
         }
@@ -940,6 +942,9 @@ std::vector<CatalogEntry> catalog(const Asset& asset, const Graph& graph, const 
         const std::size_t other = groupIndex(right.group);
         if (one != other) {
             return one < other;
+        }
+        if (left.group == right.group && left.entry.deprecated != right.entry.deprecated) {
+            return !left.entry.deprecated;
         }
         if (left.match != right.match) {
             return left.match < right.match;

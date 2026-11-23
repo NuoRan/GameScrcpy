@@ -2097,6 +2097,8 @@ bool Maker::calls()
             return true;
         }
         s.title = external->signature.displayName.empty() ? name : external->signature.displayName;
+        s.deprecated = external->signature.deprecated;
+        s.deprecatedNote = external->signature.deprecatedNote;
         const bool fromCode = file.ends_with(".ts") || file.ends_with(".js");
         s.badge = fromCode ? say("badge:code", "Code") : say("badge:library", "Library");
         s.pure = used == ExternalKind::Function && external->signature.pure;

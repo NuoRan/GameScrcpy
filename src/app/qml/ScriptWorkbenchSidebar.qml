@@ -21,7 +21,8 @@ Item {
         const query = apiSearch.text.trim().toLowerCase()
         if (query === "")
             return sidebar.entries
-        return sidebar.entries.filter(entry => (entry.label + " " + entry.detail + " " + entry.documentation)
+        return sidebar.entries.filter(entry => (entry.kind ?? "") !== "heading"
+                                      && (entry.label + " " + entry.detail + " " + entry.documentation)
                                       .toLowerCase().includes(query))
     }
     readonly property string phoneName: (sidebar.bench.phones.find(phone => phone.serial === sidebar.bench.phone) ?? {}).name
@@ -448,22 +449,24 @@ Item {
 
                 required property var modelData
                 readonly property real inner: width - leftPadding - rightPadding
+                readonly property bool heading: (apiEntry.modelData.kind ?? "") === "heading"
 
-                objectName: "apiEntry"
+                objectName: apiEntry.heading ? "apiHeading" : "apiEntry"
                 width: apiList.width
                 leftPadding: Theme.space.lg
                 rightPadding: Theme.space.lg
                 spacing: Theme.space.xxs
-                bottomPadding: Theme.space.md
+                bottomPadding: apiEntry.heading ? Theme.space.xs : Theme.space.md
 
                 Text {
                     width: apiEntry.inner
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
                     text: apiEntry.modelData.label
-                    color: Theme.colors.textPrimary
+                    color: apiEntry.heading ? Theme.colors.textTertiary : Theme.colors.textPrimary
+                    font.pixelSize: apiEntry.heading ? Theme.type.micro.size : Theme.type.mono.size
+                    font.weight: apiEntry.heading ? Theme.type.micro.weight : Font.Normal
                     font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.mono.size
                 }
 
                 Text {

@@ -310,7 +310,36 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
         }
         outcome.problems.push_back(std::move(problem));
     }
+    std::vector<std::pair<QString, int>> erased;
+    for (const ScriptProblem& problem : outcome.problems) {
+        if (problem.source == u"erase") {
+            erased.emplace_back(problem.file, problem.line);
+        }
+    }
+    std::erase_if(outcome.problems, [&erased](const ScriptProblem& problem) {
+        if (problem.source != u"types" || problem.code != u"TS1294") {
+            return false;
+        }
+        return std::ranges::any_of(erased, [&problem](const std::pair<QString, int>& each) {
+            return each.first == problem.file && each.second == problem.line;
+        });
+    });
     return outcome;
+}
+
+std::vector<ScriptProblem> mergedProblems(const std::vector<ScriptProblem>& checked,
+                                          const std::vector<ScriptProblem>& run)
+{
+    std::vector<ScriptProblem> all = checked;
+    for (const ScriptProblem& problem : run) {
+        const bool known = std::ranges::any_of(all, [&problem](const ScriptProblem& other) {
+            return !problem.file.isEmpty() && other.file == problem.file && other.line == problem.line;
+        });
+        if (!known) {
+            all.push_back(problem);
+        }
+    }
+    return all;
 }
 
 QString starterLogic(const QStringList& controlIds)
@@ -382,8 +411,8 @@ QString localizedCheckMessage(const QString& code, const QString& message)
         {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the project has no src/main.ts or src/main.js")},
         {"GS-CHECK-101", QT_TRANSLATE_NOOP("ScriptCheck", "this loop never awaits, so it blocks the script until the watchdog stops it; await sleep() or nextFrame() inside it")},
         {"GS-CHECK-102", QT_TRANSLATE_NOOP("ScriptCheck", "a fixed sleep before looking for a picture waits too long or not long enough; wait for the picture with the action's .until(), such as await touch.tap(x, y).until(() => vision.find(\"res/next.png\"))")},
-        {"GS0001", QT_TRANSLATE_NOOP("ScriptCheck", "enum is not erasable; use a const object instead")},
-        {"GS0002", QT_TRANSLATE_NOOP("ScriptCheck", "const enum is not erasable; use a const object instead")},
+        {"GS0001", QT_TRANSLATE_NOOP("ScriptCheck", "enum cannot be used; use a const object or a union of literal types instead")},
+        {"GS0002", QT_TRANSLATE_NOOP("ScriptCheck", "const enum cannot be used; use a const object or a union of literal types instead")},
         {"GS0003", QT_TRANSLATE_NOOP("ScriptCheck", "a namespace with runtime code is not erasable; use a module or a plain object instead")},
         {"GS0004", QT_TRANSLATE_NOOP("ScriptCheck", "parameter properties are not erasable; declare the field in the class body and assign it in the constructor")},
         {"GS0005", QT_TRANSLATE_NOOP("ScriptCheck", "import = require() is not erasable; use import ... from instead")},

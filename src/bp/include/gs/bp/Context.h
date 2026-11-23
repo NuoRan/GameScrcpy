@@ -107,6 +107,7 @@ struct CodeMethod {
     std::string name;
     std::vector<Param> params;
     std::string returnType;
+    std::string description;
     bool latent = false;
     bool hasDefault = false;
 };
