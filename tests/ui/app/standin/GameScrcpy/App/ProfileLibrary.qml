@@ -6,6 +6,7 @@ QtObject {
     property var entries: []
     property var allTemplates: []
     property var calls: []
+    property var usage: ({})
 
     function templates() {
         return allTemplates

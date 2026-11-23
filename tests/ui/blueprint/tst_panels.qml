@@ -552,6 +552,63 @@ Item {
             compare(argsOf(edits, 0), ["text", "unused"])
         }
 
+        function test_R11_aRefusedTextFieldCommitsAgainAfterTheModelExplains() {
+            details.details = {
+                icon: "", tone: "", title: "打印文字", subtitle: "", code: "", codeLine: 0,
+                groups: [{ title: "", fields: [{ name: "text", label: "文字", kind: "text", value: "old", caption: "",
+                                                 info: "", unit: "", choices: [], items: [], entries: [] }] }]
+            }
+            wait(0)
+            const field = findChild(details, "bpFieldText_text")
+            verify(field !== null)
+            compare(field.text, "old")
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClicks("first")
+            keyClick(Qt.Key_Return)
+            compare(edits.count, 1)
+            compare(argsOf(edits, 0), ["text", "first"])
+            details.problemField = "text"
+            details.problemText = "This text is not allowed"
+            compare(field.text, "old")
+            field.selectAll()
+            keyClicks("second")
+            keyClick(Qt.Key_Return)
+            compare(edits.count, 2)
+            compare(argsOf(edits, 1), ["text", "second"])
+            details.problemField = ""
+            details.problemText = ""
+        }
+
+        function test_R11_aRefusedParameterNameGoesBackToTheModelValue() {
+            details.details = {
+                icon: "", tone: "", title: "连招", subtitle: "函数", code: "", codeLine: 0,
+                groups: [{ title: "", fields: [{
+                    name: "inputs", label: "输入", kind: "params", caption: "", info: "", unit: "",
+                    choices: [], items: [], entries: [],
+                    value: [{ id: "p1", name: "count", type: "int", base: "int", container: "" }],
+                    types: [{ value: "int", text: "整数" }],
+                    containers: [{ value: "", text: "一个" }],
+                    defaults: true, allowExec: false, newName: "NewParam"
+                }] }]
+            }
+            wait(0)
+            const nameField = findChild(details, "bpParamName_inputs_0")
+            verify(nameField !== null)
+            compare(nameField.text, "count")
+            nameField.forceActiveFocus(Qt.TabFocusReason)
+            nameField.selectAll()
+            keyClicks("used")
+            keyClick(Qt.Key_Return)
+            compare(edits.count, 1)
+            compare(argsOf(edits, 0)[1][0].name, "used")
+            details.problemField = "inputs"
+            details.problemText = "This name is already used"
+            compare(nameField.text, "count")
+            details.problemField = ""
+            details.problemText = ""
+        }
+
         function test_detailsEditFields() {
             compare(findChild(details, "bpDetailsTitle").text, "按键事件")
             const segments = findChild(details, "bpFieldSegments_when")

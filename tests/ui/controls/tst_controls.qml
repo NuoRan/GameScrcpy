@@ -1261,6 +1261,100 @@ Item {
             input.destroy()
         }
 
+        function test_R11_aTextFieldFollowsTheValueOfItsCaller() {
+            const panel = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { id: panel; width: 400; height: 120; property string stored: "Alpha"\n'
+                + '  TextField { id: field; objectName: "field"; width: panel.width; value: panel.stored } }', root)
+            const field = findChild(panel, "field")
+            compare(field.text, "Alpha")
+            field.text = "typed"
+            panel.stored = "Beta"
+            compare(field.text, "Beta")
+            field.text = "typed again"
+            panel.stored = "Gamma"
+            compare(field.text, "Gamma")
+            panel.destroy()
+        }
+
+        function test_R11_aTextFieldHoldsATypedEditUntilTheValueMoves() {
+            const panel = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { id: panel; width: 400; height: 120; property string stored: "Alpha"\n'
+                + '  TextField { id: field; objectName: "field"; width: panel.width; value: panel.stored } }', root)
+            const field = findChild(panel, "field")
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "edited" }', root)
+            spy.target = field
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick("x")
+            compare(field.text, "x")
+            panel.stored = "Beta"
+            compare(field.text, "X")
+            keyClick(Qt.Key_Return)
+            compare(spy.count, 0)
+            compare(field.text, "Beta")
+            panel.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_aTextFieldWritesTheEditToTheObjectItShows() {
+            const panel = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { id: panel; width: 400; height: 120; property QtObject target: first\n'
+                + '  QtObject { id: first; objectName: "first"; property string name: "Alpha" }\n'
+                + '  QtObject { id: second; objectName: "second"; property string name: "Beta" }\n'
+                + '  TextField { objectName: "field"; width: panel.width; value: panel.target.name\n'
+                + '    onEdited: entered => panel.target.name = entered } }', root)
+            const field = findChild(panel, "field")
+            const first = findChild(panel, "first")
+            const second = findChild(panel, "second")
+            compare(field.text, "Alpha")
+            panel.target = second
+            compare(field.text, "Beta")
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick("y")
+            keyClick(Qt.Key_Return)
+            compare(second.name, "y")
+            compare(first.name, "Alpha")
+            compare(field.text, "y")
+            panel.destroy()
+        }
+
+        function test_R11_aTextFieldCommitsOnceForOneEnter() {
+            const panel = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { id: panel; width: 400; height: 120; property string stored: ""\n'
+                + '  TextField { objectName: "field"; width: panel.width; value: panel.stored\n'
+                + '    onEdited: entered => panel.stored = entered } }', root)
+            const field = findChild(panel, "field")
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "edited" }', root)
+            spy.target = field
+            field.forceActiveFocus(Qt.TabFocusReason)
+            keyClick("a")
+            keyClick(Qt.Key_Return)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], "a")
+            compare(panel.stored, "a")
+            panel.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_aTextFieldThatOnlySetsTextKeepsWhatIsTyped() {
+            const field = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nTextField { objectName: "field"; text: "start" }', root)
+            compare(field.text, "start")
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            keyClick("q")
+            keyClick(Qt.Key_Return)
+            compare(field.text, "q")
+            root.forceActiveFocus()
+            compare(field.text, "q")
+            field.destroy()
+        }
+
         function test_R10_aSettingsRowSwitchFollowsTheStoredValue() {
             const row = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\n'
@@ -1294,9 +1388,8 @@ Item {
                 'import QtQuick\nimport GameScrcpy.Controls\n'
                 + 'Item { id: panel; width: 400; height: 200\n'
                 + '  property var task: ({ id: "a", name: "Morning", time: "09:00", wake: false })\n'
-                + '  onTaskChanged: { nameBox.text = task.name; timeBox.text = task.time }\n'
-                + '  TextField { id: nameBox; objectName: "panelName"; x: 0; y: 0; width: 200; text: panel.task.name }\n'
-                + '  TextField { id: timeBox; objectName: "panelTime"; x: 0; y: 40; width: 100; text: panel.task.time }\n'
+                + '  TextField { objectName: "panelName"; x: 0; y: 0; width: 200; value: panel.task.name }\n'
+                + '  TextField { objectName: "panelTime"; x: 0; y: 40; width: 100; value: panel.task.time }\n'
                 + '  Switch { objectName: "panelWake"; x: 0; y: 80; checked: panel.task.wake } }', root)
             const nameBox = findChild(panel, "panelName")
             const timeBox = findChild(panel, "panelTime")
@@ -1305,6 +1398,7 @@ Item {
             nameBox.selectAll()
             keyClick("x")
             compare(nameBox.text, "x")
+            root.forceActiveFocus()
             panel.task = ({ id: "b", name: "Evening", time: "18:00", wake: true })
             compare(nameBox.text, "Evening")
             compare(timeBox.text, "18:00")
