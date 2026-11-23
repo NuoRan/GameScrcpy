@@ -313,6 +313,7 @@ public:
 
     Expected<void, SessionFailure> start(const LaunchParams& params, Events& events, const std::stop_token& stop)
     {
+        m_stop = stop;
         {
             const std::lock_guard lock(m_mutex);
             m_events = &events;
@@ -424,7 +425,7 @@ private:
         }
         m_attemptTransport = entry->transportId;
 
-        const auto sdk = m_client.shell(m_serial, "getprop ro.build.version.sdk");
+        const auto sdk = m_client.shell(m_serial, "getprop ro.build.version.sdk", m_stop);
         if (!sdk) {
             return makeUnexpected(adbFailure(FailureKind::DeviceOffline, sdk.error()));
         }
@@ -444,7 +445,7 @@ private:
     Expected<void, SessionFailure> deploy()
     {
         const std::string& remote = m_package->remotePath();
-        const auto existing = m_client.stat(m_serial, remote);
+        const auto existing = m_client.stat(m_serial, remote, m_stop);
         if (!existing) {
             return makeUnexpected(adbFailure(FailureKind::DeployFailed, existing.error()));
         }
@@ -452,13 +453,13 @@ private:
             log::debug(kLog, "[{}] {} is on the device already", m_id, remote);
             return {};
         }
-        if (auto pushed = m_client.push(m_serial, m_package->bytes(), remote); !pushed) {
+        if (auto pushed = m_client.push(m_serial, m_package->bytes(), remote, 0644, m_stop); !pushed) {
             return makeUnexpected(adbFailure(FailureKind::DeployFailed, pushed.error()));
         }
         log::info(kLog, "[{}] pushed {} ({} bytes)", m_id, remote, m_package->bytes().size());
         const std::string cleanup = std::format(
             "for f in /data/local/tmp/gs-server-*.jar; do [ \"$f\" = {} ] || rm -f \"$f\"; done", adb::shellQuote(remote));
-        if (const auto cleaned = m_client.shell(m_serial, cleanup); !cleaned || cleaned->exitCode != 0) {
+        if (const auto cleaned = m_client.shell(m_serial, cleanup, m_stop); !cleaned || cleaned->exitCode != 0) {
             log::warning(kLog, "[{}] could not remove old server versions", m_id);
         }
         return {};
@@ -504,7 +505,7 @@ private:
 
     Expected<void, SessionFailure> forward()
     {
-        const auto port = m_client.forward(m_serial, "localabstract:" + m_params.socketName);
+        const auto port = m_client.forward(m_serial, "localabstract:" + m_params.socketName, m_stop);
         if (!port) {
             return makeUnexpected(adbFailure(FailureKind::TunnelFailed, port.error()));
         }
@@ -698,6 +699,7 @@ private:
     LaunchParams m_params;
     std::string m_id;
     std::uint16_t m_port = 0;
+    std::stop_token m_stop;
     std::optional<std::uint64_t> m_attemptTransport;
     std::unique_ptr<adb::ShellProcess> m_process;
 

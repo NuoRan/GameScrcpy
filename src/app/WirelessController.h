@@ -2,6 +2,7 @@
 
 #include <gs/adb/AdbClient.h>
 
+#include <QMetaObject>
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -10,8 +11,11 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
+#include <mutex>
 #include <optional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 class QJSEngine;
@@ -103,12 +107,22 @@ signals:
     void networkChanged();
 
 private:
+    template <typename F>
+    void post(F&& work)
+    {
+        const std::lock_guard gate(m_postMutex);
+        if (m_closing) {
+            return;
+        }
+        QMetaObject::invokeMethod(this, std::forward<F>(work), Qt::QueuedConnection);
+    }
+
     void finished(std::uint64_t attempt, const adb::AdbResult<std::string>& serial);
     void startPairing(const QString& address, const QString& code, bool byQrCode);
     void paired(std::uint64_t attempt, const QString& address, bool byQrCode, const adb::AdbResult<std::string>& result);
     void clearPairingOutcome();
     void poll();
-    void discovered(const adb::AdbResult<std::vector<adb::WirelessService>>& services);
+    void discovered(std::uint64_t attempt, const adb::AdbResult<std::vector<adb::WirelessService>>& services);
     void networkEnabled(std::uint64_t attempt, const std::string& id, const std::optional<adb::AdbError>& problem);
     void networkTick();
     void probe();
@@ -145,6 +159,7 @@ private:
     QString m_qrPath;
     bool m_qrPairingStarted = false;
     bool m_querying = false;
+    std::uint64_t m_lookupAttempt = 0;
     QTimer m_discovery;
     std::uint64_t m_networkAttempt = 0;
     QString m_networkState;
@@ -157,6 +172,8 @@ private:
     std::vector<QTcpSocket*> m_probes;
     std::vector<std::uint32_t> m_rejected;
     bool m_identifying = false;
+    std::mutex m_postMutex;
+    bool m_closing = false;
     std::jthread m_disconnecting;
     std::jthread m_lookup;
     std::jthread m_pairingTask;

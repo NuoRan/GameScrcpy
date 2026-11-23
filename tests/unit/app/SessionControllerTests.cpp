@@ -6,6 +6,7 @@
 #include "Settings.h"
 
 #include <gs/adb/AdbClient.h>
+#include <gs/base/Reaper.h>
 #include <gs/protocol/Codec.h>
 #include <gs/protocol/Messages.h>
 #include <gs/session/AdbServerHost.h>
@@ -20,7 +21,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -28,16 +31,21 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
 
 namespace protocol = gs::protocol;
 namespace session = gs::session;
+namespace platform = gs::platform;
+using gs::Expected;
+using gs::makeUnexpected;
 using gs::app::SessionController;
 using gs::app::settings::PictureSource;
 using gs::app::settings::Settings;
@@ -446,4 +454,141 @@ TEST_CASE("R10: a server that starts its session over instead of resuming asks t
     CHECK_FALSE(resumed[1]);
 
     CHECK(rig.stop());
+}
+
+
+namespace {
+
+class HoldHost final : public session::ServerHost
+{
+public:
+    HoldHost(session::test::FakeDeviceServer& server, std::chrono::milliseconds stopDelay,
+             std::shared_ptr<std::atomic<int>> stops)
+        : m_server(server), m_stopDelay(stopDelay), m_stops(std::move(stops))
+    {
+    }
+
+    void goAway() noexcept { m_away.store(true); }
+
+    Expected<void, session::SessionFailure> start(const session::LaunchParams& params, Events& events,
+                                                  std::stop_token) override
+    {
+        m_server.setToken(params.token);
+        for (const session::SessionPhase phase : {session::SessionPhase::Deploying, session::SessionPhase::Launching,
+                                                  session::SessionPhase::Connecting}) {
+            events.hostPhase(phase);
+        }
+        return {};
+    }
+
+    Expected<platform::TcpStream, session::SessionFailure> connect() override
+    {
+        if (m_away.load()) {
+            session::SessionFailure failure;
+            failure.kind = session::FailureKind::ConnectFailed;
+            failure.detail = "the fake device is away";
+            return makeUnexpected(std::move(failure));
+        }
+        std::optional<platform::TcpStream> stream = platform::TcpStream::connectLoopback(m_server.port());
+        if (!stream) {
+            session::SessionFailure failure;
+            failure.kind = session::FailureKind::ConnectFailed;
+            failure.detail = "the fake device does not listen";
+            return makeUnexpected(std::move(failure));
+        }
+        return std::move(*stream);
+    }
+
+    Expected<void, session::SessionFailure> restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+                                                    std::stop_token stop) override
+    {
+        if (!afterFailure) {
+            return {};
+        }
+        std::unique_lock lock(m_mutex);
+        m_changed.wait_until(lock, stop, deadline, [] { return false; });
+        session::SessionFailure failure;
+        failure.kind = session::FailureKind::ConnectionLost;
+        failure.detail = "the fake device did not come back";
+        return makeUnexpected(std::move(failure));
+    }
+
+    void stop(std::chrono::milliseconds) override
+    {
+        if (m_stopDelay.count() > 0) {
+            std::this_thread::sleep_for(m_stopDelay);
+        }
+        if (m_stops != nullptr) {
+            ++*m_stops;
+        }
+    }
+
+private:
+    session::test::FakeDeviceServer& m_server;
+    const std::chrono::milliseconds m_stopDelay;
+    std::shared_ptr<std::atomic<int>> m_stops;
+    std::atomic<bool> m_away{false};
+    std::mutex m_mutex;
+    std::condition_variable_any m_changed;
+};
+
+}
+
+TEST_CASE("R10: a connect asked for while a session is reconnecting starts a new session once it has stopped")
+{
+    const Application application;
+    session::test::FakeDeviceServer device;
+    auto stops = std::make_shared<std::atomic<int>>(0);
+    std::size_t hosts = 0;
+    HoldHost* first = nullptr;
+    SessionController controller(gs::adb::AdbClient(1),
+                                 QString::fromLatin1(kSerial.data(), static_cast<qsizetype>(kSerial.size())),
+                                 fakePackage(), nullptr);
+    controller.setHostFactory([&] {
+        auto host = std::make_unique<HoldHost>(device, 0ms, stops);
+        if (hosts == 0) {
+            first = host.get();
+        }
+        ++hosts;
+        return host;
+    });
+    controller.start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Streaming; }, 20s));
+
+    REQUIRE(first != nullptr);
+    first->goAway();
+    device.dropControl();
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Reconnecting; }, 20s));
+
+    controller.start(session::TransportChoice::AdbTunnel, wantedSettings());
+    CHECK(controller.restartQueued());
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Streaming; }, 20s));
+    CHECK(hosts == 2);
+    CHECK(device.waitForHandshakes(2, 20s));
+
+    controller.stop();
+    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Stopped; }, 20s));
+    gs::base::Reaper::shared().drain();
+    CHECK(stops->load() == 2);
+}
+
+TEST_CASE("R10: destroying a session controller during a reconnect does not wait for the session thread")
+{
+    const Application application;
+    session::test::FakeDeviceServer device;
+    auto stops = std::make_shared<std::atomic<int>>(0);
+    auto* controller = new SessionController(
+        gs::adb::AdbClient(1), QString::fromLatin1(kSerial.data(), static_cast<qsizetype>(kSerial.size())),
+        fakePackage(), nullptr);
+    controller->setHostFactory([&device, stops] { return std::make_unique<HoldHost>(device, 2s, stops); });
+    controller->start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([controller] { return controller->phase() == session::SessionPhase::Streaming; }, 20s));
+
+    const auto before = std::chrono::steady_clock::now();
+    delete controller;
+    const auto spent = std::chrono::steady_clock::now() - before;
+    CHECK(spent < 1500ms);
+    CHECK(stops->load() == 0);
+    gs::base::Reaper::shared().drain();
+    CHECK(stops->load() == 1);
 }

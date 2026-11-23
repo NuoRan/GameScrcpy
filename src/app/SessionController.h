@@ -105,6 +105,7 @@ public:
 
     [[nodiscard]] session::SessionPhase phase() const noexcept { return m_phase; }
     [[nodiscard]] bool active() const noexcept;
+    [[nodiscard]] bool restartQueued() const noexcept { return m_restartTransport.has_value(); }
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& frames() const noexcept { return m_frames; }
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_benchFrames; }
     void setBenchFed(bool fed) noexcept { m_benchFed.store(fed, std::memory_order_relaxed); }
@@ -211,6 +212,7 @@ private:
     bool m_desktopPending = false;
     bool m_bulkReady = false;
     void releaseSession();
+    void startQueued();
 
     const std::shared_ptr<ControlChannel> m_channel = std::make_shared<ControlChannel>();
     mutable std::mutex m_meterMutex;
@@ -222,6 +224,8 @@ private:
     std::chrono::steady_clock::time_point m_latencyDeadline;
     std::unique_ptr<Bridge> m_bridge;
     std::unique_ptr<session::Session> m_session;
+    std::optional<session::TransportChoice> m_restartTransport;
+    std::optional<settings::Settings> m_restartSettings;
     std::unique_ptr<SessionControlSink> m_controlSink;
     ControlSink& touchSink();
     ControlSink& aoaSink();

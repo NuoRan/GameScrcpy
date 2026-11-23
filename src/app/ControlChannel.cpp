@@ -35,9 +35,10 @@ public:
 
     void frame(const protocol::TouchFrame& frame, bool sent)
     {
-        if (!m_out.is_open()) {
+        if (!m_enabled.load(std::memory_order_relaxed)) {
             return;
         }
+        const std::lock_guard guard(m_mutex);
         const std::int64_t now = steadyMicros();
         for (const protocol::TouchPoint& point : frame.points) {
             m_out << now << ' ' << (sent ? 's' : 'x') << ' ' << static_cast<int>(point.pointerId) << ' '
@@ -51,9 +52,12 @@ private:
         const QString path = qEnvironmentVariable("GS_TOUCH_TRACE");
         if (!path.isEmpty()) {
             m_out.open(std::filesystem::path(path.toStdWString()), std::ios::out | std::ios::app);
+            m_enabled.store(m_out.is_open(), std::memory_order_relaxed);
         }
     }
 
+    std::mutex m_mutex;
+    std::atomic<bool> m_enabled{false};
     std::ofstream m_out;
 };
 
@@ -126,7 +130,8 @@ bool SessionControlSink::padDestroy(const protocol::UhidDestroy& destroy)
 void ControlChannel::attach(ControlSink& sink)
 {
     {
-        const std::scoped_lock lock(m_mutex);
+        std::unique_lock lock(m_mutex);
+        m_sendersDone.wait(lock, [this] { return m_senders == 0; });
         if (m_sink != nullptr && m_sink != &sink) {
             m_sink->detached();
         }
@@ -140,12 +145,13 @@ void ControlChannel::attach(ControlSink& sink)
 void ControlChannel::detach()
 {
     {
-        const std::scoped_lock lock(m_mutex);
+        std::unique_lock lock(m_mutex);
         if (m_sink != nullptr) {
             m_sink->detached();
         }
         m_sink = nullptr;
         m_screen.reset();
+        m_sendersDone.wait(lock, [this] { return m_senders == 0; });
     }
     changed();
 }
@@ -247,27 +253,59 @@ void ControlChannel::setOperationObserver(std::shared_ptr<OperationObserver> obs
 
 bool ControlChannel::send(const protocol::TouchFrame& frame)
 {
-    const std::scoped_lock lock(m_mutex);
-    const bool sent = m_sink != nullptr && m_screen.has_value() && m_sink->send(frame);
+    ControlSink* sink = nullptr;
+    TouchObserver observer;
+    std::shared_ptr<OperationObserver> operations;
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (m_sink == nullptr || !m_screen.has_value()) {
+            TouchTrace::instance().frame(frame, false);
+            return false;
+        }
+        sink = m_sink;
+        observer = m_touchObserver;
+        operations = m_operations;
+        ++m_senders;
+    }
+    const bool sent = sink->send(frame);
     TouchTrace::instance().frame(frame, sent);
-    if (!sent) {
-        return false;
+    if (sent && observer) {
+        observer(frame, steadyMicros());
     }
-    if (m_touchObserver) {
-        m_touchObserver(frame, steadyMicros());
+    if (sent && operations != nullptr) {
+        operations->touched(frame);
     }
-    if (m_operations != nullptr) {
-        m_operations->touched(frame);
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (--m_senders == 0) {
+            m_sendersDone.notify_all();
+        }
     }
-    return true;
+    return sent;
 }
 
 bool ControlChannel::send(const protocol::Key& key)
 {
-    const std::scoped_lock lock(m_mutex);
-    const bool sent = m_sink != nullptr && m_sink->send(key);
-    if (sent && m_operations != nullptr) {
-        m_operations->keyed(key);
+    ControlSink* sink = nullptr;
+    std::shared_ptr<OperationObserver> operations;
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (m_sink == nullptr) {
+            return false;
+        }
+        sink = m_sink;
+        operations = m_operations;
+        ++m_senders;
+    }
+    const bool sent = sink->send(key);
+    if (sent && operations != nullptr) {
+        operations->keyed(key);
+    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (--m_senders == 0) {
+            m_sendersDone.notify_all();
+        }
     }
     return sent;
 }
@@ -285,19 +323,32 @@ bool ControlChannel::pressKey(std::uint32_t keycode)
 
 bool ControlChannel::scroll(input::Vec2 position, std::int16_t horizontal, std::int16_t vertical)
 {
-    const std::scoped_lock lock(m_mutex);
-    if (m_sink == nullptr || !m_screen) {
-        return false;
-    }
+    ControlSink* sink = nullptr;
+    std::shared_ptr<OperationObserver> operations;
     protocol::Scroll message;
-    message.x = input::fixedCoordinate(position.x);
-    message.y = input::fixedCoordinate(position.y);
-    message.videoSession = m_screen->videoSession;
-    message.hScroll = horizontal;
-    message.vScroll = vertical;
-    const bool sent = m_sink->send(message);
-    if (sent && m_operations != nullptr) {
-        m_operations->scrolled(message);
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (m_sink == nullptr || !m_screen) {
+            return false;
+        }
+        message.x = input::fixedCoordinate(position.x);
+        message.y = input::fixedCoordinate(position.y);
+        message.videoSession = m_screen->videoSession;
+        message.hScroll = horizontal;
+        message.vScroll = vertical;
+        sink = m_sink;
+        operations = m_operations;
+        ++m_senders;
+    }
+    const bool sent = sink->send(message);
+    if (sent && operations != nullptr) {
+        operations->scrolled(message);
+    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (--m_senders == 0) {
+            m_sendersDone.notify_all();
+        }
     }
     return sent;
 }
@@ -305,12 +356,20 @@ bool ControlChannel::scroll(input::Vec2 position, std::int16_t horizontal, std::
 bool ControlChannel::type(std::string_view utf8)
 {
     constexpr std::size_t kMostTextBytes = 4096;
-    const std::scoped_lock lock(m_mutex);
-    if (m_sink == nullptr) {
-        return false;
+    ControlSink* sink = nullptr;
+    std::shared_ptr<OperationObserver> operations;
+    std::size_t characters = 0;
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (m_sink == nullptr) {
+            return false;
+        }
+        sink = m_sink;
+        operations = m_operations;
+        characters = static_cast<std::size_t>(
+            std::ranges::count_if(utf8, [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
+        ++m_senders;
     }
-    const auto characters = static_cast<std::size_t>(
-        std::ranges::count_if(utf8, [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
     bool sent = true;
     while (!utf8.empty()) {
         std::size_t size = std::min(utf8.size(), kMostTextBytes);
@@ -322,11 +381,17 @@ bool ControlChannel::type(std::string_view utf8)
         }
         protocol::Text message;
         message.text.assign(utf8.substr(0, size));
-        sent = m_sink->send(message) && sent;
+        sent = sink->send(message) && sent;
         utf8.remove_prefix(size);
     }
-    if (sent && characters > 0 && m_operations != nullptr) {
-        m_operations->typed(characters);
+    if (sent && characters > 0 && operations != nullptr) {
+        operations->typed(characters);
+    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (--m_senders == 0) {
+            m_sendersDone.notify_all();
+        }
     }
     return sent;
 }

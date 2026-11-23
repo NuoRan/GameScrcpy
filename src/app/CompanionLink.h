@@ -19,6 +19,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -139,16 +140,17 @@ public:
     void requestScreenshot(std::uint32_t requestId, std::uint16_t maxSide, std::uint8_t quality);
     void setSettings(const protocol::CompanionSettings& settings);
     void stop();
+    void detachListener();
 
 private:
-    void run();
-    [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> establish();
+    void run(const std::stop_token& stop);
+    [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> establish(const std::stop_token& stop);
     [[nodiscard]] bool awaitInstall();
-    [[nodiscard]] std::optional<CompanionNotice> install();
+    [[nodiscard]] std::optional<CompanionNotice> install(const std::stop_token& stop);
     [[nodiscard]] adb::AdbResult<adb::ShellResult> runLong(std::string_view command);
-    void grantOverlay();
+    void grantOverlay(const std::stop_token& stop);
     void openPermissionPage();
-    [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> launch();
+    [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> launch(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> handshake(
         std::unique_ptr<CompanionChannel> channel, std::span<const std::uint8_t> token);
     [[nodiscard]] Expected<protocol::ToClientMessage, CompanionRead> greet(CompanionChannel& channel,
@@ -170,15 +172,17 @@ private:
     const adb::AdbClient m_client;
     const std::string m_serial;
     const std::shared_ptr<const CompanionApk> m_apk;
-    const Listener m_listener;
+    Listener m_listener;
     const CompanionTiming m_timing;
     std::unique_ptr<CompanionChannel> m_given;
     const protocol::CompanionWelcome m_welcome{};
 
     std::mutex m_mutex;
     std::condition_variable m_wake;
+    std::condition_variable m_noticeDone;
     bool m_stopping = false;
     bool m_hurry = false;
+    int m_notifying = 0;
     bool m_installAllowed = false;
     bool m_permissionWanted = false;
     bool m_connected = false;

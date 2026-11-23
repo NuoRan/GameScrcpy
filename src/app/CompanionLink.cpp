@@ -349,14 +349,15 @@ std::vector<std::string> splitCommitText(std::string_view utf8)
 CompanionLink::CompanionLink(adb::AdbClient client, std::string serial, std::shared_ptr<const CompanionApk> apk,
                              Listener listener, CompanionTiming timing)
     : m_client(client), m_serial(std::move(serial)), m_apk(std::move(apk)), m_listener(std::move(listener)),
-      m_timing(timing), m_shots(shotTimingOf(timing)), m_worker([this] { run(); })
+      m_timing(timing), m_shots(shotTimingOf(timing)), m_worker([this](std::stop_token stop) { run(stop); })
 {
 }
 
 CompanionLink::CompanionLink(std::unique_ptr<CompanionChannel> channel, const protocol::CompanionWelcome& welcome,
                              std::string name, Listener listener, CompanionTiming timing)
     : m_lan(true), m_serial(std::move(name)), m_listener(std::move(listener)), m_timing(timing),
-      m_given(std::move(channel)), m_welcome(welcome), m_shots(shotTimingOf(timing)), m_worker([this] { run(); })
+      m_given(std::move(channel)), m_welcome(welcome), m_shots(shotTimingOf(timing)),
+      m_worker([this](std::stop_token stop) { run(stop); })
 {
 }
 
@@ -531,7 +532,16 @@ void CompanionLink::stop()
             m_process->interrupt();
         }
     }
+    m_worker.request_stop();
     m_wake.notify_all();
+}
+
+void CompanionLink::detachListener()
+{
+    std::unique_lock lock(m_mutex);
+    m_hurry = true;
+    m_listener = {};
+    m_noticeDone.wait(lock, [this] { return m_notifying == 0; });
 }
 
 bool CompanionLink::stopping()
@@ -542,22 +552,31 @@ bool CompanionLink::stopping()
 
 void CompanionLink::notify(const CompanionNotice& notice)
 {
+    Listener listener;
     {
         const std::lock_guard lock(m_mutex);
-        if (m_hurry) {
+        if (m_hurry || !m_listener) {
             return;
         }
+        listener = m_listener;
+        ++m_notifying;
     }
-    if (m_listener) {
-        m_listener(notice);
+    listener(notice);
+    {
+        const std::lock_guard lock(m_mutex);
+        if (--m_notifying == 0) {
+            m_noticeDone.notify_all();
+        }
     }
 }
 
-void CompanionLink::run()
+void CompanionLink::run(const std::stop_token& stop)
 {
     platform::setCurrentThreadName("gs-companion");
-    auto connected = m_lan ? admitted(std::move(m_given), m_welcome) : establish();
-    const CompanionNotice end = connected ? converse(std::move(*connected)) : std::move(connected.error());
+    auto connected = m_lan ? admitted(std::move(m_given), m_welcome) : establish(stop);
+    CompanionNotice end = connected ? converse(std::move(*connected))
+                                    : stopping() ? noticeOf(CompanionEvent::Ended)
+                                                 : std::move(connected.error());
     finish(end);
     if (end.event == CompanionEvent::Ended) {
         log::info(kLog, "[{}] the companion is off", m_serial);
@@ -568,16 +587,16 @@ void CompanionLink::run()
     notify(end);
 }
 
-Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::establish()
+Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::establish(const std::stop_token& stop)
 {
-    const auto sdk = m_client.shell(m_serial, "getprop ro.build.version.sdk");
+    const auto sdk = m_client.shell(m_serial, "getprop ro.build.version.sdk", stop);
     if (!sdk) {
         return makeUnexpected(
             noticeOf(CompanionEvent::Failed, std::format("the phone did not answer: {}", sdk.error().message)));
     }
     const int level = numberOf<int>(trimmed(sdk->out)).value_or(0);
-    const auto listed =
-        m_client.shell(m_serial, std::format("pm list packages --show-versioncode {}", kCompanionPackage));
+    const auto listed = m_client.shell(m_serial, std::format("pm list packages --show-versioncode {}", kCompanionPackage),
+                                       stop);
     if (!listed) {
         return makeUnexpected(noticeOf(
             CompanionEvent::Failed, std::format("the installed apps could not be listed: {}", listed.error().message)));
@@ -598,22 +617,22 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::esta
         log::info(kLog, "[{}] installing the companion app version {} over {}", m_serial, bundled.value_or(0),
                   installed ? std::to_string(*installed) : std::string("nothing"));
         notify(noticeOf(CompanionEvent::Installing));
-        if (std::optional<CompanionNotice> failed = install()) {
+        if (std::optional<CompanionNotice> failed = install(stop)) {
             return makeUnexpected(std::move(*failed));
         }
     }
     if (stopping()) {
         return makeUnexpected(noticeOf(CompanionEvent::Ended));
     }
-    grantOverlay();
+    grantOverlay(stop);
     if (level >= kNotificationsSdk) {
         static_cast<void>(m_client.shell(
-            m_serial, std::format("pm grant {} android.permission.POST_NOTIFICATIONS", kCompanionPackage)));
+            m_serial, std::format("pm grant {} android.permission.POST_NOTIFICATIONS", kCompanionPackage), stop));
     }
     if (stopping()) {
         return makeUnexpected(noticeOf(CompanionEvent::Ended));
     }
-    return launch();
+    return launch(stop);
 }
 
 bool CompanionLink::awaitInstall()
@@ -623,14 +642,14 @@ bool CompanionLink::awaitInstall()
     return !m_stopping;
 }
 
-std::optional<CompanionNotice> CompanionLink::install()
+std::optional<CompanionNotice> CompanionLink::install(const std::stop_token& stop)
 {
-    if (const auto pushed = m_client.push(m_serial, m_apk->bytes, kRemoteApk); !pushed) {
+    if (const auto pushed = m_client.push(m_serial, m_apk->bytes, kRemoteApk, 0644, stop); !pushed) {
         return noticeOf(CompanionEvent::InstallFailed,
                         std::format("the app could not be copied to the phone: {}", pushed.error().message));
     }
     const auto result = runLong(std::format("pm install -r {}", kRemoteApk));
-    static_cast<void>(m_client.shell(m_serial, std::format("rm -f {}", kRemoteApk)));
+    static_cast<void>(m_client.shell(m_serial, std::format("rm -f {}", kRemoteApk), stop));
     if (!result) {
         return stopping() ? noticeOf(CompanionEvent::Ended)
                           : noticeOf(CompanionEvent::InstallFailed, result.error().message);
@@ -678,11 +697,12 @@ adb::AdbResult<adb::ShellResult> CompanionLink::runLong(std::string_view command
     return result;
 }
 
-void CompanionLink::grantOverlay()
+void CompanionLink::grantOverlay(const std::stop_token& stop)
 {
-    static_cast<void>(
-        m_client.shell(m_serial, std::format("appops set {} SYSTEM_ALERT_WINDOW allow", kCompanionPackage)));
-    const auto checked = m_client.shell(m_serial, std::format("appops get {} SYSTEM_ALERT_WINDOW", kCompanionPackage));
+    static_cast<void>(m_client.shell(
+        m_serial, std::format("appops set {} SYSTEM_ALERT_WINDOW allow", kCompanionPackage), stop));
+    const auto checked =
+        m_client.shell(m_serial, std::format("appops get {} SYSTEM_ALERT_WINDOW", kCompanionPackage), stop);
     if (checked && overlayAllowed(checked->out)) {
         return;
     }
@@ -703,12 +723,13 @@ void CompanionLink::openPermissionPage()
     notify(noticeOf(CompanionEvent::PermissionNeeded));
 }
 
-Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::launch()
+Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::launch(const std::stop_token& stop)
 {
     std::array<std::uint8_t, protocol::kCompanionTokenSize> token{};
     platform::randomBytes(token);
     const auto started = m_client.shell(
-        m_serial, std::format("am start-foreground-service -n {} --es token {}", kService, platform::toHex(token)));
+        m_serial, std::format("am start-foreground-service -n {} --es token {}", kService, platform::toHex(token)),
+        stop);
     if (!started) {
         return makeUnexpected(noticeOf(
             CompanionEvent::Failed, std::format("the companion could not be started: {}", started.error().message)));
@@ -719,11 +740,11 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::laun
         return makeUnexpected(
             noticeOf(CompanionEvent::Failed, std::format("the companion could not be started: {}", output)));
     }
-    const auto ready = m_client.shell(m_serial, std::format("am broadcast -n {}", kReadyReceiver));
+    const auto ready = m_client.shell(m_serial, std::format("am broadcast -n {}", kReadyReceiver), stop);
     if (!ready || broadcastResult(ready->out) != kReady) {
         return makeUnexpected(noticeOf(CompanionEvent::Failed, "the companion did not start listening"));
     }
-    const auto port = m_client.forward(m_serial, kSocket);
+    const auto port = m_client.forward(m_serial, kSocket, stop);
     if (!port) {
         return makeUnexpected(noticeOf(
             CompanionEvent::Failed, std::format("adb could not forward to the companion: {}", port.error().message)));

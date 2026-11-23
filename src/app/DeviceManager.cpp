@@ -52,6 +52,7 @@
 #include "VisionWorkbench.h"
 
 #include <gs/adb/ServerLauncher.h>
+#include <gs/base/Reaper.h>
 #include <gs/capture/MediaFoundationSource.h>
 #include <gs/exthost/Module.h>
 #include <gs/input/MappingEngine.h>
@@ -573,10 +574,25 @@ DeviceManager::~DeviceManager()
         m_recordings->stopAll();
     }
     m_usb.reset();
-    m_companionLan.reset();
+    if (m_companionLan != nullptr) {
+        m_companionLan->stop();
+        m_companionLan->detachHandler();
+        base::Reaper::shared().retire(std::move(m_companionLan));
+    }
+    for (EndingCompanion& ending : m_endingCompanions) {
+        if (ending.link != nullptr) {
+            ending.link->stop();
+            ending.link->detachListener();
+            base::Reaper::shared().retire(std::move(ending.link));
+        }
+    }
     m_endingCompanions.clear();
     for (Row& row : m_rows) {
-        row.companion.reset();
+        if (row.companion != nullptr) {
+            row.companion->stop();
+            row.companion->detachListener();
+            base::Reaper::shared().retire(std::move(row.companion));
+        }
     }
     closeVisionWorkbench(true);
     m_identifier.reset();
@@ -3026,7 +3042,17 @@ void DeviceManager::sessionChanged(const QString& serial, const session::Session
     }
     rowChanged(index);
     if (!active(state.phase) && std::exchange(row.reconnectWhenStopped, false)) {
-        QMetaObject::invokeMethod(this, [this, serial] { connectDevice(serial); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, serial] {
+            const int at = indexOf(serial);
+            if (at < 0) {
+                return;
+            }
+            const Row& again = m_rows[static_cast<std::size_t>(at)];
+            if (again.controller == nullptr || again.controller->restartQueued() || again.controller->active()) {
+                return;
+            }
+            connectDevice(serial);
+        }, Qt::QueuedConnection);
     }
 }
 
@@ -7321,7 +7347,11 @@ void DeviceManager::syncLanService()
     const bool listen = std::ranges::any_of(
         expected, [](const LanExpectation& expectation) { return !expectation.token.empty() || expectation.announce; });
     if (!listen) {
-        m_companionLan.reset();
+        if (m_companionLan != nullptr) {
+            m_companionLan->stop();
+            m_companionLan->detachHandler();
+            base::Reaper::shared().retire(std::move(m_companionLan));
+        }
     } else {
         if (m_companionLan == nullptr || !m_companionLan->listening()) {
             m_companionLan = std::make_unique<CompanionLan>(m_companionApk, [this](LanArrival arrival) {
@@ -7506,7 +7536,9 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
             return;
         }
         const QString deviceId = ending->deviceId;
+        std::unique_ptr<CompanionLink> done = std::move(ending->link);
         m_endingCompanions.erase(ending);
+        base::Reaper::shared().retire(std::move(done));
         for (Row& twin : m_rows) {
             if (!deviceId.isEmpty() && twin.deviceId == deviceId) {
                 syncCompanion(twin);
@@ -7642,7 +7674,11 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         break;
     }
     dropInputBox(row);
-    row.companion.reset();
+    if (row.companion != nullptr) {
+        row.companion->stop();
+        row.companion->detachListener();
+        base::Reaper::shared().retire(std::move(row.companion));
+    }
     forgetShots(row);
     if (noPictureOf(row)) {
         row.lanPairing.reset();

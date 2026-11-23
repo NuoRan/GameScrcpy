@@ -86,6 +86,7 @@ struct AudioPlayer::State {
             output = std::make_unique<AudioOutput>(*regulator, shown, sampleRate, gain);
             playbackChannels = shown;
             playbackRate = sampleRate;
+            publishStats();
         }
         pcmChannels = channels;
         pcmRate = sampleRate;
@@ -118,6 +119,7 @@ struct AudioPlayer::State {
                 log::warning(kLog, "{}", ffmpegFailure("compensating the clock drift", set));
             }
         }
+        publishStats();
         return {};
     }
 
@@ -186,6 +188,7 @@ struct AudioPlayer::State {
         for (;;) {
             const int received = avcodec_receive_frame(decoder, frame);
             if (received == AVERROR(EAGAIN) || received == AVERROR_EOF) {
+                publishStats();
                 return {};
             }
             if (received < 0) {
@@ -229,9 +232,27 @@ struct AudioPlayer::State {
         regulator.reset();
         playbackChannels = 0;
         playbackRate = 0;
+        publishStats();
     }
 
     void updateGain() noexcept { gain.store(muted ? 0.0f : volume, std::memory_order_relaxed); }
+
+    void publishStats() noexcept
+    {
+        statBuffered.store(regulator != nullptr ? regulator->buffered() : 0, std::memory_order_relaxed);
+        statTarget.store(regulator != nullptr ? regulator->targetFrames() : 0, std::memory_order_relaxed);
+        statUnderflow.store(regulator != nullptr ? regulator->underflowFrames() : 0, std::memory_order_relaxed);
+        statDropped.store(regulator != nullptr ? regulator->droppedFrames() : 0, std::memory_order_relaxed);
+        statRate.store(regulator != nullptr ? playbackRate : 0, std::memory_order_relaxed);
+        statPeriod.store(output != nullptr ? output->periodFrames() : 0, std::memory_order_relaxed);
+        statLowLatency.store(output != nullptr && output->lowLatency(), std::memory_order_relaxed);
+        try {
+            std::string problem = output != nullptr ? output->problem() : std::string{};
+            const std::lock_guard guard(statProblemLock);
+            statProblem = std::move(problem);
+        } catch (...) {
+        }
+    }
 
     void tell(std::span<const float> samples, int channels, std::int64_t ptsUs)
     {
@@ -265,6 +286,16 @@ struct AudioPlayer::State {
     float volume = 1.0f;
     bool muted = false;
     std::atomic<float> gain{1.0f};
+
+    std::atomic<std::uint32_t> statBuffered{0};
+    std::atomic<std::uint32_t> statTarget{0};
+    std::atomic<std::uint64_t> statUnderflow{0};
+    std::atomic<std::uint64_t> statDropped{0};
+    std::atomic<std::uint32_t> statPeriod{0};
+    std::atomic<bool> statLowLatency{false};
+    std::atomic<int> statRate{0};
+    mutable std::mutex statProblemLock;
+    std::string statProblem;
 
     std::mutex tapLock;
     AudioTap tap;
@@ -355,19 +386,18 @@ void AudioPlayer::setTap(AudioTap tap)
 
 AudioStats AudioPlayer::stats() const
 {
+    const State& state = *m_state;
     AudioStats stats;
-    const std::lock_guard guard(m_state->lock);
-    if (m_state->regulator != nullptr) {
-        stats.bufferedFrames = m_state->regulator->buffered();
-        stats.targetFrames = m_state->regulator->targetFrames();
-        stats.underflowFrames = m_state->regulator->underflowFrames();
-        stats.droppedFrames = m_state->regulator->droppedFrames();
-        stats.sampleRate = m_state->playbackRate;
-    }
-    if (m_state->output != nullptr) {
-        stats.periodFrames = m_state->output->periodFrames();
-        stats.lowLatency = m_state->output->lowLatency();
-        stats.problem = m_state->output->problem();
+    stats.bufferedFrames = state.statBuffered.load(std::memory_order_relaxed);
+    stats.targetFrames = state.statTarget.load(std::memory_order_relaxed);
+    stats.underflowFrames = state.statUnderflow.load(std::memory_order_relaxed);
+    stats.droppedFrames = state.statDropped.load(std::memory_order_relaxed);
+    stats.periodFrames = state.statPeriod.load(std::memory_order_relaxed);
+    stats.lowLatency = state.statLowLatency.load(std::memory_order_relaxed);
+    stats.sampleRate = state.statRate.load(std::memory_order_relaxed);
+    {
+        const std::lock_guard guard(state.statProblemLock);
+        stats.problem = state.statProblem;
     }
     return stats;
 }

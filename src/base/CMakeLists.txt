@@ -49,9 +49,11 @@ add_library(gs_base STATIC
     include/gs/base/InplaceVector.h
     include/gs/base/JsonNesting.h
     include/gs/base/Log.h
+    include/gs/base/Reaper.h
     include/gs/base/SpscQueue.h
     include/gs/base/ThreadChecker.h
     src/Log.cpp
+    src/Reaper.cpp
     src/ThreadChecker.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.cpp"
 )
