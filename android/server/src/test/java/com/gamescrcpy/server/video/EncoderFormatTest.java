@@ -3,17 +3,20 @@ package com.gamescrcpy.server.video;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
 import android.os.Build;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
 import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.server.device.DisplaySnapshot;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class EncoderFormatTest {
+
+    private static final List<String> NO_VENDOR_PARAMETERS = List.of();
 
     private static DisplaySnapshot display(long refreshMilliHz) {
         return new DisplaySnapshot(0, 1080, 2400, 0, 0, 0, 420, refreshMilliHz, DisplaySnapshot.STATE_ON, 0, 0, 0,
@@ -35,6 +38,15 @@ class EncoderFormatTest {
         final VideoSettings settings = settings(maxFps, intraRefreshMs);
         return MediaCodecSessionFactory.formatKeys(display(120_000), settings, sdkInt, keyFramesOnRequest,
                 settings.codec(), avcHighLevel);
+    }
+
+    private static Map<String, Object> encoderKeys(List<String> vendorParameters, int sdkInt, VideoPriority priority,
+                                                   Integer avcHighLevel) {
+        final VideoSettings settings = new VideoSettings(0, VideoCodec.H264, 0, 0, VideoSettings.DEFAULT_BITRATE, 0,
+                priority);
+        final MediaCodecSessionFactory.EncoderFormat keys = MediaCodecSessionFactory.formatKeys(display(120_000),
+                settings, sdkInt, true, VideoCodec.H264, avcHighLevel);
+        return MediaCodecSessionFactory.encoderKeys(vendorParameters, sdkInt, priority, keys);
     }
 
     @Test
@@ -90,42 +102,59 @@ class EncoderFormatTest {
     }
 
     @Test
-    void r10ARejectedHighProfileKeepsTheLowLatencyFallbackAndEndsWithoutAProfile() {
-        assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(true, true, true),
-                new MediaCodecSessionFactory.EncoderSetup(true, true, false),
-                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
-                MediaCodecSessionFactory.encoderSetups(true, true, true));
-        assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(true, true, false),
-                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
-                MediaCodecSessionFactory.encoderSetups(true, false, true));
-        assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(false, false, true),
-                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
-                MediaCodecSessionFactory.encoderSetups(false, true, true));
-        assertEquals(List.of(new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
-                MediaCodecSessionFactory.encoderSetups(false, false, true));
+    void r11NoEncoderFormatEverAsksForAnOperatingRate() {
+        for (VideoPriority priority : VideoPriority.values()) {
+            for (int sdkInt : new int[] {Build.VERSION_CODES.P, Build.VERSION_CODES.R, Build.VERSION_CODES.S,
+                    Build.VERSION_CODES.UPSIDE_DOWN_CAKE}) {
+                final Integer highLevel = sdkInt >= Build.VERSION_CODES.Q ? Integer.valueOf(0x2000) : null;
+                final Map<String, Object> values = encoderKeys(List.of(MediaCodecSessionFactory.KEY_QTI_LOW_LATENCY),
+                        sdkInt, priority, highLevel);
+                assertFalse(values.containsKey(MediaFormat.KEY_OPERATING_RATE),
+                        "priority " + priority + " on API " + sdkInt);
+                assertEquals(Integer.valueOf(120), values.get(MediaFormat.KEY_FRAME_RATE));
+                assertEquals(Integer.valueOf(0), values.get(MediaFormat.KEY_PRIORITY));
+            }
+        }
     }
 
     @Test
-    void r10QualcommKeepsTheOperatingRateButNotTheLowLatencyKeyForPictureQuality() {
-        assertTrue(MediaCodecSessionFactory.lowLatencyKeyWanted(VideoPriority.BALANCED));
-        assertFalse(MediaCodecSessionFactory.lowLatencyKeyWanted(VideoPriority.QUALITY));
-        assertTrue(MediaCodecSessionFactory.lowLatencyKeyWanted(VideoPriority.LATENCY));
-        assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(true, false, true),
-                new MediaCodecSessionFactory.EncoderSetup(true, false, false),
-                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
-                MediaCodecSessionFactory.encoderSetups(true, true, false));
-        assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(true, false, false),
-                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
-                MediaCodecSessionFactory.encoderSetups(true, false, false));
-        assertEquals(List.of(
-                new MediaCodecSessionFactory.EncoderSetup(false, false, true),
-                new MediaCodecSessionFactory.EncoderSetup(false, false, false)),
-                MediaCodecSessionFactory.encoderSetups(false, true, false));
+    void r11TheLowLatencyExtensionIsSetOnlyWhenTheEncoderListsItOnAndroidTwelve() {
+        final String key = MediaCodecSessionFactory.KEY_QTI_LOW_LATENCY;
+        assertEquals(Integer.valueOf(1),
+                encoderKeys(List.of(key), Build.VERSION_CODES.S, VideoPriority.LATENCY, null).get(key));
+        assertEquals(Integer.valueOf(1),
+                encoderKeys(List.of(key), Build.VERSION_CODES.S, VideoPriority.BALANCED, null).get(key));
+        assertFalse(encoderKeys(List.of(key), Build.VERSION_CODES.S, VideoPriority.QUALITY, null).containsKey(key));
+        assertFalse(encoderKeys(List.of("vendor.qti-ext-enc-high-bitrate.enable"), Build.VERSION_CODES.S,
+                VideoPriority.LATENCY, null).containsKey(key));
+        assertFalse(encoderKeys(NO_VENDOR_PARAMETERS, Build.VERSION_CODES.S, VideoPriority.LATENCY, null)
+                .containsKey(key));
+        assertFalse(encoderKeys(List.of(key), Build.VERSION_CODES.R, VideoPriority.LATENCY, null).containsKey(key));
+    }
+
+    @Test
+    void r11TheOneTableCarriesTheFrameRateAndTheProfileTheCatalogReports() {
+        final Map<String, Object> high = encoderKeys(NO_VENDOR_PARAMETERS, Build.VERSION_CODES.S, VideoPriority.LATENCY,
+                0x2000);
+        assertEquals(Integer.valueOf(120), high.get(MediaFormat.KEY_FRAME_RATE));
+        assertEquals(Integer.valueOf(MediaCodecInfo.CodecProfileLevel.AVCProfileHigh),
+                high.get(MediaFormat.KEY_PROFILE));
+        assertEquals(Integer.valueOf(0x2000), high.get(MediaFormat.KEY_LEVEL));
+
+        final Map<String, Object> plain = encoderKeys(NO_VENDOR_PARAMETERS, Build.VERSION_CODES.S,
+                VideoPriority.LATENCY, null);
+        assertFalse(plain.containsKey(MediaFormat.KEY_PROFILE));
+        assertFalse(plain.containsKey(MediaFormat.KEY_LEVEL));
+    }
+
+    @Test
+    void r11ARejectedConfigurationIsReportedWithTheEncoderNameAndTheOriginalText() {
+        final EncoderLadder.Attempt attempt = new EncoderLadder.Attempt(VideoCodec.H264, "c2.qti.avc.encoder",
+                new VideoSize(1080, 2400));
+        final EncoderException failure = MediaCodecSessionFactory.encoderFailure(attempt, "configure",
+                new IllegalArgumentException("the encoder rejected 1080x2400"));
+        assertEquals("c2.qti.avc.encoder cannot configure 1080x2400: IllegalArgumentException "
+                + "the encoder rejected 1080x2400", failure.describe());
     }
 
     @Test
