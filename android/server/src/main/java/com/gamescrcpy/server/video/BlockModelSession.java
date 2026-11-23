@@ -42,7 +42,7 @@ final class BlockModelSession implements EncodingSession {
         this.codecThread = codecThread;
         this.keyFrameIntervalSeconds = keyFrameIntervalSeconds;
         this.pump = new BlockModelPump(this::queueFrame, inputHandler::post, new HandlerTimer(inputHandler),
-                System::nanoTime, maxInFlight, maxFps);
+                System::nanoTime, maxInFlight, MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX, maxFps);
         reader.setOnImageAvailableListener(this::imageAvailable, inputHandler);
     }
 
