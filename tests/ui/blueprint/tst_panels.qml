@@ -1058,6 +1058,7 @@ Item {
         }
 
         function test_r10_theReferencesPageSaysWhenNothingWasSearched() {
+            const before = referencesPanel.references
             referencesPanel.references = ({ open: true, scope: "blueprint", name: "", what: "", count: 0, rows: [] })
             wait(0)
             const empty = findChild(referencesPanel, "referencesEmpty")
@@ -1067,6 +1068,8 @@ Item {
             compare(findChild(referencesPanel, "referencesTitle").text, "")
             compare(referencesPanel.Accessible.name, "Nothing searched yet")
             compare(findChild(referencesPanel, "referencesScope").visible, true)
+            referencesPanel.references = before
+            wait(0)
         }
     }
 }

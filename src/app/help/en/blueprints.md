@@ -477,7 +477,7 @@ controls.fire.onPress(() => combo(3));
 
   `./logic.gsbp`, `./library.gsbp` and `./controls/fire.gsbp` all work. On saving, the program writes type declarations for the blueprints (under `types/blueprints`, not shown in the file tree), so the code editor completes and checks them; a public waiting function returns a Promise and is awaited. A public event dispatcher is called directly to fire it.
 
-- **A blueprint uses code**: the functions of the code function library are blocks (see [Function libraries](#library)). Components written in code can be placed on the picture too, and a blueprint reads their key, switch and position members.
+- **A blueprint uses code**: the functions of the code function library are blocks (see [Function libraries](help:blueprints#library)). Components written in code can be placed on the picture too, and a blueprint reads their key, switch and position members.
 - **Events declared in code**: as with an Unreal delegate, code declares the event and blueprints handle it.
 
 ```ts title="library.ts"
