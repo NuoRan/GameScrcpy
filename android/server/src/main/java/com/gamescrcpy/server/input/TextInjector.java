@@ -18,15 +18,18 @@ public final class TextInjector {
     private final InputInjector injector;
     private final Clipboard clipboard;
     private final Consumer<String> clipboardDenied;
+    private final InjectionReports reports;
     private final KeyCharacterMap keys = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
     private final BlockingQueue<Runnable> tasks = new LinkedBlockingQueue<>();
     private final AtomicInteger pending = new AtomicInteger();
     private boolean deniedReported;
 
-    public TextInjector(InputInjector injector, Clipboard clipboard, Consumer<String> clipboardDenied) {
+    public TextInjector(InputInjector injector, Clipboard clipboard, Consumer<String> clipboardDenied,
+                        InjectionReports reports) {
         this.injector = injector;
         this.clipboard = clipboard;
         this.clipboardDenied = clipboardDenied;
+        this.reports = reports;
         final Thread worker = new Thread(this::work, "gs-text");
         worker.setDaemon(true);
         worker.start();
@@ -40,7 +43,7 @@ public final class TextInjector {
         if (events != null) {
             submit(() -> {
                 for (KeyEvent event : events) {
-                    injector.inject(event, displayId, InputInjector.MODE_ASYNC);
+                    inject(event, displayId, InputInjector.MODE_ASYNC);
                 }
             });
         } else {
@@ -89,8 +92,8 @@ public final class TextInjector {
                 return;
             }
             final long now = SystemClock.uptimeMillis();
-            injector.inject(pasteKey(now, KeyEvent.ACTION_DOWN), displayId, InputInjector.MODE_ASYNC);
-            injector.inject(pasteKey(now, KeyEvent.ACTION_UP), displayId, InputInjector.MODE_WAIT_FOR_FINISH);
+            inject(pasteKey(now, KeyEvent.ACTION_DOWN), displayId, InputInjector.MODE_ASYNC);
+            inject(pasteKey(now, KeyEvent.ACTION_UP), displayId, InputInjector.MODE_WAIT_FOR_FINISH);
             try {
                 clipboard.restore(saved);
             } catch (RuntimeException e) {
@@ -99,6 +102,10 @@ public final class TextInjector {
         } finally {
             clipboard.holdTransientText(false);
         }
+    }
+
+    private boolean inject(KeyEvent event, int displayId, int mode) {
+        return reports.check(injector.inject(event, displayId, mode));
     }
 
     private void reportDenied(String reason) {
