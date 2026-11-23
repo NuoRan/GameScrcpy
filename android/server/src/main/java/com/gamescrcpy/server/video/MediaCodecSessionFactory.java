@@ -25,20 +25,17 @@ import com.gamescrcpy.server.wrappers.PlatformException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class MediaCodecSessionFactory implements EncodingSession.Factory {
 
     static final int KEY_FRAME_INTERVAL_SECONDS = 3600;
     static final int FALLBACK_KEY_FRAME_INTERVAL_SECONDS = 10;
     static final int BLOCK_MODEL_MAX_IN_FLIGHT = 4;
-    static final int BLOCK_MODEL_AWAITING_MAX = 4;
-    static final int BLOCK_MODEL_IMAGE_COUNT = BLOCK_MODEL_MAX_IN_FLIGHT + 3 + BLOCK_MODEL_AWAITING_MAX;
+    static final int BLOCK_MODEL_SPARE_IMAGES = 7;
+    static final int BLOCK_MODEL_IMAGE_COUNT = BLOCK_MODEL_MAX_IN_FLIGHT + BLOCK_MODEL_SPARE_IMAGES;
     static final int INPUT_SURFACE_FPS_LIMIT = 100;
-    static final int MAX_BLOCK_MODEL_FAILURES = 16;
     private static final long REPEAT_FRAME_AFTER_US = 100_000;
     private static final String KEY_MAX_FPS_TO_ENCODER = "max-fps-to-encoder";
     static final String KEY_QTI_LOW_LATENCY = "vendor.qti-ext-enc-low-latency.enable";
@@ -46,7 +43,6 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     private static final int MAX_FPS = 240;
     private static final int PRIORITY = 0;
     private static final long BLOCK_MODEL_USAGE = HardwareBuffer.USAGE_VIDEO_ENCODE;
-    private static final Set<String> blockModelFailures = new LinkedHashSet<>();
 
     static final class EncoderFormat {
         final int frameRate;
@@ -87,25 +83,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         this.blockInput = blockInput;
     }
 
-    static synchronized boolean blockModelFailed(String encoder) {
-        return blockModelFailures.contains(encoder);
-    }
-
-    static synchronized boolean noteBlockModelFailed(String encoder) {
-        if (blockModelFailures.contains(encoder) || blockModelFailures.size() >= MAX_BLOCK_MODEL_FAILURES) {
-            return false;
-        }
-        blockModelFailures.add(encoder);
-        return true;
-    }
-
-    static synchronized void forgetBlockModelFailures() {
-        blockModelFailures.clear();
-    }
-
-    static boolean blockModelWanted(String encoder, int choice, int sdkInt, boolean failedBefore, int peakFps) {
-        if (choice == Options.BLOCK_INPUT_OFF || sdkInt < Build.VERSION_CODES.R || !encoder.startsWith("c2.")
-                || failedBefore) {
+    static boolean blockModelWanted(String encoder, int choice, int sdkInt, int peakFps) {
+        if (choice == Options.BLOCK_INPUT_OFF || sdkInt < Build.VERSION_CODES.R || !encoder.startsWith("c2.")) {
             return false;
         }
         return choice == Options.BLOCK_INPUT_ON || peakFps > INPUT_SURFACE_FPS_LIMIT;
@@ -121,15 +100,19 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
 
     @Override
     public EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
-                                boolean keyFramesOnRequest) throws EncoderException {
+                                boolean keyFramesOnRequest, boolean blockModelAllowed) throws EncoderException {
         final int intervalSeconds = keyFrameIntervalSeconds(keyFramesOnRequest);
-        if (blockModelWanted(attempt.encoder(), blockInput, Build.VERSION.SDK_INT,
-                blockModelFailed(attempt.encoder()), peakFrameRate(display, settings))) {
-            final EncodingSession block = openBlockModel(attempt, display, settings, keyFramesOnRequest,
-                    intervalSeconds);
-            if (block != null) {
-                return block;
+        final String blockModelProblem;
+        if (blockModelAllowed
+                && blockModelWanted(attempt.encoder(), blockInput, Build.VERSION.SDK_INT,
+                        peakFrameRate(display, settings))) {
+            final BlockAttempt block = openBlockModel(attempt, display, settings, keyFramesOnRequest, intervalSeconds);
+            if (block.session() != null) {
+                return block.session();
             }
+            blockModelProblem = block.problem();
+        } else {
+            blockModelProblem = null;
         }
         MediaCodec codec;
         try {
@@ -144,7 +127,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
             surface = codec.createInputSurface();
             projection = project(display, attempt, surface);
             codec.start();
-            return new Session(codec, surface, projection, intervalSeconds);
+            return new Session(codec, surface, projection, intervalSeconds, blockModelProblem);
         } catch (EncoderException e) {
             release(projection, surface, codec);
             throw e;
@@ -164,10 +147,13 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         }
     }
 
-    private EncodingSession openBlockModel(EncoderLadder.Attempt attempt, DisplaySnapshot display,
-                                           VideoSettings settings, boolean keyFramesOnRequest, int intervalSeconds) {
+    private record BlockAttempt(EncodingSession session, String problem) {
+    }
+
+    private BlockAttempt openBlockModel(EncoderLadder.Attempt attempt, DisplaySnapshot display,
+                                        VideoSettings settings, boolean keyFramesOnRequest, int intervalSeconds) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            return null;
+            return new BlockAttempt(null, null);
         }
         MediaCodec codec = null;
         ImageReader reader = null;
@@ -196,10 +182,10 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
             projection = project(display, attempt, reader.getSurface());
             session.attach(projection);
             Log.i(attempt.encoder() + " hands frames to the encoder through the block model");
-            return session;
+            return new BlockAttempt(session, null);
         } catch (IOException | RuntimeException | PlatformException | EncoderException e) {
-            Log.i(attempt.encoder() + " cannot use the block model (" + describe(e) + "); using the input surface");
-            noteBlockModelFailed(attempt.encoder());
+            final String problem = attempt.encoder() + " cannot use the block model (" + describe(e) + ")";
+            Log.i(problem + "; using the input surface");
             if (projection != null) {
                 projection.run();
             }
@@ -222,7 +208,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                     codec.release();
                 }
             }
-            return null;
+            return new BlockAttempt(null, problem);
         }
     }
 
@@ -448,13 +434,21 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         private final Output output = new Output();
         private final ParameterFailures failures = new ParameterFailures();
+        private final String blockModelProblem;
         private boolean endPending;
 
-        Session(MediaCodec codec, Surface surface, Runnable projection, int keyFrameIntervalSeconds) {
+        Session(MediaCodec codec, Surface surface, Runnable projection, int keyFrameIntervalSeconds,
+                String blockModelProblem) {
             this.codec = codec;
             this.surface = surface;
             this.projection = projection;
             this.keyFrameIntervalSeconds = keyFrameIntervalSeconds;
+            this.blockModelProblem = blockModelProblem;
+        }
+
+        @Override
+        public String fallbackReason() {
+            return blockModelProblem;
         }
 
         @Override

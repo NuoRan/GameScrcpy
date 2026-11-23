@@ -50,6 +50,8 @@ final class FakeEncoding {
         final List<EncodingSession.Output> outputs = new ArrayList<>();
         boolean silent;
         boolean failAfterOutputs;
+        String blockModelProblem;
+        long skipped;
         String outputFormat = "latency 1, key frame interval 3600 s";
 
         Script config() {
@@ -90,8 +92,11 @@ final class FakeEncoding {
         final List<String> calls = Collections.synchronizedList(new ArrayList<>());
         final BlockingQueue<Long> deadlines = new LinkedBlockingQueue<>();
         final boolean keyFramesOnRequest;
+        final String blockModelProblem;
         volatile boolean closed;
         volatile boolean refusesBitrate;
+        private volatile long skipped;
+        private final boolean blockModelRequested;
 
         long awaitDeadline() throws InterruptedException {
             final Long deadline = deadlines.poll(WAIT_SECONDS, TimeUnit.SECONDS);
@@ -102,14 +107,35 @@ final class FakeEncoding {
         }
 
         Session(EncoderLadder.Attempt attempt, VideoSettings settings, Script script, int id, List<String> events,
-                boolean keyFramesOnRequest) {
+                boolean keyFramesOnRequest, boolean blockModelTried) {
             this.attempt = attempt;
             this.settings = settings;
             this.script = script;
             this.id = id;
             this.events = events;
             this.keyFramesOnRequest = keyFramesOnRequest;
+            this.blockModelRequested = blockModelTried;
+            this.blockModelProblem = blockModelTried ? script.blockModelProblem : null;
+            this.skipped = script.skipped;
             queue.addAll(script.outputs);
+        }
+
+        boolean blockModelRequested() {
+            return blockModelRequested;
+        }
+
+        @Override
+        public String fallbackReason() {
+            return blockModelProblem;
+        }
+
+        @Override
+        public long skippedFrames() {
+            return skipped;
+        }
+
+        void skip(long frames) {
+            skipped += frames;
         }
 
         @Override
@@ -189,7 +215,8 @@ final class FakeEncoding {
 
         @Override
         public synchronized EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display,
-                                                 VideoSettings settings, boolean keyFramesOnRequest)
+                                                 VideoSettings settings, boolean keyFramesOnRequest,
+                                                 boolean blockModelAllowed)
                 throws EncoderException {
             attempts.add(attempt);
             final Object result = results.isEmpty() ? new Script() : results.poll();
@@ -197,7 +224,8 @@ final class FakeEncoding {
                 throw new EncoderException("cannot start the encoder", new IllegalStateException(message));
             }
             final int id = attempts.size();
-            final Session session = new Session(attempt, settings, (Script) result, id, events, keyFramesOnRequest);
+            final Session session = new Session(attempt, settings, (Script) result, id, events, keyFramesOnRequest,
+                    blockModelAllowed);
             events.add("open " + id);
             opened.add(session);
             return session;

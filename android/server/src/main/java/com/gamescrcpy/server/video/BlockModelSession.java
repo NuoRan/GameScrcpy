@@ -12,7 +12,6 @@ import android.os.HandlerThread;
 import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.MediaClock;
 import java.nio.ByteBuffer;
-import java.util.List;
 
 @SuppressLint({"NewApi", "InlinedApi"})
 final class BlockModelSession implements EncodingSession {
@@ -43,7 +42,7 @@ final class BlockModelSession implements EncodingSession {
         this.codecThread = codecThread;
         this.keyFrameIntervalSeconds = keyFrameIntervalSeconds;
         this.pump = new BlockModelPump(this::queueFrame, inputHandler::post, new HandlerTimer(inputHandler),
-                System::nanoTime, maxInFlight, MediaCodecSessionFactory.BLOCK_MODEL_AWAITING_MAX, maxFps);
+                System::nanoTime, maxInFlight, maxFps);
         reader.setOnImageAvailableListener(this::imageAvailable, inputHandler);
     }
 
@@ -64,11 +63,13 @@ final class BlockModelSession implements EncodingSession {
         try {
             return pump.next(deadlineNanos);
         } catch (EncoderException e) {
-            if (MediaCodecSessionFactory.noteBlockModelFailed(encoder)) {
-                throw new BlockModelException("the block model stopped", e);
-            }
-            throw e;
+            throw new BlockModelException("the block model stopped", e);
         }
+    }
+
+    @Override
+    public long skippedFrames() {
+        return pump.skippedFrames();
     }
 
     @Override
@@ -133,7 +134,8 @@ final class BlockModelSession implements EncodingSession {
             reader.setOnImageAvailableListener(null, null);
         } catch (RuntimeException ignored) {
         }
-        for (Output leftover : pump.close()) {
+        final BlockModelPump.Closing closing = pump.close();
+        for (Output leftover : closing.outputs()) {
             if (leftover.payload instanceof MediaCodec.LinearBlock block) {
                 try {
                     block.recycle();
@@ -155,15 +157,20 @@ final class BlockModelSession implements EncodingSession {
         if (inputThread.isAlive() || codecThread.isAlive()) {
             Log.w("the block model threads did not stop within " + JOIN_MILLIS + " ms");
         }
-        reader.close();
         try {
             codec.stop();
         } catch (IllegalStateException ignored) {
         }
-        codec.release();
-        if (Log.enabled(Log.Level.DEBUG)) {
-            Log.d("block model input closed with " + pump.droppedFrames() + " frames dropped");
+        for (BlockModelPump.Image image : closing.images()) {
+            try {
+                image.close();
+            } catch (IllegalStateException ignored) {
+            }
         }
+        reader.close();
+        codec.release();
+        Log.i("block model input closed after " + pump.skippedFrames() + " skipped and " + pump.droppedFrames()
+                + " dropped source frames");
     }
 
     private boolean setParameters(ParameterFailures.Parameter parameter, Bundle parameters) {
@@ -183,6 +190,7 @@ final class BlockModelSession implements EncodingSession {
         try {
             image = source.acquireLatestImage();
         } catch (IllegalStateException e) {
+            pump.skippedFrame();
             return;
         }
         if (image != null) {

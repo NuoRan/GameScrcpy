@@ -21,12 +21,20 @@ public interface EncodingSession extends AutoCloseable {
 
     interface Factory {
         EncodingSession open(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings settings,
-                             boolean keyFramesOnRequest) throws EncoderException;
+                             boolean keyFramesOnRequest, boolean blockModelAllowed) throws EncoderException;
     }
 
     Output next(long deadlineNanos) throws EncoderException;
 
     void release(Output output);
+
+    default String fallbackReason() {
+        return null;
+    }
+
+    default long skippedFrames() {
+        return 0;
+    }
 
     void interrupt();
 

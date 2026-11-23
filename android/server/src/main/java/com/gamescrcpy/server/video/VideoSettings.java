@@ -39,7 +39,8 @@ public record VideoSettings(int displayId, VideoCodec codec, int maxSize, int ma
         return new VideoSettings(displayId, codec, maxSize, maxFps, bitrate, intraRefreshMs, newPriority);
     }
 
-    boolean sameLadder(VideoSettings other) {
-        return other != null && codec == other.codec && maxSize == other.maxSize && displayId == other.displayId;
+    boolean sameEncoding(VideoSettings other) {
+        return other != null && codec == other.codec && maxSize == other.maxSize && displayId == other.displayId
+                && maxFps == other.maxFps && priority == other.priority;
     }
 }
