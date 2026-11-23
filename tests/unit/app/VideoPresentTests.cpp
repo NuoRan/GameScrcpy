@@ -1,4 +1,6 @@
+#include "PresentClock.h"
 #include "VideoGeometry.h"
+#include "VideoRenderNode.h"
 
 #include <gs/media/VideoDecoder.h>
 #include <gs/render/FrameSlot.h>
@@ -6,19 +8,26 @@
 
 #include <doctest/doctest.h>
 
+#include <QByteArray>
 #include <QRectF>
 #include <QSGNode>
 #include <QSGRenderNode>
 #include <QSize>
+#include <QtGlobal>
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
+#include <d3d11.h>
+
 using gs::media::VideoFrame;
 using gs::render::croppedSize;
 using gs::render::fitted;
 using gs::render::FrameSlot;
+using gs::render::HardwareSurface;
+using gs::render::hardwareSurfaceOf;
+using gs::render::PresentClock;
 using gs::render::VideoItem;
 
 namespace {
@@ -88,4 +97,40 @@ TEST_CASE("ADR-0114: a picture is fitted and cropped before fitting")
     CHECK(croppedSize(QSize(1920, 1080), QRectF(0.0, 0.0, 1.0, 0.5)) == QSize(1920, 540));
     CHECK(fitted(croppedSize(QSize(1920, 1080), QRectF(0.5, 0.0, 0.5, 1.0)), QRectF(0.0, 0.0, 480.0, 540.0)) ==
           QRectF(0.0, 0.0, 480.0, 540.0));
+}
+
+TEST_CASE("R10: the present clock leaves the swap chain alone, whatever GS_PRESENT_NEWEST says")
+{
+    const QByteArray before = qgetenv("GS_PRESENT_NEWEST");
+    const bool had = qEnvironmentVariableIsSet("GS_PRESENT_NEWEST");
+    qputenv("GS_PRESENT_NEWEST", QByteArrayLiteral("1"));
+    {
+        PresentClock clock;
+        int samples = 0;
+        clock.setSink([&samples](const PresentClock::Sample&, gs::render::PresentationMode) { ++samples; });
+        CHECK_FALSE(clock.attach(nullptr));
+        clock.drew(1'000, 500, 400);
+        clock.afterFrame();
+        CHECK(samples == 0);
+        clock.detach();
+        clock.afterFrame();
+        CHECK(samples == 0);
+    }
+    if (had) {
+        qputenv("GS_PRESENT_NEWEST", before);
+    } else {
+        qunsetenv("GS_PRESENT_NEWEST");
+    }
+}
+
+TEST_CASE("R10: a hardware frame that cannot be sampled as it is goes through the CPU instead of vanishing")
+{
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV12, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Sampled);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV12, 0) == HardwareSurface::Staged);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV12, D3D11_BIND_RENDER_TARGET) == HardwareSurface::Staged);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_P010, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Staged);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_P010, 0) == HardwareSurface::Staged);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_B8G8R8A8_UNORM, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_R10G10B10A2_UNORM, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV11, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
 }
