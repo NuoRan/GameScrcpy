@@ -305,6 +305,13 @@ gs_add_unit_test(gs_tsstrip_tests
 )
 target_include_directories(gs_tsstrip_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/tsstrip/src")
 
+gs_add_unit_test(gs_script_check_tests
+    SOURCES
+        unit/cli/ScriptCheckFailureTests.cpp
+        "${PROJECT_SOURCE_DIR}/src/cli/ScriptCheckFailure.cpp"
+)
+target_include_directories(gs_script_check_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/cli")
+
 gs_add_unit_test(gs_adb_tests
     SOURCES
         unit/adb/AdbClientTests.cpp

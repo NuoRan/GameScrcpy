@@ -1,6 +1,7 @@
 #include "ScriptTools.h"
 
 #include "ScriptBlueprints.h"
+#include "ScriptCheckFailure.h"
 #include "ScriptProject.h"
 
 #include <gs/ext/Package.h>
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <format>
 #include <iostream>
 #include <iterator>
 #include <map>
@@ -31,6 +33,8 @@ namespace gs::cli {
 namespace {
 
 namespace fs = std::filesystem;
+
+constexpr DWORD kCompilerBudget = kCompilerBudgetSeconds * 1000;
 
 constexpr std::string_view kMainTs = R"ts(export async function start({ signal }: TaskContext): Promise<void> {
     log.info("started on", device.info().model);
@@ -79,6 +83,12 @@ struct Problem {
     std::string graph;
     std::string node;
     std::string pin;
+};
+
+struct ProcessResult {
+    DWORD exitCode = 0;
+    std::string output;
+    bool timedOut = false;
 };
 
 int usage(std::string_view text)
@@ -160,7 +170,13 @@ std::string extensionDeclarations()
     return script::extensionTypes(scannedNodes());
 }
 
-std::optional<std::string> runProcess(const fs::path& program, const std::wstring& arguments, const fs::path& folder)
+struct ProcessResult {
+    DWORD exitCode = 0;
+    std::string output;
+    bool timedOut = false;
+};
+
+std::optional<ProcessResult> runProcess(const fs::path& program, const std::wstring& arguments, const fs::path& folder)
 {
     SECURITY_ATTRIBUTES security{sizeof(security), nullptr, TRUE};
     HANDLE readEnd = nullptr;
@@ -180,20 +196,28 @@ std::optional<std::string> runProcess(const fs::path& program, const std::wstrin
     const BOOL created = CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
                                         folder.c_str(), &startup, &process);
     CloseHandle(writeEnd);
-    std::optional<std::string> output;
+    std::optional<ProcessResult> result;
     if (created) {
-        output.emplace();
+        result.emplace();
         char buffer[4096];
         DWORD read = 0;
         while (ReadFile(readEnd, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
-            output->append(buffer, read);
+            result->output.append(buffer, read);
         }
-        WaitForSingleObject(process.hProcess, INFINITE);
+        if (WaitForSingleObject(process.hProcess, kCompilerBudget) != WAIT_OBJECT_0) {
+            TerminateProcess(process.hProcess, 1);
+            WaitForSingleObject(process.hProcess, 5000);
+            result->timedOut = true;
+        }
+        DWORD code = 0;
+        if (GetExitCodeProcess(process.hProcess, &code) != 0) {
+            result->exitCode = code;
+        }
         CloseHandle(process.hProcess);
         CloseHandle(process.hThread);
     }
     CloseHandle(readEnd);
-    return output;
+    return result;
 }
 
 std::pair<int, int> lineColumn(std::string_view code, std::size_t offset)
@@ -531,30 +555,39 @@ void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, co
     if (!locale.empty()) {
         arguments += L" --locale " + std::wstring(locale.begin(), locale.end());
     }
-    const std::optional<std::string> output = runProcess(compiler, arguments, folder);
+    const std::optional<ProcessResult> result = runProcess(compiler, arguments, folder);
     fs::remove_all(scratch, error);
-    if (!output) {
+    if (!result) {
         problems.push_back({"", 0, 0, "error", "GS-CHECK-001", "the TypeScript compiler did not start", "check"});
         return;
     }
     static const std::regex located(R"(^(.+)\((\d+),(\d+)\): (error|warning) (TS\d+): (.*)$)");
     static const std::regex general(R"(^(error|warning) (TS\d+): (.*)$)");
+    std::size_t parsed = 0;
     std::size_t start = 0;
-    while (start < output->size()) {
-        std::size_t end = output->find('\n', start);
+    while (start < result->output.size()) {
+        std::size_t end = result->output.find('\n', start);
         if (end == std::string::npos) {
-            end = output->size();
+            end = result->output.size();
         }
-        std::string line = output->substr(start, end - start);
+        std::string line = result->output.substr(start, end - start);
         start = end + 1;
         std::erase(line, '\r');
         std::smatch match;
         if (std::regex_match(line, match, located)) {
             problems.push_back({match[1].str(), std::stoi(match[2].str()), std::stoi(match[3].str()), match[4].str(),
                                 match[5].str(), match[6].str(), "types"});
+            ++parsed;
         } else if (std::regex_match(line, match, general)) {
             problems.push_back({"", 0, 0, match[1].str(), match[2].str(), match[3].str(), "types"});
+            ++parsed;
         }
+    }
+    if (const std::optional<CheckProblem> failed = compilerFailureOf(
+            CompilerRun{.exitCode = result->exitCode, .output = result->output, .timedOut = result->timedOut},
+            parsed);
+        failed) {
+        problems.push_back({"", 0, 0, "error", failed->code, failed->message, "check"});
     }
 }
 

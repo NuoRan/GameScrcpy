@@ -757,6 +757,14 @@ TEST_CASE("check messages that the program knows are translated, others are kept
           QStringLiteral("anything"));
     CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS0100"), QStringLiteral("expected ')'")) ==
           QStringLiteral("Syntax error: expected ')'"));
+    CHECK(gs::app::localizedCheckMessage(
+              QStringLiteral("GS-CHECK-001"),
+              QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option")) ==
+          QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option"));
+    CHECK(gs::app::localizedCheckMessage(
+              QStringLiteral("GS-CHECK-001"),
+              QStringLiteral("the TypeScript compiler did not finish within 180 seconds")) ==
+          QStringLiteral("the TypeScript compiler did not finish within 180 seconds"));
 }
 
 TEST_CASE("R10: a broken profile or resources file says where the problem is")

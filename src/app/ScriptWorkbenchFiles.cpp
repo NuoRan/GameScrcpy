@@ -365,6 +365,8 @@ QString localizedCheckMessage(const QString& code, const QString& message)
     static constexpr Known kKnown[] = {
         {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler is missing next to gs.exe (typescript/tsc.exe); reinstall GameScrcpy")},
         {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler did not start")},
+        {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler failed (exit code %1): %2")},
+        {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler did not finish within %1 seconds")},
         {"GS-CHECK-002", QT_TRANSLATE_NOOP("ScriptCheck", "the project has no tsconfig.json; run gs new in an empty folder to get one")},
         {"GS-CHECK-003", QT_TRANSLATE_NOOP("ScriptCheck", "cannot write the temporary type-check files")},
         {"GS-CHECK-004", QT_TRANSLATE_NOOP("ScriptCheck", "the file cannot be read")},
@@ -394,6 +396,22 @@ QString localizedCheckMessage(const QString& code, const QString& message)
     }
     if (code == QStringLiteral("GS0100")) {
         return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(message);
+    }
+    if (code == QStringLiteral("GS-CHECK-001")) {
+        static const QString failed = QStringLiteral("the TypeScript compiler failed (exit code ");
+        if (message.startsWith(failed)) {
+            const qsizetype close = message.indexOf(QStringLiteral("): "), failed.size());
+            if (close > 0) {
+                return QCoreApplication::translate("ScriptCheck", "the TypeScript compiler failed (exit code %1): %2")
+                    .arg(message.mid(failed.size(), close - failed.size()), message.mid(close + 3));
+            }
+        }
+        static const QString tooSlow = QStringLiteral("the TypeScript compiler did not finish within ");
+        const QString tail = QStringLiteral(" seconds");
+        if (message.startsWith(tooSlow) && message.endsWith(tail)) {
+            return QCoreApplication::translate("ScriptCheck", "the TypeScript compiler did not finish within %1 seconds")
+                .arg(message.mid(tooSlow.size(), message.size() - tooSlow.size() - tail.size()));
+        }
     }
     if (code == QStringLiteral("GS-CHECK-005") || code == QStringLiteral("GS-CHECK-007")) {
         const qsizetype colon = message.indexOf(QStringLiteral(": "));
