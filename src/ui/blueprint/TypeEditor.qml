@@ -276,11 +276,11 @@ T.Popup {
                                 bare: true
                                 dense: true
                                 mono: true
-                                text: fieldRow.fieldName
+                                value: fieldRow.fieldName
                                 Accessible.name: qsTr("Field name")
-                                onEditingFinished: {
-                                    if (text !== fieldRow.fieldName)
-                                        editor.edit("field." + fieldRow.fieldName + ".name", text)
+                                onEdited: entered => {
+                                    if (entered !== fieldRow.fieldName)
+                                        editor.edit("field." + fieldRow.fieldName + ".name", entered)
                                 }
                             }
 
@@ -440,9 +440,9 @@ T.Popup {
 
                             objectName: "bpTypeOptionName_" + optionRow.index
                             width: parent.width - removeOption.width - parent.spacing
-                            text: optionRow.modelData ?? ""
+                            value: optionRow.modelData ?? ""
                             Accessible.name: qsTr("Option")
-                            onEditingFinished: editor.edit("option." + optionRow.modelData, optionName.text)
+                            onEdited: entered => editor.edit("option." + optionRow.modelData, entered)
                         }
 
                         Button {
@@ -492,10 +492,10 @@ T.Popup {
                             id: memberName
 
                             width: (parent.width - privateSwitch.width - removeMember.width - 2 * parent.spacing) * 0.62
-                            text: memberRow.modelData.name ?? ""
+                            value: memberRow.modelData.name ?? ""
                             Accessible.name: qsTr("Name")
-                            onEditingFinished: editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".name",
-                                                           memberName.text)
+                            onEdited: entered => editor.edit(memberRow.memberKind + "." + memberRow.modelData.name + ".name",
+                                                             entered)
                         }
 
                         Text {
@@ -578,13 +578,13 @@ T.Popup {
                             id: paramName
 
                             width: parent.width - removeParam.width - parent.spacing
-                            text: paramRow.modelData.name ?? ""
+                            value: paramRow.modelData.name ?? ""
                             placeholderText: qsTr("Constructor parameter")
                             Accessible.name: qsTr("Constructor parameter")
-                            onEditingFinished: {
-                                if (paramName.text !== "" && paramName.text !== (paramRow.modelData.name ?? "")) {
+                            onEdited: entered => {
+                                if (entered !== "" && entered !== (paramRow.modelData.name ?? "")) {
                                     editor.edit("ctor.remove." + paramRow.modelData.name, "")
-                                    editor.edit("addCtorParam", ({ name: paramName.text, type: "" }))
+                                    editor.edit("addCtorParam", ({ name: entered, type: "" }))
                                 }
                             }
                         }

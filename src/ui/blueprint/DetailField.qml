@@ -311,21 +311,20 @@ Column {
         TextField {
             id: textField
 
-            property bool sent: false
-
-            function commit() {
-                if (sent || text === String(field.spec.value ?? ""))
-                    return
-                sent = true
-                field.edited(text)
-            }
-
             objectName: "bpFieldText_" + field.name
-            text: String(field.spec.value ?? "")
+            value: String(field.spec.value ?? "")
             placeholderText: field.unset ? qsTr("Default") : ""
             Accessible.name: field.spec.label ?? ""
-            onAccepted: textField.commit()
-            onEditingFinished: textField.commit()
+            onEdited: entered => field.edited(entered)
+
+            Connections {
+                target: field
+
+                function onProblemChanged() {
+                    if (field.problem !== "")
+                        textField.revert()
+                }
+            }
         }
     }
 
@@ -346,6 +345,7 @@ Column {
 
         ParamEditor {
             spec: field.spec
+            problem: field.problem
             onEdited: value => field.edited(value)
         }
     }

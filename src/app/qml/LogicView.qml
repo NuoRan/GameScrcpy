@@ -966,6 +966,8 @@ Item {
                 visible: blueprintDetails.shown
                 details: blueprintModel.details
                 onFieldEdited: (name, value) => {
+                    blueprintDetails.problemField = ""
+                    blueprintDetails.problemText = ""
                     const problem = blueprintModel.editDetail(name, value)
                     blueprintDetails.problemField = problem === "" ? "" : name
                     blueprintDetails.problemText = problem

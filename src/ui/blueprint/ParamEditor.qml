@@ -9,6 +9,7 @@ Column {
 
     property var spec: ({})
     property var rows: []
+    property string problem: ""
     property int opened: -1
 
     readonly property string fieldName: spec.name ?? ""
@@ -23,11 +24,18 @@ Column {
     readonly property string newName: (spec.newName ?? "") !== "" ? String(spec.newName) : "NewParam"
 
     signal edited(var value)
+    signal problemRaised()
 
     spacing: Theme.space.xxs
 
     Component.onCompleted: load()
     onSpecChanged: load()
+    onProblemChanged: {
+        if (problem === "")
+            return
+        load()
+        editor.problemRaised()
+    }
 
     function load() {
         rows = (spec.value ?? []).map(row => Object.assign({}, row))
@@ -175,6 +183,15 @@ Column {
             width: editor.width
             height: head.height + (open ? details.height + Theme.space.sm : 0)
 
+            Connections {
+                target: editor
+
+                function onProblemRaised() {
+                    nameField.revert()
+                    valueField.revert()
+                }
+            }
+
             Row {
                 id: head
 
@@ -213,12 +230,12 @@ Column {
                     bare: true
                     dense: true
                     mono: true
-                    text: entry.name
+                    value: entry.name
                     placeholderText: editor.newName
                     Accessible.name: qsTr("Name")
-                    onEditingFinished: {
-                        if (text !== entry.name)
-                            editor.change(entry.index, { name: text }, [])
+                    onEdited: entered => {
+                        if (entered !== entry.name)
+                            editor.change(entry.index, { name: entered }, [])
                     }
                 }
 
@@ -379,13 +396,13 @@ Column {
                             width: list.width
                             dense: true
                             mono: true
-                            text: editor.defaultText(entry.modelData)
+                            value: editor.defaultText(entry.modelData)
                             placeholderText: editor.defaultPlaceholder(entry.modelData)
                             suffix: entry.base === "duration" ? qsTr("ms") : ""
                             Accessible.name: qsTr("Default value")
-                            onEditingFinished: {
-                                if (text !== editor.defaultText(entry.modelData))
-                                    editor.change(entry.index, { defaultText: text }, ["default"])
+                            onEdited: entered => {
+                                if (entered !== editor.defaultText(entry.modelData))
+                                    editor.change(entry.index, { defaultText: entered }, ["default"])
                             }
                         }
                     }
