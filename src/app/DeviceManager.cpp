@@ -7304,6 +7304,7 @@ void DeviceManager::syncLanService()
     if (!listen) {
         if (m_companionLan != nullptr) {
             m_companionLan->stop();
+            m_companionLan->detachHandler();
             base::Reaper::shared().retire(std::move(m_companionLan));
         }
     } else {

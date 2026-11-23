@@ -35,9 +35,10 @@ public:
 
     void frame(const protocol::TouchFrame& frame, bool sent)
     {
-        if (!m_out.is_open()) {
+        if (!m_enabled.load(std::memory_order_relaxed)) {
             return;
         }
+        const std::lock_guard guard(m_mutex);
         const std::int64_t now = steadyMicros();
         for (const protocol::TouchPoint& point : frame.points) {
             m_out << now << ' ' << (sent ? 's' : 'x') << ' ' << static_cast<int>(point.pointerId) << ' '
@@ -51,9 +52,12 @@ private:
         const QString path = qEnvironmentVariable("GS_TOUCH_TRACE");
         if (!path.isEmpty()) {
             m_out.open(std::filesystem::path(path.toStdWString()), std::ios::out | std::ios::app);
+            m_enabled.store(m_out.is_open(), std::memory_order_relaxed);
         }
     }
 
+    std::mutex m_mutex;
+    std::atomic<bool> m_enabled{false};
     std::ofstream m_out;
 };
 
