@@ -367,12 +367,12 @@ QVariantMap supersededProblem(const ext::Version& version)
                        ExtensionHost::tr("The same version is built in, so this copy is not used. You can remove it."));
 }
 
-QVariantMap stepTimeoutProblem(std::uint64_t count)
+QVariantMap stepLateProblem(std::uint64_t count)
 {
-    return hostProblem(ext::Severity::Warning, QStringLiteral("step-timeout"),
-                       ExtensionHost::tr("Component steps timed out: %1").arg(static_cast<qulonglong>(count)),
-                       ExtensionHost::tr("A step has a few milliseconds to finish; one that takes longer is "
-                                         "dropped and the control lets go of the phone."));
+    return hostProblem(ext::Severity::Warning, QStringLiteral("step-late"),
+                       ExtensionHost::tr("Component steps missed a frame: %1").arg(static_cast<qulonglong>(count)),
+                       ExtensionHost::tr("A step that takes longer than half a frame is applied on a later frame; "
+                                         "the control keeps holding the phone in the meantime."));
 }
 
 QString hintOf(ext::Code code)
@@ -1572,9 +1572,9 @@ QVariantList ExtensionHost::entries() const
         }
         if (extension->manifest) {
             if (const NativeExtensions* native = NativeExtensions::instance()) {
-                const std::uint64_t skipped = native->skippedSteps(extension->manifest->id);
-                if (skipped > 0) {
-                    problems.append(stepTimeoutProblem(skipped));
+                const std::uint64_t late = native->lateSteps(extension->manifest->id);
+                if (late > 0) {
+                    problems.append(stepLateProblem(late));
                 }
             }
         }

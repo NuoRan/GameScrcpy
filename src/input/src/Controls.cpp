@@ -1201,17 +1201,17 @@ bool BehaviorComponent::touching() const noexcept
 
 void BehaviorComponent::finish(ModuleStatus status, const ModuleOutput& result, Microseconds now, TouchOutput& out)
 {
-    if (status != ModuleStatus::Ok) {
+    if (status == ModuleStatus::Failed) {
         lift(out);
         m_held.clear();
         m_wake.reset();
         m_frameAt.reset();
         m_instance->reset();
-        if (status == ModuleStatus::Failed) {
-            m_stopped = true;
-            m_trouble = ModuleTroubleKind::Stopped;
-            return;
-        }
+        m_stopped = true;
+        m_trouble = ModuleTroubleKind::Stopped;
+        return;
+    }
+    if (status == ModuleStatus::Late) {
         plan(now);
         return;
     }

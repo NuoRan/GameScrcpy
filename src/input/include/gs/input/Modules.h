@@ -50,7 +50,7 @@ struct ModuleOutput {
     bool fresh = false;
 };
 
-enum class ModuleStatus : std::uint8_t { Ok, Skipped, Failed };
+enum class ModuleStatus : std::uint8_t { Ok, Late, Failed };
 
 class AttachmentInstance
 {
@@ -100,6 +100,7 @@ struct ModuleRequest {
     Vec2 position;
     Vec2 unit;
     std::uint64_t seed = 0;
+    Microseconds budget{8'333};
 };
 
 enum class ModuleTroubleKind : std::uint8_t { Missing, Failed, Stopped };

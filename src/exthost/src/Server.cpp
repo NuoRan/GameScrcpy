@@ -45,6 +45,7 @@ constexpr std::size_t kDataWindow = 512 * 1024;
 constexpr auto kRoomRetry = std::chrono::milliseconds(10);
 constexpr std::size_t kMostPathBytes = 4096;
 constexpr std::size_t kMostPermissionBytes = 64;
+constexpr std::size_t kMostQueuedCalls = 16;
 enum Exit : int { kDone = 0, kUsage = 2, kBroken = 3, kNoStart = 4, kNotLoaded = 5 };
 
 std::filesystem::path pathOf(const std::string& text)
@@ -549,13 +550,17 @@ public:
     Worker(const Worker&) = delete;
     Worker& operator=(const Worker&) = delete;
 
-    void push(detail::Message message)
+    [[nodiscard]] bool push(detail::Message message)
     {
         {
             const std::scoped_lock lock(m_mutex);
+            if (m_queue.size() >= kMostQueuedCalls) {
+                return false;
+            }
             m_queue.push_back(std::move(message));
         }
         m_wake.notify_one();
+        return true;
     }
 
 private:
@@ -1593,7 +1598,7 @@ bool instanced(Module& module, Link& link, std::map<std::uint64_t, std::uint64_t
             in.done()) {
             input.call = static_cast<StepCall>(call);
             if (const auto found = instances.find(instance); found != instances.end() && found->second != 0) {
-                answer = module.step(found->second, input);
+                answer = module.step(found->second, input, std::chrono::microseconds{0});
             }
         }
         detail::WireWriter out;
@@ -1740,7 +1745,11 @@ int serve(int argc, wchar_t** argv)
                 taps.push(std::move(message));
             } else if (message.kind == detail::Kind::Call || message.kind == detail::Kind::DeviceList ||
                        message.kind == detail::Kind::DeviceAct || message.kind == detail::Kind::TransportDiscover) {
-                worker.push(std::move(message));
+                if (const std::uint64_t id = message.id; !worker.push(std::move(message))) {
+                    replyTo(link, id,
+                            {CallStatus::Unavailable, {},
+                             "the extension is busy with " + std::to_string(kMostQueuedCalls) + " earlier calls"});
+                }
             } else if (message.kind == detail::Kind::StreamTaken) {
                 detail::WireReader in(message.payload);
                 std::uint32_t size = 0;
@@ -1751,7 +1760,11 @@ int serve(int argc, wchar_t** argv)
                        message.kind == detail::Kind::StreamClose) {
                 streams.push(std::move(message));
             } else if (message.kind == detail::Kind::SourceList) {
-                worker.push(std::move(message));
+                if (const std::uint64_t id = message.id; !worker.push(std::move(message))) {
+                    replyTo(link, id,
+                            {CallStatus::Unavailable, {},
+                             "the extension is busy with " + std::to_string(kMostQueuedCalls) + " earlier calls"});
+                }
             } else if (message.kind == detail::Kind::VisionRun) {
                 sighted(sights, link, message);
             } else if (message.kind == detail::Kind::Stop) {

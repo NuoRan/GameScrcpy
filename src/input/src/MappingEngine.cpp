@@ -18,6 +18,12 @@ Microseconds milliseconds(std::uint32_t value) noexcept
     return Microseconds{static_cast<long long>(value) * 1000};
 }
 
+Microseconds stepBudgetFor(Microseconds frame) noexcept
+{
+    const Microseconds half = frame / 2;
+    return half.count() > 0 ? half : Microseconds{1'000};
+}
+
 Vec2 offsetBy(Vec2 base, Vec2 delta) noexcept
 {
     return {base.x + delta.x, base.y + delta.y};
@@ -438,7 +444,8 @@ MappingEngine::Component MappingEngine::makeBehavior(const Control& control, con
                                                .params = behavior.params,
                                                .position = mapper.position(control.anchor, control.offset),
                                                .unit = mapper.extent({1.0, 1.0}),
-                                               .seed = moduleSeed(m_config.seed, index, kMostAttachments)},
+                                               .seed = moduleSeed(m_config.seed, index, kMostAttachments),
+                                               .budget = stepBudgetFor(frameTick())},
                                               config.shape);
     }
     if (instance == nullptr) {
@@ -527,7 +534,8 @@ void MappingEngine::addChain(std::size_t index, const Control& control, const Co
                                           .params = params,
                                           .position = position,
                                           .unit = unit,
-                                          .seed = moduleSeed(m_config.seed, index, place)});
+                                          .seed = moduleSeed(m_config.seed, index, place),
+                                          .budget = stepBudgetFor(frameTick())});
         if (instance == nullptr) {
             m_config.modules->trouble({.kind = ModuleTroubleKind::Missing, .module = module, .control = control.id});
             return;

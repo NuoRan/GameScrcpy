@@ -60,8 +60,8 @@ exthost::TouchCommand wireCommand(const FingerCommand& command) noexcept
 ModuleStatus finish(const exthost::StepOutput& result, ModuleOutput& out)
 {
     switch (result.status) {
-    case exthost::StepStatus::Skipped:
-        return ModuleStatus::Skipped;
+    case exthost::StepStatus::Late:
+        return ModuleStatus::Late;
     case exthost::StepStatus::Failed:
         return ModuleStatus::Failed;
     case exthost::StepStatus::Ok:
@@ -96,9 +96,10 @@ ModuleStatus finish(const exthost::StepOutput& result, ModuleOutput& out)
 class HostInstance
 {
 public:
-    HostInstance(std::shared_ptr<exthost::Module> host, std::uint64_t id) noexcept
+    HostInstance(std::shared_ptr<exthost::Module> host, std::uint64_t id, Microseconds budget) noexcept
         : m_host(std::move(host))
         , m_id(id)
+        , m_budget(budget)
     {
     }
 
@@ -110,7 +111,7 @@ public:
     ModuleStatus run(exthost::StepInput step, ModuleOutput& out)
     {
         step.wakeAt = out.wakeAt ? wireTime(*out.wakeAt) : 0;
-        return finish(m_host->step(m_id, step), out);
+        return finish(m_host->step(m_id, step, m_budget), out);
     }
 
     void reset() { m_host->resetInstance(m_id); }
@@ -118,13 +119,14 @@ public:
 private:
     std::shared_ptr<exthost::Module> m_host;
     std::uint64_t m_id = 0;
+    Microseconds m_budget;
 };
 
 class HostAttachment final : public input::AttachmentInstance
 {
 public:
-    HostAttachment(std::shared_ptr<exthost::Module> host, std::uint64_t id)
-        : m_instance(std::move(host), id)
+    HostAttachment(std::shared_ptr<exthost::Module> host, std::uint64_t id, Microseconds budget)
+        : m_instance(std::move(host), id, budget)
     {
     }
 
@@ -159,8 +161,8 @@ private:
 class HostBehavior final : public input::BehaviorInstance
 {
 public:
-    HostBehavior(std::shared_ptr<exthost::Module> host, std::uint64_t id)
-        : m_instance(std::move(host), id)
+    HostBehavior(std::shared_ptr<exthost::Module> host, std::uint64_t id, Microseconds budget)
+        : m_instance(std::move(host), id, budget)
     {
     }
 
@@ -264,7 +266,7 @@ std::unique_ptr<input::AttachmentInstance> ExtensionModules::attachment(const in
     if (id == 0) {
         return nullptr;
     }
-    return std::make_unique<HostAttachment>(entry->host, id);
+    return std::make_unique<HostAttachment>(entry->host, id, request.budget);
 }
 
 std::unique_ptr<input::BehaviorInstance> ExtensionModules::behavior(const input::ModuleRequest& request,
@@ -279,7 +281,7 @@ std::unique_ptr<input::BehaviorInstance> ExtensionModules::behavior(const input:
         return nullptr;
     }
     shape = entry->shape;
-    return std::make_unique<HostBehavior>(entry->host, id);
+    return std::make_unique<HostBehavior>(entry->host, id, request.budget);
 }
 
 void ExtensionModules::trouble(const input::ModuleTrouble& trouble)

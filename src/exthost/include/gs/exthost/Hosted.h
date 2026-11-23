@@ -21,7 +21,6 @@ struct HostedOptions {
     std::filesystem::path store;
     std::vector<std::string> granted;
     std::chrono::milliseconds budget{100};
-    std::chrono::microseconds stepLimit{2'000};
     std::chrono::milliseconds readyWait{2'000};
     std::chrono::milliseconds startLimit{30'000};
     std::chrono::milliseconds hangLimit{2'000};
@@ -85,10 +84,11 @@ public:
     [[nodiscard]] bool queued() const noexcept override { return true; }
     [[nodiscard]] std::uint64_t openInstance(InstanceKind kind, std::size_t index, std::string_view params,
                                              std::uint64_t seed) override;
-    [[nodiscard]] StepOutput step(std::uint64_t instance, const StepInput& input) override;
+    [[nodiscard]] StepOutput step(std::uint64_t instance, const StepInput& input,
+                                  std::chrono::microseconds budget = kDefaultStepBudget) override;
     void resetInstance(std::uint64_t instance) override;
     void closeInstance(std::uint64_t instance) override;
-    [[nodiscard]] std::uint64_t skippedSteps() const noexcept override;
+    [[nodiscard]] std::uint64_t lateSteps() const noexcept override;
     [[nodiscard]] std::uint64_t startJob(std::size_t job, std::string_view args, JobEvents events) override;
     void cancelJob(std::uint64_t job) override;
     void setSettings(std::string_view json) override;

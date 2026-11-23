@@ -163,10 +163,10 @@ private:
 class Glide final : public AttachmentInstance
 {
 public:
-    Glide(int& resets, int& skippedWakes, int& skippedMoves)
+    Glide(int& resets, int& lateWakes, int& lateMoves)
         : m_resets(resets)
-        , m_skippedWakes(skippedWakes)
-        , m_skippedMoves(skippedMoves)
+        , m_lateWakes(lateWakes)
+        , m_lateMoves(lateMoves)
     {
     }
 
@@ -181,9 +181,9 @@ public:
         if (!m_down) {
             return ModuleStatus::Ok;
         }
-        if (m_skippedMoves > 0) {
-            --m_skippedMoves;
-            return ModuleStatus::Skipped;
+        if (m_lateMoves > 0) {
+            --m_lateMoves;
+            return ModuleStatus::Late;
         }
         m_finger = command.finger;
         m_target = command.position;
@@ -194,9 +194,9 @@ public:
 
     ModuleStatus wake(Microseconds now, ModuleOutput& out) override
     {
-        if (m_skippedWakes > 0) {
-            --m_skippedWakes;
-            return ModuleStatus::Skipped;
+        if (m_lateWakes > 0) {
+            --m_lateWakes;
+            return ModuleStatus::Late;
         }
         out.commands.push_back({.action = FingerAction::Move, .finger = m_finger, .position = m_target, .at = now});
         return ModuleStatus::Ok;
@@ -210,8 +210,8 @@ public:
 
 private:
     int& m_resets;
-    int& m_skippedWakes;
-    int& m_skippedMoves;
+    int& m_lateWakes;
+    int& m_lateMoves;
     bool m_down = false;
     std::uint32_t m_finger = 0;
     Vec2 m_target;
@@ -525,20 +525,19 @@ TEST_CASE("an attachment delays a key by swallowing it and giving it back when i
     CHECK_FALSE(rig.engine.nextWakeup().has_value());
 }
 
-TEST_CASE("an add-on whose wake goes unanswered lets go of it and the stick finger goes where the stick wants it "
-          "(issue 26)")
+TEST_CASE("R11: an add-on whose wake is late keeps the finger where it left it, is not reset and still works "
+          "afterwards (r11-a7-platform-01)")
 {
     int resets = 0;
-    int skippedWakes = 0;
-    int skippedMoves = 0;
+    int lateWakes = 0;
+    int lateMoves = 0;
     auto factory = std::make_shared<FakeFactory>();
     factory->makers["test.mods/glide"] = [&](const ModuleRequest&) -> std::unique_ptr<AttachmentInstance> {
-        return std::make_unique<Glide>(resets, skippedWakes, skippedMoves);
+        return std::make_unique<Glide>(resets, lateWakes, lateMoves);
     };
     Rig rig(R"([{"id":"move","type":"wasd","inputs":{"up":"KeyW","left":"KeyA"},
                  "attachments":[{"module":"test.mods/glide"}]}])",
             factory);
-    Rig plain(R"([{"id":"move","type":"wasd","inputs":{"up":"KeyW","left":"KeyA"}}])", std::make_shared<FakeFactory>());
 
     rig.engine.buttonDown(source("KeyW"), ms(0));
     rig.engine.tick(ms(8));
@@ -546,53 +545,98 @@ TEST_CASE("an add-on whose wake goes unanswered lets go of it and the stick fing
     rig.engine.tick(ms(28));
     const TouchPoint slanted = rig.recorder.last();
     rig.engine.buttonUp(source("KeyA"), ms(40));
-    skippedWakes = 1;
+    lateWakes = 1;
     rig.engine.tick(ms(48));
 
-    plain.engine.buttonDown(source("KeyW"), ms(0));
-    plain.engine.buttonDown(source("KeyA"), ms(20));
-    plain.engine.buttonUp(source("KeyA"), ms(40));
-    const TouchPoint wanted = plain.recorder.last();
-
-    CHECK(slanted.x != wanted.x);
-    CHECK(rig.recorder.last().x == wanted.x);
-    CHECK(rig.recorder.last().y == wanted.y);
-    CHECK(resets == 1);
+    CHECK(rig.recorder.last().x == slanted.x);
+    CHECK(rig.recorder.last().y == slanted.y);
+    CHECK(resets == 0);
+    CHECK(rig.factory->troubles.empty());
     CHECK_FALSE(rig.engine.nextWakeup().has_value());
+
+    rig.engine.buttonUp(source("KeyW"), ms(60));
+    rig.engine.tick(ms(68));
+    CHECK(rig.recorder.last().x != slanted.x);
+    CHECK(resets == 0);
 }
 
-TEST_CASE("an add-on whose move goes unanswered forgets the wake it asked for, so an old target never comes back "
-          "(issue 26)")
+TEST_CASE("R11: an add-on whose move is late keeps its target and is not reset, so no old target is replayed "
+          "(r11-a7-platform-01)")
 {
     int resets = 0;
-    int skippedWakes = 0;
-    int skippedMoves = 0;
+    int lateWakes = 0;
+    int lateMoves = 0;
     auto factory = std::make_shared<FakeFactory>();
     factory->makers["test.mods/glide"] = [&](const ModuleRequest&) -> std::unique_ptr<AttachmentInstance> {
-        return std::make_unique<Glide>(resets, skippedWakes, skippedMoves);
+        return std::make_unique<Glide>(resets, lateWakes, lateMoves);
     };
     Rig rig(R"([{"id":"move","type":"wasd","inputs":{"up":"KeyW","left":"KeyA"},
                  "attachments":[{"module":"test.mods/glide"}]}])",
             factory);
-    Rig plain(R"([{"id":"move","type":"wasd","inputs":{"up":"KeyW","left":"KeyA"}}])", std::make_shared<FakeFactory>());
 
     rig.engine.buttonDown(source("KeyW"), ms(0));
     rig.engine.tick(ms(8));
     rig.engine.buttonDown(source("KeyA"), ms(20));
-    skippedMoves = 1;
-    rig.engine.buttonUp(source("KeyA"), ms(22));
     rig.engine.tick(ms(28));
+    const TouchPoint slanted = rig.recorder.last();
+    lateMoves = 1;
+    rig.engine.buttonUp(source("KeyA"), ms(40));
+    rig.engine.tick(ms(48));
     rig.engine.tick(ms(60));
 
-    plain.engine.buttonDown(source("KeyW"), ms(0));
-    plain.engine.buttonDown(source("KeyA"), ms(20));
-    plain.engine.buttonUp(source("KeyA"), ms(22));
-    const TouchPoint wanted = plain.recorder.last();
-
-    CHECK(rig.recorder.last().x == wanted.x);
-    CHECK(rig.recorder.last().y == wanted.y);
-    CHECK(resets == 1);
+    CHECK(rig.recorder.last().x == slanted.x);
+    CHECK(rig.recorder.last().y == slanted.y);
+    CHECK(resets == 0);
+    CHECK(rig.factory->troubles.empty());
     CHECK_FALSE(rig.engine.nextWakeup().has_value());
+}
+
+TEST_CASE("R11: a behavior whose frame is late keeps its finger down, is not reset and is not reported as failed "
+          "(r11-a7-platform-01)")
+{
+    auto factory = std::make_shared<FakeFactory>();
+    int resets = 0;
+    int frames = 0;
+    factory->behaviors["test.mods/slow"] = {
+        .shape = {.slotList = {{"press", BehaviorSlotKind::Key}}, .fingers = 1, .frames = true},
+        .input =
+            [](const ModuleEvent& event, ModuleOutput& out) {
+                if (event.kind == ModuleInput::KeyDown) {
+                    out.commands.push_back(
+                        {.action = FingerAction::Down, .finger = 0, .position = {0.4, 0.4}, .at = event.at});
+                } else if (event.kind == ModuleInput::KeyUp) {
+                    out.commands.push_back(
+                        {.action = FingerAction::Up, .finger = 0, .position = {0.4, 0.4}, .at = event.at});
+                }
+                return ModuleStatus::Ok;
+            },
+        .frame =
+            [&frames](Microseconds, ModuleOutput&) {
+                ++frames;
+                return frames == 1 ? ModuleStatus::Late : ModuleStatus::Ok;
+            },
+        .wake = {},
+        .resets = &resets,
+    };
+    Rig rig(R"([{"id":"hold","type":"behavior","behavior":"test.mods/slow","inputs":{"press":"KeyP"}}])", factory);
+    rig.engine.buttonDown(source("KeyP"), ms(0));
+    CHECK(rig.recorder.last().action == TouchAction::Down);
+    CHECK(rig.engine.activeTouches() == 1);
+
+    rig.engine.tick(kFrameTick);
+    CHECK(frames == 1);
+    CHECK(rig.engine.activeTouches() == 1);
+    CHECK(rig.recorder.last().action == TouchAction::Down);
+    CHECK(resets == 0);
+    CHECK(rig.factory->troubles.empty());
+
+    rig.engine.tick(kFrameTick * 2);
+    CHECK(frames == 2);
+    CHECK(rig.engine.activeTouches() == 1);
+    rig.engine.buttonUp(source("KeyP"), ms(40));
+    CHECK(rig.recorder.last().action == TouchAction::Up);
+    CHECK(rig.engine.activeTouches() == 0);
+    CHECK(resets == 0);
 }
 
 TEST_CASE("a wheel notch reaches an attachment as one wheel event and the component as a press (ADR-0105)")

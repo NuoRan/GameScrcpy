@@ -1817,12 +1817,12 @@ std::vector<std::pair<std::string, const exthost::Module*>> NativeExtensions::mo
     return keys;
 }
 
-std::uint64_t NativeExtensions::skippedSteps(std::string_view extension) const
+std::uint64_t NativeExtensions::lateSteps(std::string_view extension) const
 {
     std::uint64_t count = 0;
     for (const auto& [module, host] : moduleKeys()) {
         if (host != nullptr && input::moduleExtension(module) == extension) {
-            count += host->skippedSteps();
+            count += host->lateSteps();
         }
     }
     return count;

@@ -384,10 +384,12 @@ struct StepInput {
     std::uint64_t wakeAt = 0;
 };
 
-enum class StepStatus : std::uint8_t { Ok, Skipped, Failed };
+enum class StepStatus : std::uint8_t { Ok, Late, Failed };
+
+inline constexpr std::chrono::microseconds kDefaultStepBudget{8'333};
 
 struct StepOutput {
-    StepStatus status = StepStatus::Skipped;
+    StepStatus status = StepStatus::Late;
     std::vector<TouchCommand> commands;
     std::vector<InputEvent> events;
     std::uint64_t wakeAt = 0;
@@ -504,10 +506,14 @@ public:
     {
         return 0;
     }
-    [[nodiscard]] virtual StepOutput step(std::uint64_t, const StepInput&) { return {}; }
+    [[nodiscard]] virtual StepOutput step(std::uint64_t, const StepInput&,
+                                          std::chrono::microseconds = kDefaultStepBudget)
+    {
+        return {};
+    }
     virtual void resetInstance(std::uint64_t) {}
     virtual void closeInstance(std::uint64_t) {}
-    [[nodiscard]] virtual std::uint64_t skippedSteps() const noexcept { return 0; }
+    [[nodiscard]] virtual std::uint64_t lateSteps() const noexcept { return 0; }
     [[nodiscard]] virtual std::uint64_t startJob(std::size_t, std::string_view, JobEvents) { return 0; }
     virtual void cancelJob(std::uint64_t) {}
     virtual void setSettings(std::string_view) {}

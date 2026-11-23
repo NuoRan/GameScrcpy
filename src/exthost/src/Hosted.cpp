@@ -45,7 +45,7 @@ constexpr std::size_t kMostContainedTransportChanges = 4;
 constexpr std::size_t kMostContainedSourceChanges = 4;
 constexpr std::size_t kMostContainedInputs = 2 * kMostInputSources * kMostInputEventsPerSecond;
 constexpr std::chrono::seconds kPaceWindow{1};
-constexpr std::chrono::seconds kStepTimeoutLogWindow{60};
+constexpr std::chrono::seconds kLateStepLogWindow{60};
 constexpr std::chrono::seconds kNoticeWindow{10};
 constexpr std::array<std::wstring_view, 14> kContainedVariables{
     L"ComSpec",          L"LOCALAPPDATA",          L"NUMBER_OF_PROCESSORS", L"OS",
@@ -335,12 +335,7 @@ struct HostedModule::Impl {
     explicit Impl(HostedOptions given)
         : options(std::move(given))
         , wake(CreateEventW(nullptr, FALSE, FALSE, nullptr))
-        , stepEvent(CreateEventW(nullptr, FALSE, FALSE, nullptr))
-        , stepTimer(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS))
     {
-        if (stepTimer == nullptr) {
-            stepTimer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
-        }
         claimLink->impl = this;
         if (!options.container.empty()) {
             store.emplace(options.store);
@@ -382,11 +377,6 @@ struct HostedModule::Impl {
         if (wake != nullptr) {
             CloseHandle(wake);
         }
-        for (const HANDLE handle : {stepEvent, stepTimer}) {
-            if (handle != nullptr) {
-                CloseHandle(handle);
-            }
-        }
     }
 
     Impl(const Impl&) = delete;
@@ -399,6 +389,10 @@ struct HostedModule::Impl {
         std::uint64_t seed = 0;
         std::uint64_t generation = 0;
         bool opened = false;
+        std::mutex stepMutex;
+        std::uint64_t pending = 0;
+        std::uint64_t pendingGeneration = 0;
+        bool closing = false;
     };
 
     bool openRemote(std::uint64_t id, Remote& remote)
@@ -417,6 +411,120 @@ struct HostedModule::Impl {
         remote.generation = generation;
         remote.opened = true;
         return true;
+    }
+
+    std::string noteLate(std::chrono::microseconds budget)
+    {
+        if (!steps.note(Steady::now(), kLateStepLogWindow)) {
+            return {};
+        }
+        return std::format("a step did not answer within {} microseconds, {} so far", budget.count(), steps.count);
+    }
+
+    static void mergeStep(StepOutput& older, StepOutput& newer)
+    {
+        if (newer.status == StepStatus::Ok) {
+            older.commands.insert(older.commands.end(), newer.commands.begin(), newer.commands.end());
+            older.events.insert(older.events.end(), newer.events.begin(), newer.events.end());
+            older.fresh = older.fresh || newer.fresh;
+            older.wakeAt = newer.wakeAt;
+            newer = std::move(older);
+            return;
+        }
+        if (newer.status == StepStatus::Late) {
+            newer = std::move(older);
+            return;
+        }
+        newer.fresh = newer.fresh || older.fresh;
+    }
+
+    StepOutput stepRemote(std::uint64_t instance, const StepInput& input, std::chrono::microseconds budget,
+                          std::string& lateLine)
+    {
+        std::shared_ptr<Remote> remote;
+        {
+            const std::scoped_lock lock(mutex);
+            if (state != State::Ready || !channel) {
+                return {.status = StepStatus::Failed};
+            }
+            const auto found = instances.find(instance);
+            if (found == instances.end()) {
+                return {.status = StepStatus::Failed};
+            }
+            remote = found->second;
+        }
+        const std::scoped_lock stepping(remote->stepMutex);
+        std::unique_lock lock(mutex);
+        if (remote->closing || state != State::Ready || !channel) {
+            return {.status = StepStatus::Failed};
+        }
+        std::optional<StepOutput> carried;
+        if (remote->pending != 0) {
+            if (remote->pendingGeneration != generation) {
+                stepAnswers.erase(remote->pending);
+                remote->pending = 0;
+            } else if (const auto answered = stepAnswers.find(remote->pending); answered != stepAnswers.end()) {
+                carried = std::move(answered->second);
+                stepAnswers.erase(answered);
+                remote->pending = 0;
+            } else {
+                lateLine = noteLate(budget);
+                return {.status = StepStatus::Late};
+            }
+        }
+        if (carried && carried->status == StepStatus::Failed) {
+            return std::move(*carried);
+        }
+        bool fresh = false;
+        if (remote->generation != generation) {
+            fresh = remote->opened;
+            if (!openRemote(instance, *remote)) {
+                lateLine = noteLate(budget);
+                return carried ? std::move(*carried) : StepOutput{.status = StepStatus::Late};
+            }
+        }
+        detail::WireWriter payload;
+        payload.u64(instance);
+        payload.u32(static_cast<std::uint32_t>(input.call));
+        payload.u64(input.now);
+        payload.u64(input.wakeAt);
+        payload.event(input.event);
+        payload.command(input.command);
+        const std::uint64_t id = ++nextId;
+        if (!channel->toHost().write(detail::Kind::InstanceCall, id, payload.bytes())) {
+            lateLine = noteLate(budget);
+            return carried ? std::move(*carried) : StepOutput{.status = StepStatus::Late};
+        }
+        remote->pending = id;
+        remote->pendingGeneration = generation;
+        outstanding.emplace(id, Steady::now());
+        const std::uint64_t asked = generation;
+        SetEvent(channel->toHostEvent());
+        const Steady::time_point deadline = Steady::now() + budget;
+        static_cast<void>(changed.wait_until(lock, deadline, [&] {
+            return stepAnswers.contains(id) || state != State::Ready || !channel || remote->closing ||
+                   generation != asked;
+        }));
+        StepOutput result;
+        if (const auto answered = stepAnswers.find(id); answered != stepAnswers.end()) {
+            result = std::move(answered->second);
+            stepAnswers.erase(answered);
+            remote->pending = 0;
+        } else if (remote->closing) {
+            remote->pending = 0;
+            return {.status = StepStatus::Late};
+        } else if (state != State::Ready || !channel || generation != asked) {
+            remote->pending = 0;
+            result = {.status = StepStatus::Failed};
+        } else {
+            lateLine = noteLate(budget);
+            result = {.status = StepStatus::Late};
+        }
+        result.fresh = result.fresh || fresh;
+        if (carried) {
+            mergeStep(*carried, result);
+        }
+        return result;
     }
 
     struct TapRemote {
@@ -603,7 +711,7 @@ struct HostedModule::Impl {
             result.status = static_cast<CallStatus>(status);
             {
                 const std::scoped_lock lock(mutex);
-                outstanding.erase(message.id);
+                lastReply = Steady::now();
                 if (const auto found = answers.find(message.id); found != answers.end()) {
                     found->second = std::move(result);
                 }
@@ -622,12 +730,17 @@ struct HostedModule::Impl {
             if (!in.answer(result) || !in.done()) {
                 result = StepOutput{.status = StepStatus::Failed};
             }
-            const std::scoped_lock lock(mutex);
-            outstanding.erase(message.id);
-            if (stepWaiting != 0 && message.id == stepWaiting) {
-                stepAnswer = std::move(result);
-                SetEvent(stepEvent);
+            {
+                const std::scoped_lock lock(mutex);
+                lastReply = Steady::now();
+                outstanding.erase(message.id);
+                const bool wanted = std::ranges::any_of(
+                    instances, [id = message.id](const auto& entry) { return entry.second->pending == id; });
+                if (wanted) {
+                    stepAnswers.insert_or_assign(message.id, std::move(result));
+                }
             }
+            changed.notify_all();
             return;
         }
         case detail::Kind::TouchLost: {
@@ -1230,6 +1343,8 @@ struct HostedModule::Impl {
                 }
             }
             if (closing || state == State::Stopped) {
+                stepAnswers.clear();
+                changed.notify_all();
                 return;
             }
             for (auto& [id, tap] : taps) {
@@ -1244,9 +1359,7 @@ struct HostedModule::Impl {
                 }
             }
             outstanding.clear();
-            if (stepWaiting != 0) {
-                SetEvent(stepEvent);
-            }
+            stepAnswers.clear();
             lost.assign(sessions.begin(), sessions.end());
             sessions.clear();
             if (!everReady) {
@@ -1337,6 +1450,7 @@ struct HostedModule::Impl {
                 process = instance->process;
                 job = instance->job;
                 launchedAt = Steady::now();
+                lastReply = launchedAt;
                 ++launches;
             }
         }
@@ -1357,15 +1471,17 @@ struct HostedModule::Impl {
             if ((state == State::Starting || state == State::Restarting) && now - launchedAt > options.startLimit) {
                 stuck = true;
             }
-            for (const auto& entry : outstanding) {
-                stuck = stuck || now - entry.second > options.hangLimit;
+            if (!stuck && !outstanding.empty() && now - lastReply > options.hangLimit) {
+                stuck = std::ranges::any_of(outstanding,
+                                            [&](const auto& entry) { return now - entry.second > options.hangLimit; });
             }
             if (stuck && process != nullptr) {
                 TerminateProcess(process, kStoppedExit);
             }
         }
         if (stuck && options.log) {
-            options.log(kWarning, "the extension's process did not answer in time and was stopped");
+            options.log(kWarning, std::format("the extension did not answer for {} ms and its process was stopped",
+                                              options.hangLimit.count()));
         }
     }
 
@@ -1384,7 +1500,6 @@ struct HostedModule::Impl {
             return {CallStatus::Unavailable, {}, "the extension's process is too busy to take the request"};
         }
         answers.emplace(id, std::nullopt);
-        outstanding.emplace(id, Steady::now());
         SetEvent(channel->toHostEvent());
         const bool answered = changed.wait_for(lock, budget, [this, id] { return answers.at(id).has_value(); });
         CallResult result = answered ? std::move(*answers.at(id))
@@ -1427,6 +1542,7 @@ struct HostedModule::Impl {
                    std::format("sent more than {} input events in a second", kMostContainedInputs)};
     HANDLE wake = nullptr;
     Steady::time_point launchedAt = Steady::now();
+    Steady::time_point lastReply = Steady::now();
     ModuleInfo info;
     std::uint64_t nextId = 0;
     std::map<std::uint64_t, std::optional<CallResult>> answers;
@@ -1434,15 +1550,12 @@ struct HostedModule::Impl {
     std::set<std::uint64_t> sessions;
     std::deque<Microseconds> crashTimes;
     int crashCount = 0;
-    std::mutex stepMutex;
-    HANDLE stepEvent = nullptr;
-    HANDLE stepTimer = nullptr;
-    std::uint64_t stepWaiting = 0;
-    std::optional<StepOutput> stepAnswer;
+    std::map<std::uint64_t, StepOutput> stepAnswers;
     std::uint64_t generation = 0;
     detail::StepWatch steps;
+    detail::StepWatch slowCalls;
     std::uint64_t nextInstance = 0;
-    std::map<std::uint64_t, Remote> instances;
+    std::map<std::uint64_t, std::shared_ptr<Remote>> instances;
     std::map<std::uint64_t, JobEvents> jobs;
     struct Stream {
         std::shared_ptr<const StreamEvents> events;
@@ -1548,7 +1661,6 @@ CallResult HostedModule::call(std::size_t node, std::span<const Value> arguments
         return {CallStatus::Unavailable, {}, "the extension's process is too busy to take the call"};
     }
     d.answers.emplace(id, std::nullopt);
-    d.outstanding.emplace(id, Steady::now());
     SetEvent(d.channel->toHostEvent());
     const bool answered = d.changed.wait_for(lock, d.options.budget, [&d, id] { return d.answers.at(id).has_value(); });
     CallResult result =
@@ -1556,6 +1668,15 @@ CallResult HostedModule::call(std::size_t node, std::span<const Value> arguments
                  : CallResult{CallStatus::TooSlow, {},
                               "the node did not answer within " + std::to_string(d.options.budget.count()) + " ms"};
     d.answers.erase(id);
+    std::string slowLine;
+    if (!answered && d.slowCalls.note(Steady::now(), kLateStepLogWindow)) {
+        slowLine = std::format("a node did not answer within {} ms, {} so far", d.options.budget.count(),
+                               d.slowCalls.count);
+    }
+    lock.unlock();
+    if (!slowLine.empty() && d.options.log) {
+        d.options.log(kWarning, slowLine);
+    }
     return result;
 }
 
@@ -1702,87 +1823,27 @@ std::uint64_t HostedModule::openInstance(InstanceKind kind, std::size_t index, s
         return 0;
     }
     const std::uint64_t id = ++d.nextInstance;
-    Impl::Remote& remote = d.instances[id];
-    remote.kind = kind;
-    remote.index = static_cast<std::uint32_t>(index);
-    remote.params = params.empty() ? std::string("{}") : std::string(params);
-    remote.seed = seed;
-    if (d.openRemote(id, remote)) {
+    std::shared_ptr<Impl::Remote> remote = std::make_shared<Impl::Remote>();
+    remote->kind = kind;
+    remote->index = static_cast<std::uint32_t>(index);
+    remote->params = params.empty() ? std::string("{}") : std::string(params);
+    remote->seed = seed;
+    d.instances.emplace(id, remote);
+    if (d.openRemote(id, *remote)) {
         SetEvent(d.channel->toHostEvent());
     }
     return id;
 }
 
-StepOutput HostedModule::step(std::uint64_t instance, const StepInput& input)
+StepOutput HostedModule::step(std::uint64_t instance, const StepInput& input, std::chrono::microseconds budget)
 {
     Impl& d = *m_impl;
-    const std::scoped_lock stepping(d.stepMutex);
-    bool fresh = false;
-    {
-        const std::scoped_lock lock(d.mutex);
-        if (d.state != Impl::State::Ready || !d.channel) {
-            return {.status = StepStatus::Skipped};
-        }
-        const auto found = d.instances.find(instance);
-        if (found == d.instances.end()) {
-            return {.status = StepStatus::Failed};
-        }
-        Impl::Remote& remote = found->second;
-        if (remote.generation != d.generation) {
-            fresh = remote.opened;
-            if (!d.openRemote(instance, remote)) {
-                return {.status = StepStatus::Skipped};
-            }
-        }
-        detail::WireWriter payload;
-        payload.u64(instance);
-        payload.u32(static_cast<std::uint32_t>(input.call));
-        payload.u64(input.now);
-        payload.u64(input.wakeAt);
-        payload.event(input.event);
-        payload.command(input.command);
-        const std::uint64_t id = ++d.nextId;
-        if (!d.channel->toHost().write(detail::Kind::InstanceCall, id, payload.bytes())) {
-            return {.status = StepStatus::Skipped};
-        }
-        d.stepWaiting = id;
-        d.stepAnswer.reset();
-        ResetEvent(d.stepEvent);
-        d.outstanding.emplace(id, Steady::now());
-        SetEvent(d.channel->toHostEvent());
+    std::string lateLine;
+    StepOutput result = d.stepRemote(instance, input, budget, lateLine);
+    if (!lateLine.empty() && d.options.log) {
+        d.options.log(kWarning, lateLine);
     }
-    const auto limit = static_cast<LONGLONG>(d.options.stepLimit.count());
-    LARGE_INTEGER due{};
-    due.QuadPart = -std::max<LONGLONG>(1, limit * 10);
-    const bool armed =
-        d.stepTimer != nullptr && SetWaitableTimer(d.stepTimer, &due, 0, nullptr, nullptr, FALSE) != FALSE;
-    const std::array<HANDLE, 2> waits{d.stepEvent, d.stepTimer};
-    const auto milliseconds = static_cast<DWORD>(std::max<LONGLONG>(1, (limit + 999) / 1000));
-    static_cast<void>(
-        WaitForMultipleObjects(armed ? 2 : 1, waits.data(), FALSE, armed ? milliseconds + 20 : milliseconds));
-    if (armed) {
-        CancelWaitableTimer(d.stepTimer);
-    }
-    std::string timeoutLine;
-    {
-        const std::scoped_lock lock(d.mutex);
-        d.stepWaiting = 0;
-        if (!d.stepAnswer) {
-            if (d.steps.note(Steady::now(), kStepTimeoutLogWindow)) {
-                timeoutLine = std::format("a step timed out after {} microseconds, {} so far",
-                                          d.options.stepLimit.count(), d.steps.count);
-            }
-        } else {
-            StepOutput result = std::move(*d.stepAnswer);
-            d.stepAnswer.reset();
-            result.fresh = fresh;
-            return result;
-        }
-    }
-    if (!timeoutLine.empty() && d.options.log) {
-        d.options.log(kWarning, timeoutLine);
-    }
-    return {.status = StepStatus::Skipped};
+    return result;
 }
 
 void HostedModule::resetInstance(std::uint64_t instance)
@@ -1790,9 +1851,14 @@ void HostedModule::resetInstance(std::uint64_t instance)
     Impl& d = *m_impl;
     const std::scoped_lock lock(d.mutex);
     const auto found = d.instances.find(instance);
-    if (found == d.instances.end() || found->second.generation != d.generation || d.state != Impl::State::Ready ||
-        !d.channel) {
+    if (found == d.instances.end() || found->second->generation != d.generation ||
+        d.state != Impl::State::Ready || !d.channel) {
         return;
+    }
+    std::shared_ptr<Impl::Remote>& remote = found->second;
+    if (remote->pending != 0) {
+        d.stepAnswers.erase(remote->pending);
+        remote->pending = 0;
     }
     if (d.channel->toHost().write(detail::Kind::InstanceReset, instance, {})) {
         SetEvent(d.channel->toHostEvent());
@@ -1807,14 +1873,21 @@ void HostedModule::closeInstance(std::uint64_t instance)
     if (found == d.instances.end()) {
         return;
     }
-    const bool live = found->second.generation == d.generation && d.state == Impl::State::Ready && d.channel;
+    std::shared_ptr<Impl::Remote> remote = found->second;
+    remote->closing = true;
+    if (remote->pending != 0) {
+        d.stepAnswers.erase(remote->pending);
+        remote->pending = 0;
+    }
+    const bool live = remote->generation == d.generation && d.state == Impl::State::Ready && d.channel;
     d.instances.erase(found);
+    d.changed.notify_all();
     if (live && d.channel->toHost().write(detail::Kind::InstanceClose, instance, {})) {
         SetEvent(d.channel->toHostEvent());
     }
 }
 
-std::uint64_t HostedModule::skippedSteps() const noexcept
+std::uint64_t HostedModule::lateSteps() const noexcept
 {
     const std::scoped_lock lock(m_impl->mutex);
     return m_impl->steps.count;
