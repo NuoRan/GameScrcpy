@@ -36,7 +36,7 @@ class CompanionServer(
         val drainMillis: Long = 5_000,
     )
 
-    enum class Ending { IDLE, CLIENT_GOODBYE, STOPPED }
+    enum class Ending { IDLE, CLIENT_GOODBYE, STOPPED, FAILED }
 
     interface Events {
         fun connectionChanged(connected: Boolean)
@@ -184,8 +184,10 @@ class CompanionServer(
             val connection = try {
                 listener.accept()
             } catch (e: IOException) {
+                acceptFailed(e)
                 return
             } catch (e: RuntimeException) {
+                acceptFailed(e)
                 return
             }
             val link = Link(connection)
@@ -207,6 +209,23 @@ class CompanionServer(
             }
             spawn("companion-link") { serve(link) }
         }
+    }
+
+    private fun acceptFailed(cause: Exception) {
+        val failed = lock.withLock {
+            if (closed || ending != null) {
+                false
+            } else {
+                ending = Ending.FAILED
+                changed.signalAll()
+                true
+            }
+        }
+        if (!failed) {
+            return
+        }
+        System.err.println("GameScrcpy companion: stopped listening: $cause")
+        events.ended(Ending.FAILED)
     }
 
     private fun watchIdle() {
