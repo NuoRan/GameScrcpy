@@ -54,7 +54,6 @@ private:
     void add(protocol::TouchAction action, std::uint8_t pointerId, Vec2 position);
     void closeOpenFrame();
     void keepNewest(const protocol::TouchFrame& frame, Microseconds since);
-    [[nodiscard]] bool liftingAhead(std::uint8_t pointerId) const noexcept;
     void sent(const protocol::TouchFrame& frame, Microseconds now) noexcept;
     [[nodiscard]] bool openFrameHasOnlyMoves() const noexcept;
     [[nodiscard]] bool moveDue(Microseconds now) const noexcept;

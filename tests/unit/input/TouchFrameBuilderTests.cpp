@@ -156,6 +156,23 @@ TEST_CASE("R11: a refused move does not hold up the frames behind it")
     CHECK(f.builder.idle());
 }
 
+TEST_CASE("R11: a refused press comes back before the release behind it, and the release is not lost")
+{
+    Fixture f;
+    f.builder.down(0, {0.5, 0.5});
+    f.sink.writable = false;
+    f.flushAt(Microseconds{0});
+    REQUIRE(f.sink.sent.empty());
+
+    f.builder.up(0, {0.5, 0.5});
+    f.sink.writable = true;
+    f.flushAt(Microseconds{1000});
+    REQUIRE(f.sink.sent.size() == 2);
+    CHECK(points(f.sink.sent[0].frame) == std::vector{point(TouchAction::Down, 0, 32768, 32768)});
+    CHECK(points(f.sink.sent[1].frame) == std::vector{point(TouchAction::Up, 0, 32768, 32768)});
+    CHECK(f.builder.idle());
+}
+
 TEST_CASE("pointers changing in the same tick share one frame")
 {
     Fixture f;

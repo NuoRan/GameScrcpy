@@ -130,28 +130,15 @@ void TouchFrameBuilder::keepNewest(const protocol::TouchFrame& frame, Microsecon
         m_openSince = since;
     }
     for (const TouchPoint& point : frame.points) {
-        if (liftingAhead(point.pointerId)) {
+        if (TouchPoint* existing = findPoint(m_open, point.pointerId)) {
+            if (existing->action == TouchAction::Move && point.action == TouchAction::Move) {
+                existing->x = point.x;
+                existing->y = point.y;
+            }
             continue;
         }
-        if (findPoint(m_open, point.pointerId) == nullptr) {
-            m_open.points.push_back(point);
-        }
+        m_open.points.push_back(point);
     }
-}
-
-bool TouchFrameBuilder::liftingAhead(std::uint8_t pointerId) const noexcept
-{
-    const auto lifts = [pointerId](const protocol::TouchFrame& frame) {
-        return std::any_of(frame.points.begin(), frame.points.end(), [pointerId](const TouchPoint& point) {
-            return point.pointerId == pointerId &&
-                   (point.action == TouchAction::Up || point.action == TouchAction::Cancel);
-        });
-    };
-    if (lifts(m_open)) {
-        return true;
-    }
-    return std::any_of(m_ready.begin(), m_ready.end(),
-                       [&lifts](const Queued& queued) { return lifts(queued.frame); });
 }
 
 void TouchFrameBuilder::sent(const protocol::TouchFrame& frame, Microseconds now) noexcept
