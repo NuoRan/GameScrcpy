@@ -289,7 +289,7 @@ bool exportTaskPackage(const ExportedTask& task, const fs::path& target)
     if (!copyFolder(task.folder, into)) {
         return false;
     }
-    const QJsonObject settings{
+    QJsonObject settings{
         {QStringLiteral("format"), QStringLiteral("gamescrcpy.task")},
         {QStringLiteral("version"), 1},
         {QStringLiteral("name"), task.name},
@@ -301,6 +301,9 @@ bool exportTaskPackage(const ExportedTask& task, const fs::path& target)
         {QStringLiteral("sleepAfter"), task.sleepAfter},
         {QStringLiteral("values"), QJsonObject::fromVariantMap(task.values)},
     };
+    if (!task.entry.isEmpty()) {
+        settings.insert(QStringLiteral("entry"), task.entry);
+    }
     if (platform::writeFileAtomically(into / "task.json",
                                       QJsonDocument(settings).toJson(QJsonDocument::Indented).toStdString())) {
         return false;

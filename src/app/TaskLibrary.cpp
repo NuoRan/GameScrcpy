@@ -756,6 +756,7 @@ bool TaskLibrary::exportPackage(const QString& id, const QString& fileOrUrl) con
     const ExportedTask task{.id = entry->id,
                             .name = entry->name,
                             .folder = toPath(entry->folder),
+                            .entry = entry->entry,
                             .values = entry->values,
                             .onError = entry->onError,
                             .wake = entry->wake,
