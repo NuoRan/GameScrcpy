@@ -553,16 +553,6 @@ QStringList TaskLibrary::phonesToRun(const QStringList& ticked, const QStringLis
     return running;
 }
 
-bool TaskLibrary::tickOnlyPhoneWhenAlone(const QString& id, const QStringList& mirroring)
-{
-    TaskEntry* entry = entryOf(id);
-    if (entry == nullptr || !entry->phones.isEmpty() || mirroring.size() != 1 || mirroring.front().isEmpty()) {
-        return false;
-    }
-    entry->phones = {mirroring.front()};
-    return write(*entry);
-}
-
 bool TaskLibrary::setSchedule(const QString& id, const QString& mode, const QString& time)
 {
     TaskEntry* entry = entryOf(id);

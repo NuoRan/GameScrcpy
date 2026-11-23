@@ -29,17 +29,14 @@ Item {
 
     signal notify(string message, string tone)
 
-    onTaskIdChanged: {
-        scroll.contentY = 0
-        Qt.callLater(settings.tickOnlyPhone)
-    }
+    onTaskIdChanged: scroll.contentY = 0
 
-    onMirrorsChanged: Qt.callLater(settings.tickOnlyPhone)
-
-    function tickOnlyPhone() {
-        if (settings.task === null || settings.readOnly)
-            return
-        TaskLibrary.tickOnlyPhoneWhenAlone(settings.task.id, settings.mirrors.map(mirror => mirror.serial))
+    function phoneTicked(serial: string): bool {
+        if (settings.task === null)
+            return false
+        if (settings.task.phones.includes(serial))
+            return true
+        return settings.task.phones.length === 0 && settings.mirrors.length === 1 && settings.mirrors[0].serial === serial
     }
 
     function confirmRemoval() {
@@ -244,7 +241,7 @@ Item {
                         width: parent.width - phoneState.width - Theme.space.md
                         enabled: !settings.readOnly
                         text: phoneRow.modelData.name
-                        checked: settings.task !== null && settings.task.phones.includes(phoneRow.modelData.serial)
+                        checked: settings.phoneTicked(phoneRow.modelData.serial)
                         onToggled: settings.togglePhone(phoneRow.modelData.serial, checked)
                     }
 

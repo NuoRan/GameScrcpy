@@ -116,7 +116,6 @@ public:
     Q_INVOKABLE bool rename(const QString& id, const QString& name);
     Q_INVOKABLE bool setPhones(const QString& id, const QStringList& serials);
     Q_INVOKABLE QStringList phonesToRun(const QStringList& ticked, const QStringList& mirroring) const;
-    Q_INVOKABLE bool tickOnlyPhoneWhenAlone(const QString& id, const QStringList& mirroring);
     Q_INVOKABLE bool setSchedule(const QString& id, const QString& mode, const QString& time);
     Q_INVOKABLE bool setDays(const QString& id, const QList<int>& days);
     Q_INVOKABLE bool setValue(const QString& id, const QString& name, const QVariant& value);

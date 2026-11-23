@@ -453,18 +453,10 @@ TEST_CASE("R10: a task runs on the phones that are ticked and mirroring, and the
           == QStringList{QStringLiteral("two")});
     CHECK(library.phonesToRun({QStringLiteral("two")}, {QStringLiteral("one")}).isEmpty());
 
-    CHECK_FALSE(library.tickOnlyPhoneWhenAlone(id, {}));
-    CHECK_FALSE(library.tickOnlyPhoneWhenAlone(id, {QStringLiteral("one"), QStringLiteral("two")}));
     CHECK(library.find(id)->phones.isEmpty());
-
-    CHECK(library.tickOnlyPhoneWhenAlone(id, {QStringLiteral("gs-demo")}));
-    CHECK(library.find(id)->phones == QStringList{QStringLiteral("gs-demo")});
-    CHECK_FALSE(library.tickOnlyPhoneWhenAlone(id, {QStringLiteral("other")}));
-    CHECK(library.find(id)->phones == QStringList{QStringLiteral("gs-demo")});
-
     const TaskLibrary reread(pathOf(root));
     REQUIRE(reread.find(id) != nullptr);
-    CHECK(reread.find(id)->phones == QStringList{QStringLiteral("gs-demo")});
+    CHECK(reread.find(id)->phones.isEmpty());
     CHECK(reread.phonesToRun(reread.find(id)->phones, {QStringLiteral("gs-demo")})
           == QStringList{QStringLiteral("gs-demo")});
 }
