@@ -1555,15 +1555,19 @@ Item {
         property string node
         property string control
         property var choices: []
+        property int chosen: -1
         title: qsTr("Replace “%1” with another component").arg(replaceDialog.control)
         acceptText: qsTr("Replace")
         rejectText: qsTr("Cancel")
-        onOpened: replaceDialog.choices = blueprintModel.controls()
+        onOpened: {
+            replaceDialog.choices = blueprintModel.controls()
+            replaceDialog.chosen = replaceDialog.choices.length > 0 ? 0 : -1
+        }
         onAccepted: {
-            if (replaceDialog.node !== "" && choice.currentIndex >= 0
-                    && choice.currentIndex < replaceDialog.choices.length)
+            if (replaceDialog.node !== "" && replaceDialog.chosen >= 0
+                    && replaceDialog.chosen < replaceDialog.choices.length)
                 view.report(blueprintModel.replaceControl(replaceDialog.node, replaceDialog.control,
-                                                          replaceDialog.choices[choice.currentIndex].id))
+                                                          replaceDialog.choices[replaceDialog.chosen].id))
         }
         onClosed: {
             replaceDialog.node = ""
@@ -1580,7 +1584,8 @@ Item {
                 width: parent.width
                 Accessible.name: qsTr("Component")
                 model: replaceDialog.choices.map(entry => entry.name + " · " + entry.type)
-                currentIndex: replaceDialog.choices.length > 0 ? 0 : -1
+                currentIndex: replaceDialog.chosen
+                onActivated: index => replaceDialog.chosen = index
             }
         }
     }

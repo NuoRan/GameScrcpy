@@ -197,6 +197,7 @@ Column {
                         Layout.fillWidth: true
                         visible: !section.typedPairing && section.nearby.length > 1
                         model: section.nearby.map(phone => phone.label + "  " + phone.address)
+                        onActivated: index => currentIndex = index
                     }
 
                     TextField {

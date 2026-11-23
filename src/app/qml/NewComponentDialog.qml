@@ -130,6 +130,7 @@ Dialog {
                                                                                                         : "code-xml" }))
                 Accessible.name: dialog.made[Math.max(0, currentIndex)].text
                 Accessible.description: qsTr("Made with")
+                onActivated: index => currentIndex = index
             }
         }
 
@@ -152,6 +153,7 @@ Dialog {
                 width: parent.width
                 model: dialog.choices.map(choice => choice.text)
                 Accessible.name: qsTr("Based on")
+                onActivated: index => currentIndex = index
             }
         }
     }
