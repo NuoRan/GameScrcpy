@@ -149,6 +149,36 @@
       "hex": "02050000000100"
     },
     {
+      "name": "set-video-priority-balanced",
+      "message": "SetVideoPriority",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "priority": "balanced"
+      },
+      "hex": "02060000000100"
+    },
+    {
+      "name": "set-video-priority-quality",
+      "message": "SetVideoPriority",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "priority": "quality"
+      },
+      "hex": "02060000000101"
+    },
+    {
+      "name": "set-video-priority-latency",
+      "message": "SetVideoPriority",
+      "channel": "control",
+      "direction": "toServer",
+      "fields": {
+        "priority": "latency"
+      },
+      "hex": "02060000000102"
+    },
+    {
       "name": "configure-audio-enabled",
       "message": "ConfigureAudio",
       "channel": "control",
