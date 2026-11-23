@@ -236,6 +236,7 @@ public:
     bool addDemoDevice(const QString& recording, const QString& game = {});
     void setFullScreen(const QString& serial, bool on);
     void setMini(const QString& serial, bool on);
+    void showAtActualSize(const QString& serial);
     void setEditing(const QString& serial, bool on);
     void editorAction(const QString& serial, const QString& action);
     void setMeasuringLatency(const QString& serial, bool on);

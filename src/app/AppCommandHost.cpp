@@ -95,6 +95,11 @@ void AppCommandHost::setMini(const QString& serial, bool on)
     m_devices.setMini(serial, on);
 }
 
+void AppCommandHost::showAtActualSize(const QString& serial)
+{
+    m_devices.showAtActualSize(serial);
+}
+
 void AppCommandHost::setEditing(const QString& serial, bool on)
 {
     m_devices.setEditing(serial, on);

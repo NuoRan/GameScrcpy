@@ -288,6 +288,16 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .checked = [](const DeviceFacts& facts) { return facts.mini; },
          .run = [&host](const DeviceFacts& facts) { host.setMini(facts.serial, !facts.mini); }});
     add(table, host,
+        {.id = "mirror.pixelPerfect",
+         .title = GS_TRANSLATE_NOOP("Commands", "Actual pixel size"),
+         .keywords = GS_TRANSLATE_NOOP("Commands", "1:1 pixel perfect actual size native resolution zoom 100%"),
+         .icon = "square",
+         .scope = CommandScope::Mirror,
+         .enabled = [](const DeviceFacts& facts) {
+             return facts.connected && !facts.noPicture && !facts.mini && !facts.editing;
+         },
+         .run = [&host](const DeviceFacts& facts) { host.showAtActualSize(facts.serial); }});
+    add(table, host,
         {.id = "device.editKeymap",
          .title = GS_TRANSLATE_NOOP("Commands", "Edit key mapping"),
          .checkedTitle = GS_TRANSLATE_NOOP("Commands", "Save and finish editing"),

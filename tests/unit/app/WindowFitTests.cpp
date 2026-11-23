@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 using gs::app::fitWindow;
+using gs::app::pictureWindowSize;
 using gs::app::settings::WindowPlacement;
 
 namespace {
@@ -43,4 +44,43 @@ TEST_CASE("the size fits the screen and keeps the minimum")
 {
     CHECK(fitWindow({0, 0, 2400, 1400, false}, {kPrimary}, kFallback, kMinimum) == QRect(0, 0, 1920, 1032));
     CHECK(fitWindow({50, 50, 400, 300, false}, {kPrimary}, kFallback, kMinimum) == QRect(50, 50, 880, 560));
+}
+
+TEST_CASE("R10: a portrait phone bigger than the work area opens at the tallest size that fits it")
+{
+    const QMargins strips(0, 44, 0, 0);
+    CHECK(pictureWindowSize({1080, 2400}, 1.0, strips, {1920, 1080}) == QSize(466, 1080));
+    CHECK(pictureWindowSize({1080, 2400}, 1.0, {}, {1920, 1080}) == QSize(486, 1080));
+    CHECK(pictureWindowSize({1080, 2400}, 1.0, QMargins(0, 44, 0, 32), {1920, 1080}) == QSize(452, 1080));
+    CHECK(pictureWindowSize({1080, 2400}, 1.0, QMargins(8, 44 + 31, 8, 8), {1920, 1080}) == QSize(465, 1080));
+}
+
+TEST_CASE("R10: a landscape phone opens as wide as the work area allows, keeping its shape")
+{
+    CHECK(pictureWindowSize({2400, 1080}, 1.0, QMargins(0, 44, 0, 0), {1920, 1080}) == QSize(1920, 908));
+    CHECK(pictureWindowSize({2400, 1080}, 1.0, QMargins(0, 44, 0, 0), {3440, 1440}) == QSize(2400, 1124));
+    CHECK(pictureWindowSize({2400, 1080}, 1.0, {}, {1280, 720}) == QSize(1280, 576));
+}
+
+TEST_CASE("R10: a screen at 200% opens the phone at half its pixels, and smaller when the picture still does not fit")
+{
+    const QMargins strips(0, 44, 0, 0);
+    CHECK(pictureWindowSize({1080, 2400}, 2.0, strips, {2560, 1400}) == QSize(540, 1244));
+    CHECK(pictureWindowSize({1080, 2400}, 2.0, strips, {1920, 1080}) == QSize(466, 1080));
+}
+
+TEST_CASE("R10: a picture smaller than the work area opens at its own size and is never blown up")
+{
+    const QMargins strips(0, 44, 0, 0);
+    CHECK(pictureWindowSize({288, 640}, 1.0, strips, {1920, 1080}) == QSize(288, 684));
+    CHECK(pictureWindowSize({1080, 2400}, 1.0, {}, {1440, 2560}) == QSize(1080, 2400));
+}
+
+TEST_CASE("R10: without a picture, or in a work area too small for the strips, a size is still usable")
+{
+    CHECK(pictureWindowSize({}, 1.0, {}, {1920, 1080}).isEmpty());
+    CHECK(pictureWindowSize({1080, 2400}, 0.0, {}, {1920, 1080}) == QSize(486, 1080));
+    const QSize tiny = pictureWindowSize({1080, 2400}, 1.0, QMargins(0, 44, 0, 0), {100, 40});
+    CHECK(tiny.width() >= 1);
+    CHECK(tiny.height() >= 1);
 }

@@ -476,6 +476,24 @@ TEST_CASE("a query filters and orders the rows and marks what matched in each ti
     CHECK(model.data(model.index(0), CommandModel::HighlightsRole).toList().isEmpty());
 }
 
+TEST_CASE("R10: the palette finds the actual pixel size command by any of its words")
+{
+    FakeHost host;
+    host.add(QStringLiteral("B")).connected = true;
+    Commands commands(host);
+    CommandModel model;
+    model.setTarget(QStringLiteral("B"));
+
+    model.setQuery(QStringLiteral("1:1"));
+    CHECK(ids(model) == "mirror.pixelPerfect");
+    model.setQuery(QStringLiteral("pixel perfect"));
+    CHECK(ids(model) == "mirror.pixelPerfect");
+    model.setQuery(QStringLiteral("native resolution"));
+    CHECK(ids(model) == "mirror.pixelPerfect");
+    model.setQuery(QStringLiteral("actual size"));
+    CHECK(ids(model) == "mirror.pixelPerfect");
+}
+
 TEST_CASE("the target picks the device the listed commands act on and name")
 {
     FakeHost host;

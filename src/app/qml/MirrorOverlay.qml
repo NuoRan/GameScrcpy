@@ -478,6 +478,7 @@ Item {
     DeviceCommand { id: diagnosticsCommand; command: "device.diagnostics" }
     DeviceCommand { id: fullScreenCommand; command: "device.fullscreen" }
     DeviceCommand { id: miniCommand; command: "device.mini" }
+    DeviceCommand { id: pixelPerfectCommand; command: "mirror.pixelPerfect" }
     DeviceCommand { id: latencyCommand; command: "device.measureLatency" }
     DeviceCommand { id: recordCommand; command: "mirror.record" }
     DeviceCommand { id: editKeymapCommand; command: "device.editKeymap" }
@@ -1728,6 +1729,7 @@ Item {
                 }
                 CommandMenuItem { commandState: latencyCommand }
                 CommandMenuItem { commandState: miniCommand }
+                CommandMenuItem { objectName: "pixelPerfectInMore"; commandState: pixelPerfectCommand }
                 MenuItem {
                     id: syncInMore
 

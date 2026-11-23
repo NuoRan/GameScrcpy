@@ -96,6 +96,10 @@ public:
     {
         calls.append(QStringLiteral("mini %1 %2").arg(serial).arg(on ? 1 : 0));
     }
+    void showAtActualSize(const QString& serial) override
+    {
+        calls.append(QStringLiteral("actual ") + serial);
+    }
     void setEditing(const QString& serial, bool on) override
     {
         calls.append(QStringLiteral("editing %1 %2").arg(serial).arg(on ? 1 : 0));
@@ -347,6 +351,42 @@ TEST_CASE("the mini window belongs to the mirror window, has no default key and 
     CHECK(commands.title(id, QStringLiteral("B")) == QStringLiteral("Restore from the mini window"));
     CHECK(commands.trigger(id, QStringLiteral("B")));
     CHECK(host.calls == QStringList{QStringLiteral("mini B 1"), QStringLiteral("mini B 0")});
+}
+
+TEST_CASE("R10: the actual pixel size command belongs to the mirror window, has no default key and needs a picture")
+{
+    FakeHost host;
+    host.add(QStringLiteral("A")).connected = true;
+    DeviceFacts& blind = host.add(QStringLiteral("B"));
+    blind.connected = true;
+    blind.noPicture = true;
+    Commands commands(host);
+    const QString id = QStringLiteral("mirror.pixelPerfect");
+
+    const Command* command = commands.table().find(id);
+    REQUIRE(command != nullptr);
+    CHECK(command->scope == CommandScope::Mirror);
+    CHECK(command->target == gs::app::CommandTarget::Device);
+    CHECK(command->shortcut == QKeyCombination());
+    CHECK(commands.shortcutText(id).isEmpty());
+    CHECK(commands.icon(id) == QStringLiteral("square"));
+    CHECK(commands.title(id, QStringLiteral("A")) == QStringLiteral("Actual pixel size"));
+
+    CHECK(commands.isEnabled(id, QStringLiteral("A")));
+    CHECK_FALSE(commands.isEnabled(id, QStringLiteral("B")));
+    CHECK_FALSE(commands.trigger(id, QStringLiteral("B")));
+    host.list.front().mini = true;
+    CHECK_FALSE(commands.isEnabled(id, QStringLiteral("A")));
+    host.list.front().mini = false;
+    host.list.front().editing = true;
+    CHECK_FALSE(commands.isEnabled(id, QStringLiteral("A")));
+    host.list.front().editing = false;
+
+    CHECK(commands.trigger(id, QStringLiteral("A")));
+    CHECK(host.calls == QStringList{QStringLiteral("actual A")});
+    host.list.front().connected = false;
+    CHECK_FALSE(commands.trigger(id, QStringLiteral("A")));
+    CHECK(host.calls.size() == 1);
 }
 
 TEST_CASE("key mapping and the camera lock belong to the mirror window, have no default keys and act on its device (ADR-0070)")

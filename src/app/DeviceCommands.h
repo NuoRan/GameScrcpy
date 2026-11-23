@@ -74,6 +74,7 @@ public:
     virtual void setDiagnostics(const QString& serial, bool shown) = 0;
     virtual void setFullScreen(const QString& serial, bool on) = 0;
     virtual void setMini(const QString& serial, bool on) = 0;
+    virtual void showAtActualSize(const QString&) {}
     virtual void setEditing(const QString& serial, bool on) = 0;
     virtual void editorAction(const QString& serial, const QString& action) = 0;
     virtual void setMeasuringLatency(const QString& serial, bool on) = 0;

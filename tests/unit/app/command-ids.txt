@@ -58,6 +58,7 @@ hub.profiles
 hub.tasks
 hub.extensions
 hub.settings
+mirror.pixelPerfect
 mirror.record
 settings.search
 wireless.pair
