@@ -57,6 +57,22 @@ class BlockModelChoiceTest {
     }
 
     @Test
+    void r10OnItsOwnTheBlockModelIsChosenOnlyForQualcommEncoders() {
+        final int automatic = Options.BLOCK_INPUT_AUTOMATIC;
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.qti.avc.encoder", automatic, 36, false, 120));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", automatic, 36, false, 120));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.exynos.avc.encoder", automatic, 36, false, 120));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.unisoc.avc.encoder", automatic, 36, false, 120));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.android.avc.encoder", automatic, 36, false, 120));
+
+        final int on = Options.BLOCK_INPUT_ON;
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", on, 36, false, 120));
+        assertTrue(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", on, 36, false, 60));
+        assertFalse(MediaCodecSessionFactory.blockModelWanted("c2.mtk.avc.encoder", Options.BLOCK_INPUT_OFF, 36, false,
+                120));
+    }
+
+    @Test
     void adr0117AnEncoderThatFailedOnceIsNotTriedAgainInThisProcess() {
         assertFalse(MediaCodecSessionFactory.blockModelFailed("c2.qti.avc.encoder"));
         assertTrue(MediaCodecSessionFactory.noteBlockModelFailed("c2.qti.avc.encoder"));

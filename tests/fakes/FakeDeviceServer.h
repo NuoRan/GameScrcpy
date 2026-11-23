@@ -144,6 +144,16 @@ public:
         return frame && m_bulk != INVALID_SOCKET && writeAll(m_bulk, *frame);
     }
 
+    bool sendVideoBytes(std::span<const std::uint8_t> bytes)
+    {
+        SOCKET video = INVALID_SOCKET;
+        {
+            const std::lock_guard lock(m_mutex);
+            video = m_video;
+        }
+        return video != INVALID_SOCKET && writeAll(video, bytes);
+    }
+
     bool waitForBulkOpens(int count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
     {
         return waitFor(timeout, [&] { return m_bulkOpens >= count; });

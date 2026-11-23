@@ -654,6 +654,9 @@ private:
             }
             const auto decision =
                 gate.admit(packet->header, received->lostBefore, arrivalUs, m_receiverStats.lastRoundTripUs());
+            if (decision.keyFrameWait) {
+                m_listener.onKeyFrameWait(*decision.keyFrameWait);
+            }
             if (decision.askKeyFrame) {
                 if (received->lostBefore != 0) {
                     log::debug(kLog, "[{}] {} video packets lost; asking for a key frame", m_id, received->lostBefore);

@@ -74,6 +74,7 @@ public:
         m_decoder = std::make_unique<media::VideoDecoder>(graphics != nullptr ? graphics->device() : nullptr);
         m_thumbnailer = std::make_unique<media::Thumbnailer>(graphics != nullptr ? graphics->device() : nullptr);
         m_awaitingKeyFrame = false;
+        m_gateWaitingForKeyFrame = false;
     }
 
     void onVideoClosed() override
@@ -84,6 +85,9 @@ public:
         m_thumbnailer.reset();
         m_decoder.reset();
         m_videoHead.clear();
+        m_awaitingKeyFrame = false;
+        m_gateWaitingForKeyFrame = false;
+        reportKeyFrameWait();
     }
 
     void onVideoPacket(const protocol::MediaPacket& packet) override
@@ -128,16 +132,26 @@ public:
                 const session::VideoStall stall{.waited = std::chrono::microseconds(receivedUs - m_awaitingSinceUs),
                                                 .keyFrameRequests = 1};
                 m_controller.m_metrics.videoStall(stall);
+                reportKeyFrameWait();
             }
-        } else if (!m_awaitingKeyFrame) {
-            m_awaitingKeyFrame = true;
-            m_awaitingSinceUs = receivedUs;
-            qWarning("video of %s: %s", qUtf8Printable(m_controller.m_serial), pushed.error().message.c_str());
-            m_controller.m_session->send(protocol::RequestKeyFrame{});
+        } else {
+            if (!m_awaitingKeyFrame) {
+                m_awaitingKeyFrame = true;
+                m_awaitingSinceUs = receivedUs;
+                qWarning("video of %s: %s", qUtf8Printable(m_controller.m_serial), pushed.error().message.c_str());
+                m_controller.m_session->send(protocol::RequestKeyFrame{});
+                reportKeyFrameWait();
+            }
         }
     }
 
     void onVideoStall(const session::VideoStall& stall) override { m_controller.m_metrics.videoStall(stall); }
+
+    void onKeyFrameWait(bool waiting) override
+    {
+        m_gateWaitingForKeyFrame = waiting;
+        reportKeyFrameWait();
+    }
 
     void onHeartbeat(const session::Heartbeat& heartbeat) override
     {
@@ -415,6 +429,14 @@ private:
         }, Qt::QueuedConnection);
     }
 
+    void reportKeyFrameWait()
+    {
+        const bool waiting = m_gateWaitingForKeyFrame || m_awaitingKeyFrame;
+        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, waiting] {
+            controller->keyFrameWaitChanged(waiting);
+        }, Qt::QueuedConnection);
+    }
+
     void onFrame(media::VideoFrame frame) override
     {
         m_controller.m_snapshots->offer(frame);
@@ -514,6 +536,7 @@ private:
     std::atomic<int> m_densityDpi{0};
     std::chrono::steady_clock::time_point m_nextThumbnail;
     bool m_awaitingKeyFrame = false;
+    bool m_gateWaitingForKeyFrame = false;
     std::int64_t m_awaitingSinceUs = 0;
     media::AudioPlayer m_audio;
     bool m_audioWorking = true;
@@ -533,6 +556,12 @@ SessionController::SessionController(adb::AdbClient adb, QString serial,
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &SessionController::computerClipboardChanged);
     m_latencyPoll.setInterval(kLatencyPollInterval);
     connect(&m_latencyPoll, &QTimer::timeout, this, &SessionController::pollLatency);
+    m_keyFrameRetry.setInterval(kKeyFrameRetryInterval);
+    connect(&m_keyFrameRetry, &QTimer::timeout, this, [this] {
+        if (m_session) {
+            m_session->send(protocol::RequestKeyFrame{});
+        }
+    });
     connect(this, &SessionController::refused, this, [this](protocol::ErrorCode code, const QString& text) {
         if (code == protocol::ErrorCode::PermissionDenied && text.startsWith(u"the phone refused to show touches")) {
             refuseLatencyTest();
@@ -637,6 +666,7 @@ SessionController::~SessionController()
 
 void SessionController::releaseSession()
 {
+    m_keyFrameRetry.stop();
     m_mouseReady = false;
     endClipboardReads();
     m_clipboardAsked = false;
@@ -923,6 +953,17 @@ void SessionController::refuseLatencyTest()
     }
 }
 
+void SessionController::keyFrameWaitChanged(bool waiting)
+{
+    if (waiting) {
+        if (!m_keyFrameRetry.isActive()) {
+            m_keyFrameRetry.start();
+        }
+        return;
+    }
+    m_keyFrameRetry.stop();
+}
+
 bool SessionController::active() const noexcept
 {
     return m_phase != session::SessionPhase::Idle && m_phase != session::SessionPhase::Stopped &&
@@ -1019,6 +1060,7 @@ void SessionController::start(session::TransportChoice transport, const settings
 
 void SessionController::stop()
 {
+    m_keyFrameRetry.stop();
     if (m_session) {
         m_session->stop();
     }

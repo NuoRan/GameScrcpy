@@ -189,6 +189,35 @@ class VideoSendQueueTest {
     }
 
     @Test
+    void r10AKeyFrameThatNeverComesIsAskedForAgainEverySecond() throws Exception {
+        stallOnFirstFrame();
+        frame(2, 0);
+        now.addAndGet(VideoSendQueue.LIMIT_US + 1);
+        frame(3, 0);
+        channel.permits.release(1);
+        channel.awaitWritten(1);
+        awaitRequests(1);
+
+        now.addAndGet(VideoSendQueue.KEY_FRAME_SPACING_US - 1);
+        frame(4, 0);
+        assertEquals(1, keyFrameRequests.get());
+        now.addAndGet(1);
+        frame(5, 0);
+        assertEquals(2, keyFrameRequests.get());
+        now.addAndGet(VideoSendQueue.KEY_FRAME_SPACING_US);
+        frame(6, 0);
+        assertEquals(3, keyFrameRequests.get());
+
+        frame(7, Media.FLAG_KEY_FRAME);
+        now.addAndGet(VideoSendQueue.KEY_FRAME_SPACING_US);
+        frame(8, 0);
+        frame(9, 0);
+        TimeUnit.MILLISECONDS.sleep(50);
+        assertEquals(3, keyFrameRequests.get());
+        assertEquals(5, queue.droppedFrames());
+    }
+
+    @Test
     void framesBehindAKeyFrameWaitForItWithoutFallingBehind() throws Exception {
         frame(1, Media.FLAG_KEY_FRAME);
         awaitTaken();

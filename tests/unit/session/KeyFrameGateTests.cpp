@@ -241,3 +241,30 @@ TEST_CASE("ADR-0114: the key frame that ends a wait reports how long it lasted, 
     REQUIRE(decision.stall);
     CHECK(decision.stall->lostPackets == 0xFFFF'FFFFU);
 }
+
+TEST_CASE("R10: the gate reports when the wait for a key frame starts and when a key frame ends it")
+{
+    KeyFrameGate gate;
+    CHECK_FALSE(gate.admit(frame(false, 0), 0, 1'000'000, kRoundTripUs).keyFrameWait);
+
+    auto decision = gate.admit(frame(false, kFrameUs), 1, 1'016'666, kRoundTripUs);
+    REQUIRE(decision.keyFrameWait.has_value());
+    CHECK(*decision.keyFrameWait);
+    CHECK(decision.askKeyFrame);
+    CHECK_FALSE(gate.admit(frame(false, 2 * kFrameUs), 0, 1'033'332, kRoundTripUs).keyFrameWait);
+    CHECK_FALSE(gate.admit(description(), 0, 1'040'000, kRoundTripUs).keyFrameWait);
+    CHECK_FALSE(gate.admit(frame(false, 3 * kFrameUs), 0, 1'116'666, kRoundTripUs).keyFrameWait);
+
+    decision = gate.admit(frame(true, 4 * kFrameUs), 0, 1'130'000, kRoundTripUs);
+    REQUIRE(decision.keyFrameWait.has_value());
+    CHECK_FALSE(*decision.keyFrameWait);
+    CHECK_FALSE(decision.askKeyFrame);
+
+    CHECK_FALSE(gate.admit(frame(true, 5 * kFrameUs), 0, 1'150'000, kRoundTripUs).keyFrameWait);
+    CHECK_FALSE(gate.admit(frame(false, 6 * kFrameUs), 0, 1'166'666, kRoundTripUs).keyFrameWait);
+
+    decision = gate.admit(frame(false, 7 * kFrameUs), 2, 1'183'332, kRoundTripUs);
+    REQUIRE(decision.keyFrameWait.has_value());
+    CHECK(*decision.keyFrameWait);
+    CHECK_FALSE(decision.deliver);
+}

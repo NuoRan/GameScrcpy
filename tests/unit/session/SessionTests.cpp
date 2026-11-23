@@ -1075,6 +1075,29 @@ TEST_CASE("ADR-0114: a lost video packet holds the frames back until a key frame
     REQUIRE(listener.waitForEnd());
 }
 
+TEST_CASE("R10: the video reader reports the start of the wait for a key frame and the key frame that ends it")
+{
+    FakeServerOptions serverOptions = streamingServer();
+    const std::array<std::uint8_t, 7> held{0, 0, 0, 1, 0x41, 0x9A, 0x02};
+    const std::array<std::uint8_t, 8> recovery{0, 0, 0, 1, 0x65, 0x88, 0x84, 0x01};
+    serverOptions.videoPackets.push_back(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {}, 33'000, 9'000, held));
+    serverOptions.videoPackets.push_back(
+        *protocol::encodeMediaFrame(protocol::MediaChannel::Video, 1, {true, false}, 50'000, 9'000, recovery));
+    constexpr std::size_t kLossyPacket = 3;
+    FakeDeviceServer server(std::move(serverOptions));
+    RecordingListener listener;
+    Session session(std::make_unique<LossyHost>(server, kLossyPacket, 3), withVideo(), listener);
+    session.start();
+    REQUIRE(listener.waitForKeyFrameWaits(2));
+
+    CHECK(listener.keyFrameWaits() == std::vector<bool>{true, false});
+    CHECK(listener.videoThreadCorrect());
+
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+}
+
 TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited too long and keeps keys and text")
 {
     FakeDeviceServer server;

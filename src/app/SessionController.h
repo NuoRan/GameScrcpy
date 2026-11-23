@@ -149,6 +149,7 @@ private:
     static constexpr qsizetype kClipboardLimit = 262'000;
     static constexpr std::chrono::seconds kLatencyTestLimit{60};
     static constexpr std::chrono::milliseconds kLatencyPollInterval{100};
+    static constexpr std::chrono::milliseconds kKeyFrameRetryInterval{1000};
     static constexpr std::uint16_t kStatusPeriodMs = 2000;
     static constexpr std::uint16_t kControlOnlyMaxSize = 320;
     static constexpr std::uint16_t kControlOnlyMaxFps = 1;
@@ -158,6 +159,7 @@ private:
     void pollLatency();
     void endLatencyTest();
     void refuseLatencyTest();
+    void keyFrameWaitChanged(bool waiting);
 
     void computerClipboardChanged();
     void deviceClipboardChanged(const QString& text);
@@ -215,6 +217,7 @@ private:
     std::shared_ptr<record::Recorder> m_recorder;
     std::optional<LatencyProgress> m_latency;
     QTimer m_latencyPoll;
+    QTimer m_keyFrameRetry;
     std::chrono::steady_clock::time_point m_latencyDeadline;
     std::unique_ptr<Bridge> m_bridge;
     std::unique_ptr<session::Session> m_session;
