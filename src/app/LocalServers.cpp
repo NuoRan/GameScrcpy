@@ -2,6 +2,8 @@
 
 #include "ExtensionHost.h"
 
+#include <gs/base/Log.h>
+
 #include <QHostAddress>
 #include <QJSEngine>
 #include <QJsonArray>
@@ -33,6 +35,7 @@ constexpr qsizetype kMostResponseBytes = qsizetype{8} * 1024 * 1024;
 constexpr qsizetype kMostFieldBytes = 4096;
 constexpr qsizetype kMostOriginLength = 200;
 constexpr int kSweepMs = 250;
+constexpr auto kProbeLimit = std::chrono::seconds(5);
 
 QString fromView(std::string_view value)
 {
@@ -199,6 +202,16 @@ struct LocalServers::Connection {
     bool done = false;
 };
 
+struct LocalServers::Probe {
+    std::unique_ptr<QTcpSocket> socket;
+    QString handle;
+    QString owner;
+    std::uint64_t logic = 0;
+    quint64 request = 0;
+    quint16 port = 0;
+    std::chrono::steady_clock::time_point deadline;
+};
+
 LocalServers::LocalServers(QObject* parent)
     : QObject(parent)
     , m_shared(std::make_shared<Shared>())
@@ -236,6 +249,11 @@ LocalServers::~LocalServers()
         socket->disconnect(this);
         socket->abort();
     }
+    for (auto& entry : m_probes) {
+        entry.second.socket->disconnect(this);
+        entry.second.socket->abort();
+    }
+    m_probes.clear();
     m_servers.clear();
     if (s_instance == this) {
         s_instance = nullptr;
@@ -425,19 +443,96 @@ void LocalServers::listen(const LogicCaller& caller, quint64 id, const QString& 
                                 .arg(listener->errorString())));
         return;
     }
+    const quint16 bound = listener->serverPort();
+    if (bound != static_cast<quint16>(port)) {
+        listener->close();
+        refuse(cannotListen(QStringLiteral("port %1 cannot be opened: the system gave port %2 instead")
+                                .arg(static_cast<int>(port))
+                                .arg(bound)));
+        return;
+    }
     const QString handle = QStringLiteral("n%1").arg(++m_lastHandle);
     connect(listener.get(), &QTcpServer::newConnection, this, [this, handle] { accept(handle); });
     m_servers.emplace(handle, Server{.logic = caller.logic,
                                      .owner = caller.extension,
-                                     .port = static_cast<quint16>(port),
+                                     .port = bound,
                                      .origins = std::move(origins),
                                      .listener = std::move(listener),
                                      .lastRequest = 0});
-    if (m_replies.answer) {
-        m_replies.answer(caller.logic, id,
-                         compactJson(QJsonObject{{QStringLiteral("handle"), handle}, {QStringLiteral("port"), port}}));
-    }
     emit portsChanged();
+    auto probe = std::make_unique<QTcpSocket>();
+    QTcpSocket* socket = probe.get();
+    m_probes.insert_or_assign(id, Probe{.socket = std::move(probe),
+                                        .handle = handle,
+                                        .owner = caller.extension,
+                                        .logic = caller.logic,
+                                        .request = id,
+                                        .port = bound,
+                                        .deadline = std::chrono::steady_clock::now() + kProbeLimit});
+    connect(socket, &QTcpSocket::connected, this, [this, id] { probed(id); });
+    connect(socket, &QTcpSocket::errorOccurred, this, [this, id](QAbstractSocket::SocketError) {
+        const auto found = m_probes.find(id);
+        if (found == m_probes.end()) {
+            return;
+        }
+        const QString why = found->second.socket->errorString();
+        probeFailed(id, why);
+    });
+    if (!m_sweep.isActive()) {
+        m_sweep.start();
+    }
+    socket->connectToHost(QHostAddress::LocalHost, bound);
+}
+
+void LocalServers::probed(quint64 request)
+{
+    const auto found = m_probes.find(request);
+    if (found == m_probes.end()) {
+        return;
+    }
+    Probe probe = std::move(found->second);
+    m_probes.erase(found);
+    probe.socket->disconnect(this);
+    probe.socket->abort();
+    log::info("extensions", "net.listen of {} answers on http://127.0.0.1:{}",
+              probe.owner.isEmpty() ? std::string("GameScrcpy") : probe.owner.toStdString(),
+              static_cast<int>(probe.port));
+    if (m_replies.answer) {
+        m_replies.answer(probe.logic, probe.request,
+                         compactJson(QJsonObject{{QStringLiteral("handle"), probe.handle},
+                                                 {QStringLiteral("port"), static_cast<int>(probe.port)}}));
+    }
+    if (m_connections.empty() && m_probes.empty()) {
+        m_sweep.stop();
+    }
+}
+
+void LocalServers::probeFailed(quint64 request, const QString& why)
+{
+    const auto found = m_probes.find(request);
+    if (found == m_probes.end()) {
+        return;
+    }
+    Probe probe = std::move(found->second);
+    m_probes.erase(found);
+    probe.socket->disconnect(this);
+    probe.socket->abort();
+    if (const auto server = m_servers.find(probe.handle); server != m_servers.end()) {
+        server->second.listener->close();
+        m_servers.erase(server);
+        emit portsChanged();
+    }
+    log::warning("extensions", "net.listen on http://127.0.0.1:{} opened but nothing could connect to it: {}",
+                 static_cast<int>(probe.port), why.toStdString());
+    if (m_replies.refuse) {
+        m_replies.refuse(probe.logic, probe.request,
+                         cannotListen(QStringLiteral("port %1 opened on 127.0.0.1 but nothing could connect to it: %2")
+                                          .arg(static_cast<int>(probe.port))
+                                          .arg(why)));
+    }
+    if (m_connections.empty() && m_probes.empty()) {
+        m_sweep.stop();
+    }
 }
 
 void LocalServers::accept(const QString& handle)
@@ -642,12 +737,38 @@ void LocalServers::drop(const QString& handle, const QString& reason)
         socket->deleteLater();
     }
     const std::uint64_t logic = found->second.logic;
+    const quint16 port = found->second.port;
     found->second.listener->close();
     m_servers.erase(found);
+    std::vector<quint64> probing;
+    for (const auto& [request, probe] : m_probes) {
+        if (probe.handle == handle) {
+            probing.push_back(request);
+        }
+    }
+    for (const quint64 request : probing) {
+        const auto probe = m_probes.find(request);
+        if (probe == m_probes.end()) {
+            continue;
+        }
+        probe->second.socket->disconnect(this);
+        probe->second.socket->abort();
+        m_probes.erase(probe);
+    }
+    std::string why = reason.toStdString();
+    if (reason.isEmpty()) {
+        why = "its logic ended";
+    } else if (reason == u"forbidden") {
+        why = "local connections were turned off for it";
+    }
+    log::info("extensions", "net.listen on http://127.0.0.1:{} closed because {}", static_cast<int>(port), why);
     if (!reason.isEmpty() && m_replies.tell) {
         m_replies.tell(logic, fromView(kEventKind), handle,
                        compactJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("closed")},
                                                {QStringLiteral("reason"), reason}}));
+    }
+    if (m_connections.empty() && m_probes.empty()) {
+        m_sweep.stop();
     }
     emit portsChanged();
 }
@@ -678,7 +799,7 @@ void LocalServers::forget(QTcpSocket* socket)
     if (m_connections.erase(socket) > 0) {
         socket->deleteLater();
     }
-    if (m_connections.empty()) {
+    if (m_connections.empty() && m_probes.empty()) {
         m_sweep.stop();
     }
 }
@@ -686,6 +807,16 @@ void LocalServers::forget(QTcpSocket* socket)
 void LocalServers::sweep()
 {
     const auto now = std::chrono::steady_clock::now();
+    std::vector<quint64> unanswered;
+    for (const auto& [request, probe] : m_probes) {
+        if (now >= probe.deadline) {
+            unanswered.push_back(request);
+        }
+    }
+    for (const quint64 request : unanswered) {
+        probeFailed(request, QStringLiteral("no connection arrived within %1 seconds")
+                                 .arg(std::chrono::duration_cast<std::chrono::seconds>(kProbeLimit).count()));
+    }
     std::vector<std::pair<QTcpSocket*, int>> late;
     for (const auto& [socket, connection] : m_connections) {
         if (!connection.done && now >= connection.deadline) {
@@ -695,7 +826,7 @@ void LocalServers::sweep()
     for (const auto& [socket, status] : late) {
         finish(socket, status, {}, {});
     }
-    if (m_connections.empty()) {
+    if (m_connections.empty() && m_probes.empty()) {
         m_sweep.stop();
     }
 }

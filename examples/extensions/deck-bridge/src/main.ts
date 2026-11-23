@@ -22,8 +22,12 @@ function listening(): boolean {
     return server !== null && server.isOpen;
 }
 
+function listeningPort(): number {
+    return server !== null && server.isOpen ? server.port : port;
+}
+
 function status(): StoreValue {
-    return { listening: listening(), port, held: heldKeys() };
+    return { listening: listening(), port: listeningPort(), held: heldKeys() };
 }
 
 function press(key: string): void {
@@ -84,7 +88,11 @@ async function answer(request: NetRequest): Promise<NetAnswer> {
 }
 
 function draw(): void {
-    const address = `http://127.0.0.1:${port}`;
+    if (server !== null && !server.isOpen) {
+        problem = `the program stopped taking connections on port ${server.port}`;
+        server = null;
+    }
+    const address = `http://127.0.0.1:${listeningPort()}`;
     page.render({
         type: "column",
         children: [
@@ -126,10 +134,15 @@ async function listen(): Promise<void> {
     server?.close();
     server = null;
     try {
-        server = await net.listen(port, answer);
+        const made = await net.listen(port, answer);
+        if (!made.isOpen) {
+            throw new Error(`the program opened port ${port} but stopped taking connections on it`);
+        }
+        server = made;
         problem = "";
-        log.info(`listening on http://127.0.0.1:${port}`);
+        log.info(`listening on http://127.0.0.1:${made.port}`);
     } catch (error) {
+        server = null;
         problem = error instanceof Error ? error.message : String(error);
         log.warn(`cannot listen on port ${port}: ${problem}`);
     }
@@ -163,5 +176,4 @@ ext.provide("tap", async ({ key, ms }: TapArgs) => {
 
 ext.provide("status", () => status());
 
-draw();
 void listen();

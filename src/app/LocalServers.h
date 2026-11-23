@@ -81,12 +81,15 @@ private:
     struct Shared;
     struct Server;
     struct Connection;
+    struct Probe;
 
     [[nodiscard]] static script::ServiceAnswer callWith(const std::shared_ptr<Shared>& shared,
                                                         const LogicCaller& caller, std::string_view service,
                                                         std::string_view json);
 
     void listen(const LogicCaller& caller, quint64 id, const QString& json);
+    void probed(quint64 request);
+    void probeFailed(quint64 request, const QString& why);
     void accept(const QString& handle);
     void readFrom(QTcpSocket* socket);
     void respond(std::uint64_t logic, const QString& handle, quint64 request, int status,
@@ -102,6 +105,7 @@ private:
     std::shared_ptr<Shared> m_shared;
     LocalReplies m_replies;
     std::map<QString, Server> m_servers;
+    std::map<quint64, Probe> m_probes;
     std::map<QTcpSocket*, Connection> m_connections;
     QTimer m_sweep;
     std::chrono::milliseconds m_readLimit{10'000};
