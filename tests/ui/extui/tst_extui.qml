@@ -346,5 +346,13 @@ Item {
             drop(toggle)
             drop(chart)
         }
+
+        function test_R11_aCanvasTextShapePaintsWithAFontQtHas() {
+            const canvas = settle(make({ type: "canvas", width: 120, height: 40,
+                                         shapes: [{ kind: "text", x: 0, y: 0, text: "Level", size: "body" }] }))
+            compare(canvas.visible, true)
+            compare(canvas.implicitHeight, 40)
+            drop(canvas)
+        }
     }
 }

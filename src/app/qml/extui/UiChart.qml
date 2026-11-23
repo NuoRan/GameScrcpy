@@ -13,11 +13,8 @@ Item {
     readonly property string title: chart.node?.title ?? ""
     readonly property bool named: chart.series.some(line => (line.title ?? "") !== "")
 
-    Text {
+    FontInfo {
         id: fontProbe
-
-        visible: false
-        textFormat: Text.PlainText
     }
 
     function colorOf(name: string, index: int): color {
@@ -106,7 +103,7 @@ Item {
             })
         }
         ctx.fillStyle = Theme.colors.textTertiary
-        ctx.font = Theme.type.caption.size + "px \"" + fontProbe.font.family + "\""
+        ctx.font = Theme.type.caption.size + "px \"" + fontProbe.family + "\""
         ctx.textBaseline = "top"
         ctx.fillText(chart.shortNumber(high), Theme.space.xxs, yOf(high) + Theme.space.xxs)
         ctx.textBaseline = "bottom"

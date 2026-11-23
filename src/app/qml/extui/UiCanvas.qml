@@ -13,11 +13,8 @@ Item {
     readonly property string title: drawing.node?.title ?? ""
     readonly property bool drawn: (drawing.node?.shapes ?? []).length > 0 || drawing.title !== ""
 
-    Text {
+    FontInfo {
         id: fontProbe
-
-        visible: false
-        textFormat: Text.PlainText
     }
 
     function colorOf(name: string): var {
@@ -42,7 +39,7 @@ Item {
         const filled = drawing.colorOf(shape.fill ?? "")
         let stroked = drawing.colorOf(shape.stroke ?? "")
         if (shape.kind === "text") {
-            ctx.font = drawing.sizeOf(shape.size ?? "body") + "px \"" + fontProbe.font.family + "\""
+            ctx.font = drawing.sizeOf(shape.size ?? "body") + "px \"" + fontProbe.family + "\""
             ctx.textBaseline = "top"
             ctx.fillStyle = drawing.colorOf(shape.color ?? "") ?? Theme.colors.textPrimary
             ctx.fillText(shape.text ?? "", shape.x ?? 0, shape.y ?? 0)
