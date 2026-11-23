@@ -91,6 +91,7 @@ struct Options {
     bool cyclesOn = true;
     bool decodeOn = true;
     bool hardware = false;
+    bool smoke = false;
     fs::path recording;
     fs::path out;
     QString command;
@@ -469,7 +470,7 @@ DecodeOutcome runDecode(const Rig& rig, const Options& options, Series& series, 
 }
 
 void judge(Report& report, const Series& series, const Options& options, double memoryLimit, double unitScale,
-           std::string_view unit, bool judgeMemory)
+           std::string_view unit, bool judgeMemory, std::string_view whyNotJudged)
 {
     if (series.handles.size() < kMinimumSamples) {
         report.fail(std::format("  only {} samples after the warm-up; at least {} are needed to judge",
@@ -486,15 +487,19 @@ void judge(Report& report, const Series& series, const Options& options, double 
     growth("threads", gs::stability::trendOf(series.threads), options.threadTolerance);
 
     const Trend privateBytes = gs::stability::trendOf(series.privateBytes);
-    const double slope = privateBytes.slope * unitScale;
+    const double rise = privateBytes.span > 0.0 ? privateBytes.growth / privateBytes.span * unitScale : 0.0;
     if (judgeMemory && !kSanitized) {
-        const bool ok = slope <= memoryLimit;
-        report.verdict(ok, std::format("  private bytes: {:.1f} -> {:.1f} MiB, {:+.2f} MiB per {} (limit {:.2f}): {}",
-                                       privateBytes.first / kMiB, privateBytes.last / kMiB, slope / kMiB, unit,
-                                       memoryLimit / kMiB, ok ? "pass" : "FAIL"));
+        const bool ok = rise <= memoryLimit;
+        report.verdict(ok, std::format("  private bytes: {:.1f} -> {:.1f} MiB ({:+.2f} MiB over {:.0f} {}, "
+                                       "{:+.2f} MiB per {} by the first and last third, limit {:.2f}, peak {:.1f}): {}",
+                                       privateBytes.first / kMiB, privateBytes.last / kMiB,
+                                       privateBytes.growth / kMiB, privateBytes.span, unit, rise / kMiB, unit,
+                                       memoryLimit / kMiB, privateBytes.peak / kMiB, ok ? "pass" : "FAIL"));
     } else {
-        report.say(std::format("  private bytes: {:.1f} -> {:.1f} MiB, {:+.2f} MiB per {} (recorded, not judged: {})",
-                               privateBytes.first / kMiB, privateBytes.last / kMiB, slope / kMiB, unit, kNotJudgedWhy));
+        report.say(std::format("  private bytes: {:.1f} -> {:.1f} MiB ({:+.2f} MiB over {:.0f} {}, "
+                               "{:+.2f} MiB per {} by the first and last third, peak {:.1f}; recorded, not judged: {})",
+                               privateBytes.first / kMiB, privateBytes.last / kMiB, privateBytes.growth / kMiB,
+                               privateBytes.span, unit, rise / kMiB, unit, privateBytes.peak / kMiB, whyNotJudged));
     }
     const Trend workingSet = gs::stability::trendOf(series.workingSet);
     report.say(std::format("  working set: {:.1f} -> {:.1f} MiB, {:+.2f} MiB per {} (recorded, not judged)",
@@ -523,7 +528,9 @@ std::optional<Options> parseOptions(const QGuiApplication& application)
                        "faster than the limit."));
     parser.addHelpOption();
     const QCommandLineOption smoke(QStringLiteral("smoke"),
-                                   QStringLiteral("Short run that keeps the harness working: 50 cycles and 2 minutes."));
+                                   QStringLiteral("Short run that keeps the harness working: 80 cycles and 2 minutes. "
+                                                  "Handles and threads are judged; private bytes are recorded only, "
+                                                  "because the window starts on the allocator's ramp."));
     const QCommandLineOption only(QStringLiteral("only"), QStringLiteral("Run only 'cycles' or 'decode'."),
                                   QStringLiteral("part"));
     const QCommandLineOption cycles(QStringLiteral("cycles"), QStringLiteral("Connection cycles (default 1000)."),
@@ -581,8 +588,7 @@ std::optional<Options> parseOptions(const QGuiApplication& application)
         options.minutes = 2.0;
         options.sampleSeconds = 5.0;
         options.warmupMinutes = 0.5;
-        options.cycleMemoryKib = 262144.0;
-        options.decodeMemoryMib = 1024.0;
+        options.smoke = true;
     }
     bool valid = true;
     const auto integer = [&](const QCommandLineOption& option, int& value, int least) {
@@ -678,7 +684,11 @@ int main(int argc, char** argv)
             report.fail(std::format("  {} of {} cycles failed", cycles.failed, cycles.done));
         }
         if (!cycles.aborted) {
-            judge(report, series, *options, options->cycleMemoryKib * kKiB, 1000.0, "1000 cycles", !cyclesOnCard);
+            judge(report, series, *options, options->cycleMemoryKib * kKiB, 1000.0, "1000 cycles",
+                  !cyclesOnCard && !options->smoke,
+                  options->smoke ? "a smoke window starts on the allocator's ramp; the full 1000 cycles tell a leak "
+                                   "from it"
+                                 : kNotJudgedWhy);
         }
     }
     if (options->decodeOn) {
@@ -693,7 +703,9 @@ int main(int argc, char** argv)
         if (!decode.problem.empty()) {
             report.fail("  decoding failed: " + decode.problem);
         } else {
-            judge(report, series, *options, options->decodeMemoryMib * kMiB, 1.0, "hour", true);
+            judge(report, series, *options, options->decodeMemoryMib * kMiB, 1.0, "hour", !options->smoke,
+                  options->smoke ? "a smoke window starts on the allocator's ramp; the full 8 hours tell a leak from it"
+                                 : kNotJudgedWhy);
         }
     }
     gs::log::setSink(nullptr);

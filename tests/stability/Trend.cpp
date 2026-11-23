@@ -57,12 +57,23 @@ Trend trendOf(std::span<const TrendPoint> points)
         return {};
     }
     const std::size_t third = std::max<std::size_t>(1, points.size() / 3);
+    const std::span<const TrendPoint> head = points.first(third);
+    const std::span<const TrendPoint> tail = points.last(third);
     Trend trend;
-    trend.first = medianOf(valuesOf(points.first(third)));
-    trend.last = medianOf(valuesOf(points.last(third)));
+    trend.first = medianOf(valuesOf(head));
+    trend.last = medianOf(valuesOf(tail));
     trend.growth = trend.last - trend.first;
     trend.slope = slopeOf(points);
     trend.peak = std::ranges::max(valuesOf(points));
+    const auto medianX = [](std::span<const TrendPoint> span) {
+        std::vector<double> xs;
+        xs.reserve(span.size());
+        for (const TrendPoint& point : span) {
+            xs.push_back(point.x);
+        }
+        return medianOf(xs);
+    };
+    trend.span = medianX(tail) - medianX(head);
     return trend;
 }
 
