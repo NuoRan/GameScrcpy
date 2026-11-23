@@ -277,6 +277,17 @@ Item {
                     parts = [problem.modelData.title, problem.modelData.pageTitle]
                 return parts.map(part => String(part ?? "")).filter(part => part !== "").join(" \u00B7 ")
             }
+            readonly property string internalDetail: {
+                if (panel.blueprintMode) {
+                    return [problem.modelData.code, problem.modelData.page, problem.modelData.node,
+                            problem.modelData.pin].map(part => String(part ?? "")).filter(part => part !== "")
+                                                                          .join(" \u00B7 ")
+                }
+                return [problem.modelData.code, problem.modelData.graph, problem.modelData.node,
+                        problem.modelData.pin, problem.modelData.place].map(part => String(part ?? ""))
+                                                                              .filter(part => part !== "")
+                                                                              .join(" \u00B7 ")
+            }
             readonly property bool reachable: {
                 if (!problem.codeRow) {
                     return String(problem.modelData.node ?? "") !== ""
@@ -295,11 +306,24 @@ Item {
                 const parts = [problem.label, problem.detail]
                 return parts.filter(part => part !== "").join(" \u00B7 ")
             }
+            Accessible.description: problem.internalDetail
 
             HoverHandler {
                 id: problemHover
 
                 cursorShape: problem.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                enabled: problem.internalDetail !== ""
+                onTapped: eventPoint => {
+                    const local = detailMenu.parent.mapFromScene(eventPoint.scenePosition)
+                    detailMenu.details = problem.internalDetail
+                    detailMenu.x = local.x
+                    detailMenu.y = local.y
+                    detailMenu.open()
+                }
             }
 
             TapHandler {
@@ -349,6 +373,20 @@ Item {
                 font.family: Theme.type.monoFamily
                 font.pixelSize: Theme.type.caption.size
             }
+        }
+    }
+
+    Menu {
+        id: detailMenu
+
+        objectName: "problemDetailsMenu"
+        property string details: ""
+
+        MenuItem {
+            objectName: "problemCopyDetails"
+            iconName: "copy"
+            text: qsTr("Copy details")
+            onTriggered: panel.bench.copyText(detailMenu.details)
         }
     }
 

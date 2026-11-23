@@ -2186,6 +2186,9 @@ void ScriptWorkbench::rebuildProblems()
                                          {QStringLiteral("code"), problem.code},
                                          {QStringLiteral("message"), problem.message},
                                          {QStringLiteral("source"), problem.source},
+                                         {QStringLiteral("graph"), problem.graph},
+                                         {QStringLiteral("node"), problem.node},
+                                         {QStringLiteral("pin"), problem.pin},
                                          {QStringLiteral("place"), placeOf(problem.file, problem.line, problem.column)}});
     }
     for (ScriptDocument* document : m_documents.all()) {

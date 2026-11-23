@@ -1,17 +1,20 @@
 #include "ScriptWorkbenchFiles.h"
 
+#include "BlueprintApi.h"
 #include "ComponentLibrary.h"
 #include "ProblemText.h"
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
+#include <gs/bp/Nodes.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFileInfoList>
 #include <QJsonArray>
@@ -20,10 +23,13 @@
 #include <QJsonParseError>
 #include <QJsonValue>
 #include <QRegularExpression>
+#include <QStringList>
 
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -61,6 +67,8 @@ std::filesystem::path toPath(const QString& text)
 {
     return {text.toStdWString()};
 }
+
+void resolveBlueprintProblems(const QString& folder, std::vector<ScriptProblem>& problems);
 
 QFileInfoList entriesOf(const QString& directory)
 {
@@ -317,6 +325,9 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
         problem.code = object.value(QStringLiteral("code")).toString();
         problem.message = object.value(QStringLiteral("message")).toString().simplified();
         problem.source = object.value(QStringLiteral("source")).toString();
+        problem.graph = object.value(QStringLiteral("graph")).toString();
+        problem.node = object.value(QStringLiteral("node")).toString();
+        problem.pin = object.value(QStringLiteral("pin")).toString();
         if (!given.isEmpty()) {
             const QString absolute = QDir::cleanPath(base.absoluteFilePath(QDir::fromNativeSeparators(given)));
             const QString relative = base.relativeFilePath(absolute);
@@ -340,6 +351,7 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
             return each.first == problem.file && each.second == problem.line;
         });
     });
+    resolveBlueprintProblems(folder, outcome.problems);
     return outcome;
 }
 
@@ -585,6 +597,101 @@ std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, c
         library->refineComponentContext(*context);
     }
     return context;
+}
+
+namespace {
+
+QString blueprintKeyText(std::string_view key)
+{
+    const bp::Labels* labels = blueprintLabels();
+    if (labels != nullptr) {
+        const std::string text = labels->text(key);
+        if (!text.empty()) {
+            return QString::fromStdString(text);
+        }
+        const std::string english = labels->english(key);
+        if (!english.empty()) {
+            return QString::fromStdString(english);
+        }
+    }
+    const std::size_t colon = key.find(':');
+    return QString::fromStdString(std::string(colon == std::string_view::npos ? key : key.substr(colon + 1)));
+}
+
+bool labelKey(const QString& text)
+{
+    if (!text.contains(u':') || text.contains(u' ')) {
+        return false;
+    }
+    for (const QChar letter : text) {
+        if (!letter.isLetterOrNumber() && letter != u':' && letter != u'_' && letter != u'.') {
+            return false;
+        }
+    }
+    return true;
+}
+
+struct BlueprintDocument {
+    std::optional<bp::Asset> asset;
+    std::shared_ptr<const bp::Context> context;
+};
+
+void resolveBlueprintProblems(const QString& folder, std::vector<ScriptProblem>& problems)
+{
+    std::map<QString, BlueprintDocument> documents;
+    for (ScriptProblem& problem : problems) {
+        if (problem.source != QStringLiteral("blueprint") || problem.node.isEmpty() || problem.file.isEmpty()) {
+            continue;
+        }
+        auto document = documents.find(problem.file);
+        if (document == documents.end()) {
+            BlueprintDocument made;
+            QFile file(QDir(folder).absoluteFilePath(problem.file));
+            if (file.open(QIODevice::ReadOnly)) {
+                bp::ReadResult read = bp::readAsset(file.readAll().toStdString());
+                if (read.asset) {
+                    made.asset = std::move(*read.asset);
+                    made.context =
+                        bp::readContext(toPath(folder), problem.file.toStdString(), plainApi(), blueprintLabels());
+                }
+            }
+            document = documents.emplace(problem.file, std::move(made)).first;
+        }
+        if (!document->second.asset || document->second.context == nullptr) {
+            continue;
+        }
+        const bp::Asset& asset = *document->second.asset;
+        const bp::Graph* graph =
+            problem.graph.isEmpty() ? nullptr : bp::findGraph(asset, problem.graph.toStdString());
+        const bp::Node* node = graph != nullptr ? bp::findNode(*graph, problem.node.toStdString()) : nullptr;
+        if (graph == nullptr || node == nullptr) {
+            continue;
+        }
+        const bp::NodeSpec spec = bp::specOf(asset, *graph, *node, *document->second.context);
+        QString pinLabel;
+        for (const bp::PinSpec& pin : spec.inputs) {
+            if (pin.id == problem.pin.toStdString()) {
+                pinLabel = QString::fromStdString(pin.label.empty() ? pin.id : pin.label);
+            }
+        }
+        const QString title = QString::fromStdString(spec.title);
+        const QString page = QString::fromStdString(graph->name);
+        QString why = labelKey(problem.message) ? blueprintKeyText(problem.message.toStdString()) : problem.message;
+        why.replace(QStringLiteral("%1"), pinLabel.isEmpty() ? title : pinLabel);
+        QStringList parts;
+        if (!why.isEmpty()) {
+            parts << why;
+        }
+        if (!title.isEmpty()) {
+            parts << title;
+        }
+        if (!page.isEmpty()) {
+            parts << page;
+        }
+        problem.message = parts.join(QStringLiteral(" \u00B7 "));
+    }
+}
+
 }
 
 QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QString& module, const QString& base)

@@ -688,6 +688,8 @@ TEST_CASE("R10: blueprint results list diagnostics")
         CHECK(row.contains("node"));
         CHECK(row.contains("pin"));
         CHECK(row.contains("title"));
+        CHECK(row.contains("pageTitle"));
+        CHECK(row.contains("detail"));
         CHECK(row.contains("text"));
         CHECK(row["page"] == "g1");
         if (row["node"] == "n2") {
@@ -695,6 +697,8 @@ TEST_CASE("R10: blueprint results list diagnostics")
             CHECK(row["severity"] == "error");
             CHECK_FALSE(row["code"].get<std::string>().empty());
             CHECK_FALSE(row["text"].get<std::string>().empty());
+            CHECK(row["title"] == "Unknown Node");
+            CHECK(row["detail"].get<std::string>().find("n2") != std::string::npos);
         }
     }
     CHECK(found);

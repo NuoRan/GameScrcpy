@@ -3311,6 +3311,16 @@ QString ScriptRuntime::problemOf(const script::Report& report) const
                          (report.kind == script::ReportKind::ScriptFailed && report.limit.count() > 0);
     QString message = tooLong ? tr("it ran too long without waiting and was stopped")
                               : QString::fromStdString(report.message).simplified();
+    if (message.startsWith(QStringLiteral("The blueprint ")) &&
+        message.endsWith(QStringLiteral(" could not be compiled"))) {
+        QString name = QFileInfo(QString::fromStdString(report.location.module)).fileName();
+        if (name.isEmpty()) {
+            name = message.sliced(QStringLiteral("The blueprint ").size(),
+                                  message.size() - QStringLiteral("The blueprint ").size()
+                                      - QStringLiteral(" could not be compiled").size());
+        }
+        message = tr("The blueprint %1 could not be compiled").arg(name);
+    }
     if (message.size() > kMostProblemChars) {
         message = message.left(kMostProblemChars - 1) + QChar(0x2026);
     }

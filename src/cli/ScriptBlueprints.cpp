@@ -161,7 +161,9 @@ BlueprintBuild buildBlueprints(const std::filesystem::path& folder, bool debug)
         }
         for (const bp::Diagnostic& diagnostic : run.diagnostics) {
             out.problems.push_back({.module = module,
+                                    .graph = diagnostic.graph,
                                     .node = diagnostic.node,
+                                    .pin = diagnostic.pin,
                                     .code = diagnostic.code,
                                     .text = diagnostic.text,
                                     .error = diagnostic.severity == bp::Severity::Error});

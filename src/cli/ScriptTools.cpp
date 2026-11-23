@@ -76,6 +76,9 @@ struct Problem {
     std::string code;
     std::string message;
     std::string source;
+    std::string graph;
+    std::string node;
+    std::string pin;
 };
 
 int usage(std::string_view text)
@@ -567,7 +570,10 @@ int printProblems(const std::vector<Problem>& problems, bool json)
                             {"severity", problem.severity},
                             {"code", problem.code},
                             {"message", problem.message},
-                            {"source", problem.source}});
+                            {"source", problem.source},
+                            {"graph", problem.graph},
+                            {"node", problem.node},
+                            {"pin", problem.pin}});
         }
         std::cout << nlohmann::ordered_json{{"ok", !failed}, {"problems", list}}.dump(2) << '\n';
         return failed ? kProblems : kSuccess;
@@ -580,6 +586,12 @@ int printProblems(const std::vector<Problem>& problems, bool json)
         std::cout << ": " << problem.severity;
         if (!problem.code.empty()) {
             std::cout << ' ' << problem.code;
+        }
+        if (!problem.node.empty()) {
+            std::cout << " node " << problem.node;
+            if (!problem.pin.empty()) {
+                std::cout << '/' << problem.pin;
+            }
         }
         if (!problem.message.empty()) {
             std::cout << ' ' << problem.message;
@@ -800,12 +812,8 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
     sourceProblems(folder, files, problems);
     const BlueprintBuild build = buildBlueprints(folder, false);
     for (const BlueprintProblem& problem : build.problems) {
-        std::string message = problem.node.empty() ? std::string() : "node " + problem.node;
-        if (!problem.code.empty() && problem.text != problem.code) {
-            message += (message.empty() ? "" : ": ") + problem.text;
-        }
         problems.push_back({problem.module, 0, 0, problem.error ? "error" : "warning", problem.code,
-                            std::move(message), "blueprint"});
+                            problem.text, "blueprint", problem.graph, problem.node, problem.pin});
     }
     if (!profileFolder || profileTypes) {
         typeProblems(folder, files, profileTypes, build.declarations, locale, problems);
