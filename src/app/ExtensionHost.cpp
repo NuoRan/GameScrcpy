@@ -2746,20 +2746,19 @@ void ExtensionHost::reload()
             log::warning("ext", "{}: the publisher cannot be read: {}", id, remembered.error().detail);
             continue;
         }
-        std::optional<ext::MinisignKey> key = remembered->key;
-        if (!key && extension.signature.state == ext::SignatureState::Valid && extension.signature.key) {
-            const std::error_code kept = ext::rememberPublisher(m_roots.user, id, *extension.signature.key);
-            if (kept) {
+        if (remembered->pinned) {
+            m_publishers.emplace(id, *remembered);
+            continue;
+        }
+        if (extension.signature.state == ext::SignatureState::Valid && extension.signature.key) {
+            if (const std::error_code kept = ext::rememberPublisher(m_roots.user, id, *extension.signature.key)) {
                 log::warning("ext", "{}: the publisher could not be kept: {}", id, kept.message());
-            } else {
-                key = extension.signature.key;
+                continue;
             }
+            m_publishers.emplace(id, ext::PublisherKey{.key = extension.signature.key,
+                                                       .keyId = ext::minisignKeyId(*extension.signature.key),
+                                                       .pinned = true});
         }
-        ext::PublisherKey installed = *remembered;
-        if (key) {
-            installed.key = key;
-        }
-        m_publishers.emplace(id, std::move(installed));
     }
     resolve();
     emit extensionsChanged();
