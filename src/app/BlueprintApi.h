@@ -4,6 +4,8 @@
 #include <gs/bp/Context.h>
 #include <gs/script/LogicHost.h>
 
+#include <nlohmann/json.hpp>
+
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -12,6 +14,8 @@
 
 namespace gs::app {
 
+[[nodiscard]] nlohmann::json installedApiSpaces();
+[[nodiscard]] std::shared_ptr<const bp::Api> blueprintApiFor(const nlohmann::json& spaces);
 [[nodiscard]] std::shared_ptr<const bp::Api> blueprintApi();
 [[nodiscard]] const bp::Labels* blueprintLabels();
 

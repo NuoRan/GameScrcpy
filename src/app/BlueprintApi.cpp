@@ -119,12 +119,16 @@ void compileFolderInto(const std::filesystem::path& folder, const std::string& p
 
 }
 
-std::shared_ptr<const bp::Api> blueprintApi()
+nlohmann::json installedApiSpaces()
+{
+    return nodeSpaces(installedNodes());
+}
+
+std::shared_ptr<const bp::Api> blueprintApiFor(const nlohmann::json& spaces)
 {
     static std::mutex mutex;
     static std::string cachedNodes;
     static std::shared_ptr<const bp::Api> cached;
-    const nlohmann::json spaces = nodeSpaces(installedNodes());
     const std::string key = spaces.dump();
     const std::scoped_lock lock(mutex);
     if (cached == nullptr || key != cachedNodes) {
@@ -142,6 +146,11 @@ std::shared_ptr<const bp::Api> blueprintApi()
         cachedNodes = key;
     }
     return cached;
+}
+
+std::shared_ptr<const bp::Api> blueprintApi()
+{
+    return blueprintApiFor(installedApiSpaces());
 }
 
 const bp::Labels* blueprintLabels()

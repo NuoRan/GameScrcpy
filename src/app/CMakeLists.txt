@@ -588,6 +588,7 @@ target_link_libraries(GameScrcpy PRIVATE
     gs_ui_controlsplugin
     gs_ui_blueprintplugin
     QWindowKit::Quick
+    Qt6::Concurrent
     Qt6::Gui
     Qt6::Network
     Qt6::Qml

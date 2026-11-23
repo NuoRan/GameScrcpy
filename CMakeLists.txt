@@ -34,7 +34,7 @@ endif()
 
 if(GS_BUILD_APP)
     set(QT_NO_PRIVATE_MODULE_WARNING ON)
-    find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickTemplates2 LinguistTools CorePrivate GuiPrivate
+    find_package(Qt6 6.10 REQUIRED COMPONENTS Core Concurrent Gui Network Qml Quick QuickTemplates2 LinguistTools CorePrivate GuiPrivate
                  QuickPrivate)
     qt_standard_project_setup(REQUIRES 6.10)
 

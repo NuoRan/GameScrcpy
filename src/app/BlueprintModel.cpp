@@ -23,6 +23,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -31,6 +32,7 @@
 #include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
+#include <QtConcurrent>
 
 #include <algorithm>
 #include <array>
@@ -212,8 +214,18 @@ std::optional<std::string> instrumentModule(const std::string& module, const std
 BlueprintModel::BlueprintModel(QObject* parent)
     : QObject(parent)
 {
-    m_api = blueprintApi();
-    refreshEnvironment();
+    m_modelClock.start();
+    connect(&m_apiWatch, &QFutureWatcherBase::finished, this, &BlueprintModel::apiRead);
+    connect(&m_environmentWatch, &QFutureWatcherBase::finished, this, &BlueprintModel::environmentRead);
+}
+
+void BlueprintModel::setAsynchronous(bool on)
+{
+    if (on == m_asynchronous) {
+        return;
+    }
+    m_asynchronous = on;
+    emit asynchronousChanged();
 }
 
 BlueprintModel::~BlueprintModel() = default;
@@ -538,18 +550,119 @@ void BlueprintModel::setDocument(QObject* document)
 
 void BlueprintModel::refreshEnvironment()
 {
-    m_api = blueprintApi();
-    const QString root = folder().isEmpty() ? documentFolder() : folder();
-    m_context = bp::readContext(toPath(root), utf8(documentPath()), m_api, &m_labels);
-    if (m_context == nullptr) {
-        m_context = std::make_shared<bp::Context>();
-    } else if (ComponentLibrary* library = ComponentLibrary::instance()) {
-        library->refineComponentContext(*m_context);
+    if (m_asynchronous) {
+        scheduleEnvironment();
+        return;
     }
-    m_context->api = m_api;
-    m_context->labels = &m_labels;
-    m_context->extensions = extensionEntries();
-    m_context->readOnly = m_documentObject != nullptr && m_documentObject->property("readOnly").toBool();
+    EnvironmentRead read;
+    QElapsedTimer timer;
+    timer.start();
+    if (m_api == nullptr) {
+        m_api = blueprintApi();
+        m_apiMs = timer.restart();
+    }
+    read.context = readEnvironment();
+    read.ms = timer.elapsed();
+    applyEnvironment(read);
+}
+
+void BlueprintModel::scheduleEnvironment()
+{
+    m_environmentWanted = true;
+    if (m_environmentScheduled) {
+        return;
+    }
+    m_environmentScheduled = true;
+    QTimer::singleShot(0, this, [this] {
+        m_environmentScheduled = false;
+        if (!m_environmentWanted) {
+            return;
+        }
+        m_environmentWanted = false;
+        requestEnvironment();
+    });
+}
+
+void BlueprintModel::requestApi()
+{
+    if (m_api != nullptr || m_apiQueued) {
+        return;
+    }
+    m_apiQueued = true;
+    nlohmann::json spaces = installedApiSpaces();
+    m_apiWatch.setFuture(QtConcurrent::run([spaces = std::move(spaces)] {
+        QElapsedTimer timer;
+        timer.start();
+        ApiRead read;
+        read.api = blueprintApiFor(spaces);
+        read.ms = timer.elapsed();
+        return read;
+    }));
+}
+
+void BlueprintModel::requestEnvironment()
+{
+    if (m_api == nullptr) {
+        m_environmentWaitingForApi = true;
+        requestApi();
+        return;
+    }
+    m_environmentWaitingForApi = false;
+    const quint64 generation = ++m_environmentGeneration;
+    const std::filesystem::path root = toPath(folder().isEmpty() ? documentFolder() : folder());
+    const std::string module = utf8(documentPath());
+    const std::shared_ptr<const gs::bp::Api> api = m_api;
+    m_environmentWatch.setFuture(QtConcurrent::run([root, module, api, generation] {
+        QElapsedTimer timer;
+        timer.start();
+        EnvironmentRead read;
+        read.context = bp::readContext(root, module, api, nullptr);
+        read.generation = generation;
+        read.ms = timer.elapsed();
+        read.deferred = true;
+        return read;
+    }));
+}
+
+void BlueprintModel::apiRead()
+{
+    m_apiQueued = false;
+    const ApiRead read = m_apiWatch.result();
+    m_api = read.api != nullptr ? read.api : blueprintApi();
+    m_apiMs = read.ms;
+    if (m_environmentWaitingForApi || m_context == nullptr) {
+        requestEnvironment();
+    }
+}
+
+void BlueprintModel::environmentRead()
+{
+    const EnvironmentRead read = m_environmentWatch.result();
+    if (read.generation != m_environmentGeneration) {
+        return;
+    }
+    applyEnvironment(read);
+}
+
+std::shared_ptr<gs::bp::Context> BlueprintModel::readEnvironment() const
+{
+    const QString root = folder().isEmpty() ? documentFolder() : folder();
+    std::shared_ptr<bp::Context> context = bp::readContext(toPath(root), utf8(documentPath()), m_api, &m_labels);
+    return context != nullptr ? context : std::make_shared<bp::Context>();
+}
+
+void BlueprintModel::applyEnvironment(const EnvironmentRead& read)
+{
+    std::shared_ptr<bp::Context> context = read.context != nullptr ? read.context : std::make_shared<bp::Context>();
+    if (read.context != nullptr) {
+        if (ComponentLibrary* library = ComponentLibrary::instance()) {
+            library->refineComponentContext(*context);
+        }
+    }
+    context->api = m_api;
+    context->labels = &m_labels;
+    context->extensions = extensionEntries();
+    context->readOnly = m_documentObject != nullptr && m_documentObject->property("readOnly").toBool();
     if (m_bench != nullptr) {
         const QVariantMap gone = m_bench->property("goneControls").toMap();
         if (!gone.isEmpty()) {
@@ -558,8 +671,29 @@ void BlueprintModel::refreshEnvironment()
             for (auto it = gone.cbegin(); it != gone.cend(); ++it) {
                 entries.push_back({utf8(it.key()), utf8(it.value().toString()), {}, {}});
             }
-            m_context->gone = std::move(entries);
+            context->gone = std::move(entries);
         }
+    }
+    m_context = std::move(context);
+    m_environmentMs = read.ms;
+    if (read.deferred) {
+        if (m_bp != nullptr) {
+            rebuild(m_bp->shared());
+        } else if (text() != nullptr) {
+            parse();
+        }
+    }
+    const bool wasLoading = m_loading;
+    m_loading = false;
+    if (wasLoading) {
+        emit loadingChanged();
+    }
+    if (!m_timingLogged) {
+        m_timingLogged = true;
+        qInfo("blueprint model for %s: api %lld ms, environment %lld ms, usable %lld ms, asynchronous %s",
+              qUtf8Printable(documentPath().isEmpty() ? folder() : documentPath()),
+              static_cast<long long>(m_apiMs), static_cast<long long>(m_environmentMs),
+              static_cast<long long>(m_modelClock.elapsed()), m_asynchronous ? "yes" : "no");
     }
 }
 
@@ -688,6 +822,10 @@ void BlueprintModel::parse()
         return;
     }
     const QString current = source->text();
+    if (m_context == nullptr) {
+        m_parseQueued = true;
+        return;
+    }
     if (m_bp != nullptr && current == m_parsedText) {
         return;
     }
