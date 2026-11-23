@@ -142,19 +142,14 @@ Column {
                         showValue: false
                         value: sliding.numbers.position(sliding.shown)
                         Accessible.name: entry.modelData.title ?? ""
-                        onMoved: {
-                            if (pressed)
-                                entry.send(sliding.numbers.valueAt(slider.draggedValue))
-                        }
                         onPressedChanged: {
-                            if (form.editor === null)
-                                return
-                            if (pressed) {
+                            if (form.editor !== null && pressed)
                                 form.editor.beginGesture()
-                                return
-                            }
-                            entry.send(sliding.numbers.valueAt(slider.draggedValue))
-                            form.editor.endGesture()
+                        }
+                        onValueEdited: value => {
+                            entry.send(sliding.numbers.valueAt(value))
+                            if (form.editor !== null)
+                                form.editor.endGesture()
                         }
                     }
 

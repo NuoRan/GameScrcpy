@@ -275,7 +275,7 @@ Card {
 
                         Tooltip {
                             text: card.name
-                            visible: nameText.truncated && nameHover.hovered
+                            wanted: nameText.truncated && nameHover.hovered
                         }
                     }
 

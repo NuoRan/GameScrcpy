@@ -20,9 +20,10 @@ Item {
     property real reported: 0
 
     readonly property real ratio: to === from ? 0 : Math.max(0, Math.min(1, (value - from) / (to - from)))
-    readonly property real draggedValue: control.pressed ? control.valueAt(control.draft) : value
-    readonly property real shownValue: control.pressed ? draggedValue : value
     readonly property real position: control.pressed ? control.draft : ratio
+    readonly property real draggedPosition: position
+    readonly property real draggedValue: control.valueAt(position)
+    readonly property real shownValue: control.pressed ? draggedValue : value
     readonly property real visualPosition: position
     readonly property real valueWidth: showValue ? Theme.space.md + Theme.size.sliderValue : 0
     readonly property real band: ticks.length > 0 ? Theme.size.sliderBand : height

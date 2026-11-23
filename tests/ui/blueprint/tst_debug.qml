@@ -144,7 +144,8 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
-            bar.state = "paused"
+            bar.running = true
+            bar.paused = true
             bar.pausedTitle = "找图"
             bar.othersPaused = 0
             bar.shortcutsEnabled = true
@@ -179,7 +180,8 @@ Item {
             for (const name of ["bpContinue", "bpStepOver", "bpStepInto", "bpStepOut", "bpStopTask"])
                 verify(findChild(bar, name).visible, name)
             verify(!findChild(bar, "bpOthersPaused").visible)
-            bar.state = "running"
+            bar.running = true
+            bar.paused = false
             compare(findChild(bar, "bpDebugState").text, "Debugging")
             verify(!findChild(bar, "bpContinue").visible)
             bar.problem = "main.ts cannot be debugged: line 2"
@@ -188,7 +190,8 @@ Item {
             compare(findChild(bar, "bpDebugProblem").text, bar.problem)
             bar.problem = ""
             verify(!findChild(bar, "bpDebugProblem").visible)
-            bar.state = ""
+            bar.running = false
+            bar.paused = false
             verify(!findChild(bar, "bpDebugState").visible)
         }
 
@@ -219,7 +222,8 @@ Item {
             keyClick(Qt.Key_F5)
             compare(continues.count, 1)
             bar.shortcutsEnabled = true
-            bar.state = "running"
+            bar.running = true
+            bar.paused = false
             keyClick(Qt.Key_F10)
             compare(overs.count, 1)
         }

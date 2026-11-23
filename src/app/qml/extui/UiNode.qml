@@ -634,14 +634,7 @@ Item {
                     valueText: slider.shownValue.toFixed(slider.decimals)
                     Accessible.name: root.title
                     Component.onCompleted: slider.sync()
-                    onMoved: {
-                        if (!slider.pressed)
-                            slider.report()
-                    }
-                    onPressedChanged: {
-                        if (!slider.pressed)
-                            slider.report()
-                    }
+                    onValueEdited: slider.report()
                 }
 
                 Connections {

@@ -92,7 +92,7 @@ Column {
                         x: item.width + Theme.space.xs
                         y: (item.height - height) / 2
                         text: qsTr("%1 · %2").arg(item.modelData.title).arg(item.modelData.extensionName)
-                        visible: item.hovered && !item.down
+                        wanted: item.hovered && !item.down
                     }
                 }
             }

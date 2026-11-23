@@ -501,7 +501,7 @@ Item {
                         stepSize: 1
                         value: wheelGroup.cells.length
                         Accessible.name: qsTr("Cell count")
-                        onMoved: {
+                        onValueEdited: value => {
                             if (panel.editor !== null)
                                 panel.editor.setWheelCellCount(panel.keyId, Math.round(value))
                         }

@@ -275,13 +275,9 @@ Column {
                 stepSize: typeof field.spec.step === "number" ? field.spec.step : 1
                 value: Number(field.spec.value ?? 0)
                 Accessible.name: field.spec.label ?? ""
-                onPressedChanged: {
-                    if (!slider.pressed && slider.draggedValue !== Number(field.spec.value ?? 0))
-                        field.edited(slider.draggedValue)
-                }
-                onMoved: {
-                    if (!slider.pressed)
-                        field.edited(slider.draggedValue)
+                onValueEdited: value => {
+                    if (value !== Number(field.spec.value ?? 0))
+                        field.edited(value)
                 }
             }
 

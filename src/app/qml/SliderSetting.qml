@@ -111,10 +111,7 @@ SettingRow {
                 current: !row.automatic && row.markValue(mark) === row.shownValue
             }))
             Accessible.name: row.title
-            onPressedChanged: {
-                if (!pressed)
-                    row.store(row.draggedValue)
-            }
+            onValueEdited: value => row.store(value)
             onTickActivated: index => row.store(row.markValue(row.marks[index]))
             keyMapper: key => {
                 const next = row.keyed(key)

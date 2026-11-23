@@ -986,7 +986,7 @@ Window {
 
                     Tooltip {
                         text: root.bench.problem
-                        visible: root.bench.problem !== "" && saveHover.hovered
+                        wanted: root.bench.problem !== "" && saveHover.hovered
                     }
 
                     HoverHandler {
@@ -1499,14 +1499,7 @@ Window {
                                     showValue: false
                                     value: properties.item.threshold ?? 0.8
                                     Accessible.name: qsTr("Similarity threshold")
-                                    onPressedChanged: {
-                                        if (!pressed)
-                                            thresholdSlider.store()
-                                    }
-                                    onMoved: {
-                                        if (!pressed)
-                                            thresholdSlider.store()
-                                    }
+                                    onValueEdited: thresholdSlider.store()
                                 }
 
                                 NumberField {
@@ -1644,14 +1637,7 @@ Window {
                                     showValue: false
                                     value: properties.item.tolerance ?? 0.1
                                     Accessible.name: qsTr("Tolerance")
-                                    onPressedChanged: {
-                                        if (!pressed)
-                                            toleranceSlider.store()
-                                    }
-                                    onMoved: {
-                                        if (!pressed)
-                                            toleranceSlider.store()
-                                    }
+                                    onValueEdited: toleranceSlider.store()
                                 }
 
                                 NumberField {

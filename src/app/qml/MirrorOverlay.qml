@@ -993,7 +993,7 @@ Item {
             Tooltip {
                 y: syncCapsule.height + Theme.space.xs
                 text: qsTr("Change or stop syncing")
-                visible: syncCapsule.hovered && !syncCapsule.down
+                wanted: syncCapsule.hovered && !syncCapsule.down
             }
 
             contentItem: Item {

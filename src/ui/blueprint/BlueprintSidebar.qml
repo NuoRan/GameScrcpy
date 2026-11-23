@@ -182,11 +182,11 @@ Item {
         tip.text = text
         tip.x = at.x - tip.width / 2
         tip.y = at.y - tip.height - Theme.space.xs
-        tip.visible = true
+        tip.wanted = true
     }
 
     function hideTip() {
-        tip.visible = false
+        tip.wanted = false
     }
 
     objectName: "bpSidebar"
@@ -799,7 +799,7 @@ Item {
         id: tip
 
         parent: sidebar
-        visible: false
+        wanted: false
     }
 
     TypeEditor {

@@ -91,8 +91,8 @@ FocusScope {
     Keys.onDownPressed: control.step(1)
     Keys.onUpPressed: control.step(-1)
     Keys.onSpacePressed: control.togglePopup()
-    Keys.onReturnPressed: control.togglePopup()
-    Keys.onEnterPressed: control.togglePopup()
+    Keys.onReturnPressed: choices.visible ? control.choose(control.highlighted) : control.togglePopup()
+    Keys.onEnterPressed: choices.visible ? control.choose(control.highlighted) : control.togglePopup()
     Keys.onEscapePressed: event => {
         event.accepted = choices.visible
         choices.close()

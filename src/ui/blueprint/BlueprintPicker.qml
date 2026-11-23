@@ -648,7 +648,7 @@ T.Popup {
             parent: tip.row
             x: tip.row !== null ? tip.row.width + Theme.space.sm : 0
             y: 0
-            visible: tip.row !== null && tip.detail !== ""
+            wanted: tip.row !== null && tip.detail !== ""
         }
     }
 }

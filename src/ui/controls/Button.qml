@@ -46,7 +46,7 @@ T.Button {
         objectName: "toolTip"
         text: control.toolTip
         shortcut: control.shortcut
-        visible: control.toolTip !== "" && control.hovered && !control.down
+        wanted: control.toolTip !== "" && control.hovered && !control.down
     }
 
     contentItem: Item {

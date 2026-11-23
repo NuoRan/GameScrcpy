@@ -112,6 +112,6 @@ T.MenuItem {
     Tooltip {
         objectName: "hint"
         text: control.hint
-        visible: control.hint !== "" && control.hovered
+        wanted: control.hint !== "" && control.hovered
     }
 }

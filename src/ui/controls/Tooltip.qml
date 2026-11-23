@@ -7,17 +7,30 @@ Item {
     property string text
     property string shortcut
     property string detail
-    property bool shown: false
+    property bool wanted: false
     property int delay: Theme.motion.tooltipDelay
+    property bool shown: false
     readonly property bool opened: shown
     readonly property alias contentItem: surface
+
+    onWantedChanged: {
+        if (!control.wanted) {
+            revealTimer.stop()
+            control.shown = false
+            return
+        }
+        if (control.delay > 0)
+            revealTimer.restart()
+        else
+            control.shown = true
+    }
 
     x: parent ? (parent.width - width) / 2 : 0
     y: -height - Theme.space.xs
     width: surface.width
     height: surface.height
-    opacity: shown ? 1 : 0
     visible: opacity > 0
+    opacity: shown ? 1 : 0
     enabled: false
     z: 1
 
@@ -25,24 +38,12 @@ Item {
         NumberAnimation {
             duration: Theme.motion.fast
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: shown ? Theme.motion.standard : Theme.motion.exit
+            easing.bezierCurve: control.shown ? Theme.motion.standard : Theme.motion.exit
         }
     }
 
-    onShownChanged: {
-        if (control.shown)
-            showTimer.stop()
-    }
-
-    function reveal() {
-        if (control.delay > 0)
-            showTimer.restart()
-        else
-            control.shown = true
-    }
-
     Timer {
-        id: showTimer
+        id: revealTimer
 
         interval: control.delay
         onTriggered: control.shown = true

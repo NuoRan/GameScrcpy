@@ -691,7 +691,7 @@ Item {
 
                                             Tooltip {
                                                 text: card.modelData.name
-                                                visible: nameText.truncated && nameHover.hovered
+                                                wanted: nameText.truncated && nameHover.hovered
                                             }
                                         }
 
@@ -735,7 +735,7 @@ Item {
 
                                             Tooltip {
                                                 text: bylineText.text
-                                                visible: bylineText.truncated && bylineHover.hovered
+                                                wanted: bylineText.truncated && bylineHover.hovered
                                             }
                                         }
 
@@ -755,7 +755,7 @@ Item {
 
                                             Tooltip {
                                                 text: card.publisher.text ?? ""
-                                                visible: signatureHover.hovered
+                                                wanted: signatureHover.hovered
                                             }
                                         }
                                     }
@@ -789,7 +789,7 @@ Item {
 
                                             Tooltip {
                                                 text: publisherText.text
-                                                visible: publisherText.truncated && publisherHover.hovered
+                                                wanted: publisherText.truncated && publisherHover.hovered
                                             }
                                         }
                                     }
