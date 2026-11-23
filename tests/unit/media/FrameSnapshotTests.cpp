@@ -121,7 +121,7 @@ Decoded snapshotsOf(const char* recordingName, ID3D11Device* device, bool color 
     const auto recording = readRecording(recordingName);
     FrameSnapshots snapshots(device);
     Decoded decoded;
-    snapshots.setListener([&](const std::shared_ptr<const LumaSnapshot>& made) { decoded.snapshots.push_back(made); });
+    snapshots.subscribe([&](const std::shared_ptr<const LumaSnapshot>& made) { decoded.snapshots.push_back(made); });
     VideoDecoder decoder(device);
     Requester sink(snapshots, color);
     for (std::size_t offset = 0; offset < recording.size();) {
@@ -316,7 +316,7 @@ TEST_CASE("frame snapshots: NV12 pictures in memory, formats the decoder does no
     const FramePtr nv12 = pictureWithSquare(AV_PIX_FMT_NV12, 64, 36, 20, 20);
     FrameSnapshots snapshots;
     std::vector<std::uint64_t> heard;
-    snapshots.setListener([&](const std::shared_ptr<const LumaSnapshot>& made) { heard.push_back(made->sequence); });
+    snapshots.subscribe([&](const std::shared_ptr<const LumaSnapshot>& made) { heard.push_back(made->sequence); });
 
     snapshots.request();
     snapshots.offer(*nv12, 10, 1);
@@ -365,6 +365,38 @@ TEST_CASE("ADR-0112: watchers hear of every frame offered, before anything is as
     snapshots.unwatch(two);
     snapshots.offer(*picture, 40, 1);
     CHECK(second == 3);
+}
+
+TEST_CASE("R11: every listener hears a published frame, and one that stops listening leaves the others")
+{
+    const FramePtr picture = pictureWithSquare(AV_PIX_FMT_YUV420P, 32, 18, 8, 8);
+    FrameSnapshots snapshots;
+    std::vector<std::uint64_t> first;
+    std::vector<std::uint64_t> second;
+    const std::uint64_t one =
+        snapshots.subscribe([&first](const std::shared_ptr<const LumaSnapshot>& made) { first.push_back(made->frame); });
+    const std::uint64_t two =
+        snapshots.subscribe([&second](const std::shared_ptr<const LumaSnapshot>& made) { second.push_back(made->frame); });
+    CHECK(one != two);
+
+    snapshots.request();
+    snapshots.offer(*picture, 10, 1);
+    REQUIRE(snapshots.latest() != nullptr);
+    CHECK(first == std::vector<std::uint64_t>{1});
+    CHECK(second == std::vector<std::uint64_t>{1});
+
+    snapshots.unsubscribe(one);
+    snapshots.request();
+    snapshots.offer(*picture, 20, 1);
+    CHECK(first == std::vector<std::uint64_t>{1});
+    CHECK(second == std::vector<std::uint64_t>{1, 2});
+
+    snapshots.unsubscribe(two);
+    snapshots.request();
+    snapshots.offer(*picture, 30, 1);
+    CHECK(snapshots.latest()->frame == 3);
+    CHECK(first == std::vector<std::uint64_t>{1});
+    CHECK(second == std::vector<std::uint64_t>{1, 2});
 }
 
 TEST_CASE("frame snapshots: one snapshot serves several template searches without another copy")

@@ -619,7 +619,7 @@ public:
         , m_shared(std::make_shared<Shared>())
     {
         if (m_snapshots != nullptr) {
-            m_snapshots->setListener(
+            m_subscription = m_snapshots->subscribe(
                 [shared = std::weak_ptr<Shared>(m_shared)](const std::shared_ptr<const media::LumaSnapshot>& made) {
                     if (const std::shared_ptr<Shared> alive = shared.lock()) {
                         {
@@ -635,10 +635,10 @@ public:
 
     ~Seer()
     {
-        if (m_snapshots != nullptr) {
-            m_snapshots->setListener({});
-        }
         m_thread.request_stop();
+        if (m_snapshots != nullptr) {
+            m_snapshots->unsubscribe(m_subscription);
+        }
     }
 
     Seer(const Seer&) = delete;
@@ -1206,6 +1206,7 @@ private:
     std::uint64_t m_lastCapture = 0;
     std::mutex m_capturesMutex;
     std::map<std::uint64_t, Captured> m_captures;
+    std::uint64_t m_subscription = 0;
     std::jthread m_thread;
 };
 

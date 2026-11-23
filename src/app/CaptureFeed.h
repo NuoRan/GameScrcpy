@@ -113,6 +113,7 @@ private:
     const std::shared_ptr<render::FrameSlot> m_bench = std::make_shared<render::FrameSlot>();
     const std::shared_ptr<media::FrameSnapshots> m_snapshots;
     const std::shared_ptr<media::FrameSnapshots> m_whole;
+    std::uint64_t m_wholeSubscription = 0;
     std::atomic<bool> m_benchFed{false};
     std::atomic<bool> m_running{false};
     std::atomic<std::uint64_t> m_published{0};

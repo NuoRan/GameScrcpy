@@ -165,7 +165,8 @@ struct FrameSnapshots::State {
     std::size_t pending = 0;
     mutable std::mutex mutex;
     std::uint64_t sequence = 0;
-    Listener listener;
+    std::map<std::uint64_t, Listener> listeners;
+    std::uint64_t lastListener = 0;
     std::shared_ptr<const LumaSnapshot> latest;
     SnapshotCounters counters;
     std::mutex lastMutex;
@@ -244,15 +245,15 @@ struct FrameSnapshots::State {
     void publish(std::shared_ptr<LumaSnapshot> made)
     {
         std::shared_ptr<const LumaSnapshot> shared = std::move(made);
-        Listener notify;
+        std::map<std::uint64_t, Listener> notify;
         {
             const std::scoped_lock lock(mutex);
             latest = shared;
             ++counters.made;
-            notify = listener;
+            notify = listeners;
         }
-        if (notify) {
-            notify(shared);
+        for (const auto& [id, listener] : notify) {
+            listener(shared);
         }
     }
 
@@ -375,10 +376,18 @@ FrameSnapshots::FrameSnapshots(ID3D11Device* device, int depth) : m_state(std::m
 
 FrameSnapshots::~FrameSnapshots() = default;
 
-void FrameSnapshots::setListener(Listener listener)
+std::uint64_t FrameSnapshots::subscribe(Listener listener)
 {
     const std::scoped_lock lock(m_state->mutex);
-    m_state->listener = std::move(listener);
+    const std::uint64_t id = ++m_state->lastListener;
+    m_state->listeners.emplace(id, std::move(listener));
+    return id;
+}
+
+void FrameSnapshots::unsubscribe(std::uint64_t listener)
+{
+    const std::scoped_lock lock(m_state->mutex);
+    m_state->listeners.erase(listener);
 }
 
 void FrameSnapshots::setCrop(double x, double y, double width, double height)
