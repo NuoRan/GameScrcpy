@@ -149,6 +149,23 @@ public:
         m_touchWaitLimitUs.store(std::max<std::int64_t>(0, limit.count()), std::memory_order_relaxed);
     }
 
+    bool keyFrameRequestDue()
+    {
+        const std::int64_t nowUs = nowMicros();
+        const std::lock_guard lock(m_keyFrameMutex);
+        if (!m_keyFrameGate) {
+            return false;
+        }
+        if (!m_keyFrameGate->waiting()) {
+            return true;
+        }
+        if (!m_keyFrameGate->requestDue(nowUs)) {
+            return false;
+        }
+        m_keyFrameGate->noteRequest(nowUs);
+        return true;
+    }
+
     bool enqueue(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
     {
         {
@@ -625,11 +642,26 @@ private:
         platform::setCurrentThreadRole(platform::ThreadRole::Media);
         video ? m_listener.onVideoOpened() : m_listener.onAudioOpened();
         struct Closed {
+            Impl& impl;
             SessionListener& listener;
             bool video;
-            ~Closed() { video ? listener.onVideoClosed() : listener.onAudioClosed(); }
-        } closed{m_listener, video};
-        detail::KeyFrameGate gate;
+            ~Closed()
+            {
+                if (!video) {
+                    listener.onAudioClosed();
+                    return;
+                }
+                {
+                    const std::lock_guard lock(impl.m_keyFrameMutex);
+                    impl.m_keyFrameGate.reset();
+                }
+                listener.onVideoClosed();
+            }
+        } closed{*this, m_listener, video};
+        if (video) {
+            const std::lock_guard lock(m_keyFrameMutex);
+            m_keyFrameGate.emplace();
+        }
         while (true) {
             const auto received = source.receive();
             if (!received) {
@@ -652,8 +684,11 @@ private:
             if (const auto report = m_receiverStats.add(packet->header, received->bytes.size(), arrivalUs)) {
                 send(*report);
             }
-            const auto decision =
-                gate.admit(packet->header, received->lostBefore, arrivalUs, m_receiverStats.lastRoundTripUs());
+            detail::KeyFrameGate::Decision decision;
+            {
+                const std::lock_guard lock(m_keyFrameMutex);
+                decision = m_keyFrameGate->admit(packet->header, received->lostBefore, arrivalUs);
+            }
             if (decision.keyFrameWait) {
                 m_listener.onKeyFrameWait(*decision.keyFrameWait);
             }
@@ -842,6 +877,9 @@ private:
 
     detail::ReceiverStats m_receiverStats;
 
+    std::mutex m_keyFrameMutex;
+    std::optional<detail::KeyFrameGate> m_keyFrameGate;
+
     std::mutex m_videoMutex;
     std::optional<protocol::ConfigureVideo> m_videoConfig;
     std::optional<bool> m_videoPaused;
@@ -880,6 +918,11 @@ SessionPhase Session::phase() const noexcept
 void Session::setTouchWaitLimit(std::chrono::microseconds limit) noexcept
 {
     m_impl->setTouchWaitLimit(limit);
+}
+
+bool Session::requestKeyFrameIfDue()
+{
+    return m_impl->keyFrameRequestDue() && send(protocol::RequestKeyFrame{});
 }
 
 bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
