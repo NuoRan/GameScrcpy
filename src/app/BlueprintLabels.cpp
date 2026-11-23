@@ -899,6 +899,7 @@ constexpr Entry kEntries[] = {
     {"reason:badType", QT_TRANSLATE_NOOP("Blueprint", "“%1” is not a type")},
     {"reason:lastField", QT_TRANSLATE_NOOP("Blueprint", "A structure needs at least one field")},
     {"reason:lastOption", QT_TRANSLATE_NOOP("Blueprint", "An enum needs at least one option")},
+    {"reason:lastGraph", QT_TRANSLATE_NOOP("Blueprint", "A blueprint keeps at least one event graph")},
     {"reason:noField", QT_TRANSLATE_NOOP("Blueprint", "“%1” has no such field")},
     {"reason:noMember", QT_TRANSLATE_NOOP("Blueprint", "“%1” has no such member")},
     {"node:unbind", QT_TRANSLATE_NOOP("Blueprint", "Unbind Event from %1")},
