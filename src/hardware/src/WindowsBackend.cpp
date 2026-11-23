@@ -40,6 +40,7 @@ struct Shared {
     mutable std::mutex mutex;
     std::vector<DeviceInfo> wired;
     std::map<std::string, DeviceInfo, std::less<>> seen;
+    std::string scanProblem;
     std::function<void()> changed;
 
     void notify()
@@ -144,12 +145,19 @@ public:
                 m_scanner = std::make_unique<detail::BleScanner>(
                     [shared = m_shared](const DeviceInfo& device) { shared->sawBle(device); });
             }
-            if (on) {
-                m_scanner->start();
-            } else {
-                m_scanner->stop();
+            std::string problem = on ? m_scanner->start() : m_scanner->stop();
+            {
+                const std::scoped_lock lock(m_shared->mutex);
+                m_shared->scanProblem = std::move(problem);
             }
+            m_shared->notify();
         });
+    }
+
+    [[nodiscard]] std::string scanProblem() const override
+    {
+        const std::scoped_lock lock(m_shared->mutex);
+        return m_shared->scanProblem;
     }
 
     void open(OpenRequest request, Opened done) override

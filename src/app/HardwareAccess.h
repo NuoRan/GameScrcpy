@@ -117,6 +117,7 @@ public:
     [[nodiscard]] QVariantMap picker() const;
     [[nodiscard]] QVariantMap grantMap() const;
     [[nodiscard]] QVariantList deviceList() const;
+    [[nodiscard]] QString scanProblemText() const;
     [[nodiscard]] std::optional<hardware::DeviceInfo> device(const QString& id) const;
     [[nodiscard]] std::vector<HardwareGrant> grantsOf(const QString& owner) const;
     [[nodiscard]] std::size_t openCount() const noexcept { return m_handles.size(); }
