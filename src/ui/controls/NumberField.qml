@@ -1,7 +1,7 @@
 import QtQuick
 import GameScrcpy.Theme
 
-TextField {
+TextFieldBase {
     id: control
 
     property NumberScale numbers: NumberScale {}

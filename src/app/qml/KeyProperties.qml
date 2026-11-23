@@ -160,15 +160,6 @@ Item {
             id: nameField
 
             property string editingId
-            readonly property string shownName: panel.row !== null ? panel.row.name : ""
-
-            function commit() {
-                const id = editingId
-                editingId = ""
-                if (id !== "" && panel.editor !== null && text.trim() !== "" && text !== shownName)
-                    panel.editor.rename(id, text)
-                text = shownName
-            }
 
             objectName: "propertyName"
             x: tile.x + tile.width + Theme.space.md - Theme.space.sm
@@ -178,25 +169,24 @@ Item {
             dense: true
             bare: true
             maximumLength: 64
+            value: panel.row !== null ? panel.row.name : ""
             font.pixelSize: Theme.type.heading.size
             font.weight: Theme.type.heading.weight
             Accessible.name: qsTr("Name")
 
-            Component.onCompleted: text = shownName
-            onShownNameChanged: {
-                if (!activeFocus)
-                    text = shownName
-            }
-            onActiveFocusChanged: {
-                if (activeFocus)
-                    editingId = panel.keyId
+            onEdited: entered => {
+                const id = editingId
+                editingId = ""
+                if (id !== "" && panel.editor !== null && entered.trim() !== "" && entered !== value)
+                    panel.editor.rename(id, entered)
                 else
-                    commit()
+                    nameField.revert()
             }
+            onActiveFocusChanged: editingId = activeFocus ? panel.keyId : ""
             onAccepted: panel.finished()
             Keys.onEscapePressed: {
                 editingId = ""
-                text = shownName
+                nameField.revert()
                 panel.finished()
             }
         }
@@ -384,27 +374,18 @@ Item {
                         width: parent.width
                         dense: true
                         maximumLength: 64
-                        text: panel.keyId
+                        value: panel.keyId
                         placeholderText: qsTr("The logic calls it controls.%1").arg(panel.keyId)
                         Accessible.name: qsTr("Code name")
-                        onEditingFinished: {
-                            if (panel.editor === null || text === panel.keyId)
+                        onEdited: entered => {
+                            if (panel.editor === null || entered === panel.keyId)
                                 return
-                            const problem = panel.editor.codeNameProblem(panel.keyId, text)
+                            const problem = panel.editor.codeNameProblem(panel.keyId, entered)
                             errorText = problem
                             if (problem === "")
-                                panel.editor.renameCode(panel.keyId, text)
+                                panel.editor.renameCode(panel.keyId, entered)
                         }
                         onTextEdited: errorText = ""
-
-                        Connections {
-                            target: panel
-
-                            function onKeyIdChanged() {
-                                codeNameField.text = panel.keyId
-                                codeNameField.errorText = ""
-                            }
-                        }
                     }
                 }
             }
@@ -538,12 +519,12 @@ Item {
                                     width: (parent.width - Theme.space.xxl - 2 * Theme.space.xs) / 2
                                     dense: true
                                     showsMessage: false
-                                    text: cellRow.modelData.name
+                                    value: cellRow.modelData.name ?? ""
                                     placeholderText: qsTr("Name")
                                     Accessible.name: qsTr("Name of cell %1").arg(cellRow.index + 1)
-                                    onEditingFinished: {
-                                        if (panel.editor !== null && text !== cellRow.modelData.name)
-                                            panel.editor.setWheelCell(panel.keyId, cellRow.index, "name", text)
+                                    onEdited: entered => {
+                                        if (panel.editor !== null && entered !== cellRow.modelData.name)
+                                            panel.editor.setWheelCell(panel.keyId, cellRow.index, "name", entered)
                                     }
                                 }
 

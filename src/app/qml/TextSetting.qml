@@ -8,28 +8,18 @@ SettingRow {
 
     readonly property int maxLength: entry && entry.maxLength > 0 ? entry.maxLength : 4096
 
-    onValueChanged: revert()
-    onDeviceChanged: revert()
+    onValueChanged: field.errorText = ""
+    onDeviceChanged: field.errorText = ""
 
     function shown(stored: var): string {
         return stored === undefined ? "" : String(stored)
     }
 
-    function revert() {
-        field.errorText = ""
-        field.text = row.shown(row.value)
-    }
-
-    function submit() {
-        if (field.text === shown(value)) {
-            revert()
+    function submit(entered: string) {
+        if (entered === shown(value))
             return
-        }
-        if (!commit(field.text)) {
+        if (!commit(entered))
             field.errorText = qsTr("Could not save this text")
-            return
-        }
-        revert()
     }
 
     TextField {
@@ -37,9 +27,9 @@ SettingRow {
 
         implicitWidth: Theme.size.fieldWidth
         maximumLength: row.maxLength
-        text: row.shown(row.value)
+        value: row.shown(row.value)
         Accessible.name: row.title
-        onEditingFinished: row.submit()
-        Keys.onEscapePressed: row.revert()
+        onEdited: entered => row.submit(entered)
+        Keys.onEscapePressed: field.revert()
     }
 }

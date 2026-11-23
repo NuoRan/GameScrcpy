@@ -15,9 +15,9 @@ Flickable {
     readonly property var info: ComponentLibrary.details[settings.ref] ?? ({})
     readonly property var users: ProfileLibrary.usage[settings.ref] ?? []
 
-    function store(key: string, field: TextField) {
-        if (!ComponentLibrary.setInfo(settings.ref, key, field.text))
-            field.text = settings.info[key] ?? ""
+    function store(key: string, field: TextField, text: string) {
+        if (!ComponentLibrary.setInfo(settings.ref, key, text))
+            field.revert()
     }
 
     function copyMine(ref: string) {
@@ -131,9 +131,9 @@ Flickable {
 
                 objectName: "componentName"
                 width: parent.width
-                text: settings.info.name ?? ""
+                value: settings.info.name ?? ""
                 maximumLength: 64
-                onEditingFinished: settings.store("name", nameField)
+                onEdited: entered => settings.store("name", nameField, entered)
             }
         }
 
@@ -157,9 +157,9 @@ Flickable {
 
                 objectName: "componentDescription"
                 width: parent.width
-                text: settings.info.description ?? ""
+                value: settings.info.description ?? ""
                 maximumLength: 128
-                onEditingFinished: settings.store("description", descriptionField)
+                onEdited: entered => settings.store("description", descriptionField, entered)
             }
         }
 
@@ -214,9 +214,9 @@ Flickable {
 
                 objectName: "componentCategory"
                 width: parent.width
-                text: settings.info.category ?? ""
+                value: settings.info.category ?? ""
                 maximumLength: 64
-                onEditingFinished: settings.store("category", categoryField)
+                onEdited: entered => settings.store("category", categoryField, entered)
             }
         }
 

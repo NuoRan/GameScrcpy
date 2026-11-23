@@ -11,6 +11,7 @@ singleton DialogFolders 1.0 DialogFolders.qml
 singleton SettingsCatalog 1.0 SettingsCatalog.qml
 singleton ProfileLibrary 1.0 ProfileLibrary.qml
 singleton AppCatalog 1.0 AppCatalog.qml
+singleton ComponentLibrary 1.0 ComponentLibrary.qml
 singleton ExtensionPanels 1.0 ExtensionPanels.qml
 singleton ExtensionHost 1.0 ExtensionHost.qml
 singleton ExtensionLinks 1.0 ExtensionLinks.qml

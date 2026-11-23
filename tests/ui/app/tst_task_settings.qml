@@ -64,11 +64,36 @@ Item {
             name.selectAll()
             keyClick("x")
             compare(name.text, "x")
+            root.forceActiveFocus()
             panel.task = root.evening
             compare(name.text, "Evening")
             compare(time.text, "18:00")
             verify(wake.checked)
             compare(findChild(panel, "onError").currentIndex, 1)
+        }
+
+        function test_R11_theNameFieldRenamesTheTaskItShows() {
+            const panel = loader.item
+            const name = findChild(panel, "taskName")
+            compare(name.text, "Morning")
+            name.forceActiveFocus(Qt.TabFocusReason)
+            name.selectAll()
+            keyClicks("daily")
+            keyClick(Qt.Key_Return)
+            let calls = TaskLibrary.calls.filter(call => call.call === "rename")
+            compare(calls.length, 1)
+            compare(calls[0].id, "morning")
+            compare(calls[0].name, "daily")
+            panel.task = root.evening
+            compare(name.text, "Evening")
+            name.forceActiveFocus(Qt.TabFocusReason)
+            name.selectAll()
+            keyClicks("nightly")
+            keyClick(Qt.Key_Return)
+            calls = TaskLibrary.calls.filter(call => call.call === "rename")
+            compare(calls.length, 2)
+            compare(calls[1].id, "evening")
+            compare(calls[1].name, "nightly")
         }
 
         function test_R10_theTimeFieldDoesNotWriteTheOldTimeIntoTheNewTask() {

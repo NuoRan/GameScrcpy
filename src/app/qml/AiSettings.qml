@@ -281,25 +281,15 @@ SettingCard {
             return stored === undefined ? "" : String(stored)
         }
 
-        function revert() {
-            field.errorText = ""
-            field.text = row.shown(row.value)
-        }
-
-        function submit() {
-            if (field.text === row.shown(row.value)) {
-                row.revert()
+        function submit(entered: string) {
+            if (entered === row.shown(row.value))
                 return
-            }
-            if (!row.commit(field.text.trim())) {
+            if (!row.commit(entered.trim()))
                 field.errorText = qsTr("Could not save this text")
-                return
-            }
-            row.revert()
         }
 
-        onValueChanged: row.revert()
-        onPathChanged: row.revert()
+        onValueChanged: field.errorText = ""
+        onPathChanged: field.errorText = ""
 
         TextField {
             id: field
@@ -307,10 +297,10 @@ SettingCard {
             implicitWidth: row.wide ? Theme.size.captureField : Theme.size.fieldWidth
             maximumLength: row.entry && row.entry.maxLength > 0 ? row.entry.maxLength : 2048
             placeholderText: row.placeholder
-            text: row.shown(row.value)
+            value: row.shown(row.value)
             Accessible.name: row.title
-            onEditingFinished: row.submit()
-            Keys.onEscapePressed: row.revert()
+            onEdited: entered => row.submit(entered)
+            Keys.onEscapePressed: field.revert()
         }
     }
 
@@ -323,21 +313,11 @@ SettingCard {
             return stored === undefined ? "" : String(stored)
         }
 
-        function revert() {
-            modelField.errorText = ""
-            modelField.text = chooser.shown(chooser.value)
-        }
-
-        function submit() {
-            if (modelField.text === chooser.shown(chooser.value)) {
-                chooser.revert()
+        function submit(entered: string) {
+            if (entered === chooser.shown(chooser.value))
                 return
-            }
-            if (!chooser.commit(modelField.text.trim())) {
+            if (!chooser.commit(entered.trim()))
                 modelField.errorText = qsTr("Could not save this text")
-                return
-            }
-            chooser.revert()
         }
 
         function fetch() {
@@ -353,8 +333,8 @@ SettingCard {
         }
 
         note: AiAssistant.modelsState === "running" ? qsTr("Asking the service…") : AiAssistant.modelsProblem
-        onValueChanged: chooser.revert()
-        onPathChanged: chooser.revert()
+        onValueChanged: modelField.errorText = ""
+        onPathChanged: modelField.errorText = ""
 
         Connections {
             target: AiAssistant
@@ -378,10 +358,10 @@ SettingCard {
             placeholderText: card.external ? qsTr("One of the models the extension lists")
                              : card.service === "anthropic" ? qsTr("For example claude-sonnet-4-5")
                                                             : qsTr("For example gpt-4.1 or deepseek-chat")
-            text: chooser.shown(chooser.value)
+            value: chooser.shown(chooser.value)
             Accessible.name: chooser.title
-            onEditingFinished: chooser.submit()
-            Keys.onEscapePressed: chooser.revert()
+            onEdited: entered => chooser.submit(entered)
+            Keys.onEscapePressed: modelField.revert()
             Keys.onDownPressed: chooser.showModels()
 
             T.AbstractButton {
