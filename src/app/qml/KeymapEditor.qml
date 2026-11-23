@@ -843,7 +843,7 @@ Item {
             shown: !keymapEditor.trying || AppSettings.values["keymap.hints"] !== false
             marks: !keymapEditor.trying
             names: keymapEditor.showingNames
-            restingOpacity: keymapEditor.trying ? (AppSettings.values["keymap.hintOpacity"] ?? 60) / 100 : 1
+            restingOpacity: keymapEditor.trying ? AppSettings.values["keymap.hintOpacity"] / 100 : 1
             intro: false
         }
 

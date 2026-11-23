@@ -31,8 +31,8 @@ Item {
     property bool titleFixed: true
     readonly property int fixedTitleHeight: titleBar.titleHeight
     property int reservedTop: 0
-    readonly property string toolbarMode: AppSettings.values["display.toolbar"] ?? "pinned"
-    readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"] ?? true
+    readonly property string toolbarMode: AppSettings.values["display.toolbar"]
+    readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"]
     property bool closeChosen: false
     readonly property real captionsWidth: fullScreen ? 0 : captions.width
     readonly property real titleStatusWidth: (titleStatus.visible ? titleStatus.width + Theme.space.xs : 0)
@@ -83,7 +83,7 @@ Item {
                                        + Theme.size.workbenchBottom
     property rect pictureRect
     property bool firstRun: !AppSettings.mirrorToolbarHintShown
-    readonly property string capsuleMode: AppSettings.values["display.statusCapsule"] ?? "auto"
+    readonly property string capsuleMode: AppSettings.values["display.statusCapsule"]
     readonly property bool capsuleShown: capsuleMode === "always"
                                          || (capsuleMode === "auto" && (capsuleProblem !== "" || capsuleFlash.running
                                                                         || recordingOn))
@@ -263,7 +263,7 @@ Item {
     }
 
     function closeRequested() {
-        const choice = String(AppSettings.values["display.closeWhileEditing"] ?? "ask")
+        const choice = String(AppSettings.values["display.closeWhileEditing"])
         if (choice === "exitEditing") {
             DeviceManager.finishEditing(overlay.serial, true)
         } else if (choice === "closeWindow") {
@@ -628,10 +628,10 @@ Item {
         picture: overlay.pictureRect
         shown: overlay.hintsShown && !overlay.mini && overlay.playing
         restingOpacity: overlay.hintOpacityForced >= 0 ? overlay.hintOpacityForced
-                                                        : (AppSettings.values["keymap.hintOpacity"] ?? 60) / 100
+                                                        : AppSettings.values["keymap.hintOpacity"] / 100
         revealed: overlay.hintsRevealed
         intro: AppSettings.values["keymap.hintIntro"] !== false
-        introDuration: AppSettings.values["keymap.hintIntroMs"] ?? Theme.motion.hintIntro
+        introDuration: AppSettings.values["keymap.hintIntroMs"]
         introKey: overlay.profileKey
     }
 
@@ -1108,7 +1108,7 @@ Item {
                             from: 10
                             to: 100
                             stepSize: 5
-                            value: AppSettings.values["keymap.hintOpacity"] ?? 60
+                            value: AppSettings.values["keymap.hintOpacity"]
                             valueText: Math.round(shownValue) + "%"
                             Accessible.name: qsTr("Key hint opacity")
                             onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
