@@ -89,7 +89,7 @@ public:
     Q_INVOKABLE QStringList keyCapsOf(const QString& keys) const;
     Q_INVOKABLE bool plainKeys(const QString& keys) const;
     Q_INVOKABLE QStringList conflicts(const QString& id, const QString& keys) const;
-    Q_INVOKABLE bool setShortcut(const QString& id, const QString& keys);
+    Q_INVOKABLE QStringList setShortcut(const QString& id, const QString& keys);
     Q_INVOKABLE void resetShortcut(const QString& id);
     Q_INVOKABLE void resetAllShortcuts();
 
@@ -102,6 +102,7 @@ signals:
     void stateChanged();
     void shortcutsChanged();
     void recentChanged();
+    void shortcutsTaken(const QStringList& titles);
     void uiRequested(const QString& id, const QString& target);
 
 private:

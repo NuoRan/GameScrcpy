@@ -10,7 +10,6 @@ Rectangle {
 
     property var model: null
     property var itemOf: null
-    property int generation: 0
     property rect viewRect: Qt.rect(0, 0, 0, 0)
     property var contentBounds: null
     property var heldBounds: null
@@ -40,7 +39,7 @@ Rectangle {
         const count = map.model ? map.model.count : 0
         const lookup = map.itemOf
         for (let index = 0; index < count; ++index) {
-            const item = typeof lookup === "function" ? lookup(map.model.get(index).key, map.generation) : null
+            const item = typeof lookup === "function" ? lookup(map.model.get(index).key) : null
             if (item)
                 rects.push({ x: item.x, y: item.y, width: item.width, height: item.height })
         }
@@ -59,7 +58,6 @@ Rectangle {
     border.width: Theme.size.stroke
     border.color: Theme.colors.strokeStrong
     clip: true
-    onGenerationChanged: remeasure()
     Component.onCompleted: measure()
 
     Accessible.role: Accessible.Graphic
@@ -80,7 +78,7 @@ Rectangle {
                 required property string key
                 readonly property var item: {
                     const lookup = map.itemOf
-                    return typeof lookup === "function" ? lookup(key, map.generation) : null
+                    return typeof lookup === "function" ? lookup(key) : null
                 }
 
                 visible: item !== null

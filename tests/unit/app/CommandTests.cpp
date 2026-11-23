@@ -529,12 +529,13 @@ TEST_CASE("F11 is free in the mirror scope, and full screen gives it up and gets
     CHECK(commands.conflicts(QStringLiteral("settings.search"), QStringLiteral("F11")).isEmpty());
     CHECK(commands.conflicts(id, QStringLiteral("Ctrl+K")) == QStringList{QStringLiteral("Command palette")});
 
-    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F11")));
+    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F11")).isEmpty());
     CHECK(commands.match(f11, CommandScope::Hub) == QStringLiteral("settings.search"));
     CHECK(commands.match(f11, CommandScope::Mirror) == id);
     CHECK_FALSE(conflicted(id));
 
-    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("F11")));
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("F11"))
+          == QStringList{QStringLiteral("Full screen")});
     CHECK(commands.match(f11, CommandScope::Mirror) == QStringLiteral("device.back"));
     CHECK(commands.shortcutText(id).isEmpty());
 
@@ -546,6 +547,22 @@ TEST_CASE("F11 is free in the mirror scope, and full screen gives it up and gets
     CHECK(commands.shortcutText(id) == QStringLiteral("F11"));
     CHECK(commands.match(f11, CommandScope::Mirror) == id);
     CHECK(commands.match(f11, CommandScope::Hub).isEmpty());
+}
+
+TEST_CASE("R11: taking a shortcut from another command tells which commands lost theirs")
+{
+    FakeHost host;
+    Commands commands(host);
+    QStringList told;
+    QObject::connect(&commands, &Commands::shortcutsTaken,
+                     [&told](const QStringList& titles) { told = titles; });
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("F11"))
+          == QStringList{QStringLiteral("Full screen")});
+    CHECK(told == QStringList{QStringLiteral("Full screen")});
+    CHECK(commands.shortcutText(QStringLiteral("device.fullscreen")).isEmpty());
+    told.clear();
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Alt+B")).isEmpty());
+    CHECK(told.isEmpty());
 }
 
 TEST_CASE("volume steps stop at the ends and wait while muted")
@@ -864,24 +881,24 @@ TEST_CASE("a changed shortcut replaces the default, an emptied one removes it, a
     CHECK(commands.shortcutText(QStringLiteral("device.home")).isEmpty());
     CHECK(stored == ShortcutMap{{"untouched", "yes"}});
 
-    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Alt+B")));
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Alt+B")).isEmpty());
     CHECK(stored == ShortcutMap{{"device.back", "Alt+B"},
                                 {"device.home", "Ctrl+X, Ctrl+C"},
                                 {"device.missing", "F1"},
                                 {"device.mute", "Ctrl+M"},
                                 {"settings.search", ""}});
     CHECK(commands.shortcutText(QStringLiteral("device.back")) == QStringLiteral("Alt B"));
-    CHECK_FALSE(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Ctrl+X, Ctrl+C")));
-    CHECK_FALSE(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Shift")));
-    CHECK_FALSE(commands.setShortcut(QStringLiteral("device.nothing"), QStringLiteral("F2")));
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Ctrl+X, Ctrl+C")).isEmpty());
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Shift")).isEmpty());
+    CHECK(commands.setShortcut(QStringLiteral("device.nothing"), QStringLiteral("F2")).isEmpty());
 
-    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("Ctrl+F")));
+    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("Ctrl+F")).isEmpty());
     CHECK_FALSE(stored.contains("settings.search"));
-    CHECK(commands.setShortcut(QStringLiteral("device.back"), QString()));
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QString()).isEmpty());
     CHECK_FALSE(stored.contains("device.back"));
     commands.resetShortcut(QStringLiteral("device.mute"));
     CHECK(commands.shortcutText(QStringLiteral("device.mute")).isEmpty());
-    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QString()));
+    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QString()).isEmpty());
     CHECK(stored ==
           ShortcutMap{{"device.home", "Ctrl+X, Ctrl+C"}, {"device.missing", "F1"}, {"settings.search", ""}});
     commands.resetAllShortcuts();
@@ -905,7 +922,7 @@ TEST_CASE("shortcuts read from the file that repeat the default, or empty a comm
     CHECK_FALSE(custom("device.mute"));
     CHECK(custom("device.home"));
     CHECK(commands.customized());
-    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Alt+B")));
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Alt+B")).isEmpty());
     CHECK(stored == ShortcutMap{{"device.back", "Alt+B"}, {"device.home", "Ctrl+H"}});
     commands.resetAllShortcuts();
     CHECK_FALSE(commands.customized());
@@ -981,7 +998,7 @@ TEST_CASE("the shortcut list updates a changed row in place and narrows to what 
     CHECK(hub.data(at, gs::app::ShortcutModel::DefaultPortableRole).toString() == QStringLiteral("Ctrl+F"));
     CHECK(hub.data(at, gs::app::ShortcutModel::DefaultTextRole).toString() == QStringLiteral("Ctrl F"));
 
-    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F3")));
+    CHECK(commands.setShortcut(QStringLiteral("settings.search"), QStringLiteral("F3")).isEmpty());
     CHECK(resets == 0);
     CHECK(changes == 1);
     CHECK(hub.data(at, gs::app::ShortcutModel::KeysRole).toStringList() == QStringList{QStringLiteral("F3")});
@@ -1041,7 +1058,7 @@ TEST_CASE("a key in use goes to the user's choice over a default, else to the ea
           QStringList{QStringLiteral("Mute"), QStringLiteral("Home")});
     CHECK(commands.conflicts(QStringLiteral("device.back"), QStringLiteral("Ctrl+B")).isEmpty());
 
-    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Ctrl+M")));
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Ctrl+M")).isEmpty());
     CHECK(commands.match(ctrlM, CommandScope::Mirror) == QStringLiteral("device.back"));
     CHECK(commands.shortcutText(QStringLiteral("device.mute")).isEmpty());
     CHECK_FALSE(conflicted(QStringLiteral("device.home")));

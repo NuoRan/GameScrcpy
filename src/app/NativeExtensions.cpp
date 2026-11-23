@@ -865,10 +865,12 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
             options.crashes = m_options.crashRoot / pathOf(id);
             options.logFile = m_options.logFile;
         }
-        options.crashed = [shared, id, loadKey](std::uint32_t code) {
+        options.crashed = [shared, id, loadKey](std::uint32_t code, gs::exthost::StopReason why) {
             HardwareAccess::resetNative(loadKey);
             if (const std::shared_ptr<Shared> alive = shared.lock()) {
-                alive->post([id, code](NativeExtensions& owner) { emit owner.crashed(QString::fromStdString(id), code); });
+                alive->post([id, code, why](NativeExtensions& owner) {
+                    emit owner.crashed(QString::fromStdString(id), code, static_cast<int>(why));
+                });
             }
         };
         options.touchLost = [shared, id](std::uint64_t session) {

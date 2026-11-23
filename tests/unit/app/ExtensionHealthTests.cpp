@@ -89,6 +89,26 @@ TEST_CASE("ADR-0112: the health of an extension keeps what went wrong, and why i
     CHECK(app::ExtensionHealth(file).find("gstest.board") == nullptr);
 }
 
+TEST_CASE("R11: the health record keeps why an extension process was stopped, and an old record without it reads as unknown")
+{
+    Scratch scratch;
+    const fs::path file = scratch / "extension-health.json";
+    {
+        app::ExtensionHealth health(file);
+        health.record("gstest.hang",
+                      {.at = kStart, .version = "1.0.0", .kind = app::HealthKind::Crashed, .code = 9, .stop = 1});
+        health.record("gstest.plain", crash(kStart));
+    }
+    app::ExtensionHealth again(file);
+    REQUIRE(again.find("gstest.hang") != nullptr);
+    REQUIRE(again.find("gstest.hang")->events.size() == 1);
+    CHECK(again.find("gstest.hang")->events[0].stop == 1);
+    CHECK(again.find("gstest.plain")->events[0].stop == -1);
+    const nlohmann::json text = nlohmann::json::parse(again.text());
+    CHECK(text["extensions"]["gstest.hang"]["events"][0]["stop"] == 1);
+    CHECK_FALSE(text["extensions"]["gstest.plain"]["events"][0].contains("stop"));
+}
+
 TEST_CASE("ADR-0112: the health record keeps the last 20 events of an extension and the 64 extensions heard of last")
 {
     app::ExtensionHealth health;

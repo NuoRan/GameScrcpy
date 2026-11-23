@@ -6,12 +6,14 @@ import GameScrcpy.Theme
 import GameScrcpy.Icons
 import GameScrcpy.Controls
 
+import "Compare.js" as Compare
+
 Item {
     id: node
 
     required property string key
     property var info: ({})
-    property string shape: ""
+    property var shapeData: ({})
     property real modelX: 0
     property real modelY: 0
     property real moveX: 0
@@ -26,8 +28,8 @@ Item {
     property var hintOf: null
     property bool showOptional: false
     property bool revealOptional: false
-    property real zoom: 1
     property var acceptPin: null
+    property var pinNear: null
     property real glowLevel: 0
     readonly property string kind: info.kind ?? "action"
     readonly property string tone: info.tone ?? "flow"
@@ -70,9 +72,8 @@ Item {
             if (key !== "x" && key !== "y")
                 copy[key] = next[key]
         }
-        const text = JSON.stringify(copy)
-        if (text !== shape) {
-            shape = text
+        if (!Compare.same(copy, shapeData)) {
+            shapeData = copy
             info = next
         }
         modelX = next.x ?? 0
@@ -171,6 +172,20 @@ Item {
         function hideable(pin: var): bool {
             return pin.optional === true && pin.alwaysShown !== true && pin.connected !== true
                    && (pin.value ?? "") === ""
+        }
+
+        function pressAt(scene: point, button: int, modifiers: int) {
+            const near = node.pinNear
+            if (typeof near === "function" && button === Qt.LeftButton && (modifiers & Qt.AltModifier) === 0) {
+                const key = String(near(node.key, scene) ?? "")
+                if (key !== "") {
+                    const split = key.indexOf(":")
+                    node.pinPressed(key.substring(split + 1), key.substring(0, split) === "out", button, modifiers,
+                                    scene)
+                    return
+                }
+            }
+            node.bodyPressed(button, modifiers, scene)
         }
 
         function arrange(info: var, all: bool): var {
@@ -295,7 +310,10 @@ Item {
         acceptedButtons: Qt.AllButtons
         preventStealing: true
         cursorShape: node.readOnly || node.fixed ? Qt.ArrowCursor : Qt.SizeAllCursor
-        onPressed: mouse => node.bodyPressed(mouse.button, mouse.modifiers, body.mapToItem(null, mouse.x, mouse.y))
+        onPressed: mouse => {
+            const point = body.mapToItem(null, mouse.x, mouse.y)
+            internal.pressAt(point, mouse.button, mouse.modifiers)
+        }
         onPositionChanged: mouse => node.bodyMoved(body.mapToItem(null, mouse.x, mouse.y))
         onReleased: mouse => node.bodyReleased(body.mapToItem(null, mouse.x, mouse.y))
         onDoubleClicked: mouse => node.bodyDoubleClicked(mouse.button)
@@ -504,7 +522,6 @@ Item {
                 id: compactHandle
 
                 readonly property bool output: true
-                readonly property real hitZoom: node.zoom > 0 ? node.zoom : 1
 
                 objectName: "bpPin_" + node.key + "_" + (node.compactPin.name ?? "")
                 anchors.verticalCenter: parent.verticalCenter
@@ -523,12 +540,18 @@ Item {
                     id: compactArea
 
                     anchors.fill: parent
-                    anchors.margins: -Math.max(Theme.space.xs, (Theme.size.bpPinHit / compactHandle.hitZoom - compactHandle.width) / 2)
                     preventStealing: true
                     hoverEnabled: true
                     cursorShape: node.readOnly ? Qt.ArrowCursor : Qt.CrossCursor
-                    onPressed: mouse => node.pinPressed(node.compactPin.name ?? "", true, mouse.button,
-                                                        mouse.modifiers, compactArea.mapToItem(null, mouse.x, mouse.y))
+                    onPressed: mouse => {
+                        const point = compactArea.mapToItem(null, mouse.x, mouse.y)
+                        const ask = node.acceptPin
+                        if (typeof ask === "function" && !ask(node.key, node.compactPin.name ?? "", true, point)) {
+                            mouse.accepted = false
+                            return
+                        }
+                        node.pinPressed(node.compactPin.name ?? "", true, mouse.button, mouse.modifiers, point)
+                    }
                     onPositionChanged: mouse => node.pinMoved(compactArea.mapToItem(null, mouse.x, mouse.y))
                     onReleased: mouse => node.pinReleased(compactArea.mapToItem(null, mouse.x, mouse.y))
                 }
@@ -601,7 +624,6 @@ Item {
                         readOnly: node.readOnly
                         keyName: node.keyName
                         describe: node.hintOf
-                        zoom: node.zoom
                         acceptPin: node.acceptPin
                         target: node.targets === null ? "" : node.targets["in:" + (inputPin.pin.name ?? "")] ?? ""
                         valueTag: node.values === null ? "" : node.values[inputPin.pin.name ?? ""] ?? ""
@@ -634,7 +656,6 @@ Item {
                         nodeKey: node.key
                         readOnly: node.readOnly
                         describe: node.hintOf
-                        zoom: node.zoom
                         acceptPin: node.acceptPin
                         target: node.targets === null ? "" : node.targets["out:" + (outputPin.pin.name ?? "")] ?? ""
                         valueTag: node.values === null ? "" : node.values[outputPin.pin.name ?? ""] ?? ""

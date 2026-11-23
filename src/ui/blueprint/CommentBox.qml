@@ -4,12 +4,13 @@ import QtQuick
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 
+import "Compare.js" as Compare
+
 Item {
     id: box
 
     required property string key
     property var info: ({})
-    property string shape: ""
     property real moveX: 0
     property real moveY: 0
     property bool selected: false
@@ -27,9 +28,7 @@ Item {
     signal renameFinished()
 
     function apply(next: var) {
-        const text = JSON.stringify(next)
-        if (text !== shape) {
-            shape = text
+        if (!Compare.same(next, info)) {
             info = next
         }
     }

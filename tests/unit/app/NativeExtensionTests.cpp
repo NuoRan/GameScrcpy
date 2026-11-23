@@ -2251,7 +2251,7 @@ TEST_CASE("ADR-0112: a crash of gs-exthost.exe leaves a crash report in the exte
     exthost::HostedOptions options = hostedOptions(scratch);
     options.crashes = scratch / "crashes with spaces" / "gstest.native";
     options.logFile = scratch / "gamescrcpy.log";
-    options.crashed = [&mutex, &codes](std::uint32_t code) {
+    options.crashed = [&mutex, &codes](std::uint32_t code, exthost::StopReason) {
         const std::scoped_lock lock(mutex);
         codes.push_back(code);
     };
@@ -2967,7 +2967,7 @@ TEST_CASE("R9: when Windows ends gs-exthost.exe as the session ends, it is not a
         exthost::HostedOptions options = hostedOptions(scratch);
         options.restarted = [&restarts] { ++restarts; };
         options.stopped = [&stops] { ++stops; };
-        options.crashed = [&crashes](std::uint32_t) { ++crashes; };
+        options.crashed = [&crashes](std::uint32_t, exthost::StopReason) { ++crashes; };
         std::string problem;
         std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
         REQUIRE_MESSAGE(module != nullptr, problem);
@@ -2985,7 +2985,7 @@ TEST_CASE("R9: when Windows ends gs-exthost.exe as the session ends, it is not a
     std::atomic<int> crashes{0};
     exthost::HostedOptions options = hostedOptions(scratch);
     options.restarted = [&restarts] { ++restarts; };
-    options.crashed = [&crashes](std::uint32_t) { ++crashes; };
+    options.crashed = [&crashes](std::uint32_t, exthost::StopReason) { ++crashes; };
     std::string problem;
     std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);

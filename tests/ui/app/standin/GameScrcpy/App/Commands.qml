@@ -44,6 +44,7 @@ QtObject {
         next[commandId] = keys
         shortcuts = next
         calls = calls.concat([{ call: "setShortcut", id: commandId, keys: keys }])
+        return []
     }
 
     function resetShortcut(commandId) {

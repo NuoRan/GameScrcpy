@@ -834,6 +834,10 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
     rescan();
     watch();
     refreshPhones();
+}
+
+void ScriptWorkbench::prepare()
+{
     if (const QString entry = logicEntryIn(m_folder); !entry.isEmpty()) {
         open(entry);
         startCheck();

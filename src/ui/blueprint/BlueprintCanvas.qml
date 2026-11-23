@@ -40,7 +40,6 @@ FocusScope {
     readonly property string problemDetail: graph.problemDetail ?? ""
     readonly property bool awaitingComponent: graph.awaitingComponent === true
     readonly property real zoom: view.zoom
-    readonly property real pinZoom: zoom >= 1 ? 1 : zoom >= 0.75 ? 0.75 : zoom >= 0.5 ? 0.5 : 0.25
     readonly property string selectedWire: internal.selectedWire
     readonly property bool animating: viewMotion.running || internal.flowing()
     readonly property alias picker: picker
@@ -93,7 +92,7 @@ FocusScope {
     signal bookmarkJumpRequested(int number)
 
     function pulse(node: string, wire: string) {
-        const item = internal.itemOf(node, internal.generation)
+        const item = internal.itemOf(node)
         if (item)
             item.glow()
         if (wire === "" || Theme.reducedMotion)
@@ -142,7 +141,7 @@ FocusScope {
     }
 
     function keepInView(key: string) {
-        const item = internal.itemOf(key, internal.generation)
+        const item = internal.itemOf(key)
         if (!item)
             return
         const left = view.x
@@ -222,6 +221,12 @@ FocusScope {
         id: commentRows
     }
 
+    Component {
+        id: holderComponent
+
+        NodeHolder {}
+    }
+
     QtObject {
         id: internal
 
@@ -233,7 +238,7 @@ FocusScope {
         property var nodeItems: new Map()
         property var wireItems: new Map()
         property var commentItems: new Map()
-        property int generation: 0
+        property var nodeHolders: ({})
         property string gesture: ""
         property point start: Qt.point(0, 0)
         property point startView: Qt.point(0, 0)
@@ -296,8 +301,12 @@ FocusScope {
             return false
         }
 
-        function itemOf(key: string, generation: int): var {
-            return generation >= 0 ? (nodeItems.get(key) ?? null) : null
+        function itemOf(key: string): var {
+            return nodeItems.get(key) ?? null
+        }
+
+        function holderOf(key: string): var {
+            return nodeHolders[key] ?? null
         }
 
         function focusPending() {
@@ -352,7 +361,7 @@ FocusScope {
             return result
         }
 
-        function reconcile(rows: ListModel, info: var, items: var, order: var) {
+        function reconcile(rows: ListModel, info: var, registry: string, order: var) {
             for (let index = rows.count - 1; index >= 0; --index) {
                 if (info[rows.get(index).key] === undefined)
                     rows.remove(index)
@@ -360,6 +369,7 @@ FocusScope {
             const present = {}
             for (let index = 0; index < rows.count; ++index)
                 present[rows.get(index).key] = true
+            const items = internal.registryOf(registry)
             for (const entry of order ?? []) {
                 if (present[entry.key] === true) {
                     const item = items.get(entry.key)
@@ -397,34 +407,56 @@ FocusScope {
                 lanes = {}
                 ticking = false
             }
-            reconcile(nodeRows, nodeData, nodeItems, canvas.graph.nodes)
-            reconcile(wireRows, wireData, wireItems, canvas.graph.wires)
-            reconcile(commentRows, commentData, commentItems, canvas.graph.comments)
+            reconcile(nodeRows, nodeData, "node", canvas.graph.nodes)
+            reconcile(wireRows, wireData, "wire", canvas.graph.wires)
+            reconcile(commentRows, commentData, "comment", canvas.graph.comments)
             if (selectedWire !== "" && wireData[selectedWire] === undefined)
                 selectedWire = ""
-            generation++
             if (canvas.pendingFocus !== "")
                 Qt.callLater(internal.focusPending)
         }
 
-        function register(items: var, item: var, info: var) {
-            items.set(item.key, item)
+        function register(registry: string, item: var, info: var) {
             const entry = info[item.key]
             if (entry)
                 item.apply(entry)
-            Qt.callLater(internal.bump)
+            internal.hold(registry, item.key, item)
             if (canvas.pendingFocus !== "")
                 Qt.callLater(internal.focusPending)
         }
 
-        function unregister(items: var, item: var) {
-            if (item && items.get(item.key) === item)
-                items.delete(item.key)
-            Qt.callLater(internal.bump)
+        function registryOf(registry: string): var {
+            return registry === "node" ? nodeItems : registry === "wire" ? wireItems : commentItems
         }
 
-        function bump() {
-            generation++
+        function makeHolder(): var {
+            return holderComponent.createObject(internal)
+        }
+
+        function hold(registry: string, key: string, item: var) {
+            internal.registryOf(registry).set(key, item)
+            if (registry !== "node")
+                return
+            const holder = nodeHolders[key]
+            if (holder !== undefined) {
+                holder.item = item
+                return
+            }
+            const made = internal.makeHolder()
+            made.key = key
+            made.item = item
+            const next = Object.assign({}, nodeHolders)
+            next[key] = made
+            nodeHolders = next
+        }
+
+        function discard(registry: string, key: string, item: var) {
+            const items = internal.registryOf(registry)
+            if (items.get(key) === item)
+                items.delete(key)
+            const holder = nodeHolders[key]
+            if (registry === "node" && holder !== undefined && holder.item === item)
+                holder.item = null
         }
 
         function noteSize(key: string, width: real, height: real) {
@@ -794,8 +826,28 @@ FocusScope {
             return best
         }
 
+        function pinReach(): real {
+            return Theme.size.bpPinHit / 2
+        }
+
+        function pinWithin(node: string, scene: point): string {
+            const item = nodeItems.get(node)
+            if (!item)
+                return ""
+            const key = nearestPin(node, scene)
+            if (key === "")
+                return ""
+            const split = key.indexOf(":")
+            const output = key.substring(0, split) === "out"
+            const at = fromScene(scene)
+            const x = (item.x + (output ? item.outX : item.inX) - view.x) * view.zoom
+            const y = (item.y + item.anchorY(key.substring(0, split), key.substring(split + 1)) - view.y) * view.zoom
+            const reach = pinReach()
+            return (x - at.x) * (x - at.x) + (y - at.y) * (y - at.y) <= reach * reach ? key : ""
+        }
+
         function acceptPin(node: string, pin: string, output: bool, scene: point): bool {
-            return nearestPin(node, scene) === (output ? "out:" : "in:") + pin
+            return pinWithin(node, scene) === (output ? "out:" : "in:") + pin
         }
 
         function verdict(from: string, fromPin: string, to: string, toPin: string): string {
@@ -1630,8 +1682,6 @@ FocusScope {
             Repeater {
                 model: commentRows
 
-                onItemRemoved: (index, item) => internal.unregister(internal.commentItems, item)
-
                 delegate: CommentBox {
                     id: note
 
@@ -1639,7 +1689,8 @@ FocusScope {
                     selected: internal.selectedSet[note.key] === true
                     moveX: internal.movingSet[note.key] === true ? internal.moveX : 0
                     moveY: internal.movingSet[note.key] === true ? internal.moveY : 0
-                    Component.onCompleted: internal.register(internal.commentItems, note, internal.commentData)
+                    Component.onCompleted: internal.register("comment", note, internal.commentData)
+                    Component.onDestruction: internal.discard("comment", note.key, note)
                     onTitlePressed: (button, modifiers, scene) => internal.commentPressed(note.key, button, modifiers,
                                                                                           scene)
                     onTitleMoved: scene => internal.drag(internal.fromScene(scene))
@@ -1653,25 +1704,24 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? null : wireRows
 
-                onItemRemoved: (index, item) => internal.unregister(internal.wireItems, item)
-
                 delegate: BlueprintWire {
                     id: line
 
-                    readonly property var from: internal.itemOf(line.info.from ?? "", internal.generation)
-                    readonly property var to: internal.itemOf(line.info.to ?? "", internal.generation)
+                    readonly property var from: internal.holderOf(line.info.from ?? "")
+                    readonly property var to: internal.holderOf(line.info.to ?? "")
 
-                    visible: line.from !== null && line.to !== null
-                    start: line.from !== null ? Qt.point(line.from.x + line.from.outX,
-                                                         line.from.y + line.from.anchorY("out", line.info.fromPin ?? ""))
-                                              : Qt.point(0, 0)
-                    end: line.to !== null ? Qt.point(line.to.x + line.to.inX,
-                                                     line.to.y + line.to.anchorY("in", line.info.toPin ?? ""))
-                                          : Qt.point(0, 0)
+                    visible: line.from !== null && line.from.held
+                    start: line.from !== null && line.from.held ? Qt.point(line.from.x + line.from.outX,
+                                                                          line.from.y + line.from.anchorY("out", line.info.fromPin ?? ""))
+                                                                : Qt.point(0, 0)
+                    end: line.to !== null && line.to.held ? Qt.point(line.to.x + line.to.inX,
+                                                                     line.to.y + line.to.anchorY("in", line.info.toPin ?? ""))
+                                                          : Qt.point(0, 0)
                     selected: internal.selectedWire === line.key
                     faded: canvas.debugging && !(internal.reachedSet[line.info.from ?? ""] === true
                                                  && internal.reachedSet[line.info.to ?? ""] === true)
-                    Component.onCompleted: internal.register(internal.wireItems, line, internal.wireData)
+                    Component.onCompleted: internal.register("wire", line, internal.wireData)
+                    Component.onDestruction: internal.discard("wire", line.key, line)
                 }
             }
 
@@ -1709,24 +1759,24 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? wireRows : null
 
-                onItemRemoved: (index, item) => internal.unregister(internal.wireItems, item)
-
                 delegate: TransitionWire {
                     id: arrow
 
-                    readonly property var from: internal.itemOf(arrow.info.from ?? "", internal.generation)
-                    readonly property var to: internal.itemOf(arrow.info.to ?? "", internal.generation)
+                    readonly property var from: internal.holderOf(arrow.info.from ?? "")
+                    readonly property var to: internal.holderOf(arrow.info.to ?? "")
 
-                    visible: arrow.from !== null && arrow.to !== null
-                    fromRect: arrow.from !== null ? Qt.rect(arrow.from.x, arrow.from.y, arrow.from.width,
-                                                            arrow.from.height)
-                                                  : Qt.rect(0, 0, 0, 0)
-                    toRect: arrow.to !== null ? Qt.rect(arrow.to.x, arrow.to.y, arrow.to.width, arrow.to.height)
-                                              : Qt.rect(0, 0, 0, 0)
+                    visible: arrow.from !== null && arrow.from.held && arrow.to !== null && arrow.to.held
+                    fromRect: arrow.from !== null && arrow.from.held ? Qt.rect(arrow.from.x, arrow.from.y,
+                                                                              arrow.from.width, arrow.from.height)
+                                                                     : Qt.rect(0, 0, 0, 0)
+                    toRect: arrow.to !== null && arrow.to.held ? Qt.rect(arrow.to.x, arrow.to.y, arrow.to.width,
+                                                                         arrow.to.height)
+                                                               : Qt.rect(0, 0, 0, 0)
                     lane: internal.lanes[arrow.key] ?? 0
                     selected: internal.selectedWire === arrow.key
                     readOnly: canvas.readOnly
-                    Component.onCompleted: internal.register(internal.wireItems, arrow, internal.wireData)
+                    Component.onCompleted: internal.register("wire", arrow, internal.wireData)
+                    Component.onDestruction: internal.discard("wire", arrow.key, arrow)
                     onLabelPressed: (button, modifiers, scene) => internal.transitionPressed(arrow.key, button, scene)
                     onLabelMoved: scene => internal.drag(internal.fromScene(scene))
                     onLabelReleased: scene => internal.release(internal.fromScene(scene))
@@ -1746,8 +1796,6 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? null : nodeRows
 
-                onItemRemoved: (index, item) => internal.unregister(internal.nodeItems, item)
-
                 delegate: BlueprintNode {
                     id: block
 
@@ -1761,13 +1809,14 @@ FocusScope {
                     targets: internal.targets === null ? null : internal.targets[block.key] ?? ({})
                     keyName: canvas.keyName
                     hintOf: canvas.describePin
-                    zoom: canvas.pinZoom
                     acceptPin: (node, pin, output, scene) => internal.acceptPin(node, pin, output, scene)
+                    pinNear: (node, scene) => internal.pinWithin(node, scene)
                     revealOptional: internal.link !== null && internal.hover !== null && internal.hover.node === block.key
                     Component.onCompleted: {
-                        internal.register(internal.nodeItems, block, internal.nodeData)
+                        internal.register("node", block, internal.nodeData)
                         internal.noteSize(block.key, block.width, block.height)
                     }
+                    Component.onDestruction: internal.discard("node", block.key, block)
                     onWidthChanged: internal.noteSize(block.key, block.width, block.height)
                     onHeightChanged: internal.noteSize(block.key, block.width, block.height)
                     onBodyPressed: (button, modifiers, scene) => internal.nodePressed(block.key, button, modifiers,
@@ -1796,8 +1845,6 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? nodeRows : null
 
-                onItemRemoved: (index, item) => internal.unregister(internal.nodeItems, item)
-
                 delegate: StateNode {
                     id: card
 
@@ -1808,9 +1855,10 @@ FocusScope {
                     moveY: internal.movingSet[card.key] === true ? internal.moveY : 0
                     now: internal.now
                     Component.onCompleted: {
-                        internal.register(internal.nodeItems, card, internal.nodeData)
+                        internal.register("node", card, internal.nodeData)
                         internal.noteSize(card.key, card.width, card.height)
                     }
+                    Component.onDestruction: internal.discard("node", card.key, card)
                     onWidthChanged: internal.noteSize(card.key, card.width, card.height)
                     onHeightChanged: internal.noteSize(card.key, card.width, card.height)
                     onBodyPressed: (button, modifiers, scene) => internal.nodePressed(card.key, button, modifiers,
@@ -1859,8 +1907,10 @@ FocusScope {
             Rectangle {
                 id: bubble
 
-                readonly property var item: canvas.pausedNode !== "" ? internal.itemOf(canvas.pausedNode,
-                                                                                        internal.generation) : null
+                readonly property var item: {
+                    const holder = canvas.pausedNode !== "" ? internal.holderOf(canvas.pausedNode) : null
+                    return holder !== null && holder.held ? holder.item : null
+                }
                 readonly property var lines: {
                     const values = canvas.pinValues ? canvas.pinValues[canvas.pausedNode] ?? null : null
                     const info = internal.nodeData[canvas.pausedNode]
@@ -2067,7 +2117,6 @@ FocusScope {
             sourceComponent: BlueprintMinimap {
                 model: nodeRows
                 itemOf: internal.itemOf
-                generation: internal.generation
                 viewRect: Qt.rect(view.x, view.y, viewport.width / view.zoom, viewport.height / view.zoom)
                 onPanTo: (x, y) => {
                     viewMotion.stop()
@@ -2260,6 +2309,57 @@ FocusScope {
     }
 
     Menu {
+        id: alignMenu
+
+        objectName: "bpMenuAlignment"
+        title: qsTr("Alignment")
+
+        MenuItem {
+            objectName: "bpMenuAlignLeft"
+            iconName: "align-start-vertical"
+            text: qsTr("Align left")
+            shortcut: "Shift+A"
+            onTriggered: internal.alignSelected("left")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignRight"
+            iconName: "align-end-vertical"
+            text: qsTr("Align right")
+            shortcut: "Shift+D"
+            onTriggered: internal.alignSelected("right")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignTop"
+            iconName: "align-start-horizontal"
+            text: qsTr("Align top")
+            shortcut: "Shift+W"
+            onTriggered: internal.alignSelected("top")
+        }
+        MenuItem {
+            objectName: "bpMenuAlignBottom"
+            iconName: "align-end-horizontal"
+            text: qsTr("Align bottom")
+            shortcut: "Shift+S"
+            onTriggered: internal.alignSelected("bottom")
+        }
+        MenuSeparator {}
+        MenuItem {
+            objectName: "bpMenuDistributeH"
+            iconName: "align-horizontal-distribute-center"
+            text: qsTr("Distribute horizontally")
+            shortcut: "Shift+Alt+H"
+            onTriggered: internal.alignSelected("distributeH")
+        }
+        MenuItem {
+            objectName: "bpMenuDistributeV"
+            iconName: "align-vertical-distribute-center"
+            text: qsTr("Distribute vertically")
+            shortcut: "Shift+Alt+V"
+            onTriggered: internal.alignSelected("distributeV")
+        }
+    }
+
+    Menu {
         id: nodeMenu
 
         property string target: ""
@@ -2299,7 +2399,10 @@ FocusScope {
             shortcut: "Ctrl+C"
             onTriggered: canvas.copyRequested((canvas.selection ?? []).slice())
         }
-        MenuSeparator {}
+        MenuSeparator {
+            visible: internal.canStraighten() || nodeMenu.several
+            height: visible ? implicitHeight : 0
+        }
         MenuItem {
             objectName: "bpMenuStraighten"
             visible: internal.canStraighten()
@@ -2309,57 +2412,13 @@ FocusScope {
             shortcut: "Q"
             onTriggered: internal.straighten()
         }
-        Menu {
-            id: alignMenu
-
-            objectName: "bpMenuAlignment"
-            title: qsTr("Alignment")
+        MenuItem {
+            objectName: "bpMenuAlign"
+            visible: nodeMenu.several
+            height: visible ? implicitHeight : 0
             iconName: "align-start-vertical"
-            enabled: nodeMenu.several
-
-            MenuItem {
-                objectName: "bpMenuAlignLeft"
-                iconName: "align-start-vertical"
-                text: qsTr("Align left")
-                shortcut: "Shift+A"
-                onTriggered: internal.alignSelected("left")
-            }
-            MenuItem {
-                objectName: "bpMenuAlignRight"
-                iconName: "align-end-vertical"
-                text: qsTr("Align right")
-                shortcut: "Shift+D"
-                onTriggered: internal.alignSelected("right")
-            }
-            MenuItem {
-                objectName: "bpMenuAlignTop"
-                iconName: "align-start-horizontal"
-                text: qsTr("Align top")
-                shortcut: "Shift+W"
-                onTriggered: internal.alignSelected("top")
-            }
-            MenuItem {
-                objectName: "bpMenuAlignBottom"
-                iconName: "align-end-horizontal"
-                text: qsTr("Align bottom")
-                shortcut: "Shift+S"
-                onTriggered: internal.alignSelected("bottom")
-            }
-            MenuSeparator {}
-            MenuItem {
-                objectName: "bpMenuDistributeH"
-                iconName: "align-horizontal-distribute-center"
-                text: qsTr("Distribute horizontally")
-                shortcut: "Shift+Alt+H"
-                onTriggered: internal.alignSelected("distributeH")
-            }
-            MenuItem {
-                objectName: "bpMenuDistributeV"
-                iconName: "align-vertical-distribute-center"
-                text: qsTr("Distribute vertically")
-                shortcut: "Shift+Alt+V"
-                onTriggered: internal.alignSelected("distributeV")
-            }
+            text: alignMenu.title
+            subMenu: alignMenu
         }
         MenuItem {
             objectName: "bpMenuFindReferences"

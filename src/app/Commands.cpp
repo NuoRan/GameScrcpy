@@ -465,17 +465,19 @@ QStringList Commands::conflicts(const QString& id, const QString& keys) const
     return titles;
 }
 
-bool Commands::setShortcut(const QString& id, const QString& keys)
+QStringList Commands::setShortcut(const QString& id, const QString& keys)
 {
+    QStringList taken;
     const Command* command = m_table.find(id);
     const QKeyCombination wanted = parseKeys(keys);
     if (command == nullptr || (!keys.isEmpty() && !bound(wanted))) {
-        return false;
+        return taken;
     }
     if (bound(wanted)) {
         const auto& commands = m_table.all();
         for (std::size_t i = 0; i < commands.size(); ++i) {
             if (commands[i].id != id && m_bindings[i].keys == wanted && overlaps(command->scope, commands[i].scope)) {
+                taken.append(QCoreApplication::translate("Commands", commands[i].title));
                 setOverride(commands[i], {});
             }
         }
@@ -483,7 +485,10 @@ bool Commands::setShortcut(const QString& id, const QString& keys)
     setOverride(*command, wanted);
     rebuildShortcuts();
     storeShortcuts();
-    return true;
+    if (!taken.isEmpty()) {
+        emit shortcutsTaken(taken);
+    }
+    return taken;
 }
 
 void Commands::resetShortcut(const QString& id)

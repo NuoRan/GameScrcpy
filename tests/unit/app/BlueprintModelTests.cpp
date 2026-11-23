@@ -1,5 +1,7 @@
 #include "BlueprintModel.h"
 
+#include <gs/bp/Api.h>
+
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
@@ -178,6 +180,11 @@ bool waitUntilLoaded(BlueprintModel& model, int ms = 30000)
     return !model.loading();
 }
 
+QString sidebarText(const BlueprintModel& model)
+{
+    return QString::fromUtf8(QJsonDocument::fromVariant(model.sidebar()).toJson(QJsonDocument::Compact));
+}
+
 QString pageWith(BlueprintModel& model, int nodes)
 {
     for (const QString& key : pageKeys(model)) {
@@ -278,9 +285,8 @@ TEST_CASE("R10 BP-APP-101 a .gsbp document publishes its pages and the graph")
                             QStringLiteral("duration")).isEmpty());
     CHECK(model.viewState().value(QStringLiteral("zoom")).toDouble() == doctest::Approx(1.0));
 
-    const QJsonDocument graph = QJsonDocument::fromJson(model.graphText().toUtf8());
-    CHECK(graph.object() == QJsonDocument::fromVariant(model.graph()).object());
-    CHECK_FALSE(model.sidebarText().isEmpty());
+    CHECK_FALSE(model.graph().isEmpty());
+    CHECK_FALSE(model.sidebar().isEmpty());
 }
 
 TEST_CASE("R10 BP-APP-102 one edit writes the whole file once and undo restores it")
@@ -477,9 +483,6 @@ TEST_CASE("R10 BP-APP-108 the marks of a draft compare its blocks with the block
     REQUIRE(model.diffRemoved().size() == 1);
     CHECK(model.diffRemoved().front().toMap().value(QStringLiteral("key")).toString() == QStringLiteral("n2"));
     CHECK(model.diffRemoved().front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Delay"));
-
-    const QJsonDocument graph = QJsonDocument::fromJson(model.graphText().toUtf8());
-    CHECK(graph.object() == QJsonDocument::fromVariant(model.graph()).object());
 
     model.setDiffBase(QString());
     CHECK(model.diffRemoved().isEmpty());
@@ -934,11 +937,29 @@ TEST_CASE("R10 BP-APP-113 an asynchronous model lands the same graph as a synchr
     model.setDocument(&readLater);
     REQUIRE(waitUntilLoaded(model));
     REQUIRE(model.ready());
-    CHECK(model.graphText() == plain.graphText());
-    CHECK(model.sidebarText() == plain.sidebarText());
+    CHECK(model.graph() == plain.graph());
+    CHECK(model.sidebar() == plain.sidebar());
     CHECK(pageKeys(model) == pageKeys(plain));
     CHECK(model.page() == plain.page());
     CHECK(model.problem() == plain.problem());
+}
+
+TEST_CASE("R11: a failed script API read is not read again while the installed API spaces stay the same")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setApiSource([](const nlohmann::json&) { return std::shared_ptr<const gs::bp::Api>(); });
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    REQUIRE(waitUntilLoaded(model));
+    const int reads = model.apiReads();
+    CHECK(reads >= 1);
+    for (int round = 0; round < 40; ++round) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    CHECK(model.apiReads() == reads);
+    CHECK(model.loading() == false);
 }
 
 #include "BlueprintModelTests.moc"
@@ -982,13 +1003,13 @@ TEST_CASE("R10 BP-APP-160 a component blueprint implements a profile interface a
     CHECK(model.addInterface(QStringLiteral("Damageable")).isEmpty());
     CHECK(text.edits() == 1);
     CHECK(pageKeys(model).size() == 2);
-    CHECK(model.sidebarText().contains(QStringLiteral("Damageable")));
+    CHECK(sidebarText(model).contains(QStringLiteral("Damageable")));
     CHECK(model.interfaces().first().toMap().value(QStringLiteral("implemented")).toBool());
     CHECK(model.addInterface(QStringLiteral("Damageable")) != QString());
 
     CHECK(model.removeInterface(QStringLiteral("Damageable")).isEmpty());
     CHECK(pageKeys(model).size() == 1);
-    CHECK_FALSE(model.sidebarText().contains(QStringLiteral("Damageable")));
+    CHECK_FALSE(sidebarText(model).contains(QStringLiteral("Damageable")));
 }
 
 TEST_CASE("R10 BP-APP-170 a json value typed into the panel reaches the file and a wrong one is refused")
@@ -1182,8 +1203,8 @@ TEST_CASE("R10 BP-APP-120 the sidebar's members are renamed and deleted through 
     CHECK_FALSE(text.text().contains(QStringLiteral("\"name\": \"changed2\"")));
     CHECK_FALSE(model.deleteMember(QStringLiteral("def:t9")).isEmpty());
 
-    CHECK(model.sidebarText().contains(QStringLiteral("variable:")));
-    CHECK_FALSE(model.sidebarText().contains(QStringLiteral("variable:v2")));
+    CHECK(sidebarText(model).contains(QStringLiteral("variable:")));
+    CHECK_FALSE(sidebarText(model).contains(QStringLiteral("variable:v2")));
 }
 
 TEST_CASE("R10: BP-APP-127 an event graph is renamed and deleted through the model")
@@ -1246,7 +1267,7 @@ TEST_CASE("R10 BP-APP-122 the variables section keeps a new variable through pag
     CHECK(model.saveVariable(spec).isEmpty());
 
     const auto scoreKey = [&model]() {
-        const QJsonArray sections = QJsonDocument::fromJson(model.sidebarText().toUtf8()).array();
+        const QJsonArray sections = QJsonDocument::fromVariant(model.sidebar()).array();
         for (const QJsonValue& section : sections) {
             if (section.toObject().value(QStringLiteral("key")).toString() != QStringLiteral("vars")) {
                 continue;

@@ -1487,7 +1487,8 @@ TEST_CASE("profile editor: an instance's numbers, texts, switches and component 
     REQUIRE(id == QStringLiteral("helper"));
     CHECK(added.value(QStringLiteral("slot")).toString().isEmpty());
 
-    CHECK(editor.setField(id, QStringLiteral("prop:times"), 20));
+    CHECK_FALSE(editor.setField(id, QStringLiteral("prop:times"), 20));
+    CHECK(editor.setField(id, QStringLiteral("prop:times"), 9));
     CHECK(editor.setField(id, QStringLiteral("prop:word"), QStringLiteral("hello")));
     CHECK(editor.setField(id, QStringLiteral("prop:loop"), true));
     CHECK(editor.setField(id, QStringLiteral("prop:partner"), QStringLiteral("jump")));
@@ -1513,6 +1514,77 @@ TEST_CASE("profile editor: an instance's numbers, texts, switches and component 
 
     CHECK(editor.setField(id, QStringLiteral("prop:partner"), QString()));
     CHECK(std::get<ComponentControl>(editor.profile().controls[3].kind).props.size() == 3);
+}
+
+TEST_CASE("R11: a placed property outside its range is refused and says the range instead of being clamped")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path base = pathOf(root.path());
+    const gs::input::Profile profile = loaded(kThreeControls);
+    gs::app::ComponentLibrary library(base / "examples", base / "mine");
+    const QString ref = library.add(QStringLiteral("Range"));
+    writeText(pathOf(library.find(ref)->folder) / "component.ts", R"js(export default class Range extends Component {
+    static props = {
+        times: prop.number(3, { min: 1, max: 9 }),
+    };
+}
+)js");
+    library.reload();
+    ProfileEditor editor(profile, kScreen);
+    editor.setLogic(QString(), QString(), [](QString&) { return QStringLiteral("C:/profiles/mine"); });
+    const QString id = editor.addComponent(QStringLiteral("component:") + ref, 0.3, 0.3)
+                           .value(QStringLiteral("id"))
+                           .toString();
+    REQUIRE_FALSE(id.isEmpty());
+    QString reason;
+    QObject::connect(&editor, &ProfileEditor::editRefused,
+                     [&reason](const QString&, const QString&, const QString& text) { reason = text; });
+    CHECK_FALSE(editor.setField(id, QStringLiteral("prop:times"), 20));
+    CHECK_FALSE(reason.isEmpty());
+    CHECK(reason.contains(QStringLiteral("1")));
+    CHECK(reason.contains(QStringLiteral("9")));
+    CHECK(std::get<double>(std::get<ComponentControl>(editor.profile().controls[3].kind).props[0].value) == 3.0);
+    reason.clear();
+    CHECK(editor.setField(id, QStringLiteral("prop:times"), 5));
+    CHECK(reason.isEmpty());
+}
+
+TEST_CASE("R11: a placed text property longer than the limit is refused and says the limit instead of being cut")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path base = pathOf(root.path());
+    const gs::input::Profile profile = loaded(kThreeControls);
+    gs::app::ComponentLibrary library(base / "examples", base / "mine");
+    const QString ref = library.add(QStringLiteral("Wordy"));
+    writeText(pathOf(library.find(ref)->folder) / "component.ts", R"js(export default class Wordy extends Component {
+    static props = {
+        word: prop.text("gg"),
+    };
+}
+)js");
+    library.reload();
+    ProfileEditor editor(profile, kScreen);
+    editor.setLogic(QString(), QString(), [](QString&) { return QStringLiteral("C:/profiles/mine"); });
+    const QString id = editor.addComponent(QStringLiteral("component:") + ref, 0.3, 0.3)
+                           .value(QStringLiteral("id"))
+                           .toString();
+    REQUIRE_FALSE(id.isEmpty());
+    QString reason;
+    QObject::connect(&editor, &ProfileEditor::editRefused,
+                     [&reason](const QString&, const QString&, const QString& text) { reason = text; });
+    const QString tooLong(gs::input::kPropTextLength + 1, QLatin1Char('x'));
+    CHECK_FALSE(editor.setField(id, QStringLiteral("prop:word"), tooLong));
+    CHECK_FALSE(reason.isEmpty());
+    CHECK(reason.contains(QString::number(gs::input::kPropTextLength)));
+    CHECK(std::get<std::string>(std::get<ComponentControl>(editor.profile().controls[3].kind).props[0].value) == "gg");
+    reason.clear();
+    const QString fitting(gs::input::kPropTextLength, QLatin1Char('y'));
+    CHECK(editor.setField(id, QStringLiteral("prop:word"), fitting));
+    CHECK(reason.isEmpty());
+    CHECK(std::get<std::string>(std::get<ComponentControl>(editor.profile().controls[3].kind).props[0].value).size()
+          == gs::input::kPropTextLength);
 }
 
 namespace {

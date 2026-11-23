@@ -78,6 +78,9 @@ nlohmann::json jsonOf(const HealthBook& book)
             if (!event.report.empty()) {
                 entry["report"] = event.report;
             }
+            if (event.stop >= 0) {
+                entry["stop"] = event.stop;
+            }
             events.push_back(std::move(entry));
         }
         nlohmann::json entry{{"events", std::move(events)}};
@@ -149,6 +152,9 @@ JsonCodec<HealthBook> ExtensionHealth::codec()
                             if (item.contains("code") && item.at("code").is_number_unsigned()) {
                                 const auto code = item.at("code").get<std::uint64_t>();
                                 event.code = code <= 0xFFFF'FFFFU ? static_cast<std::uint32_t>(code) : 0;
+                            }
+                            if (item.contains("stop") && item.at("stop").is_number_integer()) {
+                                event.stop = item.at("stop").get<int>();
                             }
                             if (const std::string report = textAt(item, "report"); plainName(report)) {
                                 event.report = report;

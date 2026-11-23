@@ -15,6 +15,15 @@
 
 namespace gs::exthost {
 
+enum class StopReason {
+    StartFailed,
+    Hang,
+    ChannelBroken,
+    CapabilityChanged,
+    Closing,
+    Exited,
+};
+
 struct HostedOptions {
     std::filesystem::path program;
     std::filesystem::path dll;
@@ -37,7 +46,7 @@ struct HostedOptions {
         callService;
     std::filesystem::path crashes;
     std::filesystem::path logFile;
-    std::function<void(std::uint32_t code)> crashed;
+    std::function<void(std::uint32_t code, StopReason why)> crashed;
     std::string settings;
     std::function<void(std::uint64_t session)> touchLost;
     std::function<void()> restarted;

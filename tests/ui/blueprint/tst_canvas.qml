@@ -268,6 +268,86 @@ Item {
             compare(argsOf(connects, 0), ["moveOff", "exec", "fireUp", "exec"])
         }
 
+        function test_r11_aPinIsHitWithinSixteenScreenPixelsAtEveryZoom() {
+            for (const zoom of [1, 0.9, 0.75, 0.5, 0.25]) {
+                root.storedView = { x: 0, y: 0, zoom: zoom }
+                wait(0)
+                const from = centerOf(pinItem("pressKey", "exec", true))
+                dragBetween(Qt.point(from.x + Theme.size.bpPinHit / 2 - 1, from.y),
+                            centerOf(pinItem("log", "exec", false)))
+                compare(connects.count, 1, "zoom " + zoom)
+                compare(argsOf(connects, 0), ["pressKey", "exec", "log", "exec"])
+                compare(moves.count, 0, "zoom " + zoom)
+                connects.clear()
+                moves.clear()
+            }
+        }
+
+        function test_r11_aPressBeyondSixteenScreenPixelsFromAPinDragsTheBlock() {
+            for (const zoom of [1, 0.9, 0.75, 0.5, 0.25]) {
+                root.storedView = { x: 0, y: 0, zoom: zoom }
+                wait(0)
+                const from = centerOf(pinItem("find", "pos", true))
+                const beyond = Qt.point(from.x + Theme.size.bpPinHit / 2 + 3, from.y)
+                dragBetween(beyond, Qt.point(beyond.x, beyond.y + 80))
+                compare(connects.count, 0, "zoom " + zoom)
+                compare(moves.count, 1, "zoom " + zoom)
+                connects.clear()
+                moves.clear()
+            }
+        }
+
+        function test_r11_theCompactOutputOfAPureBlockIsHitWithinSixteenScreenPixels() {
+            for (const zoom of [1, 0.9, 0.5]) {
+                root.storedView = { x: 0, y: 0, zoom: zoom }
+                wait(0)
+                const dot = pinItem("aiming", "value", true)
+                const centre = centerOf(dot)
+                const beyond = Qt.point(centre.x + Theme.size.bpPinHit / 2 + 3, centre.y)
+                dragBetween(beyond, Qt.point(beyond.x, beyond.y + 80))
+                compare(moves.count, 1, "zoom " + zoom)
+                dragBetween(centre, Qt.point(centre.x, centre.y + 80))
+                compare(moves.count, 1, "zoom " + zoom)
+                moves.clear()
+            }
+        }
+
+        function test_r11_aWireFollowsItsBlockOnTheSameFrame() {
+            const line = findChild(canvas, "bpWire_w1")
+            verify(line !== null)
+            verify(line.visible)
+            const from = findChild(canvas, "bpNode_fTap")
+            verify(from !== null)
+            const before = line.start
+            from.modelX = from.modelX + 40
+            tryVerify(() => line.start.x !== before.x)
+            fuzzyCompare(line.start.x - before.x, 40, 0.5)
+        }
+
+        function test_r11_aWireThatAppearsWithANewBlockIsVisibleAtOnce() {
+            canvas.graph = {
+                key: "fresh",
+                kind: "events",
+                nodes: [
+                    mock.block("one", "action", "action", "terminal", "一", 40, 60, [mock.exec("exec", "")],
+                               [mock.exec("exec", "")]),
+                    mock.block("two", "action", "action", "terminal", "二", 300, 60, [mock.exec("exec", "")],
+                               [mock.exec("exec", "")])
+                ],
+                wires: [mock.line("wFresh", "one", "exec", "two", "exec", "exec")],
+                comments: []
+            }
+            const line = findChild(canvas, "bpWire_wFresh")
+            verify(line !== null)
+            compare(line.visible, true)
+            const one = findChild(canvas, "bpNode_one")
+            const two = findChild(canvas, "bpNode_two")
+            verify(one !== null)
+            verify(two !== null)
+            fuzzyCompare(line.start.x, one.x + one.outX, 0.5)
+            fuzzyCompare(line.end.x, two.x + two.inX, 0.5)
+        }
+
         function test_dragFromAConnectedOutputToAnotherInputAsksForASecondWire() {
             dragBetween(centerOf(pinItem("pick", "exec", true)), centerOf(pinItem("flash", "exec", false)))
             compare(connects.count, 1)

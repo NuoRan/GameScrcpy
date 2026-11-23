@@ -5,13 +5,13 @@ import QtQuick.Shapes
 import GameScrcpy.Theme
 
 import "Geometry.js" as Geometry
+import "Compare.js" as Compare
 
 Shape {
     id: wire
 
     required property string key
     property var info: ({})
-    property string shape: ""
     property point start: Qt.point(0, 0)
     property point end: Qt.point(0, 0)
     property bool selected: false
@@ -19,9 +19,7 @@ Shape {
     readonly property var curve: Geometry.wire(start.x, start.y, end.x, end.y, Theme.size.bpWireBend)
 
     function apply(next: var) {
-        const text = JSON.stringify(next)
-        if (text !== shape) {
-            shape = text
+        if (!Compare.same(next, info)) {
             info = next
         }
     }

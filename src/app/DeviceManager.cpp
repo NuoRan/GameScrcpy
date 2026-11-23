@@ -5808,6 +5808,7 @@ ScriptWorkbench* DeviceManager::openWorkbench(const QString& folder, const QStri
     }
     qInfo("logic workbench for %s: built in %lld ms, window in %lld ms", qUtf8Printable(folder),
           static_cast<long long>(builtMs), static_cast<long long>(openTimer.elapsed() - builtMs));
+    bench->prepare();
     if (m_graphics != nullptr) {
         m_graphics->share(*window);
     }
