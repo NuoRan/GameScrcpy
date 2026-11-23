@@ -527,6 +527,7 @@ TEST_CASE("R10: a Bluetooth scan that cannot start says why in the picker instea
     CHECK(picker.value(QStringLiteral("scanProblem")).toString() ==
           QStringLiteral("Bluetooth scanning could not start: the Bluetooth adapter is off (0x800710df)"));
 
+    fixture.access->drop(kOwn, 60);
     fixture.backend->failScan({});
     fixture.access->request(kOwn, "hardware.request", 61, text(R"({"kind":"serial"})"));
     Fixture::settle();

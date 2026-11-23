@@ -301,6 +301,7 @@ void AudioOutput::run(const std::stop_token& stop)
     const ComScope com;
     if (FAILED(com.result())) {
         log::error(kLog, "no sound: COM is unavailable ({:#x})", code(com.result()));
+        setProblem(std::format("the audio system is unavailable ({:#010x})", code(com.result())));
         return;
     }
     const MmcssScope priority;
@@ -309,6 +310,7 @@ void AudioOutput::run(const std::stop_token& stop)
                                                  IID_PPV_ARGS(&devices));
         FAILED(created)) {
         log::error(kLog, "no sound: the audio devices cannot be listed ({:#x})", code(created));
+        setProblem(std::format("the audio devices cannot be listed ({:#010x})", code(created)));
         return;
     }
     devices->RegisterEndpointNotificationCallback(m_wake.get());
