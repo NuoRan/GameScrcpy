@@ -325,6 +325,13 @@ bool RemoteLogicHost::Impl::attempt(SandboxMode wanted, std::string& why)
     if (!launched) {
         return false;
     }
+    if (!launched->uiRestricted) {
+        script::Report report{.kind = script::ReportKind::Log, .level = log::Level::Warning};
+        report.message =
+            "the logic sandbox has no UI restrictions: the logic can open windows, change the clipboard and switch "
+            "the desktop";
+        emit(report);
+    }
     auto pipe = std::make_unique<detail::PipeReader>(std::exchange(launched->fromChild, nullptr));
     auto out = std::make_shared<detail::PipeWriter>(std::exchange(launched->toChild, nullptr));
     std::uint64_t current = 0;

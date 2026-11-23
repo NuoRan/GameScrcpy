@@ -2790,19 +2790,6 @@ ScriptRuntime::ScriptRuntime(LogicSource source, std::shared_ptr<LaneAccess> lan
     }
     if (!m_host->started()) {
         qWarning("logic %s: %s", qUtf8Printable(m_source.name), m_host->problem().c_str());
-    } else if (m_sandboxed &&
-               !static_cast<scripthost::RemoteLogicHost*>(m_host.get())->uiRestricted()) {
-        QMetaObject::invokeMethod(
-            this,
-            [this] {
-                script::Report warning;
-                warning.kind = script::ReportKind::Log;
-                warning.level = log::Level::Warning;
-                warning.message = "the logic sandbox has no UI restrictions: the logic can open windows, change "
-                                  "the clipboard and switch the desktop";
-                handle(warning);
-            },
-            Qt::QueuedConnection);
     }
     m_seer = std::make_unique<Seer>(
         m_source.folder, m_source.snapshots,
