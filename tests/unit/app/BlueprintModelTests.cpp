@@ -1122,7 +1122,7 @@ TEST_CASE("R10 BP-APP-120 the sidebar's members are renamed and deleted through 
     CHECK_FALSE(model.sidebarText().contains(QStringLiteral("variable:v2")));
 }
 
-TEST_CASE("R10 BP-APP-127 an event graph is renamed and deleted through the model")
+TEST_CASE("R10: BP-APP-127 an event graph is renamed and deleted through the model")
 {
     const Application application;
     FakeText text(kGraphBlueprint);
