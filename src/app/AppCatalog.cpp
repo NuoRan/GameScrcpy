@@ -342,13 +342,25 @@ bool AppCatalog::ready() const
     return !m_serial.isEmpty() && m_availability.connected && m_availability.apps && m_availability.bulk;
 }
 
+bool AppCatalog::canInstall() const
+{
+    return !m_serial.isEmpty() && m_availability.online && static_cast<bool>(m_actions.install);
+}
+
+bool AppCatalog::needsMirror() const
+{
+    return !m_serial.isEmpty() && m_availability.online && !m_availability.connected;
+}
+
 QString AppCatalog::problem() const
 {
     if (m_serial.isEmpty()) {
         return {};
     }
     if (!m_availability.connected) {
-        return tr("Mirror this phone to see and start its apps");
+        return m_availability.online
+                   ? tr("Start mirroring to see the app list. Installing APKs works without it.")
+                   : tr("Connect this phone with USB debugging or wireless debugging to see its apps");
     }
     if (!m_availability.apps) {
         return tr("This phone cannot list its apps");
@@ -584,6 +596,7 @@ void AppCatalog::availabilityChanged(const QString& serial)
 void AppCatalog::setActions(Actions actions)
 {
     m_actions = std::move(actions);
+    emit stateChanged();
 }
 
 void AppCatalog::setCurrent(const QString& package)
@@ -760,7 +773,7 @@ int AppCatalog::run(const QString& action, const QStringList& packages)
 
 int AppCatalog::install(const QList<QUrl>& files)
 {
-    if (!ready() || !m_actions.install) {
+    if (m_serial.isEmpty() || !m_availability.online || !m_actions.install) {
         return 0;
     }
     int started = 0;

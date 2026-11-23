@@ -8499,6 +8499,7 @@ AppAvailability DeviceManager::appAvailability(const QString& serial) const
     const Row& row = m_rows[static_cast<std::size_t>(index)];
     AppAvailability availability;
     availability.name = row.name();
+    availability.online = filesOnline(row);
     if (row.controller == nullptr || !row.host.isEmpty() || !streaming(row)) {
         return availability;
     }

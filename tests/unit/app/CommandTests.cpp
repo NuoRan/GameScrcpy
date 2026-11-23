@@ -782,6 +782,25 @@ TEST_CASE("the files page opens for a phone online in adb, mirrored or not")
     CHECK(requests == QStringList{QStringLiteral("device.files B")});
 }
 
+TEST_CASE("R10: the apps page opens for a phone online in adb even when nothing is mirrored")
+{
+    FakeHost host;
+    host.add(QStringLiteral("A")).connected = true;
+    DeviceFacts& phone = host.add(QStringLiteral("B"));
+    phone.files = true;
+    Commands commands(host);
+    QStringList requests;
+    QObject::connect(&commands, &Commands::uiRequested, &commands,
+                     [&requests](const QString& id, const QString& target) { requests.append(id + u' ' + target); });
+
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.apps"), QStringLiteral("A")));
+    CHECK(commands.isEnabled(QStringLiteral("device.apps"), QStringLiteral("B")));
+    CHECK(commands.trigger(QStringLiteral("device.apps"), QStringLiteral("B")));
+    CHECK(commands.icon(QStringLiteral("device.apps")) == QStringLiteral("layout-grid"));
+    CHECK(requests == QStringList{QStringLiteral("device.apps B")});
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("device.appsHere"), QStringLiteral("B")));
+}
+
 TEST_CASE("the current device is the last one acted on, else the only one mirroring, else the only one listed")
 {
     FakeHost host;

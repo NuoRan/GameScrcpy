@@ -8,8 +8,14 @@ singleton DeviceManager 1.0 DeviceManager.qml
 singleton DialogFolders 1.0 DialogFolders.qml
 singleton SettingsCatalog 1.0 SettingsCatalog.qml
 singleton ProfileLibrary 1.0 ProfileLibrary.qml
+singleton AppCatalog 1.0 AppCatalog.qml
+singleton ExtensionPanels 1.0 ExtensionPanels.qml
+singleton SetupGuide 1.0 SetupGuide.qml
 ScriptWorkbench 1.0 ScriptWorkbench.qml
 KeyCapture 1.0 KeyCapture.qml
+CommandState 1.0 CommandState.qml
+ThumbnailView 1.0 ThumbnailView.qml
+UiCardMenuItems 1.0 UiCardMenuItems.qml
 ExportPackageDialog 1.0 ExportPackageDialog.qml
 ConvertExportDialog 1.0 ConvertExportDialog.qml
 CopyToMineDialog 1.0 CopyToMineDialog.qml

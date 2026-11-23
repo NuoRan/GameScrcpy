@@ -27,8 +27,12 @@ namespace protocol = gs::protocol;
 namespace {
 
 struct FakePhone {
-    AppAvailability availability{
-        .name = QStringLiteral("Pixel 8"), .connected = true, .apps = true, .bulk = true, .independent = true};
+    AppAvailability availability{.name = QStringLiteral("Pixel 8"),
+                                  .online = true,
+                                  .connected = true,
+                                  .apps = true,
+                                  .bulk = true,
+                                  .independent = true};
     std::vector<std::uint32_t> lists;
     std::vector<std::pair<std::uint32_t, QString>> icons;
     QStringList launches;
@@ -738,7 +742,70 @@ TEST_CASE("installs started on the page show their progress, report the result a
     CHECK(phone.lists.size() == lists + 2);
 
     phone.availability.connected = false;
+    phone.availability.online = false;
     catalog.availabilityChanged(QStringLiteral("A"));
     CHECK(catalog.install({QUrl::fromLocalFile(QStringLiteral("C:/apks/game.apk"))}) == 0);
     CHECK(phone.installs.size() == 2);
+}
+
+TEST_CASE("R10: an APK installs while the phone is only on adb, and the page says to mirror for the list")
+{
+    QStringList reports;
+    QTemporaryDir dir;
+    FakePhone phone;
+    phone.availability.connected = false;
+    phone.availability.apps = false;
+    phone.availability.bulk = false;
+    phone.availability.independent = false;
+    AppCatalog catalog(pathOf(dir), phone.source());
+    watch(catalog, reports);
+    catalog.setActions(phone.actions());
+    catalog.open(QStringLiteral("A"));
+
+    CHECK_FALSE(catalog.ready());
+    CHECK(catalog.canInstall());
+    CHECK(catalog.needsMirror());
+    CHECK(catalog.problem() ==
+          AppCatalog::tr("Start mirroring to see the app list. Installing APKs works without it."));
+    CHECK(phone.lists.empty());
+
+    REQUIRE(catalog.install({QUrl::fromLocalFile(QStringLiteral("C:/apks/game.apk"))}) == 1);
+    REQUIRE(phone.installs.size() == 1);
+    CHECK(phone.installs[0].second == QStringLiteral("C:/apks/game.apk"));
+
+    catalog.installUpdated(gs::app::installUpdate(phone.installs[0].first, QStringLiteral("A"),
+                                                  QStringLiteral("game.apk"), QStringLiteral("done"), 1, 1, {}));
+    CHECK(reports == QStringList{QStringLiteral("ok ") +
+                                 AppCatalog::tr("Installed %1").arg(QStringLiteral("game.apk"))});
+    CHECK(phone.lists.empty());
+    CHECK_FALSE(catalog.loading());
+
+    phone.availability.connected = true;
+    phone.availability.apps = true;
+    phone.availability.bulk = true;
+    catalog.availabilityChanged(QStringLiteral("A"));
+    CHECK(catalog.ready());
+    CHECK(catalog.canInstall());
+    CHECK_FALSE(catalog.needsMirror());
+    CHECK(catalog.problem().isEmpty());
+    CHECK(phone.lists.size() == 1);
+}
+
+TEST_CASE("R10: without adb the page asks for a connection and installs nothing")
+{
+    QTemporaryDir dir;
+    FakePhone phone;
+    phone.availability.online = false;
+    phone.availability.connected = false;
+    AppCatalog catalog(pathOf(dir), phone.source());
+    catalog.setActions(phone.actions());
+    catalog.open(QStringLiteral("A"));
+
+    CHECK_FALSE(catalog.ready());
+    CHECK_FALSE(catalog.canInstall());
+    CHECK_FALSE(catalog.needsMirror());
+    CHECK(catalog.problem() ==
+          AppCatalog::tr("Connect this phone with USB debugging or wireless debugging to see its apps"));
+    CHECK(catalog.install({QUrl::fromLocalFile(QStringLiteral("C:/apks/game.apk"))}) == 0);
+    CHECK(phone.installs.empty());
 }
