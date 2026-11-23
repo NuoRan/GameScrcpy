@@ -23,6 +23,7 @@ struct AudioStats {
     std::uint32_t periodFrames = 0;
     bool lowLatency = false;
     int sampleRate = 0;
+    std::string problem;
 };
 
 class AudioPlayer
