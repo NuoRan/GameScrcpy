@@ -232,6 +232,12 @@ QStringList wordsOf(const QString& query)
     return query.simplified().toCaseFolded().split(u' ', Qt::SkipEmptyParts);
 }
 
+const HelpTopic* findIn(const std::vector<HelpTopic>& topics, QStringView slug)
+{
+    const auto found = std::ranges::find_if(topics, [slug](const HelpTopic& topic) { return topic.slug == slug; });
+    return found != topics.end() ? &*found : nullptr;
+}
+
 constexpr const char* kExtensionsGroup = QT_TRANSLATE_NOOP("HelpLibrary", "Extensions");
 
 QVariantList withSafePictures(const QVariantList& blocks)
@@ -351,8 +357,7 @@ QString HelpLibrary::firstArticle() const
 const HelpTopic* HelpLibrary::find(QStringView slug) const
 {
     ensureLoaded();
-    const auto found = std::ranges::find_if(m_topics, [slug](const HelpTopic& topic) { return topic.slug == slug; });
-    return found != m_topics.end() ? &*found : nullptr;
+    return findIn(m_topics, slug);
 }
 
 QUrl HelpLibrary::baseUrl() const
@@ -732,24 +737,48 @@ void HelpLibrary::load()
     const std::optional<QString> indexText = readText(m_root + u"/index.json"_s);
     if (!indexText) {
         qWarning("help: %s/index.json cannot be read", qUtf8Printable(m_root));
+        setProblem(tr("The help index cannot be read. The pages from before are still shown."));
         return;
     }
     QJsonParseError error;
     const QJsonDocument document = QJsonDocument::fromJson(indexText->toUtf8(), &error);
     if (error.error != QJsonParseError::NoError || !document.isObject()) {
         qWarning("help: %s/index.json is not valid: %s", qUtf8Printable(m_root), qUtf8Printable(error.errorString()));
+        setProblem(tr("The help index is damaged. The pages from before are still shown."));
         return;
     }
-    const QJsonObject index = document.object();
-    for (const QJsonValue& popular : index.value(u"popular"_s).toArray()) {
-        m_popular.append(popular.toString());
+    loadIndex(document.object());
+}
+
+void HelpLibrary::setProblem(QString problem)
+{
+    if (m_problem == problem) {
+        return;
+    }
+    m_problem = std::move(problem);
+    emit problemChanged();
+}
+
+QString HelpLibrary::problem() const
+{
+    ensureLoaded();
+    return m_problem;
+}
+
+void HelpLibrary::loadIndex(const QJsonObject& index)
+{
+    std::vector<HelpGroup> groups;
+    std::vector<HelpTopic> topics;
+    QStringList popular;
+    for (const QJsonValue& entry : index.value(u"popular"_s).toArray()) {
+        popular.append(entry.toString());
     }
     for (const QJsonValue& groupValue : index.value(u"groups"_s).toArray()) {
         const QJsonObject group = groupValue.toObject();
-        const std::size_t groupIndex = m_groups.size();
-        m_groups.push_back({.titles = titlesOf(group.value(u"title"_s))});
+        const std::size_t groupIndex = groups.size();
+        groups.push_back({.titles = titlesOf(group.value(u"title"_s))});
         if (group.value(u"reference"_s).toBool()) {
-            loadReference(groupIndex, group.value(u"icon"_s).toString());
+            loadReferenceInto(groupIndex, group.value(u"icon"_s).toString(), topics);
             continue;
         }
         for (const QJsonValue& articleValue : group.value(u"articles"_s).toArray()) {
@@ -763,7 +792,7 @@ void HelpLibrary::load()
                             .titles = titlesOf(entry.value(u"title"_s)),
                             .summaries = titlesOf(entry.value(u"summary"_s)),
                             .meta = entry.value(u"meta"_s).toArray().toVariantList()};
-            if (!validSlug(topic.slug) || find(topic.slug) != nullptr) {
+            if (!validSlug(topic.slug) || findIn(topics, topic.slug) != nullptr) {
                 qWarning("help: the article \"%s\" has no usable slug", qUtf8Printable(topic.slug));
                 continue;
             }
@@ -779,12 +808,16 @@ void HelpLibrary::load()
                 qWarning("help: the article %s has no text", qUtf8Printable(topic.slug));
                 continue;
             }
-            m_topics.push_back(std::move(topic));
+            topics.push_back(std::move(topic));
         }
     }
-    for (HelpTopic& topic : m_topics) {
+    for (HelpTopic& topic : topics) {
         makeSearchable(topic);
     }
+    m_groups = std::move(groups);
+    m_topics = std::move(topics);
+    m_popular = std::move(popular);
+    setProblem({});
 }
 
 std::map<QString, QString> HelpLibrary::bundledReference() const
@@ -799,7 +832,8 @@ std::map<QString, QString> HelpLibrary::bundledReference() const
     return bundled;
 }
 
-void HelpLibrary::loadReference(std::size_t group, const QString& icon)
+void HelpLibrary::loadReferenceInto(std::size_t group, const QString& icon,
+                                    std::vector<HelpTopic>& topics) const
 {
     const std::map<QString, QString> bundled = bundledReference();
     std::map<QString, Document> documents;
@@ -826,7 +860,7 @@ void HelpLibrary::loadReference(std::size_t group, const QString& icon)
     for (const QString& stem : order) {
         const Document& document = documents.at(stem);
         HelpTopic topic{.slug = referenceSlug(stem), .icon = icon, .group = group, .reference = true};
-        if (!validSlug(topic.slug) || find(topic.slug) != nullptr) {
+        if (!validSlug(topic.slug) || findIn(topics, topic.slug) != nullptr) {
             qWarning("help: the reference page %s has no usable name", qUtf8Printable(stem));
             continue;
         }
@@ -845,7 +879,7 @@ void HelpLibrary::loadReference(std::size_t group, const QString& icon)
             topic.texts.emplace(language, shownBody);
             topic.documents.emplace(language, parseHelpMarkdown(shownBody));
         }
-        m_topics.push_back(std::move(topic));
+        topics.push_back(std::move(topic));
     }
 }
 

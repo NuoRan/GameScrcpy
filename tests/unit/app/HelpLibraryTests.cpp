@@ -411,6 +411,47 @@ TEST_CASE("the script API reference from sdk/docs is bundled under its own group
     CHECK(namespaces == pages.size() - 2);
 }
 
+TEST_CASE("R11: a help index that cannot be read says so instead of showing an empty help")
+{
+    const QTemporaryDir data;
+    const QTemporaryDir root;
+    REQUIRE(data.isValid());
+    REQUIRE(root.isValid());
+    writeSmallLibrary(root.path());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kEnglish));
+
+    HelpLibrary good(settings, root.path());
+    CHECK(good.problem().isEmpty());
+    CHECK(good.contains(QStringLiteral("apples")));
+
+    write(root.path() + QStringLiteral("/index.json"), QStringLiteral("{ not json"));
+    HelpLibrary damaged(settings, root.path());
+    CHECK(damaged.problem().contains(QStringLiteral("damaged")));
+    CHECK(damaged.topics().empty());
+    CHECK(damaged.contents().isEmpty());
+    CHECK(damaged.firstArticle().isEmpty());
+    CHECK_FALSE(damaged.contains(QStringLiteral("apples")));
+
+    HelpLibrary missing(settings, root.path() + QStringLiteral("/nowhere"));
+    CHECK(missing.problem().contains(QStringLiteral("cannot be read")));
+    CHECK(missing.topics().empty());
+}
+
+TEST_CASE("R11: a help index that reads back leaves no problem to show")
+{
+    const QTemporaryDir data;
+    const QTemporaryDir root;
+    REQUIRE(data.isValid());
+    REQUIRE(root.isValid());
+    writeSmallLibrary(root.path());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kEnglish));
+    HelpLibrary help(settings, root.path());
+    CHECK(help.problem().isEmpty());
+    CHECK_FALSE(help.topics().empty());
+}
+
 TEST_CASE("help shows the Chinese articles for a Chinese interface, follows a language change and falls back to English (REL-003)")
 {
     const QTemporaryDir data;

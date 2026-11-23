@@ -18,6 +18,7 @@ Item {
     readonly property bool reading: page.current !== ""
     readonly property var shown: page.visible && page.reading ? HelpLibrary.article(page.current, HelpLibrary.language) : ({})
     readonly property var homeData: page.visible && !page.reading ? HelpLibrary.home(HelpLibrary.language) : ({})
+    readonly property string problem: HelpLibrary.problem ?? ""
     readonly property bool inReference: page.current === "api" || page.current.startsWith("api/")
     readonly property var nav: {
         const contents = HelpLibrary.contents
@@ -501,6 +502,18 @@ Item {
             x: Math.max(Theme.space.xxl, (content.width - width) / 2)
             y: Theme.space.x3l - Theme.space.xxs
             width: Math.min(content.width - 2 * (Theme.space.x4l + Theme.space.xs), Theme.size.readableWidth)
+
+            Text {
+                objectName: "helpProblem"
+                visible: page.problem !== ""
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: page.problem
+                color: Theme.colors.warningText
+                font.pixelSize: Theme.type.label.size
+                bottomPadding: Theme.space.md
+            }
 
             HelpHome {
                 id: homeView
