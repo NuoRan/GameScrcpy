@@ -7,6 +7,7 @@
 #include "PictureZoom.h"
 #include "ProfileEditor.h"
 #include "ScriptWorkbench.h"
+#include "WindowFit.h"
 #include "WindowShape.h"
 
 #include <gs/input/InputSource.h>
@@ -1489,6 +1490,10 @@ void MirrorWindow::followWindowState()
         emit fullScreenChanged();
     }
     fitToPicture();
+    if (m_actualSizePending && plain(states)) {
+        m_actualSizePending = false;
+        applyActualSize();
+    }
 }
 
 void MirrorWindow::fitToPicture()
@@ -1508,13 +1513,48 @@ void MirrorWindow::fitToPicture()
     if (std::abs(aspect - m_aspect) < 0.01) {
         return;
     }
+    const QSize target = actualPixelWindowSize();
+    if (target.isEmpty()) {
+        return;
+    }
     m_aspect = aspect;
-    const int top = reservedTop();
-    const int right = reservedRight();
-    const int bottom = reservedBottom();
-    const QSizeF available = screen()->availableGeometry().size() * kScreenShare;
-    const qreal height = std::min(available.height() - top - bottom, (available.width() - right) / aspect);
-    resize(qRound(height * aspect) + right, qRound(height) + top + bottom);
+    resize(target);
+}
+
+QSize MirrorWindow::actualPixelWindowSize() const
+{
+    const QScreen* on = screen();
+    if (on == nullptr) {
+        return {};
+    }
+    const QMargins frame = frameMargins();
+    const QMargins strips(frame.left(), frame.top() + reservedTop(), frame.right() + reservedRight(),
+                          frame.bottom() + reservedBottom());
+    return pictureWindowSize(m_video->frameSize(), devicePixelRatio(), strips, on->availableGeometry().size());
+}
+
+void MirrorWindow::showAtActualSize()
+{
+    if (m_mini || m_editor != nullptr) {
+        return;
+    }
+    if (!plain(windowStates())) {
+        m_actualSizePending = true;
+        m_normalGeometry = QRect();
+        m_restoreMaximized = false;
+        setFullScreen(false);
+        showNormal();
+        return;
+    }
+    applyActualSize();
+}
+
+void MirrorWindow::applyActualSize()
+{
+    const QSize target = actualPixelWindowSize();
+    if (!target.isEmpty()) {
+        resize(target);
+    }
 }
 
 }

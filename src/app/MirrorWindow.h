@@ -62,6 +62,7 @@ public:
     [[nodiscard]] bool fullScreen() const noexcept { return m_fullScreen; }
     [[nodiscard]] bool handleEscape();
     void setMini(bool on);
+    void showAtActualSize();
     [[nodiscard]] bool mini() const noexcept { return m_mini; }
     void setEditor(ProfileEditor* editor);
     [[nodiscard]] ProfileEditor* editor() const noexcept { return m_editor; }
@@ -172,6 +173,8 @@ private:
     void restOnTitle(bool resting);
     void titleRested();
     void fitToPicture();
+    void applyActualSize();
+    [[nodiscard]] QSize actualPixelWindowSize() const;
     [[nodiscard]] QRect miniGeometry() const;
     void layoutContent();
     [[nodiscard]] int reservedTop() const noexcept;
@@ -214,6 +217,7 @@ private:
     QTimer m_titleRest;
     QTimer m_clipGuard;
     bool m_restoreMaximized = false;
+    bool m_actualSizePending = false;
     QRect m_normalGeometry;
     QRect m_lastProposal;
     bool m_mini = false;

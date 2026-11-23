@@ -1141,6 +1141,15 @@ void DeviceManager::setMini(const QString& serial, bool on)
     rowChanged(index);
 }
 
+void DeviceManager::showAtActualSize(const QString& serial)
+{
+    showFromGrid(serial, true);
+    const int index = indexOf(serial);
+    if (index >= 0 && m_rows[static_cast<std::size_t>(index)].mirror != nullptr) {
+        m_rows[static_cast<std::size_t>(index)].mirror->showAtActualSize();
+    }
+}
+
 void DeviceManager::setEditing(const QString& serial, bool on)
 {
     const int index = indexOf(serial);

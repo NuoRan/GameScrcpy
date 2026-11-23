@@ -30,6 +30,7 @@ public:
     void setDiagnostics(const QString& serial, bool shown) override;
     void setFullScreen(const QString& serial, bool on) override;
     void setMini(const QString& serial, bool on) override;
+    void showAtActualSize(const QString& serial) override;
     void setEditing(const QString& serial, bool on) override;
     void editorAction(const QString& serial, const QString& action) override;
     void setMeasuringLatency(const QString& serial, bool on) override;
