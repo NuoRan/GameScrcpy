@@ -219,10 +219,12 @@ std::optional<std::string> typescriptErrors(const std::filesystem::path& folder)
     const std::wstring line = L"\"\"" + compiler.wstring() + L"\" -p \"" + (folder / "tsconfig.json").wstring()
                               + L"\" --noEmit --pretty false > \"" + output.wstring() + L"\" 2>&1\"";
     const int status = ::_wsystem(line.c_str());
-    if (!std::filesystem::is_regular_file(output, error)) {
-        return "the TypeScript compiler could not be started (exit code " + std::to_string(status) + ")";
+    const bool written = std::filesystem::is_regular_file(output, error);
+    const std::string errors = written ? bp_test::readFile(output) : std::string();
+    if (errors.empty() && status != 0) {
+        return "the TypeScript compiler produced no result (exit code " + std::to_string(status) + ")";
     }
-    return bp_test::readFile(output);
+    return errors;
 #else
     static_cast<void>(folder);
     return std::nullopt;
