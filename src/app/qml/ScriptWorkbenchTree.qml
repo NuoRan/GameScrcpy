@@ -112,10 +112,21 @@ Item {
         tree.adding = false
     }
 
+    function rowAt(x: real, y: real): int {
+        const at = tree.mapToItem(files, x, y)
+        if (at.x < 0 || at.y < 0 || at.x >= files.width || at.y >= files.height)
+            return -1
+        return files.indexAt(at.x, files.contentY + at.y)
+    }
+
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        onClicked: mouse => tree.openNewMenuAt(mouse.x, mouse.y)
+        onClicked: mouse => {
+            if (tree.rowAt(mouse.x, mouse.y) >= 0)
+                return
+            tree.openNewMenuAt(mouse.x, mouse.y)
+        }
     }
 
     Item {
@@ -184,13 +195,24 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: tree.bench.files
+        focus: true
 
         T.ScrollBar.vertical: ScrollBar {}
+
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_F2 && tree.renaming === "" && tree.bench.currentPath !== "") {
+                const path = tree.bench.currentPath
+                tree.startRename(path, path.substring(path.lastIndexOf("/") + 1))
+                event.accepted = true
+            }
+        }
 
         TapHandler {
             acceptedButtons: Qt.RightButton
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: eventPoint => {
+                if (files.indexAt(eventPoint.position.x, files.contentY + eventPoint.position.y) >= 0)
+                    return
                 const at = files.mapToItem(tree, eventPoint.position.x, eventPoint.position.y)
                 tree.openNewMenuAt(at.x, at.y)
             }
@@ -219,6 +241,7 @@ Item {
             TapHandler {
                 onTapped: {
                     tree.renaming = ""
+                    files.forceActiveFocus()
                     if (row.modelData.folder)
                         tree.bench.toggleFolder(row.modelData.path)
                     else

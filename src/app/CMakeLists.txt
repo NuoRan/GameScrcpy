@@ -104,6 +104,7 @@ qt_add_qml_module(GameScrcpy
         qml/ProfilesPage.qml
         qml/QrCodeView.qml
         qml/RecordingDialog.qml
+        qml/RecordingPicker.qml
         qml/RecordingsDialog.qml
         qml/RenameProfileDialog.qml
         qml/RestoreDialog.qml

@@ -5,6 +5,8 @@ singleton Commands 1.0 Commands.qml
 singleton DiagnosticsBundle 1.0 DiagnosticsBundle.qml
 singleton TaskLibrary 1.0 TaskLibrary.qml
 singleton DeviceManager 1.0 DeviceManager.qml
+singleton DialogFolders 1.0 DialogFolders.qml
+ScriptWorkbench 1.0 ScriptWorkbench.qml
 ExportPackageDialog 1.0 ExportPackageDialog.qml
 ConvertExportDialog 1.0 ConvertExportDialog.qml
 CopyToMineDialog 1.0 CopyToMineDialog.qml

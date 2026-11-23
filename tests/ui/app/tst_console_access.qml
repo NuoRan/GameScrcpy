@@ -1,0 +1,53 @@
+import QtQuick
+import QtTest
+import GameScrcpy.App
+
+Item {
+    id: root
+
+    width: 600
+    height: 400
+
+    property var panel: null
+
+    ScriptWorkbench {
+        id: bench
+    }
+
+    Component.onCompleted: {
+        const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/ScriptWorkbenchPanel.qml"))
+        panel = component.createObject(root, { width: root.width, height: root.height, bench: bench })
+    }
+
+    TestCase {
+        name: "ScriptWorkbenchConsole"
+        when: windowShown
+
+        function init() {
+            failOnWarning(/.?/)
+            verify(root.panel !== null)
+            bench.console.clear()
+            bench.console.append({ time: "17:52:34.608", text: "hello Ada", level: "info", file: "library.ts",
+                                   line: 13, place: "library.ts:13" })
+            bench.console.append({ time: "17:52:34.700", text: "5", level: "warning", file: "", line: 0, place: "" })
+        }
+
+        function test_R10_eachConsoleLineIsAReadableListItem() {
+            const view = findChild(root.panel, "console")
+            tryCompare(view, "count", 2)
+            tryVerify(() => findChild(view.contentItem, "consoleLine") !== null)
+            const line = findChild(view.contentItem, "consoleLine")
+            verify(line !== null)
+            compare(line.Accessible.role, Accessible.ListItem)
+            compare(line.Accessible.name, "hello Ada")
+            verify(line.Accessible.description.indexOf("17:52:34.608") >= 0)
+            verify(line.Accessible.description.indexOf("library.ts:13") >= 0)
+        }
+
+        function test_R10_theConsoleIsAList() {
+            const view = findChild(root.panel, "console")
+            compare(view.Accessible.role, Accessible.List)
+            compare(view.Accessible.name, "Console")
+        }
+    }
+}
