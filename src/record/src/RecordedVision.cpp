@@ -3,6 +3,7 @@
 #include "Pictures.h"
 #include "gs/record/MediaFile.h"
 
+#include <gs/base/Log.h>
 #include <gs/media/FrameSnapshot.h>
 #include <gs/media/VideoDecoder.h>
 #include <gs/script/Resources.h>
@@ -29,6 +30,9 @@ namespace gs::record {
 namespace {
 
 constexpr std::size_t kMostPatterns = 64;
+constexpr std::uint64_t kMostDecodeWarnings = 100;
+
+constexpr std::string_view kLog = "record";
 
 std::filesystem::path pathOf(std::string_view utf8)
 {
@@ -217,19 +221,45 @@ struct RecordedVision::State {
     std::map<std::uint64_t, Captured> captures;
     std::uint64_t lastCapture = 0;
     std::map<std::string, vision::Glance> glances;
+    bool lost = false;
+    std::uint64_t failed = 0;
 
     void advance(std::int64_t target)
     {
         for (;;) {
             const std::optional<protocol::MediaHeader> header = reader.peek();
-            if (!header || (header->kind == protocol::MediaKind::Frame && sink.latest && header->ptsUs > target)) {
+            if (!header || (header->kind == protocol::MediaKind::Frame && header->ptsUs > target &&
+                            (sink.latest || lost))) {
                 return;
             }
             const std::optional<protocol::MediaPacket> packet = reader.next();
             if (!packet) {
                 return;
             }
-            static_cast<void>(decoder.push(*packet, sink));
+            const bool frame = packet->header.kind == protocol::MediaKind::Frame;
+            const std::uint64_t shown = sink.count;
+            const auto decoded = decoder.push(*packet, sink);
+            if (decoded) {
+                if (frame) {
+                    lost = false;
+                    failed = 0;
+                }
+                continue;
+            }
+            if (!frame) {
+                continue;
+            }
+            if (sink.count == shown) {
+                sink.latest = media::VideoFrame{};
+                lost = true;
+            }
+            ++failed;
+            if (failed == 1 || failed % kMostDecodeWarnings == 0) {
+                log::warning(kLog,
+                             "the recording's picture at {} ms does not decode ({}), so vision sees no picture there; "
+                             "{} frame(s) have failed since the last one that decoded",
+                             packet->header.ptsUs / 1000, decoded.error().message, failed);
+            }
         }
     }
 

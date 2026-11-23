@@ -622,6 +622,43 @@ TEST_CASE("recording: the reader stops at a packet cut short and reads whole pac
     CHECK(reader.position() == gs::protocol::kMediaHeaderSize + packets.front().header.size);
 }
 
+TEST_CASE("R10: an export of a recording whose picture file was cut short says it is incomplete")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame && first < 0) {
+            first = packet.header.ptsUs;
+        }
+    }
+    REQUIRE(first >= 0);
+    const Folder root;
+    const fs::path whole = root.path() / "whole.gsrec";
+    writeBytes(whole / "video.media", original);
+    writeText(whole / "session.json", sessionText(first, 6000));
+    const auto intact = record::exportMp4(whole);
+    REQUIRE_MESSAGE(intact, (intact ? std::string() : intact.error()));
+    REQUIRE(intact->size() == 2);
+    for (const record::ExportedVideo& video : *intact) {
+        CHECK_FALSE(video.truncated);
+    }
+
+    const fs::path cut = root.path() / "cut.gsrec";
+    writeBytes(cut / "video.media", std::vector<std::uint8_t>(original.begin(), original.end() - 7));
+    writeText(cut / "session.json", sessionText(first, 6000));
+    const auto made = record::exportMp4(cut);
+    REQUIRE_MESSAGE(made, (made ? std::string() : made.error()));
+    REQUIRE(made->size() == intact->size());
+    CHECK_FALSE(made->front().truncated);
+    CHECK(made->back().truncated);
+    CHECK(made->back().durationUs > 0);
+    CHECK(made->back().durationUs < intact->back().durationUs);
+    const Movie movie = movieOf(made->back().file);
+    REQUIRE(movie.tracks.size() == 1);
+    CHECK(movie.tracks.front().samples > 0);
+}
+
 TEST_CASE("recording: MP4 export copies the stream into one video per video session, without encoding it again")
 {
     const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
@@ -1065,6 +1102,72 @@ controls.other.onPress(async () => {{
     const script::ReplayResult result = script::replay(options, services, clock, sink);
     CHECK(result.loaded);
     CHECK(logged == std::vector<std::string>{"seen", "missing", "refused"});
+}
+
+TEST_CASE("R10: replay vision reads no picture where a frame does not decode, not the picture before it")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::size_t second = 0;
+    for (std::size_t at = 0; at < packets.size(); ++at) {
+        if (packets[at].header.kind == MediaKind::Session && at > 0) {
+            second = at;
+            break;
+        }
+    }
+    REQUIRE(second > 0);
+    REQUIRE(second + 2 < packets.size());
+    REQUIRE(packets[0].header.kind == MediaKind::Session);
+    REQUIRE(packets[1].header.kind == MediaKind::Config);
+    REQUIRE(packets[2].header.kind == MediaKind::Frame);
+    REQUIRE(packets[2].header.keyFrame);
+    REQUIRE(packets[second + 2].header.kind == MediaKind::Frame);
+    REQUIRE(packets[second + 2].header.keyFrame);
+    const std::int64_t start = packets[2].header.ptsUs;
+    const std::int64_t recovered = packets[second + 2].header.ptsUs;
+
+    MediaPacket broken = packets[3];
+    REQUIRE(broken.header.kind == MediaKind::Frame);
+    broken.header.ptsUs = start + 33'333;
+    broken.header.keyFrame = false;
+    broken.payload.clear();
+
+    std::vector<std::uint8_t> stream;
+    const auto add = [&stream](const MediaPacket& packet) {
+        const std::vector<std::uint8_t> bytes = record::packetBytes(packet);
+        stream.insert(stream.end(), bytes.begin(), bytes.end());
+    };
+    add(packets[0]);
+    add(packets[1]);
+    add(packets[2]);
+    add(broken);
+    add(packets[second]);
+    add(packets[second + 1]);
+    add(packets[second + 2]);
+
+    const Folder root;
+    const fs::path recording = root.path() / "broken.gsrec";
+    writeBytes(recording / "video.media", stream);
+    record::RecordedVision vision(root.path() / "logic", recording / "video.media", start);
+    REQUIRE(vision.opened());
+    script::PixelQuery pixel;
+    pixel.at = script::Point{0.5, 0.5};
+    const script::VisionAnswer before = vision.pickColor(Microseconds{0}, pixel);
+    REQUIRE(before.json.size() == 9);
+    CHECK(vision.shownPtsUs() == start);
+
+    const script::VisionAnswer missing = vision.pickColor(Microseconds{33'333}, pixel);
+    CHECK(missing.json == "null");
+    CHECK(vision.shownPtsUs() == -1);
+    CHECK(vision.pickColor(Microseconds{33'333}, pixel).json == "null");
+    script::ColorQuery colour;
+    colour.rgb = script::Rgb{1, 2, 3};
+    colour.region = script::Region{0.0, 0.0, 1.0, 1.0};
+    CHECK(vision.findColor(Microseconds{33'333}, colour).json == "null");
+
+    const script::VisionAnswer back = vision.pickColor(Microseconds{recovered - start}, pixel);
+    CHECK(back.json.size() == 9);
+    CHECK(vision.shownPtsUs() == recovered);
 }
 
 TEST_CASE("recording: recording folders and the videos exported from them are named after the recording")

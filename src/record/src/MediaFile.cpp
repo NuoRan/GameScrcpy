@@ -11,6 +11,13 @@
 
 namespace gs::record {
 
+namespace {
+
+constexpr std::uintmax_t kFirstTailBytes = 256 * 1024;
+constexpr std::uintmax_t kMostTailBytes = 4 * 1024 * 1024;
+
+}
+
 std::vector<std::uint8_t> packetBytes(const protocol::MediaPacket& packet)
 {
     std::vector<std::uint8_t> bytes(protocol::kMediaHeaderSize + packet.payload.size());
@@ -186,6 +193,47 @@ void MediaReader::seek(std::uint64_t position)
     m_position = std::min(position, m_size);
     m_peeked.reset();
     m_truncated = false;
+}
+
+bool endsAtPacketBoundary(const std::filesystem::path& file, protocol::MediaChannel channel)
+{
+    std::error_code error;
+    const std::uintmax_t size = std::filesystem::file_size(file, error);
+    if (error || size < protocol::kMediaHeaderSize) {
+        return false;
+    }
+    const std::uintmax_t widest =
+        static_cast<std::uintmax_t>(protocol::kMediaHeaderSize) + protocol::payloadLimit(channel);
+    std::ifstream stream(file, std::ios::binary);
+    if (!stream.is_open()) {
+        return false;
+    }
+    const std::uintmax_t most = std::min({size, widest, kMostTailBytes});
+    std::vector<std::uint8_t> window;
+    for (std::uintmax_t span = std::min(size, kFirstTailBytes);;) {
+        const std::uintmax_t begin = size - span;
+        window.resize(static_cast<std::size_t>(span));
+        stream.clear();
+        stream.seekg(static_cast<std::streamoff>(begin));
+        stream.read(reinterpret_cast<char*>(window.data()), static_cast<std::streamsize>(window.size()));
+        if (!stream) {
+            return false;
+        }
+        for (std::size_t at = window.size() - protocol::kMediaHeaderSize + 1; at-- > 0;) {
+            if (window[at] > static_cast<std::uint8_t>(protocol::MediaKind::Frame) || window[at + 1] > 3U) {
+                continue;
+            }
+            const auto header =
+                protocol::decodeMediaHeader(channel, std::span(window).subspan(at, protocol::kMediaHeaderSize));
+            if (header && size - begin - at - protocol::kMediaHeaderSize == header->size) {
+                return true;
+            }
+        }
+        if (span >= most) {
+            return false;
+        }
+        span = std::min(most, span * 4);
+    }
 }
 
 }

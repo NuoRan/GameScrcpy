@@ -233,6 +233,7 @@ public:
 
     [[nodiscard]] const protocol::AudioSessionInfo& info() const noexcept { return m_info; }
     [[nodiscard]] const std::vector<std::uint8_t>& config() const noexcept { return m_config; }
+    [[nodiscard]] bool truncated() const noexcept { return m_reader && m_reader->truncated(); }
 
 private:
     void take()
@@ -605,6 +606,9 @@ Expected<std::vector<ExportedVideo>, std::string> exportMp4(const std::filesyste
             return makeUnexpected(written.error());
         }
         exported.push_back(std::move(*written));
+    }
+    if (reader.truncated() || audio.truncated()) {
+        exported.back().truncated = true;
     }
     return exported;
 }
