@@ -1,5 +1,7 @@
 #include "WindowFit.h"
 
+#include <algorithm>
+
 namespace gs::app {
 
 namespace {
@@ -29,6 +31,22 @@ QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& scre
     size = size.boundedTo(primary.size()).expandedTo(minimum);
     return {primary.x() + (primary.width() - size.width()) / 2, primary.y() + (primary.height() - size.height()) / 2,
             size.width(), size.height()};
+}
+
+QSize pictureWindowSize(QSize frame, qreal devicePixelRatio, const QMargins& strips, QSize workArea)
+{
+    if (frame.isEmpty()) {
+        return {};
+    }
+    const qreal ratio = devicePixelRatio > 0 ? devicePixelRatio : 1;
+    const qreal pictureWidth = frame.width() / ratio;
+    const qreal pictureHeight = frame.height() / ratio;
+    const qreal roomWidth = workArea.width() - strips.left() - strips.right();
+    const qreal roomHeight = workArea.height() - strips.top() - strips.bottom();
+    const qreal height = std::max(std::min({pictureHeight, roomHeight, roomWidth * pictureHeight / pictureWidth}),
+                                  1.0);
+    const int width = std::max(1, qRound(height * pictureWidth / pictureHeight));
+    return {width + strips.left() + strips.right(), qRound(height) + strips.top() + strips.bottom()};
 }
 
 }
