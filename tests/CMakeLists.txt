@@ -971,7 +971,8 @@ if(GS_BUILD_APP)
         COMMAND gs_controls_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
     set_tests_properties(gs_controls_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml)
+    add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
+                                 ui/tours/tst_tour_menu.qml)
     target_link_libraries(gs_tour_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

@@ -58,6 +58,31 @@ double millisecondsIn(const std::string& text)
     return value;
 }
 
+class SlowHostServices final : public gs::script::ScriptServices
+{
+public:
+    gs::script::DeviceInfo device() override { return {}; }
+    void tap(std::uint64_t, gs::script::Point, double) override {}
+    void swipe(std::uint64_t, gs::script::Point, gs::script::Point, double) override {}
+    void key(std::string_view, bool) override {}
+    std::vector<gs::script::ControlInfo> controls() override { return {}; }
+    bool pressControl(std::string_view, bool) override { return false; }
+    bool enableControl(std::string_view, bool) override { return false; }
+    std::vector<gs::script::StateInfo> states() override { return {}; }
+    std::optional<gs::script::VarValue> stateValue(std::string_view) override { return std::nullopt; }
+    bool setState(std::string_view, const gs::script::VarValue&) override { return false; }
+    std::optional<std::string> loadStore(std::string_view) override { return std::nullopt; }
+    void saveStore(std::string_view, std::string_view) override {}
+
+    bool offersService(std::string_view name) override { return name.starts_with("ui."); }
+
+    gs::script::ServiceAnswer callService(std::string_view, std::string_view) override
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        return {};
+    }
+};
+
 ScriptId loaded(ScriptHost& host, Recorder& recorder, const ScriptFolder& folder,
                 std::string_view main)
 {
@@ -377,6 +402,34 @@ export async function grind() {
     CHECK(sustained->report.task == task);
     CHECK(steadyRecorder.count(kindIs(ReportKind::SliceSpike)) == 0);
     CHECK(steadyRecorder.count(kindIs(ReportKind::TaskInterrupted)) == 0);
+}
+
+TEST_CASE("R10: time the host spends answering a service call is not the script running without yielding")
+{
+    ScriptFolder folder;
+    Recorder recorder;
+    Limits limits;
+    limits.sliceBudget = Microseconds{5'000'000};
+    limits.spikeThreshold = Microseconds{10'000};
+    ScriptHost host(recorder.sink(), limits, std::make_shared<SlowHostServices>());
+    const ScriptId script = loaded(host, recorder, folder, R"js(
+export function draw() {
+    ui.panel("deck").render(null);
+}
+
+export function idle() {
+}
+)js");
+    const TaskId task = host.start(script, "draw");
+    const auto ended = recorder.waitFor(taskEnded(task));
+    REQUIRE(ended.has_value());
+    CHECK(ended->report.kind == ReportKind::TaskFinished);
+    const TaskId after = host.start(script, "idle");
+    REQUIRE(recorder.waitFor(taskEnded(after)).has_value());
+    CHECK(recorder.count([](const Report& report) {
+              return report.kind == ReportKind::SliceSpike && report.task != 0;
+          })
+          == 0);
 }
 
 TEST_CASE("the memory warning comes before and apart from the hard limit")

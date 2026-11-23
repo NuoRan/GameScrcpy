@@ -95,8 +95,9 @@ struct Fixture {
 
     QString listen(const LogicCaller& caller, quint64 id, quint16 port, const QString& origins = QStringLiteral("[]"))
     {
+        const std::size_t before = answers.size();
         servers.request(caller, "net.listen", id, QStringLiteral(R"({"port":%1,"origins":%2})").arg(port).arg(origins));
-        REQUIRE_FALSE(answers.empty());
+        REQUIRE(pumpUntil([this, before] { return answers.size() > before; }));
         REQUIRE(answers.back().first == id);
         return answers.back().second.value(QStringLiteral("handle")).toString();
     }
@@ -305,4 +306,31 @@ TEST_CASE("ADR-0112: listening needs the permission and a free port, at most fou
     fixture.servers.endLogic(kOwn.logic);
     CHECK(fixture.servers.ports().isEmpty());
     CHECK(fixture.told.size() == 4);
+}
+
+TEST_CASE("R10: net.listen answers with the port it really took")
+{
+    Fixture fixture;
+    const quint16 port = Fixture::freePort();
+    fixture.servers.request(kOwn, 1, QStringLiteral(R"({"port":%1})").arg(port));
+    REQUIRE(pumpUntil([&] { return !fixture.answers.empty(); }));
+    CHECK(fixture.answers.back().first == 1);
+    CHECK(fixture.answers.back().second.value(QStringLiteral("port")).toInt() == static_cast<int>(port));
+    CHECK(fixture.servers.ports().value(QStringLiteral("mine")).toList() == QVariantList{static_cast<int>(port)});
+    CHECK(fixture.told.empty());
+}
+
+TEST_CASE("R10: a listen whose logic ends while the port is being checked answers nothing more and leaves no port open")
+{
+    Fixture fixture;
+    const quint16 port = Fixture::freePort();
+    fixture.servers.request(kOwn, 1, QStringLiteral(R"({"port":%1})").arg(port));
+    const std::size_t answered = fixture.answers.size();
+    fixture.servers.endLogic(kOwn.logic);
+    CHECK(fixture.servers.ports().isEmpty());
+    QTcpSocket refused;
+    refused.connectToHost(QHostAddress::LocalHost, port);
+    CHECK(pumpUntil([&refused] { return refused.state() == QAbstractSocket::UnconnectedState; }));
+    QCoreApplication::processEvents();
+    CHECK(fixture.answers.size() == answered);
 }

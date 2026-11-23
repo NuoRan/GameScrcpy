@@ -67,6 +67,7 @@ public:
     [[nodiscard]] std::optional<Microseconds> nextTimer();
     [[nodiscard]] bool waitingForFrame() const noexcept { return !m_frameWaits.empty(); }
     [[nodiscard]] Microseconds now() const noexcept;
+    void excuse(Microseconds spent) noexcept;
     void shutdown();
 
     [[nodiscard]] ScriptServices* services() const noexcept { return m_services.get(); }
@@ -235,7 +236,6 @@ private:
     void beginSlice(Owner owner);
     void endSlice();
     void drainJobs();
-    void excuse(Microseconds spent) noexcept;
     void acknowledgeInterrupt();
     [[nodiscard]] bool interruptNow() noexcept;
     [[nodiscard]] bool halted() const noexcept;
