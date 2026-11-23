@@ -366,11 +366,14 @@ using gs::render::quality::Comparison;
 using gs::render::quality::Filter;
 using gs::render::quality::Nv12Picture;
 
+enum class Rule { Absolute, Gain3, Gain0, Informative };
+
 struct QualityCase {
     const char* name = "";
     QSize window;
     QRectF crop;
     Filter filter = Filter::Bilinear;
+    Rule rule = Rule::Absolute;
     bool required = false;
 };
 
@@ -426,15 +429,15 @@ bool checkQuality(QQuickWindow& window, gs::render::VideoItem& video, gs::render
     const QSize frame(picture.width, picture.height);
     const QRectF whole(0.0, 0.0, 1.0, 1.0);
     const QualityCase cases[] = {
-        {"1:1 1080x2400", QSize(1080, 2400), whole, Filter::Bilinear, false},
+        {"1:1 1080x2400", QSize(1080, 2400), whole, Filter::Bilinear, Rule::Absolute, false},
         {"1:1 crop 270x600", QSize(270, 600), QRectF(0.45, 0.30, 0.25, 0.25), Filter::Bilinear,
-         true},
-        {"shrink 2x 540x1200", QSize(540, 1200), whole, Filter::Box, false},
-        {"shrink 2.75x 393x874", QSize(393, 874), whole, Filter::Box, true},
-        {"shrink 4x 270x600", QSize(270, 600), whole, Filter::Box, true},
-        {"magnify 1.5x 1620x3600", QSize(1620, 3600), whole, Filter::CatmullRom, false},
+         Rule::Absolute, true},
+        {"shrink 2x 540x1200", QSize(540, 1200), whole, Filter::Box, Rule::Informative, false},
+        {"shrink 2.75x 393x874", QSize(393, 874), whole, Filter::Box, Rule::Gain3, true},
+        {"shrink 4x 270x600", QSize(270, 600), whole, Filter::Box, Rule::Gain3, true},
+        {"magnify 1.5x 1620x3600", QSize(1620, 3600), whole, Filter::CatmullRom, Rule::Gain0, false},
         {"magnify 2x crop 270x600", QSize(270, 600), QRectF(0.45, 0.32, 0.125, 0.125),
-         Filter::CatmullRom, true},
+         Filter::CatmullRom, Rule::Gain0, true},
     };
     bool holds = true;
     int index = 0;
@@ -489,9 +492,12 @@ bool checkQuality(QQuickWindow& window, gs::render::VideoItem& video, gs::render
                     "luma %.2f dB",
                     item.name, item.window.width(), item.window.height(), content.width(),
                     content.height(), result.comparedPixels, result.rgbPsnr, result.lumaPsnr);
-        if (item.filter != Filter::Bilinear) {
+        if (item.rule != Rule::Absolute) {
             std::printf(", single bilinear rgb %.2f dB (gain %.2f dB)", result.bilinearRgbPsnr,
                         result.rgbPsnr - result.bilinearRgbPsnr);
+        }
+        if (item.rule == Rule::Informative) {
+            std::printf(", at exactly 2:1 the single bilinear tap is already the box average");
         }
         if (result.flatMeasured) {
             std::printf(", flat std %.2f", result.flatStd);
@@ -503,10 +509,10 @@ bool checkQuality(QQuickWindow& window, gs::render::VideoItem& video, gs::render
             holds = false;
             continue;
         }
-        const double needed = item.filter == Filter::Box       ? result.bilinearRgbPsnr + 3.0
-                              : item.filter == Filter::CatmullRom ? result.bilinearRgbPsnr
-                                                                  : 45.0;
-        if (result.rgbPsnr < needed) {
+        const double needed = item.rule == Rule::Gain3   ? result.bilinearRgbPsnr + 3.0
+                              : item.rule == Rule::Gain0 ? result.bilinearRgbPsnr
+                                                         : 45.0;
+        if (item.rule != Rule::Informative && result.rgbPsnr < needed) {
             std::fprintf(stderr, "quality check failed: %s reaches %.2f dB, needs %.2f dB\n",
                          item.name, result.rgbPsnr, needed);
             holds = false;
