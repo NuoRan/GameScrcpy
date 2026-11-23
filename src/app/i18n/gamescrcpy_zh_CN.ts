@@ -21989,6 +21989,18 @@
         <translation>编码器 格式 h264 h265 hevc av1</translation>
     </message>
     <message>
+        <source>Picture priority</source>
+        <translation>画面优先</translation>
+    </message>
+    <message>
+        <source>Picture quality keeps the bit rate steady and drops fewer frames, so a weak network adds delay instead of blur. Low latency drops frames sooner to stay current.</source>
+        <translation>画质优先让码率保持稳定、少丢帧，网络不好时宁可多一点延迟也不变糊；延迟优先更早丢帧，让画面保持最新。</translation>
+    </message>
+    <message>
+        <source>quality latency delay smooth sharp blur priority</source>
+        <translation>画质 延迟 卡顿 流畅 清晰 模糊 优先 画面</translation>
+    </message>
+    <message>
         <source>Bit rate limit</source>
         <translation>码率上限</translation>
     </message>
@@ -22909,6 +22921,18 @@
     <message>
         <source>Up to 16 fingers. On an independent display touches still go the normal way.</source>
         <translation>最多 16 指；独立显示器上仍用普通方式。</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>均衡</translation>
+    </message>
+    <message>
+        <source>Picture quality</source>
+        <translation>画质优先</translation>
+    </message>
+    <message>
+        <source>Low latency</source>
+        <translation>延迟优先</translation>
     </message>
     <message>
         <source>Match the computer screen</source>
