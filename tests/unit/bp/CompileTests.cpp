@@ -881,6 +881,32 @@ TEST_CASE("R10: the menu event and the global change event compile")
     CHECK(globals.javascript.find(", { again: \"parallel\" }));") != std::string::npos);
 }
 
+TEST_CASE("R10: an input pin with a type default compiles to that default")
+{
+    nlohmann::json nodes = nlohmann::json::array();
+    nodes.push_back(node("n1", "event.load"));
+    nodes.push_back(node("n2", "call.api", {{"member", "ui.toast"}}));
+    nodes.push_back(node("n3", "flow.branch"));
+    nodes.push_back(node("n4", "math.add", {{"count", 2}}));
+    nodes.push_back(node("n5", "flow.switch", {{"on", "enum:e1"}}));
+    nodes.push_back(node("n6", "struct.break", {{"struct", "s1"}}));
+    nlohmann::json file = fileOf(nlohmann::json::array(
+        {eventGraph("g1", nodes, nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    const nlohmann::json fields = nlohmann::json::array(
+        {{{"id", "name"}, {"name", "name"}, {"type", "text"}, {"default", ""}},
+         {{"id", "points"}, {"name", "points"}, {"type", "float"}, {"default", 0.0}}});
+    file["structs"] = nlohmann::json::array({{{"id", "s1"}, {"name", "Score"}, {"fields", fields}}});
+    file["enums"] = nlohmann::json::array({{{"id", "e1"}, {"name", "Mode"}, {"options", {"Easy", "Hard"}}}});
+    const gs::bp::CompileResult result = compileOf(file);
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.ui.toast(\"\")") != std::string::npos);
+    CHECK(result.javascript.find("if (false) {") != std::string::npos);
+    CHECK(result.javascript.find("__bp.math.add(0, 0)") != std::string::npos);
+    CHECK(result.javascript.find("const __v = \"Easy\";") != std::string::npos);
+    CHECK(result.javascript.find("\"name\": \"\", \"points\": 0") != std::string::npos);
+}
+
 TEST_CASE("R10: a component key event reads its key variable from the instance")
 {
     nlohmann::json file = fileOf(

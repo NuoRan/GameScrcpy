@@ -181,5 +181,6 @@ void clearGhost(Node& node);
 
 [[nodiscard]] nlohmann::json defaultValue(const Asset& asset, std::string_view type,
                                           const Context* context = nullptr);
+[[nodiscard]] bool typeHasDefault(const Asset& asset, std::string_view type, const Context* context = nullptr);
 
 }

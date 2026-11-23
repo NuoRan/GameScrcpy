@@ -852,7 +852,7 @@ TEST_CASE("read_blueprint reads a .gsbp blueprint and edit_blueprint adds a bloc
     const McpOutcome read = setup.run(QStringLiteral("read_blueprint"),
                                       {{QStringLiteral("target"), QStringLiteral("profile:blue")},
                                        {QStringLiteral("file"), QStringLiteral("logic.gsbp")},
-                                       {QStringLiteral("catalog"), QStringLiteral("toast")}});
+                                       {QStringLiteral("catalog"), QStringLiteral("find")}});
     CAPTURE(textOf(read).toStdString());
     REQUIRE_FALSE(read.failed);
     const QJsonObject starter = objectOf(read);
@@ -872,18 +872,18 @@ TEST_CASE("read_blueprint reads a .gsbp blueprint and edit_blueprint adds a bloc
     }
     CHECK_FALSE(starterError);
     CHECK(starter.value(QStringLiteral("members")).toObject().value(QStringLiteral("functions")).toArray().isEmpty());
-    QString toast;
+    QString finder;
     for (const QJsonValue& entry : starter.value(QStringLiteral("catalog")).toArray()) {
         const QJsonObject item = entry.toObject();
-        if (item.value(QStringLiteral("call")).toString() == u"ui.toast") {
-            toast = item.value(QStringLiteral("id")).toString();
+        if (item.value(QStringLiteral("call")).toString() == u"vision.find") {
+            finder = item.value(QStringLiteral("id")).toString();
         }
     }
-    REQUIRE_FALSE(toast.isEmpty());
-    CHECK(toast == u"call.api:ui.toast");
+    REQUIRE_FALSE(finder.isEmpty());
+    CHECK(finder == u"call.api:vision.find");
 
     const QJsonArray operations{
-        QJsonObject{{QStringLiteral("op"), QStringLiteral("add")}, {QStringLiteral("id"), toast},
+        QJsonObject{{QStringLiteral("op"), QStringLiteral("add")}, {QStringLiteral("id"), finder},
                     {QStringLiteral("x"), 400}, {QStringLiteral("y"), 200}},
         QJsonObject{{QStringLiteral("op"), QStringLiteral("connect")}, {QStringLiteral("from"), event},
                     {QStringLiteral("fromPin"), QStringLiteral("then")}, {QStringLiteral("to"), QStringLiteral("$0")},
