@@ -457,6 +457,7 @@ TEST_CASE("R11: a full H.264 queue keeps the newest key frame and drops only the
 
 TEST_CASE("R11: the H.264 path counts the packets it drops while it waits for a key frame")
 {
+    const std::vector<std::uint8_t> oneSlice{0, 0, 1, 0x41};
     const ComPtr<ID3D11Device> gpu = graphicsDevice();
     for (ID3D11Device* device : devicesToTry(gpu)) {
         CAPTURE(device != nullptr);
@@ -468,7 +469,7 @@ TEST_CASE("R11: the H.264 path counts the packets it drops while it waits for a 
             source.deliver({.kind = SampleKind::H264,
                             .width = kWidth,
                             .height = kHeight,
-                            .bytes = {std::uint8_t{0}, std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{0x41}},
+                            .bytes = oneSlice,
                             .ptsUs = 1'000 + index,
                             .keyFrame = false});
         }
@@ -479,6 +480,7 @@ TEST_CASE("R11: the H.264 path counts the packets it drops while it waits for a 
 TEST_CASE("R11: a capture problem goes away when pictures come again, and says how long it has lasted")
 {
     const Apartment apartment;
+    const std::vector<std::uint8_t> brokenJpeg{0xFF, 0xD8, 0xFF, 0xD9};
     const ComPtr<ID3D11Device> gpu = graphicsDevice();
     for (ID3D11Device* device : devicesToTry(gpu)) {
         CAPTURE(device != nullptr);
@@ -491,7 +493,7 @@ TEST_CASE("R11: a capture problem goes away when pictures come again, and says h
         source.deliver({.kind = SampleKind::Mjpg,
                         .width = 32,
                         .height = 16,
-                        .bytes = {std::uint8_t{0xFF}, std::uint8_t{0xD8}, std::uint8_t{0xFF}, std::uint8_t{0xD9}},
+                        .bytes = brokenJpeg,
                         .ptsUs = 1'000});
         if (feed.problem().empty()) {
             MESSAGE("no MJPEG decoder failure to see on this system: skipped");

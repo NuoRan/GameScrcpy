@@ -463,11 +463,12 @@ TEST_CASE("R11: a capture feed counts the packets its decoder drops, not only th
     CaptureFeed feed(nullptr, std::move(owned));
     REQUIRE(feed.start(CaptureOptions{.sound = false}));
     CHECK(feed.droppedFrames() == 0);
+    const std::vector<std::uint8_t> oneSlice{0, 0, 1, 0x41};
     for (int index = 0; index < 4; ++index) {
         source.deliver({.kind = capture::SampleKind::H264,
                         .width = kWidth,
                         .height = kHeight,
-                        .bytes = {std::uint8_t{0}, std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{0x41}},
+                        .bytes = oneSlice,
                         .ptsUs = 1'000 + index,
                         .keyFrame = false});
     }

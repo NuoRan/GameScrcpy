@@ -419,15 +419,16 @@ struct FrameBuilder::State {
 
     void hand(media::VideoFrame frame)
     {
-        if (frame) {
-            {
-                const std::scoped_lock lock(mutex);
-                problem.clear();
-                problemSince.reset();
-            }
-            if (deliver) {
-                deliver(std::move(frame));
-            }
+        if (!frame) {
+            return;
+        }
+        {
+            const std::scoped_lock lock(mutex);
+            problem.clear();
+            problemSince.reset();
+        }
+        if (deliver) {
+            deliver(std::move(frame));
         }
     }
 
