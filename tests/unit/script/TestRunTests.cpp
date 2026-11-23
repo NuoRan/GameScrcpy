@@ -158,7 +158,9 @@ TEST_CASE("SCR-017: a test can name its recording with an absolute path, and rep
     folder.write("tests/relative.test.json", R"({ "session": "../sessions/basic.json", "expect": [] })");
     folder.write("tests/notes.txt", "not a test");
 
-    const std::vector<std::filesystem::path> files = gs::script::testFiles(folder.path());
+    const gs::Expected<std::vector<std::filesystem::path>, std::string> listed = gs::script::testFiles(folder.path());
+    REQUIRE(listed.has_value());
+    const std::vector<std::filesystem::path>& files = *listed;
     REQUIRE(files.size() == 2);
     CHECK(files[0].filename() == "absolute.test.json");
     CHECK(files[1].filename() == "relative.test.json");
@@ -190,4 +192,39 @@ TEST_CASE("SCR-017: the test file written for a recording holds its session path
     folder.write("recording.gsrec/session.json", kSession);
     CHECK(gs::script::sessionFileOf(folder.path() / "recording.gsrec") == folder.path() / "recording.gsrec" / "session.json");
     CHECK(gs::script::sessionFileOf(folder.path() / "other.json") == folder.path() / "other.json");
+}
+
+TEST_CASE("R10: a test file that cannot be read names the path and the reason, and bad JSON keeps its line")
+{
+    ScriptFolder folder;
+    writeProfileFolder(folder, kTriggerLogic);
+    const std::filesystem::path missing = folder.path() / "tests" / "gone.test.json";
+    const TestOutcome unreadable = gs::script::runTest(missing, folder.path(), "logic.js", false, demoKit());
+    CHECK(unreadable.verdict == TestVerdict::Error);
+    CHECK(unreadable.detail.starts_with("cannot read " + utf8(missing) + ": "));
+    CHECK(unreadable.detail.find("JSON") == std::string::npos);
+
+    folder.write("tests/bad.test.json", "{\n  \"session\": \"../sessions/basic.json\",\n  \"expect\": [\n}\n");
+    const TestOutcome broken =
+        gs::script::runTest(folder.path() / "tests" / "bad.test.json", folder.path(), "logic.js", false, demoKit());
+    CHECK(broken.verdict == TestVerdict::Error);
+    CHECK(broken.detail.starts_with("the test is not valid JSON: "));
+    CHECK(broken.detail.find("line 4") != std::string::npos);
+}
+
+TEST_CASE("R10: a tests folder that cannot be listed is an error rather than no tests")
+{
+    ScriptFolder folder;
+    writeProfileFolder(folder, kTriggerLogic);
+    folder.write("tests", "not a folder\n");
+    const gs::Expected<std::vector<std::filesystem::path>, std::string> listed = gs::script::testFiles(folder.path());
+    REQUIRE_FALSE(listed.has_value());
+    CHECK(listed.error().starts_with("cannot list " + utf8(folder.path() / "tests") + ": "));
+
+    std::error_code error;
+    std::filesystem::remove(folder.path() / "tests", error);
+    REQUIRE_FALSE(error);
+    const gs::Expected<std::vector<std::filesystem::path>, std::string> empty = gs::script::testFiles(folder.path());
+    REQUIRE(empty.has_value());
+    CHECK(empty->empty());
 }
