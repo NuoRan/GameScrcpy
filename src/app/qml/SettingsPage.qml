@@ -1218,6 +1218,7 @@ Item {
 
                         objectName: "extensionSettingsPanel"
                         custom: true
+                        built: panelCard.panelEntry !== null
                         title: panelCard.panelEntry !== null ? panelCard.panelEntry.title : ""
                         note: panelCard.panelEntry !== null ? panelCard.panelEntry.extensionName : ""
                         iconName: panelCard.panelEntry !== null
