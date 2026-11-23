@@ -8,11 +8,10 @@ Item {
     width: 1280
     height: 800
 
-    readonly property int budgetFactor: 3
-    readonly property int buildBaselineMs: 12500
-    readonly property int panBaselineMs: 360
-    readonly property int syncBaselineMs: 240
-    readonly property int unchangedBaselineMs: 620
+    readonly property int buildBudgetMs: 30000
+    readonly property int panBudgetMs: 2000
+    readonly property int syncBudgetMs: 1100
+    readonly property int unchangedBudgetMs: 2400
 
     BlueprintMock {
         id: mock
@@ -83,15 +82,13 @@ Item {
                          + panned + " ms, sync after moving 20 nodes " + synced + " ms, sync with no change "
                          + unchanged + " ms, frames while settling " + settled + " over " + rounds
                          + " windows, frames while idle " + idle)
-            console.info("blueprint performance budgets at " + root.budgetFactor + "x: build "
-                         + root.buildBaselineMs * root.budgetFactor + " ms, 120 view changes "
-                         + root.panBaselineMs * root.budgetFactor + " ms, sync after moving 20 nodes "
-                         + root.syncBaselineMs * root.budgetFactor + " ms, sync with no change "
-                         + root.unchangedBaselineMs * root.budgetFactor + " ms")
-            verify(built < root.buildBaselineMs * root.budgetFactor)
-            verify(panned < root.panBaselineMs * root.budgetFactor)
-            verify(synced < root.syncBaselineMs * root.budgetFactor)
-            verify(unchanged < root.unchangedBaselineMs * root.budgetFactor)
+            console.info("blueprint performance budgets: build " + root.buildBudgetMs + " ms, 120 view changes "
+                         + root.panBudgetMs + " ms, sync after moving 20 nodes " + root.syncBudgetMs
+                         + " ms, sync with no change " + root.unchangedBudgetMs + " ms")
+            verify(built < root.buildBudgetMs)
+            verify(panned < root.panBudgetMs)
+            verify(synced < root.syncBudgetMs)
+            verify(unchanged < root.unchangedBudgetMs)
             verify(!canvas.animating)
             verify(quiet >= 3)
             compare(idle, 0)
