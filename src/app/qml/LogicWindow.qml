@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Dialogs
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.App
@@ -57,12 +56,11 @@ Window {
         }
     }
 
-    FolderDialog {
+    RecordingPicker {
         id: recordingPicker
 
-        title: qsTr("Choose a recording")
-        currentFolder: root.bench.recordingsFolder()
-        onAccepted: root.bench.runOnRecording(recordingPicker.selectedFolder)
+        objectName: "recordingPicker"
+        onRecordingChosen: file => root.bench.runOnRecording(file)
     }
 
     WindowChrome {
@@ -151,7 +149,7 @@ Window {
                     iconName: "flask-conical"
                     text: qsTr("Run on a recording…")
                     enabled: root.bench.hasLogic && root.bench.task === "" && !root.bench.replaying
-                    onClicked: recordingPicker.open()
+                    onClicked: recordingPicker.ask(root.bench.recordingsFolder())
                 }
 
                 ToolbarButton {
