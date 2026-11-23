@@ -60,7 +60,7 @@ std::vector<std::string> controlEvents(std::string_view type)
 std::vector<std::string> ghostEvents(const Asset& asset, const Graph& canvas, const Context& environment)
 {
     std::vector<std::string> events;
-    if (environment.ownControl.empty()) {
+    if (environment.ownControl.empty() || environment.api == nullptr) {
         return events;
     }
     constexpr std::size_t kMostGhosts = 3;
@@ -140,9 +140,11 @@ Asset Blueprint::starter(AssetKind kind, const Context& environment)
         break;
     case AssetKind::Control: {
         std::string type;
+        bool known = false;
         for (const ControlInfo& control : environment.controls) {
             if (!environment.ownControl.empty() && control.id == environment.ownControl) {
                 type = control.type;
+                known = true;
             }
         }
         const std::vector<std::string> events = controlEvents(type);
@@ -160,7 +162,8 @@ Asset Blueprint::starter(AssetKind kind, const Context& environment)
             }
             break;
         }
-        const std::vector<std::string> ghosts = ghostEvents(asset, canvas, environment);
+        const std::vector<std::string> ghosts =
+            known ? ghostEvents(asset, canvas, environment) : std::vector<std::string>();
         for (std::size_t index = 0; index < ghosts.size(); ++index) {
             const std::string eventId = "n" + std::to_string(index + 1);
             pushNode(canvas, eventId.c_str(), "event.control", 40, 60 + static_cast<double>(index) * 180);
