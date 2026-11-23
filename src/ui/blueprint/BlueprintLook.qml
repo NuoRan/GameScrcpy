@@ -223,6 +223,8 @@ QtObject {
             return qsTr("Event")
         case "action":
             return qsTr("Action")
+        case "macro":
+            return qsTr("Action")
         case "pure":
             return qsTr("Value")
         case "flow":

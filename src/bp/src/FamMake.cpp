@@ -253,9 +253,9 @@ bool dataSpec(const Asset& asset, const Node& node, const Context& context, Node
     spec.tone = Tone::Pure;
     spec.icon = "square";
     spec.pure = true;
-    spec.title = fillTemplate(nodeText(context, make ? "node:objectMake" : "node:objectBreak",
-                                       make ? "Make %1" : "Break %1"),
-                              shown);
+    spec.title = joinName(nodeText(context, make ? "node:objectMake" : "node:objectBreak",
+                                  make ? "Make %1" : "Break %1"),
+                          shown);
     const std::string valueLabel = nodeText(context, "pin:value", "Value");
     if (make) {
         if (shape.known) {

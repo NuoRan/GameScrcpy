@@ -49,6 +49,44 @@ std::string fillTemplate(std::string_view text, std::string_view first, std::str
     return out;
 }
 
+namespace {
+
+bool wideChar(char c)
+{
+    return static_cast<unsigned char>(c) >= 0x80;
+}
+
+}
+
+std::string joinName(std::string_view pattern, std::string_view name)
+{
+    const std::size_t at = pattern.find("%1");
+    if (at == std::string_view::npos) {
+        return std::string(pattern);
+    }
+    std::string_view left = pattern.substr(0, at);
+    std::string_view right = pattern.substr(at + 2);
+    while (!left.empty() && left.back() == ' ') {
+        left.remove_suffix(1);
+    }
+    while (!right.empty() && right.front() == ' ') {
+        right.remove_prefix(1);
+    }
+    std::string out(left);
+    const auto join = [&out](std::string_view piece) {
+        if (piece.empty()) {
+            return;
+        }
+        if (!out.empty() && !(wideChar(out.back()) && wideChar(piece.front()))) {
+            out.push_back(' ');
+        }
+        out.append(piece);
+    };
+    join(name);
+    join(right);
+    return out;
+}
+
 std::filesystem::path pathOf(std::string_view utf8)
 {
     return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
