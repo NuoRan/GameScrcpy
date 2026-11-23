@@ -4,6 +4,8 @@
 
 #include <gs/bp/Blueprint.h>
 
+#include <QElapsedTimer>
+#include <QFutureWatcher>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -61,6 +63,8 @@ class BlueprintModel : public QObject
     QML_ELEMENT
     Q_PROPERTY(QObject* bench READ bench WRITE setBench NOTIFY benchChanged FINAL)
     Q_PROPERTY(QObject* document READ document WRITE setDocument NOTIFY documentChanged FINAL)
+    Q_PROPERTY(bool asynchronous READ asynchronous WRITE setAsynchronous NOTIFY asynchronousChanged FINAL)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged FINAL)
     Q_PROPERTY(bool ready READ ready NOTIFY graphChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY graphChanged FINAL)
     Q_PROPERTY(int problemLine READ problemLine NOTIFY graphChanged FINAL)
@@ -103,6 +107,9 @@ public:
     void setBench(QObject* bench);
     [[nodiscard]] QObject* document() const { return m_documentObject; }
     void setDocument(QObject* document);
+    [[nodiscard]] bool asynchronous() const noexcept { return m_asynchronous; }
+    void setAsynchronous(bool on);
+    [[nodiscard]] bool loading() const noexcept { return m_loading; }
     [[nodiscard]] bool ready() const noexcept { return m_ready; }
     [[nodiscard]] QString problem() const { return m_problem; }
     [[nodiscard]] int problemLine() const noexcept { return m_problemLine; }
@@ -235,6 +242,8 @@ public:
 signals:
     void benchChanged();
     void documentChanged();
+    void asynchronousChanged();
+    void loadingChanged();
     void graphChanged();
     void viewStateChanged();
     void pageChanged();
@@ -307,6 +316,18 @@ private:
         std::vector<Watch> watches;
     };
 
+    struct ApiRead {
+        std::shared_ptr<const gs::bp::Api> api;
+        qint64 ms = -1;
+    };
+
+    struct EnvironmentRead {
+        std::shared_ptr<gs::bp::Context> context;
+        quint64 generation = 0;
+        qint64 ms = -1;
+        bool deferred = false;
+    };
+
     [[nodiscard]] BlueprintText* text() const;
     [[nodiscard]] QString documentPath() const;
     [[nodiscard]] QString folder() const;
@@ -316,6 +337,13 @@ private:
     [[nodiscard]] const gs::bp::Blueprint* blueprint() const;
     [[nodiscard]] QString breakpointRefusal(const QString& node) const;
     void refreshEnvironment();
+    [[nodiscard]] std::shared_ptr<gs::bp::Context> readEnvironment() const;
+    void applyEnvironment(const EnvironmentRead& read);
+    void scheduleEnvironment();
+    void requestApi();
+    void requestEnvironment();
+    void apiRead();
+    void environmentRead();
     void scheduleParse();
     void parse();
     void rebuild(std::shared_ptr<const gs::bp::Asset> asset);
@@ -345,6 +373,19 @@ private:
     std::shared_ptr<const gs::bp::Api> m_api;
     std::shared_ptr<gs::bp::Context> m_context;
     std::unique_ptr<gs::bp::Blueprint> m_bp;
+    QFutureWatcher<ApiRead> m_apiWatch;
+    QFutureWatcher<EnvironmentRead> m_environmentWatch;
+    QElapsedTimer m_modelClock;
+    bool m_loading = true;
+    bool m_asynchronous = false;
+    bool m_apiQueued = false;
+    bool m_environmentWanted = false;
+    bool m_environmentScheduled = false;
+    bool m_environmentWaitingForApi = false;
+    bool m_timingLogged = false;
+    quint64 m_environmentGeneration = 0;
+    qint64 m_apiMs = -1;
+    qint64 m_environmentMs = -1;
     gs::bp::Sizes m_measured;
     std::map<std::string, FileState, std::less<>> m_personal;
     bool m_personalLoaded = false;

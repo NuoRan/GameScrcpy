@@ -68,6 +68,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSEngine>
@@ -5587,7 +5588,10 @@ ScriptWorkbench* DeviceManager::openWorkbench(const QString& folder, const QStri
     if (engine == nullptr) {
         return nullptr;
     }
+    QElapsedTimer openTimer;
+    openTimer.start();
     auto* bench = new ScriptWorkbench(*this, folder, name);
+    const qint64 builtMs = openTimer.elapsed();
     if (prepare) {
         prepare(*bench);
     }
@@ -5596,6 +5600,8 @@ ScriptWorkbench* DeviceManager::openWorkbench(const QString& folder, const QStri
         delete bench;
         return nullptr;
     }
+    qInfo("logic workbench for %s: built in %lld ms, window in %lld ms", qUtf8Printable(folder),
+          static_cast<long long>(builtMs), static_cast<long long>(openTimer.elapsed() - builtMs));
     if (m_graphics != nullptr) {
         m_graphics->share(*window);
     }

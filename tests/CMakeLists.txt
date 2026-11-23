@@ -873,6 +873,7 @@ if(GS_BUILD_APP)
             gs::vision
             gs_help_articles
             gs_profile_templates
+            Qt6::Concurrent
             Qt6::Core
             Qt6::Gui
             Qt6::Network

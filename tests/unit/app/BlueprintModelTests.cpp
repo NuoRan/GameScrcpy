@@ -3,6 +3,8 @@
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -164,6 +166,16 @@ QStringList pageKeys(const BlueprintModel& model)
 int nodeCount(const BlueprintModel& model)
 {
     return static_cast<int>(model.graph().value(QStringLiteral("nodes")).toList().size());
+}
+
+bool waitUntilLoaded(BlueprintModel& model, int ms = 30000)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (model.loading() && timer.elapsed() < ms) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    return !model.loading();
 }
 
 QString pageWith(BlueprintModel& model, int nodes)
@@ -875,6 +887,58 @@ TEST_CASE("R10 BP-APP-111 one row change is one undo step on a function page")
     QCoreApplication::processEvents();
     CHECK(text.edits() >= 3);
     CHECK(detailFieldOf(model, QStringLiteral("inputs")).value(QStringLiteral("value")).toList().size() == 2);
+}
+
+TEST_CASE("R10 BP-APP-112 an asynchronous model says it is loading until its environment is ready")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    int loadingSignals = 0;
+    QObject::connect(&model, &BlueprintModel::loadingChanged, &model, [&loadingSignals] { ++loadingSignals; });
+    CHECK(model.loading());
+    CHECK_FALSE(model.ready());
+    CHECK_FALSE(model.asynchronous());
+
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    CHECK(model.asynchronous());
+    CHECK(model.loading());
+    CHECK_FALSE(model.ready());
+    CHECK(model.pages().isEmpty());
+    CHECK(model.graph().isEmpty());
+    CHECK(text.edits() == 0);
+
+    REQUIRE(waitUntilLoaded(model));
+    CHECK(loadingSignals == 1);
+    CHECK_FALSE(model.loading());
+    REQUIRE(model.ready());
+    CHECK(model.problem().isEmpty());
+    CHECK(pageKeys(model).size() == 2);
+    CHECK(nodeCount(model) == 2);
+    CHECK(model.setValue(QStringLiteral("n2"), QStringLiteral("duration"), 700).isEmpty());
+    CHECK(text.edits() == 1);
+}
+
+TEST_CASE("R10 BP-APP-113 an asynchronous model lands the same graph as a synchronous one")
+{
+    const Application application;
+    FakeText readNow(kBlueprint);
+    BlueprintModel plain;
+    plain.setDocument(&readNow);
+    REQUIRE(plain.ready());
+
+    FakeText readLater(kBlueprint);
+    BlueprintModel model;
+    model.setAsynchronous(true);
+    model.setDocument(&readLater);
+    REQUIRE(waitUntilLoaded(model));
+    REQUIRE(model.ready());
+    CHECK(model.graphText() == plain.graphText());
+    CHECK(model.sidebarText() == plain.sidebarText());
+    CHECK(pageKeys(model) == pageKeys(plain));
+    CHECK(model.page() == plain.page());
+    CHECK(model.problem() == plain.problem());
 }
 
 #include "BlueprintModelTests.moc"
