@@ -25,7 +25,30 @@
 
 - 要权限的接口在扩展没申请或用户没同意时抛 `GS-API-072`，信息里写着缺哪一项。用户自己的逻辑不受这些限制。
 - 脚本可以用 `import ... from "./util.ts"` 引用包里的其他文件。GameScrcpy 不编译 TypeScript，只去掉类型标注，所以 `enum`、带代码的 `namespace`、构造函数的参数属性、装饰器、`import x = …` 和 `export =` 都不能用。
-- 在任务里（事件处理、`every` 等启动的任务）打开的东西随任务结束关掉，在最上层打开的随逻辑停止关掉：监听、`net.listen` 的服务、语音监听、硬件设备与占用都是这样。
+- 资源分两层作用域。**任务级**：事件处理函数本身就是一个任务，在它里面打开的东西随这个任务结束关掉；**逻辑级**：在最上层打开的随逻辑停止或脚本重载关掉。每个资源的寿命如下：
+
+  | 接口 | 不写 `scope` 时 | 理由 |
+  |:--|:--|:--|
+  | `hardware.open`、`hardware.claim` | 任务级 | 2.x 保持旧行为，3.0 起默认改为逻辑级 |
+  | `net.listen`、`speech.listen`、`net.socket`、`media.frames` | 任务级 | 同上 |
+  | `ext.provide`、`mcp.tool` | 逻辑级 | 是长期入口，文档一直这么写 |
+  | `files.pick`、`files.folder` | 逻辑级 | 句柄活到 `close()` 或逻辑停止 |
+  | `ui.*.on`、`events.on`、`window.onFocus`、`every`、`after`、`vision.watch`、`vision.onChange`、`mapping.bind` | 任务级 | 交互状态，随任务撤销 |
+  | `touch.down`、`ui.box` 等画面标记 | 只在任务里 | 必须随任务或取消清掉 |
+  | 设备与连接上的监听（`onData`、`onMessage` 等） | 跟随资源 | 资源关掉时一起失效 |
+
+  这些 options 都可以写 `scope: "task" | "logic"`。想在一段能点第二次的界面处理函数里打开一个服务，就写 `scope: "logic"`：
+
+  ```ts
+  page.on("click", async ({ id }) => {
+      if (id !== "listen") return;
+      const server = await net.listen(port, answer, { scope: "logic" });
+      log.info("listening on", server.port);
+  });
+  ```
+
+  处理函数返回后服务继续开着，直到 `server.close()`、逻辑停止或脚本重载。反过来，用 `scope: "logic"` 打开的资源要自己关：`close()` / `dispose()` 之外没人会替你关。任务在资源回来之前就结束了（例如处理函数没有 `await`），任务级的资源一回来就立刻关掉，调用方得到 `AbortError`；逻辑级的资源照常交给逻辑。
+- 脚本重载（保存了逻辑文件、改了方案、扩展换了版本）等于结束这份逻辑：先用脚本自己的上下文跑完所有任务的任务级清理，再跑逻辑级的清理，然后才释放脚本。所以重载后同一个端口能再听、同一个串口能再开。
 - `store.get` / `store.set` 是这个脚本自己的存储（最多 1 MiB 的 JSON，会话脚本按手机分开），程序重启后还在。脚本读不到清单 `settings` 的值，只会收到 `settings.changed` 事件（只有改了哪些键）；脚本自己的选项放在面板里、存进 `store`。
 - `log.info` 等写进程序日志（`logic <名字> on <手机>: …`）。
 - 应用脚本所在的沙箱进程意外停止时，GameScrcpy 一秒后重新启动它；一分钟内停了三次，就停掉这个扩展的逻辑。
@@ -156,7 +179,7 @@ log.info("listening on", server.port);
 - 回答：什么都不返回是 204；返回一段文字是 200 的纯文本；返回对象 `{ status, headers, text | json | bytes }`。处理函数抛错时回 500。回答要在 10 秒内给出，否则回 504。
 - 安全：只绑 `127.0.0.1`，别的电脑连不上；`Host` 只认 `127.0.0.1:<端口>` 与 `localhost:<端口>`；带 `Origin` 的请求只放行同一个服务的页面和 `origins` 选项里写的网站（最多 16 个，写成 `https://example.com`），它们的预检请求由程序回答；`Origin` 为 `null` 的（本地文件，以及任何网站都能开的沙盒框架）一律拒绝。请求头最多 16 KiB、正文最多 1 MiB，每个服务最多同时 16 个连接，每个回答后关闭连接。只有 HTTP，没有 WebSocket。
 - 网页可以让浏览器不带 `Origin` 地发出 GET 请求（例如一张图片），所以会改变状态的操作只接受 POST，GET 只用来读。
-- 用户关掉开关时，正在听的服务被关掉；再打开不会自动重开，逻辑要自己再 `net.listen` 一次（或者重启扩展）。服务的 `isOpen` 说明它还开着没有。
+- 用户关掉开关时，正在听的服务被关掉；再打开不会自动重开，逻辑要自己再 `net.listen` 一次（或者重启扩展），这一处就在处理函数里调用时写 `{ scope: "logic" }`。服务的 `isOpen` 说明它还开着没有。
 
 完整的例子见 [deck-bridge](../../examples/extensions/deck-bridge)。
 
@@ -174,7 +197,7 @@ if (reply.status === 200) {
 
 - `net.fetch(地址, { method, headers, body, timeoutMs })` 由 GameScrcpy 发一个 https 请求，不管状态码是多少都给出回答 `{ status, url, headers, text, bytes, json() }`（`url` 是重定向之后的地址，头的名字是小写）。扩展的逻辑要权限 `network`，只能去清单 `hosts` 里列出的主机（规则见[清单参考](manifest.md#permissions)），重定向也只跟到这些主机、最多 5 次；用户自己的逻辑可以去任何 https 地址。
 - 正文最多 1 MiB、回答最多 8 MiB，每个逻辑同时最多 8 个请求；`timeoutMs` 是 1000～60000（默认 15000），管整个请求。不保存 Cookie、不用缓存，服务要 Cookie 时自己写 `cookie` 头；`host`、`content-length` 这类 GameScrcpy 自己设的头，以及 `proxy-`、`sec-` 开头的头不能写。证书不对一律失败。取消任务就取消请求。
-- `net.socket(地址, { protocols })` 打开一条 wss 的 WebSocket，服务器接受后给出 `NetSocket`：`send(文字或字节)`（每条最多 1 MiB）、`close(code, reason)`、`onMessage(处理函数)`（默认排队，一条不丢）、`onClose(处理函数)`、`isOpen`、`protocol`。主机规则同 `net.fetch`，每个逻辑最多同时开 4 条；在任务里开的随任务关，在最上层开的随逻辑停止关。
+- `net.socket(地址, { protocols, scope })` 打开一条 wss 的 WebSocket，服务器接受后给出 `NetSocket`：`send(文字或字节)`（每条最多 1 MiB）、`close(code, reason)`、`onMessage(处理函数)`（默认排队，一条不丢）、`onClose(处理函数)`、`isOpen`、`protocol`。主机规则同 `net.fetch`，每个逻辑最多同时开 4 条；不写 `scope` 时随打开它的任务关，写 `"logic"` 则活到 `close()` 或逻辑停止。
 - 错误：`GS-API-155`（没有权限、主机没列出，或被重定向到没列出的主机、不是 https 的地址）、`GS-API-156`（地址不是 https / wss，方法或头不允许，正文不是文字或字节，`timeoutMs` 不在范围里）、`GS-API-157`（正文、回答或待发的数据太多，或请求、连接已经太多）、`GS-API-158`（连不上、证书不对、连接断了、重定向太多、超时，信息写明是哪一种）、`GS-API-159`（往已经关了的连接上发）。
 
 ## 文件
@@ -211,7 +234,7 @@ const listener = await speech.listen(["open map", "close map"], async ({ phrase,
 ```
 
 - `speech.say(文字, { engine, voice, rate, volume, interrupt })` 朗读 1～1000 个字符，读完给 `true`，被打断、`speech.stop()`、任务取消或逻辑停止时给 `false`。同一个引擎一次读一段，其余排队；`interrupt: true` 先停掉正在读的、清空队列。朗读不需要权限。
-- `speech.listen(命令, 处理函数, { engine, language, confidence })` 听麦克风里的语音命令：1～256 条、每条 1～64 个字符；把握不低于 `confidence`（默认 0.6）时一条一条调处理函数，收到 `{ phrase, text, confidence }`。引擎能自由听写时命令可以是 `null`。要权限 `speech.listen`（否则 `GS-API-113`）。监听在任务里开的随任务关、在最上层开的随逻辑停止关，引擎停了也会关，日志写原因；`isOpen` 说明它还在不在听。
+- `speech.listen(命令, 处理函数, { engine, language, confidence, scope })` 听麦克风里的语音命令：1～256 条、每条 1～64 个字符；把握不低于 `confidence`（默认 0.6）时一条一条调处理函数，收到 `{ phrase, text, confidence }`。引擎能自由听写时命令可以是 `null`。要权限 `speech.listen`（否则 `GS-API-113`）。监听默认随打开它的任务关，写 `scope: "logic"` 则活到 `close()` 或逻辑停止；引擎停了也会关，日志写原因，`isOpen` 说明它还在不在听。改设置后重启监听的处理函数要写 `{ scope: "logic" }`。
 - `speech.engines()` 列出引擎：`system` 是 Windows 自带的（朗读用经典与 OneCore 声音，识别用装了的识别器、只认命令列表），其余是扩展提供的 `<扩展 id>/<名字>`。`speech.voices({ engine })` 列出声音。没给的选项用设置 › 音频 › “朗读与语音命令”里的。
 - 错误：`GS-API-110`（没有这个引擎，或它不能朗读、不能听、不认这种语言、没有这个声音）、`GS-API-111`（参数不对，或排队的文字、监听已经太多）、`GS-API-112`（引擎出错，例如没有麦克风）、`GS-API-113`（缺权限）。
 
@@ -219,8 +242,8 @@ const listener = await speech.listen(["open map", "close map"], async ({ phrase,
 
 ## 硬件与自制设备
 
-- `hardware.request({ kind, filters })` 列出连着的串口、HID 或低功耗蓝牙设备让用户勾选；`hardware.list()` 列出已经允许的；`hardware.open(id, 串口选项)` 打开（同一台设备在 GameScrcpy 里只能开一次）；`hardware.forget(id)` 放弃。设备在任务里打开的随任务关，最上层打开的随逻辑停止关。扩展的逻辑要权限 `hardware`（`GS-API-080`），每个逻辑都只能开用户勾选过的设备（`GS-API-081`）。
-- `hardware.claim(资源, { wait, onWanted })` / `hardware.release(资源)` 告诉别的扩展和 GameScrcpy 自己的会话“这个硬件我在用”，资源名写法同原生的 `claim`；`hardware.open` 打开的设备自动占用。
+- `hardware.request({ kind, filters })` 列出连着的串口、HID 或低功耗蓝牙设备让用户勾选；`hardware.list()` 列出已经允许的；`hardware.open(id, 串口选项 & { scope })` 打开（同一台设备在 GameScrcpy 里只能开一次）；`hardware.forget(id)` 放弃。设备默认随打开它的任务关，写 `scope: "logic"` 则活到 `close()` 或逻辑停止：在按钮或设置的处理函数里打开设备要写它。`hardware.close` 是同步调用，卸载与重载时也能到达宿主。扩展的逻辑要权限 `hardware`（`GS-API-080`），每个逻辑都只能开用户勾选过的设备（`GS-API-081`）。
+- `hardware.claim(资源, { wait, onWanted, scope })` / `hardware.release(资源)` 告诉别的扩展和 GameScrcpy 自己的会话“这个硬件我在用”，资源名写法同原生的 `claim`；`hardware.open` 打开的设备自动占用。占用默认随任务结束放掉，写 `scope: "logic"` 则活到 `hardware.release()` 或逻辑停止。
 - `input.source(名字)` 给出一个输入源：`press(键)`、`release(键)`、`axis(键, x, y)` 把按键和轴送进键位，方案里绑定写 `Ext.<扩展 id>.<名字>.<键>`（用户自己的逻辑是 `Ext.mine.<名字>.<键>`），键位编辑器等按键时按下的键直接录入。应用脚本没有手机，按键送给前台的投屏窗口所在的手机。扩展的逻辑要权限 `hardware`。
 
 ## 原生节点与长任务
@@ -239,7 +262,7 @@ const result = await job.result;
 
 ## 手机画面的帧
 
-会话脚本用 `media.frames(处理函数, { fps, size, region })` 拿手机画面的低频帧（每秒 0.1～10 帧、默认 2 帧，长边 64～1920 像素、默认 640），给分析或 AI 用：处理函数收到 `{ image, time }`，`image` 和 `vision.capture()` 给的一样。扩展的逻辑要权限 `media.read`；应用脚本没有手机，会得到 `GS-API-073`；参数不对是 `GS-API-120`，手机没有画面（例如没配采集卡的触控盒）是 `GS-API-121`，同时已经有 4 个订阅是 `GS-API-122`。
+会话脚本用 `media.frames(处理函数, { fps, size, region, scope })` 拿手机画面的低频帧（每秒 0.1～10 帧、默认 2 帧，长边 64～1920 像素、默认 640），给分析或 AI 用：处理函数收到 `{ image, time }`，`image` 和 `vision.capture()` 给的一样。扩展的逻辑要权限 `media.read`；应用脚本没有手机，会得到 `GS-API-073`；参数不对是 `GS-API-120`，手机没有画面（例如没配采集卡的触控盒）是 `GS-API-121`，同时已经有 4 个订阅是 `GS-API-122`。
 
 ## 识别
 

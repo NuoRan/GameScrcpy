@@ -135,19 +135,100 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
     const rules = ["ignore", "restart", "stop", "queue", "parallel"];
     const lists = new Map();
     const ownedByTask = new Map();
+    const ownedByScript = new Set();
+    const pendingByTask = new Map();
     const listenerOfTask = new Map();
     const disposeKey = typeof Symbol.dispose === "symbol" ? Symbol.dispose : undefined;
-    const own = (dispose) => {
-        const owner = host.currentTask();
-        if (owner === 0) {
-            return;
+    let forcedScope = null;
+    let shutDown = false;
+    let stopping = false;
+    const runDispose = (dispose) => {
+        try {
+            dispose();
+        } catch (error) {
+            Promise.reject(error);
         }
+    };
+    const ownTask = (dispose, owner) => {
         let owned = ownedByTask.get(owner);
         if (owned === undefined) {
             owned = new Set();
             ownedByTask.set(owner, owned);
         }
         owned.add(dispose);
+    };
+    const ownScript = (dispose) => {
+        if (shutDown) {
+            runDispose(dispose);
+            return;
+        }
+        ownedByScript.add(dispose);
+    };
+    const ownAs = (dispose, scope) => {
+        const owner = host.currentTask();
+        if (scope === "logic" || owner === 0 || stopping) {
+            ownScript(dispose);
+            return;
+        }
+        if (!host.taskAlive(owner)) {
+            runDispose(dispose);
+            return;
+        }
+        ownTask(dispose, owner);
+    };
+    const own = (dispose) => ownAs(dispose, forcedScope ?? "task");
+    const scopeOf = (options, fallback) => {
+        const scope = options?.scope ?? forcedScope ?? fallback;
+        if (scope !== "task" && scope !== "logic") {
+            throw new RangeError("GS-API-021 the scope must be \"task\" or \"logic\"");
+        }
+        return scope;
+    };
+    const inScope = (scope, run) => {
+        const outer = forcedScope;
+        forcedScope = scope;
+        try {
+            return run();
+        } finally {
+            forcedScope = outer;
+        }
+    };
+    const adopt = (scope, owner) => {
+        const byTask = scope === "task" && owner !== 0;
+        const slot = { closed: byTask && (stopping || !host.taskAlive(owner)) };
+        if (byTask && !slot.closed) {
+            let pending = pendingByTask.get(owner);
+            if (pending === undefined) {
+                pending = new Set();
+                pendingByTask.set(owner, pending);
+            }
+            pending.add(slot);
+        }
+        const forget = () => {
+            if (!byTask) {
+                return;
+            }
+            const pending = pendingByTask.get(owner);
+            if (pending !== undefined) {
+                pending.delete(slot);
+            }
+        };
+        return {
+            take(dispose) {
+                if (!byTask) {
+                    ownScript(dispose);
+                    return !shutDown;
+                }
+                forget();
+                if (slot.closed || !host.taskAlive(owner)) {
+                    runDispose(dispose);
+                    return false;
+                }
+                ownTask(dispose, owner);
+                return true;
+            },
+            abandon: forget,
+        };
     };
     const disposable = (dispose) => {
         const handle = { dispose };
@@ -200,6 +281,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         if (!rules.includes(again)) {
             throw new RangeError("GS-API-009 again must be one of ignore, restart, stop, queue, parallel");
         }
+        const scope = scopeOf(options, "task");
         const key = kind + ":" + id;
         let list = lists.get(key);
         if (list === undefined) {
@@ -220,7 +302,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             listener.queued.length = 0;
             released?.();
         };
-        own(dispose);
+        ownAs(dispose, scope);
         return disposable(dispose);
     };
     const handedOver = new Map();
@@ -236,24 +318,41 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         }
     };
     const ended = (task) => {
+        const pending = pendingByTask.get(task);
+        if (pending !== undefined) {
+            pendingByTask.delete(task);
+            for (const slot of pending) {
+                slot.closed = true;
+            }
+        }
         const owned = ownedByTask.get(task);
         if (owned !== undefined) {
             ownedByTask.delete(task);
             for (const dispose of owned) {
-                try {
-                    dispose();
-                } catch (error) {
-                    Promise.reject(error);
-                }
+                runDispose(dispose);
             }
         }
         const listener = listenerOfTask.get(task);
         if (listener !== undefined) {
             listenerOfTask.delete(task);
             listener.running.delete(task);
-            if (listener.active && listener.running.size === 0 && listener.queued.length > 0) {
+            if (stopping) {
+                listener.queued.length = 0;
+            } else if (listener.active && listener.running.size === 0 && listener.queued.length > 0) {
                 launch(listener, listener.queued.shift());
             }
+        }
+    };
+    const releasing = () => {
+        stopping = true;
+    };
+    const released = () => {
+        stopping = true;
+        shutDown = true;
+        const owned = [...ownedByScript];
+        ownedByScript.clear();
+        for (const dispose of owned) {
+            runDispose(dispose);
         }
     };
 
@@ -327,7 +426,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             }
         }
     };
-    const bindProperty = (id, property, compute) => {
+    const bindProperty = (id, property, compute, scope) => {
         if (property !== "enabled") {
             throw new RangeError("GS-API-031 only the property \"enabled\" can be bound");
         }
@@ -355,7 +454,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         }
         bindings.set(id, binding);
         const dispose = () => unbind(binding, true);
-        own(dispose);
+        ownAs(dispose, scope ?? "task");
         return disposable(dispose);
     };
     const untilOptions = (options) => {
@@ -904,6 +1003,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                     }
                 },
                 on: (handler, options) => {
+                    const scope = scopeOf(options, "task");
                     const listener = makeListener(handler, options, label);
                     listeners.add(listener);
                     const dispose = () => {
@@ -914,7 +1014,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                         listeners.delete(listener);
                         stopAll(listener);
                     };
-                    own(dispose);
+                    ownAs(dispose, scope);
                     return disposable(dispose);
                 },
             });
@@ -1086,7 +1186,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             if (this.#script) {
                 throw noScreenAction(this);
             }
-            return bindProperty(this.#id, property, compute);
+            return bindProperty(this.#id, property, compute, forcedScope ?? "task");
         }
         onPress(handler, options) {
             if (this.#script) {
@@ -1766,6 +1866,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             return this.#on("keyDouble", handler, options, "onDoubleTap");
         }
         onLongPress(durationMs, handler, options) {
+            const scope = scopeOf(options, "task");
             const ms = durationOf(durationMs, 500);
             const listener = makeListener(handler, options, this.#name + ".onLongPress");
             claim(this.#name);
@@ -1780,7 +1881,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 entry.longs = entry.longs.filter((each) => each !== long);
                 stopAll(listener);
             };
-            own(dispose);
+            ownAs(dispose, scope);
             return disposable(dispose);
         }
     }
@@ -2327,13 +2428,6 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
     };
     const hardwareCall = (service, value) => host.call(service, JSON.stringify(value));
     const hardwareRequest = (service, value) => host.request(service, JSON.stringify(value));
-    const hardwareSettle = (run) => {
-        try {
-            run().catch(() => undefined);
-        } catch {
-            return;
-        }
-    };
     const hardwareDevices = new Map();
     const hardwareClaims = new Map();
     const hardwareResourceOf = (value) => {
@@ -2366,7 +2460,8 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         }
         return state;
     };
-    const hardwareListen = (set, handler, options, label) => {
+    const hardwareListen = (set, handler, options, label, fallback) => {
+        const scope = scopeOf(options, fallback);
         const listener = makeListener(handler, { again: options?.again ?? "queue" }, label);
         set.add(listener);
         const dispose = () => {
@@ -2377,7 +2472,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             listener.queued.length = 0;
             set.delete(listener);
         };
-        own(dispose);
+        ownAs(dispose, scope);
         return disposable(dispose);
     };
     const hardwareEnded = (state, reason, message) => {
@@ -2421,12 +2516,13 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             if (!state.open) {
                 return Promise.resolve();
             }
+            hardwareCall("hardware.close", { handle: state.handle });
             hardwareEnded(state);
-            return hardwareRequest("hardware.close", { handle: state.handle }).then(() => undefined);
+            return Promise.resolve();
         }
         onClose(handler, options) {
             const state = openState(this);
-            return hardwareListen(state.closes, handler, options, state.name + ".onClose");
+            return hardwareListen(state.closes, handler, options, state.name + ".onClose", state.scope);
         }
     }
     class SerialDevice extends HardwareDevice {
@@ -2454,7 +2550,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         }
         onData(handler, options) {
             const state = openState(this);
-            return hardwareListen(state.data, handler, options, state.name + ".onData");
+            return hardwareListen(state.data, handler, options, state.name + ".onData", state.scope);
         }
     }
     class HidDevice extends HardwareDevice {
@@ -2475,7 +2571,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         }
         onReport(handler, options) {
             const state = openState(this);
-            return hardwareListen(state.data, handler, options, state.name + ".onReport");
+            return hardwareListen(state.data, handler, options, state.name + ".onReport", state.scope);
         }
     }
     class BleDevice extends HardwareDevice {
@@ -2518,6 +2614,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             const characteristicId = hardwareUuid(characteristic, "the characteristic");
             const listener = makeListener(handler, { again: options?.again ?? "queue" }, state.name + ".subscribe");
             const key = serviceId + "/" + characteristicId;
+            const scope = scopeOf(options, state.scope);
             const ask = (on) => hardwareRequest("hardware.control", { handle: state.handle, op: "subscribe",
                 service: serviceId, characteristic: characteristicId, on });
             let set = state.notify.get(key);
@@ -2537,12 +2634,12 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 if (set.size === 0 && state.notify.get(key) === set) {
                     state.notify.delete(key);
                     if (turnOff && state.open) {
-                        hardwareSettle(() => ask(false));
+                        ask(false);
                     }
                 }
             };
             const dispose = () => drop(true);
-            own(dispose);
+            ownAs(dispose, scope);
             const subscription = disposable(dispose);
             return (first ? ask(true) : Promise.resolve()).then(() => subscription, (error) => {
                 drop(false);
@@ -2591,17 +2688,20 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         }
         return freeze(info);
     }));
-    const hardwareMade = (info) => {
+    const hardwareMade = (info, slot, scope) => {
         const state = { handle: String(info?.handle ?? ""), id: String(info?.id ?? ""), kind: String(info?.kind ?? ""),
-            name: String(info?.name ?? ""), open: true, data: new Set(), closes: new Set(), notify: new Map() };
+            name: String(info?.name ?? ""), open: true, scope, data: new Set(), closes: new Set(), notify: new Map() };
         hardwareDevices.set(state.handle, state);
         const Kind = state.kind === "hid" ? HidDevice : state.kind === "ble" ? BleDevice : SerialDevice;
         const device = freeze(new Kind(world, state));
-        own(() => {
+        const kept = slot.take(() => {
             if (state.open) {
-                hardwareSettle(() => device.close());
+                device.close();
             }
         });
+        if (!kept) {
+            throw new DOMException("The task ended before the device opened", "AbortError");
+        }
         return device;
     };
     const inputSources = new Map();
@@ -2663,7 +2763,16 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             if (options !== undefined && options !== null && typeof options !== "object") {
                 throw new TypeError("GS-API-085 the options must be an object");
             }
-            return hardwareRequest("hardware.open", { id: wanted, options: options ?? {} }).then(hardwareMade);
+            const scope = scopeOf(options, "task");
+            const slot = adopt(scope, host.currentTask());
+            const deviceOptions = { ...(options ?? {}) };
+            delete deviceOptions.scope;
+            return hardwareRequest("hardware.open", { id: wanted, options: deviceOptions })
+                .then((made) => hardwareMade(made, slot, scope),
+                (error) => {
+                    slot.abandon();
+                    throw error;
+                });
         },
         "hardware.forget": function forget(id) {
             return hardwareRequest("hardware.forget", { id: hardwareText(id, "the device id") }).then(() => undefined);
@@ -2677,17 +2786,22 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             if (onWanted !== undefined && typeof onWanted !== "function") {
                 throw new TypeError("GS-API-008 the handler must be a function");
             }
-            const entry = { listener: null, answered: false };
+            const scope = scopeOf(options, "task");
+            const entry = { listener: null, answered: false, live: true };
             const pending = hardwareRequest("hardware.claim", { resource: name, wait: options?.wait === true,
                 yields: onWanted !== undefined });
-            own(() => {
+            ownAs(() => {
+                entry.live = false;
                 if (hardwareClaims.get(name) === entry) {
                     releaseClaim(name);
                 } else if (!entry.answered) {
                     hardwareCall("hardware.release", { resource: name });
                 }
-            });
+            }, scope);
             return pending.then((claimed) => {
+                if (!entry.live) {
+                    throw new DOMException("The task ended before the claim was made", "AbortError");
+                }
                 entry.answered = true;
                 if (claimed !== true) {
                     return false;
@@ -2729,6 +2843,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         return value;
     };
     const timed = (ms, handler, options, label, repeat) => {
+        const scope = scopeOf(options, "task");
         const listener = makeListener(handler, options, label);
         const ticker = host.spawn(async ({ signal }) => {
             do {
@@ -2744,7 +2859,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             host.cancel(ticker);
             stopAll(listener);
         };
-        own(dispose);
+        ownAs(dispose, scope);
         return disposable(dispose);
     };
     const lookOptions = (options, waitMs, gapMs) => {
@@ -3005,6 +3120,8 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             if (!Array.isArray(origins) || origins.length > 16 || !origins.every((each) => typeof each === "string")) {
                 throw new TypeError("GS-API-101 origins is a list of at most 16 texts such as \"https://example.com\"");
             }
+            const scope = scopeOf(options, "task");
+            const slot = adopt(scope, host.currentTask());
             return host.request("net.listen", JSON.stringify({ port, origins })).then((made) => {
                 const state = { handle: String(made?.handle ?? ""), port: Number(made?.port ?? port), open: true,
                     listener: null };
@@ -3022,8 +3139,13 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 }, { again: "parallel" }, "net.listen(" + port + ")");
                 netServers.set(state.handle, state);
                 const server = freeze(new NetServer(world, state));
-                own(() => server.close());
+                if (!slot.take(() => server.close())) {
+                    throw new DOMException("The task ended before the server opened", "AbortError");
+                }
                 return server;
+            }, (error) => {
+                slot.abandon();
+                throw error;
             });
         },
     };
@@ -3122,13 +3244,20 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             }
             const ask = { phrases, ...speechAsk(options, [["engine", "string"], ["language", "string"],
                 ["confidence", "number", 0, 1]]) };
+            const scope = scopeOf(options, "task");
+            const slot = adopt(scope, host.currentTask());
             return host.request("speech.listen", JSON.stringify(ask)).then((made) => {
                 const state = { handle: String(made?.handle ?? ""), open: true, listener: null };
                 state.listener = makeListener(handler, { again: "queue" }, "speech.listen");
                 speechListeners.set(state.handle, state);
                 const listener = freeze(new SpeechListener(world, state));
-                own(() => listener.close());
+                if (!slot.take(() => listener.close())) {
+                    throw new DOMException("The task ended before the listener opened", "AbortError");
+                }
                 return listener;
+            }, (error) => {
+                slot.abandon();
+                throw error;
             });
         },
     };
@@ -3182,7 +3311,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             serviceHandlers.delete(name);
             host.call("ext.withdraw", JSON.stringify({ name }));
         };
-        own(dispose);
+        ownScript(dispose);
         return disposable(dispose);
     }
     defineProperty(serviceCall, "name", { value: "call" });
@@ -3317,6 +3446,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 throw new TypeError("GS-API-008 the handler must be a function");
             }
             const ask = mediaFrameOptions(options);
+            const scope = scopeOf(options, "task");
             const state = { handle: "", active: true, listener: null };
             state.listener = makeListener(async (extra) => {
                 try {
@@ -3341,7 +3471,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 Promise.reject(error);
             });
             const dispose = () => mediaEnd(state);
-            own(dispose);
+            ownAs(dispose, scope);
             return disposable(dispose);
         },
     };
@@ -3790,10 +3920,10 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             host.call("net.socket.close", JSON.stringify(ask));
         }
         onMessage(handler, options) {
-            return hardwareListen(nfSocketState(this).messages, handler, options, "net.socket.onMessage");
+            return hardwareListen(nfSocketState(this).messages, handler, options, "net.socket.onMessage", nfSocketState(this).scope);
         }
         onClose(handler, options) {
-            return hardwareListen(nfSocketState(this).closes, handler, options, "net.socket.onClose");
+            return hardwareListen(nfSocketState(this).closes, handler, options, "net.socket.onClose", nfSocketState(this).scope);
         }
     }
     serviceEvents.set("netSocket", (handle, value) => {
@@ -4005,18 +4135,27 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         },
         "net.socket": function socket(url, options) {
             const address = nfAddress(url, "wss://example.com/live");
-            const protocols = nfOptions(options, "GS-API-156").protocols ?? [];
+            const given = nfOptions(options, "GS-API-156");
+            const protocols = given.protocols ?? [];
             if (!Array.isArray(protocols) || protocols.length > 8 || !protocols.every((each) =>
                 typeof each === "string" && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/.test(each))) {
                 throw new TypeError("GS-API-156 protocols is a list of at most 8 names such as \"chat\"");
             }
+            const scope = scopeOf(given, "task");
+            const slot = adopt(scope, host.currentTask());
             return host.request("net.socket", JSON.stringify({ url: address, protocols })).then((made) => {
                 const state = { handle: String(made?.handle ?? ""), url: String(made?.url ?? address),
-                    protocol: String(made?.protocol ?? ""), open: true, messages: new Set(), closes: new Set() };
+                    protocol: String(made?.protocol ?? ""), open: true, scope, messages: new Set(),
+                    closes: new Set() };
                 nfSockets.set(state.handle, state);
                 const live = freeze(new NetSocket(world, state));
-                own(() => live.close());
+                if (!slot.take(() => live.close())) {
+                    throw new DOMException("The task ended before the socket opened", "AbortError");
+                }
                 return live;
+            }, (error) => {
+                slot.abandon();
+                throw error;
             });
         },
         "files.pick": function pick(options) {
@@ -4033,18 +4172,27 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                     "{ name: \"Images\", extensions: [\"png\", \"jpg\"] }");
             }
             const kinds = filters.map((each) => ({ name: each.name, extensions: [...each.extensions] }));
-            return host.request("files.pick", JSON.stringify({ save, filters: kinds, suggestedName })).then((made) =>
-                made === null || typeof made !== "object" ? null : freeze(new FileHandle(world, {
-                    handle: String(made.handle ?? ""), name: String(made.name ?? ""), folder: false, open: true })));
+            return host.request("files.pick", JSON.stringify({ save, filters: kinds, suggestedName })).then((made) => {
+                if (made === null || typeof made !== "object") {
+                    return null;
+                }
+                const handle = freeze(new FileHandle(world, {
+                    handle: String(made.handle ?? ""), name: String(made.name ?? ""), folder: false, open: true }));
+                ownScript(() => handle.close());
+                return handle;
+            });
         },
         "files.folder": function folder(name) {
             if (typeof name !== "string" || !/^[a-z0-9-]{1,32}$/.test(name)) {
                 throw new TypeError("GS-API-161 a folder is named with 1 to 32 lowercase letters, digits and " +
                     "hyphens, as the manifest declares it");
             }
-            return host.request("files.folder", JSON.stringify({ name })).then((made) =>
-                freeze(new FolderHandle(world, { handle: String(made?.handle ?? ""), name: String(made?.name ?? name),
-                    folder: true, open: true })));
+            return host.request("files.folder", JSON.stringify({ name })).then((made) => {
+                const handle = freeze(new FolderHandle(world, { handle: String(made?.handle ?? ""),
+                    name: String(made?.name ?? name), folder: true, open: true }));
+                ownScript(() => handle.close());
+                return handle;
+            });
         },
     };
 )js",
@@ -4589,6 +4737,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             })();
         },
         "vision.watch": (image, onAppear, onGone, options) => {
+            const scope = scopeOf(options, "task");
             const appear = makeListener(onAppear, options, "vision.watch");
             const gone = onGone === undefined || onGone === null ? null : makeListener(onGone, options, "vision.watch");
             const { intervalMs, find } = lookOptions(options, undefined, 500);
@@ -4625,12 +4774,13 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                     stopAll(gone);
                 }
             };
-            own(dispose);
+            ownAs(dispose, scope);
             return disposable(dispose);
         },
         "vision.capture": (region, options) =>
             host.capture(region, options).then((made) => (made === null ? null : capturedImage(made))),
         "vision.onChange": (region, handler, options) => {
+            const scope = scopeOf(options, "task");
             const listener = makeListener(handler, options, "vision.onChange");
             const { intervalMs, find } = lookOptions(options, undefined, 500);
             const key = "onChange " + ++changeWatches;
@@ -4656,7 +4806,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 host.cancel(looker);
                 stopAll(listener);
             };
-            own(dispose);
+            ownAs(dispose, scope);
             return disposable(dispose);
         },
         "param.number": (value, options) => {
@@ -5323,19 +5473,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
             if (typeof listen !== "function") {
                 throw new TypeError("The object has no event " + member);
             }
-            const handle = listen.apply(target, Array.isArray(args) ? args : []);
-            const keep = (value) => {
-                const dispose = value === null || value === undefined ? undefined : value.dispose;
-                if (typeof dispose === "function") {
-                    for (const owned of ownedByTask.values()) {
-                        owned.delete(dispose);
-                    }
-                }
-                return value;
-            };
-            return handle !== null && handle !== undefined && typeof handle.then === "function"
-                ? handle.then(keep)
-                : keep(handle);
+            return inScope("logic", () => listen.apply(target, Array.isArray(args) ? args : []));
         },
     });
 )js",
@@ -6721,6 +6859,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         });
         defineProperty(fired, "on", {
             value: (handler, options) => {
+                const scope = scopeOf(options, "task");
                 const listener = makeListener(handler, options, typeof label === "string" ? label : "blueprint");
                 listeners.add(listener);
                 const dispose = () => {
@@ -6731,7 +6870,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                     listeners.delete(listener);
                     stopAll(listener);
                 };
-                own(dispose);
+                ownAs(dispose, scope);
                 return disposable(dispose);
             },
         });
@@ -6900,7 +7039,7 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
                 Promise.reject(error);
             }
         };
-        own(dispose);
+        ownScript(dispose);
         return disposable(dispose);
     };
     const uiEventTypes = ["click", "change", "submit", "select", "open", "close"];
@@ -7074,6 +7213,8 @@ inline constexpr std::array<std::string_view, 38> kPreludeParts{
         cancelled,
         dispatch,
         ended,
+        releasing,
+        released,
         drawn,
         action: actionOf,
         library: freeze(library),

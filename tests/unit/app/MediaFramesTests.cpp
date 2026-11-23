@@ -520,3 +520,18 @@ TEST_CASE("ADR-0112: a frame tap runs only on the phones where the user turned i
     fixture.frames.sync();
     CHECK(fixture.frames.taps().isEmpty());
 }
+
+TEST_CASE("R11: dropping a frames request before its answer removes the subscription")
+{
+    Fixture fixture;
+    const std::size_t before = fixture.answers.size();
+    fixture.frames.request(kOwn, "media.frames", 7, QStringLiteral(R"({"fps":2,"size":640})"));
+    REQUIRE(fixture.answers.size() == before + 1);
+    const QString handle = fixture.answers.back().second.value(QStringLiteral("handle")).toString();
+    fixture.frames.drop(kOwn, 7);
+    fixture.show(320, 180, 200);
+    pumpFor(120ms);
+    CHECK(fixture.framesTo(handle).empty());
+    CHECK(fixture.told.size() >= 1);
+    CHECK(fixture.told.back().value.value(QStringLiteral("reason")).toString() == QStringLiteral("cancelled"));
+}

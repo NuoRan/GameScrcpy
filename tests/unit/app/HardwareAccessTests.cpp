@@ -655,3 +655,26 @@ TEST_CASE("ADR-0112: a task that stops while its wait for hardware is still open
     CHECK_FALSE(claims.holds("serial:COM9", "logic:1"));
     CHECK(claims.claim("serial:COM9", box, false) == gs::exthost::ClaimResult::Claimed);
 }
+
+TEST_CASE("R11: closing a device that is not open answers GS-API-084 instead of success")
+{
+    Fixture fixture;
+    fixture.access->request(kDeck, "hardware.close", 1, text(R"({"handle":"d404"})"));
+    fixture.settle();
+    REQUIRE(fixture.refusals.size() == 1);
+    CHECK(fixture.refusals.back().first == 1);
+    CHECK(fixture.refusals.back().second == QStringLiteral("GS-API-084 the device is not open"));
+    CHECK(fixture.answers.empty());
+
+    fixture.grant(kDeck, 2, R"({"kind":"serial"})", {QStringLiteral("serial:board")});
+    CHECK(fixture.open(kDeck, 3, R"({"id":"serial:board"})").startsWith(QStringLiteral(R"({"handle":"d1",)")));
+    fixture.access->request(kOther, "hardware.close", 4, text(R"({"handle":"d1"})"));
+    fixture.settle();
+    REQUIRE(fixture.refusals.size() == 2);
+    CHECK(fixture.refusals.back().second == QStringLiteral("GS-API-084 the device is not open"));
+    CHECK(fixture.access->openCount() == 1);
+    fixture.access->request(kDeck, "hardware.close", 5, text(R"({"handle":"d1"})"));
+    fixture.settle();
+    CHECK(fixture.answers.back().first == 5);
+    CHECK(fixture.access->openCount() == 0);
+}

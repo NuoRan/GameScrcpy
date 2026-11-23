@@ -334,3 +334,36 @@ TEST_CASE("R10: a listen whose logic ends while the port is being checked answer
     QCoreApplication::processEvents();
     CHECK(fixture.answers.size() == answered);
 }
+
+TEST_CASE("R11: a listen request dropped before its probe answers leaves no port open, and the same port listens again")
+{
+    Fixture fixture;
+    const quint16 port = Fixture::freePort();
+    fixture.servers.request(kOwn, "net.listen", 1, QStringLiteral(R"({"port":%1})").arg(port));
+    CHECK(fixture.servers.ports().value(QStringLiteral("mine")).toList() == QVariantList{static_cast<int>(port)});
+    fixture.servers.drop(kOwn, 1);
+    CHECK(fixture.servers.ports().isEmpty());
+    CHECK(fixture.answers.empty());
+    QTcpSocket refused;
+    refused.connectToHost(QHostAddress::LocalHost, port);
+    CHECK(pumpUntil([&refused] { return refused.state() == QAbstractSocket::UnconnectedState; }));
+
+    const QString handle = fixture.listen(kOwn, 2, port);
+    CHECK_FALSE(handle.isEmpty());
+    CHECK(fixture.servers.ports().value(QStringLiteral("mine")).toList() == QVariantList{static_cast<int>(port)});
+}
+
+TEST_CASE("R11: closing a server by itself logs that the logic closed it, and an unknown handle answers nothing")
+{
+    Fixture fixture;
+    const quint16 port = Fixture::freePort();
+    const QString handle = fixture.listen(kOwn, 1, port);
+    CHECK(fixture.servers.call(kOwn, "net.close", QStringLiteral(R"({"handle":"%1"})").arg(handle).toStdString())
+              .code.empty());
+    REQUIRE(pumpUntil([&fixture] { return !fixture.told.empty(); }));
+    CHECK(fixture.servers.ports().isEmpty());
+    CHECK(fixture.told.back().value.value(QStringLiteral("reason")).toString() == QStringLiteral("request"));
+    CHECK(fixture.servers.call(kOwn, "net.close", R"({"handle":"n404"})").code.empty());
+    QCoreApplication::processEvents();
+    CHECK(fixture.told.size() == 1);
+}

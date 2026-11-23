@@ -97,6 +97,7 @@ public:
     [[nodiscard]] script::ServiceAnswer call(const LogicCaller& caller, std::string_view service,
                                              std::string_view json);
     void endLogic(std::uint64_t logic);
+    void drop(const LogicCaller& caller, quint64 id);
 
     [[nodiscard]] QVariantList taps() const { return m_tapList; }
     Q_INVOKABLE bool setTapOn(const QString& serial, const QString& key, bool on);
@@ -112,6 +113,7 @@ private:
         std::uint64_t logic = 0;
         QString owner;
         QString serial;
+        quint64 request = 0;
     };
 
     struct Running {

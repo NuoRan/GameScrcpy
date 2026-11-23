@@ -185,6 +185,7 @@ struct LocalServers::Shared {
 
 struct LocalServers::Server {
     std::uint64_t logic = 0;
+    quint64 request = 0;
     QString owner;
     quint16 port = 0;
     std::vector<QString> origins;
@@ -282,7 +283,7 @@ void LocalServers::offerServices()
     services.offerRequest(
         std::string(kListen),
         [this](const LogicCaller& caller, quint64 id, const QString& json) { request(caller, kListen, id, json); },
-        [](const LogicCaller&, quint64) {});
+        [this](const LogicCaller& caller, quint64 id) { drop(caller, id); });
     connect(&services, &LogicServices::logicEnded, this, [this](quint64 logic) { endLogic(logic); });
     m_offered = true;
 }
@@ -454,6 +455,7 @@ void LocalServers::listen(const LogicCaller& caller, quint64 id, const QString& 
     const QString handle = QStringLiteral("n%1").arg(++m_lastHandle);
     connect(listener.get(), &QTcpServer::newConnection, this, [this, handle] { accept(handle); });
     m_servers.emplace(handle, Server{.logic = caller.logic,
+                                     .request = id,
                                      .owner = caller.extension,
                                      .port = bound,
                                      .origins = std::move(origins),
@@ -717,7 +719,33 @@ void LocalServers::close(std::uint64_t logic, const QString& handle)
 {
     const auto found = m_servers.find(handle);
     if (found != m_servers.end() && found->second.logic == logic) {
-        drop(handle, {});
+        drop(handle, QStringLiteral("request"));
+    }
+}
+
+void LocalServers::drop(const LogicCaller& caller, quint64 id)
+{
+    std::vector<QString> handles;
+    for (const auto& [handle, server] : m_servers) {
+        if (server.logic == caller.logic && server.request == id) {
+            handles.push_back(handle);
+        }
+    }
+    for (auto it = m_probes.begin(); it != m_probes.end();) {
+        if (it->second.logic != caller.logic || it->first != id) {
+            ++it;
+            continue;
+        }
+        it->second.socket->disconnect(this);
+        it->second.socket->abort();
+        it->second.socket.release()->deleteLater();
+        it = m_probes.erase(it);
+    }
+    for (const QString& handle : handles) {
+        drop(handle, QStringLiteral("cancelled"));
+    }
+    if (m_connections.empty() && m_probes.empty()) {
+        m_sweep.stop();
     }
 }
 
@@ -762,6 +790,10 @@ void LocalServers::drop(const QString& handle, const QString& reason)
         why = "its logic ended";
     } else if (reason == u"forbidden") {
         why = "local connections were turned off for it";
+    } else if (reason == u"request") {
+        why = "the logic closed it";
+    } else if (reason == u"cancelled") {
+        why = "the request that opened it was dropped";
     }
     log::info("extensions", "net.listen on http://127.0.0.1:{} closed because {}", static_cast<int>(port), why);
     if (!reason.isEmpty() && m_replies.tell) {

@@ -16,7 +16,7 @@ Lets programs on this computer, such as Stream Deck, press keys that profiles bi
 
 1. `gs validate examples\extensions\deck-bridge`, `gs check examples\extensions\deck-bridge`.
 2. `gs pack examples\extensions\deck-bridge -o deck-bridge.gsext`, then "Install from file…" on the Extensions page; turn it on and allow its permissions.
-3. The left column gets a "Deck bridge" page saying `Listening on http://127.0.0.1:8765`. The port can be changed on the page; press "Listen again" afterwards.
+3. The left column gets a "Deck bridge" page saying `Listening on http://127.0.0.1:8765`. The port can be changed on the page; press "Listen again" afterwards: `net.listen` is called with `{ scope: "logic" }`, so the server lives until the script stops or reloads instead of ending with the click.
 4. In the key mapping editor, bind a key to a tap component: while it waits for a key, run the command below, and it records `Ext.example.deck-bridge.deck.k1`.
 
    ```powershell

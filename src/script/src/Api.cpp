@@ -434,6 +434,19 @@ JSValue currentTaskNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int)
     return JS_NewInt64(ctx, static_cast<std::int64_t>(Engine::of(ctx).currentTask()));
 }
 
+JSValue taskAliveNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int) noexcept
+{
+    try {
+        std::int64_t id = 0;
+        if (JS_ToInt64(ctx, &id, argument(argc, argv, 0)) < 0) {
+            return JS_EXCEPTION;
+        }
+        return JS_NewBool(ctx, id > 0 && Engine::of(ctx).taskAlive(static_cast<TaskId>(id)));
+    } catch (...) {
+        return throwScriptFailure(ctx, __func__);
+    }
+}
+
 JSValue limitNative(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int) noexcept
 {
     try {
@@ -2423,9 +2436,14 @@ constexpr Failure kDeviceFailures[] = {
 constexpr Failure kPointFailures[] = {
     {"GS-API-002", "a position is outside 0 to 1", "Positions are picture ratios; divide pixels by the picture size."},
 };
+constexpr Failure kScopeFailure = {
+    "GS-API-021", "scope is not \"task\" or \"logic\"",
+    "Write \"task\" to close the resource when the task ends, or \"logic\" to keep it until close() or the logic "
+    "stops."};
 constexpr Failure kListenFailures[] = {
     {"GS-API-008", "the handler is not a function", "Pass a function."},
     {"GS-API-009", "again is not one of ignore, restart, stop, queue or parallel", "Use one of the five rules."},
+    kScopeFailure,
 };
 constexpr Param kSleepParams[] = {{"ms", "number", "How long to wait, in milliseconds (0 to 2147483647)."}};
 constexpr Failure kSleepFailures[] = {
@@ -3910,6 +3928,7 @@ constexpr Failure kHardwareOpenFailures[] = {
     {"GS-API-085", "the serial options are not possible, or this logic already has 16 devices open",
      "Use the values SerialOptions describes, and close the devices you no longer need."},
     kHardwarePermissionFailure,
+    kScopeFailure,
 };
 constexpr Param kHardwareForgetParams[] = {{"id", "string", "The id of an allowed device."}};
 constexpr Failure kHardwareForgetFailures[] = {
@@ -3927,6 +3946,7 @@ constexpr Failure kHardwareClaimFailures[] = {
     {"GS-API-085", "the resource does not name hardware, or the options are not an object",
      "Name it as serial:, ble:, hid: or usb: and the rest, as the resource parameter describes."},
     kHardwarePermissionFailure,
+    kScopeFailure,
 };
 
 constexpr Function kHardware[] = {
@@ -3942,8 +3962,8 @@ constexpr Function kHardware[] = {
      "for (const device of hardware.list()) log.info(device.name, device.present);", nullptr, 0,
      kHardwareListFailures},
     {"open", kHardwareOpenParams, "Promise<SerialDevice | HidDevice | BleDevice>",
-     "Opens an allowed device; a device can be open only once in GameScrcpy. A device opened in a task closes when "
-     "the task ends, one opened at the top level when the logic stops.",
+     "Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when "
+     "that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops.",
      "const port = await hardware.open(board.id, { baudRate: 9600 }); await port.write(\"ping\\n\");", nullptr, 0,
      kHardwareOpenFailures},
     {"forget", kHardwareForgetParams, "Promise<void>",
@@ -3953,7 +3973,8 @@ constexpr Function kHardware[] = {
     {"claim", kHardwareClaimParams, "Promise<boolean>",
      "Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave "
      "it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed "
-     "while they are open. A claim made in a task ends with the task, one made at the top level when the logic stops.",
+     "while they are open. A claim made inside a task ends with that task, unless options.scope is \"logic\", which "
+     "keeps it until hardware.release() or the logic stops.",
      "if (await hardware.claim(\"serial:COM9\", { onWanted: () => true })) log.info(\"the board is ours\");", nullptr,
      0, kHardwareClaimFailures},
     {"release", kHardwareReleaseParams, "void", "Lets go of hardware claimed with hardware.claim().",
@@ -3974,6 +3995,7 @@ constexpr Failure kNetListenFailures[] = {
      "Pass a port from 1024 to 65535 and origins such as \"https://example.com\"."},
     {"GS-API-102", "another program uses the port, or the extension listens on 4 ports already",
      "Pick another port, or close a server you no longer need."},
+    kScopeFailure,
 };
 constexpr Param kNetFetchParams[] = {
     {"url", "string", "An https address on a host this logic may reach, up to 4096 characters."},
@@ -4012,14 +4034,16 @@ constexpr Failure kNetSocketFailures[] = {
      "the host could not be reached, its certificate is not valid, or the server did not take the WebSocket "
      "connection; the message says why",
      "Check the address, the network and the protocols."},
+    kScopeFailure,
 };
 
 constexpr Function kNet[] = {
     {"listen", kNetListenParams, "Promise<NetServer>",
      "Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing "
      "from other computers can reach it. Each request goes to the handler, which answers with an object, a text or "
-     "nothing (204); a handler that throws answers 500. A server opened in a task closes when the task ends, one "
-     "opened at the top level when the logic stops.",
+     "nothing (204); a handler that throws answers 500. A server opened inside a task closes when that task ends, "
+     "unless options.scope is \"logic\", which keeps it until close() or the logic stops. In an event handler write "
+     "options.scope as \"logic\" so that the server outlives the click.",
      "await net.listen(8765, (request) => ({ json: { path: request.path, query: request.query } }));", nullptr, 0,
      kNetListenFailures},
     {"fetch", kNetFetchParams, "Promise<NetResponse>",
@@ -4036,7 +4060,8 @@ constexpr Function kNet[] = {
     {"socket", kNetSocketParams, "Promise<NetSocket>",
      "Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for "
      "net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket "
-     "opened in a task closes when the task ends, one opened at the top level when the logic stops.",
+     "opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until "
+     "close() or the logic stops.",
      "const live = await net.socket(\"wss://live.example.com/feed\"); live.onMessage(({ data }) => log.info(data)); "
      "live.send(\"hello\");",
      nullptr, 0, kNetSocketFailures},
@@ -4128,6 +4153,7 @@ constexpr Failure kSpeechListenFailures[] = {
     {"GS-API-113", "the logic belongs to an extension whose manifest does not ask for the permission speech.listen",
      "Add \"speech.listen\" to the permissions in the extension's manifest, with a reason."},
     {"GS-API-008", "the handler is not a function", "Pass a function."},
+    kScopeFailure,
 };
 
 constexpr Function kSpeech[] = {
@@ -4147,8 +4173,9 @@ constexpr Function kSpeech[] = {
     {"listen", kSpeechListenParams, "Promise<SpeechListener>",
      "Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the "
      "options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the "
-     "handler as a task, one after another. A listener opened in a task closes when the task ends, one opened at the "
-     "top level when the logic stops; it also closes when its engine stops, and the log says why.",
+     "handler as a task, one after another. A listener opened inside a task closes when that task ends, unless "
+     "options.scope is \"logic\", which keeps it until close() or the logic stops; it also closes when its engine "
+     "stops, and the log says why.",
      "await speech.listen([\"open map\", \"close bag\"], ({ phrase }) => log.info(\"heard\", phrase));", nullptr, 0,
      kSpeechListenFailures},
 };
@@ -4241,6 +4268,7 @@ constexpr Param kMediaFramesParams[] = {
 };
 constexpr Failure kMediaFramesFailures[] = {
     {"GS-API-008", "the handler is not a function", "Pass a function."},
+    kScopeFailure,
     {"GS-API-120",
      "fps is not from 0.1 to 10, size is not a whole number from 64 to 1920, or the region is not a part of the "
      "picture",
@@ -4258,8 +4286,8 @@ constexpr Function kMedia[] = {
      "Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 "
      "by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when "
      "one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs "
-     "and until two newer frames came. Frames taken in a task stop when the task ends, ones taken at the top level "
-     "when the logic stops.",
+     "and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is "
+     "\"logic\", which keeps them until dispose() or the logic stops.",
      "media.frames(({ image, time }) => log.info(time, image.width, image.height), { fps: 1, size: 320 });", nullptr,
      0, kMediaFramesFailures},
 };
@@ -4408,10 +4436,13 @@ constexpr Type kTypes[] = {
      "What the handler of a service gets besides the arguments: the id of the extension that calls it (\"\" for the "
      "user's own logic), the permissions the call runs with, which are those that both extensions have, and the "
      "signal that aborts when the caller cancels or the call takes longer than 10 seconds."},
-    {"ListenOptions", "{ readonly again?: \"ignore\" | \"restart\" | \"stop\" | \"queue\" | \"parallel\" }",
-     "What happens when the event comes again while the last task it started is still running: ignore it "
+    {"ListenOptions",
+     "{ readonly again?: \"ignore\" | \"restart\" | \"stop\" | \"queue\" | \"parallel\"; "
+     "readonly scope?: Scope }",
+     "again is what happens when the event comes again while the last task it started is still running: ignore it "
      "(default), restart (cancel the running task first), stop (only cancel the running task), queue (run after "
-     "it) or parallel (run both)."},
+     "it) or parallel (run both). scope is \"task\" (the default) to stop listening when the task that registered "
+     "the listener ends, or \"logic\" to keep listening until dispose() or the logic stops."},
     {"KeyListenOptions", "ListenOptions & { readonly consume?: boolean }",
      "The options of a control's key events: again as for other events, and consume. With consume true (the "
      "default), the profile's logic takes the key of a tap, hold, long press, turbo, swipe or multi-press control "
@@ -4705,12 +4736,17 @@ constexpr Type kTypes[] = {
      "An allowed device: the id to open it with, its kind and name and, in hardware.list(), whether it is connected "
      "now."},
     {"HardwareClaimOptions",
-     "{ readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean> }",
+     "{ readonly wait?: boolean; readonly onWanted?: (by: string) => boolean | Promise<boolean>; "
+     "readonly scope?: Scope }",
      "wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the "
-     "name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them."},
-    {"NetListenOptions", "{ readonly origins?: readonly string[] }",
-     "Up to 16 sites, such as \"https://example.com\", whose pages may call the server from a browser; pages from "
-     "the server itself always may, and pages whose origin is null, such as local files, may not."},
+     "name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them. "
+     "scope is \"task\" (the default) to let the claim go when the task that made it ends, or \"logic\" to keep it "
+     "until hardware.release() or the logic stops."},
+    {"NetListenOptions", "{ readonly origins?: readonly string[]; readonly scope?: Scope }",
+     "origins is up to 16 sites, such as \"https://example.com\", whose pages may call the server from a browser; "
+     "pages from the server itself always may, and pages whose origin is null, such as local files, may not. scope is "
+     "\"task\" (the default) to close the server when the task that opened it ends, or \"logic\" to keep it until "
+     "close() or the logic stops."},
     {"NetRequest",
      "{ readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; "
      "readonly headers: Readonly<Record<string, string>>; readonly text: string; readonly bytes: Uint8Array; "
@@ -4729,9 +4765,12 @@ constexpr Type kTypes[] = {
      "from 0.5 to 2, 1 being the voice's usual pace, and volume from 0 to 1. interrupt cuts off what the engine is "
      "reading and drops what waits, so that this text comes at once."},
     {"SpeechVoicesOptions", "{ readonly engine?: string }", "The id of an engine from speech.engines()."},
-    {"SpeechListenOptions", "{ readonly engine?: string; readonly language?: string; readonly confidence?: number }",
+    {"SpeechListenOptions",
+     "{ readonly engine?: string; readonly language?: string; readonly confidence?: number; readonly scope?: Scope }",
      "engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as "
-     "\"zh-CN\" or \"en-US\"; confidence, from 0 to 1, is how sure the engine must be before the handler runs."},
+     "\"zh-CN\" or \"en-US\"; confidence, from 0 to 1, is how sure the engine must be before the handler runs; "
+     "scope is \"task\" (the default) to close the listener when the task that opened it ends, or \"logic\" to "
+     "keep it until close() or the logic stops."},
     {"SpeechHeard", "{ readonly phrase: string | null; readonly text: string; readonly confidence: number }",
      "A command that was heard: the phrase of the list it matched (null when the engine took any words), the words "
      "as the engine wrote them, and how sure it is, from 0 to 1."},
@@ -4745,10 +4784,13 @@ constexpr Type kTypes[] = {
      "listens in."},
     {"HardwareBytes", "Uint8Array | ArrayBuffer | ArrayBufferView | readonly number[]",
      "Bytes to send: a Uint8Array, another typed array or a list of numbers from 0 to 255."},
+    {"Scope", "\"task\" | \"logic\"",
+     "How long a resource lasts: \"task\" closes it when the task that opened it ends, \"logic\" keeps it until "
+     "close() or dispose(), or until the logic stops or the script is reloaded."},
     {"SerialOptions",
      "{ readonly baudRate?: number; readonly dataBits?: 5 | 6 | 7 | 8; readonly parity?: \"none\" | \"even\" | "
      "\"odd\" | \"mark\" | \"space\"; readonly stopBits?: 1 | 1.5 | 2; readonly flowControl?: \"none\" | "
-     "\"hardware\" | \"software\"; readonly dtr?: boolean; readonly rts?: boolean }",
+     "\"hardware\" | \"software\"; readonly dtr?: boolean; readonly rts?: boolean; readonly scope?: Scope }",
      "How a serial port talks: 115200 baud (50 to 4000000), 8 data bits, no parity, 1 stop bit and no flow control "
      "unless given, with the DTR and RTS lines on."},
     {"SerialSignals", "{ readonly dtr?: boolean; readonly rts?: boolean }",
@@ -4774,10 +4816,12 @@ constexpr Type kTypes[] = {
      "What ai.ask() sends along and how long it waits: picture true for the whole phone picture, a region or the name "
      "of one for that part of it, false or nothing for no picture; timeoutMs from 1000 to 120000 milliseconds, 60000 by "
      "default."},
-    {"MediaFrameOptions", "{ readonly fps?: number; readonly size?: number; readonly region?: Region }",
+    {"MediaFrameOptions",
+     "{ readonly fps?: number; readonly size?: number; readonly region?: Region; readonly scope?: Scope }",
      "How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size "
      "pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it "
-     "is given."},
+     "is given; scope \"task\" (the default) to stop when the task that asked ends, or \"logic\" to keep them until "
+     "dispose() or the logic stops."},
     {"ConvertInput",
      "{ readonly name: string; readonly from: string; readonly to: string; readonly bytes: Uint8Array; "
      "readonly text: string; json<T = unknown>(): T; readonly signal: AbortSignal }",
@@ -4833,9 +4877,10 @@ constexpr Type kTypes[] = {
      "text: string; readonly bytes: Uint8Array; json(): unknown }",
      "The answer to net.fetch(): its status, 404 and 500 too, the address it came from after redirects, its headers "
      "with lowercase names, and its body as text, bytes or parsed JSON."},
-    {"NetSocketOptions", "{ readonly protocols?: readonly string[] }",
-     "Up to 8 subprotocols to offer the server, such as \"graphql-ws\"; the protocol of the socket says which one it "
-     "took."},
+    {"NetSocketOptions", "{ readonly protocols?: readonly string[]; readonly scope?: Scope }",
+     "protocols is up to 8 subprotocols to offer the server, such as \"graphql-ws\"; the protocol of the socket says "
+     "which one it took. scope is \"task\" (the default) to close the socket when the task that opened it ends, or "
+     "\"logic\" to keep it until close() or the logic stops."},
     {"NetMessageEvent", "TaskContext & { readonly data: string | Uint8Array; readonly binary: boolean }",
      "What onMessage receives: a text message as a string, or a binary one as bytes when binary is true."},
     {"NetCloseEvent", "TaskContext & { readonly code: number; readonly reason: string; readonly clean: boolean }",
@@ -5731,9 +5776,9 @@ constexpr Member kExtensionsMembers[] = {
      "Answers the calls of a service that the extension declares in contributes.services with this app script as "
      "its script. Each call runs as a task of its own with the permissions that both the calling extension and this "
      "one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with "
-     "its message. Providing the same name again replaces the handler; dispose() stops answering. Throws GS-API-145 "
-     "when the extension does not declare the service for this script, and GS-API-008 when the handler is not a "
-     "function.",
+     "its message. Providing the same name again replaces the handler; dispose() stops answering, and so does the end "
+     "of the logic, but a task ending does not. Throws GS-API-145 when the extension does not declare the service for "
+     "this script, and GS-API-008 when the handler is not a function.",
      "ext.provide(\"add\", ({ a, b }) => a + b);"},
 };
 
@@ -6147,6 +6192,7 @@ JSValue host(JSContext* ctx)
         {"spawn", &spawnNative, 0, 3},
         {"cancel", &cancelNative, 0, 1},
         {"currentTask", &currentTaskNative, 0, 0},
+        {"taskAlive", &taskAliveNative, 0, 1},
         {"wallNow", &wallNowNative, 0, 0},
         {"random", &randomNative, 0, 0},
         {"erase", &eraseNative, 0, 1},

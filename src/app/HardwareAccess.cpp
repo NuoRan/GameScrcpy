@@ -40,7 +40,8 @@ constexpr std::size_t kMostNameLength = 256;
 constexpr qsizetype kMostNamePrefix = 64;
 constexpr qsizetype kMostServices = 16;
 constexpr std::string_view kPermission = "hardware";
-constexpr std::array<std::string_view, 3> kCalls{"hardware.list", "hardware.input", "hardware.release"};
+constexpr std::array<std::string_view, 4> kCalls{"hardware.list", "hardware.input", "hardware.release",
+                                                   "hardware.close"};
 constexpr std::array<std::string_view, 7> kRequests{"hardware.request", "hardware.open",   "hardware.write",
                                                     "hardware.control", "hardware.close",  "hardware.forget",
                                                     "hardware.claim"};
@@ -738,6 +739,14 @@ script::ServiceAnswer HardwareAccess::callWith(const std::shared_ptr<Shared>& sh
         if (HardwareClaims* claims = HardwareClaims::instance()) {
             claims->release(resource, logicHolder(caller.logic));
         }
+        return {"null", {}, {}};
+    }
+    if (service == "hardware.close") {
+        const QString handle = body.value(u"handle").toString();
+        if (handle.isEmpty()) {
+            return refused(invalidWith(QStringLiteral("the handle of the device must be text")));
+        }
+        shared->post([logic = caller.logic, handle](HardwareAccess& self) { self.closeByLogic(logic, handle); });
         return {"null", {}, {}};
     }
     return {"null", "GS-API-070", "no part of GameScrcpy answers the service " + std::string(service) + " at once"};
@@ -1634,10 +1643,23 @@ void HardwareAccess::controlDevice(const LogicCaller& caller, quint64 id, const 
 void HardwareAccess::closeDevice(const LogicCaller& caller, quint64 id, const QString& json)
 {
     const QString name = objectOf(json.toUtf8()).value(u"handle").toString();
-    if (handleOf(caller.logic, name) != nullptr) {
-        closeHandle(name, QStringLiteral("closed"), {}, false);
+    if (name.isEmpty()) {
+        refuse(caller.logic, id, invalidWith(QStringLiteral("the handle of the device must be text")));
+        return;
     }
+    if (handleOf(caller.logic, name) == nullptr) {
+        refuse(caller.logic, id, QStringLiteral("GS-API-084 the device is not open"));
+        return;
+    }
+    closeHandle(name, QStringLiteral("closed"), {}, false);
     answer(caller.logic, id, QStringLiteral("null"));
+}
+
+void HardwareAccess::closeByLogic(std::uint64_t logic, const QString& handle)
+{
+    if (handleOf(logic, handle) != nullptr) {
+        closeHandle(handle, QStringLiteral("closed"), {}, false);
+    }
 }
 
 void HardwareAccess::forgetDevice(const LogicCaller& caller, quint64 id, const QString& json)
