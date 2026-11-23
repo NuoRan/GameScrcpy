@@ -1,0 +1,111 @@
+import QtQuick
+import QtTest
+import GameScrcpy.App
+
+Item {
+    id: root
+
+    width: 420
+    height: 640
+
+    property var tree: null
+
+    ScriptWorkbench {
+        id: bench
+    }
+
+    Component.onCompleted: {
+        const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/ScriptWorkbenchTree.qml"))
+        tree = component.createObject(root, { width: root.width, height: root.height, bench: bench })
+    }
+
+    TestCase {
+        name: "ScriptWorkbenchTree"
+        when: windowShown
+
+        function init() {
+            failOnWarning(/.?/)
+            verify(root.tree !== null)
+            const fileMenu = findChild(root.tree, "fileMenu")
+            const newMenu = findChild(root.tree, "newFileMenu")
+            if (fileMenu.visible)
+                fileMenu.close()
+            if (newMenu.visible)
+                newMenu.close()
+            bench.files = [
+                { path: "library.ts", name: "library.ts", folder: false, depth: 0, open: true, kind: "code" },
+                { path: "logic.gsbp", name: "logic.gsbp", folder: false, depth: 0, open: true, kind: "blueprint" }
+            ]
+            bench.currentPath = "library.ts"
+            bench.renameCalls = []
+            root.tree.renaming = ""
+            root.tree.renameProblem = ""
+            const list = findChild(root.tree, "fileTree")
+            tryCompare(list, "count", 2)
+            list.forceActiveFocus()
+        }
+
+        function test_R10_aRightClickOnAFileOpensOnlyItsMenu() {
+            const list = findChild(root.tree, "fileTree")
+            const row = list.itemAtIndex(0)
+            verify(row !== null)
+            mouseClick(row, 24, 10, Qt.RightButton)
+            const fileMenu = findChild(root.tree, "fileMenu")
+            tryCompare(fileMenu, "visible", true)
+            compare(findChild(root.tree, "newFileMenu").visible, false)
+            const rename = findChild(fileMenu.contentItem, "fileMenuRename")
+            verify(rename !== null)
+            compare(rename.text, "Rename")
+        }
+
+        function test_R10_aRightClickOnEmptySpaceOpensOnlyTheNewFileMenu() {
+            const list = findChild(root.tree, "fileTree")
+            mouseClick(list, list.width / 2, list.height - 20, Qt.RightButton)
+            tryCompare(findChild(root.tree, "newFileMenu"), "visible", true)
+            compare(findChild(root.tree, "fileMenu").visible, false)
+        }
+
+        function test_R10_F2RenamesTheCurrentFile() {
+            const list = findChild(root.tree, "fileTree")
+            const row = list.itemAtIndex(0)
+            mouseClick(row, 24, 10)
+            compare(bench.currentPath, "library.ts")
+            keyClick(Qt.Key_F2)
+            tryCompare(root.tree, "renaming", "library.ts")
+            const field = findChild(list, "renameFileName")
+            verify(field !== null)
+            tryCompare(field, "visible", true)
+            verify(field.activeFocus)
+            keyClicks("mylib.ts")
+            keyClick(Qt.Key_Return)
+            tryCompare(root.tree, "renaming", "")
+            compare(bench.renameCalls.length, 1)
+            compare(bench.renameCalls[0].path, "library.ts")
+            compare(bench.renameCalls[0].name, "mylib.ts")
+            compare(bench.currentPath, "mylib.ts")
+            tryCompare(list, "count", 2)
+            compare(list.itemAtIndex(0).modelData.name, "mylib.ts")
+        }
+
+        function test_R10_aSecondRenameNeedsNoSaveAndLeavesNoProblem() {
+            const list = findChild(root.tree, "fileTree")
+            mouseClick(list.itemAtIndex(0), 24, 10)
+            keyClick(Qt.Key_F2)
+            tryCompare(root.tree, "renaming", "library.ts")
+            keyClicks("mylib.ts")
+            keyClick(Qt.Key_Return)
+            tryCompare(root.tree, "renaming", "")
+            mouseClick(list.itemAtIndex(0), 24, 10)
+            keyClick(Qt.Key_F2)
+            tryCompare(root.tree, "renaming", "mylib.ts")
+            keyClicks("library.ts")
+            keyClick(Qt.Key_Return)
+            tryCompare(root.tree, "renaming", "")
+            compare(bench.renameCalls.length, 2)
+            compare(bench.renameCalls[1].path, "mylib.ts")
+            compare(bench.renameCalls[1].name, "library.ts")
+            compare(root.tree.renameProblem, "")
+            compare(bench.dirtyCount, 0)
+        }
+    }
+}
