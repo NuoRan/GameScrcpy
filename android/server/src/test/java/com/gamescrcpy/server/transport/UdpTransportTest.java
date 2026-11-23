@@ -240,6 +240,14 @@ class UdpTransportTest {
         return video;
     }
 
+    private MediaEndpoint openAudio(Client client) throws Exception {
+        sendOpen(client, DirectMedia.AUDIO_CHANNEL);
+        assertEquals(Datagram.HEADER_SIZE, datagramsOn(client, DirectMedia.AUDIO_CHANNEL, 1).get(0).length);
+        final MediaEndpoint audio = handler.media.poll(2, TimeUnit.SECONDS);
+        assertNotNull(audio);
+        return audio;
+    }
+
     private static void sendOpen(Client client, int channel) throws IOException {
         final byte[] open = new byte[Datagram.HEADER_SIZE];
         Datagram.writeHeader(open, 0, channel, client.connection);
@@ -407,6 +415,7 @@ class UdpTransportTest {
             assertEquals(Datagram.HEADER_SIZE, opened.get(0).length);
             final MediaEndpoint video = handler.media.poll(2, TimeUnit.SECONDS);
             assertNotNull(video);
+            assertEquals(DirectMedia.MAX_PACKET_SIZE, video.packetLimit());
             sendOpen(client, DirectMedia.VIDEO_CHANNEL);
             assertEquals(Datagram.HEADER_SIZE, datagramsOn(client, DirectMedia.VIDEO_CHANNEL, 1).get(0).length);
             assertNull(handler.media.poll(200, TimeUnit.MILLISECONDS));
@@ -439,6 +448,53 @@ class UdpTransportTest {
             assertEquals(7, more.size());
             assertEquals(2, DirectMedia.decodeVideoShard(more.get(0), more.get(0).length).m);
             assertEquals(1, DirectMedia.decodeVideoShard(more.get(0), more.get(0).length).packet);
+        }
+    }
+
+    @Test
+    void r10AnAudioPacketTooLargeForOneDatagramIsDroppedWithoutUsingASequenceNumber() throws Exception {
+        final int port = start(config());
+        try (Client client = new Client(port)) {
+            assertNull(client.handshake(TOKEN));
+            assertInstanceOf(Welcome.class, client.read(FrameContext.HANDSHAKE, 2_000));
+            final MediaEndpoint audio = openAudio(client);
+            assertEquals(DirectMedia.MAX_AUDIO_PACKET_SIZE, audio.packetLimit());
+
+            final byte[] header = new byte[Constants.MEDIA_HEADER_SIZE];
+            header[0] = 2;
+            final byte[] big = new byte[DirectMedia.MAX_AUDIO_PACKET_SIZE - header.length];
+            new Random(5).nextBytes(big);
+            final byte[] small = new byte[80];
+            final byte[] next = new byte[100];
+
+            audio.writePacket(header, ByteBuffer.wrap(big));
+            audio.writePacket(header, ByteBuffer.wrap(new byte[1_300]));
+            audio.writePacket(header, ByteBuffer.wrap(small));
+
+            final List<byte[]> datagrams = datagramsOn(client, DirectMedia.AUDIO_CHANNEL, 2);
+            assertEquals(2, datagrams.size());
+            assertEquals(Reliable.DATAGRAM_LIMIT, datagrams.get(0).length);
+            final DirectMedia.AudioDatagram first = DirectMedia.decodeAudio(datagrams.get(0), datagrams.get(0).length);
+            assertEquals(0, first.packet);
+            assertEquals(1, first.count);
+            assertEquals(DirectMedia.MAX_AUDIO_PACKET_SIZE, first.sizes[0]);
+            assertArrayEquals(big, Arrays.copyOfRange(datagrams.get(0), first.offsets[0] + header.length,
+                    first.offsets[0] + first.sizes[0]));
+            final DirectMedia.AudioDatagram second = DirectMedia.decodeAudio(datagrams.get(1), datagrams.get(1).length);
+            assertEquals(1, second.packet);
+            assertEquals(1, second.count);
+            assertEquals(header.length + small.length, second.sizes[0]);
+
+            audio.writePacket(header, ByteBuffer.wrap(next));
+            final List<byte[]> more = datagramsOn(client, DirectMedia.AUDIO_CHANNEL, 1);
+            assertEquals(1, more.size());
+            final DirectMedia.AudioDatagram third = DirectMedia.decodeAudio(more.get(0), more.get(0).length);
+            assertEquals(2, third.packet);
+            assertEquals(2, third.count);
+            assertEquals(header.length + next.length, third.sizes[0]);
+            assertEquals(header.length + small.length, third.sizes[1]);
+            assertArrayEquals(small, Arrays.copyOfRange(more.get(0), third.offsets[1] + header.length,
+                    third.offsets[1] + third.sizes[1]));
         }
     }
 

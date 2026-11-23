@@ -12,6 +12,8 @@ public final class DirectMedia {
     public static final int SHARDS_PER_GROUP = 64;
     public static final int MAX_PACKET_SIZE = (16 << 20) + 20;
     public static final int AUDIO_HEADER_SIZE = 5;
+    public static final int MAX_AUDIO_PACKET_SIZE =
+            Reliable.DATAGRAM_LIMIT - Datagram.HEADER_SIZE - AUDIO_HEADER_SIZE - 2;
     public static final int CLOSED_SIZE = Datagram.HEADER_SIZE + 1;
 
     private DirectMedia() {
@@ -158,7 +160,7 @@ public final class DirectMedia {
     public static int writeAudio(byte[] out, long connection, long number, byte[] current, int currentLength,
                                  byte[] previous, int previousLength) {
         final int single = Datagram.HEADER_SIZE + AUDIO_HEADER_SIZE + 2 + currentLength;
-        if (currentLength < 1 || single > Reliable.DATAGRAM_LIMIT) {
+        if (currentLength < 1 || currentLength > MAX_AUDIO_PACKET_SIZE) {
             throw new EncodeException(EncodeError.VALUE_OUT_OF_RANGE);
         }
         final boolean both = previous != null && number > 0 && single + 2 + previousLength <= Reliable.DATAGRAM_LIMIT;
