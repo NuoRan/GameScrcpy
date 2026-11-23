@@ -79,7 +79,7 @@
       "output": { "outputOnFailure": true },
       "filter": {
         "exclude": {
-          "name": "^(gs_endurance_smoke|gs_session_device_tests|gs_adb_device_tests)$"
+          "name": "^(gs_endurance|gs_endurance_smoke|gs_session_device_tests|gs_adb_device_tests)$"
         }
       }
     }

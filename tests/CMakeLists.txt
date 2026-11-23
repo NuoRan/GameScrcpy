@@ -1253,6 +1253,14 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_endurance_smoke PROPERTIES
         LABELS endurance
         TIMEOUT 900
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}"
+    )
+    add_test(NAME gs_endurance
+        COMMAND gs_endurance --out "${CMAKE_CURRENT_BINARY_DIR}/endurance")
+    set_tests_properties(gs_endurance PROPERTIES
+        LABELS endurance
+        TIMEOUT 14400
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}"
     )
 

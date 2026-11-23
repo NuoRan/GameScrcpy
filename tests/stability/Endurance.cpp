@@ -66,6 +66,7 @@ constexpr int kMostFailuresInARow = 5;
 constexpr auto kDisplayInterval = 16ms;
 constexpr double kMiB = 1024.0 * 1024.0;
 constexpr double kKiB = 1024.0;
+constexpr int kSmokeSkipped = 77;
 constexpr std::size_t kRecentLogLines = 40;
 constexpr std::size_t kMinimumSamples = 3;
 #if defined(__SANITIZE_ADDRESS__)
@@ -528,9 +529,10 @@ std::optional<Options> parseOptions(const QGuiApplication& application)
                        "faster than the limit."));
     parser.addHelpOption();
     const QCommandLineOption smoke(QStringLiteral("smoke"),
-                                   QStringLiteral("Short run that keeps the harness working: 80 cycles and 2 minutes. "
-                                                  "Handles and threads are judged; private bytes are recorded only, "
-                                                  "because the window starts on the allocator's ramp."));
+                                   QStringLiteral("Short run that keeps the harness working: 80 cycles and 2 minutes, "
+                                                  "then exit code 77 (CTest skipped) because a window this short cannot "
+                                                  "tell a leak from the allocator's ramp. gs_endurance, without this "
+                                                  "option, judges handles, threads and private bytes."));
     const QCommandLineOption only(QStringLiteral("only"), QStringLiteral("Run only 'cycles' or 'decode'."),
                                   QStringLiteral("part"));
     const QCommandLineOption cycles(QStringLiteral("cycles"), QStringLiteral("Connection cycles (default 1000)."),
@@ -709,11 +711,18 @@ int main(int argc, char** argv)
         }
     }
     gs::log::setSink(nullptr);
-    report.say(report.pass ? "result: pass" : "result: FAIL");
+    const bool skipped = report.pass && options->smoke;
+    report.say(report.pass ? (skipped ? "result: skipped, a smoke run only keeps the harness working; gs_endurance "
+                                        "judges the memory trend"
+                                      : "result: pass")
+                           : "result: FAIL");
 
     std::ofstream summary(options->out / "summary.txt", std::ios::binary | std::ios::trunc);
     for (const std::string& line : report.lines) {
         summary << line << '\n';
+    }
+    if (skipped) {
+        return kSmokeSkipped;
     }
     return report.pass ? 0 : 1;
 }
