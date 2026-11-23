@@ -314,6 +314,8 @@ constexpr ApiLabel kLabels[] = {
     {"VisionEngine.read", QT_TRANSLATE_NOOP("Blueprint", "Recognize Text")},
     {"ext.call", QT_TRANSLATE_NOOP("Blueprint", "Call Service")},
     {"ext.provide", QT_TRANSLATE_NOOP("Blueprint", "Provide Service")},
+    {"Extensions.call", QT_TRANSLATE_NOOP("Blueprint", "Call Service")},
+    {"Extensions.provide", QT_TRANSLATE_NOOP("Blueprint", "Provide Service")},
     {"globals.get", QT_TRANSLATE_NOOP("Blueprint", "Get")},
     {"globals.onChange", QT_TRANSLATE_NOOP("Blueprint", "On Change")},
     {"globals.set", QT_TRANSLATE_NOOP("Blueprint", "Set")},

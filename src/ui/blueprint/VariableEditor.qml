@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 
@@ -67,6 +68,34 @@ Item {
                 return true
         }
         return false
+    }
+
+    function codeType(entry: var): bool {
+        return entry.code === true
+    }
+
+    readonly property var typeRows: {
+        const rows = []
+        for (const entry of editor.types) {
+            if (!editor.codeType(entry))
+                rows.push({ heading: false, value: String(entry.value ?? ""), text: String(entry.text ?? "") })
+        }
+        const code = editor.types.filter(entry => editor.codeType(entry))
+        if (code.length > 0) {
+            rows.push({ heading: true, value: "", text: qsTr("Code types") })
+            for (const entry of code)
+                rows.push({ heading: false, value: String(entry.value ?? ""), text: String(entry.text ?? "") })
+        }
+        return rows
+    }
+
+    function typeRowOf(wanted: string): int {
+        for (let index = 0; index < editor.typeRows.length; ++index) {
+            const row = editor.typeRows[index]
+            if (row.heading !== true && row.value === wanted)
+                return index
+        }
+        return -1
     }
 
     function typeOf(base: string, container: string): string {
@@ -222,21 +251,189 @@ Item {
                     font.pixelSize: Theme.type.caption.size
                 }
 
-                Select {
-                    id: kindSelect
+                FocusScope {
+                    id: kindField
 
                     objectName: "bpVarType"
                     width: parent.width
-                    model: editor.types
-                    textRole: "text"
-                    currentIndex: editor.indexOf(editor.types, editor.kind)
+                    height: Theme.size.control
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.ComboBox
                     Accessible.name: editor.textOf(editor.types, editor.kind)
                     Accessible.description: qsTr("Type")
-                    onActivated: index => {
-                        const next = String(editor.types[index].value ?? "any")
-                        if (next !== editor.kind) {
-                            editor.kind = next
-                            editor.resetValue()
+                    Accessible.onPressAction: kindPopup.opened ? kindPopup.close() : kindPopup.open()
+
+                    function toggle() {
+                        if (kindPopup.opened)
+                            kindPopup.close()
+                        else
+                            kindPopup.open()
+                    }
+
+                    Keys.onSpacePressed: kindField.toggle()
+                    Keys.onEnterPressed: kindField.toggle()
+                    Keys.onReturnPressed: kindField.toggle()
+                    Keys.onDownPressed: {
+                        if (!kindPopup.opened && kindField.activeFocus)
+                            kindPopup.open()
+                    }
+
+                    FieldFrame {
+                        anchors.fill: parent
+                        focused: kindField.activeFocus || kindPopup.visible
+                        hovered: kindArea.containsMouse
+                    }
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.space.md
+                        anchors.right: chevron.left
+                        anchors.rightMargin: Theme.space.sm
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: editor.textOf(editor.types, editor.kind)
+                        elide: Text.ElideRight
+                        color: Theme.colors.textPrimary
+                        font.pixelSize: Theme.type.label.size
+                    }
+
+                    Icon {
+                        id: chevron
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.space.md
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "chevron-down"
+                        size: Theme.size.iconSmall
+                        color: Theme.colors.textSecondary
+                        rotation: kindPopup.visible ? 180 : 0
+                    }
+
+                    MouseArea {
+                        id: kindArea
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: kindField.toggle()
+                    }
+
+                    T.Popup {
+                        id: kindPopup
+
+                        objectName: "bpVarTypePopup"
+                        property int current: 0
+                        x: 0
+                        y: kindField.height + Theme.space.xs
+                        width: kindField.width
+                        implicitHeight: typeList.implicitHeight + topPadding + bottomPadding
+                        padding: Theme.space.xs + Theme.space.xxs
+                        margins: Theme.space.sm
+                        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                        focus: true
+
+                        function move(step: int) {
+                            if (editor.typeRows.length === 0)
+                                return
+                            let at = current
+                            for (let tries = 0; tries < editor.typeRows.length; ++tries) {
+                                at = (at + step + editor.typeRows.length) % editor.typeRows.length
+                                if (editor.typeRows[at].heading !== true) {
+                                    current = at
+                                    return
+                                }
+                            }
+                        }
+
+                        function choose(index: int) {
+                            if (index < 0 || index >= editor.typeRows.length || editor.typeRows[index].heading === true)
+                                return
+                            const next = String(editor.typeRows[index].value ?? "any")
+                            close()
+                            if (next !== editor.kind) {
+                                editor.kind = next
+                                editor.resetValue()
+                            }
+                        }
+
+                        onOpened: current = Math.max(0, editor.typeRowOf(editor.kind))
+
+                        background: PopupSurface {}
+
+                        contentItem: ListView {
+                            id: typeList
+
+                            implicitHeight: Math.min(contentHeight, Theme.size.selectListMax)
+                            clip: true
+                            focus: true
+                            model: editor.typeRows
+                            currentIndex: kindPopup.current
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            T.ScrollBar.vertical: ScrollBar {}
+
+                            Keys.onUpPressed: kindPopup.move(-1)
+                            Keys.onDownPressed: kindPopup.move(1)
+                            Keys.onReturnPressed: kindPopup.choose(kindPopup.current)
+                            Keys.onEnterPressed: kindPopup.choose(kindPopup.current)
+
+                            delegate: Item {
+                                id: typeRow
+
+                                required property int index
+                                required property var modelData
+                                readonly property bool heading: modelData.heading === true
+                                readonly property bool current: !heading && String(modelData.value ?? "") === editor.kind
+
+                                objectName: heading ? "bpVarTypeHeading" : "bpVarTypeRow_" + String(modelData.value ?? "")
+                                width: ListView.view.width
+                                height: heading ? Theme.size.bpSection : Theme.size.menuItem
+
+                                Accessible.role: heading ? Accessible.Heading : Accessible.MenuItem
+                                Accessible.name: String(modelData.text ?? "")
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: Theme.radius.sm
+                                    color: typeRow.heading ? "transparent"
+                                           : typeRow.index === kindPopup.current ? Theme.colors.statePress
+                                           : typeArea.containsMouse ? Theme.colors.stateHover : "transparent"
+                                }
+
+                                Text {
+                                    x: Theme.space.sm
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 2 * x - check.width
+                                    textFormat: Text.PlainText
+                                    text: typeRow.modelData.text ?? ""
+                                    elide: Text.ElideRight
+                                    color: typeRow.heading ? Theme.colors.textTertiary : Theme.colors.textPrimary
+                                    font.pixelSize: typeRow.heading ? Theme.type.micro.size : Theme.type.label.size
+                                    font.weight: typeRow.heading ? Theme.type.micro.weight : Theme.type.label.weight
+                                }
+
+                                Icon {
+                                    id: check
+
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.space.sm
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: typeRow.current
+                                    name: "check"
+                                    size: Theme.size.iconSmall
+                                    color: Theme.colors.accentText
+                                }
+
+                                MouseArea {
+                                    id: typeArea
+
+                                    anchors.fill: parent
+                                    enabled: !typeRow.heading
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: kindPopup.choose(typeRow.index)
+                                }
+                            }
                         }
                     }
                 }

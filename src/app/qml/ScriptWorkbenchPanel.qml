@@ -39,6 +39,10 @@ Item {
         tabs.page = 0
     }
 
+    function showProblems() {
+        tabs.page = 1
+    }
+
     function colorOf(level: string): color {
         if (level === "error")
             return Theme.colors.dangerText
@@ -265,6 +269,8 @@ Item {
 
             required property var modelData
             readonly property bool codeRow: problem.modelData.message !== undefined
+            readonly property bool blueprintRow: !problem.codeRow
+                                                 || String(problem.modelData.source ?? "") === "blueprint"
             readonly property string label: {
                 if (problem.codeRow)
                     return String(problem.modelData.message ?? "")
@@ -272,9 +278,23 @@ Item {
                 return text !== "" ? text : String(problem.modelData.title ?? "")
             }
             readonly property string detail: {
-                let parts = [problem.modelData.place, problem.modelData.code]
+                if (problem.blueprintRow) {
+                    const parts = [problem.modelData.title, problem.modelData.pageTitle]
+                    const shown = parts.map(part => String(part ?? "")).filter(part => part !== "")
+                                                                        .join(" \u00B7 ")
+                    return shown !== "" ? shown : String(problem.modelData.place ?? "")
+                }
                 if (!problem.codeRow)
-                    parts = [problem.modelData.title, problem.modelData.pageTitle]
+                    return ""
+                return [problem.modelData.place, problem.modelData.code].map(part => String(part ?? ""))
+                                                                        .filter(part => part !== "")
+                                                                        .join(" \u00B7 ")
+            }
+            readonly property string internalDetail: {
+                const parts = problem.codeRow
+                              ? [problem.modelData.code, problem.modelData.graph, problem.modelData.node,
+                                 problem.modelData.pin, problem.modelData.place]
+                              : [problem.modelData.detail, problem.modelData.place]
                 return parts.map(part => String(part ?? "")).filter(part => part !== "").join(" \u00B7 ")
             }
             readonly property bool reachable: {
@@ -295,11 +315,24 @@ Item {
                 const parts = [problem.label, problem.detail]
                 return parts.filter(part => part !== "").join(" \u00B7 ")
             }
+            Accessible.description: problem.internalDetail
 
             HoverHandler {
                 id: problemHover
 
                 cursorShape: problem.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                enabled: problem.internalDetail !== ""
+                onTapped: eventPoint => {
+                    const local = detailMenu.parent.mapFromScene(eventPoint.scenePosition)
+                    detailMenu.details = problem.internalDetail
+                    detailMenu.x = local.x
+                    detailMenu.y = local.y
+                    detailMenu.open()
+                }
             }
 
             TapHandler {
@@ -325,6 +358,7 @@ Item {
             }
 
             Text {
+                objectName: "problemLabel"
                 anchors.left: severity.right
                 anchors.leftMargin: Theme.space.sm
                 anchors.right: where.left
@@ -340,6 +374,7 @@ Item {
             Text {
                 id: where
 
+                objectName: "problemWhere"
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.space.lg
                 anchors.verticalCenter: parent.verticalCenter
@@ -349,6 +384,20 @@ Item {
                 font.family: Theme.type.monoFamily
                 font.pixelSize: Theme.type.caption.size
             }
+        }
+    }
+
+    Menu {
+        id: detailMenu
+
+        objectName: "problemDetailsMenu"
+        property string details: ""
+
+        MenuItem {
+            objectName: "problemCopyDetails"
+            iconName: "copy"
+            text: qsTr("Copy details")
+            onTriggered: panel.bench.copyText(detailMenu.details)
         }
     }
 

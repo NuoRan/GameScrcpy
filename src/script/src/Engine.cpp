@@ -1323,6 +1323,8 @@ const LoadedResources& Engine::resources(JSContext* ctx)
 void Engine::evaluate(Script& script)
 {
     m_importFailure.clear();
+    m_importFailureCode.clear();
+    m_importFailureSubject.clear();
     script.context = newContext();
     if (script.context == nullptr) {
         failLoad(script.id, ErrorInfo{.message = "The script context could not be created"});
@@ -1374,10 +1376,15 @@ void Engine::evaluate(Script& script)
         entryName = std::string(kComponentsOnlyModule);
         source = "export {};";
     } else if (missing) {
-        const std::string why = isBlueprintModule(script.entry)
-                                    ? std::format("The blueprint {} could not be compiled", script.entry)
-                                    : std::format("The entry module {} {}", script.entry, *missing);
-        failLoad(script.id, ErrorInfo{.message = why, .location = {.module = script.entry}});
+        if (isBlueprintModule(script.entry)) {
+            failLoad(script.id, ErrorInfo{.message = std::format("The blueprint {} could not be compiled", script.entry),
+                                          .code = std::string(kBlueprintNotCompiled),
+                                          .subject = script.entry,
+                                          .location = {.module = script.entry}});
+            return;
+        }
+        failLoad(script.id, ErrorInfo{.message = std::format("The entry module {} {}", script.entry, *missing),
+                                      .location = {.module = script.entry}});
         return;
     } else if (!read) {
         failLoad(script.id, ErrorInfo{.message = std::format(
@@ -1996,10 +2003,18 @@ void Engine::failLoad(ScriptId id, ErrorInfo error, Microseconds ran)
     script->state = ScriptState::Failed;
     Report report = reportFor(ReportKind::ScriptFailed, log::Level::Error, Owner{id, 0});
     report.message = std::move(error.message);
+    report.code = std::move(error.code);
+    report.subject = std::move(error.subject);
     report.location = std::move(error.location);
     report.stack = std::move(error.stack);
     if (report.location.module.empty()) {
         report.location.module = m_importFailure.empty() ? script->entry : m_importFailure;
+    }
+    if (report.code.empty() && !m_importFailureCode.empty()) {
+        report.code = m_importFailureCode;
+        report.subject = m_importFailureSubject;
+        m_importFailureCode.clear();
+        m_importFailureSubject.clear();
     }
     if (ran.count() > 0) {
         report.duration = ran;
@@ -2571,6 +2586,9 @@ JSModuleDef* Engine::jsLoadModule(JSContext* ctx, const char* name, void*, JSVal
             prepared = true;
         }
         if (!prepared && isBlueprintModule(wanted)) {
+            Engine& engine = Engine::of(ctx);
+            engine.m_importFailureCode = std::string(kBlueprintNotCompiled);
+            engine.m_importFailureSubject = name;
             JS_ThrowReferenceError(ctx, "The blueprint %s could not be compiled", name);
             return nullptr;
         }

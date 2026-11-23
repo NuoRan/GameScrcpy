@@ -322,7 +322,7 @@ TEST_CASE("R10: the details panel chooses the code dispatcher and refuses one th
 {
     Fixture fixture;
     const Json details = fixture.blueprint->details("g1", "n1");
-    const Json* field = detailField(details, "name");
+    const Json* field = detailField(details, "dispatcher");
     REQUIRE(field != nullptr);
     CHECK((*field)["kind"] == "choice");
     CHECK((*field)["value"] == "bossFound");
@@ -331,16 +331,41 @@ TEST_CASE("R10: the details panel chooses the code dispatcher and refuses one th
     CHECK(hasChoice(*field, "ping"));
     CHECK((*field)["choices"].size() == 3);
 
-    const gs::bp::Outcome changed = fixture.blueprint->editDetail("g1", "n1", "name", "ping");
+    const gs::bp::Outcome changed = fixture.blueprint->editDetail("g1", "n1", "dispatcher", "ping");
     REQUIRE(changed.ok());
     fixture.adopt(changed);
     CHECK(fixture.data("n1")["name"] == "ping");
     CHECK(fixture.spec("n1").title == "On ping");
     CHECK(fixture.spec("n1").outputs.size() == 1);
 
-    const gs::bp::Outcome refused = fixture.blueprint->editDetail("g1", "n1", "name", "gone");
+    const gs::bp::Outcome refused = fixture.blueprint->editDetail("g1", "n1", "dispatcher", "gone");
     CHECK_FALSE(refused.ok());
     CHECK(refused.reason.find("does not exist") != std::string::npos);
+}
+
+TEST_CASE("R10: the call block of a code dispatcher has a field for its text parameter")
+{
+    Fixture fixture;
+    const Json details = fixture.blueprint->details("g1", "n3");
+    const Json* which = detailField(details, "dispatcher");
+    REQUIRE(which != nullptr);
+    CHECK((*which)["kind"] == "choice");
+    CHECK((*which)["value"] == "bossFound");
+    const Json* name = detailField(details, "name");
+    REQUIRE(name != nullptr);
+    CHECK((*name)["kind"] == "text");
+    CHECK((*name)["value"] == "dragon");
+    const Json* level = detailField(details, "level");
+    REQUIRE(level != nullptr);
+    CHECK((*level)["kind"] == "number");
+    CHECK((*level)["value"] == 3);
+
+    const gs::bp::Outcome changed = fixture.blueprint->editDetail("g1", "n3", "name", "knight");
+    REQUIRE(changed.ok());
+    fixture.adopt(changed);
+    const gs::bp::Node* node = gs::bp::findNode(*fixture.asset, "n3");
+    REQUIRE(node != nullptr);
+    CHECK(node->values["name"] == "knight");
 }
 
 TEST_CASE("R10: a code dispatcher that library.ts no longer declares is an error")

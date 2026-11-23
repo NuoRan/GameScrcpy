@@ -583,6 +583,90 @@ TEST_CASE("R10: the picker lists Break right after Make for the user's own struc
     CHECK(hasEntry(searched, "struct.break:t1"));
 }
 
+TEST_CASE("R10: Break joins a Chinese name without a space and an English name with one")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["node:breakStruct"] = "拆分 %1";
+    labels.texts["node:make"] = "构建 %1";
+    gs::bp::Context context = baseContext();
+    context.labels = &labels;
+    context.codeStructs.push_back(gs::bp::StructDef{.id = "code:Stats", .name = "Stats", .fields = {}});
+    context.codeStructs.push_back(gs::bp::StructDef{.id = "code:Keys", .name = "按键事件", .fields = {}});
+
+    const gs::bp::NodeSpec english = specOfNode(context, "struct.break", {{"struct", "code:Stats"}});
+    CHECK(english.title == "拆分 Stats");
+    const gs::bp::NodeSpec chinese = specOfNode(context, "struct.break", {{"struct", "code:Keys"}});
+    CHECK(chinese.title == "拆分按键事件");
+    const gs::bp::NodeSpec made = specOfNode(context, "struct.make", {{"struct", "code:Stats"}});
+    CHECK(made.title == "构建 Stats");
+}
+
+TEST_CASE("R10: a name that starts with an accented letter still takes the space an English name takes")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["node:make"] = "Make %1";
+    labels.texts["node:breakStruct"] = "拆分 %1";
+    gs::bp::Context context = baseContext();
+    context.labels = &labels;
+    context.codeStructs.push_back(gs::bp::StructDef{.id = "code:Accent", .name = "États", .fields = {}});
+    context.codeStructs.push_back(gs::bp::StructDef{.id = "code:Dot", .name = "A · B", .fields = {}});
+
+    CHECK(specOfNode(context, "struct.make", {{"struct", "code:Accent"}}).title == "Make États");
+    CHECK(specOfNode(context, "struct.make", {{"struct", "code:Dot"}}).title == "Make A · B");
+    CHECK(specOfNode(context, "struct.break", {{"struct", "code:Accent"}}).title == "拆分 États");
+}
+
+TEST_CASE("R10: searching 拆分 finds the break block of a user structure by its translated title")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["node:breakStruct"] = "拆分 %1";
+    gs::bp::Context context = baseContext();
+    context.labels = &labels;
+    context.codeStructs.push_back(gs::bp::StructDef{.id = "code:Stats", .name = "Stats", .fields = {}});
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::vector<gs::bp::CatalogEntry> found =
+        gs::bp::catalog(asset, *graph, context, "", "", "拆分");
+    REQUIRE(hasEntry(found, "struct.break:code:Stats"));
+    for (const gs::bp::CatalogEntry& entry : found) {
+        if (entry.id == "struct.break:code:Stats") {
+            CHECK(entry.title == "拆分 Stats");
+        }
+    }
+}
+
+TEST_CASE("R10: the picker names a key event after its key and the event it waits for")
+{
+    bp_test::KeyLabels labels;
+    labels.missingIsEmpty = true;
+    labels.texts["node:keyEvent"] = "按键事件";
+    labels.texts["type:Key"] = "按键";
+    labels.texts["Key.onDoubleTap"] = "双击时";
+    labels.texts["Key.onPress"] = "按下时";
+    gs::bp::Context context = baseContext();
+    context.labels = &labels;
+    gs::bp::Asset asset = baseAsset();
+    gs::bp::Graph* graph = gs::bp::findGraph(asset, "g1");
+    REQUIRE(graph != nullptr);
+    const std::vector<gs::bp::CatalogEntry> entries = gs::bp::catalog(asset, *graph, context, "", "", "");
+    bool doubled = false;
+    for (const gs::bp::CatalogEntry& entry : entries) {
+        CHECK(entry.title != "按键事件 · 双击");
+        if (entry.id == "event.key:onDoubleTap") {
+            doubled = true;
+            CHECK(entry.title == "按键 · 双击时");
+        }
+        if (entry.id == "event.key:onPress") {
+            CHECK(entry.title == "按键 · 按下时");
+        }
+    }
+    CHECK(doubled);
+}
+
 TEST_CASE("R10: the picker puts the block named exactly like the search first, like Unreal's")
 {
     const gs::bp::Context context = baseContext();

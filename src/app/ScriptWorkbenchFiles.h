@@ -57,6 +57,11 @@ struct ScriptProblem {
     QString code;
     QString message;
     QString source;
+    QString graph;
+    QString node;
+    QString pin;
+    QString title;
+    QString pageTitle;
 };
 
 [[nodiscard]] std::vector<ScriptProblem> mergedProblems(const std::vector<ScriptProblem>& checked,

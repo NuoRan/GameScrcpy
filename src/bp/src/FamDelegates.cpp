@@ -263,7 +263,7 @@ void createCatalog(const Asset& asset, const Graph&, const Context& context, std
     for (const Target& target : targets) {
         FamilyEntry entry;
         entry.id = "delegate.create:" + target.encoded;
-        entry.group = "events";
+        entry.group = target.kind == TargetKind::Event ? "events" : "functions";
         entry.node.type = "delegate.create";
         entry.node.data = nlohmann::json{{"target", target.encoded}};
         entry.english = "Create Event " + target.name;

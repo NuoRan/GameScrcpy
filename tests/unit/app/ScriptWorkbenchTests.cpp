@@ -579,6 +579,35 @@ TEST_CASE("problems come from the recorded gs check --json output, placed inside
     CHECK(garbled.failure.isEmpty());
 }
 
+TEST_CASE("R10: a blueprint problem from gs check shows the block and the page without its internal ids")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("logic.gsbp")),
+        QByteArrayLiteral(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[)"
+                          R"({"id":"g1","kind":"event","name":"Events","nodes":[)"
+                          R"({"id":"n2","type":"text.print","data":{},"values":{}}],)"
+                          R"("wires":[]}]})"));
+    const QByteArray output = QByteArrayLiteral(
+        R"({"ok": false, "problems": [ {"file": "logic.gsbp", "line": 0, "column": 0, "severity": "error", )"
+        R"("code": "bp.requiredPin", "message": "diag:requiredPin", "source": "blueprint", )"
+        R"("graph": "g1", "node": "n2", "pin": "text"} ]})");
+    const CheckOutcome outcome = parseCheckOutput(output, dir.path());
+    REQUIRE(outcome.problems.size() == 1);
+    const ScriptProblem& problem = outcome.problems[0];
+    CHECK(problem.graph == QStringLiteral("g1"));
+    CHECK(problem.node == QStringLiteral("n2"));
+    CHECK(problem.pin == QStringLiteral("text"));
+    CHECK(problem.code == QStringLiteral("bp.requiredPin"));
+    CHECK(problem.title == QStringLiteral("Print String"));
+    CHECK(problem.pageTitle == QStringLiteral("Events"));
+    CHECK(problem.message.contains(QStringLiteral("Text")));
+    CHECK_FALSE(problem.message.contains(QStringLiteral("diag:")));
+    CHECK_FALSE(problem.message.contains(QStringLiteral("n2")));
+    CHECK_FALSE(problem.title.contains(QStringLiteral("n2")));
+    CHECK_FALSE(problem.pageTitle.contains(QStringLiteral("g1")));
+}
+
 TEST_CASE("Add logic writes a starter logic.ts and the tsconfig.json of gs new --profile, and never overwrites (M9)")
 {
     CHECK(starterLogic({}) == QStringLiteral("log.info(\"profile logic loaded\");\n"));

@@ -1235,22 +1235,37 @@ Ordered Blueprint::results() const
     const Context& context = *m_context;
     for (const Diagnostic& each : diagnostics()) {
         std::string title;
-        if (!each.graph.empty() && !each.node.empty()) {
+        std::string pageTitle;
+        if (!each.graph.empty()) {
             if (const Graph* graph = findGraph(asset, each.graph)) {
-                if (const Node* node = findNode(*graph, each.node)) {
-                    title = specOf(asset, *graph, *node, context).title;
+                pageTitle = graph->name;
+                if (!each.node.empty()) {
+                    if (const Node* node = findNode(*graph, each.node)) {
+                        title = specOf(asset, *graph, *node, context).title;
+                    }
                 }
             }
         }
-        if (title.empty()) {
-            title = each.node;
+        if (title.empty() && !each.node.empty()) {
+            title = knownLabel(context, "node:unknown");
+            if (title.empty()) {
+                title = "Unknown Node";
+            }
+        }
+        std::string detail;
+        for (const std::string* part : {&each.code, &each.graph, &each.node, &each.pin}) {
+            if (!part->empty()) {
+                detail += (detail.empty() ? "" : " · ") + *part;
+            }
         }
         list.push_back({{"severity", each.severity == Severity::Error ? std::string("error") : std::string("warning")},
                         {"code", each.code},
                         {"page", each.graph},
+                        {"pageTitle", pageTitle},
                         {"node", each.node},
                         {"pin", each.pin},
                         {"title", title},
+                        {"detail", detail},
                         {"text", each.text}});
     }
     return list;

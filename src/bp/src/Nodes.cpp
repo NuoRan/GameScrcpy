@@ -1591,7 +1591,7 @@ bool Maker::data()
         s.pure = true;
         const std::string name = shape != nullptr ? shape->name : id;
         if (type == "struct.make") {
-            s.title = fill(say("node:make", "Make %1"), name);
+            s.title = detail::joinName(say("node:make", "Make %1"), name);
             if (shape != nullptr) {
                 for (const Param& field : shape->fields) {
                     in(paramPin(a, c, field, false));
@@ -1599,7 +1599,7 @@ bool Maker::data()
             }
             dataOut("value", "", shape != nullptr ? "struct:" + shape->id : "any");
         } else {
-            s.title = fill(say("node:breakStruct", "Break %1"), name);
+            s.title = detail::joinName(say("node:breakStruct", "Break %1"), name);
             dataIn("value", name, shape != nullptr ? "struct:" + shape->id : "any", false);
             if (shape != nullptr) {
                 for (const Param& field : shape->fields) {

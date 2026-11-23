@@ -185,6 +185,8 @@ private:
 
     struct ErrorInfo {
         std::string message;
+        std::string code;
+        std::string subject;
         SourceLocation location;
         std::string stack;
         bool abort = false;
@@ -318,6 +320,8 @@ private:
     std::vector<JSContext*> m_retired;
     std::deque<std::function<void()>> m_deferred;
     std::string m_importFailure;
+    std::string m_importFailureCode;
+    std::string m_importFailureSubject;
     Owner m_owner;
     std::string m_ownerHandler;
     Slice m_slice;

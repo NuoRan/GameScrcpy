@@ -13,7 +13,9 @@ namespace gs::cli {
 
 struct BlueprintProblem {
     std::string module;
+    std::string graph;
     std::string node;
+    std::string pin;
     std::string code;
     std::string text;
     bool error = true;

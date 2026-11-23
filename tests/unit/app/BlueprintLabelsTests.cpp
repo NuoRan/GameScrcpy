@@ -112,6 +112,36 @@ TEST_CASE("R10 BP-APP-125 every blueprint key the editor shows has a text of its
     }
 }
 
+TEST_CASE("R10: the extension services and key events the picker lists read their labels")
+{
+    const Application application;
+    const BlueprintLabels labels;
+    for (const char* key : {"Extensions.call", "Extensions.provide", "type:Extensions", "type:Key",
+                            "Key.onPress", "Key.onDoubleTap", "Key.onLongPress"}) {
+        CAPTURE(key);
+        CHECK(BlueprintLabels::source(key) != nullptr);
+        CHECK_FALSE(labels.text(key).empty());
+    }
+    CHECK(labels.text("Extensions.call") == "Call Service");
+    CHECK(labels.text("Extensions.provide") == "Provide Service");
+    CHECK(labels.text("type:Extensions") == "Extensions");
+    CHECK(labels.text("type:Key") == "Key");
+    CHECK(labels.text("Key.onDoubleTap") == "On Double Tapped");
+
+    FakeTranslator translator;
+    translator.add("Extensions", QStringLiteral("扩展"));
+    translator.add("Call Service", QStringLiteral("调用服务"));
+    translator.add("Provide Service", QStringLiteral("提供服务"));
+    translator.add("Key", QStringLiteral("按键"));
+    translator.add("On Double Tapped", QStringLiteral("双击时"));
+    REQUIRE(QCoreApplication::installTranslator(&translator));
+    CHECK(labels.text("type:Extensions") == "扩展");
+    CHECK(labels.text("Extensions.call") == "调用服务");
+    CHECK(labels.text("Extensions.provide") == "提供服务");
+    CHECK(labels.text("Key.onDoubleTap") == "双击时");
+    QCoreApplication::removeTranslator(&translator);
+}
+
 TEST_CASE("R10 BP-APP-126 one English word with two meanings keeps its labels apart")
 {
     const Application application;

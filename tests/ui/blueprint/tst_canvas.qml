@@ -1051,6 +1051,29 @@ Item {
             tryVerify(() => !menu.visible)
         }
 
+        function test_r10_theAlignmentSubmenuIsInTheBlockMenuOnlyForSeveralBlocks() {
+            canvas.selection = ["aiming", "branch"]
+            wait(0)
+            const branch = findChild(canvas, "bpNode_branch")
+            verify(branch !== null)
+            mouseClick(branch, branch.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
+            const menu = findChild(canvas, "bpNodeMenu")
+            tryVerify(() => menu.opened)
+            const align = findChild(menu.contentItem, "bpMenuAlign") ?? findChild(canvas, "bpMenuAlign")
+            verify(align !== null)
+            verify(align.visible)
+            menu.close()
+            tryVerify(() => !menu.visible)
+
+            canvas.selection = ["branch"]
+            wait(0)
+            mouseClick(branch, branch.width / 2, Theme.size.bpHeader / 2, Qt.RightButton)
+            tryVerify(() => menu.opened)
+            verify(!align.visible)
+            menu.close()
+            tryVerify(() => !menu.visible)
+        }
+
         function test_r10_altGGoesToTheDefinitionOfTheSelectedBlock() {
             canvas.definitionOf = key => ({ kind: "page", page: "f1" })
             const call = mock.block("call", "action", "action", "puzzle", "一套连招 · 调用", 200, 200,

@@ -293,7 +293,7 @@ private:
         item.entry.groupTitle = groupTitle(item.entry.group);
         if (node.type == "event.key") {
             const std::string trigger = dataText(node, "trigger", "onPress");
-            item.entry.title = spec.title + " · " + text(c, "when:" + trigger, trigger);
+            item.entry.title = text(c, "type:Key", "Key") + " · " + text(c, "Key." + trigger, trigger);
         } else {
             item.entry.title = spec.title;
         }

@@ -21,6 +21,7 @@ namespace gs::bp::detail {
 [[nodiscard]] std::string jsString(std::string_view text);
 [[nodiscard]] std::string numberText(double value);
 [[nodiscard]] std::string fillTemplate(std::string_view text, std::string_view first, std::string_view second = {});
+[[nodiscard]] std::string joinName(std::string_view pattern, std::string_view name);
 [[nodiscard]] std::filesystem::path pathOf(std::string_view utf8);
 
 [[nodiscard]] inline std::string textData(const Node& node, std::string_view key, std::string_view fallback = {})

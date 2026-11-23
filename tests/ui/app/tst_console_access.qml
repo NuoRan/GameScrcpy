@@ -49,5 +49,33 @@ Item {
             compare(view.Accessible.role, Accessible.List)
             compare(view.Accessible.name, "Console")
         }
+
+        function test_R10_aBlueprintProblemRowShowsTheBlockAndThePageWithoutInternalIds() {
+            root.panel.blueprintMode = true
+            root.panel.blueprintProblems = [{
+                severity: "error", code: "bp.requiredPin", page: "g1", pageTitle: "Events", node: "n2",
+                pin: "text", title: "Print String", detail: "bp.requiredPin · g1 · n2 · text",
+                text: "“Text” needs a value or a wire"
+            }]
+            root.panel.showProblems()
+            const view = findChild(root.panel, "problems")
+            tryCompare(view, "count", 1)
+            tryVerify(() => findChild(view.contentItem, "problemLabel") !== null)
+            const label = findChild(view.contentItem, "problemLabel")
+            const where = findChild(view.contentItem, "problemWhere")
+            verify(label !== null)
+            verify(where !== null)
+            compare(label.text, "“Text” needs a value or a wire")
+            compare(where.text, "Print String · Events")
+            verify(label.text.indexOf("diag:") < 0)
+            verify(label.text.indexOf("n2") < 0)
+            verify(where.text.indexOf("bp.requiredPin") < 0)
+            verify(where.text.indexOf("g1") < 0)
+            const row = findChild(view.contentItem, "problemRow")
+            compare(row.Accessible.description, "bp.requiredPin · g1 · n2 · text")
+            root.panel.blueprintProblems = []
+            root.panel.blueprintMode = false
+            root.panel.showConsole()
+        }
     }
 }

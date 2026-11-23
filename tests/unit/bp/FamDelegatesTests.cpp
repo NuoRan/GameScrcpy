@@ -296,6 +296,17 @@ TEST_CASE("R10: the picker lists one create event entry for every function, cust
         CHECK(entry.title == "Create Event fired");
     }
 
+    const auto groupOf = [&entries](std::string_view id) {
+        for (const gs::bp::CatalogEntry& entry : entries) {
+            if (entry.id == id) {
+                return entry.group;
+            }
+        }
+        return std::string();
+    };
+    CHECK(groupOf("delegate.create:function:f1") == "functions");
+    CHECK(groupOf("delegate.create:library:library.ts:burst") == "functions");
+
     const std::vector<gs::bp::CatalogEntry> found =
         gs::bp::catalog(*fixture.asset, *graph, *fixture.context, "", "", "create event burst");
     CHECK(hasEntry(found, "delegate.create:library:library.ts:burst"));
