@@ -423,7 +423,7 @@ FocusScope {
         }
 
         function unregister(items: var, item: var) {
-            if (items[item.key] === item)
+            if (item && items[item.key] === item)
                 delete items[item.key]
             Qt.callLater(internal.bump)
         }
@@ -1650,6 +1650,8 @@ FocusScope {
             Repeater {
                 model: commentRows
 
+                onItemRemoved: (index, item) => internal.unregister(internal.commentItems, item)
+
                 delegate: CommentBox {
                     id: note
 
@@ -1658,7 +1660,6 @@ FocusScope {
                     moveX: internal.movingSet[note.key] === true ? internal.moveX : 0
                     moveY: internal.movingSet[note.key] === true ? internal.moveY : 0
                     Component.onCompleted: internal.register(internal.commentItems, note, internal.commentData)
-                    Component.onDestruction: internal.unregister(internal.commentItems, note)
                     onTitlePressed: (button, modifiers, scene) => internal.commentPressed(note.key, button, modifiers,
                                                                                           scene)
                     onTitleMoved: scene => internal.drag(internal.fromScene(scene))
@@ -1671,6 +1672,8 @@ FocusScope {
 
             Repeater {
                 model: internal.machinePage ? null : wireRows
+
+                onItemRemoved: (index, item) => internal.unregister(internal.wireItems, item)
 
                 delegate: BlueprintWire {
                     id: line
@@ -1689,7 +1692,6 @@ FocusScope {
                     faded: canvas.debugging && !(internal.reachedSet[line.info.from ?? ""] === true
                                                  && internal.reachedSet[line.info.to ?? ""] === true)
                     Component.onCompleted: internal.register(internal.wireItems, line, internal.wireData)
-                    Component.onDestruction: internal.unregister(internal.wireItems, line)
                 }
             }
 
@@ -1727,6 +1729,8 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? wireRows : null
 
+                onItemRemoved: (index, item) => internal.unregister(internal.wireItems, item)
+
                 delegate: TransitionWire {
                     id: arrow
 
@@ -1743,7 +1747,6 @@ FocusScope {
                     selected: internal.selectedWire === arrow.key
                     readOnly: canvas.readOnly
                     Component.onCompleted: internal.register(internal.wireItems, arrow, internal.wireData)
-                    Component.onDestruction: internal.unregister(internal.wireItems, arrow)
                     onLabelPressed: (button, modifiers, scene) => internal.transitionPressed(arrow.key, button, scene)
                     onLabelMoved: scene => internal.drag(internal.fromScene(scene))
                     onLabelReleased: scene => internal.release(internal.fromScene(scene))
@@ -1762,6 +1765,8 @@ FocusScope {
 
             Repeater {
                 model: internal.machinePage ? null : nodeRows
+
+                onItemRemoved: (index, item) => internal.unregister(internal.nodeItems, item)
 
                 delegate: BlueprintNode {
                     id: block
@@ -1783,7 +1788,6 @@ FocusScope {
                         internal.register(internal.nodeItems, block, internal.nodeData)
                         internal.noteSize(block.key, block.width, block.height)
                     }
-                    Component.onDestruction: internal.unregister(internal.nodeItems, block)
                     onWidthChanged: internal.noteSize(block.key, block.width, block.height)
                     onHeightChanged: internal.noteSize(block.key, block.width, block.height)
                     onBodyPressed: (button, modifiers, scene) => internal.nodePressed(block.key, button, modifiers,
@@ -1812,6 +1816,8 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? nodeRows : null
 
+                onItemRemoved: (index, item) => internal.unregister(internal.nodeItems, item)
+
                 delegate: StateNode {
                     id: card
 
@@ -1825,7 +1831,6 @@ FocusScope {
                         internal.register(internal.nodeItems, card, internal.nodeData)
                         internal.noteSize(card.key, card.width, card.height)
                     }
-                    Component.onDestruction: internal.unregister(internal.nodeItems, card)
                     onWidthChanged: internal.noteSize(card.key, card.width, card.height)
                     onHeightChanged: internal.noteSize(card.key, card.width, card.height)
                     onBodyPressed: (button, modifiers, scene) => internal.nodePressed(card.key, button, modifiers,

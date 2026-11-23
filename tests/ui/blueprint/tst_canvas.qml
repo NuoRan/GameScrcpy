@@ -1116,8 +1116,11 @@ Item {
                                      [mock.pin("value", "Score", "struct:code:Score", {})],
                                      [mock.pin("name", "名字", "text", {}),
                                       mock.pin("points", "分数", "float", {})])
-            canvas.graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [make, split],
-                             wires: [], comments: [], problem: "", problemLine: 0 }
+            const graph = { key: "", kind: "events", title: "主页", readOnly: false, nodes: [make, split], wires: [],
+                            comments: [], problem: "", problemLine: 0 }
+            mock.graphs = Object.assign({}, mock.graphs, { "code-struct": graph })
+            mock.page = "code-struct"
+            canvas.graph = mock.graph
             wait(0)
             const out = pinItem("make", "value", true)
             const into = pinItem("split", "value", false)
@@ -1126,6 +1129,7 @@ Item {
             dragBetween(centerOf(out), centerOf(into))
             compare(connects.count, 1)
             compare(argsOf(connects, 0), ["make", "value", "split", "value"])
+            mock.page = ""
         }
 
         Component {

@@ -1236,10 +1236,14 @@ std::string inExpr(Build& b, const Graph& graph, const Node& node, std::string_v
 {
     const Wire* wire = wireTo(graph, node.id, pin);
     if (wire == nullptr) {
-        const std::string type = inputTypeOf(b, graph, node, pin);
+        const PinSpec* spec = inputPin(specOfNode(b, graph, node), pin);
+        const std::string type = spec == nullptr ? "any" : spec->type;
         const auto found = node.values.find(std::string(pin));
         if (found != node.values.end() && !found->is_null()) {
             return literalOf(b, type, *found);
+        }
+        if (spec != nullptr && !spec->defaultValue.is_null()) {
+            return literalOf(b, type, spec->defaultValue);
         }
         return defaultOf(b, type);
     }
