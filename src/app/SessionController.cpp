@@ -573,7 +573,7 @@ SessionController::SessionController(adb::AdbClient adb, QString serial,
     m_keyFrameRetry.setInterval(kKeyFrameRetryInterval);
     connect(&m_keyFrameRetry, &QTimer::timeout, this, [this] {
         if (m_session) {
-            m_session->send(protocol::RequestKeyFrame{});
+            m_session->requestKeyFrameIfDue();
         }
     });
     connect(this, &SessionController::refused, this, [this](protocol::ErrorCode code, const QString& text) {

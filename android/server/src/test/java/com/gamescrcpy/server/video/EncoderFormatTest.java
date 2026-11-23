@@ -3,9 +3,11 @@ package com.gamescrcpy.server.video;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import android.media.MediaCodecInfo;
 import android.os.Build;
 import com.gamescrcpy.protocol.Enums.VideoCodec;
 import com.gamescrcpy.server.device.DisplaySnapshot;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class EncoderFormatTest {
@@ -23,6 +25,13 @@ class EncoderFormatTest {
                                                                boolean keyFramesOnRequest) {
         return MediaCodecSessionFactory.formatKeys(display(120_000), settings(maxFps, intraRefreshMs), sdkInt,
                 keyFramesOnRequest);
+    }
+
+    private static MediaCodecSessionFactory.EncoderFormat keys(int maxFps, int intraRefreshMs, int sdkInt,
+                                                               boolean keyFramesOnRequest, Integer avcHighLevel) {
+        final VideoSettings settings = settings(maxFps, intraRefreshMs);
+        return MediaCodecSessionFactory.formatKeys(display(120_000), settings, sdkInt, keyFramesOnRequest,
+                settings.codec(), avcHighLevel);
     }
 
     @Test
@@ -58,5 +67,48 @@ class EncoderFormatTest {
         assertEquals(120, limited.intraRefreshPeriod.intValue());
 
         assertNull(keys(0, 0, Build.VERSION_CODES.P, true).maxBFrames);
+    }
+
+    @Test
+    void r10H264AsksForHighProfileOnlyWhenTheEncoderListsALevel() {
+        final MediaCodecSessionFactory.EncoderFormat high = keys(0, 0, 35, true, 0x2000);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCProfileHigh, high.profile.intValue());
+        assertEquals(0x2000, high.level.intValue());
+
+        final MediaCodecSessionFactory.EncoderFormat plain = keys(0, 0, 35, true, null);
+        assertNull(plain.profile);
+        assertNull(plain.level);
+
+        final VideoSettings hevcSettings = new VideoSettings(0, VideoCodec.H265, 0, 0, VideoSettings.DEFAULT_BITRATE, 0);
+        final MediaCodecSessionFactory.EncoderFormat hevc = MediaCodecSessionFactory.formatKeys(display(120_000),
+                hevcSettings, 35, true, VideoCodec.H265, 0x2000);
+        assertNull(hevc.profile);
+        assertNull(hevc.level);
+    }
+
+    @Test
+    void r10ARejectedHighProfileKeepsTheLowLatencyFallbackAndEndsWithoutAProfile() {
+        assertEquals(List.of(
+                new MediaCodecSessionFactory.EncoderSetup(true, true),
+                new MediaCodecSessionFactory.EncoderSetup(true, false),
+                new MediaCodecSessionFactory.EncoderSetup(false, false)),
+                MediaCodecSessionFactory.encoderSetups(true, true));
+        assertEquals(List.of(
+                new MediaCodecSessionFactory.EncoderSetup(true, false),
+                new MediaCodecSessionFactory.EncoderSetup(false, false)),
+                MediaCodecSessionFactory.encoderSetups(true, false));
+        assertEquals(List.of(
+                new MediaCodecSessionFactory.EncoderSetup(false, true),
+                new MediaCodecSessionFactory.EncoderSetup(false, false)),
+                MediaCodecSessionFactory.encoderSetups(false, true));
+        assertEquals(List.of(new MediaCodecSessionFactory.EncoderSetup(false, false)),
+                MediaCodecSessionFactory.encoderSetups(false, false));
+    }
+
+    @Test
+    void r10TheReportedProfileIsNamed() {
+        assertEquals("High",
+                MediaCodecSessionFactory.profileName("video/avc", MediaCodecInfo.CodecProfileLevel.AVCProfileHigh));
+        assertEquals("8", MediaCodecSessionFactory.profileName("video/hevc", 8));
     }
 }

@@ -89,6 +89,8 @@ public:
 
     void setTouchWaitLimit(std::chrono::microseconds limit) noexcept;
 
+    bool requestKeyFrameIfDue();
+
     template <typename M>
     bool send(const M& message)
     {

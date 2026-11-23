@@ -19,7 +19,9 @@ public final class VideoStreamer implements Runnable {
 
     static final long FIRST_FRAME_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(2);
     static final int MAX_STREAM_RETRIES = 2;
-    static final int FRAMES_WITHOUT_KEY_FRAME = 30;
+    static final long KEY_FRAME_REQUEST_MERGE_US = TimeUnit.MILLISECONDS.toMicros(500);
+    static final long KEY_FRAME_RESPONSE_TIMEOUT_US = TimeUnit.SECONDS.toMicros(1);
+    static final int KEY_FRAME_RESPONSE_STRIKES = 2;
     static final int MAX_UNRESPONSIVE_ENCODERS = 16;
 
     private static final Set<String> unresponsiveEncoders = new LinkedHashSet<>();
@@ -73,6 +75,9 @@ public final class VideoStreamer implements Runnable {
     private VideoSettings ladderSettings;
     private int streamRetries;
     private String lastFailure = "";
+    private long keyFrameRequestUs;
+    private boolean keyFrameRequestPending;
+    private int mergedKeyFrameRequests;
 
     VideoStreamer(EncodingSession.Factory factory, List<Encoder> encoders, EncoderLadder.SizeSupport sizeSupport,
                   DisplaySource displays, VideoPackets.Sink sink, SessionCounter counter, Listener listener,
@@ -115,9 +120,34 @@ public final class VideoStreamer implements Runnable {
 
     public void requestKeyFrame() {
         synchronized (lock) {
-            if (current != null) {
-                current.requestKeyFrame();
-                keyFrameRequests.incrementAndGet();
+            requestKeyFrameLocked();
+        }
+    }
+
+    private void requestKeyFrameLocked() {
+        if (current == null) {
+            return;
+        }
+        final long nowUs = MediaClock.nowUs();
+        if (keyFrameRequestPending && nowUs - keyFrameRequestUs < KEY_FRAME_REQUEST_MERGE_US) {
+            ++mergedKeyFrameRequests;
+            return;
+        }
+        keyFrameRequestPending = true;
+        keyFrameRequestUs = nowUs;
+        current.requestKeyFrame();
+        keyFrameRequests.incrementAndGet();
+    }
+
+    private void keyFrameArrived(int session) {
+        synchronized (lock) {
+            if (!keyFrameRequestPending) {
+                return;
+            }
+            keyFrameRequestPending = false;
+            if (mergedKeyFrameRequests > 0) {
+                Log.d("video session " + session + ": merged " + mergedKeyFrameRequests + " key frame requests");
+                mergedKeyFrameRequests = 0;
             }
         }
     }
@@ -128,6 +158,8 @@ public final class VideoStreamer implements Runnable {
             if (current != null) {
                 current.setPaused(newPaused);
                 if (!newPaused) {
+                    keyFrameRequestPending = true;
+                    keyFrameRequestUs = MediaClock.nowUs();
                     current.requestKeyFrame();
                     keyFrameRequests.incrementAndGet();
                 }
@@ -197,6 +229,8 @@ public final class VideoStreamer implements Runnable {
                     return;
                 }
                 current = session;
+                keyFrameRequestPending = false;
+                mergedKeyFrameRequests = 0;
                 if (resetRequested) {
                     session.interrupt();
                 }
@@ -230,7 +264,8 @@ public final class VideoStreamer implements Runnable {
         final boolean judgeKeyFrameRequests = !ignoresKeyFrameRequests(attempt.encoder());
         boolean formatReported = false;
         long handledRequests = keyFrameRequests.get();
-        int framesSinceRequest = 0;
+        long keyFrameWaitStartUs = 0;
+        int unresponsiveStrikes = 0;
         boolean awaitingKeyFrame = false;
         boolean frameSeen = false;
         while (true) {
@@ -278,15 +313,19 @@ public final class VideoStreamer implements Runnable {
                         final long requests = keyFrameRequests.get();
                         if (requests != handledRequests) {
                             handledRequests = requests;
-                            framesSinceRequest = 0;
-                            awaitingKeyFrame = true;
+                            if (!awaitingKeyFrame) {
+                                awaitingKeyFrame = true;
+                                keyFrameWaitStartUs = output.readyUs;
+                            }
                         }
                         if (output.keyFrame) {
                             awaitingKeyFrame = false;
-                            framesSinceRequest = 0;
-                        } else if (awaitingKeyFrame && judgeKeyFrameRequests) {
-                            ++framesSinceRequest;
-                            if (framesSinceRequest >= FRAMES_WITHOUT_KEY_FRAME) {
+                            unresponsiveStrikes = 0;
+                            keyFrameArrived(number);
+                        } else if (awaitingKeyFrame && judgeKeyFrameRequests
+                                && output.readyUs - keyFrameWaitStartUs >= KEY_FRAME_RESPONSE_TIMEOUT_US) {
+                            keyFrameWaitStartUs = output.readyUs;
+                            if (++unresponsiveStrikes >= KEY_FRAME_RESPONSE_STRIKES) {
                                 ignoreKeyFrameRequest(attempt);
                                 return;
                             }
