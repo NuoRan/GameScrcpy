@@ -637,10 +637,11 @@ TEST_CASE("sessions opened and closed in a row leave nothing behind (SES-004, th
         }
     }
     const double memory = privateMegabytes();
-    MESSAGE(std::format("{} of the 100 sessions the acceptance asks for; handles {} after the first, {} after the last; "
-                        "private memory {:.1f} MB, then {:.1f} MB (set GS_SESSION_TEST_CYCLES or GS_ENDURANCE_ROUNDS "
-                        "for the acceptance run)",
-                        g_cycles, baseline, handleCount(), baselineMemory, memory));
+    const bool acceptanceRun = g_cycles >= 100;
+    MESSAGE(std::format("{} session(s): {} of the 100 the acceptance asks for; handles {} after the first, {} after the "
+                        "last; private memory {:.1f} MB, then {:.1f} MB",
+                        acceptanceRun ? "an acceptance run with" : "a quick run, not the acceptance, with", g_cycles,
+                        baseline, handleCount(), baselineMemory, memory));
     CHECK(sessionThreads() == 0);
     CHECK(handleCount() <= baseline + 16);
 #if !defined(__SANITIZE_ADDRESS__)
@@ -675,10 +676,11 @@ TEST_CASE("launches in a row never race the server's readiness (SES-007, the acc
     CHECK(serverGone(g_serial));
     if (!streamingMs.empty()) {
         std::ranges::sort(streamingMs);
-        MESSAGE(std::format("{} of the 1000 launches the acceptance asks for: start to streaming min {:.0f} ms, median "
-                            "{:.0f} ms, max {:.0f} ms (set GS_SESSION_TEST_LAUNCHES or GS_ENDURANCE_ROUNDS for the "
-                            "acceptance run)",
-                            g_launches, streamingMs.front(), streamingMs[streamingMs.size() / 2], streamingMs.back()));
+        MESSAGE(std::format("{} {} launch(es): {} of the 1000 the acceptance asks for; start to streaming min {:.0f} ms, "
+                            "median {:.0f} ms, max {:.0f} ms",
+                            g_launches >= 1000 ? "an acceptance run with" : "a quick run, not the acceptance, with",
+                            g_launches, g_launches, streamingMs.front(), streamingMs[streamingMs.size() / 2],
+                            streamingMs.back()));
     }
 }
 
