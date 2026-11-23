@@ -7,7 +7,6 @@
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
-#include <gs/bp/Nodes.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
@@ -601,94 +600,66 @@ std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, c
 
 namespace {
 
-QString blueprintKeyText(std::string_view key)
+QString rowText(const nlohmann::ordered_json& row, std::string_view key)
 {
-    const bp::Labels* labels = blueprintLabels();
-    if (labels != nullptr) {
-        const std::string text = labels->text(key);
-        if (!text.empty()) {
-            return QString::fromStdString(text);
-        }
-        const std::string english = labels->english(key);
-        if (!english.empty()) {
-            return QString::fromStdString(english);
-        }
+    const auto found = row.find(std::string(key));
+    if (found == row.end() || !found->is_string()) {
+        return {};
     }
-    const std::size_t colon = key.find(':');
-    return QString::fromStdString(std::string(colon == std::string_view::npos ? key : key.substr(colon + 1)));
+    return QString::fromStdString(found->get<std::string>());
 }
 
-bool labelKey(const QString& text)
-{
-    if (!text.contains(u':') || text.contains(u' ')) {
-        return false;
-    }
-    for (const QChar letter : text) {
-        if (!letter.isLetterOrNumber() && letter != u':' && letter != u'_' && letter != u'.') {
-            return false;
-        }
-    }
-    return true;
-}
-
-struct BlueprintDocument {
-    std::optional<bp::Asset> asset;
-    std::shared_ptr<const bp::Context> context;
+struct BlueprintProblems {
+    std::map<std::array<QString, 4>, nlohmann::ordered_json> rows;
 };
+
+std::optional<BlueprintProblems> readBlueprintProblems(const QString& folder, const QString& file)
+{
+    QFile document(QDir(folder).absoluteFilePath(file));
+    if (!document.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    bp::ReadResult read = bp::readAsset(document.readAll().toStdString());
+    if (!read.asset) {
+        return std::nullopt;
+    }
+    std::shared_ptr<bp::Context> context =
+        bp::readContext(toPath(folder), file.toStdString(), blueprintApi(), blueprintLabels());
+    if (context == nullptr) {
+        return std::nullopt;
+    }
+    if (ComponentLibrary* library = ComponentLibrary::instance()) {
+        library->refineComponentContext(*context);
+    }
+    const bp::Blueprint blueprint(std::make_shared<const bp::Asset>(std::move(*read.asset)), context);
+    BlueprintProblems made;
+    for (const nlohmann::ordered_json& row : blueprint.results()) {
+        made.rows[{rowText(row, "code"), rowText(row, "page"), rowText(row, "node"), rowText(row, "pin")}] = row;
+    }
+    return made;
+}
 
 void resolveBlueprintProblems(const QString& folder, std::vector<ScriptProblem>& problems)
 {
-    std::map<QString, BlueprintDocument> documents;
+    std::map<QString, std::optional<BlueprintProblems>> files;
     for (ScriptProblem& problem : problems) {
-        if (problem.source != QStringLiteral("blueprint") || problem.node.isEmpty() || problem.file.isEmpty()) {
+        if (problem.source != QStringLiteral("blueprint") || problem.file.isEmpty()) {
             continue;
         }
-        auto document = documents.find(problem.file);
-        if (document == documents.end()) {
-            BlueprintDocument made;
-            QFile file(QDir(folder).absoluteFilePath(problem.file));
-            if (file.open(QIODevice::ReadOnly)) {
-                bp::ReadResult read = bp::readAsset(file.readAll().toStdString());
-                if (read.asset) {
-                    made.asset = std::move(*read.asset);
-                    made.context =
-                        bp::readContext(toPath(folder), problem.file.toStdString(), plainApi(), blueprintLabels());
-                }
-            }
-            document = documents.emplace(problem.file, std::move(made)).first;
+        if (!files.contains(problem.file)) {
+            files.emplace(problem.file, readBlueprintProblems(folder, problem.file));
         }
-        if (!document->second.asset || document->second.context == nullptr) {
+        const auto known = files.find(problem.file);
+        if (known == files.end() || !known->second.has_value()) {
             continue;
         }
-        const bp::Asset& asset = *document->second.asset;
-        const bp::Graph* graph =
-            problem.graph.isEmpty() ? nullptr : bp::findGraph(asset, problem.graph.toStdString());
-        const bp::Node* node = graph != nullptr ? bp::findNode(*graph, problem.node.toStdString()) : nullptr;
-        if (graph == nullptr || node == nullptr) {
+        const auto row = known->second->rows.find({problem.code, problem.graph, problem.node, problem.pin});
+        if (row == known->second->rows.end()) {
             continue;
         }
-        const bp::NodeSpec spec = bp::specOf(asset, *graph, *node, *document->second.context);
-        QString pinLabel;
-        for (const bp::PinSpec& pin : spec.inputs) {
-            if (pin.id == problem.pin.toStdString()) {
-                pinLabel = QString::fromStdString(pin.label.empty() ? pin.id : pin.label);
-            }
-        }
-        const QString title = QString::fromStdString(spec.title);
-        const QString page = QString::fromStdString(graph->name);
-        QString why = labelKey(problem.message) ? blueprintKeyText(problem.message.toStdString()) : problem.message;
-        why.replace(QStringLiteral("%1"), pinLabel.isEmpty() ? title : pinLabel);
-        QStringList parts;
-        if (!why.isEmpty()) {
-            parts << why;
-        }
-        if (!title.isEmpty()) {
-            parts << title;
-        }
-        if (!page.isEmpty()) {
-            parts << page;
-        }
-        problem.message = parts.join(QStringLiteral(" \u00B7 "));
+        problem.message = rowText(row->second, "text");
+        problem.title = rowText(row->second, "title");
+        problem.pageTitle = rowText(row->second, "pageTitle");
     }
 }
 

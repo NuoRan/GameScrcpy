@@ -599,11 +599,13 @@ TEST_CASE("R10: a blueprint problem from gs check shows the block and the page w
     CHECK(problem.node == QStringLiteral("n2"));
     CHECK(problem.pin == QStringLiteral("text"));
     CHECK(problem.code == QStringLiteral("bp.requiredPin"));
+    CHECK(problem.title == QStringLiteral("Print String"));
+    CHECK(problem.pageTitle == QStringLiteral("Events"));
+    CHECK(problem.message.contains(QStringLiteral("Text")));
     CHECK_FALSE(problem.message.contains(QStringLiteral("diag:")));
     CHECK_FALSE(problem.message.contains(QStringLiteral("n2")));
-    CHECK(problem.message.contains(QStringLiteral("Print String")));
-    CHECK(problem.message.contains(QStringLiteral("Events")));
-    CHECK(problem.message.contains(QStringLiteral("Text")));
+    CHECK_FALSE(problem.title.contains(QStringLiteral("n2")));
+    CHECK_FALSE(problem.pageTitle.contains(QStringLiteral("g1")));
 }
 
 TEST_CASE("Add logic writes a starter logic.ts and the tsconfig.json of gs new --profile, and never overwrites (M9)")
