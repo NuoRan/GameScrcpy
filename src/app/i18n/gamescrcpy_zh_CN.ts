@@ -16,6 +16,14 @@
         <translation>Windows 上的 Android 投屏、键位映射与自动化工具，基于 Apache License 2.0 开源。</translation>
     </message>
     <message>
+        <source>Author on Bilibili</source>
+        <translation>作者的 B 站主页</translation>
+    </message>
+    <message>
+        <source>Terms of use</source>
+        <translation>使用须知</translation>
+    </message>
+    <message>
         <source>Diagnostics</source>
         <translation>诊断信息</translation>
     </message>
@@ -9061,12 +9069,12 @@
         <translation>帮助 手册 指南 文章 问题 故障 排查 常见问题 脚本 接口 参考</translation>
     </message>
     <message>
-        <source>Getting started</source>
-        <translation>使用引导</translation>
+        <source>Guided tours</source>
+        <translation>引导</translation>
     </message>
     <message>
-        <source>guide welcome tutorial help usb debugging developer options first run</source>
-        <translation>引导 欢迎 教程 帮助 新手 USB 调试 开发者选项 首次使用</translation>
+        <source>guide tours walkthrough replay welcome tutorial getting started usb debugging developer options first run</source>
+        <translation>引导 教程 演示 重播 欢迎 入门 上手 USB 调试 开发者选项 首次运行</translation>
     </message>
     <message>
         <source>Command palette</source>
@@ -9826,6 +9834,41 @@
     <message>
         <source>Cancel</source>
         <translation>取消</translation>
+    </message>
+</context>
+<context>
+    <name>DisclaimerDialog</name>
+    <message>
+        <source>Before you use GameScrcpy</source>
+        <translation>使用须知</translation>
+    </message>
+    <message>
+        <source>Agree and continue</source>
+        <translation>同意并继续</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>退出</translation>
+    </message>
+    <message>
+        <source>GameScrcpy is free, open-source software, provided as is and without warranty of any kind.</source>
+        <translation>GameScrcpy 是免费的开源软件，按“现状”提供，不附带任何形式的保证。</translation>
+    </message>
+    <message>
+        <source>You are responsible for how you use it. Some games and apps forbid mirroring, key mapping, automation or modified input in their terms, and using GameScrcpy with them can get your account restricted or banned. Check the rules of what you play.</source>
+        <translation>使用方式由你自己负责。有些游戏和应用的条款禁止投屏、键位映射、自动化或修改输入，在其中使用 GameScrcpy 可能导致账号被限制或封禁。请先了解你所玩游戏的规则。</translation>
+    </message>
+    <message>
+        <source>Do not use it to cheat, to break the law, or to control a device you do not own or are not allowed to use. Scripts, blueprints and extensions can control your phone and read data such as its clipboard: only use ones you trust.</source>
+        <translation>不要用它作弊、违反法律，或控制你不拥有、未获授权使用的设备。脚本、蓝图和扩展可以操作手机、读取剪贴板等数据，只使用你信任的来源。</translation>
+    </message>
+    <message>
+        <source>To the extent the law allows, the authors are not liable for any loss or damage that comes from using it.</source>
+        <translation>在法律允许的范围内，作者不对因使用本软件造成的任何损失或损害承担责任。</translation>
+    </message>
+    <message>
+        <source>GameScrcpy runs on your computer and does not send your data anywhere unless you turn on a feature that does, such as the AI assistant, which sends what you ask to the service you set up.</source>
+        <translation>GameScrcpy 在你的电脑上运行，除非你打开了会联网的功能（例如 AI 小助手会把你的提问发给你设置的服务），否则不会把你的数据发到任何地方。</translation>
     </message>
 </context>
 <context>
@@ -14024,6 +14067,14 @@
         <translation>Windows 上的 Android 投屏、键位映射与自动化工具，基于 Apache License 2.0 开源。</translation>
     </message>
     <message>
+        <source>Author on Bilibili</source>
+        <translation>作者的 B 站主页</translation>
+    </message>
+    <message>
+        <source>Terms of use</source>
+        <translation>使用须知</translation>
+    </message>
+    <message>
         <source>An AI connection is waiting for you</source>
         <translation>AI 连接在等你确认</translation>
     </message>
@@ -14684,6 +14735,10 @@
     <message>
         <source>No picture</source>
         <translation>无画面</translation>
+    </message>
+    <message>
+        <source>Apply a profile first</source>
+        <translation>先应用一个方案</translation>
     </message>
     <message>
         <source>AI assistant bubble</source>
@@ -23368,8 +23423,8 @@
         <translation>每天定时签到模板</translation>
     </message>
     <message>
-        <source>Opens an app, waits for its check-in button and taps it, then waits for the picture that shows it worked and writes the result to the log. To make it your own, enter your game&apos;s package name and put pictures from your game in place of the two in its res folder, which are stand-ins from the demo recording; then choose Every day under How it starts: the time is already 09:00.</source>
-        <translation>打开一个应用，等签到按钮出现后点它，再等表示签到成功的图出现，并把结果写进日志。改成你自己的：填上游戏的包名，把 res 文件夹里的两张图换成你游戏里的（自带的是从演示录像里截的替身），再在“怎么开始”里选“每天”：时间已经是 09:00。</translation>
+        <source>Opens an app, waits for its check-in button and taps it, then waits for the picture that shows it worked and writes the result to the log. To make it your own, enter your game&apos;s package name and put pictures from your game in place of the two in its res folder, which are stand-ins from the demo recording. It runs every day at 09:00; change that under How it starts.</source>
+        <translation>打开一个应用，等签到按钮出现后点它，再等表示签到成功的图出现，并把结果写进日志。改成你自己的：填上游戏的包名，把 res 文件夹里的两张图换成你游戏里的（自带的是从演示录像里截的替身）。它每天 09:00 运行，可以在“怎么开始”里改。</translation>
     </message>
     <message>
         <source>Picture</source>
@@ -23527,6 +23582,10 @@
     <message>
         <source>Edit logic</source>
         <translation>编辑逻辑</translation>
+    </message>
+    <message>
+        <source>Opening…</source>
+        <translation>正在打开…</translation>
     </message>
     <message>
         <source>Stop all</source>
@@ -23702,6 +23761,10 @@
     <message>
         <source>No tasks yet</source>
         <translation>还没有任务</translation>
+    </message>
+    <message>
+        <source>Choose a phone to run it on</source>
+        <translation>选择要运行它的手机</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -23930,6 +23993,49 @@
     </message>
 </context>
 <context>
+    <name>TourMenu</name>
+    <message>
+        <source>Devices</source>
+        <translation>设备</translation>
+    </message>
+    <message>
+        <source>The mirror window</source>
+        <translation>投屏窗口</translation>
+    </message>
+    <message>
+        <source>The key mapping editor</source>
+        <translation>键位编辑器</translation>
+    </message>
+    <message>
+        <source>The logic view</source>
+        <translation>逻辑视图</translation>
+    </message>
+    <message>
+        <source>Profiles</source>
+        <translation>方案</translation>
+    </message>
+    <message>
+        <source>Tasks</source>
+        <translation>任务</translation>
+    </message>
+    <message>
+        <source>Extensions</source>
+        <translation>扩展</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>The AI assistant</source>
+        <translation>AI 小助手</translation>
+    </message>
+    <message>
+        <source>Getting started</source>
+        <translation>使用引导</translation>
+    </message>
+</context>
+<context>
     <name>TourOverlay</name>
     <message>
         <source>Step %1 of %2</source>
@@ -24148,6 +24254,14 @@
     <message>
         <source>Close the panel</source>
         <translation>关闭面板</translation>
+    </message>
+</context>
+<context>
+    <name>UiTable</name>
+    <message>
+        <source>, </source>
+        <comment>list separator</comment>
+        <translation>、</translation>
     </message>
 </context>
 <context>
@@ -24506,6 +24620,10 @@
     <message>
         <source>Templates</source>
         <translation>模板</translation>
+    </message>
+    <message>
+        <source>Deleted %1</source>
+        <translation>已删除 %1</translation>
     </message>
     <message>
         <source>Regions</source>
