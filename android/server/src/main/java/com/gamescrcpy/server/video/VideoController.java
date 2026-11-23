@@ -83,7 +83,6 @@ public final class VideoController {
     private VideoSendQueue queue;
     private VideoStreamer streamer;
     private Thread thread;
-    private volatile FrameEndpoint control;
     private volatile ControlWriter writer;
     private volatile Current current;
     private int encodedLongSide;
@@ -126,13 +125,12 @@ public final class VideoController {
     }
 
     public void controlConnected(FrameEndpoint newControl) {
-        control = newControl;
-        writer = null;
-        announce();
+        final ControlWriter through = new ControlWriter();
+        through.attach(newControl);
+        controlConnected(through);
     }
 
-    public void controlConnected(FrameEndpoint newControl, ControlWriter through) {
-        control = newControl;
+    public void controlConnected(ControlWriter through) {
         writer = through;
         announce();
     }
@@ -458,7 +456,6 @@ public final class VideoController {
             synchronized (this) {
                 previous = detach();
                 channel = null;
-                control = null;
                 writer = null;
             }
             awaitEnd(previous);
@@ -573,16 +570,6 @@ public final class VideoController {
         final ControlWriter through = writer;
         if (through != null) {
             through.write(notice);
-            return;
-        }
-        final FrameEndpoint target = control;
-        if (target == null) {
-            return;
-        }
-        try {
-            target.write(notice);
-        } catch (IOException e) {
-            Log.w("the control channel broke: a notice did not go out (" + e.getMessage() + ")", e);
         }
     }
 

@@ -266,7 +266,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     @Override
     public void controlConnected(FrameEndpoint newControl) {
         control.attach(newControl);
-        video.controlConnected(newControl, control);
+        video.controlConnected(control);
         input.connected();
         if (clipboard != null) {
             clipboard.controlConnected();
