@@ -402,7 +402,7 @@ TEST_CASE("R10: turning the screen off again still reaches a phone the reported 
     CHECK(rig.stop());
 }
 
-TEST_CASE("R10: a picture that waits for a key frame asks for one every second and stops once it decodes")
+TEST_CASE("R10: a picture the decoder cannot use asks the session for a key frame every 500 ms until one decodes")
 {
     const Application application;
     session::test::FakeServerOptions options;
@@ -413,7 +413,7 @@ TEST_CASE("R10: a picture that waits for a key frame asks for one every second a
     rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
 
     const auto requests = [&rig] { return rig.device().received<protocol::RequestKeyFrame>().size(); };
-    REQUIRE(settle([&requests] { return requests() >= 3; }, 10s));
+    REQUIRE(settle([&requests] { return requests() >= 4; }, 5s));
 
     for (const protocol::Bytes& packet : recordedVideo()) {
         REQUIRE(rig.device().sendVideoBytes(packet));
@@ -422,6 +422,28 @@ TEST_CASE("R10: a picture that waits for a key frame asks for one every second a
 
     const std::size_t asked = requests();
     CHECK_FALSE(settle([&requests, asked] { return requests() > asked; }, 2s));
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R10: a server that starts its session over instead of resuming asks the app to reset its input")
+{
+    const Application application;
+    Rig rig;
+    bool restarted = false;
+    QObject::connect(&rig.controller(), &SessionController::restarted, &rig.controller(),
+                     [&restarted] { restarted = true; });
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    rig.device().startOver();
+    rig.device().dropControl();
+    REQUIRE(settle([&restarted] { return restarted; }, 20s));
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+    const std::vector<bool> resumed = rig.device().resumedFlags();
+    REQUIRE(resumed.size() >= 2);
+    CHECK_FALSE(resumed[0]);
+    CHECK_FALSE(resumed[1]);
 
     CHECK(rig.stop());
 }

@@ -226,3 +226,29 @@ TEST_CASE("R10: the gate reports when the wait for a key frame starts and when a
     CHECK(*decision.keyFrameWait);
     CHECK_FALSE(decision.deliver);
 }
+
+TEST_CASE("R10: need puts the gate in the wait at once, asks at once, and reports when the next request is due")
+{
+    KeyFrameGate gate;
+    CHECK_FALSE(gate.nextRequestUs());
+    CHECK_FALSE(gate.requestDue(1'000'000));
+
+    CHECK(gate.need(1'000'000));
+    CHECK(gate.waiting());
+    CHECK_FALSE(gate.need(1'100'000));
+    REQUIRE(gate.nextRequestUs());
+    CHECK(*gate.nextRequestUs() == 1'500'000);
+    CHECK_FALSE(gate.requestDue(1'499'999));
+    CHECK(gate.requestDue(1'500'000));
+
+    gate.noteRequest(1'500'000);
+    CHECK(*gate.nextRequestUs() == 2'000'000);
+
+    const auto decision = gate.admit(frame(true, 0), 0, 2'100'000);
+    CHECK(decision.deliver);
+    REQUIRE(decision.stall);
+    CHECK(decision.stall->keyFrameRequests == 2);
+    CHECK_FALSE(gate.nextRequestUs());
+    CHECK(gate.need(2'200'000));
+    CHECK(*gate.nextRequestUs() == 2'700'000);
+}

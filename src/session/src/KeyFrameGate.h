@@ -33,12 +33,9 @@ public:
             if (lostBefore == 0 || keyFrame) {
                 return decision;
             }
-            m_waiting = true;
-            m_sinceUs = nowUs;
-            m_lost = 0;
-            m_requests = 0;
+            need(nowUs);
             decision.keyFrameWait = true;
-            ask(decision, nowUs);
+            decision.askKeyFrame = true;
         } else if (!keyFrame && requestDue(nowUs)) {
             ask(decision, nowUs);
         }
@@ -59,6 +56,27 @@ public:
     [[nodiscard]] bool requestDue(std::int64_t nowUs) const noexcept
     {
         return m_waiting && nowUs - m_askedUs >= kRequestSpacingUs;
+    }
+
+    [[nodiscard]] std::optional<std::int64_t> nextRequestUs() const noexcept
+    {
+        if (!m_waiting) {
+            return std::nullopt;
+        }
+        return m_askedUs + kRequestSpacingUs;
+    }
+
+    bool need(std::int64_t nowUs) noexcept
+    {
+        if (m_waiting) {
+            return false;
+        }
+        m_waiting = true;
+        m_sinceUs = nowUs;
+        m_lost = 0;
+        m_requests = 0;
+        noteRequest(nowUs);
+        return true;
     }
 
     void noteRequest(std::int64_t nowUs) noexcept

@@ -472,3 +472,20 @@ TEST_CASE("a reader that falls behind holds the sender back without losing anyth
     CHECK(b.received == a.sent);
     CHECK(a.stream.settled());
 }
+
+TEST_CASE("R10: a segment the datagram has no room for stays unsent and goes out with the next poll")
+{
+    Peer a(Kind::Bulk);
+    a.write(pattern(protocol::kMaxBulkSegment, 1));
+    a.write(pattern(20, 2));
+
+    const auto first = copy(a.stream.poll(t0));
+    CHECK(seqsOf(Kind::Bulk, first) == std::vector<std::uint32_t>{0});
+    CHECK(a.stream.stats().segmentsSent == 1);
+
+    const auto second = copy(a.stream.poll(t0));
+    CHECK(seqsOf(Kind::Bulk, second) == std::vector<std::uint32_t>{1});
+    CHECK(a.stream.stats().segmentsSent == 2);
+    CHECK(a.stream.inFlight() == 2);
+    CHECK(a.stream.poll(t0).empty());
+}

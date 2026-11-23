@@ -1867,6 +1867,8 @@ void DeviceManager::connectDevice(const QString& serial)
                 });
         connect(row.controller, &SessionController::stateChanged, this,
                 [this, serial](const session::SessionState& state) { sessionChanged(serial, state); });
+        connect(row.controller, &SessionController::restarted, this,
+                [this, serial] { resetInputAfterRestart(serial); });
         connect(row.controller, &SessionController::transportUsed, this, [this, serial](session::TransportKind kind) {
             const int at = indexOf(serial);
             if (at >= 0) {
@@ -7123,6 +7125,17 @@ void DeviceManager::releaseInput(const QString& serial)
     m_input->setTarget({}, nullptr, 0);
 }
 
+void DeviceManager::resetInputAfterRestart(const QString& serial)
+{
+    const int index = indexOf(serial);
+    if (index < 0 || m_input == nullptr) {
+        return;
+    }
+    qInfo("the session of %s started over on the phone: the keys and fingers held on it are released",
+          qUtf8Printable(serial));
+    m_input->resetInput(channelOf(m_rows[static_cast<std::size_t>(index)]));
+}
+
 void DeviceManager::syncCompanion(Row& row)
 {
     if (row.controller == nullptr && (noPictureOf(row) || row.aoaOnly)) {
@@ -8606,6 +8619,7 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
 
     connect(controller, &SessionController::stateChanged, this,
             [this, key](const session::SessionState& state) { appDisplayChanged(key, state); });
+    connect(controller, &SessionController::restarted, this, [this, key] { resetInputAfterRestart(key); });
     connect(controller, &SessionController::transportUsed, this, [this, key](session::TransportKind kind) {
         const int index = indexOf(key);
         if (index >= 0) {

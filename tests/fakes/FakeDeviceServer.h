@@ -115,6 +115,12 @@ public:
         m_answerPings = answer;
     }
 
+    void startOver()
+    {
+        const std::lock_guard lock(m_mutex);
+        m_hadSession = false;
+    }
+
     void dropControl()
     {
         const std::lock_guard lock(m_mutex);
@@ -142,6 +148,12 @@ public:
         const auto frame = protocol::encodeFrame(message);
         const std::lock_guard lock(m_mutex);
         return frame && m_bulk != INVALID_SOCKET && writeAll(m_bulk, *frame);
+    }
+
+    bool sendBulkBytes(std::span<const std::uint8_t> bytes)
+    {
+        const std::lock_guard lock(m_mutex);
+        return m_bulk != INVALID_SOCKET && writeAll(m_bulk, bytes);
     }
 
     bool sendVideoBytes(std::span<const std::uint8_t> bytes)

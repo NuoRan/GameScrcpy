@@ -521,6 +521,16 @@ void InputHost::forget(const ControlChannel* channel, Microseconds now)
     followPad(now);
 }
 
+void InputHost::resetInput(const ControlChannel* channel, Microseconds now)
+{
+    Lane* lane = find(channel);
+    if (lane == nullptr) {
+        return;
+    }
+    endTouches(*lane, now);
+    release(*lane, now);
+}
+
 bool InputHost::pressControl(const ControlChannel* channel, std::string_view id, bool down, Microseconds now)
 {
     Lane* lane = find(channel);
