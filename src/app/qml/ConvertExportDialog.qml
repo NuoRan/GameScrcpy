@@ -11,6 +11,7 @@ FileDialog {
     property string converterTitle
     property string source
     property string sourceName
+    property string purpose: "recordings"
     property int ticket: 0
     readonly property Connections results: Connections {
         target: Converters
@@ -32,11 +33,15 @@ FileDialog {
         dialog.sourceName = exportName
         dialog.defaultSuffix = entry.to
         dialog.nameFilters = [entry.title + " (*." + entry.to + ")"]
+        DialogFolders.apply(dialog, dialog.purpose)
         dialog.selectedFile = exportName.replace(/[\\/:*?"<>|]/g, "-").trim() + "." + entry.to
         dialog.open()
     }
 
     title: qsTr("Export %1 as %2").arg(dialog.sourceName).arg(dialog.converterTitle)
     fileMode: FileDialog.SaveFile
-    onAccepted: dialog.ticket = Converters.exportTo(dialog.converter, dialog.source, dialog.selectedFile.toString())
+    onAccepted: {
+        DialogFolders.remember(dialog, dialog.purpose)
+        dialog.ticket = Converters.exportTo(dialog.converter, dialog.source, dialog.selectedFile.toString())
+    }
 }

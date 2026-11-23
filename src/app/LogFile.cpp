@@ -6,6 +6,17 @@
 
 namespace gs::app {
 
+ClipboardLogLine clipboardLogLine(std::string_view message) noexcept
+{
+    if (message == "Retrying to obtain clipboard.") {
+        return ClipboardLogLine::Retry;
+    }
+    if (message == "Unable to obtain clipboard.") {
+        return ClipboardLogLine::GiveUp;
+    }
+    return ClipboardLogLine::Other;
+}
+
 LogFile::LogFile(std::filesystem::path directory, std::string name, std::uintmax_t maxBytes, int keep)
     : m_directory(std::move(directory)),
       m_name(std::move(name)),

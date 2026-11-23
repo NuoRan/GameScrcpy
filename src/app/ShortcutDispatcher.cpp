@@ -157,7 +157,7 @@ bool ShortcutDispatcher::eventFilter(QObject* watched, QEvent* event)
             return false;
         }
         const QQuickItem* focus = window->activeFocusItem();
-        if (listOpen(focus) || modalOpen(*window) ||
+        if (insidePopup(focus) || listOpen(focus) || modalOpen(*window) ||
             (focus != nullptr && focus->flags().testFlag(QQuickItem::ItemAcceptsInputMethod))) {
             return false;
         }

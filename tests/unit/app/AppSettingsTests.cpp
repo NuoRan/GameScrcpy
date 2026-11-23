@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QUrl>
 #include <QVariant>
 #include <QVariantMap>
 
@@ -241,6 +242,38 @@ TEST_CASE("a global value is reported once, and appearance changes are reported 
     CHECK_FALSE(settings.setValue(kMaxFps, -1));
     CHECK(values == 2);
     CHECK(appearance == 1);
+}
+
+TEST_CASE("R10: each file dialog purpose keeps its own last folder and that is not one of the settings")
+{
+    const TemporaryDirectory directory;
+    {
+        int values = 0;
+        AppSettings settings(directory.path());
+        count(settings, &AppSettings::valuesChanged, values);
+        CHECK(settings.dialogFolder(QStringLiteral("recordings")).isEmpty());
+        const QUrl recordings = QUrl::fromLocalFile(QStringLiteral("D:/Recordings"));
+        const QUrl profiles = QUrl::fromLocalFile(QStringLiteral("D:/Profiles"));
+        settings.rememberDialogFolder(QStringLiteral("recordings"), recordings);
+        settings.rememberDialogFolder(QStringLiteral("profiles"), profiles);
+        CHECK(values == 0);
+        CHECK(settings.dialogFolder(QStringLiteral("recordings")) == recordings);
+        CHECK(settings.dialogFolder(QStringLiteral("profiles")) == profiles);
+        CHECK(settings.dialogFolder(QStringLiteral("extensions")).isEmpty());
+        CHECK(settings.dialogFolder(QStringLiteral("")).isEmpty());
+        settings.rememberDialogFolder(QStringLiteral("recordings"), QUrl());
+        CHECK(settings.dialogFolder(QStringLiteral("recordings")) == recordings);
+        for (const QString& path : settings.values().keys()) {
+            CHECK_FALSE(path.startsWith(QStringLiteral("folders")));
+        }
+    }
+    {
+        const AppSettings reloaded(directory.path());
+        CHECK(reloaded.dialogFolder(QStringLiteral("recordings"))
+              == QUrl::fromLocalFile(QStringLiteral("D:/Recordings")));
+        CHECK(reloaded.dialogFolder(QStringLiteral("profiles")) == QUrl::fromLocalFile(QStringLiteral("D:/Profiles")));
+        CHECK(reloaded.dialogFolder(QStringLiteral("apps")).isEmpty());
+    }
 }
 
 TEST_CASE("the status capsule is automatic by default, changed for every device at once, and stays changed (UI-007)")

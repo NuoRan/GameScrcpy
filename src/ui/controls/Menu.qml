@@ -5,6 +5,15 @@ import GameScrcpy.Theme
 T.Menu {
     id: control
 
+    readonly property int firstEnabledIndex: {
+        for (let index = 0; index < control.count; ++index) {
+            const item = control.itemAt(index)
+            if (item !== null && item.visible && item.enabled && item.activeFocusOnTab)
+                return index
+        }
+        return -1
+    }
+
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             contentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
@@ -39,6 +48,12 @@ T.Menu {
     background: PopupSurface {
         implicitWidth: Theme.size.menuMinWidth
         implicitHeight: Theme.size.menuItem
+    }
+
+    onOpened: {
+        if (!control.activeFocus)
+            control.forceActiveFocus(Qt.PopupFocusReason)
+        control.currentIndex = control.firstEnabledIndex
     }
 
     enter: Transition {

@@ -1880,7 +1880,7 @@ Item {
         onImportRequested: {
             startImport.nameFilters = Converters.importFilters("profile",
                                                                qsTr("Key mapping profiles (*.json *.gsprofile)"))
-            startImport.open()
+            DialogFolders.open(startImport, "profiles")
         }
         onCreated: internal.startOpened = false
         onCloseRequested: overlay.closeStart()
@@ -1893,9 +1893,12 @@ Item {
         title: qsTr("Import a profile")
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Key mapping profiles (*.json *.gsprofile)")]
-        onAccepted: overlay.importForStart(startPanel.game, [startImport.selectedFile],
-                                           Converters.filterConverter("profile",
-                                                                      startImport.selectedNameFilter.index))
+        onAccepted: {
+            DialogFolders.remember(startImport, "profiles")
+            overlay.importForStart(startPanel.game, [startImport.selectedFile],
+                                   Converters.filterConverter("profile",
+                                                              startImport.selectedNameFilter.index))
+        }
     }
 
     Connections {

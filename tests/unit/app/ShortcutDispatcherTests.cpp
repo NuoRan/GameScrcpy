@@ -19,6 +19,7 @@
 #include <QStringList>
 #include <QTest>
 #include <QVariant>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <memory>
@@ -147,6 +148,19 @@ Window {
         objectName: "toast"
         width: 50
         height: 20
+    }
+
+    T.Popup {
+        objectName: "focusPopup"
+        width: 100
+        height: 40
+
+        Item {
+            objectName: "popupProbe"
+            anchors.fill: parent
+            focus: true
+            Keys.onPressed: event => root.log += "popup " + event.key + ";"
+        }
     }
 }
 )";
@@ -521,6 +535,92 @@ TEST_CASE("R10: an Esc shortcut runs in a mirror window and gives way to typing,
     CHECK(fixture.log().size() == 4);
 }
 
+TEST_CASE("R10: Escape inside an open menu closes the menu instead of acting on the mirror window")
+{
+    Fixture fixture;
+    DeviceFacts phone;
+    phone.connected = true;
+    phone.serial = QStringLiteral("B");
+    fixture.host.list.push_back(phone);
+    fixture.mirror = QStringLiteral("B");
+    int asked = 0;
+    fixture.dispatcher.setEscapeAction([&asked](QQuickWindow&) {
+        ++asked;
+        return true;
+    });
+
+    fixture.press(Qt::Key_Escape);
+    CHECK(asked == 1);
+
+    QObject* popup = fixture.popup("focusPopup");
+    REQUIRE(popup != nullptr);
+    QMetaObject::invokeMethod(popup, "open");
+    REQUIRE(popup->property("visible").toBool());
+    QQuickItem* probe = fixture.item("popupProbe");
+    REQUIRE(probe != nullptr);
+    probe->forceActiveFocus();
+    REQUIRE(probe->hasActiveFocus());
+
+    fixture.press(Qt::Key_Escape);
+    CHECK(asked == 1);
+    CHECK(fixture.log() == QStringList{QStringLiteral("popup %1").arg(static_cast<int>(Qt::Key_Escape))});
+}
+
+TEST_CASE("R10: a plain key is recorded when it is released and a key with a modifier when it is pressed")
+{
+    QQuickWindow window;
+    window.resize(200, 120);
+    window.show();
+    auto* capture = new gs::app::KeyCapture;
+    capture->setParentItem(window.contentItem());
+    capture->setWidth(180);
+    capture->setHeight(40);
+    QSignalSpy captured(capture, &gs::app::KeyCapture::captured);
+
+    QKeyEvent press(QEvent::KeyPress, Qt::Key_P, Qt::NoModifier, QStringLiteral("p"));
+    QCoreApplication::sendEvent(capture, &press);
+    CHECK(captured.count() == 0);
+    QKeyEvent control(QEvent::KeyPress, Qt::Key_Control, Qt::ControlModifier);
+    QCoreApplication::sendEvent(capture, &control);
+    CHECK(captured.count() == 0);
+    QKeyEvent release(QEvent::KeyRelease, Qt::Key_P, Qt::ControlModifier, QStringLiteral("p"));
+    QCoreApplication::sendEvent(capture, &release);
+    REQUIRE(captured.count() == 1);
+    CHECK(captured.takeFirst().at(0).toString() == QStringLiteral("Ctrl+P"));
+
+    QKeyEvent chord(QEvent::KeyPress, Qt::Key_K, Qt::ControlModifier);
+    QCoreApplication::sendEvent(capture, &chord);
+    REQUIRE(captured.count() == 1);
+    CHECK(captured.takeFirst().at(0).toString() == QStringLiteral("Ctrl+K"));
+
+    QKeyEvent plain(QEvent::KeyPress, Qt::Key_J, Qt::NoModifier, QStringLiteral("j"));
+    QCoreApplication::sendEvent(capture, &plain);
+    CHECK(captured.count() == 0);
+    QKeyEvent up(QEvent::KeyRelease, Qt::Key_J, Qt::NoModifier, QStringLiteral("j"));
+    QCoreApplication::sendEvent(capture, &up);
+    REQUIRE(captured.count() == 1);
+    CHECK(captured.takeFirst().at(0).toString() == QStringLiteral("J"));
+}
+
+TEST_CASE("R10: the key capture box keeps the wheel from scrolling the page while it records")
+{
+    QQuickWindow window;
+    window.resize(200, 120);
+    window.show();
+    auto* capture = new gs::app::KeyCapture;
+    capture->setParentItem(window.contentItem());
+    capture->setWidth(180);
+    capture->setHeight(40);
+    const QPointF at(60, 20);
+    QWheelEvent wheel(at, at, QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(capture, &wheel);
+    CHECK(wheel.isAccepted());
+    capture->setEnabled(false);
+    QWheelEvent idle(at, at, QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(capture, &idle);
+    CHECK_FALSE(idle.isAccepted());
+}
+
 TEST_CASE("R10: KeyCapture records Esc when it is told to and cancels with it otherwise")
 {
     QQuickWindow window;
@@ -543,6 +643,9 @@ TEST_CASE("R10: KeyCapture records Esc when it is told to and cancels with it ot
     QKeyEvent again(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
     QCoreApplication::sendEvent(capture, &again);
     CHECK(cancelled.count() == 1);
+    CHECK(captured.count() == 0);
+    QKeyEvent againUp(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
+    QCoreApplication::sendEvent(capture, &againUp);
     REQUIRE(captured.count() == 1);
     CHECK(captured.takeFirst().at(0).toString() == QStringLiteral("Esc"));
 

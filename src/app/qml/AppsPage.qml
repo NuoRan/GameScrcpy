@@ -163,7 +163,7 @@ Item {
             iconName: "import"
             text: qsTr("Install APK…")
             enabled: AppCatalog.ready
-            onClicked: apkDialog.open()
+            onClicked: DialogFolders.open(apkDialog, "apps")
         }
 
         Button {
@@ -717,7 +717,10 @@ Item {
         title: qsTr("Install APK on %1").arg(AppCatalog.phoneName)
         fileMode: FileDialog.OpenFiles
         nameFilters: [qsTr("Android apps (*.apk)")]
-        onAccepted: AppCatalog.install(apkDialog.selectedFiles)
+        onAccepted: {
+            DialogFolders.remember(apkDialog, "apps")
+            AppCatalog.install(apkDialog.selectedFiles)
+        }
     }
 
     DropArea {

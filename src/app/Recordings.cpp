@@ -524,7 +524,7 @@ QString Recordings::location() const
 
 QUrl Recordings::locationUrl() const
 {
-    return QUrl::fromLocalFile(recordingsLocation(m_settings));
+    return ensureLocation();
 }
 
 QUrl Recordings::ensureLocation() const

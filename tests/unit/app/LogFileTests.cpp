@@ -48,6 +48,17 @@ TEST_CASE("log lines reach the file in order, and earlier runs are appended to")
     std::filesystem::remove_all(directory);
 }
 
+TEST_CASE("R10: Qt's clipboard retry warnings become one debug line and the retries are dropped")
+{
+    using gs::app::clipboardLogLine;
+    using gs::app::ClipboardLogLine;
+    CHECK(clipboardLogLine("Retrying to obtain clipboard.") == ClipboardLogLine::Retry);
+    CHECK(clipboardLogLine("Unable to obtain clipboard.") == ClipboardLogLine::GiveUp);
+    CHECK(clipboardLogLine("QML ListView: Binding loop detected") == ClipboardLogLine::Other);
+    CHECK(clipboardLogLine("") == ClipboardLogLine::Other);
+    CHECK(clipboardLogLine("unable to obtain clipboard.") == ClipboardLogLine::Other);
+}
+
 TEST_CASE("the file rotates by size and keeps only the newest files")
 {
     const auto directory = freshDirectory();

@@ -17,6 +17,7 @@ FileDialog {
         dialog.kind = exportKind
         dialog.source = exportSource
         dialog.sourceName = exportName
+        DialogFolders.apply(dialog, "extensions")
         dialog.selectedFile = exportName.replace(/[\\/:*?"<>|]/g, "-").trim() + ".gsext"
         dialog.open()
     }
@@ -26,6 +27,7 @@ FileDialog {
     defaultSuffix: "gsext"
     nameFilters: [qsTr("GameScrcpy extension (*.gsext)")]
     onAccepted: {
+        DialogFolders.remember(dialog, "extensions")
         const target = dialog.selectedFile.toString()
         let exported = false
         if (dialog.kind === "component")

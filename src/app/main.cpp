@@ -175,12 +175,21 @@ public:
 private:
     static void handle(QtMsgType type, const QMessageLogContext& context, const QString& message)
     {
+        const std::string stamp = QDateTime::currentDateTime().toString(u"yyyy-MM-dd HH:mm:ss.zzz"_s).toStdString();
+        switch (gs::app::clipboardLogLine(message.toStdString())) {
+        case gs::app::ClipboardLogLine::Retry:
+            return;
+        case gs::app::ClipboardLogLine::GiveUp:
+            s_file->append(std::format("{} {:8} {}", stamp, "debug",
+                                       "another program holds the clipboard; it is read again when it changes"));
+            return;
+        case gs::app::ClipboardLogLine::Other:
+            break;
+        }
         static constexpr std::array<std::string_view, 5> kLevels{"debug", "warning", "critical", "fatal", "info"};
         const auto level = static_cast<std::size_t>(type) < kLevels.size() ? kLevels[static_cast<std::size_t>(type)]
                                                                            : std::string_view("other");
-        s_file->append(std::format("{} {:8} {}",
-                                   QDateTime::currentDateTime().toString(u"yyyy-MM-dd HH:mm:ss.zzz"_s).toStdString(),
-                                   level, message.toStdString()));
+        s_file->append(std::format("{} {:8} {}", stamp, level, message.toStdString()));
         if (s_previous != nullptr) {
             s_previous(type, context, message);
         }

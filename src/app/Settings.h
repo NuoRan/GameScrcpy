@@ -595,6 +595,8 @@ struct OtherVideo {
 void rememberConnection(Wireless& wireless, const std::string& address, std::int64_t now);
 
 inline constexpr std::size_t kMaxCommandIdLength = 64;
+inline constexpr std::size_t kMaxFolderPurposeLength = 32;
+inline constexpr std::size_t kMaxFolderLength = 1024;
 
 struct Palette {
     static constexpr std::size_t kMaxRecent = 8;
@@ -886,6 +888,7 @@ struct Settings {
     Wireless wireless;
     OtherVideo otherVideo;
     Palette palette;
+    std::map<std::string, std::string, std::less<>> folders;
     Hints hints;
     std::map<std::string, std::string, std::less<>> shortcuts;
     ExtensionStates extensions;
@@ -917,6 +920,7 @@ struct Settings {
         v.object("wireless", m.wireless);
         v.object("otherVideo", m.otherVideo);
         v.object("palette", m.palette);
+        v.textMap("folders", m.folders, kMaxFolderPurposeLength, kMaxFolderLength);
         v.object("hints", m.hints);
         v.textMap("shortcuts", m.shortcuts, kMaxCommandIdLength, kMaxKeysLength);
         v.map("extensions", m.extensions, kMaxExtensionIdLength);

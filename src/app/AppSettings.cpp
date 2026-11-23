@@ -511,6 +511,30 @@ void AppSettings::setShortcuts(const std::map<std::string, std::string, std::les
     m_file.update(next);
 }
 
+QUrl AppSettings::dialogFolder(const QString& purpose) const
+{
+    const auto& folders = m_file.document().folders;
+    const auto found = folders.find(purpose.toStdString());
+    return found == folders.end() ? QUrl() : QUrl(QString::fromStdString(found->second));
+}
+
+void AppSettings::rememberDialogFolder(const QString& purpose, const QUrl& folder)
+{
+    const std::string key = purpose.toStdString();
+    const std::string value = folder.toString().toStdString();
+    if (key.empty() || value.empty() || key.size() > settings::kMaxFolderPurposeLength ||
+        value.size() > settings::kMaxFolderLength) {
+        return;
+    }
+    if (const auto found = m_file.document().folders.find(key);
+        found != m_file.document().folders.end() && found->second == value) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.folders.insert_or_assign(key, value);
+    m_file.update(next);
+}
+
 const std::vector<std::string>& AppSettings::recentCommands() const
 {
     return m_file.document().palette.recent;

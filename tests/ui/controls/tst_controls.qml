@@ -256,6 +256,7 @@ Item {
             check.checkState = Qt.Unchecked
             segmented.currentIndex = 0
             triggers.clear()
+            menu.currentIndex = -1
             field.text = ""
             field.errorText = ""
             search.text = ""
@@ -463,6 +464,73 @@ Item {
             keyClick(Qt.Key_Return)
             compare(triggers.count, 1)
             tryVerify(() => !menu.visible)
+        }
+
+        function test_r10_aMenuOpensOnItsFirstEnabledItemAndMovesWithTheArrowKeys() {
+            const opened = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuSeparator {} MenuItem { text: "Off"; enabled: false } '
+                + 'MenuItem { text: "First" } MenuItem { text: "Second" } }', root)
+            opened.open()
+            tryVerify(() => opened.opened)
+            compare(opened.currentIndex, 2)
+            verify(opened.itemAt(2).activeFocus)
+            keyClick(Qt.Key_Down)
+            compare(opened.currentIndex, 3)
+            verify(opened.itemAt(3).activeFocus)
+            keyClick(Qt.Key_Up)
+            compare(opened.currentIndex, 2)
+            keyClick(Qt.Key_Up)
+            compare(opened.currentIndex, 2)
+            opened.close()
+            tryVerify(() => !opened.visible)
+        }
+
+        function test_r10_returnAndSpaceTriggerAndEscapeClosesTheMenu() {
+            menu.open()
+            tryVerify(() => menu.opened)
+            compare(menu.currentIndex, 0)
+            verify(menu.itemAt(0).activeFocus)
+            keyClick(Qt.Key_Down)
+            compare(menu.currentIndex, 1)
+            keyClick(Qt.Key_Return)
+            compare(triggers.count, 1)
+            tryVerify(() => !menu.visible)
+
+            triggers.clear()
+            menu.open()
+            tryVerify(() => menu.opened)
+            compare(menu.currentIndex, 0)
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Space)
+            compare(triggers.count, 1)
+            tryVerify(() => !menu.visible)
+
+            menu.open()
+            tryVerify(() => menu.opened)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !menu.visible)
+            compare(triggers.count, 1)
+        }
+
+        function test_r10_theRightAndLeftKeysEnterAndLeaveASubmenu() {
+            const outer = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } '
+                + 'MenuItem { text: "More"; Menu { MenuItem { text: "Inner" } MenuItem { text: "Other" } } } }', root)
+            outer.open()
+            tryVerify(() => outer.opened)
+            const inner = outer.itemAt(1).subMenu
+            verify(inner !== null)
+            keyClick(Qt.Key_Down)
+            compare(outer.currentIndex, 1)
+            keyClick(Qt.Key_Right)
+            tryVerify(() => inner.opened)
+            compare(inner.currentIndex, 0)
+            verify(inner.itemAt(0).activeFocus)
+            keyClick(Qt.Key_Left)
+            tryVerify(() => !inner.visible)
+            verify(outer.visible)
+            outer.close()
+            tryVerify(() => !outer.visible)
         }
 
         function test_menuWidensToItsWidestItem() {
