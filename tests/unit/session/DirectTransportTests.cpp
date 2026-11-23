@@ -69,7 +69,8 @@ std::vector<std::vector<std::uint8_t>> audioFragments(std::uint32_t number,
         storeBigEndian<std::uint32_t>(static_cast<std::uint32_t>(packet.size()), header.subspan<5, 4>());
         storeBigEndian<std::uint32_t>(static_cast<std::uint32_t>(offset), header.subspan<9, 4>());
         std::ranges::copy(std::span<const std::uint8_t>(packet).subspan(offset, size),
-                          header.begin() + protocol::kAudioFragmentHeaderSize);
+                          header.begin() + protocol::kAudioHeaderSize +
+                              protocol::kAudioFragmentHeaderSize);
         out.push_back(std::move(datagram));
     }
     return out;
