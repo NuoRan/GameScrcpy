@@ -114,6 +114,42 @@ Item {
         }
     }
 
+    Item {
+        id: covered
+
+        x: 500
+        y: 400
+        width: 140
+        height: 60
+
+        Button {
+            id: coveredButton
+
+            objectName: "coveredButton"
+            anchors.centerIn: parent
+            text: "Covered"
+        }
+
+        Tooltip {
+            id: coveringTip
+
+            parent: coveredButton
+            x: 0
+            y: 0
+            width: coveredButton.width
+            height: coveredButton.height
+            text: "Covers the button"
+            delay: 0
+        }
+    }
+
+    SignalSpy {
+        id: coveredClicks
+
+        target: coveredButton
+        signalName: "clicked"
+    }
+
     SignalSpy {
         id: alertActions
 
@@ -250,6 +286,8 @@ Item {
             failOnWarning(/.?/)
             clicks.clear()
             disabledClicks.clear()
+            coveredClicks.clear()
+            coveringTip.visible = false
             toggles.clear()
             activations.clear()
             toggle.checked = false
@@ -454,6 +492,35 @@ Item {
             })
             mouseMove(root, root.width - 1, root.height - 1)
             tryVerify(() => !tip.visible)
+        }
+
+        function tooltipCoversTheButton() {
+            const surface = coveringTip.contentItem.parent
+            const center = coveredButton.mapToItem(null, coveredButton.width / 2, coveredButton.height / 2)
+            const local = surface.mapFromItem(null, center.x, center.y)
+            return local.x >= 0 && local.y >= 0 && local.x < surface.width && local.y < surface.height
+        }
+
+        function test_R10_theToolTipLetsClicksReachTheButtonUnderIt() {
+            coveringTip.visible = true
+            tryVerify(() => coveringTip.opened)
+            verify(tooltipCoversTheButton())
+            mouseClick(coveredButton)
+            compare(coveredClicks.count, 1)
+            coveringTip.visible = false
+            tryVerify(() => !coveringTip.visible)
+        }
+
+        function test_R10_theToolTipLetsClicksThroughWhileItFadesOut() {
+            coveringTip.visible = true
+            tryVerify(() => coveringTip.opened)
+            coveringTip.visible = false
+            verify(coveringTip.visible)
+            verify(!coveringTip.opened)
+            verify(tooltipCoversTheButton())
+            mouseClick(coveredButton)
+            compare(coveredClicks.count, 1)
+            tryVerify(() => !coveringTip.visible)
         }
 
         function test_menuTriggersWithKeys() {

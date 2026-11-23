@@ -148,22 +148,8 @@ Item {
             wait(0)
         }
 
-        function tooltipShown() {
-            const stack = [canvas.Window.window.contentItem]
-            while (stack.length > 0) {
-                const item = stack.pop()
-                if (item.objectName === "Tooltip" && item.visible)
-                    return true
-                for (const child of item.children)
-                    stack.push(child)
-            }
-            return false
-        }
-
         function cleanup() {
             mouseMove(canvas, 1, 1)
-            for (let round = 0; round < 20 && tooltipShown(); ++round)
-                wait(50)
             const popups = [canvas.picker, findChild(canvas, "bpWireMenu"), findChild(canvas, "bpPinMenu"),
                             findChild(canvas, "bpNodeMenu")]
             for (const popup of popups) {
