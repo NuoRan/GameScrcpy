@@ -167,9 +167,11 @@ gs_apply_compiler_policy(gs_test_native_old)
 gs_add_unit_test(gs_hardware_tests
     SOURCES
         unit/hardware/HardwareTests.cpp
+        unit/hardware/WorkerTests.cpp
     LIBRARIES
         gs::hardware
 )
+target_include_directories(gs_hardware_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/hardware/src")
 
 gs_add_unit_test(gs_script_tests
     SOURCES

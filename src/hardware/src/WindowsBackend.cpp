@@ -1,5 +1,7 @@
 #include "Links.h"
 
+#include <gs/base/Log.h>
+
 #include <windows.h>
 
 #include <cfgmgr32.h>
@@ -92,7 +94,15 @@ public:
     WindowsBackend()
         : m_shared(std::make_shared<Shared>())
         , m_control(std::make_shared<detail::Worker>(
-              [] { static_cast<void>(CoInitializeEx(nullptr, COINIT_MULTITHREADED)); },
+              [] {
+                  const HRESULT started = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+                  if (FAILED(started)) {
+                      log::warning("hardware", "COM could not be started on the hardware thread: {:#010x}",
+                                   static_cast<unsigned>(started));
+                      return false;
+                  }
+                  return true;
+              },
               [this] {
                   m_scanner.reset();
                   CoUninitialize();
@@ -137,7 +147,7 @@ public:
 
     void scan(bool on) override
     {
-        m_control->post([this, on] {
+        const bool taken = m_control->post([this, on] {
             if (!m_scanner) {
                 if (!on) {
                     return;
@@ -152,6 +162,10 @@ public:
             }
             m_shared->notify();
         });
+        if (!taken && on) {
+            const std::scoped_lock lock(m_shared->mutex);
+            m_shared->scanProblem = "the hardware thread was closed, so Bluetooth scanning did not start";
+        }
     }
 
     [[nodiscard]] std::string scanProblem() const override
@@ -162,19 +176,30 @@ public:
 
     void open(OpenRequest request, Opened done) override
     {
-        m_control->post([control = m_control, request = std::move(request), done = std::move(done)] {
-            switch (request.device.kind) {
-            case Kind::Serial:
-                done(detail::openSerial(request.device, request.serial, request.events));
-                return;
-            case Kind::Hid:
-                done(detail::openHid(request.device, request.events));
-                return;
-            case Kind::Ble:
-                done(detail::openBle(control, request.device, request.events));
-                return;
-            }
-        });
+        const auto abandoned = [done, kind = request.device.kind] {
+            OpenResult result;
+            result.problem = kind == Kind::Ble ? "the hardware thread could not start COM, so Bluetooth is not available"
+                                               : "the device was closed";
+            done(std::move(result));
+        };
+        const bool taken = m_control->post(
+            [control = m_control, request = std::move(request), done = std::move(done)] {
+                switch (request.device.kind) {
+                case Kind::Serial:
+                    done(detail::openSerial(request.device, request.serial, request.events));
+                    return;
+                case Kind::Hid:
+                    done(detail::openHid(request.device, request.events));
+                    return;
+                case Kind::Ble:
+                    done(detail::openBle(control, request.device, request.events));
+                    return;
+                }
+            },
+            abandoned);
+        if (!taken) {
+            abandoned();
+        }
     }
 
 private:
@@ -200,7 +225,9 @@ private:
     void requestRefresh()
     {
         if (!m_refreshWanted.exchange(true, std::memory_order_acq_rel)) {
-            m_control->post([this] { refresh(); });
+            if (!m_control->post([this] { refresh(); })) {
+                m_refreshWanted.store(false, std::memory_order_release);
+            }
         }
     }
 

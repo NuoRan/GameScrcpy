@@ -53,6 +53,7 @@ struct OpenResult {
     std::unique_ptr<Device> device;
     std::string problem;
     bool missing = false;
+    bool readOnly = false;
 };
 
 using Opened = std::function<void(OpenResult result)>;
