@@ -2862,6 +2862,44 @@ TEST_CASE("a touch method in gs-exthost.exe gets each finger, and a failing one 
     CHECK(module->working());
 }
 
+TEST_CASE("R10: a failed key, text, mouse or gamepad loses the touch session as a failed frame does")
+{
+    Scratch scratch;
+    std::mutex mutex;
+    std::vector<std::uint64_t> lost;
+    exthost::HostedOptions options = hostedOptions(scratch);
+    options.touchLost = [&](std::uint64_t session) {
+        const std::scoped_lock lock(mutex);
+        lost.push_back(session);
+    };
+    std::string problem;
+    std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
+    REQUIRE_MESSAGE(module != nullptr, problem);
+
+    const auto losesOn = [&](const std::function<void(std::uint64_t)>& send) {
+        const std::uint64_t session = module->openTouch(0, "phone-1");
+        REQUIRE(session != 0);
+        {
+            const std::scoped_lock lock(mutex);
+            lost.clear();
+        }
+        REQUIRE(callNode(*module, "breakTouch").ok());
+        send(session);
+        REQUIRE(eventually([&] {
+            const std::scoped_lock lock(mutex);
+            return !lost.empty();
+        }));
+        const std::scoped_lock lock(mutex);
+        CHECK(lost == std::vector<std::uint64_t>{session});
+    };
+    losesOn([&](std::uint64_t session) {
+        CHECK(module->key(session, {.keycode = 4, .down = true, .repeat = 0, .meta = 0}));
+    });
+    losesOn([&](std::uint64_t session) { CHECK(module->text(session, "typed")); });
+    losesOn([&](std::uint64_t session) { CHECK(module->mouse(session, exthost::MouseEvent{})); });
+    losesOn([&](std::uint64_t session) { CHECK(module->gamepad(session, exthost::PadEvent{})); });
+}
+
 TEST_CASE("a touch method gets its options, typed text, the phone's mouse and a gamepad, in GameScrcpy and in "
           "gs-exthost.exe (ADR-0102)")
 {
