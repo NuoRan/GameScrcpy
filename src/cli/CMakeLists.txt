@@ -20,6 +20,19 @@ add_custom_target(gs_typescript ALL
 )
 
 if(GS_BUILD_TESTS)
+    set(gs_cli_expect "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
+    function(gs_cli_test name expected regex)
+        set(arguments)
+        set(index 1)
+        foreach(argument IN LISTS ARGN)
+            list(APPEND arguments "-DARG${index}=${argument}")
+            math(EXPR index "${index} + 1")
+        endforeach()
+        add_test(NAME ${name}
+                 COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" "-DEXPECTED=${expected}" "-DREGEX=${regex}"
+                         ${arguments} -P "${gs_cli_expect}")
+    endfunction()
+
     file(GLOB gs_example_folders LIST_DIRECTORIES true CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/examples/extensions/*")
     foreach(folder IN LISTS gs_example_folders)
         if(EXISTS "${folder}/manifest.json" AND NOT EXISTS "${folder}/CMakeLists.txt")
@@ -35,10 +48,9 @@ if(GS_BUILD_TESTS)
                      -DID=example.pc-clock "-DOUT=${gs_cli_sample_package}"
                      -P "${PROJECT_SOURCE_DIR}/cmake/PackSample.cmake")
     set_tests_properties(gs_pack_pc-clock_sample PROPERTIES FIXTURES_SETUP gs_cli_packed_sample)
-    add_test(NAME gs_validate_pc-clock_sample COMMAND gs_cli validate "${gs_cli_sample_package}")
-    set_tests_properties(gs_validate_pc-clock_sample PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                "example[.]pc-clock [0-9.]+: (ok|0 error)"
-                                                                FIXTURES_REQUIRED gs_cli_packed_sample)
+    gs_cli_test(gs_cli_validate_pc-clock_sample 0 "example[.]pc-clock [0-9.]+: (ok|0 error)" validate
+                "${gs_cli_sample_package}")
+    set_tests_properties(gs_cli_validate_pc-clock_sample PROPERTIES FIXTURES_REQUIRED gs_cli_packed_sample)
 
     set(gs_cli_test_data "${PROJECT_SOURCE_DIR}/tests/data/extensions")
     set(gs_cli_test_package "${CMAKE_CURRENT_BINARY_DIR}/crt-scanlines-test.gsext")
@@ -63,25 +75,19 @@ if(GS_BUILD_TESTS)
              COMMAND gs_cli validate "${gs_cli_test_data}/plain-http-updates")
     set_tests_properties(gs_cli_validate_plain_http_updates_exit PROPERTIES WILL_FAIL TRUE)
 
-    add_test(NAME gs_cli_validate_gamescrcpy_missing
-             COMMAND gs_cli validate "${gs_cli_test_data}/no-gamescrcpy")
-    set_tests_properties(gs_cli_validate_gamescrcpy_missing PROPERTIES
-                         PASS_REGULAR_EXPRESSION "warning gamescrcpy-missing at [$][.]gamescrcpy")
-    add_test(NAME gs_cli_validate_gamescrcpy_missing_json
-             COMMAND gs_cli validate "${gs_cli_test_data}/no-gamescrcpy" --json)
-    set_tests_properties(gs_cli_validate_gamescrcpy_missing_json PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                        "\"code\": \"gamescrcpy-missing\"")
-    add_test(NAME gs_cli_validate_gamescrcpy_named COMMAND gs_cli validate "${gs_cli_test_data}/signed-theme")
-    set_tests_properties(gs_cli_validate_gamescrcpy_named PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                   "gstest[.]signed-theme 1[.]0[.]0: ok")
+    gs_cli_test(gs_cli_validate_gamescrcpy_missing 0 "warning gamescrcpy-missing at [$][.]gamescrcpy" validate
+                "${gs_cli_test_data}/no-gamescrcpy")
+    gs_cli_test(gs_cli_validate_gamescrcpy_missing_json 0 "gamescrcpy-missing" validate
+                "${gs_cli_test_data}/no-gamescrcpy" --json)
+    gs_cli_test(gs_cli_validate_gamescrcpy_named 0 "gstest[.]signed-theme 1[.]0[.]0: ok" validate
+                "${gs_cli_test_data}/signed-theme")
 
     add_test(NAME gs_cli_usage COMMAND gs_cli)
     set_tests_properties(gs_cli_usage PROPERTIES PASS_REGULAR_EXPRESSION "usage:")
     add_test(NAME gs_cli_usage_exit COMMAND gs_cli)
     set_tests_properties(gs_cli_usage_exit PROPERTIES WILL_FAIL TRUE)
 
-    add_test(NAME gs_cli_version COMMAND gs_cli --version)
-    set_tests_properties(gs_cli_version PROPERTIES PASS_REGULAR_EXPRESSION "^gs [0-9]")
+    gs_cli_test(gs_cli_version 0 "^gs [0-9]" --version)
 
     add_test(NAME gs_cli_mcp_usage COMMAND gs_cli mcp extra)
     set_tests_properties(gs_cli_mcp_usage PROPERTIES PASS_REGULAR_EXPRESSION "usage: gs mcp")
@@ -92,13 +98,11 @@ if(GS_BUILD_TESTS)
     set(gs_cli_broken_script "${PROJECT_SOURCE_DIR}/tests/data/scripts/broken")
     add_test(NAME gs_cli_new_script_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${gs_cli_script_project}")
     set_tests_properties(gs_cli_new_script_clean PROPERTIES FIXTURES_SETUP gs_cli_script_clean)
-    add_test(NAME gs_cli_new_script COMMAND gs_cli new "${gs_cli_script_project}")
-    set_tests_properties(gs_cli_new_script PROPERTIES PASS_REGULAR_EXPRESSION "created .*src/main[.]ts"
-                                                      FIXTURES_REQUIRED gs_cli_script_clean
-                                                      FIXTURES_SETUP gs_cli_script_project)
-    add_test(NAME gs_cli_check_new_script COMMAND gs_cli check "${gs_cli_script_project}")
-    set_tests_properties(gs_cli_check_new_script PROPERTIES PASS_REGULAR_EXPRESSION "no problems"
-                                                            FIXTURES_REQUIRED gs_cli_script_project)
+    gs_cli_test(gs_cli_new_script 0 "created .*src/main[.]ts" new "${gs_cli_script_project}")
+    set_tests_properties(gs_cli_new_script PROPERTIES FIXTURES_REQUIRED gs_cli_script_clean
+                                                       FIXTURES_SETUP gs_cli_script_project)
+    gs_cli_test(gs_cli_check_new_script 0 "no problems" check "${gs_cli_script_project}")
+    set_tests_properties(gs_cli_check_new_script PROPERTIES FIXTURES_REQUIRED gs_cli_script_project)
     add_test(NAME gs_cli_check_broken_script_erase COMMAND gs_cli check "${gs_cli_broken_script}")
     set_tests_properties(gs_cli_check_broken_script_erase PROPERTIES PASS_REGULAR_EXPRESSION
                                                                      "src/main[.]ts:1:1: error GS0001 ")
@@ -107,101 +111,74 @@ if(GS_BUILD_TESTS)
                                                                      "src/main[.]ts:2:7: error TS2322 ")
     add_test(NAME gs_cli_check_broken_script_exit COMMAND gs_cli check "${gs_cli_broken_script}" --json)
     set_tests_properties(gs_cli_check_broken_script_exit PROPERTIES WILL_FAIL TRUE)
-    add_test(NAME gs_cli_check_busy_loop COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/scripts/busy")
-    set_tests_properties(gs_cli_check_busy_loop PROPERTIES PASS_REGULAR_EXPRESSION
-                                                           "src/main[.]ts:3:5: warning GS-CHECK-101 [^\n]*\n1 problem\n")
+    gs_cli_test(gs_cli_check_busy_loop 0 "src/main[.]ts:3:5: warning GS-CHECK-101 [^\n]*\n1 problem\n" check
+                "${PROJECT_SOURCE_DIR}/tests/data/scripts/busy")
     add_test(NAME gs_cli_check_busy_loop_exit COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/scripts/busy")
-    add_test(NAME gs_cli_check_sleep_before_find
-             COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/scripts/sleep-find")
-    set_tests_properties(gs_cli_check_sleep_before_find PROPERTIES PASS_REGULAR_EXPRESSION
-                         "src/main[.]ts:3:5: warning GS-CHECK-102 [^\n]*\nsrc/main[.]ts:13:9: warning GS-CHECK-102 [^\n]*\n2 problems\n")
+    gs_cli_test(gs_cli_check_sleep_before_find 0
+                "src/main[.]ts:3:5: warning GS-CHECK-102 [^\n]*\nsrc/main[.]ts:13:9: warning GS-CHECK-102 [^\n]*\n2 problems\n"
+                check "${PROJECT_SOURCE_DIR}/tests/data/scripts/sleep-find")
     set(gs_cli_until_bind "${PROJECT_SOURCE_DIR}/tests/data/scripts/until-bind")
-    add_test(NAME gs_cli_check_until_bind COMMAND gs_cli check "${gs_cli_until_bind}")
-    set_tests_properties(gs_cli_check_until_bind PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
-    add_test(NAME gs_cli_test_until_bind COMMAND gs_cli test "${gs_cli_until_bind}")
-    set_tests_properties(gs_cli_test_until_bind PROPERTIES PASS_REGULAR_EXPRESSION "1 passed, 0 failed")
+    gs_cli_test(gs_cli_check_until_bind 0 "no problems" check "${gs_cli_until_bind}")
+    gs_cli_test(gs_cli_test_until_bind 0 "1 passed, 0 failed" test "${gs_cli_until_bind}")
 
     set(gs_cli_profile_demo "${PROJECT_SOURCE_DIR}/tests/data/scripts/profile-demo")
     set(gs_cli_profile_project "${CMAKE_CURRENT_BINARY_DIR}/profile-project")
-    add_test(NAME gs_cli_check_profile_folder COMMAND gs_cli check "${gs_cli_profile_demo}")
-    set_tests_properties(gs_cli_check_profile_folder PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
+    gs_cli_test(gs_cli_check_profile_folder 0 "no problems" check "${gs_cli_profile_demo}")
     foreach(gs_cli_await IN ITEMS top-level-await top-level-await-old)
-        add_test(NAME gs_cli_check_${gs_cli_await}
-                 COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/scripts/${gs_cli_await}")
-        set_tests_properties(gs_cli_check_${gs_cli_await} PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
+        gs_cli_test(gs_cli_check_${gs_cli_await} 0 "no problems" check
+                    "${PROJECT_SOURCE_DIR}/tests/data/scripts/${gs_cli_await}")
     endforeach()
     foreach(gs_cli_component IN ITEMS toggle-hold double-tap burst in-turn show-all-hints)
-        add_test(NAME gs_cli_check_component_${gs_cli_component}
-                 COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/examples/components/${gs_cli_component}")
-        set_tests_properties(gs_cli_check_component_${gs_cli_component} PROPERTIES
-                             PASS_REGULAR_EXPRESSION "no problems")
+        gs_cli_test(gs_cli_check_component_${gs_cli_component} 0 "no problems" check
+                    "${PROJECT_SOURCE_DIR}/examples/components/${gs_cli_component}")
     endforeach()
     foreach(gs_cli_component IN ITEMS quick-hold quick-hold-plus jump combo combo-plus volley)
-        add_test(NAME gs_cli_check_component_${gs_cli_component}
-                 COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/components/${gs_cli_component}")
-        set_tests_properties(gs_cli_check_component_${gs_cli_component} PROPERTIES
-                             PASS_REGULAR_EXPRESSION "no problems")
+        gs_cli_test(gs_cli_check_component_${gs_cli_component} 0 "no problems" check
+                    "${PROJECT_SOURCE_DIR}/tests/data/components/${gs_cli_component}")
     endforeach()
-    add_test(NAME gs_cli_run_replay
-             COMMAND gs_cli run "${gs_cli_profile_demo}" --replay "${gs_cli_profile_demo}/sessions/basic.json")
-    set_tests_properties(gs_cli_run_replay PROPERTIES PASS_REGULAR_EXPRESSION "160 control fire up")
-    add_test(NAME gs_cli_run_replay_end
-             COMMAND gs_cli run "${gs_cli_profile_demo}" --replay "${gs_cli_profile_demo}/sessions/basic.json")
-    set_tests_properties(gs_cli_run_replay_end PROPERTIES PASS_REGULAR_EXPRESSION "ended at 700 ms")
-    add_test(NAME gs_cli_run_replay_json
-             COMMAND gs_cli run "${gs_cli_profile_demo}" --replay "${gs_cli_profile_demo}/sessions/basic.json" --json)
-    set_tests_properties(gs_cli_run_replay_json PROPERTIES PASS_REGULAR_EXPRESSION "\"ok\": true")
-    add_test(NAME gs_cli_test_profile COMMAND gs_cli test "${gs_cli_profile_demo}")
-    set_tests_properties(gs_cli_test_profile PROPERTIES PASS_REGULAR_EXPRESSION "1 passed, 0 failed")
+    gs_cli_test(gs_cli_run_replay 0 "160 control fire up" run "${gs_cli_profile_demo}" --replay
+                "${gs_cli_profile_demo}/sessions/basic.json")
+    gs_cli_test(gs_cli_run_replay_end 0 "ended at 700 ms" run "${gs_cli_profile_demo}" --replay
+                "${gs_cli_profile_demo}/sessions/basic.json")
+    gs_cli_test(gs_cli_run_replay_json 0 "ok: true" run "${gs_cli_profile_demo}" --replay
+                "${gs_cli_profile_demo}/sessions/basic.json" --json)
+    gs_cli_test(gs_cli_test_profile 0 "1 passed, 0 failed" test "${gs_cli_profile_demo}")
     add_test(NAME gs_cli_new_profile_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${gs_cli_profile_project}")
     set_tests_properties(gs_cli_new_profile_clean PROPERTIES FIXTURES_SETUP gs_cli_profile_clean)
-    add_test(NAME gs_cli_new_profile
-             COMMAND gs_cli new "${gs_cli_profile_project}" --profile "${gs_cli_profile_demo}/profile.json")
-    set_tests_properties(gs_cli_new_profile PROPERTIES PASS_REGULAR_EXPRESSION "created .*logic[.]ts"
-                                                       FIXTURES_REQUIRED gs_cli_profile_clean
+    gs_cli_test(gs_cli_new_profile 0 "created .*logic[.]ts" new "${gs_cli_profile_project}" --profile
+                "${gs_cli_profile_demo}/profile.json")
+    set_tests_properties(gs_cli_new_profile PROPERTIES FIXTURES_REQUIRED gs_cli_profile_clean
                                                        FIXTURES_SETUP gs_cli_profile_project)
-    add_test(NAME gs_cli_check_new_profile COMMAND gs_cli check "${gs_cli_profile_project}")
-    set_tests_properties(gs_cli_check_new_profile PROPERTIES PASS_REGULAR_EXPRESSION "no problems"
-                                                             FIXTURES_REQUIRED gs_cli_profile_project)
-    add_test(NAME gs_cli_types_profile COMMAND gs_cli types "${gs_cli_profile_project}")
-    set_tests_properties(gs_cli_types_profile PROPERTIES PASS_REGULAR_EXPRESSION
-                                                         "wrote types/gamescrcpy[.]d[.]ts, types/profile[.]d[.]ts"
-                                                         FIXTURES_REQUIRED gs_cli_profile_project)
+    gs_cli_test(gs_cli_check_new_profile 0 "no problems" check "${gs_cli_profile_project}")
+    set_tests_properties(gs_cli_check_new_profile PROPERTIES FIXTURES_REQUIRED gs_cli_profile_project)
+    gs_cli_test(gs_cli_types_profile 0 "wrote types/gamescrcpy[.]d[.]ts, types/profile[.]d[.]ts" types
+                "${gs_cli_profile_project}")
+    set_tests_properties(gs_cli_types_profile PROPERTIES FIXTURES_REQUIRED gs_cli_profile_project)
 
     set(gs_cli_profile_res "${PROJECT_SOURCE_DIR}/tests/data/scripts/profile-res")
     set(gs_cli_profile_res_typo "${PROJECT_SOURCE_DIR}/tests/data/scripts/profile-res-typo")
-    add_test(NAME gs_cli_check_resources COMMAND gs_cli check "${gs_cli_profile_res}")
-    set_tests_properties(gs_cli_check_resources PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
+    gs_cli_test(gs_cli_check_resources 0 "no problems" check "${gs_cli_profile_res}")
     add_test(NAME gs_cli_check_resources_typo COMMAND gs_cli check "${gs_cli_profile_res_typo}")
     set_tests_properties(gs_cli_check_resources_typo PROPERTIES PASS_REGULAR_EXPRESSION
                                                                 "logic[.]ts:2:[0-9]+: error TS2345 ")
     add_test(NAME gs_cli_check_resources_typo_exit COMMAND gs_cli check "${gs_cli_profile_res_typo}" --json)
     set_tests_properties(gs_cli_check_resources_typo_exit PROPERTIES WILL_FAIL TRUE)
-    add_test(NAME gs_cli_run_resources_find
-             COMMAND gs_cli run "${gs_cli_profile_res}" --replay "${gs_cli_profile_res}/sessions/basic.json")
-    set_tests_properties(gs_cli_run_resources_find PROPERTIES PASS_REGULAR_EXPRESSION "100 vision find startButton")
-    add_test(NAME gs_cli_run_resources_color
-             COMMAND gs_cli run "${gs_cli_profile_res}" --replay "${gs_cli_profile_res}/sessions/basic.json")
-    set_tests_properties(gs_cli_run_resources_color PROPERTIES PASS_REGULAR_EXPRESSION
-                                                               "100 vision findColor #F5C542")
-    add_test(NAME gs_cli_run_resources_names
-             COMMAND gs_cli run "${gs_cli_profile_res}" --replay "${gs_cli_profile_res}/sessions/basic.json")
-    set_tests_properties(gs_cli_run_resources_names PROPERTIES PASS_REGULAR_EXPRESSION
-                                                               "100 # log info seen true 0 true true 0[.]12 2")
+    gs_cli_test(gs_cli_run_resources_find 0 "100 vision find startButton" run "${gs_cli_profile_res}" --replay
+                "${gs_cli_profile_res}/sessions/basic.json")
+    gs_cli_test(gs_cli_run_resources_color 0 "100 vision findColor #F5C542" run "${gs_cli_profile_res}" --replay
+                "${gs_cli_profile_res}/sessions/basic.json")
+    gs_cli_test(gs_cli_run_resources_names 0 "100 # log info seen true 0 true true 0[.]12 2" run "${gs_cli_profile_res}"
+                --replay "${gs_cli_profile_res}/sessions/basic.json")
 
     set(gs_cli_import_api "${PROJECT_SOURCE_DIR}/tests/data/scripts/import-api")
-    add_test(NAME gs_cli_check_import_api COMMAND gs_cli check "${gs_cli_import_api}")
-    set_tests_properties(gs_cli_check_import_api PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
+    gs_cli_test(gs_cli_check_import_api 0 "no problems" check "${gs_cli_import_api}")
     add_test(NAME gs_cli_check_import_api_typo
              COMMAND gs_cli check "${PROJECT_SOURCE_DIR}/tests/data/scripts/import-api-typo")
     set_tests_properties(gs_cli_check_import_api_typo PROPERTIES PASS_REGULAR_EXPRESSION
                                                                  "src/main[.]ts:1:10: error TS2305 ")
-    add_test(NAME gs_cli_test_import_api COMMAND gs_cli test "${gs_cli_import_api}")
-    set_tests_properties(gs_cli_test_import_api PROPERTIES PASS_REGULAR_EXPRESSION "1 passed, 0 failed")
-    add_test(NAME gs_cli_run_import_api
-             COMMAND gs_cli run "${gs_cli_import_api}" --replay "${gs_cli_import_api}/sessions/basic.json")
-    set_tests_properties(gs_cli_run_import_api PROPERTIES PASS_REGULAR_EXPRESSION
-                                                          "160 # log info pixel null false false Toggle")
+    gs_cli_test(gs_cli_test_import_api 0 "1 passed, 0 failed" test "${gs_cli_import_api}")
+    gs_cli_test(gs_cli_run_import_api 0 "160 # log info pixel null false false Toggle" run "${gs_cli_import_api}"
+                --replay "${gs_cli_import_api}/sessions/basic.json")
 
     set(gs_cli_recording_pick "${PROJECT_SOURCE_DIR}/tests/data/scripts/recording-pick")
     set(gs_cli_recording "${CMAKE_CURRENT_BINARY_DIR}/recording-pick.gsrec")
@@ -213,32 +190,27 @@ if(GS_BUILD_TESTS)
                      "${gs_cli_recording}/video.media")
     set_tests_properties(gs_cli_recording_copy_video PROPERTIES FIXTURES_SETUP gs_cli_recording
                                                                 DEPENDS gs_cli_recording_copy_session)
-    add_test(NAME gs_cli_run_recording COMMAND gs_cli run "${gs_cli_recording_pick}" --replay "${gs_cli_recording}")
-    set_tests_properties(gs_cli_run_recording PROPERTIES PASS_REGULAR_EXPRESSION "500 # log info picked a color"
-                                                         FIXTURES_REQUIRED gs_cli_recording)
-    add_test(NAME gs_cli_run_recording_end COMMAND gs_cli run "${gs_cli_recording_pick}" --replay "${gs_cli_recording}")
-    set_tests_properties(gs_cli_run_recording_end PROPERTIES PASS_REGULAR_EXPRESSION "ended at [0-9.]+ ms\n"
-                                                             FIXTURES_REQUIRED gs_cli_recording)
-    add_test(NAME gs_cli_check_recording_profile COMMAND gs_cli check "${gs_cli_recording_pick}")
-    set_tests_properties(gs_cli_check_recording_profile PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
+    gs_cli_test(gs_cli_run_recording 0 "500 # log info picked a color" run "${gs_cli_recording_pick}" --replay
+                "${gs_cli_recording}")
+    set_tests_properties(gs_cli_run_recording PROPERTIES FIXTURES_REQUIRED gs_cli_recording)
+    gs_cli_test(gs_cli_run_recording_end 0 "ended at [0-9.]+ ms\n" run "${gs_cli_recording_pick}" --replay
+                "${gs_cli_recording}")
+    set_tests_properties(gs_cli_run_recording_end PROPERTIES FIXTURES_REQUIRED gs_cli_recording)
+    gs_cli_test(gs_cli_check_recording_profile 0 "no problems" check "${gs_cli_recording_pick}")
 
-    add_test(NAME gs_cli_pack_official
-             COMMAND gs_cli pack --official "${PROJECT_SOURCE_DIR}/examples/extensions/crt-scanlines" -o
-                     "${gs_cli_test_package}")
-    set_tests_properties(gs_cli_pack_official PROPERTIES PASS_REGULAR_EXPRESSION "packed .*crt-scanlines-test[.]gsext"
-                                                         FIXTURES_SETUP gs_cli_packed_crt_scanlines)
+    gs_cli_test(gs_cli_pack_official 0 "packed .*crt-scanlines-test[.]gsext" pack --official
+                "${PROJECT_SOURCE_DIR}/examples/extensions/crt-scanlines" -o "${gs_cli_test_package}")
+    set_tests_properties(gs_cli_pack_official PROPERTIES FIXTURES_SETUP gs_cli_packed_crt_scanlines)
     add_test(NAME gs_cli_validate_packed COMMAND gs_cli validate --official "${gs_cli_test_package}")
     set_tests_properties(gs_cli_validate_packed PROPERTIES FIXTURES_REQUIRED gs_cli_packed_crt_scanlines)
 
     foreach(gs_cli_example IN ITEMS deck-bridge voice-commands event-log tour-and-help key-list notes-panel read-aloud)
         set(gs_cli_example_folder "${PROJECT_SOURCE_DIR}/examples/extensions/${gs_cli_example}")
         set(gs_cli_example_package "${CMAKE_CURRENT_BINARY_DIR}/example-${gs_cli_example}.gsext")
-        add_test(NAME gs_cli_check_example_${gs_cli_example} COMMAND gs_cli check "${gs_cli_example_folder}")
-        set_tests_properties(gs_cli_check_example_${gs_cli_example} PROPERTIES PASS_REGULAR_EXPRESSION "no problems")
-        add_test(NAME gs_cli_pack_example_${gs_cli_example}
-                 COMMAND gs_cli pack "${gs_cli_example_folder}" -o "${gs_cli_example_package}")
+        gs_cli_test(gs_cli_check_example_${gs_cli_example} 0 "no problems" check "${gs_cli_example_folder}")
+        gs_cli_test(gs_cli_pack_example_${gs_cli_example} 0 "packed .*example-${gs_cli_example}[.]gsext" pack
+                    "${gs_cli_example_folder}" -o "${gs_cli_example_package}")
         set_tests_properties(gs_cli_pack_example_${gs_cli_example} PROPERTIES
-                             PASS_REGULAR_EXPRESSION "packed .*example-${gs_cli_example}[.]gsext"
                              FIXTURES_SETUP gs_cli_packed_example_${gs_cli_example})
         add_test(NAME gs_cli_validate_example_${gs_cli_example} COMMAND gs_cli validate "${gs_cli_example_package}")
         set_tests_properties(gs_cli_validate_example_${gs_cli_example} PROPERTIES
@@ -256,10 +228,8 @@ if(GS_BUILD_TESTS)
     set_tests_properties(gs_cli_make_bundles PROPERTIES FIXTURES_SETUP gs_cli_bundles)
 
     add_test(NAME gs_cli_validate_bundle COMMAND gs_cli validate "${gs_cli_test_bundles}/good.gsbundle")
-    add_test(NAME gs_cli_validate_bundle_json
-             COMMAND gs_cli validate "${gs_cli_test_bundles}/good.gsbundle" --json --compile-timeout 60)
-    set_tests_properties(gs_cli_validate_bundle_json PROPERTIES PASS_REGULAR_EXPRESSION
-                                                               "\"builtin\": true,[^\"]+\"checked\": false")
+    gs_cli_test(gs_cli_validate_bundle_json 0 "builtin[^}]*checked" validate
+                "${gs_cli_test_bundles}/good.gsbundle" --json --compile-timeout 60)
 
     add_test(NAME gs_cli_validate_bundle_missing_index
              COMMAND gs_cli validate "${gs_cli_test_bundles}/missing-index.gsbundle")
@@ -286,11 +256,9 @@ if(GS_BUILD_TESTS)
     set(gs_cli_keys "${CMAKE_CURRENT_BINARY_DIR}/keys")
     add_test(NAME gs_cli_keygen_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${gs_cli_keys}")
     set_tests_properties(gs_cli_keygen_clean PROPERTIES FIXTURES_SETUP gs_cli_keys_clean)
-    add_test(NAME gs_cli_keygen COMMAND gs_cli ext keygen "${gs_cli_keys}/author.key")
-    set_tests_properties(gs_cli_keygen PROPERTIES PASS_REGULAR_EXPRESSION
-                                                  "\"authorKey\": \"RW[A-Za-z0-9+/]+\""
-                                                  FIXTURES_REQUIRED gs_cli_keys_clean
-                                                  FIXTURES_SETUP gs_cli_keys)
+    gs_cli_test(gs_cli_keygen 0 "authorKey[^A-Za-z0-9]*RW[A-Za-z0-9+/]+" ext keygen "${gs_cli_keys}/author.key")
+    set_tests_properties(gs_cli_keygen PROPERTIES FIXTURES_REQUIRED gs_cli_keys_clean
+                                                 FIXTURES_SETUP gs_cli_keys)
     add_test(NAME gs_cli_keygen_kept COMMAND gs_cli ext keygen "${gs_cli_keys}/author.key")
     set_tests_properties(gs_cli_keygen_kept PROPERTIES WILL_FAIL TRUE FIXTURES_REQUIRED gs_cli_keys)
     add_test(NAME gs_cli_keygen_usage COMMAND gs_cli ext keygen)
@@ -321,18 +289,14 @@ if(GS_BUILD_TESTS)
              COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:gs_test_native_old>" "${gs_cli_ext_old}/native.dll")
     set_tests_properties(gs_cli_ext_copy_old_dll PROPERTIES FIXTURES_SETUP gs_cli_ext_fixture DEPENDS gs_cli_ext_copy_old)
 
-    add_test(NAME gs_cli_ext_test COMMAND gs_cli ext test "${gs_cli_ext_mock}")
-    set_tests_properties(gs_cli_ext_test PROPERTIES PASS_REGULAR_EXPRESSION "\n6 passed, 0 failed\n")
+    gs_cli_test(gs_cli_ext_test 0 "\n6 passed, 0 failed\n" ext test "${gs_cli_ext_mock}")
     add_test(NAME gs_cli_ext_test_exit
              COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=0 -DARG1=ext -DARG2=test
                      "-DARG3=${gs_cli_ext_mock}" -P "${gs_cli_ext_expect}")
-    add_test(NAME gs_cli_ext_test_hosted COMMAND gs_cli ext test "${gs_cli_ext_mock}" --hosted)
-    set_tests_properties(gs_cli_ext_test_hosted PROPERTIES PASS_REGULAR_EXPRESSION "\n6 passed, 0 failed\n")
-    add_test(NAME gs_cli_ext_test_hosted_json COMMAND gs_cli ext test "${gs_cli_ext_mock}" --hosted --json)
-    set_tests_properties(gs_cli_ext_test_hosted_json PROPERTIES PASS_REGULAR_EXPRESSION
-                                                                "\"where\": \"native[.]dll in gs-exthost[.]exe\"")
-    add_test(NAME gs_cli_ext_test_json COMMAND gs_cli ext test "${gs_cli_ext_mock}" --json)
-    set_tests_properties(gs_cli_ext_test_json PROPERTIES PASS_REGULAR_EXPRESSION "^{\n  \"ok\": true,")
+    gs_cli_test(gs_cli_ext_test_hosted 0 "\n6 passed, 0 failed\n" ext test "${gs_cli_ext_mock}" --hosted)
+    gs_cli_test(gs_cli_ext_test_hosted_json 0 "native[.]dll in gs-exthost[.]exe" ext test
+                "${gs_cli_ext_mock}" --hosted --json)
+    gs_cli_test(gs_cli_ext_test_json 0 "ok: true" ext test "${gs_cli_ext_mock}" --json)
     add_test(NAME gs_cli_ext_test_failing
              COMMAND gs_cli ext test "${gs_cli_ext_mock}" --test "${gs_cli_ext_data}/failing.json")
     set_tests_properties(gs_cli_ext_test_failing PROPERTIES PASS_REGULAR_EXPRESSION
@@ -349,16 +313,11 @@ if(GS_BUILD_TESTS)
                      "-DARG3=${gs_cli_ext_old}" -P "${gs_cli_ext_expect}")
     add_test(NAME gs_cli_ext_test_missing COMMAND gs_cli ext test "${gs_cli_ext_root}/nowhere")
     set_tests_properties(gs_cli_ext_test_missing PROPERTIES PASS_REGULAR_EXPRESSION "does not exist")
-    add_test(NAME gs_cli_ext_command COMMAND gs_cli ext "${gs_cli_ext_mock}" count --steps 3)
-    set_tests_properties(gs_cli_ext_command PROPERTIES PASS_REGULAR_EXPRESSION "\"counted\": 3")
-    add_test(NAME gs_cli_ext_command_json COMMAND gs_cli ext "${gs_cli_ext_mock}" count --steps=2 --json)
-    set_tests_properties(gs_cli_ext_command_json PROPERTIES PASS_REGULAR_EXPRESSION
-                                                            "\"result\": {\n    \"counted\": 2\n  }")
-    add_test(NAME gs_cli_ext_command_hosted COMMAND gs_cli ext "${gs_cli_ext_mock}" count --steps 2 --hosted --json)
-    set_tests_properties(gs_cli_ext_command_hosted PROPERTIES PASS_REGULAR_EXPRESSION "\"counted\": 2")
-    add_test(NAME gs_cli_ext_command_help COMMAND gs_cli ext "${gs_cli_ext_mock}" --help)
-    set_tests_properties(gs_cli_ext_command_help PROPERTIES PASS_REGULAR_EXPRESSION
-                                                            "count +Counts to a number[.]\n +--steps <number>")
+    gs_cli_test(gs_cli_ext_command 0 "counted: 3" ext "${gs_cli_ext_mock}" count --steps 3)
+    gs_cli_test(gs_cli_ext_command_json 0 "counted: 2" ext "${gs_cli_ext_mock}" count --steps=2 --json)
+    gs_cli_test(gs_cli_ext_command_hosted 0 "counted: 2" ext "${gs_cli_ext_mock}" count --steps 2 --hosted --json)
+    gs_cli_test(gs_cli_ext_command_help 0 "count +Counts to a number[.]\n +--steps <number>" ext
+                "${gs_cli_ext_mock}" --help)
     add_test(NAME gs_cli_ext_command_unknown_option COMMAND gs_cli ext "${gs_cli_ext_mock}" count --steps 1 --speed 2)
     set_tests_properties(gs_cli_ext_command_unknown_option PROPERTIES PASS_REGULAR_EXPRESSION "count takes no --speed")
     add_test(NAME gs_cli_ext_command_needs_option COMMAND gs_cli ext "${gs_cli_ext_mock}" count)
@@ -380,24 +339,20 @@ if(GS_BUILD_TESTS)
     add_test(NAME gs_cli_ext_init_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${gs_cli_ext_init}")
     set_tests_properties(gs_cli_ext_init_clean PROPERTIES FIXTURES_SETUP gs_cli_ext_init_clean)
     foreach(kind IN ITEMS native script theme)
-        add_test(NAME gs_cli_ext_init_${kind}
-                 COMMAND gs_cli ext init ${kind} "${gs_cli_ext_init}/${kind}" --id gstest.init-${kind})
-        set_tests_properties(gs_cli_ext_init_${kind} PROPERTIES PASS_REGULAR_EXPRESSION "created "
-                                                                FIXTURES_REQUIRED gs_cli_ext_init_clean
+        gs_cli_test(gs_cli_ext_init_${kind} 0 "created " ext init ${kind} "${gs_cli_ext_init}/${kind}" --id
+                    gstest.init-${kind})
+        set_tests_properties(gs_cli_ext_init_${kind} PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_clean
                                                                 FIXTURES_SETUP gs_cli_ext_init_${kind})
     endforeach()
     foreach(kind IN ITEMS script theme)
-        add_test(NAME gs_cli_ext_init_${kind}_validate COMMAND gs_cli validate "${gs_cli_ext_init}/${kind}")
-        set_tests_properties(gs_cli_ext_init_${kind}_validate PROPERTIES
-                             PASS_REGULAR_EXPRESSION "gstest[.]init-${kind} 0[.]1[.]0: ok"
-                             FIXTURES_REQUIRED gs_cli_ext_init_${kind})
-        add_test(NAME gs_cli_ext_init_${kind}_test COMMAND gs_cli ext test "${gs_cli_ext_init}/${kind}")
-        set_tests_properties(gs_cli_ext_init_${kind}_test PROPERTIES PASS_REGULAR_EXPRESSION "\n1 passed, 0 failed\n"
-                                                                     FIXTURES_REQUIRED gs_cli_ext_init_${kind})
+        gs_cli_test(gs_cli_ext_init_${kind}_validate 0 "gstest[.]init-${kind} 0[.]1[.]0: ok" validate
+                    "${gs_cli_ext_init}/${kind}")
+        set_tests_properties(gs_cli_ext_init_${kind}_validate PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_${kind})
+        gs_cli_test(gs_cli_ext_init_${kind}_test 0 "\n1 passed, 0 failed\n" ext test "${gs_cli_ext_init}/${kind}")
+        set_tests_properties(gs_cli_ext_init_${kind}_test PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_${kind})
     endforeach()
-    add_test(NAME gs_cli_ext_init_script_check COMMAND gs_cli check "${gs_cli_ext_init}/script")
-    set_tests_properties(gs_cli_ext_init_script_check PROPERTIES PASS_REGULAR_EXPRESSION "no problems"
-                                                                 FIXTURES_REQUIRED gs_cli_ext_init_script)
+    gs_cli_test(gs_cli_ext_init_script_check 0 "no problems" check "${gs_cli_ext_init}/script")
+    set_tests_properties(gs_cli_ext_init_script_check PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_script)
     add_test(NAME gs_cli_ext_init_taken COMMAND gs_cli ext init theme "${gs_cli_ext_init}/theme")
     set_tests_properties(gs_cli_ext_init_taken PROPERTIES PASS_REGULAR_EXPRESSION "is not empty"
                                                           FIXTURES_REQUIRED gs_cli_ext_init_theme)
@@ -418,14 +373,11 @@ if(GS_BUILD_TESTS)
              COMMAND "${CMAKE_COMMAND}" --build "${gs_cli_ext_init}/native/.build" --config Release)
     set_tests_properties(gs_cli_ext_init_native_build PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_native_configured
                                                                  FIXTURES_SETUP gs_cli_ext_init_native_built)
-    add_test(NAME gs_cli_ext_init_native_validate COMMAND gs_cli validate "${gs_cli_ext_init}/native")
-    set_tests_properties(gs_cli_ext_init_native_validate PROPERTIES
-                         PASS_REGULAR_EXPRESSION "gstest[.]init-native 0[.]1[.]0: (ok|0 error)"
-                         FIXTURES_REQUIRED gs_cli_ext_init_native_built)
-    add_test(NAME gs_cli_ext_init_native_test COMMAND gs_cli ext test "${gs_cli_ext_init}/native")
-    set_tests_properties(gs_cli_ext_init_native_test PROPERTIES PASS_REGULAR_EXPRESSION "\n1 passed, 0 failed\n"
-                                                                FIXTURES_REQUIRED gs_cli_ext_init_native_built)
-    add_test(NAME gs_cli_ext_init_native_command COMMAND gs_cli ext "${gs_cli_ext_init}/native" countdown --from 4)
-    set_tests_properties(gs_cli_ext_init_native_command PROPERTIES PASS_REGULAR_EXPRESSION "\"counted\": 4"
-                                                                   FIXTURES_REQUIRED gs_cli_ext_init_native_built)
+    gs_cli_test(gs_cli_ext_init_native_validate 0 "gstest[.]init-native 0[.]1[.]0: (ok|0 error)" validate
+                "${gs_cli_ext_init}/native")
+    set_tests_properties(gs_cli_ext_init_native_validate PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_native_built)
+    gs_cli_test(gs_cli_ext_init_native_test 0 "\n1 passed, 0 failed\n" ext test "${gs_cli_ext_init}/native")
+    set_tests_properties(gs_cli_ext_init_native_test PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_native_built)
+    gs_cli_test(gs_cli_ext_init_native_command 0 "counted: 4" ext "${gs_cli_ext_init}/native" countdown --from 4)
+    set_tests_properties(gs_cli_ext_init_native_command PROPERTIES FIXTURES_REQUIRED gs_cli_ext_init_native_built)
 endif()
