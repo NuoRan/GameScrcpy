@@ -295,7 +295,8 @@ QVariantMap healthOf(const ExtensionHealth& health, std::string_view id)
             {QStringLiteral("kind"), toQString(ExtensionHealth::kindName(it->kind))},
             {QStringLiteral("code"),
              it->code == 0 ? QString() : QStringLiteral("0x") + QString::number(it->code, 16).toUpper().rightJustified(8, u'0')},
-            {QStringLiteral("report"), QString::fromStdString(it->report)}});
+            {QStringLiteral("report"), QString::fromStdString(it->report)},
+            {QStringLiteral("stop"), it->stop}});
     }
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     return {{QStringLiteral("off"), record->off ? toQString(ExtensionHealth::kindName(*record->off)) : QString()},
@@ -969,11 +970,12 @@ ExtensionHost::ExtensionHost(AppSettings& settings, ExtensionRoots roots, QObjec
         ++m_addOnsRevision;
         emit addOnsChanged();
     });
-    const auto note = [this, crashRoot](const std::string& id, HealthKind kind, std::uint32_t code) {
+    const auto note = [this, crashRoot](const std::string& id, HealthKind kind, std::uint32_t code, int stop = -1) {
         HealthEvent event{.at = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()),
                           .version = {},
                           .kind = kind,
                           .code = code,
+                          .stop = stop,
                           .report = {}};
         for (const Extension& extension : m_extensions) {
             if (extension.active && extension.manifest && extension.manifest->id == id) {
@@ -987,8 +989,8 @@ ExtensionHost::ExtensionHost(AppSettings& settings, ExtensionRoots roots, QObjec
         }
         m_health->record(id, std::move(event));
     };
-    connect(m_native.get(), &NativeExtensions::crashed, this, [this, note](const QString& id, quint32 code) {
-        note(id.toStdString(), HealthKind::Crashed, code);
+    connect(m_native.get(), &NativeExtensions::crashed, this, [this, note](const QString& id, quint32 code, int why) {
+        note(id.toStdString(), HealthKind::Crashed, code, why);
         emit extensionsChanged();
     });
     connect(m_native.get(), &NativeExtensions::stopped, this, [this, note](const QString& id, const QString& name) {

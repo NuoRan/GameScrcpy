@@ -289,8 +289,16 @@ Item {
         case "modulesFailed":
             return qsTr("Turned off after its attachments or behaviors failed three times within 10 seconds")
         default:
-            if (event.code === "0x00000009")
+            switch (event.stop ?? -1) {
+            case 1:
                 return qsTr("Its process did not answer in time and was stopped")
+            case 2:
+                return qsTr("Its process stopped talking to GameScrcpy and was stopped")
+            case 3:
+                return qsTr("Its process offered other attachments or behaviors after it started again and was stopped")
+            case 4:
+                return qsTr("GameScrcpy was closing, so its process was stopped")
+            }
             return event.code !== "" ? qsTr("Its process stopped unexpectedly (%1)").arg(event.code)
                                      : qsTr("Its process stopped unexpectedly")
         }

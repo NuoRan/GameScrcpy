@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
@@ -372,6 +373,7 @@ struct HostedModule::Impl {
         endStreams("the extension stopped");
         if (process != nullptr) {
             if (WaitForSingleObject(process, kStopWaitMs) != WAIT_OBJECT_0) {
+                stopReason = StopReason::Closing;
                 TerminateProcess(process, kStoppedExit);
             }
             CloseHandle(process);
@@ -505,6 +507,7 @@ struct HostedModule::Impl {
                 }
                 read = channel->toApp().read(message);
                 if (read == detail::ReadResult::Broken && process != nullptr) {
+                    stopReason = StopReason::ChannelBroken;
                     TerminateProcess(process, kStoppedExit);
                 }
             }
@@ -563,6 +566,7 @@ struct HostedModule::Impl {
                     giveUpAfterExit = true;
                     problem = "the DLL offered other touch methods or nodes after it started again";
                     if (process != nullptr) {
+                        stopReason = StopReason::CapabilityChanged;
                         TerminateProcess(process, kStoppedExit);
                     }
                 } else {
@@ -1281,7 +1285,7 @@ struct HostedModule::Impl {
             overlay({});
         }
         if (options.crashed && !sessionEnded) {
-            options.crashed(static_cast<std::uint32_t>(code));
+            options.crashed(static_cast<std::uint32_t>(code), stopReason.load());
         }
         if (options.release) {
             for (const std::string& resource : dropped) {
@@ -1320,6 +1324,7 @@ struct HostedModule::Impl {
             const std::scoped_lock lock(mutex);
             if (closing) {
                 if (instance) {
+                    stopReason = StopReason::Closing;
                     TerminateProcess(instance->process, kStoppedExit);
                     CloseHandle(instance->process);
                     if (instance->job != nullptr) {
@@ -1361,6 +1366,7 @@ struct HostedModule::Impl {
                 stuck = stuck || now - entry.second > options.hangLimit;
             }
             if (stuck && process != nullptr) {
+                stopReason = StopReason::Hang;
                 TerminateProcess(process, kStoppedExit);
             }
         }
@@ -1403,6 +1409,7 @@ struct HostedModule::Impl {
     bool everReady = false;
     bool closing = false;
     bool giveUpAfterExit = false;
+    std::atomic<StopReason> stopReason{StopReason::Exited};
     bool started = false;
     std::string problem;
     std::optional<detail::Channel> channel;

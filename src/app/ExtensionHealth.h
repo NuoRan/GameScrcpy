@@ -19,6 +19,7 @@ struct HealthEvent {
     std::string version;
     HealthKind kind = HealthKind::Crashed;
     std::uint32_t code = 0;
+    int stop = -1;
     std::string report;
 
     friend bool operator==(const HealthEvent&, const HealthEvent&) = default;

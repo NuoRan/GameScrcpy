@@ -1171,7 +1171,9 @@ bool Session::loadModule(std::size_t number)
             answer(claimFor(*shared, resource, wait));
         };
         given.release = [shared](const std::string& resource) { releaseFor(*shared, resource); };
-        given.crashed = [shared](std::uint32_t code) { shared->add("crash", Json{{"code", code}}); };
+        given.crashed = [shared](std::uint32_t code, exthost::StopReason why) {
+            shared->add("crash", Json{{"code", code}, {"stop", static_cast<int>(why)}});
+        };
         given.touchLost = [shared](std::uint64_t session) { shared->add("touchLost", Json{{"session", session}}); };
         if (contained) {
             given.container = m_container;
