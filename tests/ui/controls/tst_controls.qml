@@ -1190,8 +1190,8 @@ Item {
                 + 'Item { id: panel; width: 400; height: 200\n'
                 + '  property var task: ({ id: "a", name: "Morning", time: "09:00", wake: false })\n'
                 + '  onTaskChanged: { nameBox.text = task.name; timeBox.text = task.time }\n'
-                + '  TextField { objectName: "panelName"; id: nameBox; x: 0; y: 0; width: 200; text: panel.task.name }\n'
-                + '  TextField { objectName: "panelTime"; id: timeBox; x: 0; y: 40; width: 100; text: panel.task.time }\n'
+                + '  TextField { id: nameBox; objectName: "panelName"; x: 0; y: 0; width: 200; text: panel.task.name }\n'
+                + '  TextField { id: timeBox; objectName: "panelTime"; x: 0; y: 40; width: 100; text: panel.task.time }\n'
                 + '  Switch { objectName: "panelWake"; x: 0; y: 80; checked: panel.task.wake } }', root)
             const nameBox = findChild(panel, "panelName")
             const timeBox = findChild(panel, "panelTime")

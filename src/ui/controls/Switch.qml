@@ -20,6 +20,7 @@ T.Switch {
     Accessible.checkable: true
     Accessible.checked: checked
 
+    onClicked: control.toggled()
     Accessible.onToggleAction: {
         if (!control.enabled)
             return
