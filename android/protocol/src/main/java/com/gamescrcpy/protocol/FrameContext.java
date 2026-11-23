@@ -18,7 +18,7 @@ public enum FrameContext {
 
     public boolean allows(MessageType type) {
         if (this != COMPANION) {
-            return type.context() == this;
+            return type.context() == this || (this == CONTROL && type == MessageType.REQUEST_FAILED);
         }
         final int base = type.code() & 0x7FFF;
         return type.context() == COMPANION || base == MessageType.PING.code() || base == MessageType.GOODBYE.code();

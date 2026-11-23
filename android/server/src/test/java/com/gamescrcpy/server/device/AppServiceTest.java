@@ -112,12 +112,15 @@ class AppServiceTest {
     private final Phone phone = new Phone();
     private final BlockingQueue<String> notices = new LinkedBlockingQueue<>();
     private final AtomicInteger videoDisplay = new AtomicInteger(AppService.NO_DISPLAY);
+    private final BlockingQueue<Message> control = new LinkedBlockingQueue<>();
+    private final BulkRequests bulkRequests = new BulkRequests(control::add);
     private final AppService service = new AppService(phone, videoDisplay::get,
-            (code, message) -> notices.add(code.specName() + ": " + message));
+            (code, message) -> notices.add(code.specName() + ": " + message), bulkRequests);
 
     @AfterEach
     void tearDown() {
         service.close();
+        bulkRequests.close();
     }
 
     private static RequestAppList listRequest(long requestId, boolean includeSystem) {
@@ -220,18 +223,33 @@ class AppServiceTest {
     }
 
     @Test
-    void requestsWithoutABulkChannelAreDropped() throws Exception {
+    void r11RequestsWithoutABulkChannelAreAnsweredAsUnavailableAndNotRun() throws Exception {
         service.list(listRequest(1, false));
         service.icon(iconRequest(2, "com.example.game"));
+
+        final RequestFailed list = assertInstanceOf(RequestFailed.class,
+                control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(1, list.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, list.code);
+        assertEquals("the bulk channel is not open", list.message);
+        final RequestFailed icon = assertInstanceOf(RequestFailed.class,
+                control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(2, icon.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, icon.code);
+        assertEquals(0, phone.iconCalls.get());
 
         final Bulk later = new Bulk();
         service.bulkOpened(later);
         service.icon(iconRequest(3, "com.example.game"));
         assertEquals(3, assertInstanceOf(AppIcon.class, later.next()).requestId);
-        assertNull(later.written.poll(200, TimeUnit.MILLISECONDS));
+        assertNull(control.poll(200, TimeUnit.MILLISECONDS));
 
         service.connectionLost();
         service.icon(iconRequest(4, "com.example.game"));
+        final RequestFailed lost = assertInstanceOf(RequestFailed.class,
+                control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(4, lost.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, lost.code);
         assertNull(later.written.poll(200, TimeUnit.MILLISECONDS));
     }
 

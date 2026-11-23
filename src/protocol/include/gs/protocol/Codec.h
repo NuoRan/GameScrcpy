@@ -99,7 +99,9 @@ struct MediaPacket {
 [[nodiscard]] constexpr bool isAllowedIn(FrameContext context, std::uint16_t type) noexcept
 {
     if (context != FrameContext::Companion) {
-        return contextOf(type) == context;
+        return contextOf(type) == context
+               || (context == FrameContext::Control
+                   && type == static_cast<std::uint16_t>(MessageType::RequestFailed));
     }
     const auto base = static_cast<std::uint16_t>(type & 0x7FFFU);
     return contextOf(type) == FrameContext::Companion

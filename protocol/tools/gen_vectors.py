@@ -699,7 +699,8 @@ def ok(name: str, message_name: str, fields: dict, channel: str | None = None) -
         data = encode_frame(message_name, fields)
         record_channel, direction = channel or default_channel, direction_of(type_id)
         assert record_channel == default_channel or (record_channel == "companion"
-                                                     and companion_allows(type_id))
+                                                     and companion_allows(type_id)) or (
+                   record_channel == "control" and message_name == "RequestFailed")
     else:
         assert channel in ("video", "audio")
         data = encode_media(message_name, fields)
@@ -1059,6 +1060,10 @@ def bulk_vectors() -> list[dict]:
         ok("request-failed-max", "RequestFailed", {"requestId": 0xFFFFFFFF,
                                                    "code": "internalError",
                                                    "message": "e" * 1024}),
+        ok("request-failed-no-bulk-channel-on-control", "RequestFailed", {"requestId": 7,
+                                                                          "code": "channelUnavailable",
+                                                                          "message": "the bulk channel is not open"},
+           channel="control"),
     ]
 
 

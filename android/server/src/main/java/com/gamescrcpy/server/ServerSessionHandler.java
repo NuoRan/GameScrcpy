@@ -101,7 +101,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final ForegroundApps foreground;
     private final AppService apps;
     private final UhidManager uhid;
-    private final BulkRequests bulkRequests = new BulkRequests();
+    private final BulkRequests bulkRequests;
     private final ScreenshotService screenshots;
     private final DeviceStatusSampler status;
     private final SystemPanels panels;
@@ -111,6 +111,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     ServerSessionHandler(VideoController video, int touchLeadMillis, boolean stayAwake) {
         this.video = video;
+        this.bulkRequests = new BulkRequests(control::write);
         Clipboard clipboard = null;
         try {
             clipboard = Clipboard.create();

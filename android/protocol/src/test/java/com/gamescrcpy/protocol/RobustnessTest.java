@@ -2,11 +2,13 @@ package com.gamescrcpy.protocol;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.MediaKind;
 import com.gamescrcpy.protocol.Enums.TouchAction;
 import com.gamescrcpy.protocol.Enums.VideoPriority;
@@ -14,6 +16,7 @@ import com.gamescrcpy.protocol.Messages.ClientHello;
 import com.gamescrcpy.protocol.Messages.DeviceStatus;
 import com.gamescrcpy.protocol.Messages.Display;
 import com.gamescrcpy.protocol.Messages.GetClipboard;
+import com.gamescrcpy.protocol.Messages.RequestFailed;
 import com.gamescrcpy.protocol.Messages.SubscribeStatus;
 import com.gamescrcpy.protocol.Messages.Text;
 import com.gamescrcpy.protocol.Messages.TouchFrame;
@@ -372,6 +375,26 @@ class RobustnessTest {
         assertEquals(Constants.CAPABILITY_SCREEN_STATE, Constants.CAPABILITY_MASK & Constants.CAPABILITY_SCREEN_STATE);
         assertTrue(FrameContext.CONTROL.allows(MessageType.SCREEN_STATE));
         assertFalse(FrameContext.BULK.allows(MessageType.SCREEN_STATE));
+    }
+
+    @Test
+    @DisplayName("R11: a request that arrives without a bulk channel is answered on the control channel")
+    void r11RequestFailedMayTravelOnTheControlChannel() {
+        assertTrue(FrameContext.CONTROL.allows(MessageType.REQUEST_FAILED));
+        assertTrue(FrameContext.BULK.allows(MessageType.REQUEST_FAILED));
+        assertFalse(FrameContext.COMPANION.allows(MessageType.REQUEST_FAILED));
+        assertFalse(FrameContext.HANDSHAKE.allows(MessageType.REQUEST_FAILED));
+
+        final RequestFailed failed = new RequestFailed();
+        failed.requestId = 7;
+        failed.code = ErrorCode.CHANNEL_UNAVAILABLE;
+        failed.message = "the bulk channel is not open";
+        final byte[] frame = Codec.encodeFrame(failed);
+        final RequestFailed decoded = assertInstanceOf(RequestFailed.class,
+                Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_CLIENT, frame, 0, frame.length));
+        assertEquals(7, decoded.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, decoded.code);
+        assertEquals("the bulk channel is not open", decoded.message);
     }
 
     @Test

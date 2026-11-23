@@ -120,7 +120,8 @@ class ScreenshotServiceTest {
 
     private final Phone phone = new Phone();
     private final Icons icons = new Icons();
-    private final BulkRequests shared = new BulkRequests();
+    private final BlockingQueue<Message> control = new LinkedBlockingQueue<>();
+    private final BulkRequests shared = new BulkRequests(control::add);
     private final ScreenshotService screenshots = new ScreenshotService(phone, shared);
     private final AppService apps = new AppService(icons, () -> AppService.NO_DISPLAY, (code, message) -> {
     }, shared);
@@ -295,18 +296,28 @@ class ScreenshotServiceTest {
     }
 
     @Test
-    void requestsWithoutABulkChannelAreDroppedUncaptured() throws Exception {
+    void r11RequestsWithoutABulkChannelAreAnsweredAsUnavailableAndNothingIsCaptured() throws Exception {
         screenshots.capture(request(1, MAIN));
+
+        final RequestFailed failed = assertInstanceOf(RequestFailed.class,
+                control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(1, failed.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, failed.code);
         assertNull(phone.captured.poll(200, TimeUnit.MILLISECONDS));
 
         final Bulk bulk = opened();
         screenshots.capture(request(2, MAIN));
         assertEquals(2, assertInstanceOf(Screenshot.class, bulk.next()).requestId);
         assertNull(bulk.written.poll(200, TimeUnit.MILLISECONDS));
+        assertNull(control.poll(200, TimeUnit.MILLISECONDS));
 
         shared.connectionLost();
         phone.captured.clear();
         screenshots.capture(request(3, MAIN));
+        final RequestFailed again = assertInstanceOf(RequestFailed.class,
+                control.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(3, again.requestId);
+        assertEquals(ErrorCode.CHANNEL_UNAVAILABLE, again.code);
         assertNull(phone.captured.poll(200, TimeUnit.MILLISECONDS));
         assertNull(bulk.written.poll(200, TimeUnit.MILLISECONDS));
     }
