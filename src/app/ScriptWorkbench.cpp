@@ -826,8 +826,12 @@ ScriptWorkbench::~ScriptWorkbench()
 QQuickWindow* ScriptWorkbench::openWindow(QQmlEngine& engine)
 {
     QJSEngine::setObjectOwnership(this, QJSEngine::CppOwnership);
+    QElapsedTimer timer;
+    timer.start();
     QQmlComponent component(&engine, QStringLiteral("GameScrcpy.App"), QStringLiteral("LogicWindow"));
+    const qint64 componentMs = timer.restart();
     QObject* created = component.createWithInitialProperties({{QStringLiteral("bench"), QVariant::fromValue(this)}});
+    const qint64 shellMs = timer.elapsed();
     auto* window = qobject_cast<QQuickWindow*>(created);
     if (window == nullptr) {
         delete created;
@@ -837,7 +841,16 @@ QQuickWindow* ScriptWorkbench::openWindow(QQmlEngine& engine)
     }
     QJSEngine::setObjectOwnership(window, QJSEngine::CppOwnership);
     setParent(window);
+    m_openClock.start();
+    qInfo("logic window for %s: component %lld ms, shell %lld ms", qUtf8Printable(m_folder),
+          static_cast<long long>(componentMs), static_cast<long long>(shellMs));
     return window;
+}
+
+void ScriptWorkbench::logicShown()
+{
+    qInfo("logic window for %s: content shown %lld ms after the shell", qUtf8Printable(m_folder),
+          static_cast<long long>(m_openClock.isValid() ? m_openClock.elapsed() : -1));
 }
 
 void ScriptWorkbench::setCurrent(int index)

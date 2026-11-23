@@ -1229,7 +1229,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.space.sm
                 y: (Theme.size.tab - height) / 2
-                visible: view.blueprint
+                visible: view.blueprint && !blueprintModel.loading
                 status: blueprintModel.compileState
                 errorCount: blueprintModel.errorCount
                 warningCount: blueprintModel.warningCount
@@ -1434,6 +1434,17 @@ Item {
                     : names.join("\n")
         }
 
+        Text {
+            objectName: "blueprintLoading"
+
+            anchors.centerIn: parent
+            visible: view.blueprint && blueprintModel.loading
+            textFormat: Text.PlainText
+            text: qsTr("Reading the blueprint…")
+            color: Theme.colors.textTertiary
+            font.pixelSize: Theme.type.body.size
+        }
+
         DebugBar {
             objectName: "logicDebugBar"
             anchors.horizontalCenter: blueprintCanvas.horizontalCenter
@@ -1519,6 +1530,7 @@ Item {
     BlueprintModel {
         id: blueprintModel
 
+        asynchronous: true
         bench: view.bench
         document: view.blueprint ? view.blueprintDocument : null
         diffBase: view.preview !== null && view.blueprintDocument !== null
@@ -1649,6 +1661,23 @@ Item {
         id: toast
     }
 
+    Component {
+        id: variableEditorComponent
+
+        VariableEditor {
+            id: variableEditor
+
+            spec: blueprintModel.variableEditor
+            onSaved: spec => {
+                variableEditor.problem = blueprintModel.saveVariable(spec)
+            }
+            onRemoved: {
+                variableEditor.problem = blueprintModel.removeVariable(blueprintModel.variableEditor.key ?? "")
+            }
+            onCancelled: blueprintModel.closeVariable()
+        }
+    }
+
     T.Popup {
         id: variablePopup
 
@@ -1663,20 +1692,30 @@ Item {
         padding: Theme.space.lg
         background: PopupSurface {}
 
-        contentItem: VariableEditor {
-            id: variableEditor
+        property bool editorWanted: false
 
-            spec: blueprintModel.variableEditor
-            onSaved: spec => {
-                variableEditor.problem = blueprintModel.saveVariable(spec)
-            }
-            onRemoved: {
-                variableEditor.problem = blueprintModel.removeVariable(blueprintModel.variableEditor.key ?? "")
-            }
-            onCancelled: blueprintModel.closeVariable()
+        contentItem: Loader {
+            id: variableContent
+
+            active: variablePopup.editorWanted
+            sourceComponent: variableEditorComponent
         }
 
-        onClosed: blueprintModel.closeVariable()
+        onClosed: {
+            blueprintModel.closeVariable()
+            variablePopup.editorWanted = false
+        }
+    }
+
+    Component {
+        id: timelineEditorComponent
+
+        TimelineEditor {
+            id: timelineEditor
+
+            nodeKey: view.timelineKey
+            model: blueprintModel
+        }
     }
 
     SettingsSheet {
@@ -1686,15 +1725,17 @@ Item {
         implicitWidth: Theme.size.timelineSheet
         iconName: "timer"
         tone: "azure"
-        title: timelineEditor.title
-        subtitle: timelineEditor.summary
+        title: timelineSheet.editor !== null ? timelineSheet.editor.title : ""
+        subtitle: timelineSheet.editor !== null ? timelineSheet.editor.summary : ""
 
-        TimelineEditor {
-            id: timelineEditor
+        readonly property TimelineEditor editor: timelineContent.item as TimelineEditor
+
+        Loader {
+            id: timelineContent
 
             Layout.fillWidth: true
-            nodeKey: view.timelineKey
-            model: blueprintModel
+            active: view.timelineKey !== ""
+            sourceComponent: timelineEditorComponent
         }
 
         onClosed: view.timelineKey = ""
@@ -1705,11 +1746,15 @@ Item {
 
         function onVariableEditorChanged() {
             const open = Object.keys(blueprintModel.variableEditor ?? ({})).length > 0
-            variableEditor.problem = ""
-            if (open && !variablePopup.opened)
+            const editor = variableContent.item as VariableEditor
+            if (editor !== null)
+                editor.problem = ""
+            if (open && !variablePopup.opened) {
+                variablePopup.editorWanted = true
                 variablePopup.open()
-            else if (!open && variablePopup.opened)
+            } else if (!open && variablePopup.opened) {
                 variablePopup.close()
+            }
         }
     }
 

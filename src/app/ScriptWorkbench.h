@@ -11,6 +11,7 @@
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QColor>
+#include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QHash>
 #include <QImage>
@@ -238,6 +239,7 @@ public:
     ScriptWorkbench& operator=(const ScriptWorkbench&) = delete;
 
     [[nodiscard]] QQuickWindow* openWindow(QQmlEngine& engine);
+    Q_INVOKABLE void logicShown();
 
     [[nodiscard]] QString name() const { return m_name; }
     [[nodiscard]] QString folder() const { return m_folder; }
@@ -442,6 +444,7 @@ private:
     QTimer m_debugFrames;
     QVariantList m_liveComponents;
     QVariantList m_liveVars;
+    QElapsedTimer m_openClock;
     std::array<QColor, kScriptTokenKinds> m_colors;
 };
 

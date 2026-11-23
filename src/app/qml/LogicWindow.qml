@@ -12,7 +12,8 @@ Window {
     required property ScriptWorkbench bench
     readonly property string helpTopic: "scripts"
     property bool leaving: false
-    readonly property ScriptWorkbenchEditor currentEditor: logic.currentEditor
+    readonly property LogicView logic: logicLoader.item as LogicView
+    readonly property ScriptWorkbenchEditor currentEditor: root.logic !== null ? root.logic.currentEditor : null
 
     width: 1280
     height: 800
@@ -38,16 +39,22 @@ Window {
 
     Shortcut {
         sequences: [StandardKey.Undo]
-        enabled: logic.canUndo && !(root.activeFocusItem instanceof TextInput
-                                    || root.activeFocusItem instanceof TextEdit)
-        onActivated: logic.undo()
+        enabled: root.logic !== null && root.logic.canUndo && !(root.activeFocusItem instanceof TextInput
+                                                                || root.activeFocusItem instanceof TextEdit)
+        onActivated: {
+            if (root.logic !== null)
+                root.logic.undo()
+        }
     }
 
     Shortcut {
         sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]
-        enabled: logic.canRedo && !(root.activeFocusItem instanceof TextInput
-                                    || root.activeFocusItem instanceof TextEdit)
-        onActivated: logic.redo()
+        enabled: root.logic !== null && root.logic.canRedo && !(root.activeFocusItem instanceof TextInput
+                                                                || root.activeFocusItem instanceof TextEdit)
+        onActivated: {
+            if (root.logic !== null)
+                root.logic.redo()
+        }
     }
 
     FolderDialog {
@@ -163,8 +170,11 @@ Window {
                     iconName: "undo-2"
                     text: qsTr("Undo")
                     shortcut: "Ctrl+Z"
-                    enabled: logic.canUndo
-                    onClicked: logic.undo()
+                    enabled: root.logic !== null && root.logic.canUndo
+                    onClicked: {
+                        if (root.logic !== null)
+                            root.logic.undo()
+                    }
                 }
 
                 ToolbarButton {
@@ -173,8 +183,11 @@ Window {
                     iconName: "redo-2"
                     text: qsTr("Redo")
                     shortcut: "Ctrl+Y"
-                    enabled: logic.canRedo
-                    onClicked: logic.redo()
+                    enabled: root.logic !== null && root.logic.canRedo
+                    onClicked: {
+                        if (root.logic !== null)
+                            root.logic.redo()
+                    }
                 }
 
                 Select {
@@ -261,15 +274,32 @@ Window {
         ]
     }
 
-    LogicView {
-        id: logic
+    Loader {
+        id: logicLoader
 
-        objectName: "logicView"
+        objectName: "logicLoader"
+        asynchronous: true
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: frame.bottom
         anchors.bottom: parent.bottom
-        bench: root.bench
+
+        sourceComponent: LogicView {
+            objectName: "logicView"
+            bench: root.bench
+        }
+
+        onLoaded: root.bench.logicShown()
+    }
+
+    Text {
+        objectName: "logicLoading"
+        anchors.centerIn: logicLoader
+        visible: logicLoader.status !== Loader.Ready
+        textFormat: Text.PlainText
+        text: qsTr("Reading the logic…")
+        color: Theme.colors.textTertiary
+        font.pixelSize: Theme.type.body.size
     }
 
     Dialog {
@@ -308,7 +338,7 @@ Window {
         context: ({
             selection: [root.bench.task !== "" ? "the task " + root.bench.name
                         : root.bench.component !== "" ? "the component " + root.bench.name : root.bench.name,
-                        logic.selectionText].filter(part => part !== "").join("; ")
+                        root.logic !== null ? root.logic.selectionText : ""].filter(part => part !== "").join("; ")
         })
     }
 
