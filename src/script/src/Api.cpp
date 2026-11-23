@@ -5961,14 +5961,14 @@ JSValue throwScriptFailure(JSContext* ctx, std::string_view function) noexcept
             std::rethrow_exception(failure);
         }
     } catch (const std::bad_alloc&) {
-        log::warning("script", "{} ran out of memory", function);
+        log::warning("logic", "{} ran out of memory", function);
         return JS_ThrowOutOfMemory(ctx);
     } catch (const std::exception& error) {
-        log::warning("script", "{} failed: {}", function, error.what());
+        log::warning("logic", "{} failed: {}", function, error.what());
         return JS_ThrowInternalError(ctx, "internal error in %.*s: %s", static_cast<int>(function.size()),
                                      function.data(), error.what());
     } catch (...) {
-        log::warning("script", "{} failed with an unknown exception", function);
+        log::warning("logic", "{} failed with an unknown exception", function);
     }
     return JS_ThrowInternalError(ctx, "internal error in %.*s", static_cast<int>(function.size()), function.data());
 }
