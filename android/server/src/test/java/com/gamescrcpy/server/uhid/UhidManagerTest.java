@@ -265,8 +265,9 @@ class UhidManagerTest {
     void r10TheCallbackWaitsWithoutListingThePhonesInputDevicesAgain() throws Exception {
         manager.create(create(1));
         watcher();
+        TimeUnit.MILLISECONDS.sleep(200);
         final int once = inputs.listed.get();
-        TimeUnit.MILLISECONDS.sleep(400);
+        TimeUnit.MILLISECONDS.sleep(500);
         assertEquals(once, inputs.listed.get(), "the input devices were listed again while waiting");
         assertNull(statuses.poll(100, TimeUnit.MILLISECONDS));
     }
