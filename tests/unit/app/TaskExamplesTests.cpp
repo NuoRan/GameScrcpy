@@ -325,8 +325,8 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(bare.exampleTasks().empty());
 }
 
-TEST_CASE("ADR-0105: choosing an example copies it to the user's tasks as a normal task with the schedule off and "
-          "its pictures")
+TEST_CASE("ADR-0105: choosing an example copies it to the user's tasks as a normal task with the example's schedule "
+          "and its pictures")
 {
     QTemporaryDir root;
     REQUIRE(root.isValid());
@@ -340,7 +340,7 @@ TEST_CASE("ADR-0105: choosing an example copies it to the user's tasks as a norm
         REQUIRE(entry != nullptr);
         CHECK_FALSE(entry->readOnly);
         CHECK(entry->name == QStringLiteral("Daily check-in template"));
-        CHECK(entry->schedule == QStringLiteral("manual"));
+        CHECK(entry->schedule == QStringLiteral("daily"));
         CHECK(entry->time == QStringLiteral("09:00"));
         CHECK(entry->example == QStringLiteral("examples/daily-check-in"));
         CHECK(entry->params.size() == 4);
@@ -355,7 +355,7 @@ TEST_CASE("ADR-0105: choosing an example copies it to the user's tasks as a norm
         REQUIRE(library.tasks().size() == 1);
         const QVariantMap listed = library.tasks().front().toMap();
         CHECK(listed.value(QStringLiteral("id")).toString() == id);
-        CHECK(listed.value(QStringLiteral("schedule")).toString() == QStringLiteral("manual"));
+        CHECK(listed.value(QStringLiteral("schedule")).toString() == QStringLiteral("daily"));
         CHECK_FALSE(listed.value(QStringLiteral("readOnly")).toBool());
         REQUIRE(library.findExample(QStringLiteral("examples/daily-check-in")) != nullptr);
         CHECK(listed.value(QStringLiteral("exampleNote")).toString() ==
@@ -398,6 +398,41 @@ TEST_CASE("ADR-0105: choosing an example copies it to the user's tasks as a norm
     for (const QVariant& task : bare.tasks()) {
         CHECK(task.toMap().value(QStringLiteral("exampleNote")).toString().isEmpty());
     }
+}
+
+TEST_CASE("R10: an example task copied to the user's tasks keeps the schedule its task.json declares")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+    library.setExamplesFolder(exampleTasks());
+
+    const QString checkIn = library.copyExample(QStringLiteral("examples/daily-check-in"));
+    REQUIRE_FALSE(checkIn.isEmpty());
+    const TaskEntry* entry = library.find(checkIn);
+    REQUIRE(entry != nullptr);
+    CHECK(entry->schedule == QStringLiteral("daily"));
+    CHECK(entry->time == QStringLiteral("09:00"));
+    const QJsonObject written =
+        QJsonDocument::fromJson(QByteArray::fromStdString(readBytes(pathOf(entry->folder) / "task.json"))).object();
+    const QJsonObject schedule = written.value(QStringLiteral("schedule")).toObject();
+    CHECK(schedule.value(QStringLiteral("mode")).toString() == QStringLiteral("daily"));
+    CHECK(schedule.value(QStringLiteral("time")).toString() == QStringLiteral("09:00"));
+
+    for (const char* id : {"examples/find-and-tap", "examples/wait-then-tap", "examples/tap-in-order"}) {
+        CAPTURE(id);
+        const QString copied = library.copyExample(QString::fromLatin1(id));
+        REQUIRE_FALSE(copied.isEmpty());
+        REQUIRE(library.find(copied) != nullptr);
+        CHECK(library.find(copied)->schedule == QStringLiteral("manual"));
+        CHECK(library.find(copied)->time == QStringLiteral("08:00"));
+    }
+
+    const TaskLibrary reread(pathOf(root));
+    REQUIRE(reread.find(checkIn) != nullptr);
+    CHECK(reread.find(checkIn)->schedule == QStringLiteral("daily"));
+    CHECK(reread.find(checkIn)->time == QStringLiteral("09:00"));
+    CHECK(reread.find(checkIn)->example == QStringLiteral("examples/daily-check-in"));
 }
 
 TEST_CASE("ADR-0105: an example task itself cannot be renamed, set, scheduled, removed, copied as a task or exported")

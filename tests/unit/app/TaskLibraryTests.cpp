@@ -433,3 +433,38 @@ TEST_CASE("R10: only a weekly task keeps its days in task.json")
     REQUIRE(afterDaily.find(id) != nullptr);
     CHECK(afterDaily.find(id)->days.isEmpty());
 }
+
+TEST_CASE("R10: a task runs on the phones that are ticked and mirroring, and the only phone is ticked for a task that "
+          "has none")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+    const QString id = library.add(QStringLiteral("Farm"));
+    REQUIRE_FALSE(id.isEmpty());
+
+    CHECK(library.phonesToRun({}, {}).isEmpty());
+    CHECK(library.phonesToRun({QStringLiteral("gs-demo")}, {}).isEmpty());
+    CHECK(library.phonesToRun({}, {QStringLiteral("gs-demo")}) == QStringList{QStringLiteral("gs-demo")});
+    CHECK(library.phonesToRun({}, {QStringLiteral("one"), QStringLiteral("two")}).isEmpty());
+    CHECK(library.phonesToRun({QStringLiteral("one")}, {QStringLiteral("one"), QStringLiteral("two")})
+          == QStringList{QStringLiteral("one")});
+    CHECK(library.phonesToRun({QStringLiteral("one"), QStringLiteral("two")}, {QStringLiteral("two")})
+          == QStringList{QStringLiteral("two")});
+    CHECK(library.phonesToRun({QStringLiteral("two")}, {QStringLiteral("one")}).isEmpty());
+
+    CHECK_FALSE(library.tickOnlyPhoneWhenAlone(id, {}));
+    CHECK_FALSE(library.tickOnlyPhoneWhenAlone(id, {QStringLiteral("one"), QStringLiteral("two")}));
+    CHECK(library.find(id)->phones.isEmpty());
+
+    CHECK(library.tickOnlyPhoneWhenAlone(id, {QStringLiteral("gs-demo")}));
+    CHECK(library.find(id)->phones == QStringList{QStringLiteral("gs-demo")});
+    CHECK_FALSE(library.tickOnlyPhoneWhenAlone(id, {QStringLiteral("other")}));
+    CHECK(library.find(id)->phones == QStringList{QStringLiteral("gs-demo")});
+
+    const TaskLibrary reread(pathOf(root));
+    REQUIRE(reread.find(id) != nullptr);
+    CHECK(reread.find(id)->phones == QStringList{QStringLiteral("gs-demo")});
+    CHECK(reread.phonesToRun(reread.find(id)->phones, {QStringLiteral("gs-demo")})
+          == QStringList{QStringLiteral("gs-demo")});
+}
