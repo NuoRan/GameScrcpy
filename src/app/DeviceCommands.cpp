@@ -519,8 +519,9 @@ void addHubCommands(CommandTable& table, DeviceCommandHost& host, const UiReques
     addUi(table, request, "app.help", GS_TRANSLATE_NOOP("Commands", "Help"),
           GS_TRANSLATE_NOOP("Commands", "manual guide articles questions troubleshooting faq script api reference"),
           "circle-help", CommandScope::Global, QKeyCombination(Qt::Key_F1), CommandTarget::Topic);
-    addUi(table, request, "app.guide", GS_TRANSLATE_NOOP("Commands", "Getting started"),
-          GS_TRANSLATE_NOOP("Commands", "guide welcome tutorial help usb debugging developer options first run"),
+    addUi(table, request, "app.guide", GS_TRANSLATE_NOOP("Commands", "Guided tours"),
+          GS_TRANSLATE_NOOP("Commands", "guide tours walkthrough replay welcome tutorial getting started usb debugging "
+                                        "developer options first run"),
           "smartphone");
     addUi(table, request, "app.commandPalette", GS_TRANSLATE_NOOP("Commands", "Command palette"),
           GS_TRANSLATE_NOOP("Commands", "commands search run actions"), "search", CommandScope::Global,

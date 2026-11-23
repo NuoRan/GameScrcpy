@@ -162,6 +162,11 @@ Window {
     }
 
     function replayTour(key: string) {
+        if (key === "setup") {
+            setupGuide.show(0, "", "")
+            root.bringForward()
+            return
+        }
         switch (key) {
         case "devices":
             AppSettings.resetTour(key)
@@ -632,7 +637,7 @@ Window {
                 root.showHelp(target)
                 break
             case "app.guide":
-                setupGuide.show(0, "", "")
+                Qt.callLater(() => tourMenu.openAt(helpItem))
                 break
             case "app.commandPalette":
                 commandPalette.open()
@@ -749,6 +754,15 @@ Window {
                 CommandMenuItem { commandState: guideCommand }
                 CommandMenuItem { commandState: aboutCommand }
                 CommandMenuItem { commandState: sponsorCommand }
+            }
+
+            TourMenu {
+                id: tourMenu
+
+                x: helpItem.width + Theme.space.xs
+                y: helpItem.height - height
+                extensionTours: ExtensionHost.tours
+                onChosen: key => root.replayTour(key)
             }
         }
     }

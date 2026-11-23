@@ -130,6 +130,7 @@ qt_add_qml_module(GameScrcpy
         qml/TextSetting.qml
         qml/ThemeSetting.qml
         qml/TitleBar.qml
+        qml/TourMenu.qml
         qml/TourOverlay.qml
         qml/TouchMethodSetting.qml
         qml/VisionWorkbenchWindow.qml
