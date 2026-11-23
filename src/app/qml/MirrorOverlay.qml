@@ -907,6 +907,7 @@ Item {
                 id: minimizeButton
 
                 glyph: "\uE921"
+                description: qsTr("Minimize")
                 onClicked: overlay.Window.window.showMinimized()
             }
 
@@ -914,6 +915,7 @@ Item {
                 id: maximizeButton
 
                 glyph: overlay.Window.visibility === Window.Maximized ? "\uE923" : "\uE922"
+                description: overlay.Window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
                 onClicked: {
                     if (overlay.Window.visibility === Window.Maximized)
                         overlay.Window.window.showNormal()
@@ -927,6 +929,7 @@ Item {
 
                 glyph: "\uE8BB"
                 destructive: true
+                description: qsTr("Close")
                 onClicked: overlay.Window.window.close()
             }
         }
@@ -1303,6 +1306,7 @@ Item {
                         to: 1
                         value: overlay.volume
                         valueText: muteCommand.checked ? qsTr("Muted") : Math.round(shownValue * 100) + "%"
+                        Accessible.name: qsTr("Volume")
                         onMoved: DeviceManager.setVolume(overlay.serial, value)
                     }
                 }

@@ -31,12 +31,14 @@ Item {
         CaptionButton {
             id: minimizeButton
             glyph: "\uE921"
+            description: qsTr("Minimize")
             onClicked: titleBar.window.showMinimized()
         }
 
         CaptionButton {
             id: maximizeButton
             glyph: titleBar.window.visibility === Window.Maximized ? "\uE923" : "\uE922"
+            description: titleBar.window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
             onClicked: {
                 if (titleBar.window.visibility === Window.Maximized)
                     titleBar.window.showNormal()
@@ -49,6 +51,7 @@ Item {
             id: closeButton
             glyph: "\uE8BB"
             destructive: true
+            description: qsTr("Close")
             onClicked: titleBar.window.close()
         }
     }

@@ -657,6 +657,22 @@ Item {
             verify(!findChild(menu.itemAt(0), "description").visible)
         }
 
+        function test_R10_aMenuItemReadsItsExplanation() {
+            const menu = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "Launch"; description: "On the phone screen" } '
+                + 'MenuItem { text: "Older"; hint: "Apply a profile first"; enabled: false } }', root)
+            compare(menu.itemAt(0).Accessible.name, "Launch")
+            compare(menu.itemAt(0).Accessible.description, "On the phone screen")
+            compare(menu.itemAt(1).Accessible.description, "Apply a profile first")
+        }
+
+        function test_R10_aToolbarButtonReadsItsTextAsItsName() {
+            const bar = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nToolbarButton { text: "More"; iconName: "ellipsis"; shortcut: "Ctrl K" }', root)
+            compare(bar.Accessible.name, "More")
+            compare(bar.Accessible.description, "Ctrl K")
+        }
+
         function test_menuStaysInsideTheWindowAndScrolls() {
             let items = ""
             for (let i = 0; i < 40; ++i)

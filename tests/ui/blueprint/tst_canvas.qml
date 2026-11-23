@@ -407,6 +407,36 @@ Item {
             compare(additions.signalArguments[0][0], "fire.release")
         }
 
+        function test_R10_thePickerSaysWhereABlockComesFromAndIfItIsOld() {
+            const picker = canvas.picker
+            const before = picker.catalog
+            picker.catalog = (node, pin, query) => [
+                { id: "call.library:library.ts:addTwo", title: "Add Two", description: "Adds two numbers.",
+                  group: "", tone: "function", icon: "puzzle" },
+                { id: "call.macro:blueprints/macros.gsbp:combo", title: "Combo", description: "",
+                  group: "", tone: "function", icon: "puzzle" },
+                { id: "wait", title: "Wait", description: "Old wait.", group: "", tone: "wait", icon: "timer",
+                  deprecated: true, deprecatedNote: "Use Delay instead." }
+            ]
+            picker.show(10, 10, 100, 100, "", "", "")
+            tryVerify(() => picker.opened)
+            const list = findChild(picker.contentItem, "bpPickerList")
+            tryVerify(() => findChild(list, "bpPickerItem_call.library:library.ts:addTwo") !== null)
+            const code = findChild(list, "bpPickerItem_call.library:library.ts:addTwo")
+            compare(code.Accessible.role, Accessible.ListItem)
+            compare(code.Accessible.name, "Add Two · Code · From library.ts")
+            compare(code.Accessible.description, "Adds two numbers.")
+            const macro = findChild(list, "bpPickerItem_call.macro:blueprints/macros.gsbp:combo")
+            verify(macro !== null)
+            compare(macro.Accessible.name, "Combo · Library · From blueprints/macros.gsbp")
+            const old = findChild(list, "bpPickerItem_wait")
+            verify(old !== null)
+            compare(old.Accessible.name, "Wait · Deprecated")
+            compare(old.Accessible.description, "Old wait.\nUse Delay instead.")
+            picker.close()
+            picker.catalog = before
+        }
+
         function test_altClickDisconnects() {
             const pin = pinItem("branch", "cond", false)
             mouseClick(pin, pin.width / 2, pin.height / 2, Qt.LeftButton, Qt.AltModifier)

@@ -6,11 +6,16 @@ Item {
 
     required property string glyph
     property bool destructive: false
+    property string description
 
     signal clicked()
 
     implicitWidth: 46
     implicitHeight: 40
+
+    Accessible.role: Accessible.Button
+    Accessible.name: button.description
+    Accessible.onPressAction: button.clicked()
 
     Rectangle {
         anchors.fill: parent
