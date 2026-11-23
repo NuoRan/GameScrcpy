@@ -14,7 +14,8 @@ Item {
         property var settings: null
 
         function initTestCase() {
-            const component = Qt.createComponent("../../../src/app/qml/ComponentSettings.qml")
+            const component = Qt.createComponent("../../../src/app/qml/ComponentSettings.qml",
+                                                 Component.PreferSynchronous)
             verify(component.status === Component.Ready, component.errorString())
             settings = component.createObject(root, { ref: "alpha", locked: false,
                                                       width: root.width, height: root.height })
