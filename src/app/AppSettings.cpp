@@ -283,7 +283,7 @@ QString AppSettings::stateFileProblemText(StateFileKind kind, SaveProblem proble
     return {};
 }
 
-QString AppSettings::stateFileText(StateFileKind kind)
+QString AppSettings::stateFileText(StateFileKind kind) const
 {
     switch (kind) {
     case StateFileKind::FolderGrants:
