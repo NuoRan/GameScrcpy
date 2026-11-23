@@ -183,6 +183,7 @@ private:
                    input::Vec2 position);
     void lift(Lane& lane, const ScriptLift& pending, Microseconds now);
     void retryLifts(Lane& lane, Microseconds now);
+    void warnTouch(Lane& lane, Microseconds now, std::string_view text);
     [[nodiscard]] std::optional<std::uint8_t> scriptPointer(Lane& lane, Microseconds now);
     void advanceTouches(Lane& lane, Microseconds now);
     void endTouches(Lane& lane, Microseconds now);

@@ -1,5 +1,6 @@
 #include "InputHost.h"
 
+#include <gs/base/Log.h>
 #include <gs/platform/Foreground.h>
 
 #include <algorithm>
@@ -80,6 +81,14 @@ std::uint32_t freshSeed()
     std::random_device device;
     return static_cast<std::uint32_t>(device());
 }
+
+std::uint8_t pointerBit(std::uint8_t pointer)
+{
+    return static_cast<std::uint8_t>(1U << (pointer - InputHost::kEnginePointers));
+}
+
+constexpr Microseconds kLiftRetry{4000};
+constexpr Microseconds kTouchWarnGap{1'000'000};
 
 }
 
@@ -239,6 +248,7 @@ public:
     std::vector<input::InputSource> scriptHeld;
     std::vector<std::string> handedOver;
     Microseconds retryAt{0};
+    std::optional<Microseconds> warnedTouch;
     std::uint8_t usedPointers = 0;
     std::uint8_t nextPointer = 0;
     Lane* leader = nullptr;
@@ -759,7 +769,13 @@ void InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, inpu
     touch.step = moves ? Microseconds{static_cast<Microseconds::rep>(1'000'000.0 / std::max(screen->refreshHz, 1.0))}
                        : Microseconds{0};
     touch.next = moves ? std::min(now + touch.step, touch.end) : touch.end;
-    static_cast<void>(sendTouch(*lane, protocol::TouchAction::Down, touch.pointer, touch.videoSession, from));
+    if (!sendTouch(*lane, protocol::TouchAction::Down, touch.pointer, touch.videoSession, from)) {
+        lane->usedPointers = static_cast<std::uint8_t>(lane->usedPointers & ~pointerBit(touch.pointer));
+        warnTouch(*lane, now,
+                  "the phone refused a script press, so that finger is not on the screen and the rest of the gesture is "
+                  "skipped");
+        return;
+    }
     lane->touches.push_back(touch);
 }
 
@@ -791,7 +807,11 @@ void InputHost::moveGesture(const ControlChannel* channel, std::uint64_t gesture
     found->end = now + std::max(duration, Microseconds{0});
     found->step = Microseconds{static_cast<Microseconds::rep>(1'000'000.0 / std::max(screen->refreshHz, 1.0))};
     if (found->end <= now) {
-        static_cast<void>(sendTouch(*lane, protocol::TouchAction::Move, found->pointer, found->videoSession, to));
+        if (!sendTouch(*lane, protocol::TouchAction::Move, found->pointer, found->videoSession, to)) {
+            warnTouch(*lane, now,
+                      "the phone refused a script move; the next move carries the newest position instead of queueing "
+                      "the old one");
+        }
         found->from = to;
         found->next = found->held ? Microseconds::max() : now;
         return;
@@ -1319,17 +1339,6 @@ bool InputHost::sendTouch(Lane& lane, protocol::TouchAction action, std::uint8_t
     return lane.channel->send(frame);
 }
 
-namespace {
-
-constexpr Microseconds kLiftRetry{4000};
-
-std::uint8_t pointerBit(std::uint8_t pointer)
-{
-    return static_cast<std::uint8_t>(1U << (pointer - InputHost::kEnginePointers));
-}
-
-}
-
 void InputHost::lift(Lane& lane, const ScriptLift& pending, Microseconds now)
 {
     if (lane.lifts.empty() && sendTouch(lane, pending.action, pending.pointer, pending.videoSession, pending.position)) {
@@ -1340,6 +1349,15 @@ void InputHost::lift(Lane& lane, const ScriptLift& pending, Microseconds now)
         lane.retryAt = now + kLiftRetry;
     }
     lane.lifts.push_back(pending);
+}
+
+void InputHost::warnTouch(Lane& lane, Microseconds now, std::string_view text)
+{
+    if (lane.warnedTouch && now >= *lane.warnedTouch && now - *lane.warnedTouch < kTouchWarnGap) {
+        return;
+    }
+    lane.warnedTouch = now;
+    log::warning("input", "{}", text);
 }
 
 void InputHost::retryLifts(Lane& lane, Microseconds now)
@@ -1390,7 +1408,11 @@ void InputHost::advanceTouches(Lane& lane, Microseconds now)
         }
         if (now >= it->end && it->held) {
             if (it->from != it->to) {
-                static_cast<void>(sendTouch(lane, protocol::TouchAction::Move, it->pointer, it->videoSession, it->to));
+                if (!sendTouch(lane, protocol::TouchAction::Move, it->pointer, it->videoSession, it->to)) {
+                    warnTouch(lane, now,
+                              "the phone refused a script move; the next move carries the newest position instead of "
+                              "queueing the old one");
+                }
                 it->from = it->to;
             }
             it->next = Microseconds::max();
@@ -1406,8 +1428,12 @@ void InputHost::advanceTouches(Lane& lane, Microseconds now)
             lift(lane, ending, now);
             continue;
         }
-        static_cast<void>(sendTouch(lane, protocol::TouchAction::Move, it->pointer, it->videoSession,
-                                    along(it->from, it->to, it->start, it->end, now)));
+        if (!sendTouch(lane, protocol::TouchAction::Move, it->pointer, it->videoSession,
+                       along(it->from, it->to, it->start, it->end, now))) {
+            warnTouch(lane, now,
+                      "the phone refused a script move; the next move carries the newest position instead of queueing "
+                      "the old one");
+        }
         it->next = std::min(now + it->step, it->end);
         ++it;
     }
