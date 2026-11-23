@@ -214,6 +214,7 @@ class VideoControllerTest {
         changed.bitrate = 2_000_000;
         video.configure(changed);
         assertEquals(2, pipe.nextPacket().header.session);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
         assertEquals(2_000_000, factory.awaitOpened().settings.bitrate());
     }
 
@@ -225,7 +226,7 @@ class VideoControllerTest {
         final Pipe pipe = new Pipe();
         video.videoChannelOpened(new StreamEndpoint(pipe));
         assertEquals(1, pipe.nextPacket().header.session);
-        pipe.nextPacket();
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
         assertEquals(VideoPriority.BALANCED, factory.awaitOpened().settings.priority());
 
         video.setPriority(VideoPriority.LATENCY);
@@ -234,10 +235,12 @@ class VideoControllerTest {
 
         video.setPriority(VideoPriority.QUALITY);
         assertEquals(2, pipe.nextPacket().header.session);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
         assertEquals(VideoPriority.QUALITY, factory.awaitOpened().settings.priority());
 
         video.setPriority(VideoPriority.BALANCED);
         assertEquals(3, pipe.nextPacket().header.session);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
         assertEquals(VideoPriority.BALANCED, factory.awaitOpened().settings.priority());
 
         video.setPriority(VideoPriority.LATENCY);
