@@ -66,8 +66,13 @@ Item {
 
     function open(name: string) {
         search.clear()
+        page.resetScope()
         current = name === "assistant" ? "ai" : name
         content.contentY = 0
+    }
+
+    function resetScope() {
+        SettingsCatalog.scoped = false
     }
 
     function pagesOf(name: string): var {
