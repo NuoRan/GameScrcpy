@@ -6,6 +6,7 @@
 #include "SponsorPrompt.h"
 #include "WindowFit.h"
 
+#include <gs/base/Log.h>
 #include <gs/platform/Accessibility.h>
 
 #include <QGuiApplication>
@@ -24,6 +25,8 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <set>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -94,6 +97,66 @@ bool settingsFileThere(const std::filesystem::path& directory)
 {
     std::error_code error;
     return std::filesystem::exists(directory / "settings.json", error);
+}
+
+std::string_view rejectedName(settings::RejectedOverride::Why why)
+{
+    switch (why) {
+    case settings::RejectedOverride::Why::Unknown:
+        return "there is no such setting";
+    case settings::RejectedOverride::Why::NotForDevice:
+        return "it applies to the whole app, not to one phone";
+    case settings::RejectedOverride::Why::BadValue:
+        break;
+    }
+    return "the saved value is not allowed";
+}
+
+QString rejectedText(settings::RejectedOverride::Why why)
+{
+    switch (why) {
+    case settings::RejectedOverride::Why::Unknown:
+        return QCoreApplication::translate("AppSettings", "This setting no longer exists");
+    case settings::RejectedOverride::Why::NotForDevice:
+        return QCoreApplication::translate("AppSettings", "This setting applies to the whole app, not to one phone");
+    case settings::RejectedOverride::Why::BadValue:
+        break;
+    }
+    return QCoreApplication::translate("AppSettings", "The saved value is not allowed");
+}
+
+QString diagnosticText(settings::Problem problem)
+{
+    switch (problem) {
+    case settings::Problem::UnknownField:
+        return QCoreApplication::translate("AppSettings", "This setting no longer exists");
+    case settings::Problem::WrongType:
+    case settings::Problem::OutOfRange:
+    case settings::Problem::UnknownName:
+        return QCoreApplication::translate("AppSettings", "The saved value is not allowed");
+    default:
+        break;
+    }
+    return QCoreApplication::translate("AppSettings", "This saved override could not be read");
+}
+
+std::optional<std::pair<std::string, std::string>> overrideOf(const std::string& path)
+{
+    constexpr std::string_view kHead = "$.devices[\"";
+    constexpr std::string_view kMiddle = "\"].overrides[\"";
+    if (!path.starts_with(kHead)) {
+        return std::nullopt;
+    }
+    const std::size_t middle = path.find(kMiddle, kHead.size());
+    if (middle == std::string::npos || path.size() < middle + kMiddle.size() + 2) {
+        return std::nullopt;
+    }
+    const std::size_t tail = path.size() - 2;
+    if (path.compare(tail, 2, "\"]") != 0 || tail <= middle + kMiddle.size()) {
+        return std::nullopt;
+    }
+    return std::pair{path.substr(kHead.size(), middle - kHead.size()),
+                     path.substr(middle + kMiddle.size(), tail - middle - kMiddle.size())};
 }
 
 }
@@ -324,6 +387,37 @@ QVariantMap AppSettings::overrides() const
     return byId;
 }
 
+QVariantMap AppSettings::invalidOverrides() const
+{
+    std::map<QString, QVariantList> listed;
+    std::set<std::pair<QString, QString>> seen;
+    const auto add = [&listed, &seen](const QString& id, const QString& path, const QString& reason) {
+        if (!seen.emplace(id, path).second) {
+            return;
+        }
+        listed[id].append(
+            QVariantMap{{QStringLiteral("path"), path}, {QStringLiteral("reason"), reason}});
+    };
+    for (const auto& [id, device] : m_devices.document().byId) {
+        for (const settings::RejectedOverride& each : settings::rejectedOverrides(device)) {
+            add(QString::fromStdString(id), QString::fromStdString(each.path), rejectedText(each.why));
+        }
+    }
+    for (const settings::Diagnostic& diagnostic : m_devices.loadDiagnostics()) {
+        const std::optional<std::pair<std::string, std::string>> where = overrideOf(diagnostic.path);
+        if (!where) {
+            continue;
+        }
+        add(QString::fromStdString(where->first), QString::fromStdString(where->second),
+            diagnosticText(diagnostic.problem));
+    }
+    QVariantMap byId;
+    for (auto& [id, rows] : listed) {
+        byId.insert(id, rows);
+    }
+    return byId;
+}
+
 bool AppSettings::setDeviceValue(const QString& id, const QString& path, const QVariant& value)
 {
     const settings::Entry* entry = settings::findSetting(path.toStdString());
@@ -475,7 +569,18 @@ const std::map<std::string, settings::DeviceSettings, std::less<>>& AppSettings:
 
 settings::Settings AppSettings::effective(const std::string& id) const
 {
-    return id.empty() ? m_file.document() : settings::effectiveSettings(m_file.document(), device(id));
+    if (id.empty()) {
+        return m_file.document();
+    }
+    std::vector<settings::RejectedOverride> rejected;
+    const settings::Settings made = settings::effectiveSettings(m_file.document(), device(id), &rejected);
+    for (const settings::RejectedOverride& each : rejected) {
+        if (m_reportedOverrides.insert(id + '\n' + each.path).second) {
+            log::warning("settings", "device {}: the override {} is ignored: {}", id, each.path,
+                         rejectedName(each.why));
+        }
+    }
+    return made;
 }
 
 bool AppSettings::setDevice(const std::string& id, const settings::DeviceSettings& device)

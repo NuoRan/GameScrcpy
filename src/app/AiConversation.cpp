@@ -754,6 +754,20 @@ void AiConversation::note(const QString& text)
     }
 }
 
+void AiConversation::noteArchived(const QString& text)
+{
+    if (!text.isEmpty()) {
+        append(Item{.kind = Item::Kind::Notice, .text = text, .title = kArchiveMark});
+    }
+}
+
+bool AiConversation::archiveNoted() const
+{
+    return std::ranges::any_of(m_items, [](const Item& item) {
+        return item.kind == Item::Kind::Notice && item.title == kArchiveMark;
+    });
+}
+
 void AiConversation::readContext()
 {
     m_snapshot.clear();

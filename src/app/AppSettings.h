@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 
 class QJSEngine;
 class QQmlEngine;
@@ -38,6 +39,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool systemReducedTransparency READ systemReducedTransparency NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged FINAL)
     Q_PROPERTY(QVariantMap overrides READ overrides NOTIFY devicesChanged FINAL)
+    Q_PROPERTY(QVariantMap invalidOverrides READ invalidOverrides NOTIFY devicesChanged FINAL)
     Q_PROPERTY(bool wirelessCollapsed READ wirelessCollapsed WRITE setWirelessCollapsed NOTIFY wirelessChanged FINAL)
     Q_PROPERTY(QVariantList recentConnections READ recentConnections NOTIFY wirelessChanged FINAL)
     Q_PROPERTY(bool otherVideoExpanded READ otherVideoExpanded WRITE setOtherVideoExpanded NOTIFY otherVideoChanged FINAL)
@@ -70,6 +72,7 @@ public:
     [[nodiscard]] QVariantMap values() const;
     Q_INVOKABLE bool setValue(const QString& path, const QVariant& value);
     [[nodiscard]] QVariantMap overrides() const;
+    [[nodiscard]] QVariantMap invalidOverrides() const;
     Q_INVOKABLE bool setDeviceValue(const QString& id, const QString& path, const QVariant& value);
     Q_INVOKABLE void resetDeviceValue(const QString& id, const QString& path);
 
@@ -171,6 +174,7 @@ private:
     bool m_systemReducedTransparency = false;
     bool m_toursQuiet = false;
     std::optional<std::chrono::steady_clock::time_point> m_busyShown;
+    mutable std::set<std::string> m_reportedOverrides;
     QStringList m_languagePacks;
 };
 

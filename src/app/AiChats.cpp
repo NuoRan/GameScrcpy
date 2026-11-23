@@ -45,6 +45,7 @@ namespace {
 
 constexpr std::string_view kCategory = "ai";
 constexpr QStringView kFormat = u"gamescrcpy.ai-chat";
+constexpr QStringView kArchiveFormat = u"gamescrcpy.ai-chat-archive";
 constexpr QStringView kIndexFormat = u"gamescrcpy.ai-chats";
 constexpr int kVersion = 1;
 constexpr std::array<QStringView, 6> kPages{u"devices", u"profiles", u"tasks", u"extensions", u"settings", u"help"};
@@ -249,14 +250,15 @@ QJsonArray newestEntriesThatFit(const QJsonArray& entries, qsizetype& room)
 
 }
 
-QJsonObject aiBoundedChat(const QJsonObject& document, qsizetype mostBytes)
+AiChatSpill aiSpillChat(const QJsonObject& document, qsizetype mostBytes)
 {
+    AiChatSpill spill{.kept = document};
     if (mostBytes <= 0 || compactSize(document) <= mostBytes) {
-        return document;
+        return spill;
     }
+    const QJsonArray items = document.value(u"items"_s).toArray();
+    const QJsonArray turns = document.value(u"history"_s).toArray();
     QJsonObject bounded = document;
-    const QJsonArray items = bounded.value(u"items"_s).toArray();
-    const QJsonArray turns = bounded.value(u"history"_s).toArray();
     bounded.insert(u"items"_s, QJsonArray());
     bounded.insert(u"history"_s, QJsonArray());
     qsizetype room = mostBytes - compactSize(bounded);
@@ -270,9 +272,21 @@ QJsonObject aiBoundedChat(const QJsonObject& document, qsizetype mostBytes)
     for (qsizetype index = start; index < keptTurns.size(); ++index) {
         wholeTurns.append(keptTurns.at(index));
     }
+    for (qsizetype index = 0; index < items.size() - keptItems.size(); ++index) {
+        spill.items.append(items.at(index));
+    }
+    for (qsizetype index = 0; index < turns.size() - wholeTurns.size(); ++index) {
+        spill.history.append(turns.at(index));
+    }
     bounded.insert(u"items"_s, keptItems);
     bounded.insert(u"history"_s, wholeTurns);
-    return bounded;
+    spill.kept = bounded;
+    return spill;
+}
+
+QJsonObject aiBoundedChat(const QJsonObject& document, qsizetype mostBytes)
+{
+    return aiSpillChat(document, mostBytes).kept;
 }
 
 AiChatTools::AiChatTools(AiToolRunner* base, const HelpLibrary* help, Navigate navigate)
@@ -731,6 +745,7 @@ void AiChats::newConversation()
 {
     m_conversation->stop();
     m_conversation->clear();
+    m_archived = false;
     setCurrent({});
 }
 
@@ -749,6 +764,10 @@ bool AiChats::open(const QString& id)
     }
     m_conversation->stop();
     m_conversation->restore(document.object());
+    m_archived = hasArchive(id);
+    if (m_archived && !m_conversation->archiveNoted()) {
+        m_conversation->noteArchived(tr("Earlier messages are archived"));
+    }
     setCurrent(id);
     return true;
 }
@@ -763,6 +782,7 @@ void AiChats::remove(const QString& id)
     writeIndex();
     if (id == m_current) {
         m_conversation->clear();
+        m_archived = false;
         setCurrent({});
     }
     emit recentChanged();
@@ -775,6 +795,7 @@ void AiChats::clearAll()
         forget(m_entries.size() - 1);
     }
     writeIndex();
+    m_archived = false;
     setCurrent({});
     emit recentChanged();
 }
@@ -836,6 +857,9 @@ void AiChats::load()
         if (item.path().extension() != L".json") {
             continue;
         }
+        if (item.path().filename().wstring().ends_with(kArchiveSuffix)) {
+            continue;
+        }
         const QString name = QString::fromStdWString(item.path().stem().wstring());
         if (const auto known = listed.find(name); known != listed.end() && fileOf(name) == item.path()) {
             m_entries.push_back(known->second);
@@ -882,12 +906,16 @@ void AiChats::save()
     std::filesystem::create_directories(m_folder, made);
     QByteArray bytes = QJsonDocument(document).toJson(QJsonDocument::Compact);
     if (bytes.size() > static_cast<qsizetype>(kMostFileBytes)) {
-        const QJsonObject bounded = aiBoundedChat(document, static_cast<qsizetype>(kMostFileBytes));
-        if (bounded.value(u"items"_s).toArray().size() != document.value(u"items"_s).toArray().size() ||
-            bounded.value(u"history"_s).toArray().size() != document.value(u"history"_s).toArray().size()) {
-            log::warning(kCategory, "the conversation is too large to save whole; its oldest turns were left out");
+        const AiChatSpill spill = aiSpillChat(document, static_cast<qsizetype>(kMostFileBytes));
+        if (!spill.empty()) {
+            spillArchive(id, spill);
+            document = spill.kept;
+            bytes = QJsonDocument(document).toJson(QJsonDocument::Compact);
+            if (!m_archived) {
+                m_archived = true;
+                m_conversation->noteArchived(tr("Earlier messages are archived"));
+            }
         }
-        bytes = QJsonDocument(bounded).toJson(QJsonDocument::Compact);
     }
     if (const std::error_code failed =
             platform::writeFileAtomically(fileOf(id), std::string_view(bytes.constData(), bytes.size()))) {
@@ -934,12 +962,60 @@ void AiChats::setCurrent(const QString& id)
 void AiChats::forget(std::size_t index)
 {
     (void)platform::removeFile(fileOf(m_entries[index].id));
+    (void)platform::removeFile(archiveOf(m_entries[index].id));
     m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(index));
 }
 
 std::filesystem::path AiChats::fileOf(const QString& id) const
 {
     return m_folder / std::filesystem::path(id.toStdWString() + L".json");
+}
+
+std::filesystem::path AiChats::archiveOf(const QString& id) const
+{
+    return m_folder / std::filesystem::path(id.toStdWString() + std::wstring(kArchiveSuffix));
+}
+
+bool AiChats::hasArchive(const QString& id) const
+{
+    std::error_code error;
+    const auto size = std::filesystem::file_size(archiveOf(id), error);
+    return !error && size > 0;
+}
+
+void AiChats::spillArchive(const QString& id, const AiChatSpill& spill)
+{
+    QJsonArray items;
+    QJsonArray history;
+    if (std::string bytes; !platform::readFile(archiveOf(id), kMostFileBytes, bytes)) {
+        const QJsonObject found = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
+        if (found.value(u"format"_s).toString() == kArchiveFormat) {
+            items = found.value(u"items"_s).toArray();
+            history = found.value(u"history"_s).toArray();
+        }
+    }
+    for (const QJsonValue& each : spill.items) {
+        items.append(each);
+    }
+    for (const QJsonValue& each : spill.history) {
+        history.append(each);
+    }
+    const QJsonObject archive{{u"format"_s, kArchiveFormat.toString()}, {u"version"_s, kVersion},
+                              {u"id"_s, id},                        {u"items"_s, items},
+                              {u"history"_s, history}};
+    QByteArray bytes = QJsonDocument(archive).toJson(QJsonDocument::Compact);
+    if (bytes.size() > static_cast<qsizetype>(kMostFileBytes)) {
+        const AiChatSpill again = aiSpillChat(archive, static_cast<qsizetype>(kMostFileBytes));
+        log::warning(kCategory, "the archive of a conversation is full; its oldest {} turns and {} rows were left out",
+                     again.history.size(), again.items.size());
+        bytes = QJsonDocument(again.kept).toJson(QJsonDocument::Compact);
+    }
+    std::error_code made;
+    std::filesystem::create_directories(m_folder, made);
+    if (const std::error_code failed =
+            platform::writeFileAtomically(archiveOf(id), std::string_view(bytes.constData(), bytes.size()))) {
+        log::warning(kCategory, "the archive of the conversation could not be saved: {}", failed.message());
+    }
 }
 
 }

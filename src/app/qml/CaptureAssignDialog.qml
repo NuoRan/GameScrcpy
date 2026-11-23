@@ -15,6 +15,7 @@ Dialog {
     property var phones: []
     property int ticket: 0
     property bool comparing: false
+    property bool unstable: false
     property string suggested
     property string chosen
     property bool picked: false
@@ -29,6 +30,7 @@ Dialog {
         dialog.phones = DeviceManager.phonesForCapture(target)
         dialog.suggested = ""
         dialog.picked = false
+        dialog.unstable = false
         dialog.chosen = dialog.listed(current) ? current : ""
         dialog.ticket = 0
         dialog.comparing = true
@@ -124,9 +126,18 @@ Dialog {
             if (!dialog.comparing || captureSerial !== dialog.serial || (dialog.ticket !== 0 && ticket !== dialog.ticket))
                 return
             dialog.comparing = false
+            dialog.unstable = false
             dialog.suggested = deviceId
             if (deviceId !== "" && !dialog.picked && dialog.listed(deviceId))
                 dialog.chosen = deviceId
+        }
+
+        function onCaptureProbeUnstable(ticket: int, captureSerial: string) {
+            if (!dialog.comparing || captureSerial !== dialog.serial || (dialog.ticket !== 0 && ticket !== dialog.ticket))
+                return
+            dialog.comparing = false
+            dialog.unstable = true
+            dialog.suggested = ""
         }
     }
 
@@ -189,9 +200,20 @@ Dialog {
             }
 
             Text {
+                objectName: "captureAssignUnstable"
+                width: parent.width
+                visible: !dialog.comparing && dialog.unstable
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("The picture is not steady yet, so nothing was compared. Choose the phone yourself or try again.")
+                color: Theme.colors.textTertiary
+                font.pixelSize: Theme.type.caption.size
+            }
+
+            Text {
                 objectName: "captureAssignUnsure"
                 width: parent.width
-                visible: !dialog.comparing && dialog.suggested === "" && dialog.phones.length > 0
+                visible: !dialog.comparing && !dialog.unstable && dialog.suggested === "" && dialog.phones.length > 0
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 text: qsTr("Could not tell from the picture; choose the phone yourself.")

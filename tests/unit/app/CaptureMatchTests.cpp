@@ -432,3 +432,23 @@ TEST_CASE("ADR-0108: a matcher deleted before its answer is ready says nothing")
     QCoreApplication::processEvents();
     CHECK(heard == 0);
 }
+
+TEST_CASE("R10: a capture card is ready to compare after two crops or a manual crop, and one that never settled is not")
+{
+    gs::app::CaptureProbeState fresh;
+    CHECK_FALSE(fresh.ready);
+    fresh.croppedOnce();
+    CHECK_FALSE(fresh.ready);
+    fresh.croppedOnce();
+    CHECK(fresh.ready);
+    fresh.croppedOnce();
+    CHECK(fresh.ready);
+    CHECK(fresh.cropped == 3);
+
+    const gs::app::CaptureProbeState manual(true);
+    CHECK(manual.ready);
+    CHECK(manual.cropped == 0);
+
+    const gs::app::CaptureProbeState never;
+    CHECK_FALSE(never.ready);
+}

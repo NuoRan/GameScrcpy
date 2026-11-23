@@ -1507,3 +1507,66 @@ TEST_CASE("R10: a session that starts over on the phone releases the keys and fi
     rig.host.key(kSpaceUp, 5000us);
     CHECK(rig.host.activeTouches() == 0);
 }
+
+TEST_CASE("R10: a script press the phone refuses is not followed by moves or a lift, and the next press starts over")
+{
+    const auto profile = profileOf(kLogicProfile);
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    const auto watch = std::make_shared<Observer>();
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(channel, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    host.attach(channel, profile, watch, 0us);
+
+    sink.refusals = 1;
+    host.swipe(channel.get(), 21, {0.1, 0.5}, {0.9, 0.5}, 50ms, 1000us);
+    CHECK(sink.frames.empty());
+    CHECK(host.activeTouches() == 0);
+    host.moveGesture(channel.get(), 21, {0.5, 0.5}, 50ms, 2000us);
+    host.liftGesture(channel.get(), 21, 3000us);
+    host.wake(20000us);
+    CHECK(sink.frames.empty());
+
+    host.tap(channel.get(), 22, {0.5, 0.5}, 10ms, 30000us);
+    REQUIRE(sink.frames.size() == 1);
+    CHECK(sink.frames[0].points[0].action == protocol::TouchAction::Down);
+    CHECK(sink.frames[0].points[0].pointerId == InputHost::kEnginePointers);
+    host.wake(40000us);
+    REQUIRE(sink.frames.size() == 2);
+    CHECK(sink.frames[1].points[0].action == protocol::TouchAction::Up);
+    CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers);
+}
+
+TEST_CASE("R10: a script move the phone refuses is not queued and the next move carries the newest position")
+{
+    const auto profile = profileOf(kLogicProfile);
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    const auto watch = std::make_shared<Observer>();
+    InputHost host{{.pressedMouse = noButtons}};
+    host.setChannel(channel, 0us);
+    host.setProfile(profile, 0us);
+    host.setActive(true, 0us);
+    host.attach(channel, profile, watch, 0us);
+
+    host.swipe(channel.get(), 31, {0.1, 0.5}, {0.9, 0.5}, 100ms, 1000us);
+    REQUIRE(sink.frames.size() == 1);
+    CHECK(sink.frames[0].points[0].action == protocol::TouchAction::Down);
+
+    sink.refusals = 1;
+    const std::optional<Microseconds> refused = host.nextWakeup();
+    REQUIRE(refused.has_value());
+    host.wake(*refused);
+    CHECK(sink.frames.size() == 1);
+
+    const std::optional<Microseconds> next = host.nextWakeup();
+    REQUIRE(next.has_value());
+    CHECK(*next > *refused);
+    host.wake(*next);
+    REQUIRE(sink.frames.size() == 2);
+    CHECK(sink.frames[1].points[0].action == protocol::TouchAction::Move);
+    CHECK(sink.frames[1].points[0].x > input::fixedCoordinate(0.25));
+    CHECK(sink.frames[1].points[0].x < input::fixedCoordinate(0.9));
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AutoMirror.h"
+#include "CaptureMatch.h"
 #include "CompanionInput.h"
 #include "CompanionLan.h"
 #include "CompanionLink.h"
@@ -15,6 +16,7 @@
 #include "PictureTouch.h"
 #include "ProvidedDevice.h"
 #include "ScriptWorkbenchConsole.h"
+#include "ScreenshotWaits.h"
 #include "StatusProblem.h"
 #include "SyncGroups.h"
 #include "TransportPhones.h"
@@ -418,6 +420,7 @@ signals:
     void linkRevisionChanged();
     void quittingChanged();
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
+    void captureProbeUnstable(int ticket, const QString& captureSerial);
 
 private:
     struct TaskRun {
@@ -506,6 +509,7 @@ private:
         bool transportChosen = false;
         bool wasOnline = false;
         std::chrono::steady_clock::time_point graceUntil{};
+        bool reconnecting = false;
         std::optional<session::TransportKind> link;
         bool diagnostics = false;
         QVariantMap stats;
@@ -837,6 +841,7 @@ private:
     std::filesystem::path m_scriptStore;
     std::optional<TouchBackend> m_touchBackend;
     std::map<QString, std::chrono::steady_clock::time_point> m_logicNotices;
+    std::map<QString, QString> m_logicStopped;
     std::set<QString> m_fastNotices;
     struct ReadAsk {
         ScriptRuntime* runtime = nullptr;
@@ -903,7 +908,7 @@ private:
     std::unique_ptr<UsbPhoneWatcher> m_usb;
     std::map<std::string, platform::UsbDriver> m_usbDrivers;
     Recordings* m_recordings = nullptr;
-    std::map<std::uint32_t, std::function<void(const QImage&)>> m_screenshots;
+    ScreenshotWaits m_screenshots;
     std::uint32_t m_lastScreenshot = 0;
     std::unique_ptr<SystemPanelService> m_panels;
     DeviceBatch* m_batch = nullptr;
@@ -930,8 +935,7 @@ private:
     quint64 m_lastAssign = 0;
     struct CaptureProbe {
         int ticket = 0;
-        int cropped = 0;
-        bool ready = false;
+        CaptureProbeState state;
     };
     std::vector<platform::UsbPhone> m_usbAlone;
     std::map<QString, CaptureProbe> m_probes;

@@ -308,7 +308,7 @@ std::unique_ptr<ScriptRuntime> ExtensionLogic::startScript(const ExtensionScript
     connect(made, &ScriptRuntime::reported, this, [this, serial, app, script, made](const LogicReport& report) {
         emit reported(serial, report);
         if (app && sandboxStopped(report)) {
-            appStopped(script, *made);
+            appStopped(script, *made, report.text);
         }
     });
     wireAsking(*made, run, serial, extension);
@@ -448,7 +448,7 @@ void ExtensionLogic::dropRun(quint64 run)
     eraseDrawings(run);
 }
 
-void ExtensionLogic::appStopped(const ExtensionScript& script, ScriptRuntime& runtime)
+void ExtensionLogic::appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const QString& text)
 {
     if (m_stopped.contains(script.extensionId)) {
         return;
@@ -459,15 +459,22 @@ void ExtensionLogic::appStopped(const ExtensionScript& script, ScriptRuntime& ru
     if (times.size() > kMostStops) {
         times.erase(times.begin());
     }
+    const QString reason = runtime.lastError().isEmpty() ? text : runtime.lastError();
+    qWarning("extension script %s: its logic crashed (%s), %s", qUtf8Printable(runtime.source().name),
+             qUtf8Printable(reason),
+             times.size() == kMostStops && now - times.front() < kStopWindow ? "turning the extension off"
+                                                                            : "starting it again in a second");
     if (times.size() == kMostStops && now - times.front() < kStopWindow) {
         qWarning("extension %s: its logic stopped working three times within a minute, turning it off",
                  qUtf8Printable(script.extensionId));
         m_stopped.insert(script.extensionId);
+        emit logicCrashed(script.extensionId, script.extensionName, script.name, reason, false);
         QMetaObject::invokeMethod(
             this, [this, id = script.extensionId, name = script.extensionName] { stopExtension(id, name); },
             Qt::QueuedConnection);
         return;
     }
+    emit logicCrashed(script.extensionId, script.extensionName, script.name, reason, true);
     qInfo("extension script %s: its logic sandbox stopped, starting it again in a second",
           qUtf8Printable(runtime.source().name));
     const QPointer<ScriptRuntime> crashed(&runtime);
