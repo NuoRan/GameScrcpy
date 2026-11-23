@@ -336,6 +336,39 @@ T.Popup {
                 readonly property string description: kind === "item" ? (row.item.description ?? "") : ""
                 readonly property bool favorite: kind === "item"
                                                   && picker.favorites.indexOf(String(row.item.id ?? "")) >= 0
+                readonly property string sourceFile: {
+                    if ((row.item.source ?? "") !== "")
+                        return String(row.item.source)
+                    const id = String(row.item.id ?? "")
+                    if (id.indexOf("call.library:") !== 0 && id.indexOf("call.blueprint:") !== 0
+                            && id.indexOf("call.macro:") !== 0)
+                        return ""
+                    const parts = id.split(":")
+                    return parts.length > 2 ? parts[1] : ""
+                }
+                readonly property string sourceBadge: {
+                    if ((row.item.badge ?? "") !== "")
+                        return String(row.item.badge)
+                    if (row.sourceFile === "")
+                        return ""
+                    return row.sourceFile.endsWith(".ts") || row.sourceFile.endsWith(".js")
+                           ? qsTr("Code") : qsTr("Library")
+                }
+                readonly property string spokenTitle: {
+                    if (row.kind !== "item")
+                        return row.title
+                    const parts = [row.title]
+                    if (row.sourceBadge !== "")
+                        parts.push(row.sourceBadge)
+                    if (row.sourceFile !== "")
+                        parts.push(qsTr("From %1").arg(row.sourceFile))
+                    if (row.item.deprecated === true)
+                        parts.push(qsTr("Deprecated"))
+                    return parts.filter(part => part !== "").join(" · ")
+                }
+                readonly property string spokenNote: row.kind === "item"
+                                                     ? [row.description, row.item.deprecatedNote ?? ""]
+                                                       .filter(part => part !== "").join("\n") : ""
 
                 width: list.width
                 height: heading ? Theme.size.bpSection : Theme.size.menuItem
@@ -344,8 +377,8 @@ T.Popup {
                             : kind === "back" ? "bpPickerBack" : ""
 
                 Accessible.role: heading ? Accessible.Heading : Accessible.ListItem
-                Accessible.name: row.kind === "item" && row.item.deprecated === true
-                                 ? qsTr("%1 · Deprecated").arg(row.title) : row.title
+                Accessible.name: row.spokenTitle
+                Accessible.description: row.spokenNote
                 Accessible.selected: row.current
 
                 Text {

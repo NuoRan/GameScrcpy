@@ -6,6 +6,13 @@ QtObject {
     property var calls: []
     property string clashText: "This task has both task.gsbp and task.ts. Choose one of them as its entry in the "
                                + "task settings."
+    property var examples: []
+    property var tasks: []
+
+    function copyExample(id) {
+        remember({ call: "copyExample", id: id })
+        return "copied"
+    }
 
     function remember(what: var) {
         calls = calls.concat([what])

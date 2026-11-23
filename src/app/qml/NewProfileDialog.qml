@@ -220,7 +220,14 @@ Dialog {
                         focusPolicy: Qt.StrongFocus
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: modelData.name
+                        Accessible.description: modelData.controls === 0
+                                                ? qsTr("No keys yet")
+                                                : modelData.includes.join(" · ")
+                        Accessible.checkable: true
                         Accessible.checked: selected
+                        checked: selected
+                        Keys.onReturnPressed: tile.clicked()
+                        Keys.onEnterPressed: tile.clicked()
                         onClicked: dialog.choose(index)
                         onDoubleClicked: {
                             dialog.choose(index)

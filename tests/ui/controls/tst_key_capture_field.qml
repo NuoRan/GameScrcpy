@@ -186,5 +186,19 @@ Item {
             verify(!message.visible)
             compare(field.implicitHeight, before)
         }
+
+        function test_R10_theFieldReadsWhatItHoldsAndWhenItWaits() {
+            compare(field.Accessible.role, Accessible.Button)
+            compare(field.Accessible.name, "Click, then press a key")
+            field.keys = [{ text: "Ctrl" }, { text: "F" }]
+            compare(field.Accessible.name, "Ctrl + F")
+            field.conflictText = "Also bound to “Reload”"
+            compare(field.Accessible.description, "Also bound to “Reload”")
+            field.conflictText = ""
+            start()
+            compare(field.Accessible.name, "Waiting for a key…")
+            field.cancel()
+            field.keys = []
+        }
     }
 }
