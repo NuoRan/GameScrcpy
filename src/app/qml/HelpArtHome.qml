@@ -910,6 +910,28 @@ Item {
 
         Item {
             anchors.fill: parent
+            visible: art.kind === "disclaimer"
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 84
+                height: 84
+                radius: Theme.radius.xl
+                color: Theme.colors.bgElevated
+                border.width: Theme.size.stroke
+                border.color: Theme.colors.accentLine
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: "shield"
+                    size: Theme.size.iconHero
+                    color: Theme.colors.accentText
+                }
+            }
+        }
+
+        Item {
+            anchors.fill: parent
             visible: art.kind === "faq"
 
             QuestionBar {

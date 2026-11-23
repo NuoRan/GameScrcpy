@@ -8,6 +8,7 @@ The articles below are the same as the in-app help (F1). Some images and in-app 
 
 | 中文 | English |
 |:--|:--|
+| [使用须知](../src/app/help/zh_CN/disclaimer.md) | [Before you use GameScrcpy](../src/app/help/en/disclaimer.md) |
 | [连接手机](../src/app/help/zh_CN/connecting.md) | [Connecting a phone](../src/app/help/en/connecting.md) |
 | [投屏窗口与工具栏](../src/app/help/zh_CN/mirror-window.md) | [The mirror window](../src/app/help/en/mirror-window.md) |
 | [键位编辑器](../src/app/help/zh_CN/keymap-editor.md) | [The key mapping editor](../src/app/help/en/keymap-editor.md) |

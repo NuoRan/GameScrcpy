@@ -151,6 +151,21 @@
       ]
     },
     {
+      "title": { "en": "About", "zh_CN": "关于" },
+      "articles": [
+        {
+          "slug": "disclaimer",
+          "icon": "shield",
+          "tile": "amber",
+          "title": { "en": "Before you use GameScrcpy", "zh_CN": "使用须知" },
+          "summary": {
+            "en": "What comes with GameScrcpy, what it asks of you, and where your data stays.",
+            "zh_CN": "使用 GameScrcpy 之前需要知道：它的保证、你的责任，以及你的数据去了哪里。"
+          }
+        }
+      ]
+    },
+    {
       "title": { "en": "Script API", "zh_CN": "脚本接口" },
       "reference": true,
       "icon": "terminal"
