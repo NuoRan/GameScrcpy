@@ -14,6 +14,7 @@
 #include "FilterBudget.h"
 #include "LatencyMeter.h"
 #include "PictureTouch.h"
+#include "ProblemText.h"
 #include "ProvidedDevice.h"
 #include "ScriptWorkbenchConsole.h"
 #include "ScreenshotWaits.h"
@@ -751,7 +752,7 @@ private:
     [[nodiscard]] QSize controlCanvasOf(const Row& row, int turn) const;
     void rememberScreen(const Row& row);
     [[nodiscard]] static std::shared_ptr<RecordingTap> tapOf(Row& row);
-    [[nodiscard]] QString startRecording(Row& row);
+    [[nodiscard]] ProblemText::Message startRecording(Row& row);
     QVariantMap stopRecording(Row& row, bool inMirror);
     [[nodiscard]] QImage recordingThumbnail(const QString& serial) const;
     void recordingExported(const QString& serial, bool ok, const QString& text, const QString& shown);

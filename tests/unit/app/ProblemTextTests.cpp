@@ -1,0 +1,191 @@
+#include "DemoFeed.h"
+#include "ProblemText.h"
+
+#include <doctest/doctest.h>
+
+#include <QCoreApplication>
+#include <QString>
+#include <QStringList>
+#include <QTranslator>
+
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <string>
+#include <string_view>
+
+using gs::app::ProblemText;
+
+namespace {
+
+class Application
+{
+public:
+    Application()
+    {
+        if (QCoreApplication::instance() == nullptr) {
+            m_app = std::make_unique<QCoreApplication>(m_argc, m_argv.data());
+        }
+    }
+
+private:
+    char m_name[6] = "tests";
+    int m_argc = 1;
+    std::array<char*, 2> m_argv{m_name, nullptr};
+    std::unique_ptr<QCoreApplication> m_app;
+};
+
+class MarkingTranslator final : public QTranslator
+{
+public:
+    explicit MarkingTranslator(const char* context) : m_context(context) {}
+
+    [[nodiscard]] bool isEmpty() const override { return false; }
+
+    [[nodiscard]] QString translate(const char* context, const char* sourceText, const char*, int) const override
+    {
+        if (std::string_view(context) != m_context) {
+            return {};
+        }
+        return QStringLiteral("译：") + QString::fromUtf8(sourceText);
+    }
+
+private:
+    std::string_view m_context;
+};
+
+QString highestPlaceholder(const QString& text)
+{
+    for (int index = 9; index >= 1; --index) {
+        const QString placeholder = QStringLiteral("%") + QString::number(index);
+        if (text.contains(placeholder)) {
+            return placeholder;
+        }
+    }
+    return {};
+}
+
+}
+
+TEST_CASE("R10: every problem code has one template and its arguments match the placeholders")
+{
+    const Application application;
+    const auto entries = ProblemText::templates();
+    REQUIRE(entries.size() > 0);
+    for (const ProblemText::Template& entry : entries) {
+        CAPTURE(std::string(entry.code));
+        const QString english = QString::fromUtf8(entry.english.data(), static_cast<qsizetype>(entry.english.size()));
+        const QString placeholder = highestPlaceholder(english);
+        const int expected = placeholder.isEmpty() ? 0 : placeholder.mid(1).toInt();
+        CHECK(expected == entry.arguments);
+        QStringList arguments;
+        for (int index = 1; index <= entry.arguments; ++index) {
+            arguments.append(QStringLiteral("value%1").arg(index));
+        }
+        const ProblemText::Message message = ProblemText::of(entry.code, arguments);
+        CHECK_FALSE(message.summary.isEmpty());
+        for (int index = 1; index <= 9; ++index) {
+            CHECK_FALSE(message.summary.contains(QStringLiteral("%") + QString::number(index)));
+        }
+    }
+}
+
+TEST_CASE("R10: no two problem codes share a template")
+{
+    const auto entries = ProblemText::templates();
+    for (std::size_t left = 0; left < entries.size(); ++left) {
+        for (std::size_t right = left + 1; right < entries.size(); ++right) {
+            CAPTURE(std::string(entries[left].code));
+            CAPTURE(std::string(entries[right].code));
+            CHECK(entries[left].code != entries[right].code);
+        }
+    }
+}
+
+TEST_CASE("R10: a code the program does not know keeps the English original in the detail")
+{
+    const Application application;
+    const ProblemText::Message message =
+        ProblemText::of("nobody.knows.this", {}, QStringLiteral("the disk fell over at sector 7"));
+    CHECK(message.code == QStringLiteral("nobody.knows.this"));
+    CHECK(message.summary == ProblemText::unknownSummary());
+    CHECK_FALSE(message.summary.isEmpty());
+    REQUIRE(message.hasDetail());
+    CHECK(message.detail.contains(QStringLiteral("the disk fell over at sector 7")));
+    CHECK(message.detail.contains(QStringLiteral("nobody.knows.this")));
+}
+
+TEST_CASE("R10: a known code fills its template and its detail holds the English original and the code")
+{
+    const Application application;
+    const ProblemText::Message message =
+        ProblemText::of("files.make-folder-failed", {QStringLiteral("Screenshots")}, QStringLiteral("no space left"));
+    CHECK(message.summary.contains(QStringLiteral("Screenshots")));
+    CHECK_FALSE(message.summary.contains(QStringLiteral("%1")));
+    REQUIRE(message.hasDetail());
+    CHECK(message.detail.contains(QStringLiteral("no space left")));
+    CHECK(message.detail.contains(QStringLiteral("files.make-folder-failed")));
+}
+
+TEST_CASE("R10: a problem without an English original has no detail")
+{
+    const Application application;
+    const ProblemText::Message message = ProblemText::of("record.disk-slow");
+    CHECK_FALSE(message.summary.isEmpty());
+    CHECK_FALSE(message.hasDetail());
+}
+
+TEST_CASE("R10: a recording failure is recognised from the recorder's own words")
+{
+    const Application application;
+    CHECK(ProblemText::of("", {}, {}).summary == ProblemText::unknownSummary());
+    CHECK(ProblemText::forRecordingStart(QStringLiteral("the recording folder exists already")).code ==
+          QStringLiteral("record.folder-exists"));
+    CHECK(ProblemText::forRecordingStart(QStringLiteral("the recording folder cannot be made: access denied")).code ==
+          QStringLiteral("record.folder-unwritable"));
+    CHECK(ProblemText::forRecordingStart(QStringLiteral("something else")).code ==
+          QStringLiteral("record.start-failed"));
+    CHECK(ProblemText::forRecordingRun(QStringLiteral("the disk does not keep up with the recording")).code ==
+          QStringLiteral("record.disk-slow"));
+    CHECK(ProblemText::forRecordingRun(QStringLiteral("something else")).code == QStringLiteral("record.failed"));
+    CHECK(ProblemText::forRecordingRead(QStringLiteral("session.json: $.version: must be 1 or 2")).code ==
+          QStringLiteral("record.read-failed"));
+}
+
+TEST_CASE("R10: a capture failure is recognised from the capture card's own words")
+{
+    const Application application;
+    CHECK(ProblemText::forCapture(QStringLiteral("no MJPEG decoder is installed")).code ==
+          QStringLiteral("capture.mjpeg-missing"));
+    CHECK(ProblemText::forCapture(
+              QStringLiteral("the capture device cannot be opened; another program may be using it: 0x80070005"))
+              .code == QStringLiteral("capture.device-open"));
+    CHECK(ProblemText::forCapture(QStringLiteral("something else")).code == QStringLiteral("capture.not-started"));
+}
+
+TEST_CASE("R10: the profile and resources messages of gs check are translated")
+{
+    const Application application;
+    const MarkingTranslator translator("Problem");
+    QCoreApplication::installTranslator(&translator);
+    const ProblemText::Message profile = ProblemText::of(
+        "GS-CHECK-005", {QStringLiteral("$.controls[0].type"), QStringLiteral("must be a string")});
+    CHECK(profile.summary.startsWith(QStringLiteral("译：")));
+    CHECK(profile.summary.contains(QStringLiteral("$.controls[0].type")));
+    const ProblemText::Message resources = ProblemText::of(
+        "GS-CHECK-007", {QStringLiteral("$.templates[0].file"), QStringLiteral("must be the name of a .png file")});
+    CHECK(resources.summary.startsWith(QStringLiteral("译：")));
+    CHECK(resources.summary.contains(QStringLiteral("$.templates[0].file")));
+    QCoreApplication::removeTranslator(&translator);
+}
+
+TEST_CASE("R10: the demo feed says that a recording cannot be decoded in the interface language")
+{
+    const Application application;
+    const MarkingTranslator translator("DemoFeed");
+    QCoreApplication::installTranslator(&translator);
+    const QString text = gs::app::demoDecodeProblem(QStringLiteral("the decoder gave up"));
+    CHECK(text.startsWith(QStringLiteral("译：")));
+    CHECK(text.contains(QStringLiteral("the decoder gave up")));
+    QCoreApplication::removeTranslator(&translator);
+}

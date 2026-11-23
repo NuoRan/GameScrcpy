@@ -250,7 +250,7 @@ Dialog {
                     objectName: "recordingRowDetails"
                     width: parent.width
                     textFormat: Text.PlainText
-                    text: row.broken ? qsTr("This recording cannot be read: %1").arg(row.modelData.reason ?? "")
+                    text: row.broken ? (row.modelData.reason ?? "")
                                      : [row.modelData.duration ?? "", row.modelData.size ?? "",
                                         qsTr("%n operation(s)", "", row.modelData.operations ?? 0),
                                         row.modelData.profileName ?? ""].filter(part => part !== "").join(" · ")

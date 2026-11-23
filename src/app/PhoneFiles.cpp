@@ -1,8 +1,11 @@
 #include "PhoneFiles.h"
 
+#include "ProblemText.h"
+
 #include <QCollator>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFileInfo>
 #include <QJSEngine>
@@ -421,12 +424,20 @@ QString PhoneFiles::problem() const
         return {};
     }
     if (!m_availability.online) {
-        return tr("Connect this phone with USB debugging or wireless debugging to see its files");
+        return ProblemText::of("files.not-connected").summary;
     }
     if (!m_listProblem.isEmpty()) {
-        return tr("This folder could not be read: %1").arg(m_listProblem);
+        return ProblemText::of("files.folder-unreadable", {}, m_listProblem).summary;
     }
     return {};
+}
+
+QString PhoneFiles::problemDetail() const
+{
+    if (m_serial.isEmpty() || !m_availability.online || m_listProblem.isEmpty()) {
+        return {};
+    }
+    return ProblemText::of("files.folder-unreadable", {}, m_listProblem).detail;
 }
 
 QString PhoneFiles::selectedName() const
@@ -560,7 +571,10 @@ bool PhoneFiles::makeFolder(const QString& name)
             return client.makeFolders(phone, std::vector<std::string>{path});
         },
         tr("Made the folder %1").arg(chosen),
-        [chosen](const QString& detail) { return tr("Could not make the folder %1: %2").arg(chosen, detail); });
+        [chosen](const QString& detail) {
+            qWarning("phone files: making %s failed: %s", qUtf8Printable(chosen), qUtf8Printable(detail));
+            return ProblemText::of("files.make-folder-failed", {chosen}, detail).summary;
+        });
     return true;
 }
 
@@ -583,7 +597,10 @@ bool PhoneFiles::rename(const QString& from, const QString& to)
             return client.renamePath(phone, source, target);
         },
         tr("Renamed %1 to %2").arg(from, chosen),
-        [from](const QString& detail) { return tr("Could not rename %1: %2").arg(from, detail); });
+        [from](const QString& detail) {
+            qWarning("phone files: renaming %s failed: %s", qUtf8Printable(from), qUtf8Printable(detail));
+            return ProblemText::of("files.rename-failed", {from}, detail).summary;
+        });
     return true;
 }
 
@@ -601,14 +618,17 @@ bool PhoneFiles::removeSelected()
     const auto count = static_cast<int>(names.size());
     operate([paths](const adb::AdbClient& client, const std::string& phone) { return client.removePaths(phone, paths); },
             tr("Deleted %n item(s)", "", count),
-            [](const QString& detail) { return tr("Could not delete: %1").arg(detail); });
+            [](const QString& detail) {
+                qWarning("phone files: deleting failed: %s", qUtf8Printable(detail));
+                return ProblemText::of("files.delete-failed", {}, detail).summary;
+            });
     return true;
 }
 
 int PhoneFiles::upload(const QList<QUrl>& urls)
 {
     if (!online()) {
-        emit notice(tr("This phone is not connected"), QStringLiteral("bad"));
+        emit notice(ProblemText::of("files.phone-offline").summary, QStringLiteral("bad"));
         return 0;
     }
     int queued = 0;
@@ -620,7 +640,7 @@ int PhoneFiles::upload(const QList<QUrl>& urls)
         ++queued;
     }
     if (queued == 0) {
-        emit notice(tr("Only files and folders on this computer can be uploaded"), QStringLiteral("warn"));
+        emit notice(ProblemText::of("files.upload-local-only").summary, QStringLiteral("warn"));
     }
     return queued;
 }
@@ -858,9 +878,11 @@ void PhoneFiles::transferUpdated(const QVariantMap& update)
         list(false);
     }
     if (job->state == TransferState::Failed && job->tag == filesTag()) {
-        emit notice(job->direction == TransferDirection::Push
-                        ? tr("Could not upload %1: %2").arg(job->name, job->message)
-                        : tr("Could not download %1: %2").arg(job->name, job->message),
+        qWarning("phone files: %s failed: %s", qUtf8Printable(job->name), qUtf8Printable(job->message));
+        emit notice(ProblemText::of(job->direction == TransferDirection::Push ? "files.upload-failed-why"
+                                                                             : "files.download-failed-why",
+                                    {job->name, job->message}, job->message)
+                        .summary,
                     QStringLiteral("bad"));
     }
 }
@@ -878,7 +900,10 @@ void PhoneFiles::dragUpdated(const TransferJob& job)
         const QString message = job.message;
         cancelDrag();
         if (failed) {
-            emit notice(tr("Could not prepare %1 for dragging: %2").arg(name, message), QStringLiteral("bad"));
+            qWarning("phone files: preparing %s for dragging failed: %s", qUtf8Printable(name),
+                     qUtf8Printable(message));
+            emit notice(ProblemText::of("files.drag-failed-why", {name, message}, message).summary,
+                        QStringLiteral("bad"));
         }
         return;
     }

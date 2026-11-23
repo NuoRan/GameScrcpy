@@ -3713,10 +3713,10 @@ void DeviceManager::setRecording(const QString& serial, bool on)
     if (m_recordings->running(serial) || !streaming(row) || noPictureOf(row)) {
         return;
     }
-    if (const QString problem = startRecording(row); !problem.isEmpty()) {
-        qWarning("recording of %s did not start: %s", qUtf8Printable(serial), qUtf8Printable(problem));
+    if (const ProblemText::Message problem = startRecording(row); !problem.summary.isEmpty()) {
+        qWarning("recording of %s did not start: %s", qUtf8Printable(serial), qUtf8Printable(problem.detail));
         if (row.mirror != nullptr) {
-            row.mirror->showToast(problem, QStringLiteral("triangle-alert"));
+            row.mirror->showToast(problem.summary, QStringLiteral("triangle-alert"));
         }
     }
 }
@@ -3729,7 +3729,7 @@ std::shared_ptr<RecordingTap> DeviceManager::tapOf(Row& row)
     return row.recordingTap;
 }
 
-QString DeviceManager::startRecording(Row& row)
+ProblemText::Message DeviceManager::startRecording(Row& row)
 {
     const QString serial = row.serial;
     RecordingStart start;
@@ -7698,10 +7698,11 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
     case CompanionEvent::InstallFailed:
         row.companionHeld = true;
         if (mirror != nullptr) {
-            mirror->showToast(m_companionApk == nullptr
-                                  ? tr("GameScrcpy Companion is missing from this installation; reinstall GameScrcpy")
-                                  : tr("GameScrcpy Companion could not be installed on the phone: %1")
-                                        .arg(QString::fromStdString(notice.detail)),
+            const ProblemText::Message missing = ProblemText::of("companion.missing");
+            const ProblemText::Message failed =
+                ProblemText::of("companion.install-failed", {}, QString::fromStdString(notice.detail));
+            qWarning("companion install failed: %s", notice.detail.c_str());
+            mirror->showToast(m_companionApk == nullptr ? missing.summary : failed.summary,
                               QStringLiteral("triangle-alert"));
         }
         break;
@@ -9610,11 +9611,9 @@ std::optional<Advice> DeviceManager::captureAdviceOf(const Row& row) const
     }
     if (row.session.phase == session::SessionPhase::Failed) {
         const QString detail = row.capture->feed != nullptr ? row.capture->feed->problem() : QString();
-        return Advice{tr("The capture card could not be opened"),
-                      detail.isEmpty()
-                          ? tr("Close other programs that use it, such as OBS or a camera app, then try again")
-                          : tr("%1. Close other programs that use it, such as OBS or a camera app, then try again")
-                                .arg(detail)};
+        const ProblemText::Message message =
+            detail.isEmpty() ? ProblemText::of("capture.card-not-opened") : ProblemText::forCapture(detail);
+        return Advice{message.summary, ProblemText::of("capture.close-others").summary};
     }
     if (row.session.phase == session::SessionPhase::Reconnecting) {
         return Advice{tr("The capture card was disconnected"),

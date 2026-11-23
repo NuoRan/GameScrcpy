@@ -522,3 +522,22 @@ TEST_CASE("ADR-0112: extension texts, extension help and GameScrcpy's own help u
               .toString()
               .startsWith(QStringLiteral("Touches on the phone picture.")));
 }
+
+TEST_CASE("R10: the Qt catalogs beside the program are loaded for the interface language")
+{
+    const Application application;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString folder = dir.filePath(QStringLiteral("translations"));
+    REQUIRE(QDir().mkpath(folder));
+    QTranslator translator;
+    CHECK_FALSE(gs::app::loadQtTranslation(translator, QStringLiteral("zh_CN"), folder));
+    QFile file(QDir(folder).filePath(QStringLiteral("qt_zh_CN.qm")));
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.write(compiledTranslations({{"QFile", "Yes", QStringLiteral("是")}}));
+    file.close();
+    CHECK(gs::app::loadQtTranslation(translator, QStringLiteral("zh_CN"), folder));
+    CHECK_FALSE(gs::app::loadQtTranslation(translator, QStringLiteral("ja"), folder));
+    CHECK_FALSE(gs::app::loadQtTranslation(translator, QStringLiteral("zh_CN"), dir.filePath(QStringLiteral("gone"))));
+}
+

@@ -635,6 +635,34 @@ TEST_CASE("check messages that the program knows are translated, others are kept
           QStringLiteral("Syntax error: expected ')'"));
 }
 
+TEST_CASE("check messages that the program knows are translated, others are kept (issue 28)")
+{
+    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS-CHECK-004"), QStringLiteral("the file cannot be read")) ==
+          QStringLiteral("the file cannot be read"));
+    CHECK(gs::app::localizedCheckMessage(QStringLiteral("TS2322"), QStringLiteral("anything")) ==
+          QStringLiteral("anything"));
+    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS0100"), QStringLiteral("expected ')'")) ==
+          QStringLiteral("Syntax error: expected ')'"));
+}
+
+TEST_CASE("R10: a broken profile or resources file says where the problem is")
+{
+    const QString profile =
+        gs::app::localizedCheckMessage(QStringLiteral("GS-CHECK-005"),
+                                       QStringLiteral("$.controls[0].type: must be a string"));
+    CHECK(profile.contains(QStringLiteral("$.controls[0].type")));
+    CHECK(profile.contains(QStringLiteral("must be a string")));
+    CHECK(profile != QStringLiteral("$.controls[0].type: must be a string"));
+    const QString resources = gs::app::localizedCheckMessage(
+        QStringLiteral("GS-CHECK-007"),
+        QStringLiteral("$.templates[0].file: must be the name of a .png file in res/, without folders"));
+    CHECK(resources.contains(QStringLiteral("$.templates[0].file")));
+    CHECK(resources.contains(QStringLiteral("must be the name of a .png file in res/, without folders")));
+    CHECK(resources != QStringLiteral("$.templates[0].file: must be the name of a .png file in res/, without folders"));
+    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS-CHECK-007"), QStringLiteral("no colon here")) ==
+          QStringLiteral("no colon here"));
+}
+
 TEST_CASE("R10: blueprint files are listed and opened like code")
 {
     CHECK(fileKindOf(u"logic.gsbp") == ScriptFileKind::Blueprint);

@@ -4,6 +4,7 @@
 #include "AppSettings.h"
 #include "NativeExtensions.h"
 #include "ProfileLibrary.h"
+#include "ProblemText.h"
 #include "RecordingConvert.h"
 #include "Settings.h"
 #include "TaskLibrary.h"
@@ -16,6 +17,7 @@
 #include <gs/record/Recording.h>
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -455,7 +457,10 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
         entry.insert(QStringLiteral("broken"), false);
     } else {
         entry.insert(QStringLiteral("broken"), true);
-        entry.insert(QStringLiteral("reason"), QString::fromStdString(opened.error()));
+        const ProblemText::Message message =
+            ProblemText::forRecordingRead(QString::fromStdString(opened.error()));
+        entry.insert(QStringLiteral("reason"), message.summary);
+        entry.insert(QStringLiteral("reasonDetail"), message.detail);
     }
     const QString first = QDir(folder).filePath(QStringLiteral("%1/0.png").arg(QString::fromLatin1(kThumbnailFolder)));
     const QSize size = QImageReader(first).size();
@@ -555,15 +560,15 @@ QUrl Recordings::ensureLocation() const
     return QUrl::fromLocalFile(root);
 }
 
-Expected<std::shared_ptr<record::Recorder>, QString> Recordings::start(RecordingStart begin)
+Expected<std::shared_ptr<record::Recorder>, ProblemText::Message> Recordings::start(RecordingStart begin)
 {
     if (running(begin.serial)) {
-        return makeUnexpected(tr("This phone is being recorded already"));
+        return makeUnexpected(ProblemText::of("record.already-running"));
     }
     const QString parent = recordingsLocation(m_settings);
     if (!QDir().mkpath(parent)) {
-        return makeUnexpected(tr("The recording could not start: the folder %1 cannot be made")
-                                  .arg(QDir::toNativeSeparators(parent)));
+        return makeUnexpected(
+            ProblemText::of("record.start-folder-failed", {QDir::toNativeSeparators(parent)}));
     }
     const QDateTime now = QDateTime::currentDateTime();
     const QString name = recordingFolderName(begin.phone, now);
@@ -578,7 +583,7 @@ Expected<std::shared_ptr<record::Recorder>, QString> Recordings::start(Recording
                                                                     .startedAtMs = now.toMSecsSinceEpoch(),
                                                                     .frameRate = begin.frameRate});
     if (!recorder) {
-        return makeUnexpected(tr("The recording could not start: %1").arg(QString::fromStdString(recorder.error())));
+        return makeUnexpected(ProblemText::forRecordingStart(QString::fromStdString(recorder.error())));
     }
     writeRecordingInfo(folder, begin);
     auto run = std::make_unique<Run>();
@@ -640,6 +645,9 @@ QVariantMap Recordings::stop(const QString& serial)
     const QVariantList thumbnails = run->thumbnails.shown();
     saveThumbnails(run->folder, thumbnails);
     const QImage first = thumbnails.isEmpty() ? QImage() : thumbnails.front().value<QImage>();
+    const ProblemText::Message problem =
+        summary.problem.empty() ? ProblemText::Message{}
+                                : ProblemText::forRecordingRun(QString::fromStdString(summary.problem));
     publishPhoneEvent(AppTopic::RecordingEnded, serial, run->start.phone,
                       {{QStringLiteral("path"), QDir::toNativeSeparators(run->folder)},
                        {QStringLiteral("durationMs"), static_cast<qint64>(summary.durationMs)}});
@@ -657,7 +665,8 @@ QVariantMap Recordings::stop(const QString& serial)
             {QStringLiteral("sessions"), static_cast<int>(summary.videoSessions)},
             {QStringLiteral("video"), summary.video},
             {QStringLiteral("sound"), summary.audio},
-            {QStringLiteral("problem"), QString::fromStdString(summary.problem)},
+            {QStringLiteral("problem"), problem.summary},
+            {QStringLiteral("problemDetail"), problem.detail},
             {QStringLiteral("dropped"), static_cast<qulonglong>(dropped)},
             {QStringLiteral("note"), dropped > 0 ? droppedFramesNote(static_cast<qint64>(dropped)) : QString()},
             {QStringLiteral("thumbnails"), thumbnails},
@@ -684,7 +693,8 @@ void Recordings::tick()
         }
     }
     for (const auto& [serial, problem] : broken) {
-        emit failed(serial, problem);
+        qWarning("recording of %s failed: %s", qUtf8Printable(serial), qUtf8Printable(problem));
+        emit failed(serial, ProblemText::forRecordingRun(problem).summary);
     }
 }
 

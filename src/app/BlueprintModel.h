@@ -67,6 +67,7 @@ class BlueprintModel : public QObject
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged FINAL)
     Q_PROPERTY(bool ready READ ready NOTIFY graphChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY graphChanged FINAL)
+    Q_PROPERTY(QString problemDetail READ problemDetail NOTIFY graphChanged FINAL)
     Q_PROPERTY(int problemLine READ problemLine NOTIFY graphChanged FINAL)
     Q_PROPERTY(QVariantList pages READ pages NOTIFY graphChanged FINAL)
     Q_PROPERTY(QString page READ page WRITE setPage NOTIFY pageChanged FINAL)
@@ -112,6 +113,7 @@ public:
     [[nodiscard]] bool loading() const noexcept { return m_loading; }
     [[nodiscard]] bool ready() const noexcept { return m_ready; }
     [[nodiscard]] QString problem() const { return m_problem; }
+    [[nodiscard]] QString problemDetail() const { return m_problemDetail; }
     [[nodiscard]] int problemLine() const noexcept { return m_problemLine; }
     [[nodiscard]] QVariantList pages() const { return m_pages; }
     [[nodiscard]] QString page() const { return m_page; }
@@ -395,6 +397,7 @@ private:
     bool m_applying = false;
     bool m_ready = false;
     QString m_problem;
+    QString m_problemDetail;
     int m_problemLine = 0;
     QVariantList m_pages;
     QString m_page;

@@ -398,6 +398,8 @@ qt_add_qml_module(GameScrcpy
         ProfileForm.h
         ProfileLibrary.cpp
         ProfileLibrary.h
+        ProblemText.cpp
+        ProblemText.h
         QrPicture.cpp
         QrPicture.h
         QtConversions.h
@@ -621,7 +623,7 @@ if(GS_DEPLOY_QT_ON_BUILD)
     add_custom_command(TARGET GameScrcpy POST_BUILD
         COMMAND "${GS_WINDEPLOYQT}"
             --verbose 0
-            --no-translations
+            --translations zh_CN
             --no-system-d3d-compiler
             --no-opengl-sw
             --no-compiler-runtime

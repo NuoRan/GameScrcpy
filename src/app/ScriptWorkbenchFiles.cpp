@@ -1,6 +1,7 @@
 #include "ScriptWorkbenchFiles.h"
 
 #include "ComponentLibrary.h"
+#include "ProblemText.h"
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
@@ -400,6 +401,12 @@ QString localizedCheckMessage(const QString& code, const QString& message)
     }
     if (code == QStringLiteral("GS0100")) {
         return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(message);
+    }
+    if (code == QStringLiteral("GS-CHECK-005") || code == QStringLiteral("GS-CHECK-007")) {
+        const qsizetype colon = message.indexOf(QStringLiteral(": "));
+        if (colon > 0) {
+            return ProblemText::of(code.toStdString(), {message.left(colon), message.mid(colon + 2)}, message).summary;
+        }
     }
     return message;
 }

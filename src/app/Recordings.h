@@ -2,6 +2,7 @@
 
 #include "ControlChannel.h"
 #include "InputHost.h"
+#include "ProblemText.h"
 #include "ScriptRuntime.h"
 
 #include <gs/base/Expected.h>
@@ -145,7 +146,7 @@ public:
     [[nodiscard]] QUrl locationUrl() const;
     Q_INVOKABLE QUrl ensureLocation() const;
 
-    [[nodiscard]] Expected<std::shared_ptr<record::Recorder>, QString> start(RecordingStart start);
+    [[nodiscard]] Expected<std::shared_ptr<record::Recorder>, ProblemText::Message> start(RecordingStart start);
     [[nodiscard]] bool running(const QString& serial) const;
     [[nodiscard]] QVariantMap state(const QString& serial) const;
     QVariantMap stop(const QString& serial);
