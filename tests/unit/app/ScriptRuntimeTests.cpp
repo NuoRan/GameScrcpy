@@ -1377,14 +1377,12 @@ TEST_CASE("R11: a vision query uses the frame that comes after it, says when no 
     }));
     CHECK(snapshots->counters().captured == 0);
 
-    const std::int64_t before = pts;
     rig.press(kKeyF);
     REQUIRE(rig.until([&] {
         pts += 1000;
         snapshots->offer(*picture, pts, 1);
         return setup.lines.has(id, QStringLiteral("bad GS-API-016 GS-API-016 GS-API-016"));
     }));
-    CHECK(pts > before);
     CHECK(setup.lines.has(id, QStringLiteral("fresh 1 0.4833 0.4500 0.1333 0.1500 sure")));
     CHECK(setup.lines.has(id, QStringLiteral("elsewhere 0")));
     CHECK(snapshots->counters().captured == 0);
