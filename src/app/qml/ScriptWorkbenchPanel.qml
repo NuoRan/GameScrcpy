@@ -327,7 +327,8 @@ Item {
                 acceptedButtons: Qt.RightButton
                 enabled: problem.internalDetail !== ""
                 onTapped: eventPoint => {
-                    const local = detailMenu.parent.mapFromScene(eventPoint.scenePosition)
+                    const local = detailMenu.parent.mapFromItem(null, eventPoint.scenePosition.x,
+                                                                eventPoint.scenePosition.y)
                     detailMenu.details = problem.internalDetail
                     detailMenu.x = local.x
                     detailMenu.y = local.y

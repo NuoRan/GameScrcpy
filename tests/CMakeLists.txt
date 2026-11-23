@@ -813,6 +813,7 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/RecordingConvert.h"
             "${PROJECT_SOURCE_DIR}/src/app/Recordings.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/Recordings.h"
+            "${PROJECT_SOURCE_DIR}/src/app/ScriptCheckOutput.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ScriptHighlighter.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ScriptHighlighter.h"
             "${PROJECT_SOURCE_DIR}/src/app/ScriptRuntime.cpp"
