@@ -444,5 +444,7 @@ TEST_CASE("R10: the picture priority message is one byte on the control channel 
     CHECK(refused.error() == DecodeError::InvalidEnum);
 
     const SetVideoPriority remote{.priority = VideoPriority::Latency};
-    CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *encodeFrame(remote)).has_value());
+    const auto onBulk = encodeFrame(remote);
+    REQUIRE(onBulk.has_value());
+    CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *onBulk).has_value());
 }
