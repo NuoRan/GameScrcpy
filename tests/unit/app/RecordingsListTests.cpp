@@ -1,6 +1,7 @@
 #include "AppSettings.h"
 #include "Recordings.h"
 
+#include <gs/protocol/Codec.h>
 #include <gs/script/Session.h>
 
 #include <doctest/doctest.h>
@@ -22,6 +23,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <vector>
 
 using gs::app::AppSettings;
 using gs::app::Recordings;
@@ -39,13 +41,17 @@ void writeFile(const QString& path, const QByteArray& bytes)
     file.write(bytes);
 }
 
-QString makeRecording(const QString& location, const QString& name, std::int64_t startedAtMs, int operations)
+QString makeRecording(const QString& location, const QString& name, std::int64_t startedAtMs, int operations,
+                      bool filmed = false)
 {
     const QString folder = QDir(location).filePath(name + QStringLiteral(".gsrec"));
     script::Session session;
     session.device = script::DeviceInfo{.model = "Test phone", .android = 15, .width = 1080, .height = 2400};
     session.startedAtMs = startedAtMs;
     session.durationMs = 65'000;
+    if (filmed) {
+        session.video = "video.media";
+    }
     for (int index = 0; index < operations; ++index) {
         session.operations.push_back(
             script::SessionOperation{gs::Microseconds{1000 * (index + 1)}, script::SessionText{3}});
@@ -53,6 +59,21 @@ QString makeRecording(const QString& location, const QString& name, std::int64_t
     writeFile(QDir(folder).filePath(QStringLiteral("session.json")),
               QByteArray::fromStdString(script::writeSession(session)));
     return folder;
+}
+
+QByteArray videoStream(bool whole)
+{
+    const std::vector<std::uint8_t> payload(64, 0x5A);
+    QByteArray bytes;
+    for (const std::int64_t pts : {std::int64_t{0}, std::int64_t{33'333}}) {
+        const auto packet = gs::protocol::encodeMediaFrame(gs::protocol::MediaChannel::Video, 1, {}, pts, 0, payload);
+        REQUIRE(packet);
+        bytes.append(reinterpret_cast<const char*>(packet->data()), static_cast<qsizetype>(packet->size()));
+    }
+    if (!whole) {
+        bytes.chop(7);
+    }
+    return bytes;
 }
 
 void writeInfo(const QString& folder, const QString& serial)
@@ -136,6 +157,28 @@ TEST_CASE("ADR-0106: the recordings list shows this phone's recordings newest fi
     CHECK(recordingEntries(location, QStringLiteral("S1"), QStringLiteral("Pixel 8"), 1).size() == 1);
     CHECK(recordingEntries(location, QStringLiteral("S2"), QStringLiteral("Pixel 8"), 100).size() == 2);
     CHECK(recordingEntries(location, QStringLiteral("S3"), QString(), 100).isEmpty());
+}
+
+TEST_CASE("R10: a recording whose picture file was cut short is marked as incomplete in the list")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QString location = root.path();
+    const QString whole = makeRecording(location, QStringLiteral("Pixel 8 2026-11-07 10.00.00"), 1'762'509'600'000, 1, true);
+    writeFile(QDir(whole).filePath(QStringLiteral("video.media")), videoStream(true));
+    const QString cut = makeRecording(location, QStringLiteral("Pixel 8 2026-11-06 09.00.00"), 1'762'419'600'000, 1, true);
+    writeFile(QDir(cut).filePath(QStringLiteral("video.media")), videoStream(false));
+
+    const QVariantList list = recordingEntries(location, QString(), QStringLiteral("Pixel 8"), 100);
+    REQUIRE(list.size() == 2);
+    const QVariantMap first = list[0].toMap();
+    CHECK(first.value(QStringLiteral("folder")).toString() == QDir::toNativeSeparators(whole));
+    CHECK(first.value(QStringLiteral("video")).toBool());
+    CHECK_FALSE(first.value(QStringLiteral("truncated")).toBool());
+    const QVariantMap second = list[1].toMap();
+    CHECK(second.value(QStringLiteral("folder")).toString() == QDir::toNativeSeparators(cut));
+    CHECK(second.value(QStringLiteral("truncated")).toBool());
+    CHECK_FALSE(second.value(QStringLiteral("broken")).toBool());
 }
 
 TEST_CASE("R10: the recordings folder is made the first time a picker asks for it")

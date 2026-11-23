@@ -171,6 +171,7 @@ Dialog {
         required property var modelData
         readonly property string thumbnail: row.modelData.thumbnail ?? ""
         readonly property bool broken: row.modelData.broken === true
+        readonly property bool incomplete: row.modelData.truncated === true
 
         objectName: "recordingRow"
         width: parent ? parent.width : implicitWidth
@@ -255,6 +256,17 @@ Dialog {
                                         row.modelData.profileName ?? ""].filter(part => part !== "").join(" · ")
                     elide: Text.ElideRight
                     color: row.broken ? Theme.colors.dangerText : Theme.colors.textSecondary
+                    font.pixelSize: Theme.type.caption.size
+                }
+
+                Text {
+                    objectName: "recordingRowIncomplete"
+                    width: parent.width
+                    visible: row.incomplete
+                    textFormat: Text.PlainText
+                    text: qsTr("The recording is incomplete")
+                    elide: Text.ElideRight
+                    color: Theme.colors.warningText
                     font.pixelSize: Theme.type.caption.size
                 }
             }
