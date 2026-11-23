@@ -58,8 +58,10 @@ public final class DisplayPower {
                 ++switched;
             } catch (ReflectiveOperationException | RuntimeException e) {
                 failure = e;
-                Log.w("cannot switch " + screen.name() + (on ? " on" : " off") + "; trying the built-in display", e);
-                if (!fallbackTried && builtIn != null) {
+                final boolean fallback = !fallbackTried && builtIn != null;
+                Log.w("cannot switch " + screen.name() + (on ? " on" : " off")
+                        + (fallback ? "; trying the built-in display" : ""), e);
+                if (fallback) {
                     fallbackTried = true;
                     try {
                         builtIn.setPowerMode(on);
