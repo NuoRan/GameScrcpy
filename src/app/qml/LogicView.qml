@@ -329,9 +329,23 @@ Item {
         return ""
     }
 
+    function graphKindOf(key: string): string {
+        for (const section of view.sidebarData ?? []) {
+            if (String(section.key ?? "") !== "graphs")
+                continue
+            for (const item of section.items ?? []) {
+                if (String(item.key ?? "") === key)
+                    return String(item.kind ?? "")
+            }
+        }
+        return ""
+    }
+
     function memberKeyOf(section: string, key: string): string {
         if (section === "functions" && key.indexOf(":") < 0)
             return "fn:" + key
+        if (section === "graphs" && view.graphKindOf(key) === "events")
+            return "graph:" + key
         return key
     }
 
@@ -361,7 +375,8 @@ Item {
     }
 
     function isMember(key: string): bool {
-        return ["variable:", "local:", "event:", "fn:", "macro:", "def:", "dispatcher:"].some(lead => key.startsWith(lead))
+        return ["variable:", "local:", "event:", "fn:", "macro:", "def:", "dispatcher:", "graph:"].some(
+                    lead => key.startsWith(lead))
     }
 
     function canRename(item: var): bool {
@@ -398,7 +413,7 @@ Item {
         const list = []
         const member = view.memberKeyOf(section, key)
         if (view.isMember(member)) {
-            const graph = member.startsWith("fn:") || member.startsWith("macro:")
+            const graph = member.startsWith("fn:") || member.startsWith("macro:") || member.startsWith("graph:")
             const event = member.startsWith("event:")
             list.push({ name: "bpMenuEditMember", text: graph ? qsTr("Open") : event ? qsTr("Go to") : qsTr("Edit…"),
                         icon: graph ? "workflow" : event ? "navigation" : "pencil",
@@ -407,6 +422,9 @@ Item {
                         run: () => sidebarMenu.renameAfter = item })
             list.push({ name: "bpMenuDeleteMember", text: qsTr("Delete"), icon: "trash-2", shortcut: "Del", danger: true,
                         run: () => view.report(blueprintModel.deleteMember(member)) })
+        } else if (section === "graphs") {
+            list.push({ name: "bpMenuEditMember", text: qsTr("Open"), icon: "workflow",
+                        run: () => blueprintSidebar.activate({ item: key, section: section }) })
         }
         const what = view.referenceWhat(section, key)
         if (what !== "") {
@@ -1201,6 +1219,8 @@ Item {
                 onPageChosen: key => blueprintModel.page = key
                 onCrumbChosen: key => blueprintModel.page = key
                 onParentChosen: view.openParent()
+                onPageRenamed: (key, name) => view.report(blueprintModel.renameMember("graph:" + key, name))
+                onPageDeleted: key => view.report(blueprintModel.deleteMember("graph:" + key))
             }
 
             BlueprintStatusChip {
