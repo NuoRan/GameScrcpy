@@ -72,16 +72,18 @@ public final class NewDisplays implements IndependentDisplays {
     }
 
     @Override
-    public synchronized void resize(int displayId, int width, int height, int densityDpi) {
+    public synchronized void resize(int displayId, int width, int height, int densityDpi) throws PlatformException {
         final VirtualDisplay display = displays.get(displayId);
         if (display == null) {
-            return;
+            throw new PlatformException("independent display " + displayId + " is not there to resize");
         }
         try {
             display.resize(width, height, densityDpi);
-            Log.i("independent display " + displayId + " turned to " + width + "x" + height + " to stay upright");
+            Log.i("independent display " + displayId + " is now " + width + "x" + height + " at " + densityDpi
+                    + " dpi");
         } catch (RuntimeException e) {
-            Log.w("cannot resize independent display " + displayId, e);
+            throw new PlatformException("cannot resize independent display " + displayId + " to " + width + "x" + height,
+                    e);
         }
     }
 

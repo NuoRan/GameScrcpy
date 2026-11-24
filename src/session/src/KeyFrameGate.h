@@ -87,6 +87,16 @@ public:
 
     [[nodiscard]] bool waiting() const noexcept { return m_waiting; }
 
+    [[nodiscard]] std::optional<VideoStall> waitingFor(std::int64_t nowUs) const noexcept
+    {
+        if (!m_waiting) {
+            return std::nullopt;
+        }
+        return VideoStall{.waited = std::chrono::microseconds(nowUs - m_sinceUs),
+                          .lostPackets = m_lost,
+                          .keyFrameRequests = m_requests};
+    }
+
 private:
     void ask(Decision& decision, std::int64_t nowUs) noexcept
     {

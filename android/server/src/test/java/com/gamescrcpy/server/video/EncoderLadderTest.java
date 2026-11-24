@@ -74,7 +74,7 @@ class EncoderLadderTest {
     @Test
     void codecWithoutEncodersGoesStraightToH264() {
         final EncoderLadder ladder = new EncoderLadder(VideoCodec.AV1, List.of(AVC_HW), 0, (e, w, h) -> true);
-        assertEquals(new EncoderLadder.Attempt(VideoCodec.H264, "avc.hw", new VideoSize(1080, 2400)),
+        assertEquals(new EncoderLadder.Attempt(VideoCodec.H264, "avc.hw", new VideoSize(1080, 2400), true),
                 ladder.current(1080, 2400));
     }
 

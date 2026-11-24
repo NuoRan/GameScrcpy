@@ -35,4 +35,19 @@ class InjectionReportsTest {
         assertEquals(2, messages.size());
         assertEquals("the phone refused 4 input events", messages.get(1));
     }
+
+    @Test
+    void r11AReleaseThePhoneRefusedIsReportedWithWhatMayStillBeHeld() {
+        final List<String> messages = new ArrayList<>();
+        final AtomicLong now = new AtomicLong(1_000);
+        final InjectionReports reports = new InjectionReports(messages::add, now::get);
+        reports.lostOnRelease(2, List.of(4, 29), true);
+        assertEquals(List.of("the phone did not take the release of 2 fingers, keys [4, 29], back when the computer "
+                + "went away; it may still hold them down"), messages);
+
+        messages.clear();
+        reports.lostOnRelease(1, List.of(), false);
+        assertEquals(List.of("the phone did not take the release of 1 finger when the computer went away; it may "
+                + "still hold it down"), messages);
+    }
 }

@@ -75,6 +75,8 @@ public:
 enum class VideoDecodeErrorKind : std::uint8_t {
     OutOfOrder,
     Unsupported,
+    NeedsKeyFrame,
+    Data,
     Failed,
 };
 
@@ -85,6 +87,8 @@ struct VideoDecodeError {
 
 struct VideoDecoderOptions {
     bool hardwareFails = false;
+    int hardwareFrameFailures = 0;
+    bool hardwareFrameFailureIsData = false;
 };
 
 class VideoDecoder

@@ -150,11 +150,26 @@ class EncoderFormatTest {
     @Test
     void r11ARejectedConfigurationIsReportedWithTheEncoderNameAndTheOriginalText() {
         final EncoderLadder.Attempt attempt = new EncoderLadder.Attempt(VideoCodec.H264, "c2.qti.avc.encoder",
-                new VideoSize(1080, 2400));
+                new VideoSize(1080, 2400), true);
         final EncoderException failure = MediaCodecSessionFactory.encoderFailure(attempt, "configure",
                 new IllegalArgumentException("the encoder rejected 1080x2400"));
         assertEquals("c2.qti.avc.encoder cannot configure 1080x2400: IllegalArgumentException "
                 + "the encoder rejected 1080x2400", failure.describe());
+        assertEquals(EncoderException.Kind.UNSUPPORTED, failure.kind(),
+                "a size the encoder will not take is not worth trying again");
+    }
+
+    @Test
+    void r11AnEncoderThatIsBusyIsToldApartFromOneThatFailed() {
+        assertEquals(EncoderException.Kind.UNSUPPORTED, MediaCodecSessionFactory.kindOf(
+                new IllegalArgumentException("the encoder rejected 1080x2400")),
+                "a parameter the encoder will not take is not worth trying again");
+        assertEquals(EncoderException.Kind.UNSUPPORTED, MediaCodecSessionFactory.kindOf(
+                new UnsupportedOperationException("no such profile")));
+        assertEquals(EncoderException.Kind.FAILURE, MediaCodecSessionFactory.kindOf(
+                new IllegalStateException("the codec died")));
+        assertEquals(EncoderException.Kind.FAILURE, MediaCodecSessionFactory.kindOf(
+                new java.io.IOException("the surface went away")));
     }
 
     @Test

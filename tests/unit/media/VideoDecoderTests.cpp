@@ -292,3 +292,86 @@ TEST_CASE("ADR-0114: a frame the decoder refuses is not counted as held, and the
         CHECK(picture.receivedUs <= afterUs);
     }
 }
+
+TEST_CASE("R11: a frame the graphics card cannot decode waits for the next key frame instead of turning the whole "
+          "session software")
+{
+    ComPtr<ID3D11Device> device;
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+                                 nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr))) {
+        MESSAGE("no hardware D3D11 device: the failure path is not tested");
+        return;
+    }
+    if (decodeRecording("emulator_h264.media", device.Get()).hardwarePictures == 0) {
+        MESSAGE("this graphics card does not decode h264: the failure path is not tested");
+        return;
+    }
+    const auto packets = packetsOf(readRecording("emulator_h264.media"));
+    REQUIRE(packets.size() > 6);
+    REQUIRE(packets[2].header.keyFrame);
+    REQUIRE_FALSE(packets[3].header.keyFrame);
+    Recorder recorder;
+    VideoDecoder decoder(device.Get(), VideoDecoderOptions{.hardwareFrameFailures = 1});
+    REQUIRE(decoder.push(packets[0], recorder));
+    REQUIRE(decoder.push(packets[1], recorder));
+    CHECK(decoder.hardware());
+
+    const auto refused = decoder.push(packets[2], recorder);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().kind == VideoDecodeErrorKind::Failed);
+    CHECK(recorder.pictures.empty());
+    CHECK_FALSE(decoder.hardware());
+
+    const auto waited = decoder.push(packets[3], recorder);
+    REQUIRE_FALSE(waited);
+    CHECK(waited.error().kind == VideoDecodeErrorKind::NeedsKeyFrame);
+    CHECK(recorder.pictures.empty());
+
+    REQUIRE(decoder.push(packets[2], recorder));
+    REQUIRE(recorder.pictures.size() == 1);
+    CHECK(decoder.hardware());
+}
+
+TEST_CASE("R11: a graphics card that keeps failing takes the rest of the video session on the processor, and the next "
+          "session tries it again")
+{
+    ComPtr<ID3D11Device> device;
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+                                 nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr))) {
+        MESSAGE("no hardware D3D11 device: the failure path is not tested");
+        return;
+    }
+    if (decodeRecording("emulator_h264.media", device.Get()).hardwarePictures == 0) {
+        MESSAGE("this graphics card does not decode h264: the failure path is not tested");
+        return;
+    }
+    const auto packets = packetsOf(readRecording("emulator_h264.media"));
+    REQUIRE(packets.size() > 6);
+    REQUIRE(packets[2].header.keyFrame);
+    REQUIRE_FALSE(packets[3].header.keyFrame);
+    Recorder recorder;
+    VideoDecoder decoder(device.Get(), VideoDecoderOptions{.hardwareFrameFailures = 2});
+    REQUIRE(decoder.push(packets[0], recorder));
+    REQUIRE(decoder.push(packets[1], recorder));
+    CHECK(decoder.hardware());
+
+    REQUIRE_FALSE(decoder.push(packets[2], recorder));
+    CHECK_FALSE(decoder.hardware());
+    CHECK(recorder.pictures.empty());
+
+    const auto waited = decoder.push(packets[3], recorder);
+    REQUIRE_FALSE(waited);
+    CHECK(waited.error().kind == VideoDecodeErrorKind::NeedsKeyFrame);
+    CHECK(recorder.pictures.empty());
+
+    REQUIRE_FALSE(decoder.push(packets[2], recorder));
+    CHECK_FALSE(decoder.hardware());
+    REQUIRE(decoder.push(packets[2], recorder));
+    REQUIRE(recorder.pictures.size() == 1);
+    CHECK_FALSE(recorder.pictures.back().hardware);
+
+    Recorder after;
+    REQUIRE(decoder.push(packets[0], after));
+    REQUIRE(decoder.push(packets[1], after));
+    CHECK(decoder.hardware());
+}

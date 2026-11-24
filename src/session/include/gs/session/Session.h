@@ -93,6 +93,8 @@ public:
 
     bool needKeyFrame();
 
+    [[nodiscard]] std::optional<VideoStall> keyFrameWait() const;
+
     template <typename M>
     bool send(const M& message)
     {

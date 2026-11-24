@@ -252,3 +252,21 @@ TEST_CASE("R10: need puts the gate in the wait at once, asks at once, and report
     CHECK(gate.need(2'200'000));
     CHECK(*gate.nextRequestUs() == 2'700'000);
 }
+
+TEST_CASE("R11: a wait for a key frame can be read while it lasts, so the session can decide how long it is")
+{
+    KeyFrameGate gate;
+    CHECK_FALSE(gate.waitingFor(1'000'000));
+
+    CHECK(gate.admit(frame(false, 0), 0, 1'000'000).deliver);
+    CHECK(gate.admit(frame(false, kFrameUs), 3, 1'016'666).askKeyFrame);
+
+    auto wait = gate.waitingFor(1'500'000);
+    REQUIRE(wait);
+    CHECK(wait->waited == std::chrono::microseconds(1'500'000 - 1'016'666));
+    CHECK(wait->lostPackets == 3);
+    CHECK(wait->keyFrameRequests >= 1);
+
+    CHECK(gate.admit(frame(true, 3 * kFrameUs), 0, 1'600'000).deliver);
+    CHECK_FALSE(gate.waitingFor(1'700'000));
+}

@@ -195,6 +195,15 @@ public:
         return send(protocol::RequestKeyFrame{});
     }
 
+    [[nodiscard]] std::optional<VideoStall> keyFrameWait() const
+    {
+        const std::lock_guard lock(m_keyFrameMutex);
+        if (!m_keyFrameGate) {
+            return std::nullopt;
+        }
+        return m_keyFrameGate->waitingFor(nowMicros());
+    }
+
     bool enqueue(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
     {
         {
@@ -975,6 +984,11 @@ void Session::setTouchWaitLimit(std::chrono::microseconds limit) noexcept
 bool Session::needKeyFrame()
 {
     return m_impl->needKeyFrame();
+}
+
+std::optional<VideoStall> Session::keyFrameWait() const
+{
+    return m_impl->keyFrameWait();
 }
 
 bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly)

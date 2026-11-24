@@ -231,6 +231,19 @@ class TouchPlannerTest {
     }
 
     @Test
+    void r11AFingerWhoseCancelThePhoneRefusedIsStillHeldHere() {
+        plan(frame(1, down(2, 1, 1), down(9, 2, 2), down(30, 3, 3)), SESSION_1);
+        assertEquals(3, planner.prepareCancelAll(NOW));
+        assertEquals(1, planner.commitCancelAll(new boolean[] {true, false, false}),
+                "a cancel the phone refused stops the fingers after it");
+        assertTrue(planner.anyDown(), "the two fingers the phone did not let go of are still held here");
+
+        assertEquals(2, planner.prepareCancelAll(NOW));
+        assertEquals(2, planner.commitCancelAll(new boolean[] {true, true}));
+        assertFalse(planner.anyDown());
+    }
+
+    @Test
     void adr0114EveryEventOfAGestureLeadsTheClockByTheLead() {
         final TouchPlanner leading = new TouchPlanner(5);
         assertEquals(1, leading.plan(frame(1, down(0, at(0.5), at(0.5))), SESSION_1, 1_000));

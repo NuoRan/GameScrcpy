@@ -30,6 +30,7 @@ namespace {
 using Microsoft::WRL::ComPtr;
 
 constexpr int kSurfacesHeldAfterDecoding = 5;
+constexpr int kHardwareFailuresBeforeSoftware = 2;
 constexpr std::string_view kLog = "video";
 
 VideoDecodeError ffmpegFailure(std::string_view what, int code)
@@ -37,6 +38,14 @@ VideoDecodeError ffmpegFailure(std::string_view what, int code)
     char reason[AV_ERROR_MAX_STRING_SIZE] = {};
     av_strerror(code, reason, sizeof(reason));
     return {VideoDecodeErrorKind::Failed, std::format("{}: {}", what, reason)};
+}
+
+VideoDecodeError graphicsFailure(std::string_view what, int code)
+{
+    char reason[AV_ERROR_MAX_STRING_SIZE] = {};
+    av_strerror(code, reason, sizeof(reason));
+    const auto kind = code == AVERROR_INVALIDDATA ? VideoDecodeErrorKind::Data : VideoDecodeErrorKind::Failed;
+    return {kind, std::format("{}: {}", what, reason)};
 }
 
 VideoDecodeError outOfOrder(std::string_view what)
@@ -288,6 +297,70 @@ struct VideoDecoder::State {
         return fed;
     }
 
+    void noteFailure(bool keyFrame, const VideoDecodeError& failure)
+    {
+        const auto frameName = keyFrame ? std::string_view{"key "} : std::string_view{"non-key "};
+        if (!hardware) {
+            log::warning(kLog,
+                         "video session {}: the {} decoder could not read a {}frame ({}); that frame is lost",
+                         session, protocol::enumName(described->codec), frameName, failure.message);
+            return;
+        }
+        if (failure.kind == VideoDecodeErrorKind::Data) {
+            log::warning(kLog,
+                         "video session {}: the graphics card could not read a {}frame ({}); that frame is lost",
+                         session, frameName, failure.message);
+            if (keyFrame) {
+                flush();
+            }
+            return;
+        }
+        ++hardwareFailures;
+        if (hardwareFailures < kHardwareFailuresBeforeSoftware) {
+            log::warning(kLog,
+                         "video session {}: the graphics card could not decode a {}frame ({}); the next key frame is "
+                         "sent to it again",
+                         session, frameName, failure.message);
+            close();
+            restartOnHardware = true;
+            return;
+        }
+        log::warning(kLog,
+                     "video session {}: the graphics card failed {} times on {} frames ({}); decoding the rest of this "
+                     "video session on the processor, and trying the graphics card again at the next session",
+                     session, hardwareFailures, protocol::enumName(described->codec), failure.message);
+        close();
+        if (open(false)) {
+            reported = false;
+        }
+    }
+
+    void flush() noexcept
+    {
+        if (context != nullptr) {
+            avcodec_flush_buffers(context);
+        }
+        arrivals.clear();
+    }
+
+    Expected<void, VideoDecodeError> reopenHardware()
+    {
+        restartOnHardware = false;
+        auto opened = open(true);
+        if (opened) {
+            return opened;
+        }
+        log::warning(kLog,
+                     "video session {}: the graphics card does not start again on the {} decoder ({}); decoding the "
+                     "rest of this video session on the processor",
+                     session, protocol::enumName(described->codec), opened.error().message);
+        auto software = open(false);
+        if (software) {
+            reported = false;
+        }
+        return software;
+    }
+
     void noteHeld() noexcept
     {
         if (!logged.held && arrivals.held() > 0) {
@@ -305,6 +378,16 @@ struct VideoDecoder::State {
     Expected<void, VideoDecodeError> feed(const protocol::MediaPacket& input, FrameSink& sink,
                                           std::int64_t receivedUs)
     {
+        if (hardware && options.hardwareFrameFailures > hardwareFrameFailures) {
+            ++hardwareFrameFailures;
+            return makeUnexpected(
+                VideoDecodeError{options.hardwareFrameFailureIsData ? VideoDecodeErrorKind::Data
+                                                                    : VideoDecodeErrorKind::Failed,
+                                 "the graphics card did not decode the frame"});
+        }
+        const auto failed = [this](std::string_view what, int code) {
+            return hardware ? graphicsFailure(what, code) : ffmpegFailure(what, code);
+        };
         const std::size_t size = input.payload.size();
         if (size + AV_INPUT_BUFFER_PADDING_SIZE > payloadCapacity) {
             av_buffer_pool_uninit(&payloads);
@@ -326,7 +409,7 @@ struct VideoDecoder::State {
         const int sent = avcodec_send_packet(context, packet);
         av_packet_unref(packet);
         if (sent < 0) {
-            return makeUnexpected(ffmpegFailure("decoding", sent));
+            return makeUnexpected(failed("decoding", sent));
         }
         for (;;) {
             const int received = avcodec_receive_frame(context, frame);
@@ -334,7 +417,7 @@ struct VideoDecoder::State {
                 return {};
             }
             if (received < 0) {
-                return makeUnexpected(ffmpegFailure("decoding", received));
+                return makeUnexpected(failed("decoding", received));
             }
             hardware = frame->format == AV_PIX_FMT_D3D11;
             if (reported != hardware) {
@@ -379,6 +462,9 @@ struct VideoDecoder::State {
     std::vector<std::uint8_t> configuration;
     bool hardware = false;
     std::optional<bool> reported;
+    int hardwareFailures = 0;
+    int hardwareFrameFailures = 0;
+    bool restartOnHardware = false;
 
     struct Logged {
         bool reordering = false;
@@ -480,6 +566,9 @@ Expected<void, VideoDecodeError> VideoDecoder::push(const protocol::MediaPacket&
         state.session = packet.header.session;
         state.configuration.clear();
         state.logged = {};
+        state.hardwareFailures = 0;
+        state.hardwareFrameFailures = 0;
+        state.restartOnHardware = false;
         return {};
     }
     case protocol::MediaKind::Config:
@@ -489,23 +578,26 @@ Expected<void, VideoDecodeError> VideoDecoder::push(const protocol::MediaPacket&
         state.configuration.assign(packet.payload.begin(), packet.payload.end());
         return state.openConfigured();
     case protocol::MediaKind::Frame: {
-        if (state.context == nullptr || packet.header.session != state.session) {
+        if (packet.header.session != state.session) {
+            return makeUnexpected(outOfOrder("a frame before its codec configuration"));
+        }
+        if (state.restartOnHardware) {
+            if (!packet.header.keyFrame) {
+                return makeUnexpected(VideoDecodeError{VideoDecodeErrorKind::NeedsKeyFrame,
+                                                       "waiting for a key frame to go to the graphics card again"});
+            }
+            if (auto restarted = state.reopenHardware(); !restarted) {
+                return restarted;
+            }
+        } else if (state.context == nullptr) {
             return makeUnexpected(outOfOrder("a frame before its codec configuration"));
         }
         const std::int64_t receivedUs = std::chrono::duration_cast<std::chrono::microseconds>(
                                             std::chrono::steady_clock::now().time_since_epoch())
                                             .count();
         auto decoded = state.decode(packet, sink, receivedUs);
-        if (!decoded && state.hardware && packet.header.keyFrame) {
-            log::warning(kLog,
-                         "video session {}: the graphics card could not decode a {} key frame ({}); decoding the rest "
-                         "on the processor",
-                         state.session, protocol::enumName(state.described->codec), decoded.error().message);
-            if (auto reopened = state.open(false); !reopened) {
-                return reopened;
-            }
-            state.reported = false;
-            return state.decode(packet, sink, receivedUs);
+        if (!decoded) {
+            state.noteFailure(packet.header.keyFrame, decoded.error());
         }
         return decoded;
     }

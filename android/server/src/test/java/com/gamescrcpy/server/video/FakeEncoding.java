@@ -50,6 +50,7 @@ final class FakeEncoding {
         final List<EncodingSession.Output> outputs = new ArrayList<>();
         boolean silent;
         boolean failAfterOutputs;
+        EncoderException.Kind failKind = EncoderException.Kind.FAILURE;
         String blockModelProblem;
         long skipped;
         String outputFormat = "latency 1, key frame interval 3600 s";
@@ -143,7 +144,7 @@ final class FakeEncoding {
             deadlines.add(deadlineNanos);
             Output output = queue.poll();
             if (output == null && script.failAfterOutputs) {
-                throw new EncoderException("scripted failure", new IllegalStateException("codec died"));
+                throw new EncoderException(script.failKind, "scripted failure", new IllegalStateException("codec died"));
             }
             if (output == null && script.silent && deadlineNanos != NO_DEADLINE) {
                 return null;
@@ -221,7 +222,8 @@ final class FakeEncoding {
             attempts.add(attempt);
             final Object result = results.isEmpty() ? new Script() : results.poll();
             if (result instanceof String message) {
-                throw new EncoderException("cannot start the encoder", new IllegalStateException(message));
+                throw new EncoderException(EncoderException.Kind.FAILURE, "cannot start the encoder",
+                    new IllegalStateException(message));
             }
             final int id = attempts.size();
             final Session session = new Session(attempt, settings, (Script) result, id, events, keyFramesOnRequest,

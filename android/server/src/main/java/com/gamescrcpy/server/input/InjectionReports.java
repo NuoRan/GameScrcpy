@@ -36,4 +36,22 @@ public final class InjectionReports {
         reported = true;
         return false;
     }
+
+    public void lostOnRelease(int fingers, java.util.List<Integer> keys, boolean back) {
+        final java.util.List<String> held = new java.util.ArrayList<>();
+        if (fingers > 0) {
+            held.add(fingers + (fingers == 1 ? " finger" : " fingers"));
+        }
+        if (!keys.isEmpty()) {
+            held.add(keys.size() == 1 ? "key " + keys.get(0) : "keys " + keys);
+        }
+        if (back) {
+            held.add("back");
+        }
+        final String message = "the phone did not take the release of " + String.join(", ", held)
+                + " when the computer went away; it may still hold "
+                + (held.size() == 1 ? "it" : "them") + " down";
+        Log.w(message);
+        report.accept(message);
+    }
 }

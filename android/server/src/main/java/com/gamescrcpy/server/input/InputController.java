@@ -122,22 +122,41 @@ public final class InputController implements InputDispatch.Target {
 
     @Override
     public void releaseAll() {
-        final int count = planner.cancelAll(SystemClock.uptimeMillis());
+        final int count = planner.prepareCancelAll(SystemClock.uptimeMillis());
+        final boolean[] delivered = new boolean[count];
         for (int i = 0; i < count; ++i) {
-            injectMotion(planner.event(i));
+            delivered[i] = injectMotion(planner.event(i));
+            if (!delivered[i]) {
+                break;
+            }
         }
+        final int released = planner.commitCancelAll(delivered);
         final long now = SystemClock.uptimeMillis();
-        for (Map.Entry<Integer, Long> key : pressedKeys.entrySet()) {
-            injectKey(key.getValue(), now, KeyEvent.ACTION_UP, key.getKey(), 0, 0, FLAG_CANCELED);
+        final java.util.List<Integer> stuckKeys = new java.util.ArrayList<>();
+        final java.util.Iterator<Map.Entry<Integer, Long>> keys = pressedKeys.entrySet().iterator();
+        while (keys.hasNext()) {
+            final Map.Entry<Integer, Long> key = keys.next();
+            if (injectKeyNow(key.getValue(), now, KeyEvent.ACTION_UP, key.getKey(), 0, 0, FLAG_CANCELED)) {
+                keys.remove();
+            } else {
+                stuckKeys.add(key.getKey());
+            }
         }
-        pressedKeys.clear();
+        boolean backStuck = false;
         if (backDownTime >= 0) {
-            injectKey(backDownTime, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0, 0, FLAG_CANCELED);
-            backDownTime = -1;
+            if (injectKeyNow(backDownTime, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0, 0, FLAG_CANCELED)) {
+                backDownTime = -1;
+            } else {
+                backStuck = true;
+            }
+        }
+        final int lostFingers = count - released;
+        if (lostFingers > 0 || !stuckKeys.isEmpty() || backStuck) {
+            reports.lostOnRelease(lostFingers, stuckKeys, backStuck);
         }
     }
 
-    private void injectMotion(TouchPlanner.Event planned) {
+    private boolean injectMotion(TouchPlanner.Event planned) {
         for (int i = 0; i < planned.pointerCount; ++i) {
             properties[i].id = planned.ids[i];
             coords[i].x = planned.xs[i];
@@ -147,24 +166,32 @@ public final class InputController implements InputDispatch.Target {
         final int flags = planned.canceled && Build.VERSION.SDK_INT >= 33 ? FLAG_CANCELED : 0;
         final MotionEvent event = MotionEvent.obtain(planned.downTime, planned.eventTime, planned.action,
                 planned.pointerCount, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flags);
-        inject(event, planned.displayId);
+        final boolean injected = inject(event, planned.displayId);
         event.recycle();
+        return injected;
     }
 
     private boolean inject(InputEvent event, int displayId) {
         return reports.check(injector.inject(event, displayId, InputInjector.MODE_ASYNC));
     }
 
-    private void injectKey(long downTime, long eventTime, int action, int keyCode, int repeat, int metaState,
-                           int flags) {
+    private boolean injectKey(long downTime, long eventTime, int action, int keyCode, int repeat, int metaState,
+                              int flags) {
         final KeyEvent event = new KeyEvent(downTime, eventTime, action, keyCode, repeat, metaState,
                 KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags, InputDevice.SOURCE_KEYBOARD);
         final int displayId = keyDisplay();
         if (text.busy()) {
             text.submit(() -> inject(event, displayId));
-        } else {
-            inject(event, displayId);
+            return true;
         }
+        return inject(event, displayId);
+    }
+
+    private boolean injectKeyNow(long downTime, long eventTime, int action, int keyCode, int repeat, int metaState,
+                                 int flags) {
+        final KeyEvent event = new KeyEvent(downTime, eventTime, action, keyCode, repeat, metaState,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags, InputDevice.SOURCE_KEYBOARD);
+        return injector.inject(event, keyDisplay(), InputInjector.MODE_ASYNC);
     }
 
     int keyDisplay() {

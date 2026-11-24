@@ -5,6 +5,6 @@ final class BlockModelException extends EncoderException {
     private static final long serialVersionUID = 1L;
 
     BlockModelException(String message, Throwable cause) {
-        super(message, cause);
+        super(Kind.FAILURE, message, cause);
     }
 }
