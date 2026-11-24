@@ -129,31 +129,62 @@ bool SessionControlSink::padDestroy(const protocol::UhidDestroy& destroy)
 
 void ControlChannel::attach(ControlSink& sink)
 {
+    ControlSink* replaced = nullptr;
+    std::chrono::microseconds limit{};
     {
         std::unique_lock lock(m_mutex);
         m_sendersDone.wait(lock, [this] { return m_senders == 0; });
-        if (m_sink != nullptr && m_sink != &sink) {
-            m_sink->detached();
-        }
-        m_sink = &sink;
+        replaced = std::exchange(m_sink, &sink);
         m_screen.reset();
-        m_sink->setTouchWaitLimit(touchWaitLimit());
+        limit = touchWaitLimit();
+        ++m_senders;
     }
+    if (replaced != nullptr && replaced != &sink) {
+        replaced->detached();
+    }
+    sink.setTouchWaitLimit(limit);
+    giveBackSink();
     changed();
 }
 
 void ControlChannel::detach()
 {
+    ControlSink* sink = nullptr;
     {
         std::unique_lock lock(m_mutex);
-        if (m_sink != nullptr) {
-            m_sink->detached();
-        }
-        m_sink = nullptr;
+        sink = std::exchange(m_sink, nullptr);
         m_screen.reset();
+        if (sink != nullptr) {
+            ++m_senders;
+        }
+    }
+    if (sink != nullptr) {
+        sink->detached();
+        giveBackSink();
+    }
+    {
+        std::unique_lock lock(m_mutex);
         m_sendersDone.wait(lock, [this] { return m_senders == 0; });
     }
     changed();
+}
+
+ControlSink* ControlChannel::borrowSink() const
+{
+    const std::scoped_lock lock(m_mutex);
+    if (m_sink == nullptr) {
+        return nullptr;
+    }
+    ++m_senders;
+    return m_sink;
+}
+
+void ControlChannel::giveBackSink() const
+{
+    const std::scoped_lock lock(m_mutex);
+    if (--m_senders == 0) {
+        m_sendersDone.notify_all();
+    }
 }
 
 void ControlChannel::setVideo(std::uint16_t videoSession, std::uint16_t width, std::uint16_t height)
@@ -425,38 +456,68 @@ PadLink ControlChannel::padLink() const
 
 bool ControlChannel::padFeature(const protocol::UhidFeature& feature)
 {
-    const std::scoped_lock lock(m_mutex);
-    return m_sink != nullptr && m_sink->padFeature(feature);
+    ControlSink* sink = borrowSink();
+    if (sink == nullptr) {
+        return false;
+    }
+    const bool done = sink->padFeature(feature);
+    giveBackSink();
+    return done;
 }
 
 bool ControlChannel::padCreate(const protocol::UhidCreate& create)
 {
-    const std::scoped_lock lock(m_mutex);
-    return m_sink != nullptr && m_sink->padCreate(create);
+    ControlSink* sink = borrowSink();
+    if (sink == nullptr) {
+        return false;
+    }
+    const bool done = sink->padCreate(create);
+    giveBackSink();
+    return done;
 }
 
 bool ControlChannel::padInput(const protocol::UhidInput& input)
 {
-    const std::scoped_lock lock(m_mutex);
-    return m_sink != nullptr && m_sink->padInput(input);
+    ControlSink* sink = borrowSink();
+    if (sink == nullptr) {
+        return false;
+    }
+    const bool done = sink->padInput(input);
+    giveBackSink();
+    return done;
 }
 
 bool ControlChannel::padDestroy(const protocol::UhidDestroy& destroy)
 {
-    const std::scoped_lock lock(m_mutex);
-    return m_sink != nullptr && m_sink->padDestroy(destroy);
+    ControlSink* sink = borrowSink();
+    if (sink == nullptr) {
+        return false;
+    }
+    const bool done = sink->padDestroy(destroy);
+    giveBackSink();
+    return done;
 }
 
 bool ControlChannel::externalPad() const
 {
-    const std::scoped_lock lock(m_mutex);
-    return m_sink != nullptr && m_sink->capabilities().gamepad;
+    ControlSink* sink = borrowSink();
+    if (sink == nullptr) {
+        return false;
+    }
+    const bool done = sink->capabilities().gamepad;
+    giveBackSink();
+    return done;
 }
 
 bool ControlChannel::padExternal(const input::PadPassState& state)
 {
-    const std::scoped_lock lock(m_mutex);
-    return m_sink != nullptr && m_sink->padExternal(state);
+    ControlSink* sink = borrowSink();
+    if (sink == nullptr) {
+        return false;
+    }
+    const bool done = sink->padExternal(state);
+    giveBackSink();
+    return done;
 }
 
 }

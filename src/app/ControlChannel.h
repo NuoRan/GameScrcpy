@@ -176,10 +176,12 @@ public:
 private:
     void changed() noexcept { m_revision.fetch_add(1, std::memory_order_acq_rel); }
     [[nodiscard]] std::chrono::microseconds touchWaitLimit() const noexcept;
+    [[nodiscard]] ControlSink* borrowSink() const;
+    void giveBackSink() const;
 
     mutable std::mutex m_mutex;
     std::condition_variable m_sendersDone;
-    int m_senders = 0;
+    mutable int m_senders = 0;
     ControlSink* m_sink = nullptr;
     TouchObserver m_touchObserver;
     ScreenObserver m_screenObserver;

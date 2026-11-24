@@ -6,8 +6,10 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <future>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 using namespace std::chrono_literals;
@@ -32,6 +34,22 @@ public:
     bool send(const gs::protocol::Scroll&) override { return true; }
     bool send(const gs::protocol::Text&) override { return true; }
 
+    void detached() override
+    {
+        ++detaches;
+        if (m_nested) {
+            m_nested();
+        }
+    }
+
+    bool padCreate(const gs::protocol::UhidCreate&) override
+    {
+        if (m_nested) {
+            m_nested();
+        }
+        return true;
+    }
+
     bool waitUntilSending(std::chrono::milliseconds timeout = 5s)
     {
         std::unique_lock lock(m_mutex);
@@ -45,6 +63,9 @@ public:
         m_release.notify_all();
     }
 
+    std::function<void()> m_nested;
+    int detaches = 0;
+
 private:
     std::mutex m_mutex;
     std::condition_variable m_changed;
@@ -53,6 +74,43 @@ private:
     bool m_go = false;
 };
 
+}
+
+TEST_CASE("R11: a sink that asks the channel about itself while taking a pad report does not deadlock")
+{
+    ControlChannel channel;
+    BlockingSink sink;
+    channel.attach(sink);
+    channel.setVideo(1, 1080, 2400);
+    static_cast<void>(channel.setPadLink({.route = PadRoute::Uhid, .epoch = 1, .reports = true}));
+
+    std::future<std::optional<gs::app::InputScreen>> asked;
+    sink.m_nested = [&channel, &asked] {
+        asked = std::async(std::launch::async, [&channel] { return channel.screen(); });
+        asked.wait();
+    };
+    protocol::UhidCreate create;
+    create.id = 1;
+    CHECK(channel.padCreate(create));
+    CHECK(asked.valid());
+    CHECK(asked.get().has_value());
+}
+
+TEST_CASE("R11: a sink's detached() sees a channel that no longer points at it")
+{
+    ControlChannel channel;
+    BlockingSink sink;
+    channel.attach(sink);
+    channel.setVideo(1, 1080, 2400);
+
+    std::optional<gs::app::InputScreen> seen;
+    sink.m_nested = [&channel, &seen] { seen = channel.screen(); };
+    BlockingSink next;
+    channel.attach(next);
+    CHECK(sink.detaches == 1);
+    CHECK_FALSE(seen.has_value());
+    channel.detach();
+    CHECK(next.detaches == 1);
 }
 
 TEST_CASE("R10: a frame waiting in a slow sink does not hold up the rest of the control channel")
