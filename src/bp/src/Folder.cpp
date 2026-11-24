@@ -6,9 +6,12 @@
 #include <gs/input/KeyHints.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <set>
+#include <string>
 #include <system_error>
 #include <utility>
 
@@ -293,7 +296,14 @@ FolderState readFolder(const std::filesystem::path& folder, const input::Profile
                                                     return each.id == made.control;
                                                 });
                 if (found != profile->controls.end()) {
-                    made.shape = found->type;
+                    const std::size_t shape = found->kind.index();
+                    if (shape < input::kControlTypeNames.size()) {
+                        std::string type(input::kControlTypeNames[shape]);
+                        if (!type.empty()) {
+                            type[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(type[0])));
+                        }
+                        made.shape = std::move(type);
+                    }
                 }
                 made.title = keyFileTitle(*profile, made.control);
                 made.keys = keyNamesOf(*profile, made.control);

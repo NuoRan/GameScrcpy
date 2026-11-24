@@ -406,14 +406,12 @@ std::vector<std::string> folderFiles(const std::filesystem::path& folder)
         }
     }
     std::error_code failure;
-    for (const std::string_view subfolder : {"controls", kKeyFolder, kGlobalFolder, kLibraryFolder}) {
-        std::filesystem::directory_iterator entry(folder / std::string(subfolder), failure);
-        const std::filesystem::directory_iterator last;
-        while (!failure && entry != last) {
-            if (entry->is_regular_file(failure) && entry->path().extension().string() == kExtension) {
-                files.push_back(std::string(subfolder) + "/" + entry->path().filename().string());
+    for (const std::string_view subfolder : {std::string_view("controls"), kKeyFolder, kGlobalFolder, kLibraryFolder}) {
+        const std::filesystem::directory_iterator entry(folder / std::string(subfolder), failure);
+        for (auto each = entry; !failure && each != std::filesystem::directory_iterator(); each.increment(failure)) {
+            if (each->is_regular_file(failure) && each->path().extension().string() == kExtension) {
+                files.push_back(std::string(subfolder) + "/" + each->path().filename().string());
             }
-            entry.increment(failure);
         }
         failure.clear();
     }

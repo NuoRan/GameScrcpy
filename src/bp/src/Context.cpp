@@ -656,12 +656,11 @@ void listFiles(Context& context, const std::filesystem::path& folder)
     }
     failure.clear();
     for (const std::string_view subfolder : {kKeyFolder, kGlobalFolder, kLibraryFolder}) {
-        std::filesystem::directory_iterator other(folder / std::string(subfolder), failure);
-        while (!failure && other != last) {
-            if (other->is_regular_file(failure) && other->path().extension().string() == kExtension) {
-                context.files.push_back(std::string(subfolder) + "/" + other->path().filename().string());
+        const std::filesystem::directory_iterator other(folder / std::string(subfolder), failure);
+        for (auto each = other; !failure && each != last; each.increment(failure)) {
+            if (each->is_regular_file(failure) && each->path().extension().string() == kExtension) {
+                context.files.push_back(std::string(subfolder) + "/" + each->path().filename().string());
             }
-            other.increment(failure);
         }
         failure.clear();
     }
