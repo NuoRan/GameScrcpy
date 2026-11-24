@@ -50,28 +50,41 @@ public:
 
     void run(const QString& tool, const QJsonObject& arguments, McpToolHost::Reply reply) override
     {
+        static_cast<void>(deliver(tool, arguments, std::move(reply)));
+    }
+
+    quint64 deliver(const QString& tool, const QJsonObject& arguments, McpToolHost::Reply reply) override
+    {
         McpServer* server = McpServer::instance();
         if (server == nullptr) {
             reply(McpOutcome{.content = textContent(u"GameScrcpy's tools are not available right now."_s),
                              .failed = true,
                              .code = {}});
-            return;
+            return 0;
         }
         const QPointer<QObject> context = m_context;
-        server->runLocal(QString(kAiClient), tool, arguments,
-                         [context, answer = std::move(reply)](McpOutcome outcome) {
-                             if (context == nullptr) {
-                                 return;
-                             }
-                             if (QThread::currentThread() == context->thread()) {
-                                 answer(std::move(outcome));
-                                 return;
-                             }
-                             QMetaObject::invokeMethod(
-                                 context.data(),
-                                 [answer, moved = std::move(outcome)]() mutable { answer(std::move(moved)); },
-                                 Qt::QueuedConnection);
-                         });
+        return server->runLocal(
+            QString(kAiClient), tool, arguments,
+            [context, answer = std::move(reply)](McpOutcome outcome) {
+                if (context == nullptr) {
+                    return;
+                }
+                if (QThread::currentThread() == context->thread()) {
+                    answer(std::move(outcome));
+                    return;
+                }
+                QMetaObject::invokeMethod(
+                    context.data(), [answer, moved = std::move(outcome)]() mutable { answer(std::move(moved)); },
+                    Qt::QueuedConnection);
+            },
+            true);
+    }
+
+    void cancel(quint64 call) override
+    {
+        if (McpServer* server = McpServer::instance()) {
+            server->cancelLocal(call);
+        }
     }
 
 private:
@@ -376,6 +389,36 @@ bool AiAssistant::chooseProvider(const QString& id)
 bool AiAssistant::explanationWanted() const
 {
     return m_explain && !m_explained;
+}
+
+bool AiAssistant::readTools() const
+{
+    return setup().readTools;
+}
+
+bool AiAssistant::askBeforeChanges() const
+{
+    return setup().askBeforeChanges;
+}
+
+bool AiAssistant::phoneTools() const
+{
+    return setup().phoneTools;
+}
+
+bool AiAssistant::separateWindow() const
+{
+    return setup().separateWindow;
+}
+
+bool AiAssistant::windowOnTop() const
+{
+    return setup().windowOnTop;
+}
+
+bool AiAssistant::setWindowOnTop(bool on)
+{
+    return m_settings.setValue(u"assistant.windowOnTop"_s, on);
 }
 
 bool AiAssistant::saveKey(const QString& key)

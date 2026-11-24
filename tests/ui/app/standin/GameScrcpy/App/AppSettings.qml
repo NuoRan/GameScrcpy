@@ -62,6 +62,10 @@ QtObject {
         retries += 1
     }
 
+    function placeWindow(window, which) {
+        return false
+    }
+
     function tourSeen(key) {
         return false
     }

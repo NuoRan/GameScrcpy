@@ -814,6 +814,11 @@ struct Assistant {
     bool scripts = false;
     bool bubble = true;
     bool mirrorBubble = false;
+    bool readTools = true;
+    bool askBeforeChanges = true;
+    bool phoneTools = false;
+    bool separateWindow = false;
+    bool windowOnTop = false;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -846,6 +851,39 @@ struct Assistant {
         v.boolean("mirrorBubble", m.mirrorBubble,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Bubble in mirror windows"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant bubble mirror window picture frame"),
+                   .live = true});
+        v.boolean("readTools", m.readTools,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Read-only tools run without asking"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Reading a profile, a log, a picture or the help "
+                                                                "changes nothing."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant permission tools reading screenshot help "
+                                                             "profile log"),
+                   .live = true});
+        v.boolean("askBeforeChanges", m.askBeforeChanges,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Ask before it changes anything"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Files, keys, settings and blueprints wait for your "
+                                                                "Allow in the conversation; the change can be undone."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant permission confirm allow change file key "
+                                                             "setting blueprint undo"),
+                   .live = true});
+        v.boolean("phoneTools", m.phoneTools,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Let it act on the phone"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "Taps, swipes, keys and recordings run straight away, "
+                                                                "are shown in the conversation, and can be stopped "
+                                                                "there at any time."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant permission phone tap swipe key run script "
+                                                             "recording act"),
+                   .live = true});
+        v.boolean("separateWindow", m.separateWindow,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Open in its own window"),
+                   .description = GS_TRANSLATE_NOOP("Settings", "The assistant takes a window of its own, with the "
+                                                                "conversations on the left. The button in the corner "
+                                                                "of each window stays."),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant window separate own chat conversations"),
+                   .live = true});
+        v.boolean("windowOnTop", m.windowOnTop,
+                  {.title = GS_TRANSLATE_NOOP("Settings", "Keep the assistant window on top"),
+                   .keywords = GS_TRANSLATE_NOOP("Settings", "ai assistant window on top always above pin"),
                    .live = true});
     }
 

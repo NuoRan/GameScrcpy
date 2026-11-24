@@ -54,6 +54,11 @@ class AiAssistant final : public QObject
     Q_PROPERTY(QString providerTitle READ providerTitle NOTIFY setupChanged FINAL)
     Q_PROPERTY(bool providerMissing READ providerMissing NOTIFY setupChanged FINAL)
     Q_PROPERTY(QVariantMap modelNames READ modelNames NOTIFY modelsChanged FINAL)
+    Q_PROPERTY(bool readTools READ readTools NOTIFY setupChanged FINAL)
+    Q_PROPERTY(bool askBeforeChanges READ askBeforeChanges NOTIFY setupChanged FINAL)
+    Q_PROPERTY(bool phoneTools READ phoneTools NOTIFY setupChanged FINAL)
+    Q_PROPERTY(bool separateWindow READ separateWindow NOTIFY setupChanged FINAL)
+    Q_PROPERTY(bool windowOnTop READ windowOnTop NOTIFY setupChanged FINAL)
 
 public:
     static constexpr QLatin1StringView kKeyPrefix{"GameScrcpy/ai/"};
@@ -89,6 +94,13 @@ public:
     [[nodiscard]] QVariantMap modelNames() const { return m_modelNames; }
     [[nodiscard]] QString unavailable() const;
     void setProviders(AiProviders* providers);
+
+    [[nodiscard]] bool readTools() const;
+    [[nodiscard]] bool askBeforeChanges() const;
+    [[nodiscard]] bool phoneTools() const;
+    [[nodiscard]] bool separateWindow() const;
+    [[nodiscard]] bool windowOnTop() const;
+    Q_INVOKABLE bool setWindowOnTop(bool on);
 
     Q_INVOKABLE bool saveKey(const QString& key);
     Q_INVOKABLE bool forgetKey();

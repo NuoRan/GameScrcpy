@@ -71,7 +71,10 @@ QJsonObject toolSchema(const QString& name, const QString& description, const QJ
     if (!required.isEmpty()) {
         schema.insert(u"required"_s, required);
     }
-    return QJsonObject{{u"name"_s, name}, {u"description"_s, description}, {u"inputSchema"_s, schema}};
+    return QJsonObject{{u"name"_s, name},
+                       {u"kind"_s, mcpToolKindName(McpToolKind::Read)},
+                       {u"description"_s, description},
+                       {u"inputSchema"_s, schema}};
 }
 
 QString inLanguage(const std::map<QString, QString>& texts, const QString& language)
@@ -747,6 +750,17 @@ AiChats::AiChats(AiConversation::ProviderFactory provider, AiToolRunner* tools, 
         tools, help, [this](const QString& page, const QString& section) { emit pageWanted(page, section); });
     m_conversation = std::make_unique<AiConversation>(std::move(provider), m_tools.get());
     QJSEngine::setObjectOwnership(m_conversation.get(), QJSEngine::CppOwnership);
+    if (AppSettings* settings = AppSettings::instance()) {
+        const auto follow = [this, settings] {
+            const settings::Assistant chosen = settings->effective({}).assistant;
+            m_conversation->setScopeRead(chosen.readTools);
+            m_conversation->setScopeWrite(true);
+            m_conversation->setScopeAsk(chosen.askBeforeChanges);
+            m_conversation->setScopePhone(chosen.phoneTools);
+        };
+        follow();
+        connect(settings, &AppSettings::valuesChanged, this, follow);
+    }
     connect(m_conversation.get(), &AiConversation::turnFinished, this, &AiChats::save);
     load();
 }
@@ -768,10 +782,13 @@ AiChats* AiChats::create(QQmlEngine*, QJSEngine*)
 QVariantList AiChats::recent() const
 {
     QVariantList list;
+    const QDateTime today = QDateTime::currentDateTime().date().startOfDay();
     for (const Entry& entry : m_entries) {
+        const QDateTime updated = QDateTime::fromMSecsSinceEpoch(entry.updated);
         list.append(QVariantMap{{u"id"_s, entry.id},
                                 {u"title"_s, entry.title},
-                                {u"updated"_s, QDateTime::fromMSecsSinceEpoch(entry.updated)}});
+                                {u"updated"_s, updated},
+                                {u"today"_s, updated >= today}});
     }
     return list;
 }
@@ -786,7 +803,8 @@ bool AiChats::send(const QString& text, const QVariantMap& context)
                                          .profileName = field(u"profileName"),
                                          .window = field(u"window"),
                                          .page = field(u"page"),
-                                         .selection = field(u"selection")});
+                                         .selection = field(u"selection"),
+                                         .blueprint = field(u"blueprint")});
     return m_conversation->send(text);
 }
 

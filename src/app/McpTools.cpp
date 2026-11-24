@@ -250,8 +250,8 @@ QJsonObject property(const char* type, const QString& description)
     return {{QStringLiteral("type"), QString::fromLatin1(type)}, {QStringLiteral("description"), description}};
 }
 
-QJsonObject toolOf(const QString& name, const QString& description, const QJsonObject& properties,
-                   const QStringList& required = {})
+QJsonObject toolOf(const QString& name, McpToolKind kind, const QString& description,
+                   const QJsonObject& properties, const QStringList& required = {})
 {
     QJsonObject schema{{QStringLiteral("type"), QStringLiteral("object")},
                        {QStringLiteral("properties"), properties},
@@ -259,7 +259,10 @@ QJsonObject toolOf(const QString& name, const QString& description, const QJsonO
     if (!required.isEmpty()) {
         schema.insert(QStringLiteral("required"), QJsonArray::fromStringList(required));
     }
-    return {{QStringLiteral("name"), name}, {QStringLiteral("description"), description}, {QStringLiteral("inputSchema"), schema}};
+    return {{QStringLiteral("name"), name},
+            {QStringLiteral("kind"), mcpToolKindName(kind)},
+            {QStringLiteral("description"), description},
+            {QStringLiteral("inputSchema"), schema}};
 }
 
 QJsonObject filesProperty(const QString& description)
@@ -335,14 +338,14 @@ QJsonArray toolList()
                                                         .arg(McpTools::kMostMaterials));
     materials.insert(QStringLiteral("items"), material);
     return QJsonArray{
-        toolOf(QStringLiteral("api_reference"),
+        toolOf(QStringLiteral("api_reference"), McpToolKind::Read,
                QStringLiteral("Looks up GameScrcpy's script API and the profile format and returns Markdown. Give a "
                               "name such as vision.find, store or Component for its whole entry, words such as "
                               "\"swipe duration\" to search, \"profile format\" for profile.json and the profile "
                               "folder, or nothing for the index."),
                {{QStringLiteral("query"), property("string", QStringLiteral("A name or words to look for; leave out "
                                                                             "for the index."))}}),
-        toolOf(QStringLiteral("run_replay"),
+        toolOf(QStringLiteral("run_replay"), McpToolKind::Read,
                QStringLiteral("Runs a profile's logic, a task or the given code against a recorded session with a "
                               "virtual clock, as gs run --replay does, and returns the lines it would send (taps, "
                               "keys, control presses, picture searches, logs and problems). Never touches a phone. "
@@ -376,18 +379,18 @@ QJsonArray toolList()
                                                    "60000, at most 600000)."))},
                 {QStringLiteral("seed"), property("integer", QStringLiteral("The seed of Math.random (default 1)."))}},
                {QStringLiteral("session")}),
-        toolOf(QStringLiteral("list_phones"),
+        toolOf(QStringLiteral("list_phones"), McpToolKind::Read,
                QStringLiteral("Lists the phones that are mirroring now: serial, name, screen size in pixels, the app "
                               "in front and the profile in use."),
                {}),
-        toolOf(QStringLiteral("get_frame"),
+        toolOf(QStringLiteral("get_frame"), McpToolKind::Read,
                QStringLiteral("Returns the current picture of a phone as PNG with its size: the phone's own lossless "
                               "screenshot when it can take one, otherwise the latest frame of the video."),
                {{QStringLiteral("serial"), serial},
                 {QStringLiteral("maxSide"),
                  property("integer", QStringLiteral("Scale the picture down so its longer side is at most this many "
                                                     "pixels (16 to 8192; default the full size)."))}}),
-        toolOf(QStringLiteral("find_image"),
+        toolOf(QStringLiteral("find_image"), McpToolKind::Read,
                QStringLiteral("Looks for a picture in a phone's current picture as vision.find and vision.findAll do "
                               "in scripts, and returns the same JSON: {x, y, width, height, score} with the center "
                               "and the size as ratios of the picture, null when it is not there, or a list with all. "
@@ -408,7 +411,7 @@ QJsonArray toolList()
                 {QStringLiteral("max"), property("integer", QStringLiteral("With all, at most this many places, 1 to "
                                                                            "64 (default 16)."))},
                 {QStringLiteral("match"), match}}),
-        toolOf(QStringLiteral("read_logs"),
+        toolOf(QStringLiteral("read_logs"), McpToolKind::Read,
                QStringLiteral("Returns the latest lines of GameScrcpy's log, the lines of logic included, oldest "
                               "first."),
                {{QStringLiteral("lines"),
@@ -417,18 +420,18 @@ QJsonArray toolList()
                 {QStringLiteral("contains"), property("string", QStringLiteral("Only lines that contain this text, "
                                                                                "in any case."))},
                 {QStringLiteral("source"), source}}),
-        toolOf(QStringLiteral("list_profiles"),
+        toolOf(QStringLiteral("list_profiles"), McpToolKind::Read,
                QStringLiteral("Lists the key mapping profiles: id, name, app, whether it is a folder and has logic, "
                               "whether it is read-only (from an extension), whether this client has a draft of it and "
                               "its problem when it cannot be loaded."),
                {}),
-        toolOf(QStringLiteral("read_profile"),
+        toolOf(QStringLiteral("read_profile"), McpToolKind::Read,
                QStringLiteral("Returns a profile as JSON: profile.json, its logic and its other text files by path, "
                               "the names of its other files and the names of its resources (templates, regions, "
                               "points, paths and colors)."),
                {{QStringLiteral("profile"), profileId}, {QStringLiteral("draft"), draft}},
                {QStringLiteral("profile")}),
-        toolOf(QStringLiteral("write_profile"),
+        toolOf(QStringLiteral("write_profile"), McpToolKind::Write,
                QStringLiteral("Writes text files of a profile into this client's draft of it, without asking the "
                               "user; use apply_draft to make the draft count. The first write copies the profile "
                               "into the draft. profile.json and res/resources.json are checked first, and each file "
@@ -440,7 +443,7 @@ QJsonArray toolList()
                  filesProperty(QStringLiteral("The files to write: the path inside the profile folder, such as "
                                               "logic.ts or profile.json, and its whole new text."))}},
                {QStringLiteral("profile"), QStringLiteral("files")}),
-        toolOf(QStringLiteral("run_script"),
+        toolOf(QStringLiteral("run_script"), McpToolKind::Phone,
                QStringLiteral("Runs a script on a phone once the user confirms in GameScrcpy; the user may let this "
                               "client run scripts on the phone without asking until GameScrcpy closes. Give code, a "
                               "TypeScript module whose top-level code runs and then its default export, an async "
@@ -455,17 +458,17 @@ QJsonArray toolList()
                 {QStringLiteral("timeoutMs"),
                  property("number", QStringLiteral("Stop the script after this many milliseconds, 100 to 60000 "
                                                    "(default 60000)."))}}),
-        toolOf(QStringLiteral("list_components"),
+        toolOf(QStringLiteral("list_components"), McpToolKind::Read,
                QStringLiteral("Lists the custom components: ref (mine/<name> for the user's own, examples/<name> for "
                               "the read-only examples), name, description, the built-in component it extends, its "
                               "keys and settings, and whether this client has a draft of it."),
                {}),
-        toolOf(QStringLiteral("read_component"),
+        toolOf(QStringLiteral("read_component"), McpToolKind::Read,
                QStringLiteral("Returns a custom component as JSON: component.ts and its other text files by path, "
                               "and the names of its other files."),
                {{QStringLiteral("component"), componentRef}, {QStringLiteral("draft"), draft}},
                {QStringLiteral("component")}),
-        toolOf(QStringLiteral("write_component"),
+        toolOf(QStringLiteral("write_component"), McpToolKind::Write,
                QStringLiteral("Writes text files of a custom component into this client's draft of it, without asking "
                               "the user, as write_profile does for profiles. Give a ref from list_components, or "
                               "mine/<name> (lower-case letters, digits and hyphens) for a new component, whose draft "
@@ -476,16 +479,16 @@ QJsonArray toolList()
                  filesProperty(QStringLiteral("The files to write: the path inside the component folder, such as "
                                               "component.ts, and its whole new text."))}},
                {QStringLiteral("component"), QStringLiteral("files")}),
-        toolOf(QStringLiteral("list_tasks"),
+        toolOf(QStringLiteral("list_tasks"), McpToolKind::Read,
                QStringLiteral("Lists the tasks: id, name, the phones it runs on, its schedule and its parameters, and "
                               "whether this client has a draft of it."),
                {}),
-        toolOf(QStringLiteral("read_task"),
+        toolOf(QStringLiteral("read_task"), McpToolKind::Read,
                QStringLiteral("Returns a task as JSON: task.ts and its other text files by path, and the names of its "
                               "other files."),
                {{QStringLiteral("task"), taskId}, {QStringLiteral("draft"), draft}},
                {QStringLiteral("task")}),
-        toolOf(QStringLiteral("write_task"),
+        toolOf(QStringLiteral("write_task"), McpToolKind::Write,
                QStringLiteral("Writes text files of a task into this client's draft of it, without asking the user, "
                               "as write_profile does for profiles. Give an id from list_tasks, or a new id (lower-case "
                               "letters, digits and hyphens), whose draft must hold task.ts. task.json holds the "
@@ -495,19 +498,19 @@ QJsonArray toolList()
                  filesProperty(QStringLiteral("The files to write: the path inside the task folder, such as "
                                               "task.ts, and its whole new text."))}},
                {QStringLiteral("task"), QStringLiteral("files")}),
-        toolOf(QStringLiteral("read_draft"),
+        toolOf(QStringLiteral("read_draft"), McpToolKind::Read,
                QStringLiteral("Returns this client's draft of a profile, component or task as JSON: its text files by "
                               "path, the names of its other files and the files that differ from the version in use."),
                {{QStringLiteral("target"), target}},
                {QStringLiteral("target")}),
-        toolOf(QStringLiteral("draft_diff"),
+        toolOf(QStringLiteral("draft_diff"), McpToolKind::Read,
                QStringLiteral("Lists this client's drafts and their changes: every file added, changed or removed "
                               "against the version in use, with the lines added and removed, and conflict: true where "
                               "the version in use changed after the draft was made. Give target for one draft with "
                               "its unified diff, and path as well for one file."),
                {{QStringLiteral("target"), target},
                 {QStringLiteral("path"), property("string", QStringLiteral("One file of the draft, such as logic.ts."))}}),
-        toolOf(QStringLiteral("apply_draft"),
+        toolOf(QStringLiteral("apply_draft"), McpToolKind::Write,
                QStringLiteral("Makes this client's draft of a profile, component or task the version in use once the "
                               "user confirms in GameScrcpy; the confirmation lists every file with its added and "
                               "removed lines, files that changed in GameScrcpy after the draft was made first. It "
@@ -515,12 +518,12 @@ QJsonArray toolList()
                               "not applied is kept."),
                {{QStringLiteral("target"), target}},
                {QStringLiteral("target")}),
-        toolOf(QStringLiteral("discard_draft"),
+        toolOf(QStringLiteral("discard_draft"), McpToolKind::Write,
                QStringLiteral("Throws away this client's draft of a profile, component or task. Drafts are also "
                               "thrown away when the user removes this client, and after 7 days without a change."),
                {{QStringLiteral("target"), target}},
                {QStringLiteral("target")}),
-        toolOf(QStringLiteral("open_draft_preview"),
+        toolOf(QStringLiteral("open_draft_preview"), McpToolKind::Read,
                QStringLiteral("Opens this client's draft of a profile in GameScrcpy's key mapping editor for the "
                               "user, with the keys and the logic blocks that the draft adds, changes and removes "
                               "marked in green, orange and red, and buttons to apply, discard or close it. Nothing "
@@ -528,7 +531,7 @@ QJsonArray toolList()
                               "user needs a phone that is mirroring."),
                {{QStringLiteral("target"), target}},
                {QStringLiteral("target")}),
-        toolOf(QStringLiteral("read_blueprint"),
+        toolOf(QStringLiteral("read_blueprint"), McpToolKind::Read,
                QStringLiteral("Returns a blueprint (.gsbp) of a profile, component or task as JSON: the file, its "
                               "pages, and for each page its blocks (key, kind, title, type, data, position, input "
                               "pins with their values, output pins, warnings) with each pin's precise type, the "
@@ -546,7 +549,7 @@ QJsonArray toolList()
                 {QStringLiteral("catalog"), property("string", QStringLiteral("Words to look for in the catalog of "
                                                                               "blocks."))}},
                {QStringLiteral("target")}),
-        toolOf(QStringLiteral("edit_blueprint"),
+        toolOf(QStringLiteral("edit_blueprint"), McpToolKind::Write,
                QStringLiteral("Changes a blueprint (.gsbp) in this client's draft the way the blueprint editor does, "
                               "and writes the file there. The operations run in order and stop at the first one "
                               "refused, writing nothing: {op: \"add\", id, x, y, page?, from?, fromPin?} adds a block "
@@ -566,26 +569,26 @@ QJsonArray toolList()
                               "diagnostics of the result."),
                {{QStringLiteral("target"), target}, {QStringLiteral("file"), file}, {QStringLiteral("operations"), operations}},
                {QStringLiteral("target"), QStringLiteral("operations")}),
-        toolOf(QStringLiteral("check"),
+        toolOf(QStringLiteral("check"), McpToolKind::Read,
                QStringLiteral("Checks the code of a profile, component or task as gs check does: the type checker, "
                               "the check of the TypeScript GameScrcpy can erase, the profile and its resources. "
                               "Returns every problem with its file, line, column, code and message."),
                {{QStringLiteral("target"), target}, {QStringLiteral("draft"), draft}},
                {QStringLiteral("target")}),
-        toolOf(QStringLiteral("start_recording"),
+        toolOf(QStringLiteral("start_recording"), McpToolKind::Phone,
                QStringLiteral("Starts recording a phone the way the record button of its mirror window does, once the "
                               "user confirms in GameScrcpy; it counts as refused when the user does not answer within "
                               "two minutes. Stop it with stop_recording."),
                {{QStringLiteral("serial"), serial}}),
-        toolOf(QStringLiteral("stop_recording"),
+        toolOf(QStringLiteral("stop_recording"), McpToolKind::Phone,
                QStringLiteral("Stops recording a phone and returns the recording's id and folder; give the folder to "
                               "run_replay as session."),
                {{QStringLiteral("serial"), serial}}),
-        toolOf(QStringLiteral("list_recordings"),
+        toolOf(QStringLiteral("list_recordings"), McpToolKind::Read,
                QStringLiteral("Lists the recordings in GameScrcpy's recordings folder, newest first: id, folder, when "
                               "it was made and whether it has video."),
                {}),
-        toolOf(QStringLiteral("propose_keymap"),
+        toolOf(QStringLiteral("propose_keymap"), McpToolKind::Write,
                QStringLiteral("Shows controls to the user as dashed hints in the keymap editor of a phone, each with "
                               "Accept and Reject; the editor opens on the phone's profile, or on the given profile, "
                               "when it is not open. The user can drag a hint before accepting it. Accepted controls "
@@ -596,12 +599,12 @@ QJsonArray toolList()
                {{QStringLiteral("serial"), serial}, {QStringLiteral("profile"), profileId},
                 {QStringLiteral("controls"), controls}},
                {QStringLiteral("controls")}),
-        toolOf(QStringLiteral("keymap_draft_status"),
+        toolOf(QStringLiteral("keymap_draft_status"), McpToolKind::Read,
                QStringLiteral("Tells what the user chose for the controls of a propose_keymap call: accepted (with the "
                               "control's id), rejected or undecided, and whether the editor is still open."),
                {{QStringLiteral("id"), property("string", QStringLiteral("The id propose_keymap returned."))}},
                {QStringLiteral("id")}),
-        toolOf(QStringLiteral("request_materials"),
+        toolOf(QStringLiteral("request_materials"), McpToolKind::Write,
                QStringLiteral("Asks the user for the pictures, colors, regions and points the logic needs, instead of "
                               "guessing them: GameScrcpy brings its window forward and opens the vision workbench on "
                               "the phone's picture with this list beside it. The user frames a template, picks a color, "
@@ -613,7 +616,7 @@ QJsonArray toolList()
                               "should happen before calling. The call waits for the user, up to 10 minutes."),
                {{QStringLiteral("serial"), serial}, {QStringLiteral("profile"), profileId}, {QStringLiteral("items"), materials}},
                {QStringLiteral("items")}),
-        toolOf(QStringLiteral("create_extension"),
+        toolOf(QStringLiteral("create_extension"), McpToolKind::Write,
                QStringLiteral("Makes a working starter extension in this client's area of GameScrcpy's data folder: a "
                               "colour theme, a video filter (an HLSL shader with a setting) or a script component. "
                               "Returns its folder; change it with write_extension, check it with validate_extension "
@@ -623,7 +626,7 @@ QJsonArray toolList()
                 {QStringLiteral("name"), property("string", QStringLiteral("The extension's name, up to 100 "
                                                                            "characters."))}},
                {QStringLiteral("kind"), QStringLiteral("name")}),
-        toolOf(QStringLiteral("write_extension"),
+        toolOf(QStringLiteral("write_extension"), McpToolKind::Write,
                QStringLiteral("Writes text files (code, JSON, Markdown, text and HLSL) of an extension that "
                               "create_extension made. Each file is replaced as a whole."),
                {{QStringLiteral("extension"), property("string", QStringLiteral("The folder create_extension "
@@ -632,14 +635,14 @@ QJsonArray toolList()
                  filesProperty(QStringLiteral("The files to write: the path inside the extension folder, such as "
                                               "manifest.json, and its whole new text."))}},
                {QStringLiteral("extension"), QStringLiteral("files")}),
-        toolOf(QStringLiteral("validate_extension"),
+        toolOf(QStringLiteral("validate_extension"), McpToolKind::Read,
                QStringLiteral("Checks an extension folder or package as gs validate does: the manifest, the files it "
                               "names, the shaders and the profiles. Returns every problem with its code, place and a "
                               "hint."),
                {{QStringLiteral("folder"), property("string", QStringLiteral("The full path of an extension folder, a "
                                                                              ".gsext package or a .gsbundle."))}},
                {QStringLiteral("folder")}),
-        toolOf(QStringLiteral("pack_extension"),
+        toolOf(QStringLiteral("pack_extension"), McpToolKind::Write,
                QStringLiteral("Packs an extension folder into a .gsext package as gs pack does, after the same checks, "
                               "and returns the package's path in this client's area of the data folder. Packing never "
                               "installs it."),
@@ -1436,6 +1439,7 @@ QJsonArray McpTools::tools() const
     for (const McpExtensionTool& tool : m_registry->tools) {
         all.append(QJsonObject{
             {QStringLiteral("name"), tool.name},
+            {QStringLiteral("kind"), mcpToolKindName(McpToolKind::Phone)},
             {QStringLiteral("description"),
              QStringLiteral("%1 (Offered by the extension %2. It acts on phones, so the user confirms each call or "
                             "lets this client use it without asking until GameScrcpy closes.)")
@@ -2225,7 +2229,7 @@ void McpTools::applyDraft(const McpCall& call, Reply reply)
                                       {QStringLiteral("conflicts"), conflicts},
                                       {QStringLiteral("previewable"), target.startsWith(QStringLiteral("profile:"))},
                                       {QStringLiteral("folder"), m_setup.drafts->convertsToFolder(call.client, target)}}};
-    if (!call.confirm) {
+    if (!call.confirm && !call.consented) {
         reply(failure(QStringLiteral("GS-MCP-008"), QStringLiteral("Nobody can confirm the changes, so the draft was not "
                                                                    "applied")));
         return;
@@ -2233,22 +2237,8 @@ void McpTools::applyDraft(const McpCall& call, Reply reply)
     m_waiting[call.id] = Waiting{.reply = std::move(reply)};
     const quint64 callId = call.id;
     const QString client = call.client;
-    call.confirm(std::move(shown), [this, callId, client, target, name](McpAnswer answer) {
+    const auto applied = [this, callId, client, target, name] {
         if (!m_waiting.contains(callId)) {
-            return;
-        }
-        if (answer == McpAnswer::Refused) {
-            finish(callId, failure(QStringLiteral("GS-MCP-008"),
-                                   QStringLiteral("The user did not apply the draft of %1; it is kept, so change it or "
-                                                  "throw it away with discard_draft")
-                                       .arg(name)));
-            return;
-        }
-        if (answer == McpAnswer::Unanswered) {
-            finish(callId, failure(QStringLiteral("GS-MCP-009"),
-                                   QStringLiteral("The user did not answer within two minutes, so the draft of %1 was not "
-                                                  "applied; it is kept")
-                                       .arg(name)));
             return;
         }
         const McpDraftResult result = m_setup.drafts->apply(client, target);
@@ -2269,6 +2259,30 @@ void McpTools::applyDraft(const McpCall& call, Reply reply)
             text += u'\n' + result.warnings.join(u'\n');
         }
         finish(callId, success(text));
+    };
+    if (call.consented) {
+        applied();
+        return;
+    }
+    call.confirm(std::move(shown), [this, callId, applied, name](McpAnswer answer) {
+        if (!m_waiting.contains(callId)) {
+            return;
+        }
+        if (answer == McpAnswer::Refused) {
+            finish(callId, failure(QStringLiteral("GS-MCP-008"),
+                                   QStringLiteral("The user did not apply the draft of %1; it is kept, so change it or "
+                                                  "throw it away with discard_draft")
+                                       .arg(name)));
+            return;
+        }
+        if (answer == McpAnswer::Unanswered) {
+            finish(callId, failure(QStringLiteral("GS-MCP-009"),
+                                   QStringLiteral("The user did not answer within two minutes, so the draft of %1 was not "
+                                                  "applied; it is kept")
+                                       .arg(name)));
+            return;
+        }
+        applied();
     });
 }
 
@@ -2901,9 +2915,11 @@ void McpTools::runScript(const McpCall& call, Reply reply)
     }
     const auto limit = timeout ? std::chrono::milliseconds(std::llround(*timeout))
                                : std::chrono::duration_cast<std::chrono::milliseconds>(kRunLimit);
-    if (m_quiet.contains({call.client, phone->serial})) {
-        qInfo("mcp %s: run_script on %s without asking; the user allowed it until GameScrcpy closes",
-              qUtf8Printable(call.client), qUtf8Printable(phone->name));
+    if (call.consented || m_quiet.contains({call.client, phone->serial})) {
+        if (!call.consented) {
+            qInfo("mcp %s: run_script on %s without asking; the user allowed it until GameScrcpy closes",
+                  qUtf8Printable(call.client), qUtf8Printable(phone->name));
+        }
         m_waiting[call.id] = Waiting{.reply = std::move(reply), .serial = phone->serial, .phone = phone->name, .limit = limit};
         startRun(call.id, call.client, *phone, code, function, entry);
         return;
@@ -2918,13 +2934,17 @@ void McpTools::runScript(const McpCall& call, Reply reply)
                                       {QStringLiteral("quiet"), true},
                                       {QStringLiteral("seconds"),
                                        static_cast<int>((limit.count() + 999) / 1000)}}};
-    if (!call.confirm) {
+    if (!call.confirm && !call.consented) {
         reply(failure(QStringLiteral("GS-MCP-008"), QStringLiteral("Nobody can confirm the run, so the script did not run")));
         return;
     }
     m_waiting[call.id] = Waiting{.reply = std::move(reply), .serial = phone->serial, .phone = phone->name, .limit = limit};
     const quint64 callId = call.id;
     const QString client = call.client;
+    if (call.consented) {
+        startRun(callId, client, *phone, code, function, entry);
+        return;
+    }
     call.confirm(std::move(shown), [this, callId, client, phone = *phone, code, function, entry](McpAnswer answer) {
         if (!m_waiting.contains(callId)) {
             return;
@@ -3062,12 +3082,21 @@ void McpTools::startRecording(const McpCall& call, Reply reply)
         reply(failure(QStringLiteral("GS-MCP-005"), QStringLiteral("Phones cannot be recorded here")));
         return;
     }
-    if (!call.confirm) {
+    if (!call.confirm && !call.consented) {
         reply(failure(QStringLiteral("GS-MCP-008"), QStringLiteral("Nobody can confirm the recording, so it did not start")));
         return;
     }
     const McpConfirmation shown{.kind = QStringLiteral("record"),
                                 .details = {{QStringLiteral("phone"), phone->name}, {QStringLiteral("serial"), phone->serial}}};
+    if (call.consented) {
+        const QString refused = m_setup.devices.startRecording(phone->serial);
+        reply(refused.isEmpty()
+                  ? success(QStringLiteral("Recording %1. Do what the recording should hold, then call stop_recording; its "
+                                           "folder works as the session of run_replay.")
+                                .arg(phone->name))
+                  : failure(QStringLiteral("GS-MCP-005"), refused));
+        return;
+    }
     m_waiting[call.id] = Waiting{.reply = std::move(reply), .serial = phone->serial, .phone = phone->name};
     const quint64 callId = call.id;
     call.confirm(shown, [this, callId, serial = phone->serial, name = phone->name](McpAnswer answer) {
@@ -3883,9 +3912,11 @@ void McpTools::callExtensionTool(const McpCall& call, Reply reply)
     }
     const QString quietKey = QStringLiteral("tool:") + tool->name;
     m_waiting[call.id] = Waiting{.reply = std::move(reply)};
-    if (m_quiet.contains({call.client, quietKey})) {
-        qInfo("mcp %s: %s without asking; the user allowed it until GameScrcpy closes", qUtf8Printable(call.client),
-              qUtf8Printable(tool->name));
+    if (call.consented || m_quiet.contains({call.client, quietKey})) {
+        if (!call.consented) {
+            qInfo("mcp %s: %s without asking; the user allowed it until GameScrcpy closes",
+                  qUtf8Printable(call.client), qUtf8Printable(tool->name));
+        }
         startExtensionCall(call.id, *tool, call.arguments);
         return;
     }

@@ -13,11 +13,11 @@ Rectangle {
     property var context: ({})
     property bool shown: false
     property bool editorUnsaved: false
+    property bool withSight: false
     property string pending
-    readonly property AiConversation conversation: AiChats.conversation
+    readonly property var conversation: AiChats.conversation
     readonly property string profile: panel.context.profile ?? ""
     readonly property string profileName: panel.context.profileName ?? ""
-    readonly property bool asking: (McpServer.confirmation.client ?? "") === "GameScrcpy AI"
     readonly property real inputMost: 6 * Theme.type.label.lineHeight
     property var openRuns: ({})
     property int waitedSeconds: 0
@@ -258,6 +258,8 @@ Rectangle {
             required property int seconds
             required property string changes
             required property var run
+            required property string decided
+            required property bool awaiting
             property bool expanded: false
             readonly property bool grouped: entry.kind === "tool" && (entry.run.grouped ?? false)
             readonly property bool groupOpen: entry.grouped && panel.openRuns[entry.run.start] === true
@@ -652,7 +654,8 @@ Rectangle {
                             anchors.rightMargin: Theme.space.sm
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText
-                            text: entry.title
+                            text: entry.decided !== "" ? qsTr("%1 · %2").arg(entry.title).arg(entry.decided)
+                                                       : entry.title
                             elide: Text.ElideRight
                             color: entry.failed ? Theme.colors.dangerText : Theme.colors.textPrimary
                             font.pixelSize: Theme.type.caption.size
@@ -792,6 +795,17 @@ Rectangle {
                 width: parent.width - 2 * Theme.space.lg
                 tone: "bad"
                 title: entry.text
+            }
+
+            AiPermissionCard {
+                objectName: "aiPermission"
+                visible: entry.kind === "tool" && entry.awaiting
+                x: Theme.space.lg
+                width: parent.width - 2 * Theme.space.lg
+                conversation: panel.conversation
+                row: entry.index
+                tool: entry.title
+                input: entry.input
             }
         }
 
@@ -1057,11 +1071,11 @@ Rectangle {
 
         Text {
             objectName: "aiAsking"
-            visible: panel.asking
+            visible: panel.conversation.asking
             width: parent.width
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            text: qsTr("GameScrcpy is asking you to confirm in its main window.")
+            text: qsTr("Allow or refuse the change above, or press Stop.")
             color: Theme.colors.warningText
             font.pixelSize: Theme.type.caption.size
         }

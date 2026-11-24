@@ -2400,7 +2400,11 @@ Item {
                 app: overlay.foregroundApp,
                 profile: profile,
                 profileName: entry.name ?? overlay.profileName,
-                selection: overlay.editing && overlay.keymapItem !== null ? overlay.keymapItem.selectionText : ""
+                selection: overlay.editing && overlay.keymapItem !== null ? overlay.keymapItem.selectionText : "",
+                blueprint: overlay.keymapItem !== null && overlay.keymapItem.logicShown
+                           && overlay.keymapItem.logicView !== null
+                           && overlay.keymapItem.logicView.blueprintDocument !== null
+                           ? overlay.keymapItem.logicView.blueprintDocument.path : ""
             }
         }
     }

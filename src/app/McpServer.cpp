@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -114,6 +115,34 @@ QString textOf(const QByteArray& bytes)
 QString mcpPipeName()
 {
     return QString::fromStdWString(platform::mcpPipeName());
+}
+
+QString mcpToolKindName(McpToolKind kind)
+{
+    switch (kind) {
+    case McpToolKind::Read:
+        return QStringLiteral("read");
+    case McpToolKind::Write:
+        return QStringLiteral("write");
+    case McpToolKind::Phone:
+        break;
+    }
+    return QStringLiteral("phone");
+}
+
+std::optional<McpToolKind> mcpToolKindOf(const QJsonObject& tool)
+{
+    const QString name = tool.value(QStringLiteral("kind")).toString();
+    if (name == u"read") {
+        return McpToolKind::Read;
+    }
+    if (name == u"write") {
+        return McpToolKind::Write;
+    }
+    if (name == u"phone") {
+        return McpToolKind::Phone;
+    }
+    return std::nullopt;
 }
 
 McpServer::McpServer(AppSettings& settings, McpToolHost& tools, McpDrafts& drafts, const Clock& clock, QString pipe,
@@ -325,8 +354,8 @@ void McpServer::announceTools()
     }
 }
 
-void McpServer::runLocal(const QString& client, const QString& tool, const QJsonObject& arguments,
-                         McpToolHost::Reply reply)
+quint64 McpServer::runLocal(const QString& client, const QString& tool, const QJsonObject& arguments,
+                            McpToolHost::Reply reply, bool consented)
 {
     const QJsonArray listed = m_tools.tools();
     bool known = false;
@@ -342,7 +371,7 @@ void McpServer::runLocal(const QString& client, const QString& tool, const QJson
                              .failed = true,
                              .code = QStringLiteral("GS-MCP-003")});
         }
-        return;
+        return 0;
     }
     const quint64 call = ++m_lastCall;
     m_calls.emplace(call, Running{.client = client, .tool = tool, .local = std::move(reply)});
@@ -350,10 +379,17 @@ void McpServer::runLocal(const QString& client, const QString& tool, const QJson
                     .client = client,
                     .tool = tool,
                     .arguments = arguments,
+                    .consented = consented,
                     .confirm = [this, call](McpConfirmation shown, std::function<void(McpAnswer)> done) {
                         confirm(call, std::move(shown), std::move(done));
                     }};
     m_tools.call(started, [this, call](McpOutcome outcome) { finish(call, std::move(outcome)); });
+    return call;
+}
+
+void McpServer::cancelLocal(quint64 call)
+{
+    dropCall(call);
 }
 
 QString McpServer::configuration() const

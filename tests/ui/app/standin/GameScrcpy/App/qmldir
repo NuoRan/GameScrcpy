@@ -3,6 +3,9 @@ singleton AppInfo 1.0 AppInfo.qml
 singleton AppSettings 1.0 AppSettings.qml
 singleton AiAssistant 1.0 AiAssistant.qml
 singleton AiChats 1.0 AiChats.qml
+singleton AiConversation 1.0 AiConversation.qml
+WindowChrome 1.0 WindowChrome.qml
+TitleBar 1.0 TitleBar.qml
 singleton Commands 1.0 Commands.qml
 singleton DiagnosticsBundle 1.0 DiagnosticsBundle.qml
 singleton TaskLibrary 1.0 TaskLibrary.qml

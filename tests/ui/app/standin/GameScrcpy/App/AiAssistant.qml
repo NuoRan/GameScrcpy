@@ -19,9 +19,32 @@ QtObject {
     property string testMessage: ""
     property bool ready: false
     property var calls: []
+    property bool windowOnTop: false
+    property bool separateWindow: false
+    property bool readTools: true
+    property bool askBeforeChanges: true
+    property bool phoneTools: false
+    property bool explanationWanted: false
+    property string missing: ""
+    property var defaultChoice: ({ model: "", think: false, effort: "", longContext: false })
 
     function traits(model) {
         return ({})
+    }
+
+    function setWindowOnTop(on) {
+        windowOnTop = on
+        calls = calls.concat([{ call: "windowOnTop", on: on }])
+        return true
+    }
+
+    function acknowledgeExplanation(remember) {
+        explanationWanted = false
+        calls = calls.concat([{ call: "acknowledgeExplanation", remember: remember }])
+    }
+
+    function openSettings() {
+        calls = calls.concat([{ call: "openSettings" }])
     }
 
     function saveKey(key) {
@@ -44,5 +67,9 @@ QtObject {
 
     function testConnection() {
         calls = calls.concat([{ call: "testConnection" }])
+    }
+
+    function makeDefault(choice) {
+        calls = calls.concat([{ call: "makeDefault" }])
     }
 }

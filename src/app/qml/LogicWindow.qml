@@ -334,7 +334,9 @@ Window {
         context: ({
             selection: [root.bench.task !== "" ? "the task " + root.bench.name
                         : root.bench.component !== "" ? "the component " + root.bench.name : root.bench.name,
-                        root.logic !== null ? root.logic.selectionText : ""].filter(part => part !== "").join("; ")
+                        root.logic !== null ? root.logic.selectionText : ""].filter(part => part !== "").join("; "),
+            blueprint: root.logic !== null && root.logic.blueprint && root.logic.blueprintDocument !== null
+                       ? root.logic.blueprintDocument.path : ""
         })
     }
 
