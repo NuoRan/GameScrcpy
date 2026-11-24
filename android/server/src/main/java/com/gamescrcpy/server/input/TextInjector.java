@@ -8,9 +8,6 @@ import android.view.KeyEvent;
 import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.wrappers.Clipboard;
 import com.gamescrcpy.server.wrappers.InputInjector;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 public final class TextInjector {
@@ -19,20 +16,18 @@ public final class TextInjector {
     private final Clipboard clipboard;
     private final Consumer<String> clipboardDenied;
     private final InjectionReports reports;
-    private final KeyCharacterMap keys = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
-    private final BlockingQueue<Runnable> tasks = new LinkedBlockingQueue<>();
-    private final AtomicInteger pending = new AtomicInteger();
+    private final SerialTasks tasks;
+    private final KeyCharacterMap keys;
     private boolean deniedReported;
 
     public TextInjector(InputInjector injector, Clipboard clipboard, Consumer<String> clipboardDenied,
-                        InjectionReports reports) {
+                        Consumer<String> taskFailed, InjectionReports reports) {
         this.injector = injector;
         this.clipboard = clipboard;
         this.clipboardDenied = clipboardDenied;
         this.reports = reports;
-        final Thread worker = new Thread(this::work, "gs-text");
-        worker.setDaemon(true);
-        worker.start();
+        this.tasks = new SerialTasks("gs-text", taskFailed);
+        this.keys = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
     }
 
     public void type(String text, int displayId) {
@@ -52,28 +47,11 @@ public final class TextInjector {
     }
 
     public boolean busy() {
-        return pending.get() > 0;
+        return tasks.busy();
     }
 
     public void submit(Runnable task) {
-        pending.incrementAndGet();
-        tasks.add(task);
-    }
-
-    private void work() {
-        while (true) {
-            final Runnable task;
-            try {
-                task = tasks.take();
-            } catch (InterruptedException e) {
-                return;
-            }
-            try {
-                task.run();
-            } finally {
-                pending.decrementAndGet();
-            }
-        }
+        tasks.submit(task);
     }
 
     private void paste(String text, int displayId) {

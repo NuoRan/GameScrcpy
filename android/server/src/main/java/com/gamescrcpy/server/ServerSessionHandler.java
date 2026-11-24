@@ -128,7 +128,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                     message -> notice(NoticeLevel.WARNING, ErrorCode.INJECTION_DENIED, message),
                     android.os.SystemClock::uptimeMillis);
             final TextInjector text = new TextInjector(injector, clipboard,
-                    reason -> notice(ErrorCode.CLIPBOARD_DENIED, reason), refusals);
+                    reason -> notice(ErrorCode.CLIPBOARD_DENIED, reason),
+                    problem -> notice(NoticeLevel.ERROR, ErrorCode.INJECTION_DENIED, problem), refusals);
             created = new InputController(injector, text, this::touchGeometry, PowerState::interactive,
                     touchLeadMillis, refusals);
         } catch (PlatformException e) {
