@@ -286,7 +286,11 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (clipboard != null) {
             clipboard.controlConnected();
         }
+        missing.beginSession();
         missing.report();
+        boolean watchFailed = false;
+        String watchProblem = "";
+        String displayProblem = null;
         synchronized (this) {
             reported.clear();
             try {
@@ -295,17 +299,24 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                 }
                 displayReadFailed = false;
             } catch (PlatformException e) {
-                reportDisplayUnreadable(null, e);
+                displayProblem = displayUnreadable(null, e);
             }
             if (watcher == null) {
                 try {
                     watcher = DisplayWatcher.start(this::displayChanged);
                 } catch (PlatformException e) {
-                    missing.add(ErrorCode.CHANNEL_UNAVAILABLE,
-                            "rotation and display changes cannot be followed: " + e.getMessage(), e);
-                    missing.report();
+                    watchFailed = true;
+                    watchProblem = e.getMessage();
                 }
             }
+        }
+        if (displayProblem != null) {
+            reportProblem(displayProblem);
+        }
+        if (watchFailed) {
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE,
+                    "rotation and display changes cannot be followed: " + watchProblem, null);
+            missing.report();
         }
         if (foreground != null) {
             synchronized (foregroundState) {
@@ -637,13 +648,18 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             snapshot = independent ? Displays.get().snapshotOfAny(displayId) : Displays.get().snapshot(displayId);
         } catch (PlatformException e) {
-            reportDisplayUnreadable(displayId, e);
+            final String problem = displayUnreadable(displayId, e);
+            if (problem != null) {
+                reportProblem(problem);
+            }
             return;
         }
         if (snapshot == null) {
             return;
         }
-        displayReadFailed = false;
+        synchronized (this) {
+            displayReadFailed = false;
+        }
         video.displayChanged(snapshot);
         if (independent) {
             return;
@@ -659,21 +675,28 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         control.write(changed);
     }
 
-    private void reportDisplayUnreadable(Integer displayId, PlatformException cause) {
+    private String displayUnreadable(Integer displayId, PlatformException cause) {
         final boolean first;
         synchronized (this) {
             first = !displayReadFailed;
             displayReadFailed = true;
         }
+        final String what = displayId == null ? "the displays cannot be listed"
+                : "display " + displayId + " cannot be read";
         if (!first) {
-            if (cause != null) {
-                Log.d("cannot read display " + (displayId != null ? displayId : "list") + " still: " + cause.getMessage());
-            }
-            return;
+            Log.d(what + " still: " + (cause != null ? cause.getMessage() : "unknown"));
+            return null;
         }
-        final String what = displayId == null ? "the displays cannot be listed" : "display " + displayId + " cannot be read";
-        missing.add(ErrorCode.CHANNEL_UNAVAILABLE, what + ", so the picture's size and turn stay as they were: "
-                + (cause != null ? cause.getMessage() : "unknown"), cause);
-        missing.report();
+        return what + ", so the picture's size and turn stay as they were: "
+                + (cause != null ? cause.getMessage() : "unknown");
+    }
+
+    private void reportProblem(String message) {
+        Log.w(message);
+        final Notice notice = new Notice();
+        notice.level = NoticeLevel.WARNING;
+        notice.code = ErrorCode.CHANNEL_UNAVAILABLE;
+        notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
+        control.write(notice);
     }
 }
