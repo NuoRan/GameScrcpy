@@ -59,6 +59,15 @@ public:
         std::unique_lock lock(m_mutex);
         ++m_restores;
         m_changed.notify_all();
+        if (m_holdRestores) {
+            const bool let = m_restoreGate.wait_until(lock, deadline, [this] { return !m_holdRestores; });
+            if (!let) {
+                SessionFailure failure;
+                failure.kind = FailureKind::ConnectionLost;
+                failure.detail = "the restore was held";
+                return makeUnexpected(std::move(failure));
+            }
+        }
         if (afterFailure) {
             const std::uint64_t seen = m_reconnects;
             const bool changed =
@@ -90,6 +99,25 @@ public:
     {
         const std::lock_guard lock(m_mutex);
         m_serverToken = token;
+    }
+
+    void holdRestore()
+    {
+        {
+            const std::lock_guard lock(m_mutex);
+            m_holdRestores = true;
+        }
+        m_changed.notify_all();
+    }
+
+    void letRestore()
+    {
+        {
+            const std::lock_guard lock(m_mutex);
+            m_holdRestores = false;
+        }
+        m_restoreGate.notify_all();
+        m_changed.notify_all();
     }
 
     void deviceReconnected()
@@ -150,6 +178,8 @@ private:
     std::optional<Token> m_serverToken;
     std::uint64_t m_reconnects = 0;
     bool m_ended = false;
+    bool m_holdRestores = false;
+    std::condition_variable_any m_restoreGate;
     int m_restores = 0;
     int m_stops = 0;
 };

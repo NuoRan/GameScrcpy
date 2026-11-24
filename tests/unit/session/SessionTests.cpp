@@ -1306,6 +1306,132 @@ TEST_CASE("R10: needKeyFrame makes the session wait for one and ask again, and a
     CHECK_FALSE(rig.session->needKeyFrame());
 }
 
+TEST_CASE("R11: a key released while the session reconnects is still released on the phone when it comes back")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.host->holdRestore();
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.server.waitForVideoOpens(1));
+
+    protocol::Key down;
+    down.keycode = 29;
+    down.action = protocol::KeyAction::Down;
+    CHECK(rig.session->send(down));
+    REQUIRE(rig.server.waitForReceived<protocol::Key>(1));
+
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
+    REQUIRE(rig.host->waitForRestores(1));
+
+    protocol::Key up;
+    up.keycode = 29;
+    up.action = protocol::KeyAction::Up;
+    CHECK(rig.session->send(up));
+
+    protocol::Text text;
+    text.text = "hello";
+    CHECK(rig.session->send(text));
+
+    protocol::UhidInput report;
+    report.id = 7;
+    report.report = {1, 2, 3};
+    CHECK(rig.session->send(report));
+
+    protocol::TouchFrame move = touchFrame(protocol::TouchAction::Move, 300, 300);
+    CHECK_FALSE(rig.session->send(move));
+
+    rig.host->letRestore();
+    rig.host->deviceReconnected();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
+
+    REQUIRE(rig.server.waitForReceived<protocol::Key>(3));
+    REQUIRE(rig.server.waitForReceived<protocol::Text>(1));
+    REQUIRE(rig.server.waitForReceived<protocol::UhidInput>(1));
+    const auto keys = rig.server.received<protocol::Key>();
+    REQUIRE(keys.size() == 3);
+    CHECK(keys[1].action == protocol::KeyAction::Up);
+    CHECK(keys[2].action == protocol::KeyAction::Up);
+    CHECK(keys[1].keycode == 29);
+    CHECK(rig.server.received<protocol::Text>().back().text == "hello");
+    CHECK(rig.server.received<protocol::UhidInput>().back().report == protocol::Bytes({1, 2, 3}));
+    CHECK(rig.server.received<protocol::TouchFrame>().empty());
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
+TEST_CASE("R11: a key pressed and released while the session reconnects leaves nothing held on the phone")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.host->holdRestore();
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
+    REQUIRE(rig.host->waitForRestores(1));
+
+    protocol::Key down;
+    down.keycode = 62;
+    down.action = protocol::KeyAction::Down;
+    CHECK(rig.session->send(down));
+    protocol::Key up;
+    up.keycode = 62;
+    up.action = protocol::KeyAction::Up;
+    CHECK(rig.session->send(up));
+
+    rig.host->letRestore();
+    rig.host->deviceReconnected();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.server.received<protocol::Key>().empty());
+}
+
+TEST_CASE("R11: the last piece of text wins and a UHID device that left keeps nothing, when the session comes back")
+{
+    Rig rig(streamingServer(), withVideo());
+    rig.host->holdRestore();
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
+    REQUIRE(rig.host->waitForRestores(1));
+
+    protocol::Text first;
+    first.text = "one";
+    CHECK(rig.session->send(first));
+    protocol::Text second;
+    second.text = "two";
+    CHECK(rig.session->send(second));
+
+    protocol::UhidCreate create;
+    create.id = 9;
+    create.reportDescriptor = {0x05, 0x01};
+    CHECK(rig.session->send(create));
+    protocol::UhidInput report;
+    report.id = 9;
+    report.report = {0xAB};
+    CHECK(rig.session->send(report));
+    protocol::UhidDestroy gone;
+    gone.id = 9;
+    CHECK(rig.session->send(gone));
+
+    rig.host->letRestore();
+    rig.host->deviceReconnected();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
+    REQUIRE(rig.server.waitForReceived<protocol::Text>(1));
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    const auto texts = rig.server.received<protocol::Text>();
+    REQUIRE(texts.size() == 1);
+    CHECK(texts[0].text == "two");
+    CHECK(rig.server.received<protocol::UhidInput>().empty());
+    CHECK(rig.server.received<protocol::UhidDestroy>().empty());
+}
+
 TEST_CASE("R10: a server that starts over instead of resuming is told to the listener")
 {
     Rig rig(streamingServer(), withVideo());

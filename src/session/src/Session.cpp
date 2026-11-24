@@ -17,6 +17,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <format>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -195,41 +196,109 @@ public:
         return send(protocol::RequestKeyFrame{});
     }
 
-    bool enqueue(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
+    bool enqueue(std::span<const std::uint8_t> frame, bool input, bool moveOnly, const SendKeep& keep)
     {
         {
             const std::lock_guard lock(m_sendMutex);
             if (!m_sendable) {
-                return false;
-            }
-            const std::int64_t now = nowMicros();
-            if (moveOnly && m_moveQueuedUs != 0) {
-                const std::int64_t limitUs = m_touchWaitLimitUs.load(std::memory_order_relaxed);
-                if (limitUs > 0 && now - m_moveQueuedUs > limitUs) {
+                if (keep.kind == SendKeep::Kind::None) {
                     return false;
                 }
+                keepLocked(keep, frame);
+                return true;
             }
-            if (m_outgoing.empty()) {
-                m_outgoingSinceUs = now;
-            }
-            m_outgoing.insert(m_outgoing.end(), frame.begin(), frame.end());
-            if (moveOnly && m_moveQueuedUs == 0) {
-                m_moveQueuedUs = now;
-            }
-            if (input && now - m_lastProbeUs >= kProbeSpacingUs) {
-                protocol::Ping ping;
-                ping.nonce = m_pingNonce.fetch_add(1, std::memory_order_relaxed) + 1;
-                ping.clientTimeUs = static_cast<std::uint64_t>(now);
-                std::array<std::uint8_t, 32> buffer;
-                if (const auto written = protocol::encodeFrameInto(ping, buffer)) {
-                    m_outgoing.insert(m_outgoing.end(), buffer.begin(),
-                                      buffer.begin() + static_cast<std::ptrdiff_t>(*written));
-                    m_lastProbeUs = now;
-                }
+            if (!appendLocked(frame, input, moveOnly)) {
+                return false;
             }
         }
         m_sendReady.notify_one();
         return true;
+    }
+
+    bool appendLocked(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
+    {
+        const std::int64_t now = nowMicros();
+        if (moveOnly && m_moveQueuedUs != 0) {
+            const std::int64_t limitUs = m_touchWaitLimitUs.load(std::memory_order_relaxed);
+            if (limitUs > 0 && now - m_moveQueuedUs > limitUs) {
+                return false;
+            }
+        }
+        if (m_outgoing.empty()) {
+            m_outgoingSinceUs = now;
+        }
+        m_outgoing.insert(m_outgoing.end(), frame.begin(), frame.end());
+        if (moveOnly && m_moveQueuedUs == 0) {
+            m_moveQueuedUs = now;
+        }
+        if (input && now - m_lastProbeUs >= kProbeSpacingUs) {
+            protocol::Ping ping;
+            ping.nonce = m_pingNonce.fetch_add(1, std::memory_order_relaxed) + 1;
+            ping.clientTimeUs = static_cast<std::uint64_t>(now);
+            std::array<std::uint8_t, 32> buffer;
+            if (const auto written = protocol::encodeFrameInto(ping, buffer)) {
+                m_outgoing.insert(m_outgoing.end(), buffer.begin(),
+                                  buffer.begin() + static_cast<std::ptrdiff_t>(*written));
+                m_lastProbeUs = now;
+            }
+        }
+        return true;
+    }
+
+    void keepLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    {
+        switch (keep.kind) {
+        case SendKeep::Kind::None:
+            return;
+        case SendKeep::Kind::Key: {
+            const auto found = std::ranges::find(m_keptKeys, keep.keycode, &Kept::keycode);
+            if (found != m_keptKeys.end()) {
+                m_keptKeys.erase(found);
+            }
+            if (keep.keyDown) {
+                m_keptKeys.push_back({keep.keycode, {frame.begin(), frame.end()}});
+            }
+            return;
+        }
+        case SendKeep::Kind::Text:
+            m_keptText.assign(frame.begin(), frame.end());
+            return;
+        case SendKeep::Kind::UhidInput: {
+            std::vector<std::uint8_t>& kept = m_keptUhid[keep.uhidId];
+            kept.assign(frame.begin(), frame.end());
+            return;
+        }
+        case SendKeep::Kind::UhidDestroy:
+            m_keptUhid.erase(keep.uhidId);
+            return;
+        }
+    }
+
+    void replayKeptLocked()
+    {
+        const bool wasEmpty = m_outgoing.empty();
+        for (const Kept& kept : m_keptKeys) {
+            m_outgoing.insert(m_outgoing.end(), kept.frame.begin(), kept.frame.end());
+        }
+        m_keptKeys.clear();
+        if (!m_keptText.empty()) {
+            m_outgoing.insert(m_outgoing.end(), m_keptText.begin(), m_keptText.end());
+            m_keptText.clear();
+        }
+        for (const auto& entry : m_keptUhid) {
+            m_outgoing.insert(m_outgoing.end(), entry.second.begin(), entry.second.end());
+        }
+        m_keptUhid.clear();
+        if (wasEmpty && !m_outgoing.empty()) {
+            m_outgoingSinceUs = nowMicros();
+        }
+    }
+
+    void dropKeptLocked()
+    {
+        m_keptKeys.clear();
+        m_keptText.clear();
+        m_keptUhid.clear();
     }
 
     void rememberVideo(const protocol::ConfigureVideo& message)
@@ -470,6 +539,10 @@ private:
         }
         if (resuming && !welcome.resumed) {
             log::info(kLog, "[{}] the server started over instead of resuming", m_id);
+            {
+                const std::lock_guard lock(m_sendMutex);
+                dropKeptLocked();
+            }
             m_listener.onRestarted();
         }
 
@@ -486,6 +559,7 @@ private:
             const std::lock_guard lock(m_sendMutex);
             m_outgoing.clear();
             m_moveQueuedUs = 0;
+            replayKeptLocked();
             m_sendable = true;
             m_writerRunning = true;
         }
@@ -613,10 +687,10 @@ private:
     {
         std::array<std::uint8_t, 64> buffer;
         if (const auto written = protocol::encodeFrameInto(message, buffer)) {
-            return enqueue(std::span<const std::uint8_t>(buffer).first(*written), false, false);
+            return enqueue(std::span<const std::uint8_t>(buffer).first(*written), kIsInput<M>, false, {});
         }
         const auto frame = protocol::encodeFrame(message);
-        return frame && enqueue(*frame, false, false);
+        return frame && enqueue(*frame, kIsInput<M>, false, {});
     }
 
     void setPhase(SessionPhase phase, std::optional<SessionFailure> reason = std::nullopt)
@@ -918,6 +992,13 @@ private:
     std::int64_t m_moveQueuedUs = 0;
     std::atomic<std::int64_t> m_touchWaitLimitUs{kTouchWaitLimitUs};
     std::int64_t m_lastProbeUs = 0;
+    struct Kept {
+        std::uint32_t keycode = 0;
+        std::vector<std::uint8_t> frame;
+    };
+    std::vector<Kept> m_keptKeys;
+    std::vector<std::uint8_t> m_keptText;
+    std::map<std::uint16_t, std::vector<std::uint8_t>> m_keptUhid;
     bool m_sendable = false;
     bool m_writing = false;
     bool m_writerRunning = false;
@@ -977,9 +1058,9 @@ bool Session::needKeyFrame()
     return m_impl->needKeyFrame();
 }
 
-bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly)
+bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly, const SendKeep& keep)
 {
-    return m_impl->enqueue(frame, input, moveOnly);
+    return m_impl->enqueue(frame, input, moveOnly, keep);
 }
 
 void Session::rememberVideo(const protocol::ConfigureVideo& message)

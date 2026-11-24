@@ -52,6 +52,15 @@ inline constexpr bool kIsInput = std::is_same_v<M, protocol::TouchFrame> || std:
                                  std::is_same_v<M, protocol::BackOrScreenOn> ||
                                  std::is_same_v<M, protocol::UhidInput>;
 
+struct SendKeep {
+    enum class Kind : std::uint8_t { None, Key, Text, UhidInput, UhidDestroy };
+
+    Kind kind = Kind::None;
+    std::uint32_t keycode = 0;
+    bool keyDown = true;
+    std::uint16_t uhidId = 0;
+};
+
 class SessionListener
 {
 public:
@@ -117,16 +126,36 @@ public:
         }
         std::array<std::uint8_t, 512> buffer;
         if (const auto written = protocol::encodeFrameInto(message, buffer)) {
-            return sendFrame(std::span<const std::uint8_t>(buffer).first(*written), kIsInput<M>, moveOnly);
+            return sendFrame(std::span<const std::uint8_t>(buffer).first(*written), kIsInput<M>, moveOnly,
+                             keepOf(message));
         }
         const auto frame = protocol::encodeFrame(message);
-        return frame && sendFrame(*frame, kIsInput<M>, moveOnly);
+        return frame && sendFrame(*frame, kIsInput<M>, moveOnly, keepOf(message));
     }
 
 private:
     class Impl;
 
-    bool sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly);
+    template <typename M>
+    [[nodiscard]] static SendKeep keepOf(const M& message) noexcept
+    {
+        if constexpr (std::is_same_v<M, protocol::Key>) {
+            return {.kind = SendKeep::Kind::Key,
+                    .keycode = message.keycode,
+                    .keyDown = message.action == protocol::KeyAction::Down};
+        } else if constexpr (std::is_same_v<M, protocol::Text>) {
+            return {.kind = SendKeep::Kind::Text};
+        } else if constexpr (std::is_same_v<M, protocol::UhidInput>) {
+            return {.kind = SendKeep::Kind::UhidInput, .uhidId = message.id};
+        } else if constexpr (std::is_same_v<M, protocol::UhidDestroy>) {
+            return {.kind = SendKeep::Kind::UhidDestroy, .uhidId = message.id};
+        } else {
+            static_cast<void>(message);
+            return {};
+        }
+    }
+
+    bool sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly, const SendKeep& keep);
     void rememberVideo(const protocol::ConfigureVideo& message);
     void rememberVideo(const protocol::SetVideoBitrate& message);
     void rememberVideo(const protocol::SetMaxFps& message);
