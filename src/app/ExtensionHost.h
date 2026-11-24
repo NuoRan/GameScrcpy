@@ -263,6 +263,7 @@ private:
     [[nodiscard]] const ext::Manifest* preferredManifest(std::string_view id) const;
     [[nodiscard]] std::filesystem::path consentFile(std::string_view id) const;
     [[nodiscard]] bool consented(const ext::Manifest& manifest) const;
+    [[nodiscard]] bool consentUnreadable(const ext::Manifest& manifest) const;
     void recordConsent(const ext::Manifest& manifest);
     void forgetConsent(const std::string& id);
     void settleConsent(const std::string& id, std::optional<ext::Manifest> wanted, const std::error_code& error);
@@ -291,6 +292,7 @@ private:
     std::map<std::string, std::optional<ext::Manifest>, std::less<>> m_unsavedConsents;
     std::vector<Extension> m_extensions;
     std::vector<ext::Diagnostic> m_problems;
+    std::vector<ext::Diagnostic> m_folderProblems;
     std::vector<Filter> m_filters;
     std::vector<ProfileSource> m_profileSources;
     std::vector<PatchSource> m_patchSources;

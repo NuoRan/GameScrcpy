@@ -1608,6 +1608,34 @@ QVariantList ExtensionHost::entries() const
         row.insert(QStringLiteral("problems"), problems);
         rows.append(row);
     }
+    for (const ext::Diagnostic& problem : m_folderProblems) {
+        if (problem.code != ext::Code::FolderUnreadable) {
+            continue;
+        }
+        const std::filesystem::path folder = std::filesystem::path(std::u8string(
+            reinterpret_cast<const char8_t*>(problem.path.data()), problem.path.size()));
+        const QString folderText = QString::fromStdWString(folder.wstring());
+        if (folderText.isEmpty()) {
+            continue;
+        }
+        QVariantMap row{{QStringLiteral("id"), QString()},
+                        {QStringLiteral("name"), folderText},
+                        {QStringLiteral("description"), QString()},
+                        {QStringLiteral("version"), QString()},
+                        {QStringLiteral("writtenFor"), QString()},
+                        {QStringLiteral("key"), folderText},
+                        {QStringLiteral("enabled"), false},
+                        {QStringLiteral("builtin"), false},
+                        {QStringLiteral("active"), false},
+                        {QStringLiteral("usable"), false},
+                        {QStringLiteral("superseded"), false},
+                        {QStringLiteral("folder"), folderText},
+                        {QStringLiteral("points"), QVariantList{}},
+                        {QStringLiteral("permissions"), QVariantList{}},
+                        {QStringLiteral("authors"), QVariantList{}},
+                        {QStringLiteral("problems"), problemList({problem})}};
+        rows.append(row);
+    }
     return rows;
 }
 
@@ -2764,7 +2792,11 @@ bool ExtensionHost::uninstall(const std::string& id, const ext::Version& version
 
 void ExtensionHost::reload()
 {
+    std::vector<Extension> previous = std::move(m_extensions);
     m_extensions.clear();
+    m_folderProblems.clear();
+    std::vector<ext::Diagnostic> folderProblems;
+    std::set<QString> unreadable;
     const std::pair<const fs::path*, bool> roots[] = {{&m_roots.builtin, true}, {&m_roots.user, false}};
     for (const auto& [root, builtin] : roots) {
         if (root->empty()) {
@@ -2783,9 +2815,34 @@ void ExtensionHost::reload()
             }
             m_extensions.push_back(std::move(extension));
         }
-        for (const ext::Diagnostic& problem : problems) {
+        for (ext::Diagnostic& problem : problems) {
             log::warning("ext", "cannot read {}: {}", problem.path, problem.detail);
+            const fs::path folder = pathOf(problem.path);
+            const QString name = QString::fromStdWString(folder.filename().wstring());
+            if (!name.isEmpty()) {
+                unreadable.insert(name);
+            }
+            folderProblems.push_back(std::move(problem));
         }
+    }
+    m_folderProblems = std::move(folderProblems);
+    for (const Extension& kept : previous) {
+        const QString folderName = QString::fromStdWString(kept.directory.parent_path().filename().wstring());
+        if (!kept.manifest || !unreadable.contains(folderName) ||
+            std::ranges::any_of(m_extensions,
+                                [&kept](const Extension& found) { return found.directory == kept.directory; })) {
+            continue;
+        }
+        Extension held = kept;
+        for (const ext::Diagnostic& problem : m_folderProblems) {
+            if (problem.code == ext::Code::FolderUnreadable &&
+                QString::fromStdWString(pathOf(problem.path).filename().wstring()) == folderName) {
+                held.diagnostics.push_back(problem);
+            }
+        }
+        log::warning("ext", "{}: the folder cannot be read now, so the extension stays as it last was",
+                     kept.manifest->id);
+        m_extensions.push_back(std::move(held));
     }
     m_publishers.clear();
     for (const Extension& extension : m_extensions) {
@@ -2794,9 +2851,12 @@ void ExtensionHost::reload()
             continue;
         }
         const std::string& id = extension.manifest->id;
+        const std::string member = memberPath(id);
         const gs::Expected<ext::PublisherKey, ext::Diagnostic> remembered = ext::publisherOf(m_roots.user, id);
         if (!remembered) {
             log::warning("ext", "{}: the publisher cannot be read: {}", id, remembered.error().detail);
+            m_folderProblems.push_back({ext::Severity::Warning, ext::Code::PublisherNotRemembered, member,
+                                        remembered.error().detail});
             continue;
         }
         if (remembered->pinned) {
@@ -2806,6 +2866,8 @@ void ExtensionHost::reload()
         if (extension.signature.state == ext::SignatureState::Valid && extension.signature.key) {
             if (const std::error_code kept = ext::rememberPublisher(m_roots.user, id, *extension.signature.key)) {
                 log::warning("ext", "{}: the publisher could not be kept: {}", id, kept.message());
+                m_folderProblems.push_back({ext::Severity::Warning, ext::Code::PublisherNotRemembered, member,
+                                            kept.message()});
                 continue;
             }
             m_publishers.emplace(id, ext::PublisherKey{.key = extension.signature.key,
@@ -2821,6 +2883,7 @@ void ExtensionHost::reload()
 void ExtensionHost::resolve()
 {
     m_problems.clear();
+    std::ranges::copy(m_folderProblems, std::back_inserter(m_problems));
     m_filters.clear();
     m_profileSources.clear();
     m_patchSources.clear();
@@ -2864,7 +2927,11 @@ void ExtensionHost::resolve()
             }
             if (state != states.end() && state->second.enabled && !consented(manifest)) {
                 m_problems.push_back({ext::Severity::Warning, ext::Code::ConsentRequired,
-                                      memberPath(manifest.id) + ".permissions", manifest.version.text()});
+                                      memberPath(manifest.id) + ".permissions",
+                                      consentUnreadable(manifest)
+                                          ? std::string("the file that records what this version is allowed to do "
+                                                        "cannot be read, so allow it again")
+                                          : manifest.version.text()});
                 heldBack.insert(manifest.id);
                 continue;
             }
@@ -3289,6 +3356,23 @@ bool ExtensionHost::consented(const ext::Manifest& manifest) const
     const ext::LoadedManifest saved = ext::loadManifest(*text, {.official = true});
     return saved.usable && saved.manifest.id == manifest.id &&
            !ext::compareForUpdate(saved.manifest, manifest).needsConsent();
+}
+
+bool ExtensionHost::consentUnreadable(const ext::Manifest& manifest) const
+{
+    if (!ext::compareForUpdate(ext::Manifest{}, manifest).needsConsent()) {
+        return false;
+    }
+    if (m_unsavedConsents.contains(manifest.id)) {
+        return false;
+    }
+    const fs::path file = consentFile(manifest.id);
+    const std::optional<std::string> text = file.empty() ? std::nullopt : readText(file, ext::kMaxManifestBytes);
+    if (!text) {
+        return false;
+    }
+    const ext::LoadedManifest saved = ext::loadManifest(*text, {.official = true});
+    return !saved.usable || saved.manifest.id != manifest.id;
 }
 
 void ExtensionHost::recordConsent(const ext::Manifest& manifest)

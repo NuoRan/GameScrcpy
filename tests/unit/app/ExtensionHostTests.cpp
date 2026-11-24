@@ -202,6 +202,69 @@ TEST_CASE("filter values come from the device, then the global value, then the s
     }
 }
 
+TEST_CASE("R11: a folder that cannot be read now keeps its entry and says why")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false);
+    const auto rowOf = [&host]() -> QVariantMap {
+        for (const QVariant& row : host.entries()) {
+            if (row.toMap().value(QStringLiteral("id")).toString() == QStringLiteral("alice.glow")) {
+                return row.toMap();
+            }
+        }
+        return {};
+    };
+    REQUIRE_FALSE(rowOf().isEmpty());
+    CHECK(rowOf().value(QStringLiteral("problems")).toList().isEmpty());
+    CHECK(rowOf().value(QStringLiteral("usable")).toBool());
+
+    const fs::path idFolder = fixture.user / "alice.glow";
+    const std::wstring native = idFolder.wstring();
+    HANDLE holder = ::CreateFileW(native.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                  FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    REQUIRE(holder != INVALID_HANDLE_VALUE);
+    host.reload();
+    ::CloseHandle(holder);
+    INFO(listed(host.problems()));
+    CHECK(rowOf().value(QStringLiteral("id")).toString() == QStringLiteral("alice.glow"));
+    CHECK_FALSE(rowOf().value(QStringLiteral("problems")).toList().isEmpty());
+    CHECK_FALSE(rowOf().value(QStringLiteral("usable")).toBool());
+    CHECK(reports(host.problems(), gs::ext::Code::FolderUnreadable));
+
+    host.reload();
+    CHECK(rowOf().value(QStringLiteral("problems")).toList().isEmpty());
+    CHECK(rowOf().value(QStringLiteral("usable")).toBool());
+}
+
+TEST_CASE("R11: a consent file that cannot be read says so instead of asking again as if it were new")
+{
+    const Fixture fixture;
+    constexpr std::string_view kNeedsBase = R"(, "dependencies": {"bob.base": "^1.0"})";
+    fixture.add(fixture.user, "alice.glow", "1.0.0", kNeedsBase);
+    fixture.add(fixture.user, "bob.base", "1.0.0");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false);
+    REQUIRE(host.setEnabled("alice.glow", true));
+    REQUIRE(activeVersion(host, "alice.glow", "1.0.0"));
+    host.finish();
+    writeFile(fixture.user / ".consent/alice.glow.json", "{ not a manifest");
+    host.start(false);
+    const std::vector<gs::ext::Diagnostic> problems = host.problemsOf("alice.glow");
+    INFO(listed(problems));
+    CHECK(reports(problems, gs::ext::Code::ConsentRequired));
+    CHECK_FALSE(activeVersion(host, "alice.glow", "1.0.0"));
+    const auto found = std::ranges::find_if(problems, [](const gs::ext::Diagnostic& problem) {
+        return problem.code == gs::ext::Code::ConsentRequired;
+    });
+    REQUIRE(found != problems.end());
+    CHECK(found->detail.find("1.0.0") == std::string::npos);
+    CHECK_FALSE(found->detail.empty());
+}
+
 TEST_CASE("an extension whose dependency is missing or whose extension point the host lacks stays off with a reason")
 {
     const Fixture fixture;
