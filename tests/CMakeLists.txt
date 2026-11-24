@@ -1081,7 +1081,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_recording_picker.qml ui/app/tst_help_faq.qml ui/app/tst_tab_order.qml
                                    ui/app/tst_lazy_page.qml ui/app/tst_setting_card.qml ui/app/tst_apps_page.qml
                                    ui/app/tst_device_card.qml ui/app/tst_settings_scope.qml
-                                   ui/app/tst_component_settings.qml)
+                                   ui/app/tst_component_settings.qml ui/app/tst_tasks_page.qml ui/app/tst_extension_page.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

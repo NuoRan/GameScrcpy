@@ -4,6 +4,25 @@ import QtQuick
 
 QtObject {
     property var calls: []
+    property var taskRuns: []
+    property var taskHistory: []
+
+    function startTask(id, serial) {
+        calls = calls.concat([{ call: "startTask", id: id, serial: serial }])
+        return ""
+    }
+
+    function clearTaskHistory() {
+        calls = calls.concat([{ call: "clearTaskHistory" }])
+    }
+
+    function mirrorPhone(serial) {
+        return mirrors.find(mirror => mirror.serial === serial) ?? ({})
+    }
+
+    function phonesToRun(phones, serials) {
+        return serials
+    }
     property var mirrors: []
     property var hiddenCaptureCards: []
     property int linkRevision: 0
