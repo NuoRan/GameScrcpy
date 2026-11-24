@@ -709,7 +709,7 @@ Item {
 
                                             Tooltip {
                                                 text: card.modelData.name
-                                                visible: nameText.truncated && nameHover.hovered
+                                                wanted: nameText.truncated && nameHover.hovered
                                             }
                                         }
 
@@ -753,7 +753,7 @@ Item {
 
                                             Tooltip {
                                                 text: bylineText.text
-                                                visible: bylineText.truncated && bylineHover.hovered
+                                                wanted: bylineText.truncated && bylineHover.hovered
                                             }
                                         }
 
@@ -773,7 +773,7 @@ Item {
 
                                             Tooltip {
                                                 text: card.publisher.text ?? ""
-                                                visible: signatureHover.hovered
+                                                wanted: signatureHover.hovered
                                             }
                                         }
                                     }
@@ -807,7 +807,7 @@ Item {
 
                                             Tooltip {
                                                 text: publisherText.text
-                                                visible: publisherText.truncated && publisherHover.hovered
+                                                wanted: publisherText.truncated && publisherHover.hovered
                                             }
                                         }
                                     }
@@ -821,7 +821,7 @@ Item {
                                     enabled: card.modelData.usable && !ExtensionHost.installing && !page.bisecting
                                     checked: card.modelData.enabled
                                     Accessible.name: card.modelData.name
-                                    onToggled: ExtensionHost.enable(card.modelData.id, !toggle.checked)
+                                    onToggled: on => ExtensionHost.enable(card.modelData.id, on)
                                 }
                             }
 
@@ -1624,9 +1624,9 @@ Item {
                     objectName: "localConnectionsToggle"
                     checked: detailsDialog.entry.localConnections === true
                     Accessible.name: qsTr("Accept connections from programs on this computer")
-                    onToggled: {
+                    onToggled: on => {
                         const key = detailsDialog.entry.key
-                        ExtensionHost.setLocalConnections(detailsDialog.entry.id, !checked)
+                        ExtensionHost.setLocalConnections(detailsDialog.entry.id, on)
                         detailsDialog.entry = ExtensionHost.entries.find(each => each.key === key) ?? detailsDialog.entry
                     }
                 }

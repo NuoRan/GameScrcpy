@@ -75,6 +75,6 @@ T.AbstractButton {
 
     Tooltip {
         text: qsTr("Compile results")
-        visible: chip.hovered && !chip.down
+        wanted: chip.hovered && !chip.down
     }
 }

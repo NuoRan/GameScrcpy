@@ -184,7 +184,7 @@ Item {
             y: -height - Theme.space.xs
             text: qsTr("AI assistant")
             shortcut: assistantCommand.shortcut
-            visible: bubbleHover.hovered && !bubbleTap.pressed && !bubbleDrag.active
+            wanted: bubbleHover.hovered && !bubbleTap.pressed && !bubbleDrag.active
         }
     }
 

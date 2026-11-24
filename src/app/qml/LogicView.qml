@@ -1470,7 +1470,8 @@ Item {
             anchors.top: blueprintCanvas.top
             anchors.topMargin: Theme.space.sm
             visible: view.bench.debugging && blueprintCanvas.visible
-            state: view.debugPause !== null ? "paused" : "running"
+            running: view.bench.debugging
+            paused: view.debugPause !== null
             pausedTitle: view.debugPause !== null ? view.debugTitle(view.debugPause) : ""
             problem: view.bench.debugProblem
             shortcutsEnabled: view.visible && view.blueprint && view.debugPause !== null

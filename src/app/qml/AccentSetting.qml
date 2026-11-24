@@ -88,7 +88,7 @@ SettingRow {
 
                     Tooltip {
                         text: swatch.Accessible.name
-                        visible: swatch.hovered
+                        wanted: swatch.hovered
                     }
                 }
             }

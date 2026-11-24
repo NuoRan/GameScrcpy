@@ -1,44 +1,68 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 
-T.Switch {
+T.Control {
     id: control
 
-    checkable: false
+    property bool checked: false
+    property string text
 
-    implicitWidth: text === "" ? Theme.size.switchWidth : leftPadding + implicitContentWidth
-    implicitHeight: Math.max(Theme.size.switchHeight, implicitContentHeight)
+    signal toggled(bool checked)
+
+    implicitWidth: control.text === "" ? Theme.size.switchWidth : Theme.size.switchWidth + gap + label.implicitWidth
+    implicitHeight: Math.max(Theme.size.switchHeight, label.implicitHeight)
     padding: 0
-    leftPadding: text === "" ? 0 : Theme.size.switchWidth + spacing
     spacing: Theme.space.md
     hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: Theme.type.label.size
 
+    readonly property real gap: Theme.space.md
+
     Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
-    Accessible.checked: checked
+    Accessible.checked: control.checked
 
-    onClicked: control.toggled()
-    Accessible.onToggleAction: {
-        if (!control.enabled)
+    function toggleTo(wanted: bool) {
+        if (!control.enabled || wanted === control.checked)
             return
-        control.toggled()
-    }
-    Accessible.onPressAction: {
-        if (!control.enabled)
-            return
-        control.toggled()
+        control.toggled(wanted)
     }
 
-    indicator: Rectangle {
+    Keys.onSpacePressed: control.toggleTo(!control.checked)
+    Keys.onReturnPressed: control.toggleTo(!control.checked)
+    Keys.onEnterPressed: control.toggleTo(!control.checked)
+    Accessible.onToggleAction: control.toggleTo(!control.checked)
+    Accessible.onPressAction: control.toggleTo(!control.checked)
+
+    contentItem: Item {
+        implicitWidth: control.width
+        implicitHeight: control.height
+    }
+
+    Text {
+        id: label
+
+        x: control.text === "" ? 0 : Theme.size.switchWidth + control.gap
+        anchors.verticalCenter: parent.verticalCenter
+        visible: control.text !== ""
+        textFormat: Text.PlainText
+        text: control.text
+        font: control.font
+        color: Theme.colors.textPrimary
+    }
+
+    Rectangle {
         id: track
 
         x: 0
         y: (control.height - height) / 2
-        implicitWidth: Theme.size.switchWidth
-        implicitHeight: Theme.size.switchHeight
+        width: Theme.size.switchWidth
+        height: Theme.size.switchHeight
         radius: height / 2
         color: control.checked ? Theme.colors.accent : Theme.colors.bgSunken
         border.width: control.checked ? 0 : Theme.size.stroke
@@ -56,21 +80,21 @@ T.Switch {
             anchors.fill: parent
             radius: track.radius
             hovered: control.hovered
-            pressed: control.down
+            pressed: knobArea.pressed
         }
 
         Rectangle {
-            readonly property real inset: (track.height - height) / 2
+            id: knob
 
-            x: inset + control.visualPosition * (track.width - width - 2 * inset)
             anchors.verticalCenter: parent.verticalCenter
+            x: track.height / 2 - width / 2 + knobArea.shownRatio * (track.width - track.height)
             width: Theme.size.switchKnob
             height: width
             radius: width / 2
             color: control.checked ? Theme.colors.textOnAccent : Theme.colors.textSecondary
 
             Behavior on x {
-                enabled: !control.down
+                enabled: !knobArea.pressed
                 NumberAnimation {
                     duration: Theme.motion.base
                     easing.type: Easing.BezierSpline
@@ -85,22 +109,49 @@ T.Switch {
         }
     }
 
-    contentItem: Text {
-        visible: control.text !== ""
-        textFormat: Text.PlainText
-        text: control.text
-        font: control.font
-        color: Theme.colors.textPrimary
-        verticalAlignment: Text.AlignVCenter
-    }
-
     MouseArea {
+        id: knobArea
+
+        readonly property real travel: track.width - track.height
+        readonly property real startX: track.height / 2
+        readonly property real shownRatio: pressed ? dragRatio : (control.checked ? 1 : 0)
+
+        property real pressRatio: 0
+        property real dragRatio: 0
+        property bool dragging: false
+
         anchors.fill: parent
         enabled: control.enabled
+        hoverEnabled: true
         acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.PointingHandCursor
 
-        onPressed: control.forceActiveFocus(Qt.MouseFocusReason)
-        onPressedChanged: control.down = pressed
-        onClicked: control.toggled()
+        function ratioAt(x: real): real {
+            return travel <= 0 ? (control.checked ? 1 : 0) : Math.max(0, Math.min(1, (x - startX) / travel))
+        }
+
+        onPressed: mouse => {
+            control.forceActiveFocus(Qt.MouseFocusReason)
+            pressRatio = control.checked ? 1 : 0
+            dragRatio = pressRatio
+            dragging = false
+        }
+        onPositionChanged: mouse => {
+            if (!pressed)
+                return
+            const ratio = ratioAt(mouse.x)
+            if (!dragging && Math.abs((ratio - pressRatio) * travel) < Qt.styleHints.startDragDistance)
+                return
+            dragging = true
+            dragRatio = ratio
+        }
+        onReleased: {
+            const dragged = dragging
+            dragging = false
+            if (!dragged && !containsMouse)
+                return
+            control.toggleTo(dragged ? dragRatio > 0.5 : !control.checked)
+        }
+        onCanceled: dragging = false
     }
 }

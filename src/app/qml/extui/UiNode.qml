@@ -493,7 +493,7 @@ Item {
                 focusPolicy: Qt.TabFocus
                 Accessible.name: root.title
                 Component.onCompleted: toggle.checked = root.node?.value === true
-                onToggled: root.send("change", !toggle.checked)
+                onToggled: on => root.send("change", on)
             }
 
             Text {
@@ -620,8 +620,7 @@ Item {
                         slider.sent = slider.value
                     }
 
-                    function report() {
-                        const value = slider.draggedValue
+                    function report(value: real) {
                         if (value === slider.sent)
                             return
                         slider.sent = value
@@ -634,14 +633,7 @@ Item {
                     valueText: slider.shownValue.toFixed(slider.decimals)
                     Accessible.name: root.title
                     Component.onCompleted: slider.sync()
-                    onMoved: {
-                        if (!slider.pressed)
-                            slider.report()
-                    }
-                    onPressedChanged: {
-                        if (!slider.pressed)
-                            slider.report()
-                    }
+                    onValueEdited: value => slider.report(value)
                 }
 
                 Connections {

@@ -986,7 +986,7 @@ Window {
 
                     Tooltip {
                         text: root.bench.problem
-                        visible: root.bench.problem !== "" && saveHover.hovered
+                        wanted: root.bench.problem !== "" && saveHover.hovered
                     }
 
                     HoverHandler {
@@ -1483,9 +1483,9 @@ Window {
                                 Slider {
                                     id: thresholdSlider
 
-                                    function store() {
+                                    function store(value: real) {
                                         root.bench.setValue("template", properties.name, "threshold",
-                                                            Math.round(thresholdSlider.draggedValue * 100) / 100)
+                                                            Math.round(value * 100) / 100)
                                     }
 
                                     objectName: "thresholdSlider"
@@ -1497,14 +1497,7 @@ Window {
                                     showValue: false
                                     value: properties.item.threshold ?? 0.8
                                     Accessible.name: qsTr("Similarity threshold")
-                                    onPressedChanged: {
-                                        if (!pressed)
-                                            thresholdSlider.store()
-                                    }
-                                    onMoved: {
-                                        if (!pressed)
-                                            thresholdSlider.store()
-                                    }
+                                    onValueEdited: value => thresholdSlider.store(value)
                                 }
 
                                 NumberField {
@@ -1628,9 +1621,9 @@ Window {
                                 Slider {
                                     id: toleranceSlider
 
-                                    function store() {
+                                    function store(value: real) {
                                         root.bench.setValue("color", properties.name, "tolerance",
-                                                            Math.round(toleranceSlider.draggedValue * 100) / 100)
+                                                            Math.round(value * 100) / 100)
                                     }
 
                                     objectName: "toleranceSlider"
@@ -1642,14 +1635,7 @@ Window {
                                     showValue: false
                                     value: properties.item.tolerance ?? 0.1
                                     Accessible.name: qsTr("Tolerance")
-                                    onPressedChanged: {
-                                        if (!pressed)
-                                            toleranceSlider.store()
-                                    }
-                                    onMoved: {
-                                        if (!pressed)
-                                            toleranceSlider.store()
-                                    }
+                                    onValueEdited: value => toleranceSlider.store(value)
                                 }
 
                                 NumberField {

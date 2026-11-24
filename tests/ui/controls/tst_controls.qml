@@ -31,13 +31,13 @@ Item {
         Switch {
             id: toggle
 
-            onToggled: checked = !checked
+            onToggled: on => checked = on
         }
         Checkbox {
             id: check
 
             tristate: true
-            onToggled: checkState = root.nextCheckState(checkState)
+            onToggled: on => checkState = root.nextCheckState(checkState)
         }
         SegmentedControl {
             id: segmented
@@ -304,7 +304,7 @@ Item {
             clicks.clear()
             disabledClicks.clear()
             coveredClicks.clear()
-            coveringTip.visible = false
+            coveringTip.wanted = false
             toggles.clear()
             activations.clear()
             toggle.checked = false
@@ -538,26 +538,26 @@ Item {
         }
 
         function tooltipCoversTheButton() {
-            const surface = coveringTip.contentItem.parent
+            const surface = coveringTip.contentItem
             const center = coveredButton.mapToItem(null, coveredButton.width / 2, coveredButton.height / 2)
             const local = surface.mapFromItem(null, center.x, center.y)
             return local.x >= 0 && local.y >= 0 && local.x < surface.width && local.y < surface.height
         }
 
         function test_R10_theToolTipLetsClicksReachTheButtonUnderIt() {
-            coveringTip.visible = true
+            coveringTip.wanted = true
             tryVerify(() => coveringTip.opened)
             verify(tooltipCoversTheButton())
             mouseClick(coveredButton)
             compare(coveredClicks.count, 1)
-            coveringTip.visible = false
+            coveringTip.wanted = false
             tryVerify(() => !coveringTip.visible)
         }
 
         function test_R10_theToolTipLetsClicksThroughWhileItFadesOut() {
-            coveringTip.visible = true
+            coveringTip.wanted = true
             tryVerify(() => coveringTip.opened)
-            coveringTip.visible = false
+            coveringTip.wanted = false
             verify(coveringTip.visible)
             verify(!coveringTip.opened)
             verify(tooltipCoversTheButton())
@@ -1141,7 +1141,7 @@ Item {
 
         function test_R10_aSwitchOnlyReportsTheUsersChoice() {
             const plain = createTemporaryQmlObject(
-                'import QtQuick\nimport GameScrcpy.Controls\nSwitch { x: 20; y: 700; property int asked: 0; onToggled: asked++ }', root)
+                'import QtQuick\nimport GameScrcpy.Controls\nSwitch { x: 20; y: 700; property int asked: 0; onToggled: on => asked++ }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
             spy.target = plain
             mouseClick(plain, plain.width / 2, plain.height / 2)
@@ -1161,7 +1161,7 @@ Item {
         function test_R10_aSwitchFollowsAModelItsCallerWrites() {
             const wired = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\n'
-                + 'Switch { objectName: "wired"; x: 20; y: 700; property bool on: false; checked: on; onToggled: on = !on }', root)
+                + 'Switch { objectName: "wired"; x: 20; y: 700; property bool on: false; checked: on; onToggled: value => on = value }', root)
             const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
             spy.target = wired
             verify(!wired.checked)
@@ -1260,6 +1260,256 @@ Item {
             tryCompare(bar, "visualPosition", 0.4)
             bar.destroy()
             spy.destroy()
+        }
+
+        function test_R11_aSliderReportsTheValueTheUserDroppedOnce() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSlider { x: 20; y: 900; from: 0; to: 100; value: 20 }', root)
+            const moved = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "moved" }', root)
+            const edited = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "valueEdited" }', root)
+            moved.target = bar
+            edited.target = bar
+            const x = bar.leftPadding + 0.6 * bar.availableWidth
+            mousePress(bar, bar.leftPadding + 0.2 * bar.availableWidth, bar.height / 2)
+            mouseMove(bar, x, bar.height / 2)
+            verify(bar.pressed)
+            compare(edited.count, 0)
+            mouseRelease(bar, x, bar.height / 2)
+            compare(edited.count, 1)
+            fuzzyCompare(edited.signalArguments[0][0], 60, 1)
+            compare(moved.count, edited.count)
+            compare(bar.value, 20)
+            bar.destroy()
+            moved.destroy()
+            edited.destroy()
+        }
+
+        function test_R11_aClickOnTheTrackReportsWhichValueWasWanted() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSlider { x: 20; y: 900; from: 0; to: 100; value: 20 }', root)
+            const edited = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "valueEdited" }', root)
+            edited.target = bar
+            mouseClick(bar, bar.leftPadding + 0.9 * bar.availableWidth, bar.height / 2)
+            compare(edited.count, 1)
+            fuzzyCompare(edited.signalArguments[0][0], 90, 1)
+            compare(bar.value, 20)
+            bar.destroy()
+            edited.destroy()
+        }
+
+        function test_R11_theArrowKeysReportTheValueTheyAskFor() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSlider { x: 20; y: 900; from: 0; to: 10; stepSize: 1; value: 5 }', root)
+            const edited = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "valueEdited" }', root)
+            edited.target = bar
+            bar.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Right)
+            compare(edited.count, 1)
+            fuzzyCompare(edited.signalArguments[0][0], 6, 0.01)
+            compare(bar.value, 5)
+            bar.destroy()
+            edited.destroy()
+        }
+
+        function test_R11_aSwitchTakesTheDraggedPositionAsTheWantedValue() {
+            const toggle = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSwitch { x: 20; y: 700; property bool on: false; checked: on; onToggled: value => on = value }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
+            spy.target = toggle
+            mousePress(toggle, toggle.width / 2, toggle.height / 2)
+            mouseMove(toggle, toggle.width - 2, toggle.height / 2)
+            mouseRelease(toggle, toggle.width - 2, toggle.height / 2)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], true)
+            verify(toggle.checked)
+            toggle.on = false
+            verify(!toggle.checked)
+            toggle.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_aSwitchReportsOnePressAndKeepsItsCallerValue() {
+            const toggle = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSwitch { x: 20; y: 700; property int asked: 0; onToggled: on => asked++ }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
+            spy.target = toggle
+            mousePress(toggle, toggle.width / 2, toggle.height / 2)
+            verify(toggle.pressed)
+            mouseRelease(toggle, toggle.width / 2, toggle.height / 2)
+            verify(!toggle.pressed)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], true)
+            compare(toggle.asked, 1)
+            verify(!toggle.checked)
+            toggle.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_everyToggleReportsTheSameValueItsCallerSees() {
+            const row = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nColumn { Switch { objectName: "sw"; checked: true } '
+                + 'Checkbox { objectName: "cb"; checkState: Qt.Checked } RadioButton { objectName: "rb"; checked: false } }', root)
+            for (const name of ["sw", "cb", "rb"]) {
+                const control = findChild(row, name)
+                const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "toggled" }', root)
+                spy.target = control
+                mouseClick(control, control.width / 2, control.height / 2)
+                compare(spy.count, 1, name)
+                compare(spy.signalArguments[0][0], false, name)
+                spy.destroy()
+            }
+            row.destroy()
+        }
+
+        function test_R11_aSelectKeepsTheChoiceItsCallerHolds() {
+            const picker = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSelect { x: 20; y: 860; model: ["A", "B"]; currentIndex: 0 }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "activated" }', root)
+            spy.target = picker
+            picker.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Down)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], 1)
+            compare(picker.currentIndex, 0)
+            compare(picker.displayText, "A")
+            picker.currentIndex = 1
+            compare(picker.displayText, "B")
+            picker.model = ["C", "D"]
+            compare(picker.displayText, "D")
+            picker.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_aNavRailReportsThePageWithoutTakingIt() {
+            const rail = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nNavRail { x: 0; y: 0; currentIndex: 0; '
+                + 'model: [{ text: "A", icon: "house" }, { text: "B", icon: "monitor" }] }', root)
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "activated" }', root)
+            spy.target = rail
+            const second = rail.topPadding + Theme.size.navItemHeight + Theme.space.xs + Theme.size.navItemHeight / 2
+            mouseClick(rail, rail.width / 2, second)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], 1)
+            compare(rail.currentIndex, 0)
+            rail.currentIndex = 1
+            compare(rail.currentIndex, 1)
+            rail.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_aTooltipNeverTakesTheClickItCovers() {
+            const host = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nItem { width: 200; height: 80\n'
+                + '  Button { id: target; objectName: "under"; x: 20; y: 0; width: 120; height: 40; text: "Under" }\n'
+                + '  Tooltip { parent: target; wanted: true; delay: 0; x: 0; y: 0; width: target.width; height: target.height; text: "Over" } }', root)
+            const button = findChild(host, "under")
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "clicked" }', root)
+            spy.target = button
+            const tip = findChild(host, "tooltipDetail")
+            verify(tip !== null)
+            mouseClick(button, button.width / 2, button.height / 2)
+            compare(spy.count, 1)
+            host.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_aSliderReportsItsLastValueBeforeThePressEnds() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSlider { x: 20; y: 900; from: 0; to: 100; value: 20\n'
+                + '  property bool pressedWhenEdited: false; property int releases: 0\n'
+                + '  onValueEdited: pressedWhenEdited = pressed\n'
+                + '  onPressedChanged: { if (!pressed) releases++ } }', root)
+            mouseClick(bar, bar.leftPadding + 0.2 * bar.availableWidth, bar.height / 2)
+            compare(bar.releases, 1)
+            mousePress(bar, bar.leftPadding + 0.2 * bar.availableWidth, bar.height / 2)
+            mouseMove(bar, bar.leftPadding + 0.7 * bar.availableWidth, bar.height / 2)
+            mouseRelease(bar, bar.leftPadding + 0.7 * bar.availableWidth, bar.height / 2)
+            verify(bar.pressedWhenEdited)
+            compare(bar.releases, 2)
+            verify(!bar.pressed)
+            bar.destroy()
+        }
+
+        function test_R11_aKeyMapperThatTakesTheKeyCommitsAndTheSliderAddsNothing() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSlider { x: 20; y: 900; from: 0; to: 1; value: 0.5; property real stored: -1\n'
+                + '  keyMapper: key => { if (key !== Qt.Key_Right) return undefined; stored = 0.75; return 0.75 } }', root)
+            const edited = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "valueEdited" }', root)
+            edited.target = bar
+            bar.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Right)
+            compare(bar.stored, 0.75)
+            compare(edited.count, 0)
+            keyClick(Qt.Key_Left)
+            compare(edited.count, 1)
+            fuzzyCompare(edited.signalArguments[0][0], 0.4, 0.001)
+            bar.destroy()
+            edited.destroy()
+        }
+
+        function test_R11_aSliderShowsItsFocusRingOnlyForKeyboardFocus() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSlider { x: 20; y: 900; from: 0; to: 100; value: 20 }', root)
+            mouseClick(bar, bar.leftPadding + 0.2 * bar.availableWidth, bar.height / 2)
+            verify(bar.activeFocus)
+            verify(!bar.visualFocus)
+            bar.focus = false
+            bar.forceActiveFocus(Qt.TabFocusReason)
+            verify(bar.visualFocus)
+            bar.destroy()
+        }
+
+        function test_R11_clickingAnOpenSelectClosesIt() {
+            const box = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSelect { x: 20; y: 600; model: ["A", "B", "C"] }', root)
+            mouseClick(box)
+            tryVerify(() => box.popup.opened)
+            verify(!box.visualFocus)
+            mouseClick(box)
+            tryVerify(() => !box.popup.visible)
+            box.destroy()
+        }
+
+        function test_R11_aSelectHighlightsTheRowUnderThePointerAndDimsWhenDisabled() {
+            const box = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSelect { x: 20; y: 600; model: ["A", "B", "C"] }', root)
+            compare(box.opacity, 1)
+            mouseClick(box)
+            tryVerify(() => box.popup.opened)
+            const row = box.popup.contentItem.itemAtIndex(2)
+            verify(row !== null)
+            mouseMove(row, row.width / 2, row.height / 2)
+            tryCompare(box, "highlighted", 2)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !box.popup.visible)
+            box.enabled = false
+            compare(box.opacity, Theme.disabledOpacity)
+            box.destroy()
+        }
+
+        function test_R11_aTooltipIsDrawnAboveAClippingParent() {
+            const host = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nItem { x: 20; y: 600; width: 200; height: 40; clip: true\n'
+                + '  Button { width: 120; height: 40; text: "Under"\n'
+                + '    Tooltip { objectName: "clippedTip"; wanted: true; delay: 0; text: "Shown above" } } }', root)
+            const tip = findChild(host, "clippedTip")
+            tryVerify(() => tip.opened)
+            const surface = tip.contentItem
+            verify(surface.parent !== tip)
+            const bottom = surface.mapToItem(null, 0, surface.height).y
+            verify(bottom <= host.mapToItem(null, 0, 0).y)
+            host.destroy()
+        }
+
+        function test_R11_aTooltipAtTheTopOfTheWindowOpensBelowItsAnchor() {
+            const host = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nButton { x: 300; y: 0; width: 120; height: 40; text: "Top"\n'
+                + '  Tooltip { objectName: "topTip"; wanted: true; delay: 0; text: "Below" } }', root)
+            const tip = findChild(host, "topTip")
+            tryVerify(() => tip.opened)
+            const top = tip.contentItem.mapToItem(null, 0, 0).y
+            verify(top >= host.mapToItem(null, 0, host.height).y)
+            host.destroy()
         }
 
         function test_R10_aTextFieldKeepsTheTextItsCallerSets() {
@@ -1374,7 +1624,7 @@ Item {
             const row = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\n'
                 + 'SettingsRow { id: setting; width: 480; title: "A"; property bool stored: true\n'
-                + '  Switch { objectName: "rowToggle"; checked: setting.stored; onToggled: setting.stored = !checked } }', root)
+                + '  Switch { objectName: "rowToggle"; checked: setting.stored; onToggled: value => setting.stored = value } }', root)
             const box = findChild(row, "rowToggle")
             verify(box.checked)
             mouseClick(box, box.width / 2, box.height / 2)

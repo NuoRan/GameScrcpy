@@ -440,9 +440,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     checked: panel.onAtStart
                     Accessible.name: qsTr("On at start")
-                    onToggled: {
+                    onToggled: on => {
                         if (panel.editor !== null && panel.keyId !== "")
-                            panel.editor.setValue(panel.keyId, "enabled", !checked)
+                            panel.editor.setValue(panel.keyId, "enabled", on)
                     }
                 }
             }
@@ -482,7 +482,7 @@ Item {
                         stepSize: 1
                         value: wheelGroup.cells.length
                         Accessible.name: qsTr("Cell count")
-                        onMoved: {
+                        onValueEdited: value => {
                             if (panel.editor !== null)
                                 panel.editor.setWheelCellCount(panel.keyId, Math.round(value))
                         }
@@ -678,12 +678,12 @@ Item {
                                     checked: addOn.modelData.enabled
                                     enabled: addOn.modelData.available
                                     Accessible.name: qsTr("Use %1").arg(addOn.modelData.title)
-                                    onToggled: {
+                                    onToggled: on => {
                                         if (panel.editor !== null) {
                                             if (addOn.fromGlobal)
-                                                panel.editor.skipGlobal(panel.keyId, addOn.modelData.module, checked)
+                                                panel.editor.skipGlobal(panel.keyId, addOn.modelData.module, !on)
                                             else
-                                                panel.editor.enableAttachment(panel.keyId, addOn.place, !checked)
+                                                panel.editor.enableAttachment(panel.keyId, addOn.place, on)
                                         }
                                     }
                                 }

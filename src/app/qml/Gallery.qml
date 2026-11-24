@@ -113,7 +113,7 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Reduced motion"
                     checked: Theme.reducedMotion
-                    onToggled: Theme.reducedMotion = !checked
+                    onToggled: on => Theme.reducedMotion = on
                 }
             }
 
@@ -299,7 +299,7 @@ Window {
                     }
                     Checkbox {
                         anchors.verticalCenter: parent.verticalCenter
-                        checked: true
+                        checkState: Qt.Checked
                     }
                     Checkbox {
                         anchors.verticalCenter: parent.verticalCenter
@@ -310,7 +310,7 @@ Window {
                     Checkbox {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Remember this device"
-                        checked: true
+                        checkState: Qt.Checked
                     }
                     Checkbox {
                         anchors.verticalCenter: parent.verticalCenter
@@ -501,6 +501,7 @@ Window {
 
                     NavRail {
                         anchors.fill: parent
+                        onActivated: index => currentIndex = index
                         model: [
                             { text: "Devices", icon: "smartphone" },
                             { text: "Mapping", icon: "keyboard" },
@@ -804,14 +805,14 @@ Window {
 
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Keep it shown"
-                        onToggled: checked = !checked
+                        onToggled: on => checked = on
                     }
                     Switch {
                         id: lockDemo
 
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Camera locked"
-                        onToggled: checked = !checked
+                        onToggled: on => checked = on
                     }
                     Caption {
                         anchors.verticalCenter: parent.verticalCenter
@@ -860,13 +861,13 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Debug data"
                         checked: blueprint.debugging
-                        onToggled: !checked ? blueprint.startDebugging() : blueprint.stopDebugging()
+                        onToggled: on => on ? blueprint.startDebugging() : blueprint.stopDebugging()
                     }
                     Switch {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Read-only"
                         checked: blueprint.readOnly
-                        onToggled: blueprint.readOnly = !checked
+                        onToggled: on => blueprint.readOnly = on
                     }
                     Button {
                         text: "Pulse"

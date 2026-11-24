@@ -1,48 +1,72 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Icons
 
-T.CheckBox {
+T.Control {
     id: control
 
-    nextCheckState: function() { return control.checkState }
+    property string text
+    property int checkState: Qt.Unchecked
+    property bool tristate: false
+    readonly property bool checked: control.checkState === Qt.Checked
 
-    implicitWidth: text === "" ? Theme.size.checkbox : leftPadding + implicitContentWidth
-    implicitHeight: Math.max(Theme.size.checkbox, implicitContentHeight)
+    signal toggled(bool checked)
+
+    implicitWidth: control.text === "" ? Theme.size.checkbox : Theme.size.checkbox + control.spacing + label.implicitWidth
+    implicitHeight: Math.max(Theme.size.checkbox, label.implicitHeight)
     padding: 0
-    leftPadding: text === "" ? 0 : Theme.size.checkbox + spacing
     spacing: Theme.space.sm
     hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: Theme.type.label.size
 
     Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
-    Accessible.checked: checked
-    Accessible.checkStateMixed: checkState === Qt.PartiallyChecked
+    Accessible.checked: control.checked
+    Accessible.checkStateMixed: control.checkState === Qt.PartiallyChecked
 
-    onClicked: control.toggled()
-    Accessible.onToggleAction: {
+    function requestToggle() {
         if (!control.enabled)
             return
-        control.toggled()
-    }
-    Accessible.onPressAction: {
-        if (!control.enabled)
-            return
-        control.toggled()
+        control.toggled(control.checkState !== Qt.Checked)
     }
 
-    indicator: Rectangle {
+    Keys.onSpacePressed: control.requestToggle()
+    Keys.onReturnPressed: control.requestToggle()
+    Keys.onEnterPressed: control.requestToggle()
+    Accessible.onToggleAction: control.requestToggle()
+    Accessible.onPressAction: control.requestToggle()
+
+    contentItem: Item {
+        implicitWidth: control.width
+        implicitHeight: control.height
+    }
+
+    Text {
+        id: label
+
+        x: control.text === "" ? 0 : Theme.size.checkbox + control.spacing
+        anchors.verticalCenter: parent.verticalCenter
+        visible: control.text !== ""
+        textFormat: Text.PlainText
+        text: control.text
+        font: control.font
+        color: Theme.colors.textPrimary
+    }
+
+    Rectangle {
         id: box
 
         readonly property bool filled: control.checkState !== Qt.Unchecked
 
         x: 0
         y: (control.height - height) / 2
-        implicitWidth: Theme.size.checkbox
-        implicitHeight: Theme.size.checkbox
+        width: Theme.size.checkbox
+        height: Theme.size.checkbox
         radius: Theme.radius.xs
         color: filled ? Theme.colors.accent : Theme.colors.bgSunken
         border.width: filled ? 0 : Theme.size.stroke
@@ -60,7 +84,7 @@ T.CheckBox {
             anchors.fill: parent
             radius: box.radius
             hovered: control.hovered
-            pressed: control.down
+            pressed: tap.pressed
         }
 
         Icon {
@@ -77,12 +101,12 @@ T.CheckBox {
         }
     }
 
-    contentItem: Text {
-        visible: control.text !== ""
-        textFormat: Text.PlainText
-        text: control.text
-        font: control.font
-        color: Theme.colors.textPrimary
-        verticalAlignment: Text.AlignVCenter
+    TapHandler {
+        id: tap
+
+        onTapped: {
+            control.forceActiveFocus(Qt.MouseFocusReason)
+            control.requestToggle()
+        }
     }
 }

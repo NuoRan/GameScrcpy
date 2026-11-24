@@ -83,7 +83,7 @@ Column {
                     visible: entry.inline
                     checked: entry.value === true
                     Accessible.name: entry.modelData.title ?? ""
-                    onToggled: entry.send(!checked)
+                    onToggled: on => entry.send(on)
                 }
             }
 
@@ -142,20 +142,19 @@ Column {
                         showValue: false
                         value: sliding.numbers.position(sliding.shown)
                         Accessible.name: entry.modelData.title ?? ""
-                        onMoved: {
-                            if (pressed)
-                                entry.send(sliding.numbers.valueAt(slider.draggedValue))
-                        }
                         onPressedChanged: {
                             if (form.editor === null)
                                 return
-                            if (pressed) {
+                            if (pressed)
                                 form.editor.beginGesture()
-                                return
-                            }
-                            entry.send(sliding.numbers.valueAt(slider.draggedValue))
-                            form.editor.endGesture()
+                            else
+                                form.editor.endGesture()
                         }
+                        onMoved: value => {
+                            if (pressed)
+                                entry.send(sliding.numbers.valueAt(value))
+                        }
+                        onValueEdited: value => entry.send(sliding.numbers.valueAt(value))
                     }
 
                     NumberField {

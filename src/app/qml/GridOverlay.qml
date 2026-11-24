@@ -259,7 +259,7 @@ Item {
                 Tooltip {
                     y: release.height + Theme.space.xs
                     text: release.text
-                    visible: release.hovered && !release.down
+                    wanted: release.hovered && !release.down
                 }
 
                 contentItem: Item {
@@ -320,7 +320,7 @@ Item {
                 Tooltip {
                     y: syncCapsule.height + Theme.space.xs
                     text: qsTr("Change or stop syncing")
-                    visible: syncCapsule.hovered && !syncCapsule.down
+                    wanted: syncCapsule.hovered && !syncCapsule.down
                 }
 
                 contentItem: Item {

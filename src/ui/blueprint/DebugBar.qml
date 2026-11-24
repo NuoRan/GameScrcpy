@@ -9,11 +9,12 @@ import GameScrcpy.Controls
 Item {
     id: bar
 
+    property bool running: false
+    property bool paused: false
     property string pausedTitle: ""
     property string problem: ""
     property int othersPaused: 0
     property bool shortcutsEnabled: true
-    readonly property bool paused: state === "paused"
 
     signal continueClicked()
     signal stepOverClicked()
@@ -24,14 +25,6 @@ Item {
     objectName: "bpDebugBar"
     implicitWidth: row.implicitWidth + 2 * Theme.space.xs
     implicitHeight: Theme.size.controlSmall + 2 * Theme.space.xs
-    states: [
-        State {
-            name: "running"
-        },
-        State {
-            name: "paused"
-        }
-    ]
 
     Accessible.role: Accessible.ToolBar
     Accessible.name: pill.text
@@ -89,7 +82,7 @@ Item {
         id: face
 
         anchors.fill: parent
-        visible: bar.state !== ""
+        visible: bar.running || bar.paused
         radius: height / 2
         color: Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
         border.width: Theme.size.stroke
@@ -102,7 +95,7 @@ Item {
         anchors.centerIn: parent
         height: Theme.size.controlSmall
         spacing: Theme.space.sm
-        visible: bar.state !== ""
+        visible: bar.running || bar.paused
 
         StatusPill {
             id: pill

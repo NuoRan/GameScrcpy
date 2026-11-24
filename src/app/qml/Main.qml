@@ -35,7 +35,7 @@ Window {
         const action = DeviceManager.mainWindowCloseAction()
         close.accepted = false
         if (action === "ask") {
-            closeRemember.checked = false
+            closeRemember.checkState = Qt.Unchecked
             closeWindowDialog.quitChosen = false
             closeWindowDialog.open()
             return
@@ -735,6 +735,7 @@ Window {
             { text: qsTr("Settings"), icon: "settings-2" }
         ]
         onActivated: index => {
+            rail.currentIndex = index
             if (index === 4)
                 SettingsCatalog.enterGlobal()
         }
@@ -1018,14 +1019,14 @@ Window {
                     objectName: "closeToTray"
                     checked: !closeWindowDialog.quitChosen
                     text: qsTr("Minimize to the tray")
-                    onToggled: closeWindowDialog.quitChosen = false
+                    onToggled: on => closeWindowDialog.quitChosen = !on
                 }
 
                 RadioButton {
                     objectName: "closeQuits"
                     checked: closeWindowDialog.quitChosen
                     text: qsTr("Quit GameScrcpy")
-                    onToggled: closeWindowDialog.quitChosen = true
+                    onToggled: on => closeWindowDialog.quitChosen = on
                 }
             }
 
@@ -1034,7 +1035,7 @@ Window {
 
                 objectName: "rememberCloseChoice"
                 text: qsTr("Don't ask again")
-                onToggled: checked = !checked
+                onToggled: on => checkState = on ? Qt.Checked : Qt.Unchecked
             }
         }
 

@@ -157,7 +157,7 @@ Item {
 
                 objectName: "bpPinTip_" + side.nodeKey + "_" + (side.pin.name ?? "")
                 parent: handle
-                visible: true
+                wanted: true
                 text: side.title
                 detail: {
                     const kind = String(hint.type ?? "")

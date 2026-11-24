@@ -111,10 +111,7 @@ SettingRow {
                 current: !row.automatic && row.markValue(mark) === row.shownValue
             }))
             Accessible.name: row.title
-            onPressedChanged: {
-                if (!pressed)
-                    row.store(row.draggedValue)
-            }
+            onValueEdited: value => row.store(row.numbers.valueAt(value))
             onTickActivated: index => row.store(row.markValue(row.marks[index]))
             keyMapper: key => {
                 const next = row.keyed(key)
@@ -136,9 +133,9 @@ SettingRow {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: row.special !== undefined
                 text: row.special?.text ?? ""
-                checked: row.automatic
-                onToggled: {
-                    if (!checked)
+                checkState: row.automatic ? Qt.Checked : Qt.Unchecked
+                onToggled: on => {
+                    if (!on)
                         row.commit(row.special.value)
                     else
                         row.store(row.special.fallback / row.factor)

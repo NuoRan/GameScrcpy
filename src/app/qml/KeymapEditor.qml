@@ -564,7 +564,7 @@ Item {
             objectName: "componentTip"
             text: tile.modelData.text
             detail: (tile.modelData.tip ?? "") !== "" ? tile.modelData.tip : (tile.modelData.hint ?? "")
-            visible: tileMouse.containsMouse && !tileMouse.pressed && detail !== ""
+            wanted: tileMouse.containsMouse && !tileMouse.pressed && detail !== ""
         }
 
         MouseArea {
@@ -1710,7 +1710,7 @@ Item {
                 Tooltip {
                     objectName: "toolTip"
                     text: qsTr("Preview the keys on a screen of another shape")
-                    visible: aspectSelect.hovered && !aspectSelect.popup.visible
+                    wanted: aspectSelect.hovered && !aspectSelect.popup.visible
                 }
             },
             Text {

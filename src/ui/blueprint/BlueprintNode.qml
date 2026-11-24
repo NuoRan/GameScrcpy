@@ -573,7 +573,7 @@ Item {
 
                         objectName: "bpPinTip_" + node.key + "_" + (node.compactPin.name ?? "")
                         parent: compactArea
-                        visible: true
+                        wanted: true
                         text: (node.compactPin.label ?? "") !== "" ? node.compactPin.label : (node.info.title ?? "")
                         detail: {
                             const kind = String(hint.type ?? "")

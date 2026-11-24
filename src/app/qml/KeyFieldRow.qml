@@ -281,20 +281,19 @@ Item {
                             valueText: sliding.unit === "" ? sliding.numbers.text(sliding.dragged)
                                                            : sliding.numbers.text(sliding.dragged) + " " + sliding.unit
                             Accessible.name: cell.field.title ?? ""
-                            onMoved: {
-                                if (pressed)
-                                    sliding.store(sliding.dragged)
-                            }
                             onPressedChanged: {
                                 if (row.editor === null)
                                     return
-                                if (pressed) {
+                                if (pressed)
                                     row.editor.beginGesture()
-                                    return
-                                }
-                                sliding.store(sliding.dragged)
-                                row.editor.endGesture()
+                                else
+                                    row.editor.endGesture()
                             }
+                            onMoved: value => {
+                                if (pressed)
+                                    sliding.store(sliding.numbers.valueAt(value))
+                            }
+                            onValueEdited: value => sliding.store(sliding.numbers.valueAt(value))
                             keyMapper: key => {
                                 const direction = key === Qt.Key_Right || key === Qt.Key_Up ? 1
                                                 : key === Qt.Key_Left || key === Qt.Key_Down ? -1 : 0
@@ -406,7 +405,7 @@ Item {
                         checked: cell.field.value === true
                         enabled: cell.field.enabled !== false
                         Accessible.name: cell.field.title ?? ""
-                        onToggled: row.write(cell.field.key ?? "", !toggle.checked)
+                        onToggled: on => row.write(cell.field.key ?? "", on)
                     }
                 }
 

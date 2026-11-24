@@ -380,7 +380,7 @@ Column {
                         Tooltip {
                             text: WirelessController.pairProblem
                             detail: qsTr("adb: %1").arg(WirelessController.pairDetail)
-                            visible: pairProblemHover.hovered && WirelessController.pairDetail !== ""
+                            wanted: pairProblemHover.hovered && WirelessController.pairDetail !== ""
                         }
                     }
 
@@ -575,7 +575,7 @@ Column {
                         Tooltip {
                             text: WirelessController.problem
                             detail: qsTr("adb: %1").arg(WirelessController.detail)
-                            visible: connectProblemHover.hovered && WirelessController.detail !== ""
+                            wanted: connectProblemHover.hovered && WirelessController.detail !== ""
                         }
                     }
 
@@ -639,7 +639,7 @@ Column {
                         Tooltip {
                             text: networkBox.phoneName
                             detail: qsTr("adb: %1").arg(WirelessController.networkDetail)
-                            visible: networkHover.hovered && WirelessController.networkDetail !== ""
+                            wanted: networkHover.hovered && WirelessController.networkDetail !== ""
                         }
                     }
 

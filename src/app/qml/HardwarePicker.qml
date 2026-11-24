@@ -228,10 +228,10 @@ Item {
                                 objectName: "hardwareDeviceBox"
                                 x: Theme.space.md
                                 anchors.verticalCenter: parent.verticalCenter
-                                checked: row.ticked
+                                checkState: row.ticked ? Qt.Checked : Qt.Unchecked
                                 enabled: !row.granted
                                 Accessible.name: row.modelData.name ?? ""
-                                onToggled: dialog.toggle(row.modelData.id, !box.checked)
+                                onToggled: on => dialog.toggle(row.modelData.id, on)
                             }
 
                             Icon {

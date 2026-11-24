@@ -1,43 +1,66 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 
-T.RadioButton {
+T.Control {
     id: control
 
-    checkable: false
+    property string text
+    property bool checked: false
 
-    implicitWidth: text === "" ? Theme.size.checkbox : leftPadding + implicitContentWidth
-    implicitHeight: Math.max(Theme.size.checkbox, implicitContentHeight)
+    signal toggled(bool checked)
+
+    implicitWidth: control.text === "" ? Theme.size.checkbox : Theme.size.checkbox + Theme.space.sm + label.implicitWidth
+    implicitHeight: Math.max(Theme.size.checkbox, label.implicitHeight)
     padding: 0
-    leftPadding: text === "" ? 0 : Theme.size.checkbox + spacing
     spacing: Theme.space.sm
     hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
     font.pixelSize: Theme.type.label.size
 
     Accessible.role: Accessible.RadioButton
     Accessible.checkable: true
-    Accessible.checked: checked
+    Accessible.checked: control.checked
 
-    onClicked: {
-        if (control.checked)
-            return
-        control.toggled()
-    }
-    Accessible.onPressAction: {
+    function choose() {
         if (!control.enabled || control.checked)
             return
-        control.toggled()
+        control.toggled(true)
     }
 
-    indicator: Rectangle {
+    Keys.onSpacePressed: control.choose()
+    Keys.onReturnPressed: control.choose()
+    Keys.onEnterPressed: control.choose()
+    Accessible.onToggleAction: control.choose()
+    Accessible.onPressAction: control.choose()
+
+    contentItem: Item {
+        implicitWidth: control.width
+        implicitHeight: control.height
+    }
+
+    Text {
+        id: label
+
+        x: control.text === "" ? 0 : Theme.size.checkbox + control.spacing
+        anchors.verticalCenter: parent.verticalCenter
+        visible: control.text !== ""
+        textFormat: Text.PlainText
+        text: control.text
+        font: control.font
+        color: Theme.colors.textPrimary
+    }
+
+    Rectangle {
         id: ring
 
         x: 0
         y: (control.height - height) / 2
-        implicitWidth: Theme.size.checkbox
-        implicitHeight: Theme.size.checkbox
+        width: Theme.size.checkbox
+        height: Theme.size.checkbox
         radius: width / 2
         color: control.checked ? Theme.colors.accent : Theme.colors.bgSunken
         border.width: control.checked ? 0 : Theme.size.stroke
@@ -55,7 +78,7 @@ T.RadioButton {
             anchors.fill: parent
             radius: ring.radius
             hovered: control.hovered
-            pressed: control.down
+            pressed: tap.pressed
         }
 
         Rectangle {
@@ -73,12 +96,12 @@ T.RadioButton {
         }
     }
 
-    contentItem: Text {
-        visible: control.text !== ""
-        textFormat: Text.PlainText
-        text: control.text
-        font: control.font
-        color: Theme.colors.textPrimary
-        verticalAlignment: Text.AlignVCenter
+    TapHandler {
+        id: tap
+
+        onTapped: {
+            control.forceActiveFocus(Qt.MouseFocusReason)
+            control.choose()
+        }
     }
 }

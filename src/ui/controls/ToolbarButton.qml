@@ -35,7 +35,7 @@ T.AbstractButton {
         objectName: "toolTip"
         y: control.height + Theme.space.xs
         text: control.shortcut !== "" ? qsTr("%1 (%2)").arg(control.text).arg(control.shortcut) : control.text
-        visible: control.text !== "" && control.hovered && !control.down
+        wanted: control.text !== "" && control.hovered && !control.down
     }
 
     contentItem: Item {
