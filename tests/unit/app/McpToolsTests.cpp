@@ -588,9 +588,11 @@ TEST_CASE("R11: run_replay copies a res folder under the limit whole, with its s
         setup.run(QStringLiteral("run_replay"),
                   {{QStringLiteral("profile"), QString::fromStdWString(profile.wstring())},
                    {QStringLiteral("session"), scriptData(QStringLiteral("profile-demo/sessions/basic.json"))},
-                   {QStringLiteral("code"), QStringLiteral("log.info(1);")}});
+                   {QStringLiteral("code"), QStringLiteral("log.info(1);\nexport function start(): void {}\n")}});
     CAPTURE(textOf(given).toStdString());
     CHECK_FALSE(given.failed);
+    CHECK(textOf(given).contains(QStringLiteral("0 # log info 1")));
+    CHECK(textOf(given).endsWith(QStringLiteral("ended at 700 ms")));
 }
 
 TEST_CASE("run_replay with draft runs this client's draft, and trace returns every step")
