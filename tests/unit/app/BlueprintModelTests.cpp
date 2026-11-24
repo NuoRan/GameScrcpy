@@ -1703,6 +1703,45 @@ TEST_CASE("R10 BP-APP-178 several selected blocks align on an edge")
     CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("y")) == 100);
 }
 
+TEST_CASE("R11 BP-APP-1350 measuring a block changes its size without rebuilding the whole graph")
+{
+    const Application application;
+    FakeText text(kAlignBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    int graphs = 0;
+    QObject::connect(&model, &BlueprintModel::graphChanged, &model, [&graphs] { ++graphs; });
+
+    model.measured(alignSizes());
+    CHECK(graphs == 0);
+
+    QVariantMap wider = alignSizes();
+    wider.insert(QStringLiteral("n1"), QVariantList{500, 60});
+    model.measured(wider);
+    CHECK(graphs == 0);
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2")}, QStringLiteral("right")).isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 40);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("x")) == 420);
+}
+
+TEST_CASE("R11 BP-APP-1351 a block measured before the graph is read keeps that size once it is read")
+{
+    const Application application;
+    FakeText text(kAlignBlueprint);
+    BlueprintModel model;
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    CHECK(model.loading());
+    model.measured(alignSizes());
+    REQUIRE(waitUntilLoaded(model));
+    REQUIRE(model.ready());
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2")}, QStringLiteral("right")).isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 320);
+}
+
 TEST_CASE("R10 BP-APP-179 distributing the selected blocks leaves equal gaps")
 {
     const Application application;

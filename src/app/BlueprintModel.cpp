@@ -1465,7 +1465,7 @@ void BlueprintModel::measured(const QVariantMap& sizes)
         changed = true;
     }
     if (changed && m_bp != nullptr) {
-        rebuild(m_bp->shared());
+        m_bp->setSizes(m_measured);
     }
 }
 

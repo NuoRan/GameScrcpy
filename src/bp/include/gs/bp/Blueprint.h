@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace gs::bp {
@@ -74,6 +75,7 @@ public:
     [[nodiscard]] const std::shared_ptr<const Asset>& shared() const noexcept { return m_asset; }
     [[nodiscard]] const Context& context() const noexcept { return *m_context; }
     [[nodiscard]] const Sizes& sizes() const noexcept { return m_sizes; }
+    void setSizes(Sizes sizes) { m_sizes = std::move(sizes); }
     [[nodiscard]] bool awaitsControl() const;
     [[nodiscard]] const std::vector<Diagnostic>& diagnostics() const;
 

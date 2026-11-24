@@ -258,8 +258,6 @@ FocusScope {
         property string reason: ""
         property string selectedWire: ""
         property bool space: false
-        property var pendingSizes: ({})
-        property var reportedSizes: ({})
         property int nextFlow: 0
         property point menuAt: Qt.point(0, 0)
         property var hint: null
@@ -394,7 +392,6 @@ FocusScope {
                 nodeRows.clear()
                 wireRows.clear()
                 commentRows.clear()
-                reportedSizes = {}
                 machinePage = (canvas.graph.kind ?? "") === "machine"
             }
             nodeData = mapOf(canvas.graph.nodes)
@@ -463,27 +460,12 @@ FocusScope {
         }
 
         function noteSize(key: string, width: real, height: real) {
-            pendingSizes[key] = [Math.round(width), Math.round(height)]
-            Qt.callLater(internal.flushSizes)
+            const sizes = {}
+            sizes[key] = [Math.round(width), Math.round(height)]
+            if (nodeItems.has(key))
+                canvas.measured(sizes)
             if (canvas.pendingFocus === key && width > 0)
                 Qt.callLater(internal.focusPending)
-        }
-
-        function flushSizes() {
-            const changed = {}
-            let any = false
-            for (const key of Object.keys(pendingSizes)) {
-                const size = pendingSizes[key]
-                const last = reportedSizes[key]
-                if (nodeItems.has(key) && (!last || last[0] !== size[0] || last[1] !== size[1])) {
-                    changed[key] = size
-                    reportedSizes[key] = size
-                    any = true
-                }
-            }
-            pendingSizes = {}
-            if (any)
-                canvas.measured(changed)
         }
 
         function adopt(x: real, y: real, zoom: real) {
