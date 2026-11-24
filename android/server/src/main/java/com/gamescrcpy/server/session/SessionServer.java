@@ -12,6 +12,7 @@ import com.gamescrcpy.protocol.Messages.Ping;
 import com.gamescrcpy.protocol.Messages.Pong;
 import com.gamescrcpy.protocol.Messages.ServerGoodbye;
 import com.gamescrcpy.protocol.Messages.Welcome;
+import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.transport.ChannelRequest;
 import com.gamescrcpy.server.transport.FrameEndpoint;
 import com.gamescrcpy.server.transport.MediaEndpoint;
@@ -149,11 +150,24 @@ public final class SessionServer implements SessionTransport.Events {
                 replaced = remember(channel, media);
                 handler.channelOpened(channel, media);
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            Log.w("channel " + channel.specName() + " cannot be opened", e);
+            rejectAfterFailure(request, "the " + channel.specName() + " channel cannot be opened: " + e.getMessage());
             return;
         }
         if (replaced != null) {
             closeQuietly(replaced);
+        }
+    }
+
+    private static void rejectAfterFailure(ChannelRequest request, String message) {
+        if (request.answered()) {
+            return;
+        }
+        try {
+            request.reject(ErrorCode.INTERNAL_ERROR, message);
+        } catch (RuntimeException e) {
+            Log.w("channel rejection could not be sent: " + e.getMessage(), e);
         }
     }
 
@@ -194,9 +208,17 @@ public final class SessionServer implements SessionTransport.Events {
         final FrameEndpoint control;
         try {
             control = request.accept(welcome);
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             state = before;
             closeChannels();
+            if (!request.answered()) {
+                Log.w("the session cannot be accepted", e);
+                try {
+                    request.reject(ErrorCode.INTERNAL_ERROR, "the session cannot be accepted: " + e.getMessage());
+                } catch (RuntimeException refused) {
+                    Log.w("the session rejection could not be sent: " + refused.getMessage(), refused);
+                }
+            }
             return null;
         }
         active = control;

@@ -11,6 +11,8 @@ public interface SessionRequest {
 
     boolean proven();
 
+    boolean answered();
+
     FrameEndpoint accept(Welcome welcome) throws IOException;
 
     default FrameEndpoint acceptedBulk() {

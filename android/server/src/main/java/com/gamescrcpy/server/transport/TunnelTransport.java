@@ -168,6 +168,11 @@ public final class TunnelTransport implements SessionTransport {
         }
 
         @Override
+        public boolean answered() {
+            return done;
+        }
+
+        @Override
         public FrameEndpoint accept(Welcome welcome) throws IOException {
             answer();
             try {
@@ -217,6 +222,11 @@ public final class TunnelTransport implements SessionTransport {
         @Override
         public FrameEndpoint acceptFrames() throws IOException {
             return accepted();
+        }
+
+        @Override
+        public boolean answered() {
+            return done;
         }
 
         @Override
