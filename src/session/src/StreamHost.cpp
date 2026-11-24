@@ -48,6 +48,7 @@ public:
     bool readExact(std::span<std::uint8_t> bytes) override { return m_stream->readExact(bytes); }
     std::size_t readSome(std::span<std::uint8_t> bytes) override { return m_stream->readSome(bytes); }
     bool readTimedOut() const noexcept override { return m_stream->readTimedOut(); }
+    bool interrupted() const noexcept override { return m_stream->interrupted(); }
     std::string closedReason() const override { return m_stream->reason(); }
     void interrupt() noexcept override { m_stream->interrupt(); }
 
@@ -256,6 +257,12 @@ std::size_t TransportStream::readSome(std::span<std::uint8_t> bytes)
 bool TransportStream::readTimedOut() const noexcept
 {
     return m_readTimedOut.load(std::memory_order_relaxed);
+}
+
+bool TransportStream::interrupted() const noexcept
+{
+    const std::lock_guard lock(m_mutex);
+    return m_interrupted;
 }
 
 void TransportStream::interrupt() noexcept

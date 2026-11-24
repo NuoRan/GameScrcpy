@@ -88,6 +88,7 @@ public:
     void setSendTimeout(std::chrono::milliseconds) override {}
     void drain(SteadyClock::time_point deadline) override;
     void interrupt() noexcept override;
+    [[nodiscard]] bool interrupted() const noexcept override;
 
 private:
     DirectLink& m_link;
@@ -431,7 +432,10 @@ Expected<std::span<const std::uint8_t>, ChannelFailure> ControlChannel::receive(
         if (*frame) {
             return std::span<const std::uint8_t>(m_frame);
         }
-        if (m_link.m_closed || (m_link.m_goodbyeSent && m_link.m_controlStream.settled())) {
+        if (m_link.m_closed) {
+            return makeUnexpected(ChannelFailure{ChannelError::Interrupted});
+        }
+        if (m_link.m_goodbyeSent && m_link.m_controlStream.settled()) {
             return makeUnexpected(ChannelFailure{ChannelError::Closed});
         }
         m_link.m_controlChanged.wait(lock);
@@ -480,6 +484,12 @@ void ControlChannel::interrupt() noexcept
     m_link.close();
 }
 
+bool ControlChannel::interrupted() const noexcept
+{
+    const std::lock_guard lock(m_link.m_mutex);
+    return m_link.m_closed;
+}
+
 Expected<std::span<const std::uint8_t>, ChannelFailure> BulkChannel::receive()
 {
     std::unique_lock lock(m_link.m_mutex);
@@ -491,7 +501,10 @@ Expected<std::span<const std::uint8_t>, ChannelFailure> BulkChannel::receive()
         if (*frame) {
             return std::span<const std::uint8_t>(m_frame);
         }
-        if (m_link.m_closed || m_link.m_bulkInterrupted) {
+        if (m_link.m_bulkInterrupted) {
+            return makeUnexpected(ChannelFailure{ChannelError::Interrupted});
+        }
+        if (m_link.m_closed) {
             return makeUnexpected(ChannelFailure{ChannelError::Closed});
         }
         m_link.m_bulkChanged.wait(lock);
@@ -512,7 +525,10 @@ Expected<MediaChannel::Packet, ChannelFailure> DirectMediaChannel::receive()
     std::unique_lock lock(m_link.m_mutex);
     MediaState& media = m_link.m_media[m_channel];
     while (true) {
-        if (media.interrupted || m_link.m_closed) {
+        if (media.interrupted) {
+            return makeUnexpected(ChannelFailure{ChannelError::Interrupted});
+        }
+        if (m_link.m_closed) {
             return makeUnexpected(ChannelFailure{ChannelError::Closed});
         }
         auto delivery = m_channel == protocol::kVideoChannel ? media.video.next() : media.audio.next();

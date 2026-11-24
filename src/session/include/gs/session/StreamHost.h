@@ -33,6 +33,7 @@ public:
     [[nodiscard]] virtual bool readExact(std::span<std::uint8_t> bytes) = 0;
     [[nodiscard]] virtual std::size_t readSome(std::span<std::uint8_t> bytes) = 0;
     [[nodiscard]] virtual bool readTimedOut() const noexcept = 0;
+    [[nodiscard]] virtual bool interrupted() const noexcept = 0;
     [[nodiscard]] virtual std::string closedReason() const = 0;
     virtual void interrupt() noexcept = 0;
 };
@@ -73,6 +74,7 @@ public:
     [[nodiscard]] bool readExact(std::span<std::uint8_t> bytes);
     [[nodiscard]] std::size_t readSome(std::span<std::uint8_t> bytes);
     [[nodiscard]] bool readTimedOut() const noexcept;
+    [[nodiscard]] bool interrupted() const noexcept;
     void interrupt() noexcept;
 
 private:

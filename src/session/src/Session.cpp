@@ -581,7 +581,6 @@ private:
     void closeChannels()
     {
         GS_ASSERT_ON_THREAD(m_onSessionThread);
-        m_closing.store(true, std::memory_order_release);
         {
             const std::lock_guard lock(m_sendMutex);
             m_sendable = false;
@@ -613,7 +612,6 @@ private:
             const std::lock_guard lock(m_eventMutex);
             m_lost.reset();
         }
-        m_closing.store(false, std::memory_order_release);
     }
 
     void flush(SteadyClock::time_point deadline)
@@ -629,7 +627,10 @@ private:
         if (!m_link) {
             return;
         }
-        m_closing.store(true, std::memory_order_release);
+        {
+            const std::lock_guard lock(m_sendMutex);
+            m_sendable = false;
+        }
         std::unique_lock lock(m_eventMutex);
         if (!m_controlReaderDone) {
             m_wake.wait_until(lock, deadline, [this] { return m_controlReaderDone; });
@@ -840,7 +841,7 @@ private:
             const bool written = channel.send(batch);
             batch.clear();
             if (!written) {
-                if (!m_closing.load(std::memory_order_acquire)) {
+                if (!channel.interrupted()) {
                     std::string text = "the control connection broke while sending";
                     if (const std::string why = channel.closedReason(); !why.empty()) {
                         text += ": " + why;
@@ -882,7 +883,7 @@ private:
 
     void readerFailed(const ChannelFailure& failed, std::string_view channel)
     {
-        if (m_closing.load(std::memory_order_acquire)) {
+        if (failed.error == ChannelError::Interrupted) {
             return;
         }
         if (failed.error == ChannelError::Malformed) {
@@ -939,7 +940,6 @@ private:
     std::jthread m_audioReader;
     std::jthread m_bulkReader;
     std::atomic<std::uint32_t> m_pingNonce{0};
-    std::atomic<bool> m_closing{false};
 
     std::mutex m_sendMutex;
     std::condition_variable_any m_sendReady;

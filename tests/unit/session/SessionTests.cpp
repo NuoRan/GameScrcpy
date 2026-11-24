@@ -370,6 +370,8 @@ public:
 
     [[nodiscard]] std::string closedReason() override { return m_inner.closedReason(); }
 
+    [[nodiscard]] bool interrupted() const noexcept override { return m_inner.interrupted(); }
+
 private:
     FrameChannel& m_inner;
     Gate& m_gate;
@@ -1007,6 +1009,27 @@ TEST_CASE("a server that exits while reconnecting fails the session at once")
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Failed, 1, 2s));
     CHECK(std::chrono::steady_clock::now() - ended < 1s);
     CHECK(rig.listener.first(SessionPhase::Failed)->failure->kind == FailureKind::ServerEnded);
+}
+
+TEST_CASE("R11: a channel we interrupted is not a failure, and a channel the phone dropped is")
+{
+    Rig rig;
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.listener.phases().back() == SessionPhase::Stopped);
+    CHECK_FALSE(rig.listener.failure().has_value());
+
+    Rig dropped;
+    dropped.session->start();
+    REQUIRE(dropped.listener.waitForPhase(SessionPhase::Streaming));
+    dropped.server.dropControl();
+    REQUIRE(dropped.listener.waitForPhase(SessionPhase::Reconnecting));
+    dropped.server.setMode(FakeDeviceServer::Mode::Silent);
+    dropped.session->stop();
+    REQUIRE(dropped.listener.waitForEnd());
+    CHECK(dropped.listener.phases().back() == SessionPhase::Stopped);
 }
 
 TEST_CASE("malformed data from the server ends the session as a protocol error")
