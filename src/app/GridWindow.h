@@ -17,7 +17,6 @@
 #include <QSizeF>
 #include <QString>
 #include <QStringList>
-#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 

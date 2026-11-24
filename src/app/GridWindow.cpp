@@ -23,9 +23,7 @@
 #include <windows.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
-#include <cstdlib>
 #include <utility>
 
 namespace gs::app {
