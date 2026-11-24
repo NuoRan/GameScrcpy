@@ -1,5 +1,11 @@
 package com.gamescrcpy.server;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Looper;
 import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
@@ -144,24 +150,62 @@ public final class Main {
     }
 
     static String wirelessAddresses() {
-        final List<String> wireless = new ArrayList<>();
-        final List<String> others = new ArrayList<>();
+        final List<String> all = new ArrayList<>();
         try {
             for (NetworkInterface face : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!face.isUp() || face.isLoopback() || face.isVirtual()) {
                     continue;
                 }
-                final boolean wlan = face.getName().startsWith("wlan");
                 for (InetAddress address : Collections.list(face.getInetAddresses())) {
                     if (address instanceof Inet4Address && !address.isLinkLocalAddress()) {
-                        (wlan ? wireless : others).add(address.getHostAddress());
+                        all.add(address.getHostAddress());
                     }
                 }
             }
         } catch (SocketException | RuntimeException e) {
             Log.w("cannot list the network addresses", e);
         }
-        wireless.addAll(others);
-        return String.join(",", wireless);
+        return orderedAddresses(wifiAddresses(), all);
+    }
+
+    static String orderedAddresses(List<String> wifi, List<String> all) {
+        final List<String> ordered = new ArrayList<>(wifi);
+        for (String address : all) {
+            if (!ordered.contains(address)) {
+                ordered.add(address);
+            }
+        }
+        return String.join(",", ordered);
+    }
+
+    private static List<String> wifiAddresses() {
+        final List<String> found = new ArrayList<>();
+        final Context context = ProcessEnvironment.context();
+        final ConnectivityManager manager =
+                context != null ? context.getSystemService(ConnectivityManager.class) : null;
+        if (manager == null) {
+            Log.w("the networks of the phone cannot be listed: there is no ConnectivityManager");
+            return found;
+        }
+        try {
+            final Network active = manager.getActiveNetwork();
+            final NetworkCapabilities capabilities = active != null ? manager.getNetworkCapabilities(active) : null;
+            if (capabilities == null || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                return found;
+            }
+            final LinkProperties links = manager.getLinkProperties(active);
+            if (links == null) {
+                return found;
+            }
+            for (LinkAddress link : links.getLinkAddresses()) {
+                final InetAddress address = link.getAddress();
+                if (address instanceof Inet4Address && !address.isLinkLocalAddress()) {
+                    found.add(address.getHostAddress());
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.w("the WiFi address of the phone cannot be read", e);
+        }
+        return found;
     }
 }

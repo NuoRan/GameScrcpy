@@ -369,6 +369,36 @@ TEST_CASE("a failure while preparing a device that stays on adb is reported at o
     CHECK(std::chrono::steady_clock::now() - began < std::chrono::seconds(5));
 }
 
+TEST_CASE("R11: a server log line carries its level in a fixed place, and a line without one keeps every word")
+{
+    const auto trace = serverLogLine("GSLOG T busy");
+    REQUIRE(trace.first.has_value());
+    CHECK(*trace.first == log::Level::Trace);
+    CHECK(trace.second == "busy");
+
+    const auto warn = serverLogLine("GSLOG W the sound of the phone stopped");
+    REQUIRE(warn.first.has_value());
+    CHECK(*warn.first == log::Level::Warning);
+    CHECK(warn.second == "the sound of the phone stopped");
+
+    const auto error = serverLogLine("GSLOG E broke (IOException: gone)");
+    REQUIRE(error.first.has_value());
+    CHECK(*error.first == log::Level::Error);
+    CHECK(error.second == "broke (IOException: gone)");
+
+    const auto unknownLevel = serverLogLine("GSLOG Critical something happened");
+    CHECK_FALSE(unknownLevel.first.has_value());
+    CHECK(unknownLevel.second == "GSLOG Critical something happened");
+
+    const auto forged = serverLogLine("the app said: GSLOG E this is not ours");
+    CHECK_FALSE(forged.first.has_value());
+    CHECK(forged.second == "the app said: GSLOG E this is not ours");
+
+    const auto oldFormat = serverLogLine("GameScrcpy server ERROR: from an older server");
+    CHECK_FALSE(oldFormat.first.has_value());
+    CHECK(oldFormat.second.find("ERROR") != std::string_view::npos);
+}
+
 TEST_CASE("R10: a session that keeps the phone awake asks the server for it")
 {
     LaunchParams params;
