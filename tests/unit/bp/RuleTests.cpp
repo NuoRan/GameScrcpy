@@ -760,11 +760,11 @@ TEST_CASE("R10: a new blueprint opens with no problems")
     const gs::bp::Asset starter = gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *control);
     CHECK(gs::bp::validate(starter, *control).empty());
     auto camera = bp_test::context("controls/camera.gsbp");
-    const gs::bp::Asset ghosts = gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *camera);
-    REQUIRE_FALSE(ghosts.graphs.empty());
-    CHECK_FALSE(ghosts.graphs.front().nodes.empty());
-    CHECK(gs::bp::isGhost(ghosts.graphs.front().nodes.front()));
-    CHECK(gs::bp::validate(ghosts, *camera).empty());
+    const gs::bp::Asset looked = gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *camera);
+    REQUIRE_FALSE(looked.graphs.empty());
+    CHECK_FALSE(looked.graphs.front().nodes.empty());
+    CHECK_FALSE(gs::bp::isGhost(looked.graphs.front().nodes.front()));
+    CHECK(gs::bp::validate(looked, *camera).empty());
 }
 
 TEST_CASE("R10: a wire to a node that is gone is an error")

@@ -1,6 +1,7 @@
 #include "gs/bp/Blueprint.h"
 
 #include "gs/bp/Nodes.h"
+#include "gs/bp/Starter.h"
 #include "gs/bp/References.h"
 
 #include <algorithm>
@@ -44,17 +45,6 @@ const Node* customEvent(const Asset& asset, std::string_view key)
         }
     }
     return nullptr;
-}
-
-std::vector<std::string> controlEvents(std::string_view type)
-{
-    if (type == "Tap" || type == "LongPress" || type == "Swipe") {
-        return {"onPress"};
-    }
-    if (type == "Hold" || type == "Turbo" || type == "MultiPress") {
-        return {"onPress", "onRelease"};
-    }
-    return {};
 }
 
 std::vector<std::string> ghostEvents(const Asset& asset, const Graph& canvas, const Context& environment)
@@ -164,29 +154,14 @@ Asset Blueprint::starter(AssetKind kind, const Context& environment)
         pushNode(canvas, "n1", "event.ready", 40, 60);
         break;
     case AssetKind::Control: {
-        std::string type;
-        bool known = false;
-        for (const ControlInfo& control : environment.controls) {
-            if (!environment.ownControl.empty() && control.id == environment.ownControl) {
-                type = control.type;
-                known = true;
-            }
+        const Asset made = controlStarter(environment, environment.ownControl);
+        if (!made.graphs.empty()) {
+            asset = made;
+            return asset;
         }
-        const std::vector<std::string> events = controlEvents(type);
-        if (!events.empty()) {
-            for (std::size_t index = 0; index < events.size(); ++index) {
-                const std::string eventId = "n" + std::to_string(index * 2 + 1);
-                const std::string actionId = "n" + std::to_string(index * 2 + 2);
-                const double y = 60 + static_cast<double>(index) * 180;
-                pushNode(canvas, eventId.c_str(), "event.control", 40, y);
-                Node& event = canvas.nodes.back();
-                event.data = nlohmann::json::object();
-                event.data["event"] = events[index];
-                pushNode(canvas, actionId.c_str(), "default.action", 300, y);
-                pushWire(canvas, eventId.c_str(), "then", actionId.c_str(), "exec");
-            }
-            break;
-        }
+        const bool known = std::ranges::any_of(environment.controls, [&environment](const ControlInfo& control) {
+            return control.id == environment.ownControl;
+        });
         const std::vector<std::string> ghosts =
             known ? ghostEvents(asset, canvas, environment) : std::vector<std::string>();
         for (std::size_t index = 0; index < ghosts.size(); ++index) {

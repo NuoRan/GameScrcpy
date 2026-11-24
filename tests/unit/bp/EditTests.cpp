@@ -2,6 +2,8 @@
 
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Nodes.h>
+#include <gs/bp/Rules.h>
+#include <gs/bp/Starter.h>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
@@ -291,40 +293,120 @@ TEST_CASE("R10: the starter writes the default graph of each kind")
     CHECK(pressed.graphs.front().nodes[0].data["event"] == "onPress");
 }
 
-TEST_CASE("R10: a component blueprint without a default action starts with ghost events")
+TEST_CASE("R11: the starter of each control shape is the same thing the profile does without a blueprint")
 {
-    std::shared_ptr<Context> camera = context("controls/camera.gsbp");
-    const Asset made = Blueprint::starter(AssetKind::Control, *camera);
-    REQUIRE(made.graphs.size() == 1);
-    const Graph& canvas = made.graphs.front();
-    REQUIRE(canvas.nodes.size() == 3);
-    CHECK(canvas.wires.empty());
-    for (const Node& node : canvas.nodes) {
-        CHECK(node.type == "event.control");
-        CHECK(isGhost(node));
-        CHECK(node.x == 40);
-    }
-    CHECK(canvas.nodes[0].id == "n1");
-    CHECK(canvas.nodes[0].data["event"] == "onEnabled");
-    CHECK(canvas.nodes[0].y == 60);
-    CHECK(canvas.nodes[1].data["event"] == "onDisabled");
-    CHECK(canvas.nodes[1].y == 240);
-    CHECK(canvas.nodes[2].id == "n3");
-    CHECK(canvas.nodes[2].data["event"] == "onTurnStart");
-    CHECK(canvas.nodes[2].y == 420);
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Asset pressed = Blueprint::starter(AssetKind::Control, *hold);
+    REQUIRE(pressed.graphs.size() == 1);
+    const Graph& holdCanvas = pressed.graphs.front();
+    REQUIRE(holdCanvas.nodes.size() == 4);
+    CHECK(holdCanvas.nodes[0].type == "event.control");
+    CHECK(holdCanvas.nodes[0].data["event"] == "onPress");
+    CHECK(holdCanvas.nodes[1].type == "default.action");
+    CHECK(holdCanvas.nodes[2].data["event"] == "onRelease");
+    CHECK(holdCanvas.nodes[3].type == "default.action");
+    REQUIRE(holdCanvas.wires.size() == 2);
+    CHECK(holdCanvas.wires[0].from.node == holdCanvas.nodes[0].id);
+    CHECK(holdCanvas.wires[0].to.node == holdCanvas.nodes[1].id);
 
+    std::shared_ptr<Context> tap = context("controls/tapG.gsbp");
+    const Asset tapped = Blueprint::starter(AssetKind::Control, *tap);
+    REQUIRE(tapped.graphs.size() == 1);
+    REQUIRE(tapped.graphs.front().nodes.size() == 2);
+    CHECK(tapped.graphs.front().nodes[0].data["event"] == "onPress");
+    CHECK(tapped.graphs.front().nodes[1].type == "default.action");
+
+    std::shared_ptr<Context> camera = context("controls/camera.gsbp");
+    const Asset looked = Blueprint::starter(AssetKind::Control, *camera);
+    REQUIRE(looked.graphs.size() == 1);
+    const Graph& lookCanvas = looked.graphs.front();
+    REQUIRE(lookCanvas.nodes.size() == 4);
+    CHECK(lookCanvas.nodes[0].data["event"] == "onTurnStart");
+    CHECK(lookCanvas.nodes[2].data["event"] == "onTurnEnd");
+    for (const Node& node : lookCanvas.nodes) {
+        CHECK_FALSE(isGhost(node));
+    }
+    REQUIRE(lookCanvas.wires.size() == 2);
+}
+
+TEST_CASE("R11: each control shape gets the events it really has, and no others")
+{
     std::shared_ptr<Context> stick = context("controls/moveWASD.gsbp");
     const Asset joystick = Blueprint::starter(AssetKind::Control, *stick);
     REQUIRE(joystick.graphs.size() == 1);
     const Graph& stickCanvas = joystick.graphs.front();
-    REQUIRE(stickCanvas.nodes.size() == 3);
-    CHECK(stickCanvas.nodes[0].data["event"] == "onPress");
-    CHECK(stickCanvas.nodes[1].data["event"] == "onRelease");
-    CHECK(stickCanvas.nodes[2].data["event"] == "whileHeld");
-    CHECK(stickCanvas.wires.empty());
+    REQUIRE(stickCanvas.nodes.size() == 2);
+    CHECK(stickCanvas.nodes[0].data["event"] == "onDirectionChange");
+    CHECK(stickCanvas.nodes[1].type == "default.action");
+    CHECK(stickCanvas.wires.size() == 1);
+
+    std::shared_ptr<Context> turbo = context("controls/turboMouseLeft.gsbp");
+    const Asset burst = Blueprint::starter(AssetKind::Control, *turbo);
+    REQUIRE(burst.graphs.size() == 1);
+    REQUIRE(burst.graphs.front().nodes.size() == 4);
+    CHECK(burst.graphs.front().nodes[0].data["event"] == "onPress");
+    CHECK(burst.graphs.front().nodes[2].data["event"] == "onRelease");
+
+    for (const std::string& module : {"controls/holdF.gsbp", "controls/tapG.gsbp", "controls/turboMouseLeft.gsbp",
+                                      "controls/moveWASD.gsbp", "controls/camera.gsbp"}) {
+        std::shared_ptr<Context> each = context(module);
+        const Asset made = Blueprint::starter(AssetKind::Control, *each);
+        CHECK(validate(made, *each).empty());
+        const ControlInfo* info = nullptr;
+        for (const ControlInfo& candidate : each->controls) {
+            if (candidate.id == each->ownControl) {
+                info = &candidate;
+            }
+        }
+        REQUIRE(info != nullptr);
+        int events = 0;
+        for (const Node& node : made.graphs.front().nodes) {
+            if (node.type == "event.control") {
+                ++events;
+                CHECK(each->api->member(info->type, node.data["event"].get<std::string>()) != nullptr);
+            }
+        }
+        CHECK(events > 0);
+    }
 }
 
-TEST_CASE("R10: a control blueprint made before its component is known fills in the ghost events when it arrives")
+TEST_CASE("R11: a starter is recognised as unchanged, and any edit is not")
+{
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Asset made = Blueprint::starter(AssetKind::Control, *hold);
+    CHECK(isControlStarter(made, *hold));
+    CHECK(isControlStarter(parse(writeAsset(made)), *hold));
+
+    Asset edited = made;
+    edited.graphs.front().nodes.pop_back();
+    CHECK_FALSE(isControlStarter(edited, *hold));
+
+    Asset renamed = made;
+    renamed.graphs.front().nodes[0].data["event"] = "onRelease";
+    CHECK_FALSE(isControlStarter(renamed, *hold));
+
+    Asset moved = made;
+    moved.graphs.front().nodes[0].x = 41;
+    CHECK_FALSE(isControlStarter(moved, *hold));
+
+    const Asset library = Blueprint::starter(AssetKind::Library, *hold);
+    CHECK_FALSE(isControlStarter(library, *hold));
+
+    std::shared_ptr<Context> camera = context("controls/camera.gsbp");
+    const Asset looked = Blueprint::starter(AssetKind::Control, *camera);
+    CHECK(isControlStarter(looked, *camera));
+    CHECK(writeAsset(looked) != writeAsset(made));
+
+    Asset retitled = looked;
+    retitled.graphs.front().comments.front().title = "Mine";
+    CHECK_FALSE(isControlStarter(retitled, *camera));
+
+    Asset widened = looked;
+    widened.graphs.front().comments.front().width = 900;
+    CHECK_FALSE(isControlStarter(widened, *camera));
+}
+
+TEST_CASE("R11: a control blueprint made before its component is known fills in its default logic when it arrives")
 {
     std::shared_ptr<Context> blind = context("controls/camera.gsbp");
     blind->controls.clear();
@@ -341,8 +423,8 @@ TEST_CASE("R10: a control blueprint made before its component is known fills in 
     Blueprint healed(std::make_shared<const Asset>(empty), std::move(ready));
     CHECK_FALSE(healed.awaitsControl());
     REQUIRE(healed.asset().graphs.size() == 1);
-    REQUIRE(healed.asset().graphs.front().nodes.size() == 3);
-    CHECK(healed.asset().graphs.front().nodes.front().data["event"] == "onEnabled");
+    REQUIRE(healed.asset().graphs.front().nodes.size() == 4);
+    CHECK(healed.asset().graphs.front().nodes.front().data["event"] == "onTurnStart");
     CHECK_FALSE(healed.graph("g1", {}).contains("awaitingComponent"));
 }
 
