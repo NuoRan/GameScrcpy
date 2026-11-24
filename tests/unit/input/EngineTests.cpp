@@ -1029,7 +1029,7 @@ TEST_CASE("the engine tells logic about the user's key presses, variables and sw
 
 TEST_CASE("R11: a stick that goes through zero keeps one finger down and only moves it (ADR-0137)")
 {
-    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,0.7],
+    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,-0.3],
                               "inputs":{"up":"KeyW","down":"KeyS","left":"KeyA","right":"KeyD"}}])");
     h.engine.buttonDown(source("KeyA"), ms(0));
     const std::uint8_t stick = lastPoint(h.recorder).pointerId;
@@ -1074,7 +1074,7 @@ TEST_CASE("R11: a stick that goes through zero keeps one finger down and only mo
 
 TEST_CASE("R11: tapping one direction key over and over presses at the centre and shows the direction in a frame of its own every time (ADR-0137)")
 {
-    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,0.7],
+    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,-0.3],
                               "inputs":{"up":"KeyW","left":"KeyA","right":"KeyD"}}])");
     Microseconds now{0};
     for (int round = 0; round < 10; ++round) {
@@ -1106,7 +1106,7 @@ TEST_CASE("R11: tapping one direction key over and over presses at the centre an
 
 TEST_CASE("R11: a key let go in the same tick it is pressed still shows the direction in a frame of its own (ADR-0137)")
 {
-    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,0.7],
+    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,-0.3],
                               "inputs":{"up":"KeyW"}}])");
     h.engine.buttonDown(source("KeyW"), ms(0));
     h.engine.buttonUp(source("KeyW"), ms(12));

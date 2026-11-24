@@ -4,6 +4,7 @@
 #include <functional>
 #include <optional>
 #include <set>
+#include <span>
 #include <utility>
 
 namespace gs::ext {
@@ -100,11 +101,28 @@ bool acceptedByAll(const Choice& chosen, std::string_view id, const Version& ver
     });
 }
 
+std::vector<std::string> movedAcross(std::span<const Choice> states)
+{
+    std::set<std::string, std::less<>> moved;
+    for (const Choice& state : states) {
+        for (const Choice& other : states) {
+            for (const auto& [id, manifest] : state) {
+                const auto found = other.find(id);
+                if (found == other.end() || found->second != manifest) {
+                    moved.insert(id);
+                }
+            }
+        }
+    }
+    return {moved.begin(), moved.end()};
+}
+
 std::optional<Choice> choose(const Catalog& catalog, const std::vector<std::string>& enabled,
                              std::vector<std::string>& changing)
 {
-    Choice chosen;
+    std::vector<Choice> seen(1);
     for (int round = 0; round < kMaxRounds; ++round) {
+        const Choice& chosen = seen.back();
         Choice next;
         for (const std::string& id : closure(catalog, chosen, enabled)) {
             const auto found = catalog.find(id);
@@ -117,22 +135,15 @@ std::optional<Choice> choose(const Catalog& catalog, const std::vector<std::stri
             next.emplace(id, accepted != found->second.end() ? *accepted : found->second.front());
         }
         if (next == chosen) {
-            return chosen;
+            return next;
         }
-        changing.clear();
-        for (const auto& [id, manifest] : next) {
-            const auto before = chosen.find(id);
-            if (before == chosen.end() || before->second != manifest) {
-                changing.push_back(id);
-            }
+        if (const auto again = std::ranges::find(seen, next); again != seen.end()) {
+            changing = movedAcross(std::span<const Choice>(again, seen.end()));
+            return std::nullopt;
         }
-        for (const auto& [id, manifest] : chosen) {
-            if (!next.contains(id)) {
-                changing.push_back(id);
-            }
-        }
-        chosen = std::move(next);
+        seen.push_back(std::move(next));
     }
+    changing = movedAcross(std::span<const Choice>(seen.end() - 2, seen.end()));
     return std::nullopt;
 }
 

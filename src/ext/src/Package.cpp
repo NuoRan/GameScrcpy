@@ -274,11 +274,11 @@ bool restoreInterrupted(const fs::path& root, const fs::path& staging, std::stri
     const fs::path backup = staging / pathOf(journalName.substr(0, journalName.size() - kRestoreSuffix.size()));
     const fs::path target = root / pathOf(relative);
     std::error_code error;
-    const bool copied = fs::is_directory(backup, error);
-    if (error) {
+    const fs::file_status backupStatus = fs::status(backup, error);
+    if (error && backupStatus.type() != fs::file_type::not_found) {
         return keep(Code::FolderUnreadable, backup, error.message());
     }
-    if (!copied) {
+    if (backupStatus.type() != fs::file_type::directory) {
         problems.push_back({Severity::Error, Code::InstallMismatch, std::string(journalName),
                             "the old version recorded for " + relative + " is gone"});
         return false;

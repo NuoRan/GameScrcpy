@@ -402,7 +402,7 @@ TEST_CASE("adb client: a stop request ends a wireless wait at once")
     const auto result = pairing.get();
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
     REQUIRE_FALSE(result);
-    CHECK(result.error().kind == AdbErrorKind::Io);
+    CHECK(result.error().kind == AdbErrorKind::Cancelled);
 }
 
 TEST_CASE("adb client: wireless services that mDNS discovery sees")

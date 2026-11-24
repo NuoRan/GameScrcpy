@@ -299,16 +299,21 @@ TEST_CASE("ADR-0114: a press goes out without waiting and a merged move reports 
 
     clock.set(Microseconds{2'000});
     builder.move(0, {0.6, 0.5});
+    builder.flush(Microseconds{2'000}, sink);
+    REQUIRE(sink.sent.size() == 2);
+
     clock.set(Microseconds{3'000});
     builder.move(0, {0.7, 0.5});
-    builder.flush(Microseconds{3'000}, sink);
-    CHECK(sink.sent.size() == 1);
+    clock.set(Microseconds{4'000});
+    builder.move(0, {0.8, 0.5});
+    builder.flush(Microseconds{4'000}, sink);
+    CHECK(sink.sent.size() == 2);
 
-    const Microseconds sentAt = Microseconds{1'000} + kTick;
+    const Microseconds sentAt = Microseconds{2'000} + kTick;
     builder.flush(sentAt, sink);
-    REQUIRE(sink.sent.size() == 2);
-    REQUIRE(sink.waits.size() == 2);
-    CHECK(sink.waits[1] == sentAt - Microseconds{2'000});
+    REQUIRE(sink.sent.size() == 3);
+    REQUIRE(sink.waits.size() == 3);
+    CHECK(sink.waits[2] == sentAt - Microseconds{3'000});
 }
 
 TEST_CASE("ADR-0114: with the wakeups kept, a frame's wait never exceeds the tick")
