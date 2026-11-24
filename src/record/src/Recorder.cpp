@@ -174,8 +174,8 @@ struct Recorder::State {
                                         operations.end());
             }
             const Steady::time_point began = Steady::now();
-            const std::error_code error =
-                platform::writeFileAtomically(options.folder / pathOf(kSessionFile), script::writeSession(draft));
+            const std::error_code error = platform::writeFileAtomically(
+                options.folder / pathOf(kSessionFile), script::writeSession(draft), platform::WhenBusy::Wait);
             if (error) {
                 const std::scoped_lock lock(mutex);
                 fail(RecordingProblem::SessionUnwritable, "the recording's session could not be written to the disk");

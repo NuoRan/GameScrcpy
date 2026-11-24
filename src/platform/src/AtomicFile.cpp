@@ -255,9 +255,15 @@ std::error_code readFile(const std::filesystem::path& file, std::size_t mostByte
     }
 }
 
-std::error_code writeFileAtomically(const std::filesystem::path& target, std::string_view contents) noexcept
+std::error_code writeFileAtomically(const std::filesystem::path& target, std::string_view contents,
+                                    WhenBusy busy) noexcept
 {
     try {
+        if (busy == WhenBusy::GiveUp) {
+            std::filesystem::path temporary = target;
+            temporary += L".tmp";
+            return writeOnce(target, temporary, contents);
+        }
         std::filesystem::path temporary = target;
         temporary += L".tmp";
         return patiently([&] { return writeOnce(target, temporary, contents); });
@@ -300,17 +306,24 @@ std::error_code flushTree(const std::filesystem::path& directory) noexcept
     }
 }
 
-std::error_code replaceFile(const std::filesystem::path& from, const std::filesystem::path& to) noexcept
+std::error_code replaceFile(const std::filesystem::path& from, const std::filesystem::path& to,
+                            WhenBusy busy) noexcept
 {
     try {
+        if (busy == WhenBusy::GiveUp) {
+            return replaceOnce(from, to);
+        }
         return patiently([&] { return replaceOnce(from, to); });
     } catch (const std::bad_alloc&) {
         return std::make_error_code(std::errc::not_enough_memory);
     }
 }
 
-std::error_code removeFile(const std::filesystem::path& file) noexcept
+std::error_code removeFile(const std::filesystem::path& file, WhenBusy busy) noexcept
 {
+    if (busy == WhenBusy::GiveUp) {
+        return removeOnce(file);
+    }
     return patiently([&] { return removeOnce(file); });
 }
 

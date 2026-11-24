@@ -85,6 +85,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QScreen>
+#include <QSet>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QUrl>
@@ -4487,13 +4488,13 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
     }
     m_library = library;
     if (m_library != nullptr) {
-        connect(m_library, &ProfileLibrary::entriesChanged, this, [this] { refreshProfiles({}); });
-        connect(m_library, &ProfileLibrary::profileChanged, this, &DeviceManager::refreshProfiles);
+        connect(m_library, &ProfileLibrary::entriesChanged, this,
+                [this](const QStringList& changed) { refreshRows(changed, false); });
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
         connect(m_library, &ProfileLibrary::scanProblemChanged, this,
                 [this] { libraryProblem(tr("The profiles could not be read"), m_library->scanProblem()); });
     }
-    refreshProfiles({});
+    refreshAllProfiles();
 }
 
 void DeviceManager::libraryProblem(const QString& title, const QString& text)
@@ -7676,7 +7677,17 @@ void DeviceManager::usbChanged()
     if (!m_rows.empty()) {
         emit dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
     }
+    const int candidates = static_cast<int>(plan.candidates.size());
+    if (candidates != m_usbCandidates) {
+        m_usbCandidates = candidates;
+        emit setupChanged();
+    }
     publishCounts();
+}
+
+int DeviceManager::usbCandidates() const
+{
+    return m_usbCandidates;
 }
 
 QString DeviceManager::busyText() const
@@ -7700,13 +7711,35 @@ void DeviceManager::syncInputProfile()
     m_input->setProfile(m_inputProfile, same);
 }
 
-void DeviceManager::refreshProfiles(const QString& changed)
+void DeviceManager::refreshRows(const QStringList& changed, bool everything)
 {
+    if (!everything && changed.isEmpty()) {
+        return;
+    }
+    QSet<QString> apps;
+    bool removed = false;
+    if (m_library != nullptr) {
+        for (const QString& id : changed) {
+            if (const ProfileEntry* entry = m_library->find(id); entry != nullptr) {
+                if (!entry->app.isEmpty()) {
+                    apps.insert(entry->app);
+                }
+            } else {
+                removed = true;
+            }
+        }
+    }
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
-        if (!row.profileId.isEmpty() && m_library != nullptr && (changed.isEmpty() || row.profileId == changed)) {
-            const ProfileEntry* entry = m_library->find(row.profileId);
-            if (entry == nullptr) {
+        const bool usesChanged = everything || (!row.profileId.isEmpty() && changed.contains(row.profileId));
+        const bool editsChanged = !everything && !row.editingId.isEmpty() && changed.contains(row.editingId);
+        const bool linkedChanged =
+            !everything && !row.foregroundApp.isEmpty() && (removed || apps.contains(row.foregroundApp));
+        if (!usesChanged && !editsChanged && !linkedChanged) {
+            continue;
+        }
+        if (usesChanged && !row.profileId.isEmpty() && m_library != nullptr) {
+            if (m_library->find(row.profileId) == nullptr) {
                 row.profileId.clear();
                 row.profile.reset();
                 applyProfile(row);
@@ -7717,8 +7750,9 @@ void DeviceManager::refreshProfiles(const QString& changed)
             }
         }
         if (ProfileEditor* editor = row.mirror != nullptr ? row.mirror->editor() : nullptr;
-            editor != nullptr && !changed.isEmpty() && row.editingId == changed && m_library != nullptr) {
-            if (const std::shared_ptr<const input::Profile> latest = m_library->profile(changed); latest != nullptr) {
+            editor != nullptr && editsChanged && m_library != nullptr) {
+            if (const std::shared_ptr<const input::Profile> latest = m_library->profile(row.editingId);
+                latest != nullptr) {
                 if (editor->dirty()) {
                     editor->renameProfile(QString::fromStdString(latest->meta.name));
                 } else {
@@ -7726,11 +7760,14 @@ void DeviceManager::refreshProfiles(const QString& changed)
                 }
             }
         }
-        if (row.mirror != nullptr) {
-            syncLogic(row);
-            followApp(row);
-            offerStart(row);
+        if (row.mirror == nullptr) {
+            continue;
         }
+        if (usesChanged || editsChanged) {
+            syncLogic(row);
+        }
+        followApp(row);
+        offerStart(row);
         rowChanged(static_cast<int>(i));
     }
     syncInputProfile();
@@ -8418,6 +8455,16 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         if (mirror != nullptr) {
             mirror->showToast(tr("On the phone, allow GameScrcpy Companion to display over other apps"),
                               QStringLiteral("smartphone"));
+        }
+        return;
+    case CompanionEvent::NotificationsRefused:
+        qWarning("companion on %s cannot post notifications: %s", qUtf8Printable(row.name()),
+                 notice.detail.c_str());
+        if (mirror != nullptr) {
+            mirror->showToast(
+                tr("GameScrcpy Companion cannot show its notifications on the phone; allow notifications for it in "
+                   "the phone's settings"),
+                QStringLiteral("triangle-alert"));
         }
         return;
     case CompanionEvent::Connected:

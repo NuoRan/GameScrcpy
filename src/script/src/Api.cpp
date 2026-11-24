@@ -3959,7 +3959,9 @@ constexpr Failure kHardwareOpenFailures[] = {
 };
 constexpr Param kHardwareForgetParams[] = {{"id", "string", "The id of an allowed device."}};
 constexpr Failure kHardwareForgetFailures[] = {
-    {"GS-API-085", "the id is not a string that is not empty", "Pass the id of a device from hardware.list()."},
+    {"GS-API-085", "the id is not a string that is not empty, or no granted device has that id",
+     "Pass the id of a device from hardware.list(), or one the user allowed earlier; a device the user removed "
+     "cannot be given up twice."},
     kHardwarePermissionFailure,
 };
 constexpr Param kHardwareClaimParams[] = {

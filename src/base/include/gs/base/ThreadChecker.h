@@ -45,10 +45,6 @@ ThreadCheckFailureHandler setThreadCheckFailureHandler(ThreadCheckFailureHandler
 
 }
 
-#if defined(NDEBUG)
-#define GS_ASSERT_ON_THREAD(checker) static_cast<void>(sizeof(checker))
-#else
 #define GS_ASSERT_ON_THREAD(checker)                                                               \
     ((checker).isCurrent() ? static_cast<void>(0)                                                  \
                            : ::gs::detail::threadCheckFailed(__FILE__, __LINE__))
-#endif

@@ -141,10 +141,11 @@ std::error_code rememberPublisher(const fs::path& root, std::string_view id, con
     if (error) {
         return error;
     }
-    if (const std::error_code written = platform::writeFileAtomically(file, minisignPublicKeyFile(key))) {
+    if (const std::error_code written =
+            platform::writeFileAtomically(file, minisignPublicKeyFile(key), platform::WhenBusy::Wait)) {
         return written;
     }
-    return platform::writeFileAtomically(pinned, minisignKeyId(key) + "\n");
+    return platform::writeFileAtomically(pinned, minisignKeyId(key) + "\n", platform::WhenBusy::Wait);
 }
 
 std::error_code forgetPublisher(const fs::path& root, std::string_view id)
@@ -181,7 +182,8 @@ std::error_code restorePublisher(const fs::path& root, std::string_view id, cons
     if (error) {
         return error;
     }
-    return platform::writeFileAtomically(pinned, before.keyId.value_or(std::string()) + "\n");
+    return platform::writeFileAtomically(pinned, before.keyId.value_or(std::string()) + "\n",
+                                        platform::WhenBusy::Wait);
 }
 
 gs::Expected<PublisherKey, Diagnostic> publisherOf(const fs::path& root, std::string_view id)

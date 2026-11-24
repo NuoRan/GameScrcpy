@@ -53,6 +53,7 @@ enum class CompanionEvent : std::uint8_t {
     InstallNeeded,
     Installing,
     PermissionNeeded,
+    NotificationsRefused,
     Connected,
     OverlayChanged,
     OverlayProblem,
@@ -154,6 +155,7 @@ private:
     void grantOverlay(const std::stop_token& stop);
     [[nodiscard]] std::optional<std::string> readCurrentIme(const std::stop_token& stop);
     [[nodiscard]] std::optional<std::string> readEnabledImes(const std::stop_token& stop);
+    void grantNotifications(const std::stop_token& stop);
     void openPermissionPage(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> launch(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> handshake(

@@ -552,7 +552,7 @@ private:
             if (!kept) {
                 std::filesystem::create_directories(next.path.parent_path(), error);
                 if (!error) {
-                    error = platform::writeFileAtomically(next.path, next.contents);
+                    error = platform::writeFileAtomically(next.path, next.contents, platform::WhenBusy::Wait);
                 }
                 const bool busy = platform::fileBusy(error);
                 if (error) {
@@ -580,7 +580,7 @@ private:
     {
         std::filesystem::path bad = path;
         bad += L".bad";
-        const std::error_code moved = platform::replaceFile(path, bad);
+        const std::error_code moved = platform::replaceFile(path, bad, platform::WhenBusy::Wait);
         if (!moved) {
             qWarning("logic store %s is kept with .bad added to its name", qUtf8Printable(pathText(path)));
             return true;

@@ -587,7 +587,7 @@ Expected<ExportedVideo, std::string> exportSegment(const std::filesystem::path& 
         std::filesystem::remove(part, ignored);
         return makeUnexpected(std::move(problem));
     }
-    if (const std::error_code moved = platform::replaceFile(part, file)) {
+    if (const std::error_code moved = platform::replaceFile(part, file, platform::WhenBusy::Wait)) {
         std::error_code ignored;
         std::filesystem::remove(part, ignored);
         return makeUnexpected("the video cannot be saved as " + utf8Of(file) + ": " + moved.message());

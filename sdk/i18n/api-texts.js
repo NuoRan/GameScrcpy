@@ -830,8 +830,8 @@ QT_TRANSLATE_NOOP("ScriptApi", "Use the values SerialOptions describes, and clos
 QT_TRANSLATE_NOOP("ScriptApi", "the serial options are not possible, or this logic already has 16 devices open");
 QT_TRANSLATE_NOOP("ScriptApi", "Gives up the permission to use a device, as its remove button on the Extensions page does; the device closes if it is open.");
 QT_TRANSLATE_NOOP("ScriptApi", "The id of an allowed device.");
-QT_TRANSLATE_NOOP("ScriptApi", "Pass the id of a device from hardware.list().");
-QT_TRANSLATE_NOOP("ScriptApi", "the id is not a string that is not empty");
+QT_TRANSLATE_NOOP("ScriptApi", "Pass the id of a device from hardware.list(), or one the user allowed earlier; a device the user removed cannot be given up twice.");
+QT_TRANSLATE_NOOP("ScriptApi", "the id is not a string that is not empty, or no granted device has that id");
 QT_TRANSLATE_NOOP("ScriptApi", "Tells other extensions and GameScrcpy's own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made inside a task ends with that task, unless options.scope is \"logic\", which keeps it until hardware.release() or the logic stops.");
 QT_TRANSLATE_NOOP("ScriptApi", "The hardware: serial:COM9, ble:AA:BB:CC:DD:EE:FF, hid: and the device path, or usb:vid:pid:serial number in hexadecimal, such as usb:2341:0043:A1B2.");
 QT_TRANSLATE_NOOP("ScriptApi", "Whether to wait for whoever holds it, and how to let it go to others.");

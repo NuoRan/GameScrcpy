@@ -61,6 +61,10 @@ UsbPlan planUsbPhones(const std::vector<platform::UsbPhone>& phones, const std::
 {
     UsbPlan plan;
     for (std::size_t phone = 0; phone < phones.size(); ++phone) {
+        if (phones[phone].candidate) {
+            plan.candidates.push_back(phone);
+            continue;
+        }
         bool matched = false;
         for (std::size_t row = 0; row < adb.size(); ++row) {
             if (matchesUsbPhone(phones[phone], adb[row])) {

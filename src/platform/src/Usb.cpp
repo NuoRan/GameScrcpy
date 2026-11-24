@@ -18,6 +18,7 @@
 #include <cwchar>
 #include <cwctype>
 #include <format>
+#include <mutex>
 #include <string_view>
 #include <utility>
 
@@ -202,10 +203,15 @@ std::wstring deviceText(HDEVINFO set, SP_DEVINFO_DATA& info, const DEVPROPKEY& k
 
 libusb_context* usbContext()
 {
-    static libusb_context* const context = [] {
+    static std::mutex mutex;
+    static libusb_context* context = nullptr;
+    const std::scoped_lock lock(mutex);
+    if (context == nullptr) {
         libusb_context* made = nullptr;
-        return libusb_init_context(&made, nullptr, 0) == LIBUSB_SUCCESS ? made : nullptr;
-    }();
+        if (libusb_init_context(&made, nullptr, 0) == LIBUSB_SUCCESS) {
+            context = made;
+        }
+    }
     return context;
 }
 
@@ -234,7 +240,12 @@ std::optional<UsbInstance> usbInstanceOf(std::wstring_view instanceId)
 
 bool mayBeUsbPhone(const UsbFunctions& functions, bool accessory) noexcept
 {
-    return functions.adb || functions.mtp || accessory || (functions.vendor && functions.winUsb);
+    return functions.adb || functions.mtp || accessory;
+}
+
+bool mayBeUsbPhoneCandidate(const UsbFunctions& functions) noexcept
+{
+    return !mayBeUsbPhone(functions, false) && functions.vendor && functions.winUsb;
 }
 
 std::optional<std::vector<std::uint8_t>> usbPortChainOf(std::wstring_view locationPath)
@@ -299,9 +310,10 @@ std::vector<UsbPhone> listUsbPhones()
         const UsbFunctions functions = functionsOf(info.DevInst);
         const bool accessory = instance->vendorId == kGoogle && instance->productId >= kFirstAccessory &&
                                instance->productId <= kLastAccessory;
-        if (!mayBeUsbPhone(functions, accessory)) {
-            log::debug(kLog, "USB device {} (VID_{:04X} PID_{:04X}) left out: no ADB or MTP interface, and no vendor "
-                             "interface with the WinUSB driver",
+        const bool candidate = !mayBeUsbPhone(functions, accessory) && mayBeUsbPhoneCandidate(functions);
+        if (!mayBeUsbPhone(functions, accessory) && !candidate) {
+            log::debug(kLog, "USB device {} (VID_{:04X} PID_{:04X}) left out: it has no ADB, MTP or accessory "
+                             "interface, and no vendor interface with the WinUSB driver either",
                        narrow(id.data()), instance->vendorId, instance->productId);
             continue;
         }
@@ -339,6 +351,7 @@ std::vector<UsbPhone> listUsbPhones()
                           .driver = functions.winUsb ? UsbDriver::Ready : UsbDriver::Missing,
                           .debugging = functions.adb,
                           .temporarySerial = temporary,
+                          .candidate = candidate,
                           .portNumbers = portChain.value_or(std::vector<std::uint8_t>{})});
     }
     SetupDiDestroyDeviceInfoList(set);

@@ -1278,6 +1278,56 @@ void ProfileLibrary::reload()
             changed.append(id);
         }
     }
+    QStringList listed;
+    QVariantList next;
+    next.reserve(static_cast<qsizetype>(entries.size()));
+    for (const ProfileEntry& entry : entries) {
+        listed.append(entry.id);
+        next.append(QVariantMap{{QStringLiteral("id"), entry.id},
+                                {QStringLiteral("name"), entry.name},
+                                {QStringLiteral("app"), entry.app},
+                                {QStringLiteral("portrait"), entry.portrait},
+                                {QStringLiteral("controls"), entry.controls},
+                                {QStringLiteral("warnings"), entry.warnings},
+                                {QStringLiteral("error"), entry.error},
+                                {QStringLiteral("markers"), entry.markers},
+                                {QStringLiteral("modified"), entry.modified},
+                                {QStringLiteral("readOnly"), entry.readOnly()},
+                                {QStringLiteral("extensionName"), entry.extensionName},
+                                {QStringLiteral("version"), entry.version},
+                                {QStringLiteral("patchedBy"), entry.patchedBy},
+                                {QStringLiteral("conflicts"), entry.conflicts},
+                                {QStringLiteral("userPatch"), entry.userPatch},
+                                {QStringLiteral("userEdits"), entry.userEdits},
+                                {QStringLiteral("userPatchProblem"), entry.userPatchProblem},
+                                {QStringLiteral("folder"), !entry.folder.empty()},
+                                {QStringLiteral("logic"), entry.logic}});
+    }
+    const auto touch = [&changed](const QString& id) {
+        if (!id.isEmpty() && !changed.contains(id)) {
+            changed.append(id);
+        }
+    };
+    QHash<QString, QVariantMap> wasListed;
+    for (const QVariant& row : m_list) {
+        const QVariantMap map = row.toMap();
+        const QString id = map.value(QStringLiteral("id")).toString();
+        if (!id.isEmpty()) {
+            wasListed.insert(id, map);
+        }
+    }
+    for (qsizetype at = 0; at < next.size(); ++at) {
+        const QString id = listed.at(at);
+        const auto before = wasListed.constFind(id);
+        if (before == wasListed.constEnd() || *before != next.at(at).toMap()) {
+            touch(id);
+        }
+    }
+    for (const QString& id : wasListed.keys()) {
+        if (!listed.contains(id)) {
+            touch(id);
+        }
+    }
     for (ProfileEntry& entry : entries) {
         const ProfileEntry* old = find(entry.id);
         const auto before = m_contents.find(entry.id);
@@ -1288,28 +1338,7 @@ void ProfileLibrary::reload()
     }
     m_entries = std::move(entries);
     m_contents = std::move(contents);
-    m_list.clear();
-    for (const ProfileEntry& entry : m_entries) {
-        m_list.append(QVariantMap{{QStringLiteral("id"), entry.id},
-                                  {QStringLiteral("name"), entry.name},
-                                  {QStringLiteral("app"), entry.app},
-                                  {QStringLiteral("portrait"), entry.portrait},
-                                  {QStringLiteral("controls"), entry.controls},
-                                  {QStringLiteral("warnings"), entry.warnings},
-                                  {QStringLiteral("error"), entry.error},
-                                  {QStringLiteral("markers"), entry.markers},
-                                  {QStringLiteral("modified"), entry.modified},
-                                  {QStringLiteral("readOnly"), entry.readOnly()},
-                                  {QStringLiteral("extensionName"), entry.extensionName},
-                                  {QStringLiteral("version"), entry.version},
-                                  {QStringLiteral("patchedBy"), entry.patchedBy},
-                                  {QStringLiteral("conflicts"), entry.conflicts},
-                                  {QStringLiteral("userPatch"), entry.userPatch},
-                                  {QStringLiteral("userEdits"), entry.userEdits},
-                                  {QStringLiteral("userPatchProblem"), entry.userPatchProblem},
-                                  {QStringLiteral("folder"), !entry.folder.empty()},
-                                  {QStringLiteral("logic"), entry.logic}});
-    }
+    m_list = std::move(next);
 
     const QStringList watched = m_watcher.files() + m_watcher.directories();
     if (!watched.isEmpty()) {
@@ -1327,7 +1356,7 @@ void ProfileLibrary::reload()
             m_watcher.addPath(pathText(entry.folder));
         }
     }
-    emit entriesChanged();
+    emit entriesChanged(changed);
     for (const QString& id : changed) {
         emit profileChanged(id);
     }

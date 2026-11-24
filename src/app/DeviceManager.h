@@ -153,6 +153,7 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(bool adbStarting READ adbStarting NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString renderNotice READ renderNotice NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString renderDetail READ renderDetail NOTIFY setupChanged FINAL)
+    Q_PROPERTY(int usbCandidates READ usbCandidates NOTIFY setupChanged FINAL)
     Q_PROPERTY(QAbstractItemModel* sorted READ sorted CONSTANT FINAL)
     Q_PROPERTY(int deviceCount READ deviceCount NOTIFY countsChanged FINAL)
     Q_PROPERTY(int mirroringCount READ mirroringCount NOTIFY countsChanged FINAL)
@@ -229,6 +230,7 @@ public:
     [[nodiscard]] bool adbStarting() const { return m_adbStarting; }
     [[nodiscard]] QString renderNotice() const { return m_renderNotice; }
     [[nodiscard]] QString renderDetail() const { return m_renderDetail; }
+    [[nodiscard]] int usbCandidates() const;
     [[nodiscard]] QAbstractItemModel* sorted() { return &m_sorted; }
     [[nodiscard]] int deviceCount() const;
     [[nodiscard]] int mirroringCount() const;
@@ -678,7 +680,8 @@ private:
     bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
     void attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name);
     [[nodiscard]] QString busyText() const;
-    void refreshProfiles(const QString& changed);
+    void refreshAllProfiles();
+    void refreshRows(const QStringList& changed, bool everything);
     void forgetProfile(const QString& id);
     void foregroundApp(const QString& serial, const QString& package, bool game);
     void followApp(Row& row);
@@ -935,6 +938,7 @@ private:
     bool m_adbStarting = false;
     QString m_renderNotice;
     QString m_renderDetail;
+    int m_usbCandidates = 0;
     QTimer m_statsTimer;
     QTimer m_offlineGrace;
     adb::TrackerUpdate m_lastDevices;

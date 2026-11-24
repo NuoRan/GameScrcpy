@@ -115,7 +115,7 @@ public:
     QString importConverted(const QString& file, const QByteArray& bytes, QString& name, QString& reason);
 
 signals:
-    void entriesChanged();
+    void entriesChanged(const QStringList& changed);
     void profileChanged(const QString& id);
     void scanProblemChanged();
     void logicConfirmed(const QStringList& ids);

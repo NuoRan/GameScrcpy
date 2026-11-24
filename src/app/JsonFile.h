@@ -352,7 +352,7 @@ private:
     {
         std::error_code error;
         std::filesystem::create_directories(m_path.parent_path(), error);
-        return platform::writeFileAtomically(m_path, contents);
+        return platform::writeFileAtomically(m_path, contents, platform::WhenBusy::Wait);
     }
 
     const std::filesystem::path m_path;

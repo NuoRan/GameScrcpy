@@ -586,27 +586,71 @@ void maskAddresses(std::string& data)
     }
 }
 
-std::optional<std::string> readFile(const std::filesystem::path& file, bool tail)
+enum class ReadProblem : std::uint8_t { None, Missing, TooLarge, Unreadable };
+
+struct ReadResult {
+    std::optional<std::string> data;
+    ReadProblem problem = ReadProblem::None;
+    std::string detail;
+};
+
+struct Collection {
+    std::vector<Entry> entries;
+    std::vector<std::string> missing;
+};
+
+const char* readProblemName(ReadProblem problem) noexcept
 {
+    switch (problem) {
+    case ReadProblem::None:
+        return "read";
+    case ReadProblem::Missing:
+        return "missing";
+    case ReadProblem::TooLarge:
+        return "too large, left out";
+    case ReadProblem::Unreadable:
+        return "cannot be read";
+    }
+    return "unknown";
+}
+
+ReadResult readWhole(const std::filesystem::path& file, bool tail)
+{
+    ReadResult result;
     std::ifstream in(file, std::ios::binary);
     if (!in) {
-        return std::nullopt;
+        std::error_code error;
+        result.problem = std::filesystem::exists(file, error) ? ReadProblem::Unreadable : ReadProblem::Missing;
+        result.detail = error ? error.message() : std::string();
+        return result;
     }
     in.seekg(0, std::ios::end);
     const std::streamoff size = in.tellg();
     const auto limit = static_cast<std::streamoff>(kLargestFile);
-    if (size < 0 || (size > limit && !tail)) {
-        return std::nullopt;
+    if (size < 0) {
+        result.problem = ReadProblem::Unreadable;
+        return result;
+    }
+    if (size > limit && !tail) {
+        result.problem = ReadProblem::TooLarge;
+        result.detail = std::format("{} bytes", size);
+        return result;
     }
     const std::streamoff start = size > limit ? size - limit : 0;
     in.seekg(start, std::ios::beg);
     std::string data(static_cast<std::size_t>(size - start), '\0');
     in.read(data.data(), static_cast<std::streamsize>(data.size()));
+    if (in.bad()) {
+        result.problem = ReadProblem::Unreadable;
+        return result;
+    }
     data.resize(static_cast<std::size_t>(in.gcount()));
-    return data;
+    result.data = std::move(data);
+    return result;
 }
 
-std::vector<std::filesystem::path> filesIn(const std::filesystem::path& directory, std::string_view extension)
+std::vector<std::filesystem::path> filesIn(const std::filesystem::path& directory, std::string_view extension,
+                                           std::vector<std::string>* missing)
 {
     std::vector<std::filesystem::path> files;
     std::error_code error;
@@ -615,6 +659,10 @@ std::vector<std::filesystem::path> filesIn(const std::filesystem::path& director
         if (it->is_regular_file(kind) && (extension.empty() || utf8(it->path().extension()) == extension)) {
             files.push_back(it->path());
         }
+    }
+    if (error && missing != nullptr) {
+        missing->push_back(std::format("{}: the folder cannot be read ({}), so its files are not in the bundle",
+                                       utf8(directory), error.message()));
     }
     std::ranges::sort(files);
     return files;
@@ -843,46 +891,58 @@ std::string mask(std::string data, const Secrets& secrets)
 
 std::vector<Entry> entries(const Sources& sources, Secrets secrets)
 {
-    std::vector<Entry> found{{"system.txt", sources.system}, {"devices.txt", sources.devices}};
+    Collection collected;
+    collected.entries = {{"system.txt", sources.system}, {"devices.txt", sources.devices}};
+    const auto add = [&collected](const std::filesystem::path& file, bool tail, const std::string& name,
+                                  bool binary) {
+        ReadResult read = readWhole(file, tail);
+        if (read.data) {
+            collected.entries.push_back({name, std::move(*read.data), binary});
+            return;
+        }
+        collected.missing.push_back(std::format("{}: {}{}{}", name, readProblemName(read.problem),
+                                                read.detail.empty() ? "" : ": ", read.detail));
+    };
     for (const std::filesystem::path& file : sources.settings) {
-        if (std::optional<std::string> data = readFile(file, false)) {
-            found.push_back({"settings/" + utf8(file.filename()), std::move(*data)});
-        }
+        add(file, false, "settings/" + utf8(file.filename()), false);
     }
-    for (const std::filesystem::path& file : filesIn(sources.logs, ".log")) {
-        if (std::optional<std::string> data = readFile(file, true)) {
-            found.push_back({"logs/" + utf8(file.filename()), std::move(*data)});
-        }
+    for (const std::filesystem::path& file : filesIn(sources.logs, ".log", &collected.missing)) {
+        add(file, true, "logs/" + utf8(file.filename()), false);
     }
-    const auto addCrash = [&found](const std::filesystem::path& crash, const std::string& folder) {
-        for (const std::filesystem::path& file : filesIn(crash, {})) {
+    const auto addCrash = [&collected, &add](const std::filesystem::path& crash, const std::string& folder) {
+        for (const std::filesystem::path& file : filesIn(crash, {}, &collected.missing)) {
             const bool dump = utf8(file.extension()) == ".dmp";
-            if (std::optional<std::string> data = readFile(file, !dump)) {
-                found.push_back({folder + utf8(file.filename()), std::move(*data), dump});
-            }
+            add(file, !dump, folder + utf8(file.filename()), dump);
         }
     };
     if (sources.crash) {
         addCrash(*sources.crash, "crash/" + utf8(sources.crash->filename()) + "/");
     }
     if (!sources.extensions.empty()) {
-        found.push_back({"extensions.json", sources.extensions});
+        collected.entries.push_back({"extensions.json", sources.extensions});
     }
     for (const std::filesystem::path& crash : sources.extensionCrashes) {
         addCrash(crash, "crash-extensions/" + utf8(crash.parent_path().filename()) + "/" + utf8(crash.filename()) + "/");
     }
-    for (const Entry& entry : found) {
+    if (!collected.missing.empty()) {
+        std::string text = "These files are not in this bundle:\n";
+        for (const std::string& line : collected.missing) {
+            text += "  " + line + "\n";
+        }
+        collected.entries.push_back({"missing.txt", std::move(text)});
+    }
+    for (const Entry& entry : collected.entries) {
         if (!entry.binary) {
             std::vector<std::string> more = serialsIn(entry.data);
             secrets.serials.insert(secrets.serials.end(), std::make_move_iterator(more.begin()),
                                    std::make_move_iterator(more.end()));
         }
     }
-    for (Entry& entry : found) {
+    for (Entry& entry : collected.entries) {
         entry.name = scrub(entry.name, secrets);
         entry.data = entry.binary ? mask(std::move(entry.data), secrets) : scrub(entry.data, secrets);
     }
-    return found;
+    return collected.entries;
 }
 
 std::optional<std::string> zip(const std::vector<Entry>& entries)
@@ -1075,7 +1135,8 @@ bool DiagnosticsBundle::exportTo(const QString& fileOrUrl)
     m_worker = std::jthread([this, target = std::filesystem::path(local.toStdWString()), from = sources(),
                              hidden = secrets()]() mutable {
         const std::optional<std::string> archive = diagnostics::zip(diagnostics::entries(from, std::move(hidden)));
-        const bool saved = archive.has_value() && !platform::writeFileAtomically(target, *archive);
+        const bool saved = archive.has_value() &&
+                           !platform::writeFileAtomically(target, *archive, platform::WhenBusy::Wait);
         QMetaObject::invokeMethod(this, [this, saved, target] { finish(saved, target); }, Qt::QueuedConnection);
     });
     return true;

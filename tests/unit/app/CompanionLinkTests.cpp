@@ -187,6 +187,11 @@ public:
         m_exits[std::move(command)] = code;
     }
 
+    void refuse(std::string command, std::string why)
+    {
+        fail(std::move(command), std::move(why));
+    }
+
     [[nodiscard]] std::vector<std::string> commands() const
     {
         const std::lock_guard lock(m_mutex);
@@ -827,6 +832,22 @@ TEST_CASE("companion link: an older app on the phone is updated without asking, 
         REQUIRE(rig.notices.waitFor(CompanionEvent::Connected));
         CHECK_FALSE(contains(rig.phone.commands(), "push "));
     }
+}
+
+TEST_CASE("R11: a companion that cannot be allowed to post notifications says so instead of installing quietly")
+{
+    Rig rig;
+    rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
+    rig.phone.refuse(std::string(kNotifications),
+                     "Exception occurred while executing 'grant': java.lang.SecurityException: Permission "
+                     "android.permission.POST_NOTIFICATIONS is not a changeable permission type");
+    auto link = rig.link(apkOf(2));
+    REQUIRE(rig.notices.waitFor(CompanionEvent::Connected));
+    CHECK(rig.notices.events() == std::vector<CompanionEvent>{CompanionEvent::NotificationsRefused,
+                                                              CompanionEvent::Connected});
+    const auto refused = rig.notices.waitFor(CompanionEvent::NotificationsRefused);
+    REQUIRE(refused);
+    CHECK(refused->detail.find("not a changeable permission type") != std::string::npos);
 }
 
 TEST_CASE("companion link: when the overlay cannot be granted over adb, the phone's settings page opens once")

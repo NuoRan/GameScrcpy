@@ -441,7 +441,8 @@ InstalledExtension installPackage(const std::filesystem::path& archive, const st
     fs::create_directories(target.parent_path(), error);
     const bool replacing = !error && fs::exists(target, error);
     if (replacing) {
-        error = platform::writeFileAtomically(journal, textOf(target.lexically_relative(root)));
+        error = platform::writeFileAtomically(journal, textOf(target.lexically_relative(root)),
+                                             platform::WhenBusy::Wait);
         if (!error) {
             fs::rename(target, previous, error);
         }

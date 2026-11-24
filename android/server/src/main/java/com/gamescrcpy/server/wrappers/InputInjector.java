@@ -18,18 +18,26 @@ public final class InputInjector {
     private final Method inject;
     private final Method setDisplayId;
     private final Consumer<String> permissionDenied;
+    private final Consumer<String> displayRefused;
     private boolean permissionReported;
     private boolean failureReported;
     private boolean displayReported;
 
-    private InputInjector(InputManager manager, Method inject, Method setDisplayId, Consumer<String> permissionDenied) {
+    private InputInjector(InputManager manager, Method inject, Method setDisplayId, Consumer<String> permissionDenied,
+                          Consumer<String> displayRefused) {
         this.manager = manager;
         this.inject = inject;
         this.setDisplayId = setDisplayId;
         this.permissionDenied = permissionDenied;
+        this.displayRefused = displayRefused;
     }
 
-    public static InputInjector create(Consumer<String> permissionDenied) throws PlatformException {
+    public static boolean canTargetDisplays() {
+        return Build.VERSION.SDK_INT >= 29;
+    }
+
+    public static InputInjector create(Consumer<String> permissionDenied, Consumer<String> displayRefused)
+            throws PlatformException {
         try {
             final Context context = ProcessEnvironment.context();
             InputManager manager = context != null ? context.getSystemService(InputManager.class) : null;
@@ -37,9 +45,9 @@ public final class InputInjector {
                 manager = (InputManager) InputManager.class.getMethod("getInstance").invoke(null);
             }
             final Method inject = InputManager.class.getMethod("injectInputEvent", InputEvent.class, int.class);
-            final Method setDisplayId = Build.VERSION.SDK_INT >= 29
+            final Method setDisplayId = canTargetDisplays()
                     ? InputEvent.class.getMethod("setDisplayId", int.class) : null;
-            return new InputInjector(manager, inject, setDisplayId, permissionDenied);
+            return new InputInjector(manager, inject, setDisplayId, permissionDenied, displayRefused);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new PlatformException("input injection is unavailable", e);
         }
@@ -54,6 +62,8 @@ public final class InputInjector {
                     displayReported = true;
                     Log.w("this phone cannot send input to display " + displayId
                             + "; input for displays other than the main one is dropped");
+                    displayRefused.accept("this phone cannot send input to displays other than the main one; "
+                            + "touching a second display does nothing");
                 }
                 return false;
             }
