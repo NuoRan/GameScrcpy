@@ -20,6 +20,11 @@ struct LaunchParams {
     bool stayAwake = false;
 };
 
+enum class RestoreCause : std::uint8_t {
+    TransportLost,
+    ChannelOrHandshake,
+};
+
 class ServerHost
 {
 public:
@@ -39,7 +44,7 @@ public:
                                                                std::stop_token stop) = 0;
     [[nodiscard]] virtual Expected<platform::TcpStream, SessionFailure> connect() = 0;
     [[nodiscard]] virtual std::unique_ptr<Transport> transport(std::chrono::milliseconds handshakeTimeout);
-    [[nodiscard]] virtual Expected<void, SessionFailure> restore(bool afterFailure,
+    [[nodiscard]] virtual Expected<void, SessionFailure> restore(RestoreCause cause,
                                                                  std::chrono::steady_clock::time_point deadline,
                                                                  std::stop_token stop) = 0;
     virtual void stop(std::chrono::milliseconds grace) = 0;

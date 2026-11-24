@@ -13,7 +13,7 @@
 
 namespace gs::session {
 
-enum class ChannelError : std::uint8_t { Closed, TimedOut, Malformed };
+enum class ChannelError : std::uint8_t { Closed, TimedOut, Malformed, Interrupted };
 
 struct ChannelFailure {
     ChannelError error = ChannelError::Closed;
@@ -31,6 +31,8 @@ public:
     virtual void setSendTimeout(std::chrono::milliseconds timeout) = 0;
     virtual void drain(std::chrono::steady_clock::time_point deadline) = 0;
     virtual void interrupt() noexcept = 0;
+    [[nodiscard]] virtual bool interrupted() const noexcept { return false; }
+    [[nodiscard]] virtual bool writeTimedOut() const noexcept { return false; }
     [[nodiscard]] virtual std::string closedReason() { return {}; }
 };
 

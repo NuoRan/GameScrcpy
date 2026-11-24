@@ -294,10 +294,10 @@ public:
         return std::make_unique<LossyTransport>(ServerHost::transport(handshakeTimeout), m_lossyPacket, m_lost);
     }
 
-    Expected<void, SessionFailure> restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+    Expected<void, SessionFailure> restore(RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                            std::stop_token stop) override
     {
-        return m_host.restore(afterFailure, deadline, std::move(stop));
+        return m_host.restore(cause, deadline, std::move(stop));
     }
 
     void stop(std::chrono::milliseconds grace) override { m_host.stop(grace); }
@@ -369,6 +369,8 @@ public:
     }
 
     [[nodiscard]] std::string closedReason() override { return m_inner.closedReason(); }
+
+    [[nodiscard]] bool interrupted() const noexcept override { return m_inner.interrupted(); }
 
 private:
     FrameChannel& m_inner;
@@ -446,10 +448,10 @@ public:
         return std::make_unique<GatedTransport>(ServerHost::transport(handshakeTimeout), m_gate);
     }
 
-    Expected<void, SessionFailure> restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+    Expected<void, SessionFailure> restore(RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                            std::stop_token stop) override
     {
-        return m_host.restore(afterFailure, deadline, std::move(stop));
+        return m_host.restore(cause, deadline, std::move(stop));
     }
 
     void stop(std::chrono::milliseconds grace) override { m_host.stop(grace); }
@@ -956,6 +958,42 @@ TEST_CASE("the server's goodbye ends the session with its reason")
     CHECK(failure.detail.find("encoder died") != std::string::npos);
 }
 
+TEST_CASE("R11: a resumption asks the host for the device only when the transport was lost")
+{
+    Rig rig;
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.server.setMode(FakeDeviceServer::Mode::Refuse);
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
+    REQUIRE(rig.host->waitForRestores(1));
+    CHECK(rig.host->causes() == std::vector<RestoreCause>{RestoreCause::TransportLost});
+    rig.server.setMode(FakeDeviceServer::Mode::Normal);
+    rig.host->deviceReconnected();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
+TEST_CASE("R11: a channel that will not open is not waited on like a device that went away")
+{
+    SessionOptions options = fastOptions();
+    options.linger = 30s;
+    Rig rig({}, options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.host->failRestores(1, failureOf(FailureKind::HandshakeRejected, "the server did not open the video channel"));
+    rig.server.setMode(FakeDeviceServer::Mode::Refuse);
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
+    REQUIRE(rig.host->waitForRestores(2));
+    const auto causes = rig.host->causes();
+    CHECK(causes[0] == RestoreCause::TransportLost);
+    CHECK(causes[1] == RestoreCause::ChannelOrHandshake);
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd(30s));
+}
+
 TEST_CASE("a server that exits while reconnecting fails the session at once")
 {
     SessionOptions options = fastOptions();
@@ -971,6 +1009,27 @@ TEST_CASE("a server that exits while reconnecting fails the session at once")
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Failed, 1, 2s));
     CHECK(std::chrono::steady_clock::now() - ended < 1s);
     CHECK(rig.listener.first(SessionPhase::Failed)->failure->kind == FailureKind::ServerEnded);
+}
+
+TEST_CASE("R11: a channel we interrupted is not a failure, and a channel the phone dropped is")
+{
+    Rig rig;
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.listener.phases().back() == SessionPhase::Stopped);
+    CHECK_FALSE(rig.listener.failure().has_value());
+
+    Rig dropped;
+    dropped.session->start();
+    REQUIRE(dropped.listener.waitForPhase(SessionPhase::Streaming));
+    dropped.server.dropControl();
+    REQUIRE(dropped.listener.waitForPhase(SessionPhase::Reconnecting));
+    dropped.server.setMode(FakeDeviceServer::Mode::Silent);
+    dropped.session->stop();
+    REQUIRE(dropped.listener.waitForEnd());
+    CHECK(dropped.listener.phases().back() == SessionPhase::Stopped);
 }
 
 TEST_CASE("malformed data from the server ends the session as a protocol error")
@@ -1123,6 +1182,55 @@ TEST_CASE("R10: the video reader reports the start of the wait for a key frame a
     CHECK(listener.keyFrameWaits() == std::vector<bool>{true, false});
     CHECK(listener.videoThreadCorrect());
 
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+}
+
+TEST_CASE("R11: a session says when it has stopped, and a stop that has not finished says so")
+{
+    Rig rig;
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.session->stop();
+    CHECK(rig.session->waitStopped(5s));
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.session->waitStopped(0ms));
+}
+
+TEST_CASE("R11: a session that is still streaming does not claim to have stopped")
+{
+    SessionOptions options = fastOptions();
+    options.linger = 30s;
+    Rig rig({}, options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    CHECK_FALSE(rig.session->waitStopped(20ms));
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.session->waitStopped(5s));
+}
+
+TEST_CASE("R11: the control queue says how many bytes are waiting for the link")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+    CHECK(session.controlBacklog() == 0);
+
+    protocol::Key key;
+    key.keycode = 66;
+    CHECK(session.send(key));
+    CHECK(session.controlBacklog() > 0);
+
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::Key>(1));
+    CHECK(session.controlBacklog() < 1024);
     session.stop();
     REQUIRE(listener.waitForEnd());
 }

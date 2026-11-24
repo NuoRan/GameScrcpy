@@ -12,6 +12,7 @@
 #include <stop_token>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace gs::session::test {
 
@@ -53,13 +54,18 @@ public:
         return std::move(*stream);
     }
 
-    Expected<void, SessionFailure> restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+    Expected<void, SessionFailure> restore(RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                            std::stop_token stop) override
     {
         std::unique_lock lock(m_mutex);
         ++m_restores;
+        m_causes.push_back(cause);
         m_changed.notify_all();
-        if (afterFailure) {
+        if (m_restoreFailures > 0) {
+            --m_restoreFailures;
+            return makeUnexpected(m_restoreFailure);
+        }
+        if (cause == RestoreCause::TransportLost) {
             const std::uint64_t seen = m_reconnects;
             const bool changed =
                 m_changed.wait_until(lock, stop, deadline, [&] { return m_reconnects != seen || m_ended; });
@@ -139,6 +145,19 @@ public:
         return m_stops;
     }
 
+    [[nodiscard]] std::vector<RestoreCause> causes() const
+    {
+        const std::lock_guard lock(m_mutex);
+        return m_causes;
+    }
+
+    void failRestores(int count, SessionFailure failure)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_restoreFailures = count;
+        m_restoreFailure = std::move(failure);
+    }
+
 private:
     FakeDeviceServer& m_server;
     mutable std::mutex m_mutex;
@@ -149,6 +168,9 @@ private:
     SessionPhase m_failAt = SessionPhase::Idle;
     std::optional<Token> m_serverToken;
     std::uint64_t m_reconnects = 0;
+    std::vector<RestoreCause> m_causes;
+    int m_restoreFailures = 0;
+    SessionFailure m_restoreFailure;
     bool m_ended = false;
     int m_restores = 0;
     int m_stops = 0;

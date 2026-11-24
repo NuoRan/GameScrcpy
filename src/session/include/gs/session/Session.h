@@ -87,6 +87,8 @@ public:
     void start();
     void stop() noexcept;
 
+    [[nodiscard]] bool waitStopped(std::chrono::milliseconds limit);
+
     [[nodiscard]] SessionPhase phase() const noexcept;
 
     void setTouchWaitLimit(std::chrono::microseconds limit) noexcept;
@@ -94,6 +96,8 @@ public:
     bool needKeyFrame();
 
     [[nodiscard]] std::optional<VideoStall> keyFrameWait() const;
+
+    [[nodiscard]] std::size_t controlBacklog() const noexcept;
 
     template <typename M>
     bool send(const M& message)

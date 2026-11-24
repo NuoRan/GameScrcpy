@@ -1,6 +1,7 @@
 #include "gs/session/AdbServerHost.h"
 
 #include "DirectTransport.h"
+#include "ServerLines.h"
 
 #include "gs/adb/DeviceTracker.h"
 #include "gs/adb/ShellProtocol.h"
@@ -35,7 +36,6 @@ constexpr std::chrono::seconds kLaunchTimeout{10};
 constexpr std::chrono::seconds kComebackWait{10};
 constexpr std::chrono::milliseconds kForwardDropNotice{100};
 constexpr std::size_t kTailLines = 20;
-constexpr std::size_t kMaxLine = 64 * 1024;
 
 SessionFailure failure(FailureKind kind, std::string detail, protocol::ErrorCode code = protocol::ErrorCode::None)
 {
@@ -147,27 +147,6 @@ std::pair<log::Level, std::string_view> serverLogLine(std::string_view line) noe
         return {log::Level::Error, text};
     }
     return {log::Level::Info, text};
-}
-
-template <typename Sink>
-void splitLines(std::string& pending, std::string_view data, Sink&& sink)
-{
-    pending.append(data);
-    std::size_t start = 0;
-    for (std::size_t newline = pending.find('\n'); newline != std::string::npos;
-         newline = pending.find('\n', start)) {
-        std::string_view line(pending.data() + start, newline - start);
-        if (line.ends_with('\r')) {
-            line.remove_suffix(1);
-        }
-        sink(line);
-        start = newline + 1;
-    }
-    pending.erase(0, start);
-    if (pending.size() > kMaxLine) {
-        sink(std::string_view(pending));
-        pending.clear();
-    }
 }
 
 class UnreachableTransport final : public Transport
@@ -355,12 +334,34 @@ public:
         return std::move(*stream);
     }
 
-    Expected<void, SessionFailure> restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+    Expected<void, SessionFailure> restore(RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                            const std::stop_token& stop)
     {
-        if (afterFailure) {
-            if (auto changed = awaitChange(deadline, stop); !changed) {
-                return changed;
+        if (cause == RestoreCause::TransportLost) {
+            if (!listedOnTheSameTransport()) {
+                if (auto changed = awaitChange(deadline, stop); !changed) {
+                    return changed;
+                }
+            }
+        }
+        if (serverEnded()) {
+            log::info(kLog, "[{}] the device is here but the server is gone; it is started again", m_id);
+            if (auto restarted = relaunch(stop); !restarted) {
+                return restarted;
+            }
+        } else if (cause != RestoreCause::TransportLost) {
+            if (!awaitServerEvent(deadline, stop)) {
+                return makeUnexpected(
+                    stop.stop_requested()
+                        ? cancelled()
+                        : failure(FailureKind::ConnectionLost,
+                                  "the server neither took the connection again nor printed anything new"));
+            }
+            if (serverEnded()) {
+                log::info(kLog, "[{}] the server ended while the connection was down; it is started again", m_id);
+                if (auto restarted = relaunch(stop); !restarted) {
+                    return restarted;
+                }
             }
         }
         if (m_port != 0) {
@@ -478,6 +479,15 @@ private:
 
     Expected<void, SessionFailure> launch(const std::stop_token& stop)
     {
+        {
+            const std::lock_guard lock(m_mutex);
+            m_ready = false;
+            m_launchFailure.reset();
+            m_outputEnded = false;
+            m_exitCode.reset();
+            m_udpPort.reset();
+            m_announcedAddress.clear();
+        }
         const std::string direct = m_choice == TransportChoice::AdbTunnel
                                        ? std::string()
                                        : std::format(" transport=udp udpPort={}", m_direct.devicePort);
@@ -522,6 +532,58 @@ private:
         }
         m_port = *port;
         log::debug(kLog, "[{}] local port {} leads to the server", m_id, m_port);
+        return {};
+    }
+
+    [[nodiscard]] bool serverEnded()
+    {
+        const std::lock_guard lock(m_mutex);
+        return !m_process || m_outputEnded || m_exitCode.has_value();
+    }
+
+    [[nodiscard]] bool listedOnTheSameTransport() const
+    {
+        const std::optional<adb::DeviceEntry> online = onlineEntry();
+        if (!online) {
+            return false;
+        }
+        if (!online->transportId || !m_attemptTransport) {
+            return true;
+        }
+        return online->transportId == m_attemptTransport;
+    }
+
+    [[nodiscard]] bool awaitServerEvent(std::chrono::steady_clock::time_point deadline, const std::stop_token& stop)
+    {
+        std::unique_lock lock(m_mutex);
+        const std::size_t seen = m_tail.size();
+        return m_changed.wait_until(lock, stop, deadline,
+                                    [this, seen] { return m_tail.size() != seen || m_outputEnded; });
+    }
+
+    Expected<void, SessionFailure> relaunch(const std::stop_token& stop)
+    {
+        release();
+        Events* sink = nullptr;
+        {
+            const std::lock_guard lock(m_mutex);
+            sink = m_events;
+        }
+        if (sink != nullptr) {
+            sink->hostPhase(SessionPhase::Deploying);
+        }
+        if (auto deployed = checkAndDeploy(); !deployed) {
+            return deployed;
+        }
+        if (sink != nullptr) {
+            sink->hostPhase(SessionPhase::Launching);
+        }
+        if (auto launched = launch(stop); !launched) {
+            return launched;
+        }
+        if (sink != nullptr) {
+            sink->hostPhase(SessionPhase::Connecting);
+        }
         return {};
     }
 
@@ -632,23 +694,22 @@ private:
     void readOutput()
     {
         platform::setCurrentThreadName("gs-server-out");
-        std::string out;
-        std::string err;
+        ServerLineSplitter out;
+        ServerLineSplitter err;
         std::optional<int> exitCode;
         while (std::optional<adb::ShellPacket> packet = m_process->read()) {
             const std::string_view data(reinterpret_cast<const char*>(packet->data.data()), packet->data.size());
             if (packet->id == static_cast<std::uint8_t>(adb::ShellPacketId::Stdout)) {
-                splitLines(out, data, [this](std::string_view line) { onStdout(line); });
+                out.feed(data, [this](std::string_view line) { onStdout(line); });
             } else if (packet->id == static_cast<std::uint8_t>(adb::ShellPacketId::Stderr)) {
-                splitLines(err, data, [this](std::string_view line) { onStderr(line); });
+                err.feed(data, [this](std::string_view line) { onStderr(line); });
             } else if (packet->id == static_cast<std::uint8_t>(adb::ShellPacketId::Exit)) {
                 exitCode = packet->data.empty() ? -1 : packet->data[0];
                 break;
             }
         }
-        if (!err.empty()) {
-            onStderr(err);
-        }
+        out.flush([this](std::string_view line) { onStdout(line); });
+        err.flush([this](std::string_view line) { onStderr(line); });
         ended(exitCode);
     }
 
@@ -693,11 +754,14 @@ private:
     {
         const auto [level, text] = serverLogLine(line);
         log::message(level, kServerLog, "[{}] {}", m_id, text);
-        const std::lock_guard lock(m_mutex);
-        m_tail.emplace_back(line);
-        if (m_tail.size() > kTailLines) {
-            m_tail.pop_front();
+        {
+            const std::lock_guard lock(m_mutex);
+            m_tail.emplace_back(line);
+            if (m_tail.size() > kTailLines) {
+                m_tail.pop_front();
+            }
         }
+        m_changed.notify_all();
     }
 
     void ended(std::optional<int> exitCode)
@@ -809,10 +873,10 @@ Expected<platform::TcpStream, SessionFailure> AdbServerHost::connect()
     return m_impl->connect();
 }
 
-Expected<void, SessionFailure> AdbServerHost::restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+Expected<void, SessionFailure> AdbServerHost::restore(RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                                       std::stop_token stop)
 {
-    return m_impl->restore(afterFailure, deadline, stop);
+    return m_impl->restore(cause, deadline, stop);
 }
 
 void AdbServerHost::stop(std::chrono::milliseconds grace)

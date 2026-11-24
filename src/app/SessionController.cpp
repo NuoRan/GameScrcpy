@@ -99,6 +99,16 @@ public:
         m_attached = false;
     }
 
+    void nextGeneration() noexcept
+    {
+        m_generation.fetch_add(1, std::memory_order_acq_rel);
+    }
+
+    [[nodiscard]] std::uint64_t generation() const noexcept
+    {
+        return m_generation.load(std::memory_order_acquire);
+    }
+
     void setAudioMuted(bool muted) noexcept { m_audio.setMuted(muted); }
     void setAudioVolume(float volume) noexcept { m_audio.setVolume(volume); }
     void setAudioTap(media::AudioTap tap) { m_audio.setTap(std::move(tap)); }
@@ -261,7 +271,10 @@ public:
         if (AoaTouchSink* aoa = m_controller.m_aoaSink.get()) {
             aoa->phaseChanged(state.phase);
         }
-        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, state] {
+        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, state, generation = generation()] {
+            if (controller->m_bridge->generation() != generation) {
+                return;
+            }
             if (state.phase == session::SessionPhase::Streaming &&
                 controller->m_phase != session::SessionPhase::Streaming) {
                 ++controller->m_padEpoch;
@@ -295,7 +308,10 @@ public:
         if (!m_attached) {
             return;
         }
-        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, kind] {
+        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, kind, generation = generation()] {
+            if (controller->m_bridge->generation() != generation) {
+                return;
+            }
             emit controller->transportUsed(kind);
         }, Qt::QueuedConnection);
     }
@@ -330,7 +346,10 @@ public:
                                                   manufacturer = QString::fromStdString(welcome.manufacturer),
                                                   model = QString::fromStdString(welcome.model),
                                                   audio = welcome.audioStatus, capabilities = welcome.capabilities,
-                                                  resumed = welcome.resumed, codecs] {
+                                                  resumed = welcome.resumed, codecs, generation = generation()] {
+            if (controller->m_bridge->generation() != generation) {
+                return;
+            }
             controller->m_capabilities = capabilities;
             controller->updatePadLink();
             controller->m_clipboardShared =
@@ -619,6 +638,7 @@ private:
 
     SessionController& m_controller;
     std::recursive_mutex m_gate;
+    std::atomic<std::uint64_t> m_generation{0};
     bool m_attached = true;
     std::unique_ptr<media::VideoDecoder> m_decoder;
     std::unique_ptr<media::Thumbnailer> m_thumbnailer;
@@ -761,6 +781,7 @@ void SessionController::releaseSession()
     endClipboardReads();
     m_clipboardAsked = false;
     m_channel->detach();
+    m_bridge->nextGeneration();
     if (m_uhidSink && m_uhidSink->ignoredContacts() > 0) {
         qInfo("%d touches on %s were ignored: the UHID touch screen takes %d fingers at most",
               m_uhidSink->ignoredContacts(), qUtf8Printable(m_serial), kUhidMaxContacts);
@@ -1059,6 +1080,16 @@ bool SessionController::active() const noexcept
 {
     return m_phase != session::SessionPhase::Idle && m_phase != session::SessionPhase::Stopped &&
            m_phase != session::SessionPhase::Failed;
+}
+
+std::size_t SessionController::controlBacklog() const noexcept
+{
+    return m_session != nullptr ? m_session->controlBacklog() : 0;
+}
+
+std::uint64_t SessionController::sessionGeneration() const
+{
+    return m_bridge->generation();
 }
 
 void SessionController::start(session::TransportChoice transport, const settings::Settings& settings)

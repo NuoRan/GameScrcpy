@@ -352,6 +352,7 @@ TEST_CASE("ADR-0112: a transport stream hands out what came in, holds back while
     const std::vector<std::uint8_t> big(TransportStream::kChunkBytes * 2 + 10, 7);
     REQUIRE(end->writeAll(big));
     CHECK(sent.chunks == std::vector<std::size_t>{TransportStream::kChunkBytes, TransportStream::kChunkBytes, 10});
+    CHECK_FALSE(end->writeTimedOut());
 
     sent.answerWith(StreamSend::Busy);
     bool wrote = false;
@@ -368,6 +369,7 @@ TEST_CASE("ADR-0112: a transport stream hands out what came in, holds back while
     sent.answerWith(StreamSend::Busy);
     end->setWriteTimeout(30ms);
     CHECK_FALSE(end->writeAll(bytesOf("late")));
+    CHECK(end->writeTimedOut());
     sent.answerWith(StreamSend::Taken);
 
     stream->deliver(bytesOf("xy"));

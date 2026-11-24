@@ -28,22 +28,34 @@ inline ByteStream& streamOf(const std::unique_ptr<ByteStream>& stream) noexcept
 
 inline ChannelFailure lostFailure(const platform::TcpStream& stream)
 {
+    if (stream.lastRead() == IoStatus::Interrupted) {
+        return {ChannelError::Interrupted};
+    }
     return {stream.readTimedOut() ? ChannelError::TimedOut : ChannelError::Closed};
 }
 
 inline ChannelFailure lostFailure(const ByteStream& stream)
 {
+    if (stream.interrupted()) {
+        return {ChannelError::Interrupted, protocol::DecodeError::Truncated, stream.closedReason()};
+    }
     return {stream.readTimedOut() ? ChannelError::TimedOut : ChannelError::Closed, protocol::DecodeError::Truncated,
             stream.closedReason()};
 }
 
-inline ChannelFailure closedFailure(const platform::TcpStream&)
+inline ChannelFailure closedFailure(const platform::TcpStream& stream)
 {
+    if (stream.interrupted()) {
+        return {ChannelError::Interrupted};
+    }
     return {ChannelError::Closed};
 }
 
 inline ChannelFailure closedFailure(const ByteStream& stream)
 {
+    if (stream.interrupted()) {
+        return {ChannelError::Interrupted, protocol::DecodeError::Truncated, stream.closedReason()};
+    }
     return {ChannelError::Closed, protocol::DecodeError::Truncated, stream.closedReason()};
 }
 
@@ -96,6 +108,10 @@ public:
     }
 
     void interrupt() noexcept override { streamOf(m_stream).interrupt(); }
+
+    [[nodiscard]] bool interrupted() const noexcept override { return streamOf(m_stream).interrupted(); }
+
+    [[nodiscard]] bool writeTimedOut() const noexcept override { return streamOf(m_stream).writeTimedOut(); }
 
     [[nodiscard]] std::string closedReason() override { return closedFailure(streamOf(m_stream)).detail; }
 

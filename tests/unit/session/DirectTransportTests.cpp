@@ -135,8 +135,11 @@ private:
                     static_cast<void>(m_socket.sendTo(m_peer, datagram));
                 }
             }
-            const auto wake = std::min(m_control ? m_control->deadline() : SteadyClock::time_point::max(),
-                                       m_bulk ? m_bulk->deadline() : SteadyClock::time_point::max());
+            const auto due = [](const std::optional<SteadyClock::time_point>& at) {
+                return at ? *at : SteadyClock::time_point::max();
+            };
+            const auto wake = std::min(m_control ? due(m_control->deadline(now)) : SteadyClock::time_point::max(),
+                                       m_bulk ? due(m_bulk->deadline(now)) : SteadyClock::time_point::max());
             const auto wait = wake == SteadyClock::time_point::max()
                                   ? 50ms
                                   : std::clamp(std::chrono::ceil<std::chrono::milliseconds>(wake - now), 1ms, 50ms);
@@ -431,7 +434,7 @@ TEST_CASE("bulk replies come off the connection's bulk stream, many segments lon
     (*bulk)->interrupt();
     const auto after = (*bulk)->receive();
     REQUIRE_FALSE(after.has_value());
-    CHECK(after.error().error == ChannelError::Closed);
+    CHECK(after.error().error == ChannelError::Interrupted);
 }
 
 TEST_CASE("a bulk reply larger than 8 MiB, such as a big screenshot, arrives whole over the direct transport (VIS-001)")
@@ -747,7 +750,7 @@ TEST_CASE("ADR-0114: closing the link returns the control, bulk, video and audio
     drainer.join();
     CHECK(SteadyClock::now() - before < 1s);
     for (const auto& outcome : outcomes) {
-        CHECK(outcome.load() == static_cast<int>(ChannelError::Closed));
+        CHECK(outcome.load() == static_cast<int>(ChannelError::Interrupted));
     }
 }
 

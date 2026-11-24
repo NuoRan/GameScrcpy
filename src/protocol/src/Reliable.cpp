@@ -121,9 +121,14 @@ std::size_t ReliableWriter::room() const noexcept
     return kReliableDatagramLimit - used;
 }
 
+bool ReliableWriter::fits(std::size_t payloadSize) const noexcept
+{
+    return payloadSize != 0 && payloadSize <= room();
+}
+
 bool ReliableWriter::add(std::uint32_t seq, std::span<const std::uint8_t> bytes) noexcept
 {
-    if (bytes.empty() || bytes.size() > room()) {
+    if (!fits(bytes.size())) {
         return false;
     }
     storeBigEndian<std::uint32_t>(seq, m_out.subspan(m_size).first<4>());

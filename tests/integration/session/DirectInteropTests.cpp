@@ -255,7 +255,7 @@ public:
         return std::make_unique<detail::DirectTransport>(platform::UdpEndpoint::loopback(m_port));
     }
 
-    Expected<void, SessionFailure> restore(bool, std::chrono::steady_clock::time_point,
+    Expected<void, SessionFailure> restore(RestoreCause, std::chrono::steady_clock::time_point,
                                            std::stop_token) override
     {
         return {};

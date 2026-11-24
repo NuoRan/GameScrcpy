@@ -57,6 +57,31 @@ bool isFinal(const SessionFailure& failure) noexcept
            failure.kind == FailureKind::ServerEnded;
 }
 
+bool transportKindOf(const SessionFailure& failure) noexcept
+{
+    switch (failure.kind) {
+    case FailureKind::AdbUnavailable:
+    case FailureKind::DeviceNotFound:
+    case FailureKind::DeviceUnauthorized:
+    case FailureKind::DeviceOffline:
+    case FailureKind::ConnectionLost:
+    case FailureKind::TunnelFailed:
+    case FailureKind::DirectNoAddress:
+    case FailureKind::DirectUnreachable:
+        return true;
+    case FailureKind::UnsupportedAndroid:
+    case FailureKind::DeployFailed:
+    case FailureKind::LaunchFailed:
+    case FailureKind::ConnectFailed:
+    case FailureKind::HandshakeRejected:
+    case FailureKind::ProtocolError:
+    case FailureKind::Timeout:
+    case FailureKind::ServerEnded:
+        break;
+    }
+    return false;
+}
+
 template <typename T>
 T take(std::optional<T>& slot)
 {
@@ -131,6 +156,20 @@ public:
         }
     }
 
+    [[nodiscard]] bool waitStopped(std::chrono::milliseconds limit)
+    {
+        const auto deadline = SteadyClock::now() + limit;
+        std::unique_lock lock(m_finishMutex);
+        if (!m_finish.wait_until(lock, deadline, [this] { return m_finished; })) {
+            return false;
+        }
+        lock.unlock();
+        if (m_sessionThread.joinable()) {
+            m_sessionThread.join();
+        }
+        return true;
+    }
+
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
 
@@ -144,6 +183,11 @@ public:
     void stop() noexcept { m_stop.request_stop(); }
 
     [[nodiscard]] SessionPhase phase() const noexcept { return m_phase.load(std::memory_order_acquire); }
+
+    [[nodiscard]] std::size_t controlBacklog() const noexcept
+    {
+        return m_backlogBytes.load(std::memory_order_relaxed);
+    }
 
     void setTouchWaitLimit(std::chrono::microseconds limit) noexcept
     {
@@ -222,6 +266,7 @@ public:
                 m_outgoingSinceUs = now;
             }
             m_outgoing.insert(m_outgoing.end(), frame.begin(), frame.end());
+            m_backlogBytes.store(m_outgoing.size(), std::memory_order_relaxed);
             if (moveOnly && m_moveQueuedUs == 0) {
                 m_moveQueuedUs = now;
             }
@@ -301,6 +346,11 @@ private:
             }
         }
         shutDown(stop, std::move(ended));
+        {
+            const std::lock_guard lock(m_finishMutex);
+            m_finished = true;
+        }
+        m_finish.notify_all();
     }
 
     std::optional<SessionFailure> establish(const std::stop_token& stop)
@@ -387,8 +437,9 @@ private:
         closeChannels();
         setPhase(SessionPhase::Reconnecting, lost);
         const auto deadline = SteadyClock::now() + m_options.linger;
+        const SessionFailure first = lost;
         SessionFailure last = std::move(lost);
-        bool afterFailure = false;
+        RestoreCause cause = RestoreCause::TransportLost;
         while (!stop.stop_requested()) {
             if (std::optional<SessionFailure> ended = takeFatal()) {
                 return ended;
@@ -396,7 +447,7 @@ private:
             if (SteadyClock::now() >= deadline) {
                 break;
             }
-            Expected<void, SessionFailure> attempt = m_host->restore(afterFailure, deadline, stop);
+            Expected<void, SessionFailure> attempt = m_host->restore(cause, deadline, stop);
             if (attempt) {
                 attempt = openChannels(true, stop);
             }
@@ -408,13 +459,18 @@ private:
             if (isFinal(last)) {
                 return last;
             }
-            afterFailure = true;
+            if (!transportKindOf(last)) {
+                cause = RestoreCause::ChannelOrHandshake;
+            } else {
+                cause = RestoreCause::TransportLost;
+            }
         }
         if (stop.stop_requested()) {
             return std::nullopt;
         }
         return failure(FailureKind::ConnectionLost,
-                       std::format("not resumed within {} ms; last attempt: {}", m_options.linger.count(), last.detail));
+                       std::format("not resumed within {} ms; first: {}; last: {}", m_options.linger.count(),
+                                   first.detail, last.detail));
     }
 
     void shutDown(const std::stop_token& stop, std::optional<SessionFailure> ended)
@@ -494,6 +550,7 @@ private:
         {
             const std::lock_guard lock(m_sendMutex);
             m_outgoing.clear();
+            m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
             m_sendable = true;
             m_writerRunning = true;
@@ -559,11 +616,11 @@ private:
     void closeChannels()
     {
         GS_ASSERT_ON_THREAD(m_onSessionThread);
-        m_closing.store(true, std::memory_order_release);
         {
             const std::lock_guard lock(m_sendMutex);
             m_sendable = false;
             m_outgoing.clear();
+            m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
         }
         if (m_link) {
@@ -591,7 +648,6 @@ private:
             const std::lock_guard lock(m_eventMutex);
             m_lost.reset();
         }
-        m_closing.store(false, std::memory_order_release);
     }
 
     void flush(SteadyClock::time_point deadline)
@@ -607,7 +663,10 @@ private:
         if (!m_link) {
             return;
         }
-        m_closing.store(true, std::memory_order_release);
+        {
+            const std::lock_guard lock(m_sendMutex);
+            m_sendable = false;
+        }
         std::unique_lock lock(m_eventMutex);
         if (!m_controlReaderDone) {
             m_wake.wait_until(lock, deadline, [this] { return m_controlReaderDone; });
@@ -813,13 +872,15 @@ private:
                 batch.swap(m_outgoing);
                 sinceUs = m_outgoingSinceUs;
                 m_moveQueuedUs = 0;
+                m_backlogBytes.store(0, std::memory_order_relaxed);
                 m_writing = true;
             }
             const bool written = channel.send(batch);
             batch.clear();
             if (!written) {
-                if (!m_closing.load(std::memory_order_acquire)) {
-                    std::string text = "the control connection broke while sending";
+                if (!channel.interrupted()) {
+                    std::string text = channel.writeTimedOut() ? "the phone did not take the control frames in time"
+                                                               : "the control connection broke while sending";
                     if (const std::string why = channel.closedReason(); !why.empty()) {
                         text += ": " + why;
                     }
@@ -860,7 +921,7 @@ private:
 
     void readerFailed(const ChannelFailure& failed, std::string_view channel)
     {
-        if (m_closing.load(std::memory_order_acquire)) {
+        if (failed.error == ChannelError::Interrupted) {
             return;
         }
         if (failed.error == ChannelError::Malformed) {
@@ -917,7 +978,6 @@ private:
     std::jthread m_audioReader;
     std::jthread m_bulkReader;
     std::atomic<std::uint32_t> m_pingNonce{0};
-    std::atomic<bool> m_closing{false};
 
     std::mutex m_sendMutex;
     std::condition_variable_any m_sendReady;
@@ -927,6 +987,7 @@ private:
     std::int64_t m_moveQueuedUs = 0;
     std::atomic<std::int64_t> m_touchWaitLimitUs{kTouchWaitLimitUs};
     std::int64_t m_lastProbeUs = 0;
+    std::atomic<std::size_t> m_backlogBytes{0};
     bool m_sendable = false;
     bool m_writing = false;
     bool m_writerRunning = false;
@@ -947,6 +1008,9 @@ private:
 
     std::mutex m_eventMutex;
     std::condition_variable_any m_wake;
+    std::mutex m_finishMutex;
+    std::condition_variable m_finish;
+    bool m_finished = false;
     std::optional<SessionFailure> m_lost;
     std::optional<SessionFailure> m_fatal;
     bool m_controlReaderDone = true;
@@ -971,6 +1035,11 @@ void Session::stop() noexcept
     m_impl->stop();
 }
 
+bool Session::waitStopped(std::chrono::milliseconds limit)
+{
+    return m_impl->waitStopped(limit);
+}
+
 SessionPhase Session::phase() const noexcept
 {
     return m_impl->phase();
@@ -989,6 +1058,11 @@ bool Session::needKeyFrame()
 std::optional<VideoStall> Session::keyFrameWait() const
 {
     return m_impl->keyFrameWait();
+}
+
+std::size_t Session::controlBacklog() const noexcept
+{
+    return m_impl->controlBacklog();
 }
 
 bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly)

@@ -172,8 +172,9 @@ void run(Peer& a, Peer& b, SimulatedLink& ab, SimulatedLink& ba, std::vector<Mes
         deliver(ba, a, now);
         transmit(a, ab, now);
         transmit(b, ba, now);
+        const auto due = [](const std::optional<TimePoint>& at) { return at ? *at : TimePoint::max(); };
         const TimePoint wake = std::min({next < messages.size() ? messages[next].at : TimePoint::max(), ab.next(),
-                                         ba.next(), a.stream.deadline(), b.stream.deadline()});
+                                         ba.next(), due(a.stream.deadline(now)), due(b.stream.deadline(now))});
         if (wake == TimePoint::max()) {
             break;
         }
@@ -332,7 +333,9 @@ TEST_CASE("bulk keeps 32 segments in flight and resends a loss as soon as the se
     CHECK(block.sack == 0x0FFFFFFFu);
 
     REQUIRE(a.stream.receive(ack, t0 + 10ms).verdict == Verdict::Accepted);
-    CHECK(a.stream.deadline() <= t0 + 10ms);
+    const auto resendDue = a.stream.deadline(t0 + 10ms);
+    REQUIRE(resendDue.has_value());
+    CHECK(*resendDue <= t0 + 10ms);
     CHECK(seqsOf(Kind::Bulk, copy(a.stream.poll(t0 + 10ms))) == std::vector<std::uint32_t>{3});
     CHECK(seqsOf(Kind::Bulk, copy(a.stream.poll(t0 + 10ms))) == std::vector<std::uint32_t>{32});
     CHECK(a.stream.stats().retransmitted == 1);
@@ -351,12 +354,12 @@ TEST_CASE("acknowledgements wait up to 5 ms, but not when a gap opens or copies 
     a.write(pattern(100, 2));
     REQUIRE(b.stream.receive(copy(a.stream.poll(t0)), t0 + 5ms).verdict == Verdict::Accepted);
     CHECK(b.stream.poll(t0 + 5ms).empty());
-    CHECK(b.stream.deadline() == t0 + 10ms);
+    CHECK(b.stream.deadline(t0 + 5ms) == std::optional<TimePoint>(t0 + 10ms));
     const auto pure = copy(b.stream.poll(t0 + 10ms));
     CHECK(blockOf(Kind::Bulk, pure).count == 0);
     CHECK(blockOf(Kind::Bulk, pure).ack == 1);
     CHECK(b.stream.poll(t0 + 10ms).empty());
-    CHECK(b.stream.deadline() == TimePoint::max());
+    CHECK(b.stream.deadline(t0 + 10ms) == std::nullopt);
 
     Peer c(Kind::Bulk), d(Kind::Bulk);
     c.write(pattern(3 * protocol::kMaxBulkSegment, 3));
@@ -371,7 +374,7 @@ TEST_CASE("acknowledgements wait up to 5 ms, but not when a gap opens or copies 
     CHECK((ack.ack == 0 && ack.sack == 0b11));
     REQUIRE(d.stream.receive(first, t0 + 7ms).verdict == Verdict::Accepted);
     CHECK(d.stream.poll(t0 + 7ms).empty());
-    CHECK(d.stream.deadline() == t0 + 12ms);
+    CHECK(d.stream.deadline(t0 + 7ms) == std::optional<TimePoint>(t0 + 12ms));
     CHECK(d.stream.readable().size() == 3 * protocol::kMaxBulkSegment);
     REQUIRE(d.stream.receive(first, t0 + 8ms).verdict == Verdict::Accepted);
     ack = blockOf(Kind::Bulk, copy(d.stream.poll(t0 + 8ms)));
@@ -386,12 +389,13 @@ TEST_CASE("timeouts resend the oldest segment and double the timeout up to one s
     REQUIRE_FALSE(a.stream.poll(t0).empty());
     std::vector<TimePoint> sent{t0};
     for (int i = 0; i < 6; ++i) {
-        const TimePoint at = a.stream.deadline();
-        const auto datagram = copy(a.stream.poll(at));
+        const std::optional<TimePoint> at = a.stream.deadline(sent.back());
+        REQUIRE(at.has_value());
+        const auto datagram = copy(a.stream.poll(*at));
         REQUIRE_FALSE(datagram.empty());
         CHECK(seqsOf(Kind::Control, datagram) == std::vector<std::uint32_t>{0});
-        CHECK(a.stream.poll(at).empty());
-        sent.push_back(at);
+        CHECK(a.stream.poll(*at).empty());
+        sent.push_back(*at);
     }
     std::vector<Duration> gaps;
     for (std::size_t i = 1; i < sent.size(); ++i) {
@@ -488,4 +492,52 @@ TEST_CASE("R10: a segment the datagram has no room for stays unsent and goes out
     CHECK(a.stream.stats().segmentsSent == 2);
     CHECK(a.stream.inFlight() == 2);
     CHECK(a.stream.poll(t0).empty());
+}
+
+TEST_CASE("R11: a stream with nothing to send names no deadline instead of a time in the past")
+{
+    Peer a(Kind::Bulk);
+    CHECK(a.stream.deadline(t0) == std::nullopt);
+
+    a.write(pattern(10, 1));
+    CHECK(a.stream.deadline(t0) == std::optional<TimePoint>(t0));
+    REQUIRE_FALSE(a.stream.poll(t0).empty());
+    CHECK(a.stream.deadline(t0) == std::optional<TimePoint>(t0 + 100ms));
+}
+
+TEST_CASE("R11: a datagram counts as sent only once the socket took it, and a refusal is counted apart")
+{
+    Peer a(Kind::Bulk);
+    a.write(pattern(protocol::kMaxBulkSegment, 3));
+    REQUIRE_FALSE(a.stream.poll(t0).empty());
+    CHECK(a.stream.stats().datagramsSent == 0);
+    CHECK(a.stream.stats().datagramsFailed == 0);
+
+    a.stream.noteSendResult(true);
+    CHECK(a.stream.stats().datagramsSent == 1);
+    CHECK(a.stream.stats().datagramsFailed == 0);
+    a.stream.noteSendResult(false);
+    CHECK(a.stream.stats().datagramsSent == 1);
+    CHECK(a.stream.stats().datagramsFailed == 1);
+}
+
+TEST_CASE("R11: every segment the stream cuts is one the datagram writer takes")
+{
+    for (const Kind kind : {Kind::Control, Kind::Bulk}) {
+        CAPTURE(kind == Kind::Control ? "control" : "bulk");
+        Peer a(kind);
+        a.write(pattern(5000, 4));
+        std::size_t segments = 0;
+        for (auto datagram = a.stream.poll(t0); !datagram.empty(); datagram = a.stream.poll(t0)) {
+            CHECK(datagram.size() <= protocol::kReliableDatagramLimit);
+            const auto block = blockOf(kind, copy(datagram));
+            segments += block.count;
+            protocol::SegmentReader reader(block);
+            while (const auto segment = reader.next()) {
+                CHECK_FALSE(segment->bytes.empty());
+            }
+        }
+        CHECK(segments == a.stream.inFlight());
+        CHECK_FALSE(a.stream.settled());
+    }
 }
