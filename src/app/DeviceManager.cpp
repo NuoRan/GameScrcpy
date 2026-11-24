@@ -2006,7 +2006,7 @@ void DeviceManager::connectDevice(const QString& serial)
             }
         });
         connect(row.controller, &SessionController::refused, this,
-                [this, serial](protocol::ErrorCode code, const QString&) {
+                [this, serial](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString&) {
                     const int at = indexOf(serial);
                     if (at < 0) {
                         return;
@@ -2033,8 +2033,8 @@ void DeviceManager::connectDevice(const QString& serial)
                     }
                 });
         connect(row.controller, &SessionController::refused, m_batch,
-                [batch = m_batch, serial](protocol::ErrorCode code, const QString&) {
-                    if (code == protocol::ErrorCode::NotFound) {
+                [batch = m_batch, serial](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString&) {
+                    if (topic == protocol::NoticeTopic::Application && code == protocol::ErrorCode::NotFound) {
                         batch->appRefused(serial);
                     }
                 });
@@ -9194,8 +9194,10 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     connect(controller, &SessionController::foregroundAppChanged, this,
             [this, key](const QString& foreground, const QString&, bool game) { foregroundApp(key, foreground, game); });
     connect(controller, &SessionController::refused, this,
-            [this, key](protocol::ErrorCode code, const QString& message) {
-                appDisplayRefused(key, code, message);
+            [this, key](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString& message) {
+                if (topic == protocol::NoticeTopic::Desktop || topic == protocol::NoticeTopic::Application) {
+                    appDisplayRefused(key, topic, code, message);
+                }
             });
     connect(controller, &SessionController::latencyTestChanged, this, [this, key] {
         const int index = indexOf(key);
@@ -9224,9 +9226,10 @@ void DeviceManager::appDisplayChanged(const QString& key, const session::Session
     }
 }
 
-void DeviceManager::appDisplayRefused(const QString& key, protocol::ErrorCode code, const QString& message)
+void DeviceManager::appDisplayRefused(const QString& key, protocol::NoticeTopic topic, protocol::ErrorCode code,
+                                      const QString& message)
 {
-    if (message.startsWith(u"desktop: ")) {
+    if (topic == protocol::NoticeTopic::Desktop) {
         qInfo("the desktop of %s: %s", qUtf8Printable(key), qUtf8Printable(message));
         if (const int index = indexOf(key); index >= 0) {
             if (MirrorWindow* mirror = m_rows[static_cast<std::size_t>(index)].mirror; mirror != nullptr) {
@@ -9235,9 +9238,7 @@ void DeviceManager::appDisplayRefused(const QString& key, protocol::ErrorCode co
         }
         return;
     }
-    const int index = indexOf(key);
-    const bool desktop = index >= 0 && m_rows[static_cast<std::size_t>(index)].appPackage.isEmpty();
-    if (code == protocol::ErrorCode::ChannelUnavailable || (code == protocol::ErrorCode::NotFound && !desktop)) {
+    if (code == protocol::ErrorCode::ChannelUnavailable || code == protocol::ErrorCode::NotFound) {
         endAppDisplay(key);
     }
 }

@@ -127,7 +127,7 @@ signals:
     void welcomed(const QString& manufacturer, const QString& model);
     void screenDescribed(const QSize& size, double refreshHz, int rotation);
     void codecsDescribed(const QStringList& codecs);
-    void refused(gs::protocol::ErrorCode code, const QString& message);
+    void refused(gs::protocol::NoticeTopic topic, gs::protocol::ErrorCode code, const QString& message);
     void audioUnavailable(gs::protocol::AudioStatus status);
     void thumbnailed(const QImage& image);
     void foregroundAppChanged(const QString& package, const QString& activity, bool game);
