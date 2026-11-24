@@ -140,6 +140,11 @@ QVariantMap SettingsCatalog::pageOverrides() const
     return m_pageOverrides;
 }
 
+QVariantMap SettingsCatalog::invalidOverrides() const
+{
+    return m_invalidOverrides;
+}
+
 void SettingsCatalog::recount()
 {
     QVariantMap byPage;
@@ -164,6 +169,16 @@ void SettingsCatalog::recount()
     }
     if (byPage != m_pageOverrides) {
         m_pageOverrides = byPage;
+        emit overridesChanged();
+    }
+    QVariantMap invalid;
+    if (!id.isEmpty()) {
+        if (const AppSettings* settings = AppSettings::instance()) {
+            invalid = settings->invalidOverrides().value(id).toMap();
+        }
+    }
+    if (invalid != m_invalidOverrides) {
+        m_invalidOverrides = invalid;
         emit overridesChanged();
     }
 }

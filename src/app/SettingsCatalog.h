@@ -45,6 +45,7 @@ class SettingsCatalog : public QObject
     Q_PROPERTY(QVariantMap pageHits READ pageHits NOTIFY filterChanged FINAL)
     Q_PROPERTY(int hitCount READ hitCount NOTIFY filterChanged FINAL)
     Q_PROPERTY(QVariantMap pageOverrides READ pageOverrides NOTIFY overridesChanged FINAL)
+    Q_PROPERTY(QVariantMap invalidOverrides READ invalidOverrides NOTIFY overridesChanged FINAL)
 
 public:
     explicit SettingsCatalog(QObject* parent = nullptr);
@@ -63,6 +64,7 @@ public:
     [[nodiscard]] QVariantMap pageHits() const;
     [[nodiscard]] int hitCount() const;
     [[nodiscard]] QVariantMap pageOverrides() const;
+    [[nodiscard]] QVariantMap invalidOverrides() const;
 
     Q_INVOKABLE void enterGlobal();
     Q_INVOKABLE void enterDevice(const QString& id, const QString& name);
@@ -101,6 +103,7 @@ private:
     QVariantMap m_hits;
     QVariantMap m_pageHits;
     QVariantMap m_pageOverrides;
+    QVariantMap m_invalidOverrides;
 };
 
 }
