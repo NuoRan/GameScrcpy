@@ -182,6 +182,9 @@ void VideoAssembler::add(const VideoShard& shard)
         return;
     }
     settle(group, shard.shardSize);
+    if (group.failed) {
+        pending.failed = true;
+    }
     if (++pending.groupsDone < pending.groups.size()) {
         return;
     }
@@ -203,9 +206,12 @@ void VideoAssembler::settle(Group& group, std::uint16_t shardSize)
             shards[i] = group.shards.data() + i * shardSize;
             present[i] = group.present[i];
         }
-        [[maybe_unused]] const bool rebuilt =
-            ReedSolomon(group.k, group.m).reconstruct(shards, present, shardSize);
-        m_stats.shardsRecovered += missingData;
+        if (ReedSolomon(group.k, group.m).reconstruct(shards, present, shardSize)) {
+            m_stats.shardsRecovered += missingData;
+        } else {
+            m_stats.shardsLost += total - group.received;
+            group.failed = true;
+        }
     }
     group.done = true;
 }
@@ -242,6 +248,13 @@ void VideoAssembler::deliverInOrder()
         const std::uint32_t skipped = first->first - m_next;
         m_lost += skipped;
         m_stats.packetsLost += skipped;
+        if (first->second.failed) {
+            m_lost += 1;
+            m_stats.packetsLost += 1;
+            m_next = first->first + 1;
+            m_pending.erase(first);
+            continue;
+        }
         Tally tally;
         for (const auto& group : first->second.groups) {
             tally.expected += static_cast<std::size_t>(group->k) + group->m;

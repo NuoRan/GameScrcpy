@@ -92,6 +92,7 @@ private:
         std::uint8_t m = 0;
         std::size_t received = 0;
         bool done = false;
+        bool failed = false;
         std::vector<std::uint8_t> shards;
         std::vector<bool> present;
     };
@@ -101,6 +102,7 @@ private:
         std::size_t groupsDone = 0;
         std::vector<std::optional<Group>> groups;
         bool complete = false;
+        bool failed = false;
     };
     struct Tally {
         std::size_t expected = 0;
