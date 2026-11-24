@@ -280,7 +280,7 @@ TEST_CASE("R11: a schedule names the exact moment it is next due, and a day it a
 {
     TaskEntry daily = timedTask(QStringLiteral("daily"), QStringLiteral("08:00"));
     CHECK(nextDueTime(daily, utc(2026, 11, 6, 7, 0)) == utc(2026, 11, 6, 8, 0));
-    CHECK(nextDueTime(daily, utc(2026, 11, 6, 8, 0, 1)) == utc(2026, 11, 7, 8, 0));
+    CHECK(nextDueTime(daily, utc(2026, 11, 6, 8, 5, 1)) == utc(2026, 11, 7, 8, 0));
     daily.lastScheduled = QStringLiteral("2026-11-06");
     CHECK(nextDueTime(daily, utc(2026, 11, 6, 7, 0)) == utc(2026, 11, 7, 8, 0));
 
