@@ -73,9 +73,10 @@ SourcePlan planExtensionSources(const std::vector<MediaSourceDevice>& sources, c
     return plan;
 }
 
-ExtensionVideoSource::ExtensionVideoSource(Opener open, Phone phone)
+ExtensionVideoSource::ExtensionVideoSource(Opener open, Phone phone, HasSound hasSound)
     : m_open(std::move(open))
     , m_phone(std::move(phone))
+    , m_hasSound(std::move(hasSound))
 {
 }
 
@@ -96,7 +97,12 @@ bool ExtensionVideoSource::start(capture::SampleSink& sink, const std::string&)
         return false;
     }
     std::unique_ptr<SourceLease> sound = m_open(exthost::MediaKind::Audio, params);
-    {
+    if (sound == nullptr && m_hasSound && m_hasSound()) {
+        const std::scoped_lock lock(m_mutex);
+        m_problem = QCoreApplication::translate("ExtensionMedia", "The extension's sound could not be opened")
+                        .toStdString();
+        m_givesSound = false;
+    } else {
         const std::scoped_lock lock(m_mutex);
         m_problem.clear();
         m_givesSound = sound != nullptr;
