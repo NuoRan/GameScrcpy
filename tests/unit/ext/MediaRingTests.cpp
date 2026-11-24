@@ -55,9 +55,10 @@ TEST_CASE("R11: a reading that leaves room again lets sound through without coun
                           .frames = kBlockFrames,
                           .data = samples.data(),
                           .timeUs = 2};
-    const std::shared_ptr<SoundRing> ring = SoundRing::make(kLeastSoundCapacity);
+    constexpr std::size_t kRingBytes = std::size_t{1} << 16;
+    const std::shared_ptr<SoundRing> ring = SoundRing::make(kRingBytes);
     REQUIRE(ring != nullptr);
-    const std::size_t fits = kLeastSoundCapacity / kBlockBytes;
+    const std::size_t fits = kRingBytes / kBlockBytes;
     for (std::size_t at = 0; at < fits; ++at) {
         CAPTURE(at);
         REQUIRE(ring->write(block));
