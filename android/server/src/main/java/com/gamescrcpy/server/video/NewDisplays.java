@@ -79,7 +79,8 @@ public final class NewDisplays implements IndependentDisplays {
         }
         try {
             display.resize(width, height, densityDpi);
-            Log.i("independent display " + displayId + " turned to " + width + "x" + height + " to stay upright");
+            Log.i("independent display " + displayId + " is now " + width + "x" + height + " at " + densityDpi
+                    + " dpi");
         } catch (RuntimeException e) {
             throw new PlatformException("cannot resize independent display " + displayId + " to " + width + "x" + height,
                     e);
