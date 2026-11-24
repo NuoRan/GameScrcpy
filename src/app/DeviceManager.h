@@ -53,6 +53,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -503,6 +504,7 @@ private:
     void forwardScroll(const QString& serial, input::Vec2 position, int horizontal, int vertical);
 
     struct Row {
+        quint64 rowId = 0;
         QString serial;
         QString model;
         adb::DeviceState state = adb::DeviceState::Unknown;
@@ -736,6 +738,7 @@ private:
     void noteModuleTrouble(const QString& module, const QString& control, int kind);
     void checkBudget(const QString& serial);
     [[nodiscard]] int indexOf(const QString& serial) const;
+    [[nodiscard]] int indexOfRow(quint64 rowId) const;
     void rowChanged(int index);
     [[nodiscard]] QString identityOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
@@ -893,7 +896,8 @@ private:
     quint64 m_lastCompanionTicket = 0;
     std::unique_ptr<CompanionLan> m_companionLan;
     std::optional<CompanionComputer> m_thisComputer;
-    std::vector<Row> m_rows;
+    std::deque<Row> m_rows;
+    quint64 m_lastRowId = 0;
     std::optional<session::SessionFailure> m_adbFailure;
     QString m_adbProblem;
     QString m_adbAction;
