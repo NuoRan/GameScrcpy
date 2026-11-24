@@ -1261,7 +1261,7 @@ ProfileEntry ProfileLibrary::read(const std::filesystem::path& path, const QStri
     std::string bytes;
     const std::error_code error = platform::readFile(path, static_cast<std::size_t>(kMostProfileBytes + 1), bytes,
                                                      platform::WhenBusy::GiveUp);
-    if (error && !platform::fileMissing(error)) {
+    if (error) {
         entry.error = tr("The file cannot be read.");
         return entry;
     }
