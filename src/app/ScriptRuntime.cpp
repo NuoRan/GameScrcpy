@@ -3348,6 +3348,7 @@ void ScriptRuntime::announce(const script::Report& report)
     }
     emit reported(LogicReport{.kind = report.kind,
                               .level = failure ? log::Level::Error : report.level,
+                              .code = QString::fromStdString(report.code),
                               .text = text,
                               .file = module,
                               .line = report.location.line,

@@ -16,6 +16,7 @@ namespace gs::app {
 struct LogicReport {
     script::ReportKind kind = script::ReportKind::Log;
     log::Level level = log::Level::Info;
+    QString code;
     QString text;
     QString file;
     int line = 0;

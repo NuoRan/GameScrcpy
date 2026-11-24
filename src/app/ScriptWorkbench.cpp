@@ -1992,7 +1992,8 @@ void ScriptWorkbench::setColors(const QVariantMap& colors)
 
 void ScriptWorkbench::rescan()
 {
-    m_files = scriptFiles(m_folder, m_collapsed);
+    const ScriptTree tree = scriptTree(m_folder, m_collapsed);
+    m_files = tree.files;
     QVariantList list;
     for (const ScriptFile& file : m_files) {
         list.append(QVariantMap{{QStringLiteral("path"), file.path},
@@ -2004,8 +2005,10 @@ void ScriptWorkbench::rescan()
     }
     const bool hadLogic = m_hasLogic;
     m_hasLogic = !logicEntryIn(m_folder).isEmpty() || controlBlueprintsIn(m_folder);
-    if (list != m_fileList || hadLogic != m_hasLogic) {
+    const bool cutOff = tree.deepFolders > 0 || tree.hiddenEntries > 0;
+    if (list != m_fileList || hadLogic != m_hasLogic || cutOff != m_filesCutOff) {
         m_fileList = std::move(list);
+        m_filesCutOff = cutOff;
         emit filesChanged();
     }
 }
@@ -2434,6 +2437,7 @@ void ScriptWorkbench::reported(const QString& serial, const LogicReport& report)
         problem.line = report.line;
         problem.column = report.column;
         problem.severity = QStringLiteral("error");
+        problem.code = report.code;
         problem.message = report.text;
         problem.source = QStringLiteral("run");
         m_runProblems.clear();

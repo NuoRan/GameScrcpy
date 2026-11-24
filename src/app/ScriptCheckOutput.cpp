@@ -153,7 +153,7 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
         }
     }
     std::erase_if(outcome.problems, [&erased](const ScriptProblem& problem) {
-        if (problem.source != u"types" || problem.code != u"TS1294") {
+        if (problem.source != u"types") {
             return false;
         }
         return std::ranges::any_of(erased, [&problem](const std::pair<QString, int>& each) {

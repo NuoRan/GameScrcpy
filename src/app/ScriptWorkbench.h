@@ -204,6 +204,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
     Q_PROPERTY(bool hasLogic READ hasLogic NOTIFY filesChanged FINAL)
     Q_PROPERTY(QVariantList files READ files NOTIFY filesChanged FINAL)
+    Q_PROPERTY(bool filesCutOff READ filesCutOff NOTIFY filesChanged FINAL)
     Q_PROPERTY(QAbstractItemModel* documents READ documents CONSTANT FINAL)
     Q_PROPERTY(int count READ count NOTIFY documentsChanged FINAL)
     Q_PROPERTY(int current READ current WRITE setCurrent NOTIFY currentChanged FINAL)
@@ -252,6 +253,7 @@ public:
     [[nodiscard]] QString folder() const { return m_folder; }
     [[nodiscard]] bool hasLogic() const noexcept { return m_hasLogic; }
     [[nodiscard]] QVariantList files() const { return m_fileList; }
+    [[nodiscard]] bool filesCutOff() const noexcept { return m_filesCutOff; }
     [[nodiscard]] QAbstractItemModel* documents() { return &m_documents; }
     [[nodiscard]] int count() const noexcept { return m_documents.size(); }
     [[nodiscard]] int current() const noexcept { return m_current; }
@@ -416,6 +418,7 @@ private:
     QVariantList m_fileList;
     QSet<QString> m_collapsed;
     bool m_hasLogic = false;
+    bool m_filesCutOff = false;
     ScriptDocumentList m_documents;
     int m_current = -1;
     std::vector<ScriptProblem> m_problems;

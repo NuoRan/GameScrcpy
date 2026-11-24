@@ -69,31 +69,32 @@ QFileInfoList entriesOf(const QString& directory)
                                          QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
 }
 
-void listInto(std::vector<ScriptFile>& files, const QDir& root, const QString& relative, int depth,
-              const QSet<QString>& collapsed)
+void listInto(ScriptTree& tree, const QDir& root, const QString& relative, int depth, const QSet<QString>& collapsed)
 {
     if (depth > kMostTreeDepth) {
+        ++tree.deepFolders;
         return;
     }
     for (const QFileInfo& info : entriesOf(relative.isEmpty() ? root.path() : root.filePath(relative))) {
-        if (files.size() >= kMostTreeEntries) {
-            return;
-        }
         const QString name = info.fileName();
         if (!shownInTree(name)) {
+            continue;
+        }
+        if (tree.files.size() >= kMostTreeEntries) {
+            ++tree.hiddenEntries;
             continue;
         }
         const QString path = relative.isEmpty() ? name : relative + u'/' + name;
         const bool folder = info.isDir();
         const bool open = folder && !collapsed.contains(path);
-        files.push_back({.path = path,
-                         .name = name,
-                         .depth = depth,
-                         .folder = folder,
-                         .open = open,
-                         .kind = folder ? ScriptFileKind::Other : fileKindOf(path)});
+        tree.files.push_back({.path = path,
+                              .name = name,
+                              .depth = depth,
+                              .folder = folder,
+                              .open = open,
+                              .kind = folder ? ScriptFileKind::Other : fileKindOf(path)});
         if (open) {
-            listInto(files, root, path, depth + 1, collapsed);
+            listInto(tree, root, path, depth + 1, collapsed);
         }
     }
 }
@@ -213,11 +214,11 @@ bool blueprintPath(QStringView path)
     return fileKindOf(path) == ScriptFileKind::Blueprint;
 }
 
-std::vector<ScriptFile> scriptFiles(const QString& folder, const QSet<QString>& collapsed)
+ScriptTree scriptTree(const QString& folder, const QSet<QString>& collapsed)
 {
-    std::vector<ScriptFile> files;
-    listInto(files, QDir(folder), {}, 0, collapsed);
-    return files;
+    ScriptTree tree;
+    listInto(tree, QDir(folder), {}, 0, collapsed);
+    return tree;
 }
 
 QStringList watchedFolders(const QString& folder)
@@ -294,7 +295,9 @@ std::vector<ScriptProblem> mergedProblems(const std::vector<ScriptProblem>& chec
     std::vector<ScriptProblem> all = checked;
     for (const ScriptProblem& problem : run) {
         const bool known = std::ranges::any_of(all, [&problem](const ScriptProblem& other) {
-            return !problem.file.isEmpty() && other.file == problem.file && other.line == problem.line;
+            return !problem.file.isEmpty() && other.file == problem.file && other.line == problem.line &&
+                   other.column == problem.column && other.code == problem.code &&
+                   other.message == problem.message;
         });
         if (!known) {
             all.push_back(problem);

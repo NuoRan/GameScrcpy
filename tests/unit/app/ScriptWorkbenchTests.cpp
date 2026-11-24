@@ -443,7 +443,7 @@ TEST_CASE("the file tree hides dot-names, node_modules and types and keeps folde
     CHECK(logicEntryIn(dir.path()) == QStringLiteral("logic.ts"));
 }
 
-TEST_CASE("R10: the type checker's generic erasable error is dropped when the eraser already named the syntax")
+TEST_CASE("R11: the type checker's diagnostics on a line the eraser already named are dropped, whatever their code")
 {
     const CheckOutcome outcome = parseCheckOutput(
         QByteArrayLiteral(R"({"ok": false, "problems": [
@@ -451,6 +451,8 @@ TEST_CASE("R10: the type checker's generic erasable error is dropped when the er
    "message": "enum cannot be used; use a const object or a union of literal types instead", "source": "erase"},
   {"file": "library.ts", "line": 22, "column": 13, "severity": "error", "code": "TS1294",
    "message": "This syntax is not allowed when 'erasableSyntaxOnly' is enabled.", "source": "types"},
+  {"file": "library.ts", "line": 22, "column": 15, "severity": "error", "code": "TS1005",
+   "message": "'}' expected.", "source": "types"},
   {"file": "library.ts", "line": 30, "column": 5, "severity": "error", "code": "TS1294",
    "message": "This syntax is not allowed when 'erasableSyntaxOnly' is enabled.", "source": "types"}]})"),
         QStringLiteral("C:/Profiles/demo"));
@@ -462,7 +464,7 @@ TEST_CASE("R10: the type checker's generic erasable error is dropped when the er
     CHECK(outcome.problems[1].line == 30);
 }
 
-TEST_CASE("R10: a run failure shares the problem list with the check and is not listed twice")
+TEST_CASE("R11: a run failure is listed next to the check problem of the same line unless both are the same problem")
 {
     ScriptProblem checked;
     checked.file = QStringLiteral("library.ts");
@@ -474,23 +476,30 @@ TEST_CASE("R10: a run failure shares the problem list with the check and is not 
     checked.message = QStringLiteral("enum cannot be used; use a const object or a union of literal types instead");
     checked.source = QStringLiteral("erase");
 
-    ScriptProblem run = checked;
-    run.column = 13;
-    run.message = QStringLiteral("SyntaxError: GS0001 enum cannot be used");
-    run.source = QStringLiteral("run");
+    ScriptProblem same = checked;
+    same.message = QStringLiteral("SyntaxError: GS0001 enum cannot be used");
+    same.source = QStringLiteral("run");
 
-    const std::vector<ScriptProblem> merged = mergedProblems({checked}, {run});
-    REQUIRE(merged.size() == 1);
-    CHECK(merged.front().source == QStringLiteral("erase"));
+    const std::vector<ScriptProblem> merged = mergedProblems({checked}, {same});
+    REQUIRE(merged.size() == 2);
+    CHECK(merged[0].source == QStringLiteral("erase"));
+    CHECK(merged[1].source == QStringLiteral("run"));
 
-    ScriptProblem elsewhere = run;
+    ScriptProblem repeat = checked;
+    repeat.source = QStringLiteral("run");
+    const std::vector<ScriptProblem> once = mergedProblems({checked}, {repeat});
+    REQUIRE(once.size() == 1);
+    CHECK(once.front().source == QStringLiteral("erase"));
+
+    ScriptProblem elsewhere = same;
     elsewhere.file = QStringLiteral("task.ts");
     elsewhere.line = 8;
-    const std::vector<ScriptProblem> both = mergedProblems({checked}, {run, elsewhere});
-    REQUIRE(both.size() == 2);
+    const std::vector<ScriptProblem> both = mergedProblems({checked}, {same, elsewhere});
+    REQUIRE(both.size() == 3);
     CHECK(both[0].source == QStringLiteral("erase"));
-    CHECK(both[1].file == QStringLiteral("task.ts"));
-    CHECK(both[1].source == QStringLiteral("run"));
+    CHECK(both[1].file == QStringLiteral("library.ts"));
+    CHECK(both[2].file == QStringLiteral("task.ts"));
+    CHECK(both[2].source == QStringLiteral("run"));
 }
 
 TEST_CASE("R10: a code component's interface tab lists its own @blueprintEvent methods")
@@ -835,6 +844,29 @@ TEST_CASE("R10: blueprint files are listed and opened like code")
     CHECK(fileAt(files, QStringLiteral("logic.gsbp")).kind == ScriptFileKind::Blueprint);
     CHECK(fileAt(files, QStringLiteral("controls/fire.gsbp")).kind == ScriptFileKind::Blueprint);
     CHECK(fileAt(files, QStringLiteral("controls/fire.ts")).kind == ScriptFileKind::Code);
+}
+
+TEST_CASE("R11: a folder too large for the tree says so instead of quietly listing a part of it")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("logic.ts")), "x");
+    for (int index = 0; index < 2100; ++index) {
+        put(dir.filePath(QStringLiteral("res/frame%1.png").arg(index, 4, 10, QLatin1Char('0'))), "x");
+    }
+    const ScriptTree tree = scriptTree(dir.path(), {});
+    CHECK(tree.files.size() == 2000);
+    CHECK(tree.hiddenEntries > 0);
+    CHECK(tree.deepFolders == 0);
+    CHECK_FALSE(scriptFiles(dir.path(), {}).empty());
+
+    QString deep = dir.filePath(QStringLiteral("deep"));
+    for (int level = 0; level < 14; ++level) {
+        deep += QStringLiteral("/d");
+    }
+    put(deep + QStringLiteral("/below.ts"), "x");
+    const ScriptTree deepTree = scriptTree(dir.path(), {});
+    CHECK(deepTree.deepFolders > 0);
 }
 
 TEST_CASE("R10: a folder's logic entry is its code or its blueprint, whichever it has")
