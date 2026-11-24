@@ -10,6 +10,14 @@ T.Control {
     property var model: []
     property int currentIndex: 0
     default property alias footer: bottom.data
+    readonly property Item currentItem: {
+        const items = top.children
+        for (let index = 0; index < items.length; ++index) {
+            if (items[index].index === control.currentIndex)
+                return items[index]
+        }
+        return null
+    }
 
     signal activated(int index)
 
@@ -41,11 +49,7 @@ T.Control {
             Repeater {
                 id: pages
 
-                property int generation: 0
-
                 model: control.model
-                onItemAdded: generation++
-                onItemRemoved: generation++
 
                 delegate: NavItem {
                     required property var modelData
@@ -61,8 +65,8 @@ T.Control {
         }
 
         Rectangle {
-            readonly property Item target: pages.generation >= 0 && pages.count > 0 ? pages.itemAt(control.currentIndex)
-                                                                                    : null
+            objectName: "navRailIndicator"
+            readonly property Item target: control.currentItem
 
             visible: target !== null
             x: -control.leftPadding

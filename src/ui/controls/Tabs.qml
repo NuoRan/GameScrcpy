@@ -9,6 +9,14 @@ T.Control {
 
     property var model: []
     property int currentIndex: 0
+    readonly property Item currentItem: {
+        const items = row.children
+        for (let index = 0; index < items.length; ++index) {
+            if (items[index].index === control.currentIndex)
+                return items[index]
+        }
+        return null
+    }
 
     signal activated(int index)
 
@@ -44,11 +52,7 @@ T.Control {
             Repeater {
                 id: tabs
 
-                property int generation: 0
-
                 model: control.model
-                onItemAdded: generation++
-                onItemRemoved: generation++
 
                 delegate: T.AbstractButton {
                     id: tab
@@ -118,8 +122,7 @@ T.Control {
         Item {
             id: current
 
-            readonly property Item target: tabs.generation >= 0 && tabs.count > 0
-                                            ? tabs.itemAt(control.currentIndex) : null
+            readonly property Item target: control.currentItem
 
             visible: target !== null
             x: target ? target.x : 0
