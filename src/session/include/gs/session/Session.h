@@ -93,6 +93,8 @@ public:
 
     bool needKeyFrame();
 
+    [[nodiscard]] std::size_t controlBacklog() const noexcept;
+
     template <typename M>
     bool send(const M& message)
     {

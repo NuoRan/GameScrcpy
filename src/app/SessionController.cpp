@@ -1061,6 +1061,11 @@ bool SessionController::active() const noexcept
            m_phase != session::SessionPhase::Failed;
 }
 
+std::size_t SessionController::controlBacklog() const noexcept
+{
+    return m_session != nullptr ? m_session->controlBacklog() : 0;
+}
+
 void SessionController::start(session::TransportChoice transport, const settings::Settings& settings)
 {
     if (active()) {

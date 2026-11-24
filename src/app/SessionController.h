@@ -105,6 +105,7 @@ public:
 
     [[nodiscard]] session::SessionPhase phase() const noexcept { return m_phase; }
     [[nodiscard]] bool active() const noexcept;
+    [[nodiscard]] std::size_t controlBacklog() const noexcept;
     [[nodiscard]] bool restartQueued() const noexcept { return m_restartTransport.has_value(); }
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& frames() const noexcept { return m_frames; }
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_benchFrames; }

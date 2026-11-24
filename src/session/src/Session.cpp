@@ -170,6 +170,11 @@ public:
 
     [[nodiscard]] SessionPhase phase() const noexcept { return m_phase.load(std::memory_order_acquire); }
 
+    [[nodiscard]] std::size_t controlBacklog() const noexcept
+    {
+        return m_backlogBytes.load(std::memory_order_relaxed);
+    }
+
     void setTouchWaitLimit(std::chrono::microseconds limit) noexcept
     {
         m_touchWaitLimitUs.store(std::max<std::int64_t>(0, limit.count()), std::memory_order_relaxed);
@@ -238,6 +243,7 @@ public:
                 m_outgoingSinceUs = now;
             }
             m_outgoing.insert(m_outgoing.end(), frame.begin(), frame.end());
+            m_backlogBytes.store(m_outgoing.size(), std::memory_order_relaxed);
             if (moveOnly && m_moveQueuedUs == 0) {
                 m_moveQueuedUs = now;
             }
@@ -516,6 +522,7 @@ private:
         {
             const std::lock_guard lock(m_sendMutex);
             m_outgoing.clear();
+            m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
             m_sendable = true;
             m_writerRunning = true;
@@ -585,6 +592,7 @@ private:
             const std::lock_guard lock(m_sendMutex);
             m_sendable = false;
             m_outgoing.clear();
+            m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
         }
         if (m_link) {
@@ -836,6 +844,7 @@ private:
                 batch.swap(m_outgoing);
                 sinceUs = m_outgoingSinceUs;
                 m_moveQueuedUs = 0;
+                m_backlogBytes.store(0, std::memory_order_relaxed);
                 m_writing = true;
             }
             const bool written = channel.send(batch);
@@ -949,6 +958,7 @@ private:
     std::int64_t m_moveQueuedUs = 0;
     std::atomic<std::int64_t> m_touchWaitLimitUs{kTouchWaitLimitUs};
     std::int64_t m_lastProbeUs = 0;
+    std::atomic<std::size_t> m_backlogBytes{0};
     bool m_sendable = false;
     bool m_writing = false;
     bool m_writerRunning = false;
@@ -1006,6 +1016,11 @@ void Session::setTouchWaitLimit(std::chrono::microseconds limit) noexcept
 bool Session::needKeyFrame()
 {
     return m_impl->needKeyFrame();
+}
+
+std::size_t Session::controlBacklog() const noexcept
+{
+    return m_impl->controlBacklog();
 }
 
 bool Session::sendFrame(std::span<const std::uint8_t> frame, bool input, bool moveOnly)

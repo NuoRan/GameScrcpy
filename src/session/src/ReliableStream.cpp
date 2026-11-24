@@ -200,8 +200,11 @@ void ReliableStream::noteSendResult(bool sent) noexcept
 {
     if (sent) {
         ++m_stats.datagramsSent;
-    } else {
-        ++m_stats.datagramsFailed;
+        return;
+    }
+    ++m_stats.datagramsFailed;
+    if (m_stats.datagramsFailed == 1 || m_stats.datagramsFailed % 100 == 0) {
+        log::warning(kLog, "the socket refused {} datagrams so far", m_stats.datagramsFailed);
     }
 }
 

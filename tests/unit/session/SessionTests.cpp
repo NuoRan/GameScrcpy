@@ -1186,6 +1186,31 @@ TEST_CASE("R10: the video reader reports the start of the wait for a key frame a
     REQUIRE(listener.waitForEnd());
 }
 
+TEST_CASE("R11: the control queue says how many bytes are waiting for the link")
+{
+    FakeDeviceServer server;
+    RecordingListener listener;
+    Gate gate;
+    SessionOptions options = fastOptions();
+    options.pingInterval = 60s;
+    Session session(std::make_unique<GatedHost>(server, gate), options, listener);
+    session.start();
+    REQUIRE(listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(gate.waitForEntered(1));
+    CHECK(session.controlBacklog() == 0);
+
+    protocol::Key key;
+    key.keycode = 66;
+    CHECK(session.send(key));
+    CHECK(session.controlBacklog() > 0);
+
+    gate.open();
+    REQUIRE(server.waitForReceived<protocol::Key>(1));
+    CHECK(session.controlBacklog() < 1024);
+    session.stop();
+    REQUIRE(listener.waitForEnd());
+}
+
 TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited too long and keeps keys and text")
 {
     FakeDeviceServer server;
