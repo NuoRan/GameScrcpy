@@ -77,6 +77,8 @@ private:
     void collectTimings(ID3D11DeviceContext* context, Timing& timing);
     [[nodiscard]] std::size_t readyPassCount() const;
 
+    QSize m_targetSize;
+    bool m_targetRetry = true;
     std::vector<VideoFilter> m_wanted;
     bool m_wantedChanged = false;
     std::vector<Compiled> m_filters;

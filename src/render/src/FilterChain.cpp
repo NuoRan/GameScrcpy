@@ -66,6 +66,9 @@ bool sameProgram(const VideoFilter& a, const VideoFilter& b)
 void FilterChain::setFilters(std::vector<VideoFilter> filters)
 {
     if (filters == m_wanted) {
+        if (std::ranges::any_of(m_filters, [](const Compiled& compiled) { return !compiled.ready; })) {
+            m_wantedChanged = true;
+        }
         return;
     }
     m_wanted = std::move(filters);
@@ -76,6 +79,7 @@ bool FilterChain::prepare(ID3D11Device* device, ID3D11DeviceContext* context, QS
 {
     if (m_wantedChanged) {
         m_wantedChanged = false;
+        m_targetRetry = true;
         std::vector<Compiled> next;
         next.reserve(m_wanted.size());
         for (const VideoFilter& filter : m_wanted) {
@@ -94,10 +98,18 @@ bool FilterChain::prepare(ID3D11Device* device, ID3D11DeviceContext* context, QS
         resetTimings(device);
         m_statusChanged = true;
     }
-    m_active = !original.isEmpty() && std::ranges::any_of(m_filters, &Compiled::ready) && createShared(device) &&
-               ensureTarget(device, m_original, original, DXGI_FORMAT_R8G8B8A8_UNORM);
+    m_active = false;
+    if (original.isEmpty() || !std::ranges::any_of(m_filters, &Compiled::ready) || m_targetSize != original) {
+        m_targetSize = original;
+        m_targetRetry = true;
+    }
+    if (!m_targetRetry) {
+        return false;
+    }
+    m_targetRetry = false;
+    m_active = createShared(device) && ensureTarget(device, m_original, original, DXGI_FORMAT_R8G8B8A8_UNORM);
     if (!m_active) {
-        if (!original.isEmpty() && std::ranges::any_of(m_filters, &Compiled::ready)) {
+        if (!original.isEmpty()) {
             reportTargetFailure();
         }
         return false;
@@ -108,7 +120,6 @@ bool FilterChain::prepare(ID3D11Device* device, ID3D11DeviceContext* context, QS
         }
         for (Pass& pass : compiled.passes) {
             if (!ensureTarget(device, pass.output, scaled(original, pass.scale), pass.format)) {
-                m_active = false;
                 reportTargetFailure();
                 return false;
             }
@@ -125,11 +136,16 @@ void FilterChain::reportTargetFailure()
 {
     bool fresh = false;
     for (Compiled& compiled : m_filters) {
-        if (compiled.ready && compiled.error.empty()) {
+        if (!compiled.ready) {
+            continue;
+        }
+        if (compiled.error.empty()) {
             compiled.error = "the filter's picture cannot be made at this size: the graphics device has no room for it";
             fresh = true;
         }
     }
+    m_active = false;
+    m_targetRetry = false;
     if (fresh) {
         m_statusChanged = true;
     }
@@ -236,6 +252,8 @@ void FilterChain::release()
     m_wantedChanged = true;
     m_original = {};
     m_active = false;
+    m_targetSize = {};
+    m_targetRetry = true;
     m_vertexShader.Reset();
     m_samplers = {};
     m_rasterizer.Reset();
