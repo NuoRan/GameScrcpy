@@ -314,36 +314,52 @@ public final class VideoController {
         resizeShown(width, height, target.densityDpi(), "for a video long side of at most " + maxSize + " px");
     }
 
-    private synchronized void resizeShown(int width, int height, int densityDpi, String reason) {
-        if (shown == null || independent == null) {
-            return;
-        }
-        if (width == shown.width() && height == shown.height() && densityDpi == shown.densityDpi()) {
-            return;
+    private void resizeShown(int width, int height, int densityDpi, String reason) {
+        final Independent target;
+        synchronized (this) {
+            if (shown == null || independent == null) {
+                return;
+            }
+            if (width == shown.width() && height == shown.height() && densityDpi == shown.densityDpi()) {
+                return;
+            }
+            target = shown;
         }
         try {
-            independent.resize(shown.displayId(), width, height, densityDpi);
+            independent.resize(target.displayId(), width, height, densityDpi);
         } catch (PlatformException e) {
             Log.w(reason + ": " + e.getMessage());
             notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE, BROKEN_RESIZE + ": " + e.getMessage());
             return;
         }
-        Log.i("independent display " + shown.displayId() + " resized to " + width + "x" + height + " at "
+        synchronized (this) {
+            if (shown != null && shown.displayId() == target.displayId() && shown.width() == target.width()
+                    && shown.height() == target.height()) {
+                shown = target.sized(width, height, densityDpi);
+            }
+        }
+        Log.i("independent display " + target.displayId() + " resized to " + width + "x" + height + " at "
                 + densityDpi + " dpi " + reason);
-        shown = shown.sized(width, height, densityDpi);
     }
 
-    private synchronized void matchIndependentToPicture(int displayId, int frameWidth, int frameHeight) {
-        if (shown == null || shown.displayId() != displayId || frameWidth <= 0 || frameHeight <= 0) {
+    private void matchIndependentToPicture(int displayId, int frameWidth, int frameHeight) {
+        if (frameWidth <= 0 || frameHeight <= 0) {
             return;
         }
-        final boolean across = (frameWidth > frameHeight) != (shown.width() > shown.height());
-        if (!across && frameWidth == shown.width() && frameHeight == shown.height()) {
+        final Independent current;
+        synchronized (this) {
+            if (shown == null || shown.displayId() != displayId) {
+                return;
+            }
+            current = shown;
+        }
+        final boolean across = (frameWidth > frameHeight) != (current.width() > current.height());
+        if (!across && frameWidth == current.width() && frameHeight == current.height()) {
             return;
         }
         final int width = across ? frameHeight : frameWidth;
         final int height = across ? frameWidth : frameHeight;
-        resizeShown(width, height, shown.densityDpi(), "to the picture the encoder makes, "
+        resizeShown(width, height, current.densityDpi(), "to the picture the encoder makes, "
                 + frameWidth + "x" + frameHeight);
     }
 
