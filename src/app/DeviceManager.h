@@ -603,7 +603,7 @@ private:
         std::shared_ptr<render::FrameSlot> pictureFrames;
         std::shared_ptr<ControlChannel> pictureChannel;
         QString pictureNotice;
-        bool skipCapture = false;
+        std::set<QString> skippedCards;
         TouchBoxSession* touchBox = nullptr;
         std::optional<ProvidedDevice> provided;
         QVariantMap providedJob;

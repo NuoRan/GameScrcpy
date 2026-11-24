@@ -9580,6 +9580,9 @@ void DeviceManager::captureDevicesChanged()
         row.reach = present ? DeviceReach::Online : DeviceReach::Offline;
         if (present) {
             row.capture->goneShown = false;
+            for (Row& phone : m_rows) {
+                phone.skippedCards.erase(row.serial);
+            }
             if (!was && !row.capture->drivenBy.isEmpty()) {
                 lentCaptureBack(row);
             } else if (!was && row.session.phase == session::SessionPhase::Reconnecting) {
@@ -10643,13 +10646,16 @@ settings::PictureSource DeviceManager::usePicture(Row& phone)
     PhoneLinks links = phoneLinksOf(phone.deviceId, effective.touch);
     links.adb = links.adb || adb;
     PictureInUse chosen = effectivePicture(effective.picture.source, links);
-    if (chosen.source == settings::PictureSource::Capture && std::exchange(phone.skipCapture, false)) {
-        chosen = {.source = adb ? settings::PictureSource::Phone : settings::PictureSource::None};
+    const int wanted = cardIndexOf(phone.deviceId);
+    if (chosen.source == settings::PictureSource::Capture && wanted >= 0 &&
+        phone.skippedCards.contains(m_rows[static_cast<std::size_t>(wanted)].serial)) {
+        chosen = {.source = adb ? settings::PictureSource::Phone : settings::PictureSource::None,
+                  .note = adb ? tr("The picture comes from the phone until the capture card works again")
+                              : tr("There is no picture until the capture card works again")};
     }
-    phone.skipCapture = false;
     if (chosen.source == settings::PictureSource::Capture) {
-        if (const int card = cardIndexOf(phone.deviceId);
-            card >= 0 && borrowCapture(phone, m_rows[static_cast<std::size_t>(card)])) {
+        if (wanted >= 0 && borrowCapture(phone, m_rows[static_cast<std::size_t>(wanted)])) {
+            phone.skippedCards.erase(m_rows[static_cast<std::size_t>(wanted)].serial);
             phone.picture = chosen.source;
             return chosen.source;
         }
@@ -10817,7 +10823,7 @@ void DeviceManager::lentCaptureLeft(Row& card)
         qInfo("%s starts again with the picture from the phone: its capture card is gone",
               qUtf8Printable(phone.name()));
         phone.pictureNotice = tr("The capture card was disconnected, so the picture comes from the phone");
-        phone.skipCapture = true;
+        phone.skippedCards.insert(card.serial);
         phone.reconnectWhenStopped = true;
         phone.controller->stop();
         return;
@@ -10831,14 +10837,14 @@ void DeviceManager::lentCaptureLeft(Row& card)
         }
         returnCapture(phone);
         phone.pictureNotice = tr("The capture card was disconnected, so the picture comes from the phone");
-        phone.skipCapture = true;
+        phone.skippedCards.insert(card.serial);
         openDemoMirror(phone);
         rowChanged(at);
         return;
     }
     qInfo("%s goes on without a picture: its capture card is gone", qUtf8Printable(phone.name()));
     phone.pictureNotice = tr("The capture card was disconnected, so there is no picture");
-    phone.skipCapture = true;
+    phone.skippedCards.insert(card.serial);
     phone.reconnectWhenStopped = true;
     sessionChanged(serial, {session::SessionPhase::Stopped, std::nullopt});
 }
