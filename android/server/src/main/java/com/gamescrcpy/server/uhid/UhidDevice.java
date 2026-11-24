@@ -5,7 +5,9 @@ import com.gamescrcpy.protocol.Messages.UhidOutput;
 import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.ThreadPriority;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 final class UhidDevice {
@@ -21,6 +23,8 @@ final class UhidDevice {
     private final UhidManager.Client client;
     private final UhidManager.Failures failures;
     private volatile boolean destroyed;
+    private final Object gone = new Object();
+    private final List<Runnable> goneListeners = new ArrayList<>();
     private int lastReportSize;
     private byte lastReportId;
     private boolean failureReported;
@@ -66,6 +70,28 @@ final class UhidDevice {
         return destroyed;
     }
 
+    void whenGone(Runnable told) {
+        synchronized (gone) {
+            if (destroyed) {
+                told.run();
+                return;
+            }
+            goneListeners.add(told);
+        }
+    }
+
+    private void markGone() {
+        destroyed = true;
+        final List<Runnable> told;
+        synchronized (gone) {
+            told = List.copyOf(goneListeners);
+            goneListeners.clear();
+        }
+        for (Runnable each : told) {
+            each.run();
+        }
+    }
+
     void input(byte[] report) {
         if (destroyed) {
             return;
@@ -95,7 +121,7 @@ final class UhidDevice {
     }
 
     void destroy() {
-        destroyed = true;
+        markGone();
         try {
             file.write(UhidEvents.destroy());
         } catch (IOException e) {
@@ -124,7 +150,7 @@ final class UhidDevice {
         if (destroyed) {
             return;
         }
-        destroyed = true;
+        markGone();
         Log.w("UHID device " + id + " stopped working", cause);
         try {
             file.close();

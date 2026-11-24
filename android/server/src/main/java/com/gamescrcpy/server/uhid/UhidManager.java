@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public final class UhidManager {
@@ -41,7 +40,6 @@ public final class UhidManager {
 
     public static final int MAX_DEVICES = 8;
     public static final int MAX_FEATURES = 16;
-    public static final long STATUS_LIMIT_MS = 1500;
 
     private final UhidFile.Opener opener;
     private final Client client;
@@ -231,22 +229,17 @@ public final class UhidManager {
 
     private void lookFor(UhidDevice device, int vendorId, int productId, Set<Integer> before,
                          BlockingQueue<InputDevices.Device> added, AutoCloseable registration) {
+        final InputDevices.Device lost = new InputDevices.Device(-1, 0, 0);
+        device.whenGone(() -> added.offer(lost));
         try {
             final InputDevices.Device existing = appeared(vendorId, productId, before);
             if (existing != null) {
                 reportUnlessGone(device, UhidStatus.RECOGNIZED, vibrates(existing.id()));
                 return;
             }
-            final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STATUS_LIMIT_MS);
             while (!device.destroyed()) {
-                final long remaining = deadline - System.nanoTime();
-                final InputDevices.Device found = remaining > 0 ? added.poll(remaining, TimeUnit.NANOSECONDS) : null;
-                if (found == null) {
-                    if (!device.destroyed()) {
-                        Log.w("UHID device " + device.id() + " did not show up among the phone's input devices within "
-                                + STATUS_LIMIT_MS + " ms");
-                        reportUnlessGone(device, UhidStatus.REFUSED, false);
-                    }
+                final InputDevices.Device found = added.take();
+                if (found == lost) {
                     return;
                 }
                 if (!before.contains(found.id()) && found.vendorId() == vendorId && found.productId() == productId) {
