@@ -161,7 +161,6 @@ Item {
     }
 
     function importStart(game: string, files: var, allowLogic: bool) {
-        const before = ProfileLibrary.entries.map(entry => entry.id)
         const result = ProfileLibrary.importFiles(files, allowLogic)
         if (result.failed.length > 0) {
             toast(qsTr("Could not import %1: %2").arg(result.failed[0].file).arg(result.failed[0].reason),
@@ -173,15 +172,16 @@ Item {
             logicImport.ask(result.logic)
             return
         }
-        const added = ProfileLibrary.entries.filter(entry => !before.includes(entry.id) && entry.error === "")
-        if (added.length !== 1) {
+        if (result.ids.length !== 1) {
             if (result.imported.length > 0)
                 toast(qsTr("Imported %n profile(s)", "", result.imported.length), "check")
             return
         }
-        if (added[0].app === "" && game !== "")
-            ProfileLibrary.setApp(added[0].id, game)
-        DeviceManager.useProfile(serial, added[0].id)
+        const id = result.ids[0]
+        const entry = ProfileLibrary.entries.find(each => each.id === id)
+        if (entry !== undefined && entry.app === "" && game !== "")
+            ProfileLibrary.setApp(id, game)
+        DeviceManager.useProfile(serial, id)
         internal.startOpened = false
     }
 
