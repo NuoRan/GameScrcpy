@@ -314,7 +314,12 @@ log.info(codeOf(() => ui.text(0, 0, "y")), codeOf(() => ui.box(0.9, 0.9, 0.2, 0.
     REQUIRE_FALSE(limited.lines.empty());
     CHECK(std::ranges::count_if(limited.lines, [](const std::string& line) { return line.starts_with("0 draw "); }) ==
           64);
-    CHECK(limited.lines.back() == "0 # log GS-API-010 GS-API-002 GS-API-014 GS-API-003");
+    const auto logged = std::ranges::find(limited.lines, std::string("0 # log GS-API-010 GS-API-002 GS-API-014 GS-API-003"));
+    REQUIRE(logged != limited.lines.end());
+    CHECK(std::all_of(std::next(logged), limited.lines.end(),
+                      [](const std::string& line) { return line.starts_with("0 erase "); }));
+    CHECK(std::ranges::count_if(limited.lines, [](const std::string& line) { return line.starts_with("0 erase "); }) ==
+          64);
 }
 
 TEST_CASE("vision: a replay has no picture yet, so find gives null and findAll nothing, and bad arguments throw (ADR-0083)")

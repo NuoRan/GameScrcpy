@@ -4725,9 +4725,10 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
         "vision.waitFor": (image, options) => {
             const { timeoutMs, intervalMs, find } = lookOptions(options, 10000, 250);
             const deadline = now() + timeoutMs;
+            let next = lookOrBlind(image, find, deadline);
             return (async () => {
                 for (;;) {
-                    const look = await lookOrBlind(image, find, deadline);
+                    const look = await next;
                     if (look.blind !== undefined) {
                         if (now() >= deadline) {
                             throw look.blind;
@@ -4738,15 +4739,17 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
                         return null;
                     }
                     await host.sleep(gapBefore(intervalMs, deadline));
+                    next = lookOrBlind(image, find, deadline);
                 }
             })();
         },
         "vision.waitGone": (image, options) => {
             const { timeoutMs, intervalMs, find } = lookOptions(options, 10000, 250);
             const deadline = now() + timeoutMs;
+            let next = lookOrBlind(image, find, deadline);
             return (async () => {
                 for (;;) {
-                    const look = await lookOrBlind(image, find, deadline);
+                    const look = await next;
                     if (look.blind !== undefined) {
                         if (now() >= deadline) {
                             throw look.blind;
@@ -4757,6 +4760,7 @@ inline constexpr auto kPreludeParts = std::to_array<std::string_view>({
                         return false;
                     }
                     await host.sleep(gapBefore(intervalMs, deadline));
+                    next = lookOrBlind(image, find, deadline);
                 }
             })();
         },

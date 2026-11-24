@@ -139,6 +139,7 @@ private:
         bool ended = false;
         bool disposed = false;
         std::optional<std::vector<std::string>> limit;
+        std::optional<Report> endReport;
     };
 
     struct PendingStart {
@@ -258,6 +259,8 @@ private:
     void abortTask(TaskId id);
     void endTask(TaskId id, ReportKind kind, const ErrorInfo* error,
                  Microseconds ran = Microseconds{0});
+    [[nodiscard]] bool disposable(ScriptId scriptId) const noexcept;
+    void reportEnd(TaskId id);
     void releaseTaskIfDone(TaskId id);
     void disposeNow(ScriptId script, TaskId id);
     void taskSettled(JSContext* ctx, TaskId id, bool rejected, JSValueConst value);

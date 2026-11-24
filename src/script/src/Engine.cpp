@@ -1897,13 +1897,32 @@ void Engine::deliver(std::string_view kind, const std::string& id, const std::st
     flushDeferred();
 }
 
+bool Engine::disposable(ScriptId scriptId) const noexcept
+{
+    const auto found = m_scripts.find(scriptId);
+    return found != m_scripts.end() && !found->second.unloading && found->second.context != nullptr &&
+           m_runtime != nullptr && !halted();
+}
+
+void Engine::reportEnd(TaskId id)
+{
+    Task* task = findTask(id);
+    if (task == nullptr || !task->endReport) {
+        return;
+    }
+    const Report report = std::move(*task->endReport);
+    task->endReport.reset();
+    emit(report);
+}
+
 void Engine::taskEnded(ScriptId scriptId, TaskId id)
 {
-    Script* script = findScript(scriptId);
-    if (script == nullptr || script->unloading || script->context == nullptr || m_runtime == nullptr || halted()) {
+    if (!disposable(scriptId)) {
+        reportEnd(id);
         return;
     }
     if (const Task* task = findTask(id); task == nullptr || task->disposed) {
+        reportEnd(id);
         return;
     }
     disposeTask(scriptId, id);
@@ -1922,6 +1941,7 @@ void Engine::callEnded(ScriptId scriptId, TaskId id)
 {
     Script* script = findScript(scriptId);
     if (script == nullptr || script->context == nullptr || m_runtime == nullptr || halted()) {
+        reportEnd(id);
         return;
     }
     const Owner outer = m_owner;
@@ -1937,6 +1957,7 @@ void Engine::callEnded(ScriptId scriptId, TaskId id)
     if (Task* found = findTask(id); found != nullptr) {
         found->disposed = true;
     }
+    reportEnd(id);
     if (script != findScript(scriptId)) {
         return;
     }
@@ -2014,9 +2035,9 @@ void Engine::endTask(TaskId id, ReportKind kind, const ErrorInfo* error, Microse
     }
     task->ended = true;
     m_debugTasks.erase(id);
+    const ScriptId scriptId = task->script;
     const bool failed = kind == ReportKind::TaskFailed || kind == ReportKind::TaskInterrupted;
-    Report report =
-        reportFor(kind, failed ? log::Level::Error : log::Level::Info, Owner{task->script, id});
+    Report report = reportFor(kind, failed ? log::Level::Error : log::Level::Info, Owner{scriptId, id});
     if (error != nullptr) {
         report.message = error->message;
         report.location = error->location;
@@ -2026,8 +2047,12 @@ void Engine::endTask(TaskId id, ReportKind kind, const ErrorInfo* error, Microse
         report.duration = ran;
         report.limit = m_limits.sliceBudget;
     }
-    emit(report);
-    m_deferred.push_back([this, script = report.script, id] { taskEnded(script, id); });
+    if (task->disposed || !disposable(scriptId)) {
+        emit(report);
+    } else {
+        task->endReport = std::move(report);
+    }
+    m_deferred.push_back([this, scriptId, id] { taskEnded(scriptId, id); });
     if (failed && m_slice.active) {
         abortTask(id);
     }
