@@ -888,7 +888,9 @@ ProfileEditor::ProfileEditor(input::Profile profile, input::ScreenGeometry scree
     if (ComponentLibrary* library = ComponentLibrary::instance()) {
         connect(library, &ComponentLibrary::componentsChanged, this, [this] {
             ++m_revision;
+            ++m_contentRevision;
             emit changed();
+            emit contentChanged();
         });
     }
 }
@@ -942,7 +944,9 @@ void ProfileEditor::setScreen(const input::ScreenGeometry& screen)
 {
     m_screen = screen;
     ++m_revision;
+    ++m_contentRevision;
     emit changed();
+    emit contentChanged();
 }
 
 void ProfileEditor::markSaved()
@@ -973,7 +977,6 @@ QVariantList ProfileEditor::markers(double width, double height) const
         map.insert(QStringLiteral("unbound"), unbound);
         map.insert(QStringLiteral("live"), true);
         map.insert(QStringLiteral("dim"), !control.enabled);
-        map.insert(QStringLiteral("selected"), m_selection.contains(id));
         map.insert(QStringLiteral("conflict"), groups.contains(id));
         map.insert(QStringLiteral("conflictGroup"), groups.value(id, -1));
         map.insert(QStringLiteral("logicKey"), m_handedOver.contains(id) && !unbound);
@@ -1017,7 +1020,6 @@ QVariantList ProfileEditor::markers(double width, double height) const
             map.insert(QStringLiteral("unbound"), bound.isEmpty());
             map.insert(QStringLiteral("live"), true);
             map.insert(QStringLiteral("dim"), !control.enabled);
-            map.insert(QStringLiteral("selected"), false);
             map.insert(QStringLiteral("conflict"), false);
             map.insert(QStringLiteral("conflictGroup"), -1);
             map.insert(QStringLiteral("logicKey"), false);
@@ -1057,7 +1059,6 @@ QVariantList ProfileEditor::keyList() const
                         {QStringLiteral("component"), map.value(QStringLiteral("component"))},
                         {QStringLiteral("keys"), keys.join(u' ')},
                         {QStringLiteral("enabled"), control.enabled},
-                        {QStringLiteral("selected"), m_selection.contains(id)},
                         {QStringLiteral("conflict"), conflicting.contains(id)},
                         {QStringLiteral("conflictGroup"), groups.value(id, -1)},
                         {QStringLiteral("logicKey"), m_handedOver.contains(id) && !keys.isEmpty()},
@@ -1312,6 +1313,7 @@ void ProfileEditor::select(const QStringList& ids)
     m_lastEdit.reset();
     m_selection = chosen;
     ++m_revision;
+    ++m_selectionRevision;
     emit selectionChanged();
     emit changed();
 }
@@ -2871,8 +2873,10 @@ void ProfileEditor::setHandedOver(const QStringList& controls)
     }
     m_handedOver = controls;
     ++m_revision;
+    ++m_contentRevision;
     emit handedOverChanged();
     emit changed();
+    emit contentChanged();
 }
 
 void ProfileEditor::setPreview(Preview plan)
@@ -2880,8 +2884,10 @@ void ProfileEditor::setPreview(Preview plan)
     m_preview = std::move(plan);
     m_previewMarks = draftControlChanges(m_preview->live, profile());
     ++m_revision;
+    ++m_contentRevision;
     emit previewChanged();
     emit changed();
+    emit contentChanged();
 }
 
 QString ProfileEditor::previewClient() const
@@ -3367,7 +3373,10 @@ void ProfileEditor::refresh(const QStringList& before)
     m_conflicts = input::inputConflicts(profile());
     keepSelectionValid();
     ++m_revision;
+    ++m_contentRevision;
+    emit contentChanged();
     if (before != m_selection) {
+        ++m_selectionRevision;
         emit selectionChanged();
     }
     emit changed();
@@ -3383,7 +3392,9 @@ void ProfileEditor::keepSelectionValid()
 void ProfileEditor::retranslate()
 {
     ++m_revision;
+    ++m_contentRevision;
     emit changed();
+    emit contentChanged();
 }
 
 void ProfileEditor::markSavedAs(const QString& name)
@@ -3408,7 +3419,9 @@ void ProfileEditor::renameProfile(const QString& name)
     }
     m_saved.meta.name = title;
     ++m_revision;
+    ++m_contentRevision;
     emit changed();
+    emit contentChanged();
 }
 
 void ProfileEditor::replaceSaved(input::Profile profile)

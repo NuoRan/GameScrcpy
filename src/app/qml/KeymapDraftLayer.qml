@@ -16,7 +16,7 @@ Item {
     readonly property var draftData: {
         if (editor === null || stage.width <= 0)
             return ({ revision: -1, guesses: -1, drafts: [] })
-        return ({ revision: editor.revision,
+        return ({ revision: editor.contentRevision,
                   guesses: editor.suggestionRevision,
                   drafts: editor.suggestionMarkers(stage.width, stage.height) })
     }

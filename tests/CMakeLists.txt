@@ -532,6 +532,7 @@ if(GS_BUILD_APP)
             unit/app/DemoFeedTests.cpp
             unit/app/DeviceBatchTests.cpp
             unit/app/DeviceIdentifierTests.cpp
+            unit/app/DeviceLinkFactsTests.cpp
             unit/app/DevicePresentationTests.cpp
             unit/app/DiagnosticsBundleTests.cpp
             unit/app/DraftDiffTests.cpp
@@ -718,6 +719,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/DeviceBatch.h"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceCommands.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceCommands.h"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceLinkFacts.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/DeviceLinkFacts.h"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentifier.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/DeviceIdentifier.h"
             "${PROJECT_SOURCE_DIR}/src/app/DevicePresentation.cpp"
@@ -1097,7 +1100,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_lazy_page.qml ui/app/tst_setting_card.qml ui/app/tst_apps_page.qml
                                    ui/app/tst_device_card.qml ui/app/tst_settings_scope.qml
                                    ui/app/tst_component_settings.qml ui/app/tst_tasks_page.qml ui/app/tst_extension_page.qml
-                                   ui/app/tst_speech_settings.qml)
+                                   ui/app/tst_speech_settings.qml ui/app/tst_device_facts.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

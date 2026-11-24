@@ -24,8 +24,10 @@ SettingRow {
                             .concat(builtIn.filter(option => option === "none"))
         return list.indexOf(current) >= 0 ? list : list.concat([current])
     }
-    readonly property var choiceStates: DeviceManager.linkRevision >= 0 && device !== ""
-                                        ? (DeviceManager.pictureAndTouch(device).touchChoices ?? []) : []
+    readonly property var choiceStates: {
+        const facts = DeviceManager.linkFactsOf(device)
+        return facts !== null ? facts.touchChoices : []
+    }
     readonly property string blockedText: options.filter(option => !available(option))
                                                  .map(option => qsTr("%1: %2").arg(titleOf(option))
                                                                               .arg(stateOf(option)?.reason ?? ""))

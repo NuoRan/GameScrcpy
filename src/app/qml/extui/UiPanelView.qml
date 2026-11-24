@@ -24,13 +24,6 @@ Item {
         view.tree = view.key !== "" ? ExtensionPanels.tree(view.key) ?? null : null
     }
 
-    function nodeAt(path: var): var {
-        let found = view.tree ?? null
-        for (let at = 0; found !== null && at < path.length; ++at)
-            found = (found.children ?? [])[path[at]] ?? null
-        return found
-    }
-
     function send(kind: string, target: string, value: var) {
         if (view.entry !== null)
             ExtensionPanels.send(view.entry.logic, view.entry.name, kind, target, value)

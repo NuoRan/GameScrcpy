@@ -988,6 +988,23 @@ TEST_CASE("R11: a case opens on the page its own file names, and a page another 
     CHECK(gs::app::dataDirectory() == std::filesystem::path(second.path().toStdWString()));
 }
 
+TEST_CASE("R11: an asynchronous model asks for its script API in the same turn it is given a document, not one event-loop turn later")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setApiSource([](const nlohmann::json&) { return std::shared_ptr<const gs::bp::Api>(); });
+    model.setAsynchronous(true);
+    CHECK(model.apiReads() == 0);
+    model.setDocument(&text);
+    CHECK(model.apiReads() == 1);
+    CHECK(model.loading());
+    REQUIRE(waitUntilLoaded(model));
+    CHECK_FALSE(model.loading());
+    CHECK(model.ready());
+    CHECK(model.apiReads() == 1);
+}
+
 TEST_CASE("R11 BP-APP-1131 a pause and a pin value sent before the blueprint loads are applied when it does")
 {
     const Application application;
@@ -1727,6 +1744,45 @@ TEST_CASE("R10 BP-APP-178 several selected blocks align on an edge")
     CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("y")) == 80);
     CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("y")) == 60);
     CHECK(numberKeyed(model, QStringLiteral("n3"), QStringLiteral("y")) == 100);
+}
+
+TEST_CASE("R11 BP-APP-1350 measuring a block changes its size without rebuilding the whole graph")
+{
+    const Application application;
+    FakeText text(kAlignBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+
+    int graphs = 0;
+    QObject::connect(&model, &BlueprintModel::graphChanged, &model, [&graphs] { ++graphs; });
+
+    model.measured(alignSizes());
+    CHECK(graphs == 0);
+
+    QVariantMap wider = alignSizes();
+    wider.insert(QStringLiteral("n1"), QVariantList{500, 60});
+    model.measured(wider);
+    CHECK(graphs == 0);
+
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2")}, QStringLiteral("right")).isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 40);
+    CHECK(numberKeyed(model, QStringLiteral("n2"), QStringLiteral("x")) == 420);
+}
+
+TEST_CASE("R11 BP-APP-1351 a block measured before the graph is read keeps that size once it is read")
+{
+    const Application application;
+    FakeText text(kAlignBlueprint);
+    BlueprintModel model;
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    CHECK(model.loading());
+    model.measured(alignSizes());
+    REQUIRE(waitUntilLoaded(model));
+    REQUIRE(model.ready());
+    CHECK(model.alignNodes({QStringLiteral("n1"), QStringLiteral("n2")}, QStringLiteral("right")).isEmpty());
+    CHECK(numberKeyed(model, QStringLiteral("n1"), QStringLiteral("x")) == 320);
 }
 
 TEST_CASE("R10 BP-APP-179 distributing the selected blocks leaves equal gaps")

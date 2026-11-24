@@ -252,6 +252,8 @@ qt_add_qml_module(GameScrcpy
         DeviceBatch.h
         DeviceCommands.cpp
         DeviceCommands.h
+        DeviceLinkFacts.cpp
+        DeviceLinkFacts.h
         DebugRecord.cpp
         DebugRecord.h
         DeviceIdentifier.cpp

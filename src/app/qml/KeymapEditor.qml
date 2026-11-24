@@ -33,9 +33,11 @@ Item {
         if (keymapEditor.logicShown)
             tour.cancel()
     }
-    readonly property var backdrop: noPicture && DeviceManager.backgroundRevision >= 0
-                                    ? DeviceManager.keymapBackground(serial) : ({})
-    readonly property string backdropUrl: backdrop.url !== undefined ? backdrop.url.toString() : ""
+    readonly property var backdropFacts: DeviceManager.backdropOf(serial)
+    readonly property string backdropUrl: noPicture && backdropFacts !== null
+                                          ? backdropFacts.url.toString() : ""
+    readonly property bool backdropCanShoot: noPicture && backdropFacts !== null && backdropFacts.canShoot
+    readonly property bool backdropShooting: noPicture && backdropFacts !== null && backdropFacts.shooting
 
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool readOnly: editor !== null && editor.preview
@@ -44,9 +46,9 @@ Item {
     readonly property LogicView logicView: logicLoader.item as LogicView
     readonly property string selectionText: keymapEditor.logicShown && keymapEditor.logicView !== null
                                             ? keymapEditor.logicView.selectionText
-                                            : keymapEditor.keyRows.filter(row => row.selected).map(
-                                                  row => row.name + (row.keys !== "" ? " (" + row.keys + ")" : "")
-                                                         + " [" + row.id + "]").join(", ")
+                                            : keymapEditor.keyRows.filter(row => keymapEditor.selectionSet[row.id] === true)
+                                                  .map(row => row.name + (row.keys !== "" ? " (" + row.keys + ")" : "")
+                                                       + " [" + row.id + "]").join(", ")
     readonly property bool unsaved: editor !== null && (editor.dirty || (logicBench !== null && logicBench.dirtyCount > 0))
     readonly property bool previewing: ratioIndex > 0 && !trying
     readonly property bool arranging: !trying && !previewing && !readOnly
@@ -70,23 +72,33 @@ Item {
             return ({ revision: -1, markers: [] })
         const all = previewing ? editor.previewMarkers(stage.width, stage.height)
                                : editor.markers(stage.width, stage.height)
-        return ({ revision: editor.revision,
+        return ({ revision: editor.contentRevision,
                   markers: trying ? all.map(marker => Object.assign({}, marker, { selected: false })) : all })
     }
     readonly property var markers: markerData.markers
+    readonly property var selectionSet: {
+        const set = {}
+        for (const id of editor !== null ? editor.selection : [])
+            set[id] = true
+        return set
+    }
+    function selectedOf(marker: var): bool {
+        return keymapEditor.selectionSet[marker.id] === true
+    }
     readonly property var zoomSteps: [0.5, 0.75, 1, 1.25, 1.5, 2]
     readonly property var keyRows: editor !== null ? editor.keys : []
     readonly property var diffRows: keymapEditor.markers.filter(marker => (marker.diff ?? "") !== "")
     readonly property int selectedCount: editor !== null ? editor.selection.length : 0
     readonly property var current: {
-        const chosen = markers.filter(marker => marker.selected)
+        const chosen = markers.filter(marker => keymapEditor.selectedOf(marker))
         return chosen.length === 1 ? chosen[0] : null
     }
     readonly property var placedPoints: current !== null && ((current.component ?? "") !== "" || current.modulePoints === true
                                                              || current.type === "multiPress"
                                                              || current.type === "actionWheel")
                                         ? current.points ?? [] : []
-    readonly property var currentRow: selectedCount === 1 ? keyRows.find(row => row.selected) ?? null : null
+    readonly property var currentRow: selectedCount === 1
+                                     ? keyRows.find(row => keymapEditor.selectionSet[row.id] === true) ?? null : null
     readonly property real snapDistance: Theme.space.sm
     readonly property real handleMinimum: Theme.size.keyHint / 2
     readonly property real tileGap: Theme.space.xs + Theme.space.xxs
@@ -839,6 +851,7 @@ Item {
 
             anchors.fill: parent
             hints: keymapEditor.markers
+            chosen: keymapEditor.editor !== null ? keymapEditor.editor.selection : []
             picture: keymapEditor.stage
             shown: !keymapEditor.trying || AppSettings.values["keymap.hints"] !== false
             marks: !keymapEditor.trying
@@ -856,7 +869,8 @@ Item {
                                               + Theme.space.xs
 
                 objectName: "selection"
-                visible: modelData.selected && !keymapEditor.trying && keymapEditor.isRing(modelData.type)
+                visible: keymapEditor.selectedOf(modelData) && !keymapEditor.trying
+                         && keymapEditor.isRing(modelData.type)
                 x: keymapEditor.stage.x + modelData.x - reach
                 y: keymapEditor.stage.y + modelData.y - reach
                 width: 2 * reach
@@ -959,7 +973,7 @@ Item {
                 guideY = -1
                 if (!free && keymapEditor.snapping) {
                     const chosen = keymapEditor.editor.selection
-                    const others = keymapEditor.markers.filter(marker => !marker.selected
+                    const others = keymapEditor.markers.filter(marker => !keymapEditor.selectedOf(marker)
                                                                && chosen.indexOf(marker.parent ?? "") < 0)
                     const snapX = snapped(targetX, others.map(marker => marker.x).concat([width / 2]))
                     const snapY = snapped(targetY, others.map(marker => marker.y).concat([height / 2]))
@@ -1058,7 +1072,7 @@ Item {
                         canvas.band = Qt.rect(mouse.x, mouse.y, 0, 0)
                         return
                     }
-                    if (!hit.selected)
+                    if (!keymapEditor.selectedOf(hit))
                         keymapEditor.editor.select([hit.id])
                     canvas.pressedId = hit.id
                     canvas.startCenter = Qt.point(hit.x, hit.y)
@@ -1641,10 +1655,10 @@ Item {
                     MenuItem {
                         objectName: "shootBackground"
                         iconName: "camera"
-                        enabled: keymapEditor.backdrop.canShoot === true && keymapEditor.backdrop.shooting !== true
-                        text: keymapEditor.backdrop.shooting === true ? qsTr("Taking a screenshot on the phone…")
-                                                                      : qsTr("Screenshot from the phone")
-                        description: keymapEditor.backdrop.canShoot === true
+                        enabled: keymapEditor.backdropCanShoot && !keymapEditor.backdropShooting
+                        text: keymapEditor.backdropShooting ? qsTr("Taking a screenshot on the phone…")
+                                                           : qsTr("Screenshot from the phone")
+                        description: keymapEditor.backdropCanShoot
                                      ? qsTr("The phone asks once to allow screen recording")
                                      : qsTr("Connect GameScrcpy Companion first: scan the code in this window")
                         onTriggered: DeviceManager.shootBackground(keymapEditor.serial)
@@ -2023,13 +2037,13 @@ Item {
                                 objectName: "keyRow"
                                 width: parent.width
                                 height: Theme.size.listItem
-                                color: modelData.selected ? Theme.colors.stateSelected
+                                color: keymapEditor.selectionSet[modelData.id] === true ? Theme.colors.stateSelected
                                      : rowHover.hovered ? Theme.colors.stateHover : "transparent"
                                 Accessible.role: Accessible.ListItem
                                 Accessible.name: keyRow.modelData.name + " · "
                                                  + (keyRow.modelData.keys !== "" ? keyRow.modelData.keys
                                                                                  : qsTr("Not bound"))
-                                Accessible.selected: keyRow.modelData.selected
+                                Accessible.selected: keymapEditor.selectionSet[keyRow.modelData.id] === true
 
                                 HoverHandler {
                                     id: rowHover

@@ -75,5 +75,28 @@ Item {
             mouseWheel(view, at.x, at.y, 0, -120)
             tryVerify(() => view.contentY > 0)
         }
+
+        function test_R11_theBackdropComesFromThePhoneAndFollowsWhatThePhoneReports() {
+            test.editor.noPicture = true
+            tryVerify(() => test.editor.backdropFacts !== null)
+            compare(test.editor.backdropUrl, "")
+            compare(test.editor.backdropCanShoot, false)
+
+            DeviceManager.backdropValues = ({ url: "file:///pictures/a.png", landscape: false, canShoot: true,
+                                              shooting: false })
+            tryCompare(test.editor, "backdropUrl", "file:///pictures/a.png")
+            compare(test.editor.backdropCanShoot, true)
+            compare(test.editor.backdropShooting, false)
+
+            DeviceManager.backdropValues = ({ url: "file:///pictures/a.png", landscape: false, canShoot: true,
+                                              shooting: true })
+            tryCompare(test.editor, "backdropShooting", true)
+            compare(test.editor.backdropUrl, "file:///pictures/a.png")
+
+            DeviceManager.backdropValues = ({ url: "file:///pictures/b.png", landscape: true, canShoot: false,
+                                              shooting: false })
+            tryCompare(test.editor, "backdropUrl", "file:///pictures/b.png")
+            compare(test.editor.backdropCanShoot, false)
+        }
     }
 }

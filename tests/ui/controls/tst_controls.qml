@@ -1398,6 +1398,48 @@ Item {
             spy.destroy()
         }
 
+        function test_R11_theIndicatorFollowsTheCurrentItemWhenTheModelIsReplacedWithTheSameCount() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSegmentedControl { x: 20; y: 780; currentIndex: 1\n'
+                + '  model: ["A", "B"] }', root)
+            waitForItemPolished(bar)
+            const first = bar.currentItem
+            verify(first !== null)
+            compare(first.x, bar.contentItem.children[1].x)
+            bar.model = ["C", "D"]
+            waitForItemPolished(bar)
+            const replaced = bar.currentItem
+            verify(replaced !== null)
+            verify(replaced !== first)
+            compare(replaced.text, "D")
+            compare(replaced.x, first.x)
+            bar.destroy()
+
+            const row = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nTabs { x: 20; y: 820; currentIndex: 1\n'
+                + '  model: ["A", "B"] }', root)
+            waitForItemPolished(row)
+            verify(row.currentItem !== null)
+            compare(row.currentItem.text, "B")
+            row.model = ["C", "D"]
+            waitForItemPolished(row)
+            verify(row.currentItem !== null)
+            compare(row.currentItem.text, "D")
+            row.destroy()
+
+            const rail = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nNavRail { x: 0; y: 0; currentIndex: 1\n'
+                + '  model: [{ text: "A", icon: "house" }, { text: "B", icon: "monitor" }] }', root)
+            waitForItemPolished(rail)
+            verify(rail.currentItem !== null)
+            compare(rail.currentItem.text, "B")
+            rail.model = [{ text: "C", icon: "house" }, { text: "D", icon: "monitor" }]
+            waitForItemPolished(rail)
+            verify(rail.currentItem !== null)
+            compare(rail.currentItem.text, "D")
+            rail.destroy()
+        }
+
         function test_R11_aTooltipNeverTakesTheClickItCovers() {
             const host = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\nItem { width: 200; height: 80\n'

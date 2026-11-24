@@ -9,6 +9,7 @@
 #include "ControlChannel.h"
 #include "DeviceBatch.h"
 #include "DeviceCommands.h"
+#include "DeviceLinkFacts.h"
 #include "DeviceReach.h"
 #include "FailureAdvice.h"
 #include "FileTransfers.h"
@@ -161,8 +162,6 @@ class DeviceManager : public QAbstractListModel
     Q_PROPERTY(QVariantList otherVideoDevices READ otherVideoDevices NOTIFY capturesChanged FINAL)
     Q_PROPERTY(QString captureDevicesProblem READ captureDevicesProblem NOTIFY capturesChanged FINAL)
     Q_PROPERTY(QVariantList hiddenCaptureCards READ hiddenCaptureCards NOTIFY capturesChanged FINAL)
-    Q_PROPERTY(int backgroundRevision READ backgroundRevision NOTIFY backgroundsChanged FINAL)
-    Q_PROPERTY(int linkRevision READ linkRevision NOTIFY linkRevisionChanged FINAL)
     Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged FINAL)
 
 public:
@@ -383,14 +382,12 @@ public:
                                        double height);
     Q_INVOKABLE void autoCaptureCrop(const QString& serial);
 
-    [[nodiscard]] int linkRevision() const noexcept { return m_linkRevision; }
-    Q_INVOKABLE QVariantMap pictureAndTouch(const QString& deviceId) const;
+    [[nodiscard]] Q_INVOKABLE gs::app::DeviceLinkFacts* linkFactsOf(const QString& deviceId);
     Q_INVOKABLE QVariantList phonesForCapture(const QString& captureSerial) const;
     Q_INVOKABLE QString assignCapture(const QString& captureSerial, const QString& phoneDeviceId);
     Q_INVOKABLE int suggestPhoneForCapture(const QString& captureSerial);
 
-    [[nodiscard]] int backgroundRevision() const noexcept { return m_backgroundRevision; }
-    Q_INVOKABLE QVariantMap keymapBackground(const QString& serial) const;
+    [[nodiscard]] Q_INVOKABLE gs::app::DeviceBackdrop* backdropOf(const QString& serial);
     Q_INVOKABLE bool importBackground(const QString& serial, const QUrl& file);
     Q_INVOKABLE bool shootBackground(const QString& serial);
     Q_INVOKABLE void clearBackground(const QString& serial);
@@ -434,7 +431,6 @@ signals:
     void capturesChanged();
     void backgroundsChanged();
     void extensionStopped(const QString& name);
-    void linkRevisionChanged();
     void quittingChanged();
     void rebootRequested(const QString& serial, const QString& name, int mode);
     void phoneSuggested(int ticket, const QString& captureSerial, const QString& deviceId, double score);
@@ -867,7 +863,11 @@ private:
     [[nodiscard]] static QVariantMap transportedState(const Row& row);
     [[nodiscard]] static std::optional<Advice> transportedAdviceOf(const Row& row);
     [[nodiscard]] QString backgroundKeyOf(const Row& row) const;
+    [[nodiscard]] QVariantMap pictureAndTouch(const QString& deviceId) const;
     void bumpBackgrounds();
+    void refreshBackdrops();
+    void noteBackgroundChanged(const QString& key);
+    void refreshLinkFacts();
     void backgroundStored(Row& row, const StoredBackground& stored, bool fromPhone);
     void shotArrived(Row& row, const CompanionNotice& notice);
     void forgetShots(Row& row);
@@ -967,7 +967,6 @@ private:
     std::unique_ptr<CaptureCardWatcher> m_captureWatcher;
     QVariantList m_otherVideoDevices;
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
-    int m_backgroundRevision = 0;
     std::uint32_t m_lastShot = 0;
     std::jthread m_starter;
     std::jthread m_rebootTask;
@@ -981,7 +980,9 @@ private:
     bool m_adbRestarted = false;
     QStringList m_wirelessBeforeOutage;
     CaptureMatcher* m_matcher = nullptr;
-    int m_linkRevision = 0;
+    std::map<QString, DeviceLinkFacts*> m_linkFacts;
+    std::map<QString, DeviceBackdrop*> m_backdrops;
+    std::map<QString, int> m_backgroundVersions;
     bool m_linksPending = false;
     bool m_liveSettingsPending = false;
     QStringList m_listedCaptures;

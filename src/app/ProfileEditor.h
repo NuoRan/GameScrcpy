@@ -41,7 +41,9 @@ class ProfileEditor : public QObject
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed FINAL)
     Q_PROPERTY(int conflictCount READ conflictCount NOTIFY changed FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
-    Q_PROPERTY(QVariantList keys READ keyList NOTIFY changed FINAL)
+    Q_PROPERTY(int contentRevision READ contentRevision NOTIFY contentChanged FINAL)
+    Q_PROPERTY(int selectionRevision READ selectionRevision NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QVariantList keys READ keyList NOTIFY contentChanged FINAL)
     Q_PROPERTY(QStringList selection READ selection NOTIFY selectionChanged FINAL)
     Q_PROPERTY(bool trying READ trying NOTIFY tryingChanged FINAL)
     Q_PROPERTY(QString logicBlocked READ logicBlocked NOTIFY logicChanged FINAL)
@@ -64,6 +66,8 @@ public:
     [[nodiscard]] bool canRedo() const noexcept { return m_at + 1 < m_history.size(); }
     [[nodiscard]] int conflictCount() const noexcept { return static_cast<int>(m_conflicts.size()); }
     [[nodiscard]] int revision() const noexcept { return m_revision; }
+    [[nodiscard]] int contentRevision() const noexcept { return m_contentRevision; }
+    [[nodiscard]] int selectionRevision() const noexcept { return m_selectionRevision; }
     [[nodiscard]] QStringList selection() const { return m_selection; }
     [[nodiscard]] QStringList conflictingIds() const;
     [[nodiscard]] QHash<QString, int> conflictGroups() const;
@@ -158,6 +162,7 @@ public:
 
 signals:
     void changed();
+    void contentChanged();
     void selectionChanged();
     void tryingChanged();
     void defaultsBusy();
@@ -241,6 +246,8 @@ private:
     bool m_inGesture = false;
     bool m_gestureCommitted = false;
     int m_revision = 0;
+    int m_contentRevision = 0;
+    int m_selectionRevision = 0;
     input::ScreenGeometry m_screen;
     QStringList m_selection;
     QStringList m_handedOver;

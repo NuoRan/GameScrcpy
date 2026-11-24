@@ -10,6 +10,14 @@ T.Control {
 
     property var model: []
     property int currentIndex: 0
+    readonly property Item currentItem: {
+        const items = row.children
+        for (let index = 0; index < items.length; ++index) {
+            if (items[index].index === control.currentIndex)
+                return items[index]
+        }
+        return null
+    }
 
     signal activated(int index)
 
@@ -69,8 +77,8 @@ T.Control {
         Rectangle {
             id: thumb
 
-            readonly property Item target: segments.generation >= 0 && segments.count > 0
-                                           ? segments.itemAt(control.currentIndex) : null
+            objectName: "segmentedIndicator"
+            readonly property Item target: control.currentItem
 
             visible: target !== null
             x: target ? target.x : 0
@@ -105,11 +113,7 @@ T.Control {
             Repeater {
                 id: segments
 
-                property int generation: 0
-
                 model: control.model
-                onItemAdded: generation++
-                onItemRemoved: generation++
 
                 delegate: T.AbstractButton {
                     id: segment

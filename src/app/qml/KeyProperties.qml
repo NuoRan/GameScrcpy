@@ -20,7 +20,7 @@ Item {
         if (editor === null || keyId === "")
             return ({ revision: -1, native: -1, addOns: -1, component: "", cells: [], targets: [], params: [],
                       paramsUnreadable: false, attached: [], offers: [] })
-        return ({ revision: editor.revision,
+        return ({ revision: editor.contentRevision,
                   native: ExtensionHost.nativeRevision,
                   addOns: ExtensionHost.addOnsRevision,
                   component: editor.componentOf(keyId),

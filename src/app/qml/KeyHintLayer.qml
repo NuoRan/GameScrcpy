@@ -12,6 +12,7 @@ Item {
     property var hints: []
     property var live: []
     property var aiming: []
+    property var chosen: []
     property rect picture
     property bool shown: false
     property bool marks: true
@@ -19,9 +20,12 @@ Item {
     readonly property var conflictPalette: [Theme.colors.danger, Theme.accentChoices.azure, Theme.accentChoices.lime,
                                             Theme.accentChoices.amber, Theme.accentChoices.teal,
                                             Theme.accentChoices.rose, Theme.accentChoices.ember]
-    readonly property var selectedGroups: (hintLayer.hints ?? []).filter(hint => hint.selected === true
+    readonly property var selectedGroups: (hintLayer.hints ?? []).filter(hint => hintLayer.chosen.indexOf(hint.id) >= 0
                                                                          && hint.conflict === true)
                                                                  .map(hint => hint.conflictGroup ?? -1)
+    function selectedOf(hint: var): bool {
+        return hintLayer.chosen.indexOf(hint.id) >= 0
+    }
     property real restingOpacity: 0.6
     property bool revealed: false
     property bool intro: true
@@ -204,7 +208,7 @@ Item {
 
             Shape {
                 objectName: "swipeTrack"
-                visible: spot.type === "swipe" && (!hintLayer.marks || spot.modelData.selected !== true)
+                visible: spot.type === "swipe" && (!hintLayer.marks || !hintLayer.selectedOf(spot.modelData))
                 preferredRendererType: Shape.CurveRenderer
 
                 ShapePath {
@@ -447,7 +451,7 @@ Item {
 
         Rectangle {
             objectName: "selection"
-            visible: hintLayer.marks && spot.modelData.selected === true && !spot.stick
+            visible: hintLayer.marks && hintLayer.selectedOf(spot.modelData) && !spot.stick
                      && spot.type !== "skill" && !spot.dial
             x: spot.frame.x - Theme.space.xs
             y: spot.frame.y - Theme.space.xs
@@ -464,7 +468,7 @@ Item {
             readonly property bool grouped: hintLayer.selectedGroups.indexOf(spot.modelData.conflictGroup ?? -1) >= 0
 
             objectName: "conflictOutline"
-            visible: hintLayer.marks && spot.modelData.conflict === true && spot.modelData.selected !== true
+            visible: hintLayer.marks && spot.modelData.conflict === true && !hintLayer.selectedOf(spot.modelData)
             x: spot.frame.x - Theme.space.xs
             y: spot.frame.y - Theme.space.xs
             width: spot.frame.width + 2 * Theme.space.xs

@@ -7954,6 +7954,7 @@ void DeviceManager::startCompanionLink(Row& row, quint64 ticket, std::unique_ptr
     }
     pushPhoneHints(row);
     pushCompanionSettings(row);
+    bumpBackgrounds();
 }
 
 void DeviceManager::stopCompanion(Row& row)
@@ -7966,6 +7967,7 @@ void DeviceManager::stopCompanion(Row& row)
     row.companion->stop();
     m_endingCompanions.push_back(
         {.ticket = row.companionTicket, .deviceId = row.deviceId, .link = std::move(row.companion)});
+    bumpBackgrounds();
 }
 
 void DeviceManager::syncCompanionLan(Row& row)
@@ -11240,8 +11242,7 @@ void DeviceManager::bumpLinks()
     }
     QMetaObject::invokeMethod(this, [this] {
         m_linksPending = false;
-        ++m_linkRevision;
-        emit linkRevisionChanged();
+        refreshLinkFacts();
         QStringList listed;
         for (const Row& row : m_rows) {
             if (row.capture != nullptr && carded(row)) {
@@ -11254,6 +11255,13 @@ void DeviceManager::bumpLinks()
             emit countsChanged();
         }
     }, Qt::QueuedConnection);
+}
+
+void DeviceManager::refreshLinkFacts()
+{
+    for (const auto& [identity, facts] : m_linkFacts) {
+        facts->setFacts(pictureAndTouch(identity));
+    }
 }
 
 void DeviceManager::refreshCaptureRows()
@@ -12134,33 +12142,67 @@ QString DeviceManager::backgroundKeyOf(const Row& row) const
 
 void DeviceManager::bumpBackgrounds()
 {
-    ++m_backgroundRevision;
-    emit backgroundsChanged();
+    refreshBackdrops();
+}
+
+void DeviceManager::noteBackgroundChanged(const QString& key)
+{
+    ++m_backgroundVersions[key];
+    refreshBackdrops();
+}
+
+void DeviceManager::refreshBackdrops()
+{
+    for (const auto& [serial, backdrop] : m_backdrops) {
+        const int index = indexOf(serial);
+        if (index < 0) {
+            backdrop->setShown({}, 0, false, false, false);
+            continue;
+        }
+        const Row& row = m_rows[static_cast<std::size_t>(index)];
+        const bool landscape = controlTurnOf(row) != static_cast<int>(ControlTurn::Portrait);
+        const QString key = backgroundKeyOf(row);
+        std::optional<std::filesystem::path> file;
+        if (m_backgrounds != nullptr) {
+            file = m_backgrounds->find(key, landscape);
+        }
+        const QUrl url = file ? QUrl::fromLocalFile(QString::fromStdWString(file->wstring())) : QUrl();
+        backdrop->setShown(url, m_backgroundVersions[key], landscape,
+                           row.companion != nullptr && row.shotTicket == row.companionTicket,
+                           row.companion != nullptr && row.shotPending != 0);
+    }
+}
+
+DeviceLinkFacts* DeviceManager::linkFactsOf(const QString& deviceId)
+{
+    if (deviceId.isEmpty()) {
+        return nullptr;
+    }
+    DeviceLinkFacts*& facts = m_linkFacts[deviceId];
+    if (facts == nullptr) {
+        facts = new DeviceLinkFacts(deviceId, this);
+        facts->setFacts(pictureAndTouch(deviceId));
+    }
+    return facts;
+}
+
+DeviceBackdrop* DeviceManager::backdropOf(const QString& serial)
+{
+    if (serial.isEmpty()) {
+        return nullptr;
+    }
+    DeviceBackdrop*& backdrop = m_backdrops[serial];
+    if (backdrop == nullptr) {
+        backdrop = new DeviceBackdrop(serial, this);
+        refreshBackdrops();
+    }
+    return backdrop;
 }
 
 void DeviceManager::forgetShots(Row& row)
 {
     row.shotPending = 0;
     bumpBackgrounds();
-}
-
-QVariantMap DeviceManager::keymapBackground(const QString& serial) const
-{
-    const int index = indexOf(serial);
-    if (index < 0 || m_backgrounds == nullptr) {
-        return {};
-    }
-    const Row& row = m_rows[static_cast<std::size_t>(index)];
-    const bool landscape = controlTurnOf(row) != static_cast<int>(ControlTurn::Portrait);
-    QVariantMap shown{{QStringLiteral("landscape"), landscape},
-                      {QStringLiteral("canShoot"), row.companion != nullptr && row.shotTicket == row.companionTicket},
-                      {QStringLiteral("shooting"), row.companion != nullptr && row.shotPending != 0}};
-    if (const std::optional<std::filesystem::path> file = m_backgrounds->find(backgroundKeyOf(row), landscape)) {
-        QUrl url = QUrl::fromLocalFile(QString::fromStdWString(file->wstring()));
-        url.setQuery(QStringLiteral("v=%1").arg(m_backgroundRevision));
-        shown.insert(QStringLiteral("url"), url);
-    }
-    return shown;
 }
 
 bool DeviceManager::importBackground(const QString& serial, const QUrl& file)
@@ -12229,12 +12271,12 @@ void DeviceManager::clearBackground(const QString& serial)
     if (m_backgrounds->clear(backgroundKeyOf(row), landscape)) {
         qInfo("%s: the %s background is cleared", qUtf8Printable(row.name()), landscape ? "landscape" : "portrait");
     }
-    bumpBackgrounds();
+    noteBackgroundChanged(backgroundKeyOf(row));
 }
 
 void DeviceManager::backgroundStored(Row& row, const StoredBackground& stored, bool fromPhone)
 {
-    bumpBackgrounds();
+    noteBackgroundChanged(backgroundKeyOf(row));
     qInfo("%s: a %s background of %d x %d is kept", qUtf8Printable(row.name()),
           stored.landscape ? "landscape" : "portrait", stored.width, stored.height);
     if (row.mirror == nullptr) {
