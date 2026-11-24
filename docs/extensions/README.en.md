@@ -168,6 +168,7 @@ The examples in [examples/extensions](../../examples/extensions) (build the ones
 | [pc-clock](../../examples/extensions/pc-clock) | The smallest native extension: one system node |
 | [deck-bridge](../../examples/extensions/deck-bridge) | `net.listen` for programs such as Stream Deck, `input.source` to feed keys into the key mapping, `ext.provide` for other extensions |
 | [voice-commands](../../examples/extensions/voice-commands) | `speech.listen` for voice commands and `speech.say` for answers |
+| [serial-board](../../examples/extensions/serial-board) | `hardware.open` for a serial port with `onData` line by line and `write` back, DTR and RTS at any time; a device opened in a handler writes `scope: "logic"` so that it outlives the click |
 | [event-log](../../examples/extensions/event-log) | `events.on` with GameScrcpy's own topics |
 | [tour-and-help](../../examples/extensions/tour-and-help) | A guided tour and help articles that come with an extension |
 | [key-list](../../examples/extensions/key-list) | A pair of converters between a made-up plain-text key list and profiles |
