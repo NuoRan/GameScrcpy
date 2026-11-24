@@ -1135,7 +1135,8 @@ bool DiagnosticsBundle::exportTo(const QString& fileOrUrl)
     m_worker = std::jthread([this, target = std::filesystem::path(local.toStdWString()), from = sources(),
                              hidden = secrets()]() mutable {
         const std::optional<std::string> archive = diagnostics::zip(diagnostics::entries(from, std::move(hidden)));
-        const bool saved = archive.has_value() && !platform::writeFileAtomically(target, *archive);
+        const bool saved = archive.has_value() &&
+                           !platform::writeFileAtomically(target, *archive, platform::WhenBusy::Wait);
         QMetaObject::invokeMethod(this, [this, saved, target] { finish(saved, target); }, Qt::QueuedConnection);
     });
     return true;

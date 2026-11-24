@@ -182,7 +182,7 @@ TEST_CASE("an atomic write replaces a file that another thread keeps looking at 
     CHECK_FALSE(std::filesystem::exists(directory.path() / "settings.json.tmp"));
 }
 
-TEST_CASE("a reader that does not share deletion makes the write fail after a second, as busy, and keeps the old contents")
+TEST_CASE("R11: a write to a file another program holds gives up at once, unless it is asked to wait")
 {
     const TemporaryDirectory directory;
     const auto file = directory.path() / "settings.json";
@@ -195,8 +195,7 @@ TEST_CASE("a reader that does not share deletion makes the write fail after a se
         const auto waited = std::chrono::steady_clock::now() - started;
         CHECK(error);
         CHECK(gs::platform::fileBusy(error));
-        CHECK(waited >= 900ms);
-        CHECK(waited < 5s);
+        CHECK(waited < 500ms);
         CHECK(reader.read() == "kept");
     }
     CHECK(readFile(file) == "kept");
@@ -205,7 +204,28 @@ TEST_CASE("a reader that does not share deletion makes the write fail after a se
     CHECK(readFile(file) == "next");
 }
 
-TEST_CASE("a write waits for a reader that lets go within the second")
+TEST_CASE("R11: a write asked to wait holds out about a second for a reader that does not share deletion")
+{
+    const TemporaryDirectory directory;
+    const auto file = directory.path() / "settings.json";
+    REQUIRE_FALSE(gs::platform::writeFileAtomically(file, "kept"));
+    {
+        const HeldFile reader(file, FILE_SHARE_READ | FILE_SHARE_WRITE);
+        REQUIRE(reader.valid());
+        const auto started = std::chrono::steady_clock::now();
+        const std::error_code error =
+            gs::platform::writeFileAtomically(file, "lost", gs::platform::WhenBusy::Wait);
+        const auto waited = std::chrono::steady_clock::now() - started;
+        CHECK(error);
+        CHECK(gs::platform::fileBusy(error));
+        CHECK(waited >= 900ms);
+        CHECK(waited < 5s);
+        CHECK(reader.read() == "kept");
+    }
+    CHECK(readFile(file) == "kept");
+}
+
+TEST_CASE("a write asked to wait lets a reader that lets go within the second have its say")
 {
     const TemporaryDirectory directory;
     const auto file = directory.path() / "settings.json";
@@ -217,7 +237,7 @@ TEST_CASE("a write waits for a reader that lets go within the second")
         std::this_thread::sleep_for(200ms);
         reader.reset();
     });
-    const std::error_code error = gs::platform::writeFileAtomically(file, "new");
+    const std::error_code error = gs::platform::writeFileAtomically(file, "new", gs::platform::WhenBusy::Wait);
     letGo.join();
     CHECK_FALSE(error);
     CHECK(readFile(file) == "new");
@@ -251,7 +271,7 @@ TEST_CASE("reading tells a missing, an oversized and a busy file apart, and wait
         CHECK(gs::platform::fileBusy(error));
         CHECK(std::chrono::steady_clock::now() - started < 500ms);
         started = std::chrono::steady_clock::now();
-        error = gs::platform::readFile(file, 64, contents);
+        error = gs::platform::readFile(file, 64, contents, gs::platform::WhenBusy::Wait);
         const auto waited = std::chrono::steady_clock::now() - started;
         CHECK(gs::platform::fileBusy(error));
         CHECK(waited >= 900ms);
@@ -261,7 +281,7 @@ TEST_CASE("reading tells a missing, an oversized and a busy file apart, and wait
     CHECK(contents == R"({"presses":4})");
 }
 
-TEST_CASE("removing a file waits for a reader that does not share deletion, and a missing file counts as removed")
+TEST_CASE("removing a file gives up at once on a reader that does not share deletion, and waits only when asked")
 {
     const TemporaryDirectory directory;
     const auto file = directory.path() / "consent.json";
@@ -276,6 +296,16 @@ TEST_CASE("removing a file waits for a reader that does not share deletion, and 
         const std::error_code error = gs::platform::removeFile(file);
         const auto waited = std::chrono::steady_clock::now() - started;
         CHECK(gs::platform::fileBusy(error));
+        CHECK(waited < 500ms);
+    }
+    CHECK(readFile(file) == "kept");
+    {
+        const HeldFile reader(file, FILE_SHARE_READ | FILE_SHARE_WRITE);
+        REQUIRE(reader.valid());
+        const auto started = std::chrono::steady_clock::now();
+        const std::error_code error = gs::platform::removeFile(file, gs::platform::WhenBusy::Wait);
+        const auto waited = std::chrono::steady_clock::now() - started;
+        CHECK(gs::platform::fileBusy(error));
         CHECK(waited >= 900ms);
         CHECK(waited < 5s);
     }
@@ -288,7 +318,7 @@ TEST_CASE("removing a file waits for a reader that does not share deletion, and 
         std::this_thread::sleep_for(200ms);
         reader.reset();
     });
-    const std::error_code error = gs::platform::removeFile(file);
+    const std::error_code error = gs::platform::removeFile(file, gs::platform::WhenBusy::Wait);
     letGo.join();
     CHECK_FALSE(error);
     CHECK_FALSE(std::filesystem::exists(file));
