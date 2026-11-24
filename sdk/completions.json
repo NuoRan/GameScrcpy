@@ -451,7 +451,7 @@
     "label": "device.info",
     "kind": "function",
     "detail": "device.info(): DeviceInfo",
-    "documentation": "The phone this script runs on: model, Android version, screen size and rotation. The version and each side are null until the phone has reported them.",
+    "documentation": "The phone this script runs on: model, Android version, screen size and rotation.",
     "insertText": "device.info()"
   },
   {
@@ -1011,7 +1011,7 @@
     "label": "hardware.open",
     "kind": "function",
     "detail": "hardware.open(id: string, options?: SerialOptions): Promise<SerialDevice | HidDevice | BleDevice>",
-    "documentation": "Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops.",
+    "documentation": "Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops. A device a button or a setting handler opens is written with options.scope as \"logic\", or the click closes it again.",
     "insertText": "hardware.open(${1:id})"
   },
   {
@@ -1060,7 +1060,7 @@
     "label": "net.socket",
     "kind": "function",
     "detail": "net.socket(url: string, options?: NetSocketOptions): Promise<NetSocket>",
-    "documentation": "Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops.",
+    "documentation": "Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops. A socket a handler opens writes options.scope as \"logic\".",
     "insertText": "net.socket(${1:url})"
   },
   {
@@ -1102,7 +1102,7 @@
     "label": "speech.listen",
     "kind": "function",
     "detail": "speech.listen(phrases: readonly string[] | null, handler: (heard: TaskContext & SpeechHeard) => void | Promise<void>, options?: SpeechListenOptions): Promise<SpeechListener>",
-    "documentation": "Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why.",
+    "documentation": "Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why. A handler that starts the listener again after a setting changes writes options.scope as \"logic\".",
     "insertText": "speech.listen(${1:phrases}, ${2:handler})"
   },
   {
@@ -1767,7 +1767,7 @@
     "label": "mcp.tool",
     "kind": "function",
     "detail": "mcp.tool(name: string, spec: McpToolSpec, handler: (input: any, event: TaskContext) => unknown): Subscription",
-    "documentation": "Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops.",
+    "documentation": "Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops, not when the task that registered it ends.",
     "insertText": "mcp.tool(${1:name}, ${2:spec}, ${3:handler})"
   },
   {
@@ -1809,7 +1809,7 @@
     "label": "media.frames",
     "kind": "function",
     "detail": "media.frames(handler: (frame: TaskContext & { readonly image: CapturedImage; readonly time: number }) => void | Promise<void>, options?: MediaFrameOptions): Subscription",
-    "documentation": "Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is \"logic\", which keeps them until dispose() or the logic stops.",
+    "documentation": "Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is \"logic\", which keeps them until dispose() or the logic stops. A handler that starts them writes options.scope as \"logic\".",
     "insertText": "media.frames(${1:handler})"
   },
   {
@@ -4014,7 +4014,7 @@
     "label": "DeviceInfo",
     "kind": "type",
     "detail": "type DeviceInfo",
-    "documentation": "The phone: model name, Android version, screen size in pixels and rotation in quarter turns.",
+    "documentation": "The phone: model name, Android version, screen size in pixels and rotation in quarter turns. A version or a side is null until the phone has reported it.",
     "insertText": "DeviceInfo"
   },
   {

@@ -80,7 +80,7 @@ const voices = await speech.voices(); log.info(voices.map((voice) => voice.name)
 
 ## speech.listen(phrases, handler, options?)
 
-Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why.
+Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why. A handler that starts the listener again after a setting changes writes options.scope as "logic".
 
 ```ts
 speech.listen(phrases: readonly string[] | null, handler: (heard: TaskContext & SpeechHeard) => void | Promise<void>, options?: SpeechListenOptions): Promise<SpeechListener>

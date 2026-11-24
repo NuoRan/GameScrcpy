@@ -245,6 +245,13 @@
             <numerusform>%n mirroring</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n USB device(s) may be a phone that Windows cannot tell apart</source>
+        <translation>
+            <numerusform>%n USB device may be a phone that Windows cannot tell apart</numerusform>
+            <numerusform>%n USB devices may be phones that Windows cannot tell apart</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DropFeedback</name>
@@ -253,6 +260,13 @@
         <translation>
             <numerusform>Pushing %n file to the Download folder</numerusform>
             <numerusform>Pushing %n files to the Download folder</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pushed %n file(s) to the Download folder and added them to the phone&apos;s gallery</source>
+        <translation>
+            <numerusform>Pushed %n file to the Download folder and added it to the phone&apos;s gallery</numerusform>
+            <numerusform>Pushed %n files to the Download folder and added them to the phone&apos;s gallery</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -679,6 +693,30 @@
     </message>
 </context>
 <context>
+    <name>Recordings</name>
+    <message numerus="yes">
+        <source>The capture and the encoder together dropped %n frame(s) from the recording</source>
+        <translation>
+            <numerusform>The capture and the encoder together dropped %n frame from the recording</numerusform>
+            <numerusform>The capture and the encoder together dropped %n frames from the recording</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more event(s) did not fit in the session file and were not saved</source>
+        <translation>
+            <numerusform>%n more event did not fit in the session file and was not saved</numerusform>
+            <numerusform>%n more events did not fit in the session file and were not saved</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more operation(s) did not fit in the session file and were not saved</source>
+        <translation>
+            <numerusform>%n more operation did not fit in the session file and was not saved</numerusform>
+            <numerusform>%n more operations did not fit in the session file and were not saved</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>RecordingsDialog</name>
     <message numerus="yes">
         <source>%n operation(s)</source>
@@ -756,6 +794,16 @@
         <translation>
             <numerusform>%n key</numerusform>
             <numerusform>%n keys</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>TourOverlay</name>
+    <message numerus="yes">
+        <source>%n step(s)</source>
+        <translation>
+            <numerusform>%n step</numerusform>
+            <numerusform>%n steps</numerusform>
         </translation>
     </message>
 </context>

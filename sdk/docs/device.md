@@ -4,7 +4,7 @@ The phone this script runs on.
 
 ## device.info()
 
-The phone this script runs on: model, Android version, screen size and rotation. The version and each side are null until the phone has reported them.
+The phone this script runs on: model, Android version, screen size and rotation.
 
 ```ts
 device.info(): DeviceInfo

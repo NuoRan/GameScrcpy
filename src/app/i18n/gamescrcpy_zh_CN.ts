@@ -551,8 +551,24 @@
         <translation>未运行：回答提前中断</translation>
     </message>
     <message>
-        <source>The model did not take the picture, so the assistant asks again without pictures.</source>
-        <translation>模型不接受图片，助手去掉图片后重新提问。</translation>
+        <source>The service did not take the pictures, so the assistant asks again without them.</source>
+        <translation>服务没有接收这些图片，助手改为不带图片再问一次。</translation>
+    </message>
+    <message>
+        <source>%1 It said: %2</source>
+        <translation>%1它说：%2</translation>
+    </message>
+    <message>
+        <source>Allowed, and for the rest of this question</source>
+        <translation>已允许，这个问题后面也都允许</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>已允许</translation>
+    </message>
+    <message>
+        <source>You did not allow it</source>
+        <translation>你没有允许</translation>
     </message>
     <message>
         <source>The answer reached the service&apos;s length limit.</source>
@@ -842,6 +858,13 @@
     </message>
 </context>
 <context>
+    <name>AiNetwork</name>
+    <message>
+        <source>The answer is longer than %1 MiB, so it was not read in full.</source>
+        <translation>回答超过 %1 MiB，没有读完。</translation>
+    </message>
+</context>
+<context>
     <name>AiPanel</name>
     <message>
         <source>Component %1</source>
@@ -909,6 +932,10 @@
             <numerusform>已调用 %n 个工具</numerusform>
         </translation>
     </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
     <message numerus="yes">
         <source>Thinking… %n s</source>
         <translation>
@@ -964,10 +991,6 @@
         <translation>配置 AI 助手后即可继续对话</translation>
     </message>
     <message>
-        <source>GameScrcpy is asking you to confirm in its main window.</source>
-        <translation>GameScrcpy 正在主窗口里等你确认。</translation>
-    </message>
-    <message>
         <source>Message to the AI assistant</source>
         <translation>发给 AI 助手的消息</translation>
     </message>
@@ -980,6 +1003,10 @@
         <translation>Enter 发送，Shift+Enter 换行</translation>
     </message>
     <message>
+        <source>Allow or refuse the change above, or press Stop.</source>
+        <translation>请允许或拒绝上面的改动，或者按“停止”。</translation>
+    </message>
+    <message>
         <source>Send</source>
         <translation>发送</translation>
     </message>
@@ -990,6 +1017,73 @@
     <message>
         <source>Close</source>
         <translation>关闭</translation>
+    </message>
+</context>
+<context>
+    <name>AiPermissionCard</name>
+    <message>
+        <source>Write files of the profile</source>
+        <translation>写入方案的文件</translation>
+    </message>
+    <message>
+        <source>Write files of the component</source>
+        <translation>写入组件的文件</translation>
+    </message>
+    <message>
+        <source>Write files of the task</source>
+        <translation>写入任务的文件</translation>
+    </message>
+    <message>
+        <source>Change a blueprint</source>
+        <translation>修改蓝图</translation>
+    </message>
+    <message>
+        <source>Apply the draft</source>
+        <translation>应用草稿</translation>
+    </message>
+    <message>
+        <source>Throw the draft away</source>
+        <translation>丢弃草稿</translation>
+    </message>
+    <message>
+        <source>Suggest controls</source>
+        <translation>建议键位</translation>
+    </message>
+    <message>
+        <source>Ask for pictures and places</source>
+        <translation>索要图片和位置</translation>
+    </message>
+    <message>
+        <source>Make an extension</source>
+        <translation>制作扩展</translation>
+    </message>
+    <message>
+        <source>Write an extension&apos;s files</source>
+        <translation>写入扩展的文件</translation>
+    </message>
+    <message>
+        <source>Pack an extension</source>
+        <translation>打包扩展</translation>
+    </message>
+    <message>
+        <source>May it %1?</source>
+        <translation>允许它%1吗？</translation>
+    </message>
+    <message>
+        <source>The change goes into a draft and can be undone from the draft card.</source>
+        <translation>改动会写进草稿，可以在草稿卡片里撤销。</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>允许</translation>
+    </message>
+    <message>
+        <source>Allow the rest of this question</source>
+        <translation>这个问题后面都允许</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>不允许</translation>
     </message>
 </context>
 <context>
@@ -1102,8 +1196,16 @@
         <translation>模型服务返回的内容 GameScrcpy 无法读取。</translation>
     </message>
     <message>
+        <source>One line of the stream is longer than %1 MiB, so the rest of the answer was not read.</source>
+        <translation>数据流里有一行超过 %1 MiB，回答的其余部分没有读取。</translation>
+    </message>
+    <message>
         <source>The answer stopped before it was complete. Try again.</source>
         <translation>回答没写完就中断了。请再试一次。</translation>
+    </message>
+    <message>
+        <source>%1 event(s) of the answer could not be read and were left out.</source>
+        <translation>回答里有 %1 个事件读不出来，已略过。</translation>
     </message>
     <message>
         <source>The service stopped with an error.</source>
@@ -1300,6 +1402,37 @@
     </message>
 </context>
 <context>
+    <name>AiSightPanel</name>
+    <message>
+        <source>What it can see</source>
+        <translation>它能看到什么</translation>
+    </message>
+    <message>
+        <source>Connected phone · id %1</source>
+        <translation>已连接的手机 · id %1</translation>
+    </message>
+    <message>
+        <source>Profile open here · id %1</source>
+        <translation>这里打开的方案 · id %1</translation>
+    </message>
+    <message>
+        <source>Open in the logic editor</source>
+        <translation>逻辑编辑器里打开的文件</translation>
+    </message>
+    <message>
+        <source>The latest log lines</source>
+        <translation>最新的日志行</translation>
+    </message>
+    <message>
+        <source>The last 200 lines, oldest first</source>
+        <translation>最后 200 行，旧的在前</translation>
+    </message>
+    <message>
+        <source>What is switched off is not sent. A picture of the phone is taken only when the assistant calls its screen tool.</source>
+        <translation>关掉的部分不会发送。只有助手调用它的画面工具时，才会截取手机画面。</translation>
+    </message>
+</context>
+<context>
     <name>AiWindow</name>
     <message>
         <source>Mirror window</source>
@@ -1374,12 +1507,28 @@
         <translation>还没有保存的对话</translation>
     </message>
     <message>
+        <source>Today</source>
+        <translation>今天</translation>
+    </message>
+    <message>
+        <source>Earlier</source>
+        <translation>更早</translation>
+    </message>
+    <message>
         <source>Untitled conversation</source>
         <translation>未命名的对话</translation>
     </message>
     <message>
         <source>Delete this conversation</source>
         <translation>删除这段对话</translation>
+    </message>
+    <message>
+        <source>Keep on top</source>
+        <translation>保持在最前</translation>
+    </message>
+    <message>
+        <source>Back to the main window</source>
+        <translation>回到主窗口</translation>
     </message>
 </context>
 <context>
@@ -1398,6 +1547,40 @@
     <message>
         <source>Forget</source>
         <translation>忘记</translation>
+    </message>
+</context>
+<context>
+    <name>AppDisplay</name>
+    <message>
+        <source>This phone&apos;s screen size is not known yet, so an independent display cannot be sized; mirror the phone&apos;s screen once first.</source>
+        <translation>还不知道这台手机的屏幕尺寸，无法确定独立显示器的大小；请先投屏一次。</translation>
+    </message>
+    <message>
+        <source>This computer&apos;s screen size is not known, so a display shaped like it cannot be described.</source>
+        <translation>不知道这台电脑的屏幕尺寸，无法描述与它同样形状的显示器。</translation>
+    </message>
+    <message>
+        <source>The independent display has no usable size.</source>
+        <translation>独立显示器没有可用的尺寸。</translation>
+    </message>
+</context>
+<context>
+    <name>AppSettings</name>
+    <message>
+        <source>This setting no longer exists</source>
+        <translation>这项设置已不存在</translation>
+    </message>
+    <message>
+        <source>This setting applies to the whole app, not to one phone</source>
+        <translation>这项设置作用于整个应用，不针对单台手机</translation>
+    </message>
+    <message>
+        <source>The saved value is not allowed</source>
+        <translation>保存的值不是允许的值</translation>
+    </message>
+    <message>
+        <source>This saved override could not be read</source>
+        <translation>读不出这项已保存的单独设置</translation>
     </message>
 </context>
 <context>
@@ -1493,6 +1676,10 @@
     <message>
         <source>System</source>
         <translation>系统</translation>
+    </message>
+    <message>
+        <source>Start mirroring</source>
+        <translation>开始投屏</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -1602,6 +1789,10 @@
         <translation>传文件…</translation>
     </message>
     <message>
+        <source>Screenshot</source>
+        <translation>截图</translation>
+    </message>
+    <message>
         <source>Clear selection</source>
         <translation>取消选择</translation>
     </message>
@@ -1643,6 +1834,10 @@
         <translation>不加载扩展时问题依然存在</translation>
     </message>
     <message>
+        <source>The last run ended before you answered</source>
+        <translation>上一次运行在你回答之前就结束了</translation>
+    </message>
+    <message>
         <source>Finding the extension behind a problem: step %1 of about %2</source>
         <translation>正在查找出问题的扩展：第 %1 步，约 %2 步</translation>
     </message>
@@ -1670,6 +1865,10 @@
     <message>
         <source>Loaded now: %1. Does the problem still happen?</source>
         <translation>现在只加载了：%1。问题还在吗？</translation>
+    </message>
+    <message>
+        <source>GameScrcpy stopped before you answered, so nothing was counted. %1</source>
+        <translation>GameScrcpy 在你回答之前就停止了，这次没有计入。%1</translation>
     </message>
     <message>
         <source>Still happens</source>
@@ -5014,6 +5213,10 @@
         <translation>方向</translation>
     </message>
     <message>
+        <source>Shared</source>
+        <translation>共享</translation>
+    </message>
+    <message>
         <source>Library</source>
         <translation>函数库</translation>
     </message>
@@ -5095,6 +5298,10 @@
     <message>
         <source>Select By</source>
         <translation>选择依据</translation>
+    </message>
+    <message>
+        <source>Default logic</source>
+        <translation>默认逻辑</translation>
     </message>
     <message>
         <source>This block only works in a task</source>
@@ -5271,6 +5478,10 @@
     <message>
         <source>The count must be from %1 to %2</source>
         <translation>个数要在 %1 到 %2 之间</translation>
+    </message>
+    <message>
+        <source>That number must be from %1 to %2</source>
+        <translation>这个数必须在 %1 到 %2 之间</translation>
     </message>
     <message>
         <source>“%1” is in the list twice</source>
@@ -6505,6 +6716,26 @@
         <translation>类型</translation>
     </message>
     <message>
+        <source>The shared variable “%1” no longer exists</source>
+        <translation>共享变量“%1”已不存在</translation>
+    </message>
+    <message>
+        <source>A global file cannot listen for a key or a component; put this in a key file</source>
+        <translation>全局文件不能监听按键或组件；请把它放到按键文件里</translation>
+    </message>
+    <message>
+        <source>The base component “%1” does not exist</source>
+        <translation>基础组件“%1”不存在</translation>
+    </message>
+    <message>
+        <source>This blueprint cannot be compiled without the script API</source>
+        <translation>没有脚本 API，这个蓝图无法编译</translation>
+    </message>
+    <message>
+        <source>The start index must be from %1 to %2</source>
+        <translation>起始下标必须在 %1 到 %2 之间</translation>
+    </message>
+    <message>
         <source>“%1” waits, so it cannot be pure</source>
         <translation>“%1”会等待，不能是纯函数</translation>
     </message>
@@ -7662,7 +7893,6 @@
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
-
     <message>
         <source>Screen Press</source>
         <translation>屏幕按下</translation>
@@ -7682,6 +7912,13 @@
     <message>
         <source>Set members</source>
         <translation>设置成员</translation>
+    </message>
+</context>
+<context>
+    <name>BlueprintApi</name>
+    <message>
+        <source>The script API description cannot be read: %1</source>
+        <translation>读不出脚本 API 的说明：%1</translation>
     </message>
 </context>
 <context>
@@ -7761,6 +7998,10 @@
     <message>
         <source>Alignment</source>
         <translation>对齐</translation>
+    </message>
+    <message>
+        <source>Reading the component information…</source>
+        <translation>正在读取组件信息…</translation>
     </message>
     <message>
         <source>Align right</source>
@@ -8047,8 +8288,16 @@
         <translation>%1：%2</translation>
     </message>
     <message>
+        <source>Deprecated</source>
+        <translation>已弃用</translation>
+    </message>
+    <message>
         <source>Not used yet. Connect a block to it to use it.</source>
         <translation>还没用上。给它接上方块就会生效。</translation>
+    </message>
+    <message>
+        <source>Deprecated: %1</source>
+        <translation>已弃用：%1</translation>
     </message>
     <message>
         <source>It waits here: this path pauses while the rest goes on</source>
@@ -8119,6 +8368,22 @@
     <message>
         <source>Search blocks</source>
         <translation>搜索方块</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>代码</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>库</translation>
+    </message>
+    <message>
+        <source>From %1</source>
+        <translation>来自 %1</translation>
+    </message>
+    <message>
+        <source>Deprecated</source>
+        <translation>已弃用</translation>
     </message>
     <message>
         <source>Remove %1 from favorites</source>
@@ -8424,6 +8689,30 @@
         <translation>指定</translation>
     </message>
     <message>
+        <source>The capture card could not be opened to compare its picture.</source>
+        <translation>无法打开这张采集卡来比对画面。</translation>
+    </message>
+    <message>
+        <source>No phone is connected to compare the picture with.</source>
+        <translation>没有连着的手机可以用来比对画面。</translation>
+    </message>
+    <message>
+        <source>The capture card is gone, so its picture could not be compared.</source>
+        <translation>采集卡不见了，无法比对它的画面。</translation>
+    </message>
+    <message>
+        <source>Comparing started again, so this attempt was given up.</source>
+        <translation>比对重新开始了，这次尝试已放弃。</translation>
+    </message>
+    <message>
+        <source>The capture card shows no picture yet, so nothing was compared.</source>
+        <translation>采集卡还没有画面，没有进行比对。</translation>
+    </message>
+    <message>
+        <source>The picture is not steady yet, so nothing was compared. Choose the phone yourself or try again.</source>
+        <translation>画面还不稳定，没有进行比对。请自己选择手机，或再试一次。</translation>
+    </message>
+    <message>
         <source>No phone is connected with USB or wireless debugging.</source>
         <translation>没有经 USB 调试或无线调试连着的手机。</translation>
     </message>
@@ -8547,6 +8836,18 @@
         <translation>没找到它自带的声音设备</translation>
     </message>
     <message>
+        <source>Recording encoder</source>
+        <translation>录像编码器</translation>
+    </message>
+    <message>
+        <source>Hardware encoding</source>
+        <translation>硬件编码</translation>
+    </message>
+    <message>
+        <source>Software encoding</source>
+        <translation>软件编码</translation>
+    </message>
+    <message>
         <source>Key mapping</source>
         <translation>键位</translation>
     </message>
@@ -8606,6 +8907,22 @@
     <message>
         <source>%1 × %2 · %3 fps · %4</source>
         <translation>%1 × %2 · %3 fps · %4</translation>
+    </message>
+    <message>
+        <source>The format %1 is not offered right now, so the automatic one is used: %2</source>
+        <translation>现在不提供 %1 格式，改用自动选择的格式：%2</translation>
+    </message>
+    <message>
+        <source>The card does not say which device it is, so its sound cannot be found</source>
+        <translation>采集卡没有说明自己是哪个设备，找不到它的声音</translation>
+    </message>
+    <message>
+        <source>The sound devices cannot be listed: %1</source>
+        <translation>列不出声音设备：%1</translation>
+    </message>
+    <message>
+        <source>No sound device of its own was found</source>
+        <translation>没有找到它自己的声音设备</translation>
     </message>
 </context>
 <context>
@@ -8862,6 +9179,14 @@
         <translation>全屏 最大化 窗口</translation>
     </message>
     <message>
+        <source>Actual pixel size</source>
+        <translation>原始像素大小</translation>
+    </message>
+    <message>
+        <source>1:1 pixel perfect actual size native resolution zoom 100%</source>
+        <translation>1:1 pixel perfect actual size native resolution zoom 100% 1:1 像素 原始大小 原生分辨率 缩放 100%</translation>
+    </message>
+    <message>
         <source>Try the key mapping</source>
         <translation>试玩键位</translation>
     </message>
@@ -8884,6 +9209,22 @@
     <message>
         <source>record recording capture video sound clip save mp4 replay test logic</source>
         <translation>record recording capture video sound clip save mp4 replay test logic 录制 录像 录屏 视频 声音 片段 保存 回放 测试 逻辑</translation>
+    </message>
+    <message>
+        <source>Save a screenshot</source>
+        <translation>保存截图</translation>
+    </message>
+    <message>
+        <source>screenshot picture image png save file gallery capture</source>
+        <translation>screenshot picture image png save file gallery capture 截图 画面 图片 png 保存 文件 相册 截屏</translation>
+    </message>
+    <message>
+        <source>Copy a screenshot</source>
+        <translation>复制截图</translation>
+    </message>
+    <message>
+        <source>screenshot picture image clipboard copy</source>
+        <translation>screenshot picture image clipboard copy 截图 画面 图片 剪贴板 复制</translation>
     </message>
     <message>
         <source>Turn on key mapping</source>
@@ -8952,6 +9293,30 @@
     <message>
         <source>network ethernet cable lan wifi wireless adb tcpip 5555 usb unplug</source>
         <translation>网络 网线 有线 局域网 无线 wifi adb tcpip 5555 usb 拔线</translation>
+    </message>
+    <message>
+        <source>Restart the phone</source>
+        <translation>重启手机</translation>
+    </message>
+    <message>
+        <source>reboot restart power cycle</source>
+        <translation>reboot restart power cycle 重启 重新启动 开关机</translation>
+    </message>
+    <message>
+        <source>Restart into recovery</source>
+        <translation>重启进入恢复模式</translation>
+    </message>
+    <message>
+        <source>reboot recovery restore mode</source>
+        <translation>reboot recovery restore mode 重启 恢复模式 recovery</translation>
+    </message>
+    <message>
+        <source>Restart into the bootloader</source>
+        <translation>重启进入 Bootloader</translation>
+    </message>
+    <message>
+        <source>reboot bootloader fastboot flash</source>
+        <translation>reboot bootloader fastboot flash 重启 引导加载程序 bootloader fastboot 刷机</translation>
     </message>
     <message>
         <source>Apps</source>
@@ -9384,6 +9749,10 @@
 <context>
     <name>DebugBar</name>
     <message>
+        <source>Breakpoints off</source>
+        <translation>断点已关闭</translation>
+    </message>
+    <message>
         <source>Paused · %1</source>
         <translation>已暂停 · %1</translation>
     </message>
@@ -9504,6 +9873,17 @@
     </message>
 </context>
 <context>
+    <name>DemoFeed</name>
+    <message>
+        <source>The recording cannot be decoded: %1.</source>
+        <translation>录像无法解码：%1。</translation>
+    </message>
+    <message>
+        <source>The recording %1 did not open within %2 seconds.</source>
+        <translation>录像 %1 在 %2 秒内没有打开。</translation>
+    </message>
+</context>
+<context>
     <name>DetailField</name>
     <message>
         <source>This is not valid JSON</source>
@@ -9621,6 +10001,10 @@
         <translation>选择手机…</translation>
     </message>
     <message>
+        <source>ms to the picture</source>
+        <translation>ms 出画</translation>
+    </message>
+    <message>
         <source>Try again</source>
         <translation>重试</translation>
     </message>
@@ -9639,6 +10023,10 @@
     <message>
         <source>More</source>
         <translation>更多</translation>
+    </message>
+    <message>
+        <source>Restart the phone</source>
+        <translation>重启手机</translation>
     </message>
     <message>
         <source>Assign to a phone…</source>
@@ -9757,6 +10145,16 @@
         <source>Retry</source>
         <translation>重试</translation>
     </message>
+    <message numerus="yes">
+        <source>%n USB device(s) may be a phone that Windows cannot tell apart</source>
+        <translation>
+            <numerusform>有 %n 个 USB 设备可能是 Windows 认不出来的手机</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>These devices have only a vendor interface and the WinUSB driver, as some phones do without adb; GameScrcpy leaves them out of the list until one of them answers as a phone.</source>
+        <translation>这些设备只有厂商接口和 WinUSB 驱动，有些手机没开 adb 时就是这样；在其中某台以手机身份应答之前，GameScrcpy 不会把它们列出来。</translation>
+    </message>
     <message>
         <source>No device yet. Connect a phone with USB debugging turned on.</source>
         <translation>还没有设备。请用数据线连接已开启 USB 调试的手机。</translation>
@@ -9764,6 +10162,10 @@
     <message>
         <source>How to turn on USB debugging</source>
         <translation>如何打开 USB 调试</translation>
+    </message>
+    <message>
+        <source>The capture card was not assigned</source>
+        <translation>采集卡没有分配</translation>
     </message>
     <message>
         <source>Every phone connected to this computer gets a card here, and so do capture cards and the devices extensions add, such as touch boxes. A card shows up as soon as the device connects; there is nothing to refresh.</source>
@@ -9881,6 +10283,12 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>Pushed %n file(s) to the Download folder and added them to the phone&apos;s gallery</source>
+        <translation>
+            <numerusform>已把 %n 个文件推送到 Download 文件夹，并加入手机相册</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Pushed %n file(s) to the Download folder</source>
         <translation>
             <numerusform>已推送 %n 个文件到“下载”文件夹</numerusform>
@@ -9981,12 +10389,20 @@
         <source>The extension&apos;s picture could not be opened</source>
         <translation>打不开扩展提供的画面</translation>
     </message>
+    <message>
+        <source>The extension&apos;s sound could not be opened</source>
+        <translation>无法打开扩展的声音</translation>
+    </message>
 </context>
 <context>
     <name>ExtensionSettingsSheet</name>
     <message>
         <source>Extension · %1</source>
         <translation>扩展 · %1</translation>
+    </message>
+    <message>
+        <source>Not saved</source>
+        <translation>未保存</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -10001,8 +10417,16 @@
         <translation>对所有方案生效的附加</translation>
     </message>
     <message>
+        <source>Dismiss</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
         <source>Works on: %1</source>
         <translation>适用于：%1</translation>
+    </message>
+    <message>
+        <source>The saved values of this add-on are nested too deeply to be read, so they cannot be shown here and nothing will be changed.</source>
+        <translation>这个附加保存的值嵌套太深，读不出来，所以这里无法显示，也不会做任何改动。</translation>
     </message>
     <message>
         <source>Devices it may use</source>
@@ -10283,6 +10707,18 @@
         <translation>它的进程没有及时回应，已被结束</translation>
     </message>
     <message>
+        <source>Its process stopped talking to GameScrcpy and was stopped</source>
+        <translation>它的进程不再与 GameScrcpy 通信，已被停止</translation>
+    </message>
+    <message>
+        <source>Its process offered other attachments or behaviors after it started again and was stopped</source>
+        <translation>它的进程重新启动后提供了不同的附件或行为，已被停止</translation>
+    </message>
+    <message>
+        <source>GameScrcpy was closing, so its process was stopped</source>
+        <translation>GameScrcpy 正在关闭，所以停止了它的进程</translation>
+    </message>
+    <message>
         <source>Its process stopped unexpectedly (%1)</source>
         <translation>它的进程意外停止（%1）</translation>
     </message>
@@ -10357,6 +10793,14 @@
     <message>
         <source>Not used</source>
         <translation>未使用</translation>
+    </message>
+    <message>
+        <source>The record of extension updates was not saved: %1.</source>
+        <translation>扩展更新的记录没有保存：%1。</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>重试</translation>
     </message>
     <message>
         <source>No extension yet. Install one from a .gsext package.</source>
@@ -10890,6 +11334,14 @@
         <translation>请确认电脑和手机连在同一网络，路由器没有开启 AP 隔离（让设备之间互相隔离），防火墙或安全软件（如火绒、360）没有拦截 GameScrcpy 的 UDP 通信，弹出询问时请允许 GameScrcpy；或者把连接方式改为 adb 隧道。</translation>
     </message>
     <message>
+        <source>This phone&apos;s screen size is not known yet</source>
+        <translation>还不知道这台手机的屏幕尺寸</translation>
+    </message>
+    <message>
+        <source>Touches and independent displays need it. Mirror the phone&apos;s screen once, then try again.</source>
+        <translation>触控和独立显示器都需要它。请先投屏一次，然后再试。</translation>
+    </message>
+    <message>
         <source>Check the cable or the network. GameScrcpy reconnects by itself once the device is back.</source>
         <translation>请检查数据线或网络，设备恢复后会自动重新连接。</translation>
     </message>
@@ -11032,6 +11484,14 @@
     <message>
         <source>Enter the IP address and port that the pairing dialog shows, such as 192.168.1.5:37123.</source>
         <translation>请输入配对窗口里显示的 IP 地址和端口，例如 192.168.1.5:37123。</translation>
+    </message>
+    <message>
+        <source>Check that the phone and this computer are on the same network and that the address is current.</source>
+        <translation>请确认手机和这台电脑在同一个网络里，并且地址是最新的。</translation>
+    </message>
+    <message>
+        <source>Open the pairing dialog on the phone again and use the port it shows, not the one on its main screen.</source>
+        <translation>请在手机上重新打开配对窗口，使用它显示的端口，而不是无线调试主界面上的端口。</translation>
     </message>
     <message>
         <source>Could not pair</source>
@@ -11306,6 +11766,10 @@
         <translation>这台手机不能直通手柄（需要 UHID）</translation>
     </message>
     <message>
+        <source>The phone dropped %1; GameScrcpy is handing it over again</source>
+        <translation>手机丢掉了 %1，GameScrcpy 正在重新交给它</translation>
+    </message>
+    <message>
         <source>The gamepad cannot go to the game over this connection yet</source>
         <translation>这种连接暂时不能把手柄直通给游戏</translation>
     </message>
@@ -11349,6 +11813,22 @@
     <message>
         <source>%1 fps</source>
         <translation>%1 fps</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>最小化</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>还原</translation>
+    </message>
+    <message>
+        <source>Maximize</source>
+        <translation>最大化</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
     </message>
     <message>
         <source>More</source>
@@ -12172,6 +12652,25 @@
     </message>
 </context>
 <context>
+    <name>InlineAlert</name>
+    <message>
+        <source>Hide details</source>
+        <translation>收起详情</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>详情</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>已复制</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+</context>
+<context>
     <name>InstallDialog</name>
     <message>
         <source>Cancel</source>
@@ -12588,6 +13087,10 @@
         <translation>参数</translation>
     </message>
     <message>
+        <source>The saved values of this component are nested too deeply to be read, so they cannot be shown here and nothing will be changed.</source>
+        <translation>这个组件保存的值嵌套太深，读不出来，所以这里无法显示，也不会做任何改动。</translation>
+    </message>
+    <message>
         <source>Applied from top to bottom</source>
         <translation>从上到下依次生效</translation>
     </message>
@@ -12618,6 +13121,10 @@
     <message>
         <source>Remove</source>
         <translation>移除</translation>
+    </message>
+    <message>
+        <source>The saved values of this add-on are nested too deeply to be read, so they cannot be shown here and nothing will be changed.</source>
+        <translation>这个附加保存的值嵌套太深，读不出来，所以这里无法显示，也不会做任何改动。</translation>
     </message>
     <message>
         <source>Add</source>
@@ -13236,6 +13743,10 @@
         <translation>还没放组件。从组件库把组件拖到画面上。</translation>
     </message>
     <message>
+        <source>Reading the logic…</source>
+        <translation>正在读取逻辑…</translation>
+    </message>
+    <message>
         <source>Editing the key mapping</source>
         <translation>编辑键位</translation>
     </message>
@@ -13491,6 +14002,10 @@
         <translation>正在测真实延迟：照常按键位或点画面</translation>
     </message>
     <message>
+        <source>Real latency over %1 s</source>
+        <translation>真实延迟超过 %1 秒</translation>
+    </message>
+    <message>
         <source>Real latency %1 ms</source>
         <translation>真实延迟 %1 ms</translation>
     </message>
@@ -13509,6 +14024,14 @@
     <message>
         <source>%1 of %2</source>
         <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 presses were slower than %3 s</source>
+        <translation>%2 次里有 %1 次慢于 %3 秒</translation>
+    </message>
+    <message>
+        <source>median of %1 presses, %2 to %3 ms; %4 slower than %5 s</source>
+        <translation>%1 次的中位数，%2～%3 ms；%4 次慢于 %5 秒</translation>
     </message>
     <message>
         <source>median of %1 presses, %2 to %3 ms</source>
@@ -13606,6 +14129,14 @@
         <translation>%1 第 %2 行</translation>
     </message>
     <message>
+        <source>%1 is not in this profile</source>
+        <translation>这个方案里没有 %1</translation>
+    </message>
+    <message>
+        <source>%1 is not in this recording</source>
+        <translation>这段录像里没有 %1</translation>
+    </message>
+    <message>
         <source>Go to the bookmark</source>
         <translation>跳到书签</translation>
     </message>
@@ -13632,6 +14163,10 @@
         <translation>新建蓝图接口…</translation>
     </message>
     <message>
+        <source>This profile has no function library yet</source>
+        <translation>这个方案还没有函数库</translation>
+    </message>
+    <message>
         <source>Not saved</source>
         <translation>未保存</translation>
     </message>
@@ -13654,6 +14189,10 @@
         <translation>
             <numerusform>还有 %n 个</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Reading the blueprint…</source>
+        <translation>正在读取蓝图…</translation>
     </message>
     <message>
         <source>Save the changes to %1?</source>
@@ -13795,10 +14334,6 @@
         <translation>%1 — 逻辑</translation>
     </message>
     <message>
-        <source>Choose a recording</source>
-        <translation>选择录像</translation>
-    </message>
-    <message>
         <source>Read only</source>
         <translation>只读</translation>
     </message>
@@ -13865,6 +14400,10 @@
     <message>
         <source>Done</source>
         <translation>完成</translation>
+    </message>
+    <message>
+        <source>Reading the logic…</source>
+        <translation>正在读取逻辑…</translation>
     </message>
     <message>
         <source>Save the changes before closing?</source>
@@ -14074,6 +14613,34 @@
     <message>
         <source>Terms of use</source>
         <translation>使用须知</translation>
+    </message>
+    <message>
+        <source>Restart %1?</source>
+        <translation>重启 %1？</translation>
+    </message>
+    <message>
+        <source>Restart %1 into recovery?</source>
+        <translation>把 %1 重启进入恢复模式？</translation>
+    </message>
+    <message>
+        <source>Restart %1 into the bootloader?</source>
+        <translation>把 %1 重启进入 Bootloader？</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>重启</translation>
+    </message>
+    <message>
+        <source>The phone will restart; the picture stops until it is back.</source>
+        <translation>手机会重启；它回来之前画面会停止。</translation>
+    </message>
+    <message>
+        <source>The phone will restart into recovery; the picture stops until it is back on adb.</source>
+        <translation>手机会重启进入恢复模式；它重新连上 adb 之前画面会停止。</translation>
+    </message>
+    <message>
+        <source>The phone will restart into the bootloader; the picture stops until it is back on adb.</source>
+        <translation>手机会重启进入 Bootloader；它重新连上 adb 之前画面会停止。</translation>
     </message>
     <message>
         <source>An AI connection is waiting for you</source>
@@ -14634,6 +15201,14 @@
     <message>
         <source>%1 — %2&apos;s draft</source>
         <translation>%1 — %2 的草稿</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>最小化</translation>
+    </message>
+    <message>
+        <source>Maximize</source>
+        <translation>最大化</translation>
     </message>
     <message>
         <source>Which way the phone turns</source>
@@ -15460,6 +16035,345 @@
     <message>
         <source>Frame the picture on the screen</source>
         <translation>在画面上框出图片</translation>
+    </message>
+</context>
+<context>
+    <name>Problem</name>
+    <message>
+        <source>Connect this phone with USB debugging or wireless debugging to see its files</source>
+        <translation>请用 USB 调试或无线调试连接这台手机，才能看到它的文件</translation>
+    </message>
+    <message>
+        <source>This folder could not be read</source>
+        <translation>读不出这个文件夹</translation>
+    </message>
+    <message>
+        <source>The folder %1 could not be made</source>
+        <translation>无法创建文件夹 %1</translation>
+    </message>
+    <message>
+        <source>%1 could not be renamed</source>
+        <translation>无法重命名 %1</translation>
+    </message>
+    <message>
+        <source>The selected items could not be deleted</source>
+        <translation>无法删除选中的项目</translation>
+    </message>
+    <message>
+        <source>%1 could not be uploaded: %2</source>
+        <translation>无法上传 %1：%2</translation>
+    </message>
+    <message>
+        <source>%1 could not be downloaded: %2</source>
+        <translation>无法下载 %1：%2</translation>
+    </message>
+    <message>
+        <source>%1 could not be prepared for dragging: %2</source>
+        <translation>无法为拖动准备 %1：%2</translation>
+    </message>
+    <message>
+        <source>There is no free name left for %1</source>
+        <translation>%1 已经没有可用的名字了</translation>
+    </message>
+    <message>
+        <source>The folder could not be read on this computer</source>
+        <translation>在这台电脑上读不出这个文件夹</translation>
+    </message>
+    <message>
+        <source>The folder on this computer cannot be written</source>
+        <translation>无法写入这台电脑上的文件夹</translation>
+    </message>
+    <message>
+        <source>The file is no longer on this computer</source>
+        <translation>这台电脑上已经没有这个文件</translation>
+    </message>
+    <message>
+        <source>The file is no longer on the phone</source>
+        <translation>手机上已经没有这个文件</translation>
+    </message>
+    <message>
+        <source>Only files and folders on this computer can be uploaded</source>
+        <translation>只能上传这台电脑上的文件和文件夹</translation>
+    </message>
+    <message>
+        <source>This phone is not connected</source>
+        <translation>这台手机没有连接</translation>
+    </message>
+    <message>
+        <source>adb is not running</source>
+        <translation>adb 没有运行</translation>
+    </message>
+    <message>
+        <source>The phone refused the transfer</source>
+        <translation>手机拒绝了这次传输</translation>
+    </message>
+    <message>
+        <source>The phone answered something unexpected</source>
+        <translation>手机的回答出乎意料</translation>
+    </message>
+    <message>
+        <source>The phone did not answer in time</source>
+        <translation>手机没有及时回答</translation>
+    </message>
+    <message>
+        <source>The transfer was cancelled</source>
+        <translation>传输已取消</translation>
+    </message>
+    <message>
+        <source>The file on this computer could not be read or written</source>
+        <translation>这台电脑上的文件读写失败</translation>
+    </message>
+    <message>
+        <source>The connection to the phone was lost</source>
+        <translation>与手机的连接断了</translation>
+    </message>
+    <message>
+        <source>The capture card could not be opened</source>
+        <translation>无法打开采集卡</translation>
+    </message>
+    <message>
+        <source>Close other programs that use it, such as OBS or a camera app, then try again</source>
+        <translation>请关掉正在用它的其他程序（例如 OBS 或相机应用），然后再试</translation>
+    </message>
+    <message>
+        <source>The capture device could not be started</source>
+        <translation>无法启动采集设备</translation>
+    </message>
+    <message>
+        <source>Media Foundation is not available</source>
+        <translation>Media Foundation 不可用</translation>
+    </message>
+    <message>
+        <source>No MJPEG decoder is installed</source>
+        <translation>没有安装 MJPEG 解码器</translation>
+    </message>
+    <message>
+        <source>The MJPEG decoder cannot be started</source>
+        <translation>无法启动 MJPEG 解码器</translation>
+    </message>
+    <message>
+        <source>The MJPEG decoder does not take this picture size</source>
+        <translation>MJPEG 解码器不接受这个画面尺寸</translation>
+    </message>
+    <message>
+        <source>The MJPEG decoder gives neither NV12 nor YUY2</source>
+        <translation>MJPEG 解码器既不输出 NV12 也不输出 YUY2</translation>
+    </message>
+    <message>
+        <source>The MJPEG decoder refused a picture</source>
+        <translation>MJPEG 解码器拒收了一帧画面</translation>
+    </message>
+    <message>
+        <source>The picture cannot be handed to the MJPEG decoder</source>
+        <translation>画面无法交给 MJPEG 解码器</translation>
+    </message>
+    <message>
+        <source>The capture device cannot be opened; another program may be using it</source>
+        <translation>无法打开采集设备，可能有别的程序正在用它</translation>
+    </message>
+    <message>
+        <source>The capture device stopped</source>
+        <translation>采集设备停止了</translation>
+    </message>
+    <message>
+        <source>The capture device stopped giving pictures</source>
+        <translation>采集设备不再出画面</translation>
+    </message>
+    <message>
+        <source>The capture device gives no picture</source>
+        <translation>采集设备没有画面</translation>
+    </message>
+    <message>
+        <source>The picture of the capture device cannot be read</source>
+        <translation>读不出采集设备的画面</translation>
+    </message>
+    <message>
+        <source>The sound of the capture device stopped</source>
+        <translation>采集设备的声音停了</translation>
+    </message>
+    <message>
+        <source>GameScrcpy Companion is missing from this installation; reinstall GameScrcpy</source>
+        <translation>这份安装里缺少 GameScrcpy 伴侣，请重新安装 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>GameScrcpy Companion could not be installed on the phone</source>
+        <translation>无法在手机上安装 GameScrcpy 伴侣</translation>
+    </message>
+    <message>
+        <source>The blueprint file is not a JSON object</source>
+        <translation>蓝图文件不是 JSON 对象</translation>
+    </message>
+    <message>
+        <source>The file is not a GameScrcpy blueprint</source>
+        <translation>这个文件不是 GameScrcpy 蓝图</translation>
+    </message>
+    <message>
+        <source>The blueprint was written by a newer GameScrcpy</source>
+        <translation>这个蓝图是更新版本的 GameScrcpy 写的</translation>
+    </message>
+    <message>
+        <source>The blueprint&apos;s version is not one this GameScrcpy reads</source>
+        <translation>这个版本的 GameScrcpy 读不了这个蓝图的版本</translation>
+    </message>
+    <message>
+        <source>The blueprint has an unknown kind</source>
+        <translation>蓝图的种类未知</translation>
+    </message>
+    <message>
+        <source>A member of the blueprint has a value of the wrong shape</source>
+        <translation>蓝图里有一项的值结构不对</translation>
+    </message>
+    <message>
+        <source>The blueprint file cannot be read</source>
+        <translation>读不出蓝图文件</translation>
+    </message>
+    <message>
+        <source>This phone is being recorded already</source>
+        <translation>这台手机已经在录制了</translation>
+    </message>
+    <message>
+        <source>A folder with the recording&apos;s name is in the way</source>
+        <translation>已经有一个与录像同名的文件夹挡着</translation>
+    </message>
+    <message>
+        <source>The recording folder cannot be made</source>
+        <translation>无法创建录像文件夹</translation>
+    </message>
+    <message>
+        <source>The disk does not keep up with the recording</source>
+        <translation>磁盘跟不上录制的速度</translation>
+    </message>
+    <message>
+        <source>The recording could not be written to the disk</source>
+        <translation>录像无法写入磁盘</translation>
+    </message>
+    <message>
+        <source>The recording&apos;s session file cannot be written</source>
+        <translation>无法写入录像的会话文件</translation>
+    </message>
+    <message>
+        <source>The recording folder %1 cannot be made</source>
+        <translation>无法创建录像文件夹 %1</translation>
+    </message>
+    <message>
+        <source>The recording could not start</source>
+        <translation>录制无法开始</translation>
+    </message>
+    <message>
+        <source>The recording failed</source>
+        <translation>录制失败</translation>
+    </message>
+    <message>
+        <source>This recording cannot be read: %1</source>
+        <translation>读不出这段录像：%1</translation>
+    </message>
+    <message>
+        <source>The profile has a problem at %1: %2</source>
+        <translation>方案在 %1 处有问题：%2</translation>
+    </message>
+    <message>
+        <source>The resources file has a problem at %1: %2</source>
+        <translation>资源文件在 %1 处有问题：%2</translation>
+    </message>
+    <message>
+        <source>The TypeScript compiler is missing next to gs.exe (typescript/tsc.exe); reinstall GameScrcpy</source>
+        <translation>gs.exe 旁边缺少 TypeScript 编译器（typescript/tsc.exe），请重新安装 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>The project has no tsconfig.json; run gs new in an empty folder to get one</source>
+        <translation>项目里没有 tsconfig.json；在空文件夹里运行 gs new 就能得到一个</translation>
+    </message>
+    <message>
+        <source>The temporary type-check files cannot be written</source>
+        <translation>无法写入类型检查用的临时文件</translation>
+    </message>
+    <message>
+        <source>%1 cannot be read</source>
+        <translation>读不出 %1</translation>
+    </message>
+    <message>
+        <source>The profile folder has no logic.ts, logic.js or logic.gsbp</source>
+        <translation>方案文件夹里没有 logic.ts、logic.js 或 logic.gsbp</translation>
+    </message>
+    <message>
+        <source>The folder cannot be read: %1</source>
+        <translation>读不出文件夹：%1</translation>
+    </message>
+    <message>
+        <source>The API description cannot be read: %1</source>
+        <translation>读不出 API 说明：%1</translation>
+    </message>
+    <message>
+        <source>This task has both task.gsbp and task.ts. Choose one of them as its entry in the task settings.</source>
+        <translation>这个任务同时有 task.gsbp 和 task.ts。请在任务设置里选其中一个作为入口。</translation>
+    </message>
+    <message>
+        <source>The TypeScript compiler did not start</source>
+        <translation>TypeScript 编译器没有启动</translation>
+    </message>
+    <message>
+        <source>The TypeScript compiler failed (exit code %1): %2</source>
+        <translation>TypeScript 编译器失败（退出码 %1）：%2</translation>
+    </message>
+    <message>
+        <source>The TypeScript compiler did not finish within %1 seconds</source>
+        <translation>TypeScript 编译器没有在 %1 秒内完成</translation>
+    </message>
+    <message>
+        <source>The project has no src/main.ts or src/main.js</source>
+        <translation>项目里没有 src/main.ts 或 src/main.js</translation>
+    </message>
+    <message>
+        <source>This loop never awaits, so it blocks the script until the watchdog stops it; await sleep() or nextFrame() inside it</source>
+        <translation>这个循环从不 await，会一直卡住脚本，直到看门狗把它停下；请在循环里 await sleep() 或 nextFrame()</translation>
+    </message>
+    <message>
+        <source>A fixed sleep before looking for a picture waits too long or not long enough; wait for the picture with the action&apos;s .until(), such as await touch.tap(x, y).until(() =&gt; vision.find(&quot;res/next.png&quot;))</source>
+        <translation>找图之前固定 sleep 一段时间，不是等太久就是等不够；请用动作的 .until() 等图出现，例如 await touch.tap(x, y).until(() =&gt; vision.find(&quot;res/next.png&quot;))</translation>
+    </message>
+    <message>
+        <source>enum cannot be used; use a const object or a union of literal types instead</source>
+        <translation>不能用 enum；请改用常量对象或字面量类型的联合</translation>
+    </message>
+    <message>
+        <source>const enum cannot be used; use a const object or a union of literal types instead</source>
+        <translation>不能用 const enum；请改用常量对象或字面量类型的联合</translation>
+    </message>
+    <message>
+        <source>a namespace with runtime code is not erasable; use a module or a plain object instead</source>
+        <translation>带运行时代码的 namespace 无法擦除；请改用模块或普通对象</translation>
+    </message>
+    <message>
+        <source>parameter properties are not erasable; declare the field in the class body and assign it in the constructor</source>
+        <translation>参数属性无法擦除；请在类体里声明字段，并在构造函数里赋值</translation>
+    </message>
+    <message>
+        <source>import = require() is not erasable; use import ... from instead</source>
+        <translation>import = require() 无法擦除；请改用 import ... from</translation>
+    </message>
+    <message>
+        <source>an import alias is not erasable; use const instead</source>
+        <translation>import 别名无法擦除；请改用 const</translation>
+    </message>
+    <message>
+        <source>export = is not erasable; use export default instead</source>
+        <translation>export = 无法擦除；请改用 export default</translation>
+    </message>
+    <message>
+        <source>decorators are not supported; call the function on the class or member instead</source>
+        <translation>不支持装饰器；请直接对类或成员调用那个函数</translation>
+    </message>
+    <message>
+        <source>JSX is not supported in scripts</source>
+        <translation>脚本不支持 JSX</translation>
+    </message>
+    <message>
+        <source>a line break follows this &lt;T&gt; assertion, so erasing it would change the meaning; use &apos;as T&apos; instead</source>
+        <translation>这个 &lt;T&gt; 断言后面跟着换行，擦除它会改变含义；请改用 &apos;as T&apos;</translation>
+    </message>
+    <message>
+        <source>The operation did not finish</source>
+        <translation>操作没有完成</translation>
     </message>
 </context>
 <context>
@@ -16501,10 +17415,6 @@
         <translation>关闭</translation>
     </message>
     <message>
-        <source>The recording stopped early: %1</source>
-        <translation>录制提前停止了：%1</translation>
-    </message>
-    <message>
         <source>No profile has logic yet — add logic to one with Edit logic… on the Profiles page.</source>
         <translation>还没有带逻辑的方案——先在方案页用“编辑逻辑…”给方案加上逻辑。</translation>
     </message>
@@ -16543,6 +17453,38 @@
     <message>
         <source>In use while recording</source>
         <translation>录制时在用</translation>
+    </message>
+</context>
+<context>
+    <name>RecordingPicker</name>
+    <message>
+        <source>Choose a recording</source>
+        <translation>选择一段录像</translation>
+    </message>
+    <message>
+        <source>Recordings (*.media session.json)</source>
+        <translation>录像 (*.media session.json)</translation>
+    </message>
+</context>
+<context>
+    <name>Recordings</name>
+    <message numerus="yes">
+        <source>The capture and the encoder together dropped %n frame(s) from the recording</source>
+        <translation>
+            <numerusform>采集和编码器一共从录像里丢掉了 %n 帧</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more event(s) did not fit in the session file and were not saved</source>
+        <translation>
+            <numerusform>还有 %n 个事件放不进会话文件，没有保存</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more operation(s) did not fit in the session file and were not saved</source>
+        <translation>
+            <numerusform>还有 %n 个操作放不进会话文件，没有保存</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -16595,15 +17537,15 @@
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
-    <message>
-        <source>This recording cannot be read: %1</source>
-        <translation>读不了这段录像：%1</translation>
-    </message>
     <message numerus="yes">
         <source>%n operation(s)</source>
         <translation>
             <numerusform>操作 %n 条</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The recording is incomplete</source>
+        <translation>录像不完整</translation>
     </message>
     <message>
         <source>More</source>
@@ -16738,10 +17680,6 @@
         <translation>用户按着的键和指针指着的位置，只在手机的投屏窗口位于最前面时能读到。</translation>
     </message>
     <message>
-        <source>Finding pictures in the phone&apos;s picture: the next frame, or the picture already shown when none comes within 0.25 s.</source>
-        <translation>在手机画面里找图：用下一帧画面；0.25 秒内没有新的一帧时，用已经显示的画面。</translation>
-    </message>
-    <message>
         <source>The named points, regions and paths of the profile, kept in res/resources.json by the vision workbench.</source>
         <translation>方案里起了名字的点位、区域和路径，由识图工作台存在 res/resources.json 里。</translation>
     </message>
@@ -16830,16 +17768,8 @@
         <translation>脚本能按的 Android 按键。</translation>
     </message>
     <message>
-        <source>The phone: model name, Android version, screen size in pixels and rotation in quarter turns.</source>
-        <translation>手机的信息：型号、Android 版本、以像素计的屏幕大小，以及以 90 度为单位的旋转。</translation>
-    </message>
-    <message>
         <source>A value the store can keep.</source>
         <translation>存储能保存的值。</translation>
-    </message>
-    <message>
-        <source>What happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both).</source>
-        <translation>事件再次发生、而它上次启动的任务还在运行时怎么办：ignore 忽略（默认）、restart 重新开始（先取消正在运行的任务）、stop 停止（只取消正在运行的任务）、queue 排队（在它之后运行）或 parallel 并行（两个都运行）。</translation>
     </message>
     <message>
         <source>A listener; dispose() stops it. Listeners made inside a task stop when that task ends, those made at module top level last as long as the script.</source>
@@ -17112,6 +18042,10 @@
     <message>
         <source>The phone&apos;s mirror window.</source>
         <translation>手机的投屏窗口。</translation>
+    </message>
+    <message>
+        <source>Finding pictures in the phone&apos;s picture, in the frame that comes after each look.</source>
+        <translation>在手机画面里找图：每次查找都用它之后到来的那一帧。</translation>
     </message>
     <message>
         <source>Numbers and positions.</source>
@@ -18026,8 +18960,8 @@
         <translation>调用某个扩展的服务，名字写成 &quot;&lt;扩展 id&gt;/&lt;服务&gt;&quot;，即它在清单 contributes.services 里声明的名字；参数要符合它的输入 Schema，结果按输出 Schema 检查。扩展的逻辑可以调用它在 dependencies 里列出的扩展（可选的也算）的服务，以及自己的服务；你自己的逻辑可以调用任何已开启扩展的服务。取消任务即取消这次调用。没有已开启的扩展提供这项服务、或提供方的 app 脚本 10 秒内没有提供时抛出 GS-API-146；本扩展不依赖提供方时抛出 GS-API-147；参数或结果不符合 Schema、或不是至多 252 KiB 的 JSON 时抛出 GS-API-148；服务失败（带上它自己的消息）或超过 10 秒时抛出 GS-API-149。</translation>
     </message>
     <message>
-        <source>Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function.</source>
-        <translation>应答本扩展在 contributes.services 里声明、并以这个 app 脚本为 script 的服务。每次调用各作为一个任务运行，用调用方扩展与本扩展都有的权限；处理函数返回的值就是结果（不返回时为 null），抛错时这次调用失败并带上它的消息。用同一个名字再次提供会替换处理函数；dispose() 停止应答。本扩展没有为这个脚本声明这项服务时抛出 GS-API-145，处理函数不是函数时抛出 GS-API-008。</translation>
+        <source>Hands the phone&apos;s picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is &quot;logic&quot;, which keeps them until dispose() or the logic stops. A handler that starts them writes options.scope as &quot;logic&quot;.</source>
+        <translation>把手机画面交给处理函数：先是开始时显示的那一帧，之后是新的帧，每秒最多 fps 帧（默认 2），缩小到长边最多 size 像素（默认 640），给了 region 时裁成这一块。图像是 CapturedImage，与 vision.capture() 给的一样；在它的处理函数运行期间、以及又来了两帧更新的帧之前都可以用。在任务里取的帧随那个任务结束而停止，除非 options.scope 为 &quot;logic&quot;，那样会一直取到 dispose() 或逻辑停止。由处理函数启动时，请把 options.scope 写成 &quot;logic&quot;。</translation>
     </message>
     <message>
         <source>A device opened with hardware.open(). Every kind below has these members too.</source>
@@ -18318,6 +19252,10 @@
         <translation>任务设置在任务页上怎么显示：标题；数字还可以给最小值和最大值。</translation>
     </message>
     <message>
+        <source>The phone: model name, Android version, screen size in pixels and rotation in quarter turns. A version or a side is null until the phone has reported it.</source>
+        <translation>手机的信息：型号、Android 版本、以像素计的屏幕大小，以及以 90 度为单位的旋转。手机报告之前，版本和每条边的长度为 null。</translation>
+    </message>
+    <message>
         <source>The 13 kinds of component.</source>
         <translation>13 种组件。</translation>
     </message>
@@ -18352,6 +19290,10 @@
     <message>
         <source>What the handler of a service gets besides the arguments: the id of the extension that calls it (&quot;&quot; for the user&apos;s own logic), the permissions the call runs with, which are those that both extensions have, and the signal that aborts when the caller cancels or the call takes longer than 10 seconds.</source>
         <translation>服务的处理函数除参数外收到的内容：调用它的扩展的 id（用户自己的逻辑为 &quot;&quot;），这次调用使用的权限（即两个扩展都有的权限），以及在调用方取消或调用超过 10 秒时中止的 signal。</translation>
+    </message>
+    <message>
+        <source>again is what happens when the event comes again while the last task it started is still running: ignore it (default), restart (cancel the running task first), stop (only cancel the running task), queue (run after it) or parallel (run both). scope is &quot;task&quot; (the default) to stop listening when the task that registered the listener ends, or &quot;logic&quot; to keep listening until dispose() or the logic stops.</source>
+        <translation>again 决定事件再次发生、而它上次启动的任务还在运行时怎么办：ignore 忽略（默认）、restart 重新开始（先取消正在运行的任务）、stop 停止（只取消正在运行的任务）、queue 排队（在它之后运行）或 parallel 并行（两个都运行）。scope 为 &quot;task&quot;（默认）时，注册这个监听的任务结束后就不再监听；为 &quot;logic&quot; 时一直监听到 dispose() 或逻辑停止。</translation>
     </message>
     <message>
         <source>The options of a control&apos;s key events: again as for other events, and consume. With consume true (the default), the profile&apos;s logic takes the key of a tap, hold, long press, turbo, swipe or multi-press control it listens to: pressing the key no longer touches the phone, and the control touches only when the logic calls it, such as with press() or tap(), a few milliseconds later than its own touch would. consume: false keeps the control&apos;s own touch, which comes before the handler runs. Only the profile&apos;s own logic takes keys: tasks, extension scripts and scripts an AI client runs only listen, the event methods a component class overrides keep the built-in touch, and other controls always keep working.</source>
@@ -18626,10 +19568,6 @@
         <translation>一台已允许的设备：用来打开它的 id、种类和名字，以及（在 hardware.list() 中）它现在是否已连接。</translation>
     </message>
     <message>
-        <source>wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them.</source>
-        <translation>wait 会请占用这件硬件的一方放手，并最多等它 3 秒。别人想用这份逻辑占着的硬件时会调用 onWanted，参数是对方的名字；返回 true 就放手，硬件随即交给对方。</translation>
-    </message>
-    <message>
         <source>A request to a server of net.listen(): the path without the query, the query and headers (names in lowercase), and the body as text, bytes or parsed JSON. Bodies are up to 1 MiB.</source>
         <translation>发给 net.listen() 服务的请求：不含查询的路径、查询参数与请求头（名称为小写），以及文字、字节或解析后的 JSON 形式的正文。正文最多 1 MiB。</translation>
     </message>
@@ -18644,10 +19582,6 @@
     <message>
         <source>The id of an engine from speech.engines().</source>
         <translation>speech.engines() 里某个引擎的 id。</translation>
-    </message>
-    <message>
-        <source>engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as &quot;zh-CN&quot; or &quot;en-US&quot;; confidence, from 0 to 1, is how sure the engine must be before the handler runs.</source>
-        <translation>engine 是 speech.engines() 里一个能听的引擎的 id；language 是它的语言之一，例如 &quot;zh-CN&quot; 或 &quot;en-US&quot;；confidence 从 0 到 1，是引擎要有多大把握才运行处理函数。</translation>
     </message>
     <message>
         <source>A command that was heard: the phrase of the list it matched (null when the engine took any words), the words as the engine wrote them, and how sure it is, from 0 to 1.</source>
@@ -18706,10 +19640,6 @@
         <translation>ai.ask() 随问题发什么、等多久：picture 为 true 发整个手机画面，为区域或区域名发那一块，为 false 或不写就不发画面；timeoutMs 为 1000 到 120000 毫秒，默认 60000。</translation>
     </message>
     <message>
-        <source>How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given.</source>
-        <translation>media.frames() 怎样取帧：每秒最多 fps 帧，0.1～10（默认 2）；长边最多 size 像素，64～1920 的整数（默认 640）；给了 region（按比例表示的一块画面）时只取这一块。</translation>
-    </message>
-    <message>
         <source>What a converter of an extension receives: the name of the file, the formats it converts from and to, and the contents as bytes, as text read as UTF-8, or parsed by json(). A converter is the export named convert, or the default export, of the script that contributes.converters names; it runs in the logic sandbox without a phone and returns a ConvertOutput. A profile comes as its JSON file, a task as its task.ts and a recording as its session.json. At most 32 MiB go in and at most 32 MiB come out, and a conversion may take 30 seconds; the message of what it throws is what the user sees. The conversion fails with GS-API-165 when the script exports no such function, GS-API-166 when the result is not something GameScrcpy can write, and GS-API-167 when the result is larger than 32 MiB.</source>
         <translation>扩展的转换器收到的内容：文件名、转换的源格式与目标格式，以及文件内容（可取字节、按 UTF-8 读成的文字，或用 json() 解析）。转换器是 contributes.converters 所指脚本里名为 convert 的导出（或默认导出）；它在不连手机的逻辑沙箱里运行，返回一个 ConvertOutput。方案以它的 JSON 文件传入，任务以它的 task.ts 传入，录像以它的 session.json 传入。传入与传出各至多 32 MiB，一次转换至多 30 秒；它抛出的错误的消息就是用户看到的内容。脚本没有导出这样的函数时转换失败并给出 GS-API-165，结果不是 GameScrcpy 能写入的内容时给出 GS-API-166，结果大于 32 MiB 时给出 GS-API-167。</translation>
     </message>
@@ -18752,10 +19682,6 @@
     <message>
         <source>The answer to net.fetch(): its status, 404 and 500 too, the address it came from after redirects, its headers with lowercase names, and its body as text, bytes or parsed JSON.</source>
         <translation>net.fetch() 得到的回应：状态码（404 和 500 也算）、经过重定向后的地址、名称为小写的响应头，以及文本、字节或解析后的 JSON 形式的正文。</translation>
-    </message>
-    <message>
-        <source>Up to 8 subprotocols to offer the server, such as &quot;graphql-ws&quot;; the protocol of the socket says which one it took.</source>
-        <translation>提供给服务器的子协议，最多 8 个，例如 &quot;graphql-ws&quot;；连接的 protocol 说明服务器选了哪一个。</translation>
     </message>
     <message>
         <source>What onMessage receives: a text message as a string, or a binary one as bytes when binary is true.</source>
@@ -18938,6 +19864,26 @@
         <translation>向用户列出这一类已连接的设备，由用户勾选这份逻辑可以使用的设备。以所有勾选的设备（包括之前已允许的）兑现；用户取消时以空列表兑现。列表打开期间会查找蓝牙设备。在扩展里，勾选的设备允许整个扩展使用，因此扩展自己的 DLL 也能通过 C 头文件里的 device_open 打开它们。</translation>
     </message>
     <message>
+        <source>Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is &quot;logic&quot;, which keeps it until close() or the logic stops. A device a button or a setting handler opens is written with options.scope as &quot;logic&quot;, or the click closes it again.</source>
+        <translation>打开一台已允许的设备；同一台设备在 GameScrcpy 里同时只能打开一次。在任务里打开的设备随那个任务结束而关闭，除非 options.scope 为 &quot;logic&quot;，那样会一直开到 close() 或逻辑停止。按钮或设置的处理函数打开设备时，请把 options.scope 写成 &quot;logic&quot;，否则点击结束它就又关了。</translation>
+    </message>
+    <message>
+        <source>Pass the id of a device from hardware.list(), or one the user allowed earlier; a device the user removed cannot be given up twice.</source>
+        <translation>传入来自 hardware.list() 的设备 id，或用户之前允许过的设备 id；用户已移除的设备不能再放弃一次。</translation>
+    </message>
+    <message>
+        <source>the id is not a string that is not empty, or no granted device has that id</source>
+        <translation>id 不是非空字符串，或者没有已授权的设备是这个 id</translation>
+    </message>
+    <message>
+        <source>Tells other extensions and GameScrcpy&apos;s own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made inside a task ends with that task, unless options.scope is &quot;logic&quot;, which keeps it until hardware.release() or the logic stops.</source>
+        <translation>告诉其他扩展和 GameScrcpy 自己的会话：这份逻辑正在用这件硬件，请别去动它。别人占着时结果为 false。用 hardware.open() 打开的设备在打开期间自动占用。在任务里占用的随那个任务结束放开，除非 options.scope 为 &quot;logic&quot;，那样会一直占到 hardware.release() 或逻辑停止。</translation>
+    </message>
+    <message>
+        <source>Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened inside a task closes when that task ends, unless options.scope is &quot;logic&quot;, which keeps it until close() or the logic stops. In an event handler write options.scope as &quot;logic&quot; so that the server outlives the click.</source>
+        <translation>在 127.0.0.1 上开一个 HTTP 服务，让本机的程序（例如 Stream Deck 或 OBS）调用；别的电脑连不上它。每个请求交给 handler，它用一个对象、一段文字或什么都不给（204）来回答；handler 抛错就回答 500。在任务里开的服务随那个任务结束关闭，除非 options.scope 为 &quot;logic&quot;，那样会一直开到 close() 或逻辑停止。在事件处理函数里开服务时，请把 options.scope 写成 &quot;logic&quot;，服务才能在点击结束后继续存在。</translation>
+    </message>
+    <message>
         <source>Asks a web service over https and resolves with its answer, whatever its status; GameScrcpy makes the request, so the logic never holds a connection of its own. The logic of an extension may only reach the hosts its manifest lists under the permission network, and redirects are followed only to such hosts; your own logic may reach any https host. The body is at most 1 MiB and the answer at most 8 MiB, and each logic may have 8 requests going at once. Cookies are not kept: set the cookie header yourself when a service needs one. Cancelling the task cancels the request.</source>
         <translation>通过 https 请求网络服务，无论状态码如何都以回应兑现；请求由 GameScrcpy 发出，逻辑自己从不持有连接。扩展的逻辑只能访问清单在 network 权限下列出的主机，重定向也只跟到这些主机；你自己的逻辑可以访问任何 https 主机。请求正文最大 1 MiB，回应最大 8 MiB，每段逻辑同时最多 8 个请求。不保存 Cookie：服务需要时请自己设置 cookie 请求头。取消任务就取消请求。</translation>
     </message>
@@ -18982,10 +19928,6 @@
         <translation>无法访问主机、证书无效、连接中断、服务器转发请求超过 5 次，或者在 timeoutMs 内没有回应；消息会说明是哪一种</translation>
     </message>
     <message>
-        <source>Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened in a task closes when the task ends, one opened at the top level when the logic stops.</source>
-        <translation>通过 wss 建立 WebSocket 连接，服务器接受后兑现；可访问的主机与 net.fetch 相同。每条消息为文本或字节，最大 1 MiB，每段逻辑最多同时打开 4 个连接。在任务里打开的连接随任务结束而关闭，在顶层打开的随逻辑停止而关闭。</translation>
-    </message>
-    <message>
         <source>A wss address on a host this logic may reach, up to 4096 characters.</source>
         <translation>这段逻辑可以访问的主机上的 wss 地址，最多 4096 个字符。</translation>
     </message>
@@ -19018,12 +19960,36 @@
         <translation>无法访问主机、证书无效，或者服务器没有接受 WebSocket 连接；消息会说明原因</translation>
     </message>
     <message>
-        <source>The recognition engines: &quot;system&quot;, the text recognition that comes with Windows, and those that extensions provide, with what each recognizes.</source>
-        <translation>识别引擎列表：&quot;system&quot;（Windows 自带的文字识别）以及扩展提供的引擎，并写明各自识别什么。</translation>
+        <source>Looks for a picture again and again until it is gone; true when it went away, false when it was still there after timeoutMs, and rejects with GS-API-021 when no new picture comes before timeoutMs.</source>
+        <translation>反复查找一张图片，直到它不在了；它消失了给出 true，过了 timeoutMs 还在给出 false；timeoutMs 之前一直没有新画面时以 GS-API-021 拒绝。</translation>
     </message>
     <message>
-        <source>Recognizes text (&quot;ocr&quot;), things (&quot;detect&quot;) or what the picture shows (&quot;classify&quot;) with an engine, in the next frame or in the picture already shown when no new frame comes within 0.25 s, and resolves with what it found, in the order the engine gives: x and y are the middle and width and height the size, as ratios of the whole picture, and confidence goes from 0 to 1. Resolves with null when there is no picture within 2 seconds. An engine works on one picture at a time and stops waiting for an extension&apos;s engine after 5 seconds. The logic of an extension needs the permission device.screen.</source>
-        <translation>用引擎识别文字（&quot;ocr&quot;）、物体（&quot;detect&quot;）或画面里是什么（&quot;classify&quot;），对象是下一帧，0.25 秒内没有新帧时用已显示的画面；结果按引擎给出的顺序：x 和 y 是中心，width 和 height 是大小，都用整个画面的比例表示，confidence 从 0 到 1。2 秒内没有画面时结果为 null。一个引擎一次只处理一张画面，扩展的引擎超过 5 秒就不再等待。扩展的逻辑需要权限 device.screen。</translation>
+        <source>Keeps looking for a picture, starting onAppear each time it appears and onGone each time it goes away, each run as its own task; dispose() stops looking. A look that finds no new picture changes nothing.</source>
+        <translation>一直查找一张图片，每次出现时起 onAppear、每次消失时起 onGone，每次各是一个任务；dispose() 停止查找。没有等到新画面的那次查找什么也不改变。</translation>
+    </message>
+    <message>
+        <source>Takes part of the next frame after the call as an image: look for it later with find(), show it with ui.image() or keep it with save(). Resolves with null when the frame has no color, and rejects with GS-API-021 when no new picture comes within the timeout. A script keeps its 8 latest images; older ones can no longer be used.</source>
+        <translation>从调用之后的下一帧截下一块，得到一张图：之后可以用 find() 找它、用 ui.image() 显示它，或用 save() 存下来。这一帧没有颜色时得到 null；超时前没有新画面时以 GS-API-021 拒绝。每个脚本只留最近的 8 张，更早的就不能再用了。</translation>
+    </message>
+    <message>
+        <source>Looks at part of the next frame after the call and compares it with how it looked the last time changed() looked at the same region: true when it changed. The first look only remembers it and resolves with false; a look rejects with GS-API-021 when no new picture comes within the timeout.</source>
+        <translation>看调用之后下一帧里的一块，和上一次 changed() 看同一区域时的样子比：变了得到 true。第一次看只是记住它，得到 false；超时前没有新画面时以 GS-API-021 拒绝。</translation>
+    </message>
+    <message>
+        <source>Keeps looking at part of the picture and starts a task each time it changed since the last look; the first look only remembers it, and a look that finds no new picture changes nothing. dispose() stops looking.</source>
+        <translation>一直看画面里的一块，每次和上一次看的相比变了就启动一个任务；第一次看只是记住它，没有等到新画面的那次查看什么也不改变。dispose() 停止查看。</translation>
+    </message>
+    <message>
+        <source>Reads the text in the next frame after the call with the text recognition that comes with Windows, and resolves with each line and where it is; rejects with GS-API-021 when no new picture comes within the timeout. Chinese and Japanese characters are joined without spaces, other words with one. Name the language the game is written in: Chinese recognition reads English words poorly and English recognition cannot read Chinese. Reading a whole picture can take a few tenths of a second, so give a region when you can.</source>
+        <translation>用 Windows 自带的文字识别读调用之后下一帧里的字，兑现为每一行文字和它的位置；超时前没有新画面时以 GS-API-021 拒绝。中文与日文的字之间不加空格，其他单词之间加一个。请写明游戏用的语言：中文识别读英文单词错得多，英文识别读不了中文。读整个画面可能要零点几秒，能给区域就给区域。</translation>
+    </message>
+    <message>
+        <source>Reads the text in the next frame after the call and resolves with where a line says it: a line that says only that comes first, then the first line from the top that contains it, ignoring capitals and spaces. The place covers the words that say it and score is always 1; null when no line says it, and rejects with GS-API-021 when no new picture comes within the timeout.</source>
+        <translation>读调用之后下一帧里的字，兑现为写着这段字的位置：整行就是这段字的优先，其次是从上往下第一行含有它的，不分大小写、不管空格。位置只框住写着它的那几个词，score 恒为 1；没有哪一行写着它时为 null；超时前没有新画面时以 GS-API-021 拒绝。</translation>
+    </message>
+    <message>
+        <source>The recognition engines: &quot;system&quot;, the text recognition that comes with Windows, and those that extensions provide, with what each recognizes.</source>
+        <translation>识别引擎列表：&quot;system&quot;（Windows 自带的文字识别）以及扩展提供的引擎，并写明各自识别什么。</translation>
     </message>
     <message>
         <source>The id of an engine from vision.engines(): &quot;system&quot; for the text recognition that comes with Windows, or &quot;&lt;extension id&gt;/&lt;name&gt;&quot; for one an extension provides.</source>
@@ -19110,6 +20076,10 @@
         <translation>id 不是 1～160 个字符的字符串</translation>
     </message>
     <message>
+        <source>Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops, not when the task that registered it ends.</source>
+        <translation>把这个扩展的一个函数作为本地 MCP 连接的工具提供给 AI 客户端。每次调用都由用户确认，与在手机上运行脚本一样。订阅被释放或逻辑停止时工具随之消失，注册它的任务结束时不会。</translation>
+    </message>
+    <message>
         <source>the topic is not 1 to 64 lowercase letters, digits, dots and dashes, after an extension id and a colon or alone</source>
         <translation>主题不是 1～64 个小写字母、数字、点和短横线（单独写，或写在扩展 id 和冒号之后）</translation>
     </message>
@@ -19120,10 +20090,6 @@
     <message>
         <source>the model service in Settings, AI, is the AI provider of an extension that is not installed, is turned off or may not provide AI</source>
         <translation>“设置 &gt; AI”里的模型服务是某个扩展的 AI 服务提供者，而这个扩展没有安装、已关闭或不再提供 AI</translation>
-    </message>
-    <message>
-        <source>Hands the phone&apos;s picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken in a task stop when the task ends, ones taken at the top level when the logic stops.</source>
-        <translation>把手机画面交给处理函数：先是开始时显示的那一帧，之后是新的帧，每秒最多 fps 帧（默认 2），缩小到长边最多 size 像素（默认 640），给了 region 时裁成这一块。图像是 CapturedImage，与 vision.capture() 给的一样；在它的处理函数运行期间、以及又来了两帧更新的帧之前都可以用。在任务里取的帧随任务结束而停止，在顶层取的随逻辑停止而停止。</translation>
     </message>
     <message>
         <source>Runs as a task for each frame with its picture and the time the phone made it, in milliseconds of the phone&apos;s own clock; a frame that comes while it still runs is left out.</source>
@@ -19248,6 +20214,34 @@
     <message>
         <source>Pass a name.</source>
         <translation>传入一个名字。</translation>
+    </message>
+    <message>
+        <source>Answers the calls of a service that the extension declares in contributes.services with this app script as its script. Each call runs as a task of its own with the permissions that both the calling extension and this one have; what the handler returns is the result (nothing gives null), and when it throws the call fails with its message. Providing the same name again replaces the handler; dispose() stops answering, and so does the end of the logic, but a task ending does not. Throws GS-API-145 when the extension does not declare the service for this script, and GS-API-008 when the handler is not a function.</source>
+        <translation>应答本扩展在 contributes.services 里声明、并以这个 app 脚本为 script 的服务。每次调用各作为一个任务运行，用调用方扩展与本扩展都有的权限；处理函数返回的值就是结果（不返回时为 null），抛错时这次调用失败并带上它的消息。用同一个名字再次提供会替换处理函数；dispose() 或逻辑结束都会停止应答，任务结束则不会。本扩展没有为这个脚本声明这项服务时抛出 GS-API-145，处理函数不是函数时抛出 GS-API-008。</translation>
+    </message>
+    <message>
+        <source>wait asks whoever holds the hardware to let it go and waits up to 3 seconds for it. onWanted is called with the name of whoever wants the hardware this logic holds; return true to let it go, and it is released for them. scope is &quot;task&quot; (the default) to let the claim go when the task that made it ends, or &quot;logic&quot; to keep it until hardware.release() or the logic stops.</source>
+        <translation>wait 会请占用这件硬件的一方放手，并最多等它 3 秒。别人想用这份逻辑占着的硬件时会调用 onWanted，参数是对方的名字；返回 true 就放手，硬件随即交给对方。scope 为 &quot;task&quot;（默认）时，占用它的任务结束就放开；为 &quot;logic&quot; 时一直占到 hardware.release() 或逻辑停止。</translation>
+    </message>
+    <message>
+        <source>origins is up to 16 sites, such as &quot;https://example.com&quot;, whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not. scope is &quot;task&quot; (the default) to close the server when the task that opened it ends, or &quot;logic&quot; to keep it until close() or the logic stops.</source>
+        <translation>origins 最多列 16 个网站，这些网站的网页可以在浏览器里调用这个服务，网站写成 &quot;https://example.com&quot; 这样；服务自己的网页总是可以，来源为 null 的网页（例如本地文件）不可以。scope 为 &quot;task&quot;（默认）时，打开它的任务结束就关闭服务；为 &quot;logic&quot; 时一直开到 close() 或逻辑停止。</translation>
+    </message>
+    <message>
+        <source>engine is the id of an engine from speech.engines() that listens; language is one of its languages, such as &quot;zh-CN&quot; or &quot;en-US&quot;; confidence, from 0 to 1, is how sure the engine must be before the handler runs; scope is &quot;task&quot; (the default) to close the listener when the task that opened it ends, or &quot;logic&quot; to keep it until close() or the logic stops.</source>
+        <translation>engine 是 speech.engines() 里一个能听的引擎的 id；language 是它的语言之一，例如 &quot;zh-CN&quot; 或 &quot;en-US&quot;；confidence 从 0 到 1，是引擎要有多大把握才运行处理函数；scope 为 &quot;task&quot;（默认）时，打开监听的任务结束就关闭它，为 &quot;logic&quot; 时一直开到 close() 或逻辑停止。</translation>
+    </message>
+    <message>
+        <source>How long a resource lasts: &quot;task&quot; closes it when the task that opened it ends, &quot;logic&quot; keeps it until close() or dispose(), or until the logic stops or the script is reloaded.</source>
+        <translation>资源保留多久：&quot;task&quot; 在打开它的任务结束时关闭它，&quot;logic&quot; 一直保留到 close() 或 dispose()，或者逻辑停止、脚本重新加载。</translation>
+    </message>
+    <message>
+        <source>How media.frames() takes frames: at most fps a second, from 0.1 to 10 (2 by default); the long side at most size pixels, a whole number from 64 to 1920 (640 by default); only region, a part of the picture in ratios, when it is given; scope &quot;task&quot; (the default) to stop when the task that asked ends, or &quot;logic&quot; to keep them until dispose() or the logic stops.</source>
+        <translation>media.frames() 怎样取帧：每秒最多 fps 帧，0.1～10（默认 2）；长边最多 size 像素，64～1920 的整数（默认 640）；给了 region（按比例表示的一块画面）时只取这一块；scope 为 &quot;task&quot;（默认）时，提出请求的任务结束就停止，为 &quot;logic&quot; 时一直取到 dispose() 或逻辑停止。</translation>
+    </message>
+    <message>
+        <source>protocols is up to 8 subprotocols to offer the server, such as &quot;graphql-ws&quot;; the protocol of the socket says which one it took. scope is &quot;task&quot; (the default) to close the socket when the task that opened it ends, or &quot;logic&quot; to keep it until close() or the logic stops.</source>
+        <translation>protocols 是提供给服务器的子协议，最多 8 个，例如 &quot;graphql-ws&quot;；连接的 protocol 说明服务器选了哪一个。scope 为 &quot;task&quot;（默认）时，打开连接的任务结束就关闭它，为 &quot;logic&quot; 时一直开到 close() 或逻辑停止。</translation>
     </message>
     <message>
         <source>the name is not a string or is empty</source>
@@ -19446,6 +20440,14 @@
         <translation>手机静音或取消静音。</translation>
     </message>
     <message>
+        <source>Write &quot;task&quot; to close the resource when the task ends, or &quot;logic&quot; to keep it until close() or the logic stops.</source>
+        <translation>写 &quot;task&quot; 表示任务结束时关闭资源，写 &quot;logic&quot; 表示一直保留到 close() 或逻辑停止。</translation>
+    </message>
+    <message>
+        <source>scope is not &quot;task&quot; or &quot;logic&quot;</source>
+        <translation>scope 不是 &quot;task&quot; 或 &quot;logic&quot;</translation>
+    </message>
+    <message>
         <source>While on, every key hint of this phone is drawn at full opacity, even when the hints are hidden or faded; typing on the phone still hides them. Each logic and each task has its own switch, which turns off when that logic or task stops.</source>
         <translation>开启期间，这台手机的所有键位提示都以完全不透明显示，即使提示已隐藏或已淡化；在手机上打字时仍会隐藏。每段逻辑和每个任务各有自己的开关，那段逻辑或任务停止时自动关闭。</translation>
     </message>
@@ -19464,10 +20466,6 @@
     <message>
         <source>this logic may not read your keys and cursor yet</source>
         <translation>这个逻辑还不能读取你按的键与光标位置</translation>
-    </message>
-    <message>
-        <source>Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops.</source>
-        <translation>把这个扩展的一个函数作为本地 MCP 连接的工具提供给 AI 客户端。每次调用都由用户确认，与在手机上运行脚本一样。订阅被释放或逻辑停止时工具随之消失。</translation>
     </message>
     <message>
         <source>The tool&apos;s name: a lowercase letter, then up to 31 lowercase letters, digits and underscores. AI clients see it as ext_&lt;extension id&gt;_&lt;name&gt;, with the dots and hyphens of the id written as underscores.</source>
@@ -19782,6 +20780,10 @@
         <translation>标题下面的一行字，最多 256 个字符。</translation>
     </message>
     <message>
+        <source>Looks for a picture in the next frame after the call and resolves with the best place; null when it is not there, and rejects with GS-API-021 when no new picture comes within the timeout.</source>
+        <translation>在调用之后的下一帧画面里找图，以最像的位置兑现；找不到时为 null；超时前没有新画面时以 GS-API-021 拒绝。</translation>
+    </message>
+    <message>
         <source>A template name from res/resources.json, whose threshold, match mode, region and picture size are the defaults, a picture in the profile folder such as &quot;res/chest.png&quot; (png, jpg or bmp) cut from the mirrored picture at the same size, or an image from vision.capture(), compared in color and 0.9 alike by default like a template cut in the vision workbench; transparent pixels are ignored.</source>
         <translation>res/resources.json 里的模板名称（它的阈值、匹配方式、区域和画面大小就是默认值），方案文件夹里的图片，例如 &quot;res/chest.png&quot;（png、jpg 或 bmp，按投屏画面的原大截下），或 vision.capture() 截下的图（和识图工作台里切的模板一样，默认按颜色比、0.9 相似）；透明像素不参与比较。</translation>
     </message>
@@ -19794,12 +20796,36 @@
         <translation>vision.capture() 截下的这张图已经不在了：每个脚本只留最近的 8 张</translation>
     </message>
     <message>
-        <source>A template name, a picture in the profile folder or an image from vision.capture(), as for find().</source>
-        <translation>模板名称、方案文件夹里的图片或 vision.capture() 截下的图，同 find()。</translation>
+        <source>Check that the phone is mirroring and its picture is not paused.</source>
+        <translation>请确认手机正在投屏，并且画面没有暂停。</translation>
     </message>
     <message>
-        <source>Takes part of the next frame, or of the picture already shown when no new frame comes within 0.25 s, as an image: look for it later with find(), show it with ui.image() or keep it with save(). Resolves with null when there is no picture before the timeout. A script keeps its 8 latest images; older ones can no longer be used.</source>
-        <translation>从下一帧（0.25 秒内没有新帧就用已经显示的画面）截下一块，得到一张图：之后可以用 find() 找它、用 ui.image() 显示它，或用 save() 存下来。超时前没有画面时得到 null。每个脚本只留最近的 8 张，更早的就不能再用了。</translation>
+        <source>no new picture came within the timeout: the picture has not been updated since the query</source>
+        <translation>超时前没有新画面：查询之后画面一直没有更新</translation>
+    </message>
+    <message>
+        <source>Looks for every place a picture appears in the next frame after the call, best first, without overlapping matches.</source>
+        <translation>在调用之后的下一帧画面里找出图出现的每一处，最像的排在前面，互相重叠的只留一个。</translation>
+    </message>
+    <message>
+        <source>Looks for a color in the next frame after the call and resolves with its largest group of pixels: a pixel matches when its red, green and blue each differ from the color by at most tolerance times 255, and matching pixels that touch, diagonally too, form one group. x and y are the center of the group&apos;s bounding box, width and height its size, and score the share of matching pixels in that box; null when no pixel matches, and rejects with GS-API-021 when no new picture comes within the timeout.</source>
+        <translation>在调用之后的下一帧画面里找一种颜色，以最大的一片像素兑现：红、绿、蓝每个分量与目标颜色相差都不超过 tolerance 乘以 255 的像素算匹配，相邻（斜着相邻也算）的匹配像素连成一片。x 和 y 是这片的外接框中心，width 和 height 是外接框大小，score 是框里匹配像素所占的比例；没有像素匹配时为 null；超时前没有新画面时以 GS-API-021 拒绝。</translation>
+    </message>
+    <message>
+        <source>Reads the color of one pixel in the next frame after the call and resolves with it written &quot;#RRGGBB&quot;; null when there is no such pixel, and rejects with GS-API-021 when no new picture comes within the timeout.</source>
+        <translation>读调用之后下一帧画面里一个像素的颜色，以写成 “#RRGGBB” 的颜色兑现；没有这个像素时为 null；超时前没有新画面时以 GS-API-021 拒绝。</translation>
+    </message>
+    <message>
+        <source>Checks one pixel in the next frame after the call against a color: true when its red, green and blue each differ from the color by at most tolerance times 255, false when they do not, and rejects with GS-API-021 when no new picture comes within the timeout.</source>
+        <translation>拿调用之后下一帧画面里的一个像素和一种颜色比较：红、绿、蓝每个分量与目标颜色相差都不超过 tolerance 乘以 255 时为 true，超出时为 false；超时前没有新画面时以 GS-API-021 拒绝。</translation>
+    </message>
+    <message>
+        <source>Looks for a picture again and again until it appears and resolves with where it is; null when it has not appeared within timeoutMs. A look that finds no new picture is another look; when no new picture comes before timeoutMs, it rejects with GS-API-021.</source>
+        <translation>反复查找一张图片，直到它出现，给出它的位置；timeoutMs 内没出现时给出 null。没有等到新画面的那次查找不算数，接着再找；timeoutMs 之前一直没有新画面时以 GS-API-021 拒绝。</translation>
+    </message>
+    <message>
+        <source>A template name, a picture in the profile folder or an image from vision.capture(), as for find().</source>
+        <translation>模板名称、方案文件夹里的图片或 vision.capture() 截下的图，同 find()。</translation>
     </message>
     <message>
         <source>The part to take; the whole picture by default.</source>
@@ -19808,10 +20834,6 @@
     <message>
         <source>there is no region with that name</source>
         <translation>没有这个名字的区域</translation>
-    </message>
-    <message>
-        <source>Looks at part of the next frame (or the picture already shown) and compares it with how it looked the last time changed() looked at the same region: true when it changed. The first look only remembers it and resolves with false, as does a look without a picture before the timeout.</source>
-        <translation>看下一帧（或已经显示的画面）里的一块，和上一次 changed() 看同一区域时的样子比：变了得到 true。第一次看只是记住它，得到 false；超时前没有画面时也得到 false。</translation>
     </message>
     <message>
         <source>The part to look at; the whole picture by default.</source>
@@ -19824,10 +20846,6 @@
     <message>
         <source>the threshold is not from 0 to 1</source>
         <translation>阈值不在 0 到 1 之间</translation>
-    </message>
-    <message>
-        <source>Keeps looking at part of the picture and starts a task each time it changed since the last look; the first look only remembers it. dispose() stops looking.</source>
-        <translation>一直看画面里的一块，每次和上一次看的相比变了就启动一个任务；第一次看只是记住它。dispose() 停止查看。</translation>
     </message>
     <message>
         <source>The part to keep looking at.</source>
@@ -19862,10 +20880,6 @@
         <translation>这台电脑没有这种语言的文字识别，或 Windows 读不了这个画面</translation>
     </message>
     <message>
-        <source>Reads the text in the next frame (or the picture already shown) and resolves with where a line says it: a line that says only that comes first, then the first line from the top that contains it, ignoring capitals and spaces. The place covers the words that say it and score is always 1; null when no line says it, or when there is no picture before the timeout.</source>
-        <translation>读下一帧（或已经显示的画面）里的字，兑现为写着这段字的位置：整行就是这段字的优先，其次是从上往下第一行含有它的，不分大小写、不管空格。位置只框住写着它的那几个词，score 恒为 1；没有哪一行写着它，或超时前没有画面时为 null。</translation>
-    </message>
-    <message>
         <source>The text to look for, up to 200 characters; capitals and spaces do not matter.</source>
         <translation>要找的文字，最多 200 个字；不分大小写，不管空格。</translation>
     </message>
@@ -19880,6 +20894,10 @@
     <message>
         <source>the text is not a string of 1 to 200 characters that are not all spaces, the options are not an object, or the language is not a tag such as &quot;zh-Hans&quot;</source>
         <translation>要找的文字不是 1 到 200 个字、不全是空格的字符串，选项不是对象，或语言不是 &quot;zh-Hans&quot; 这样的标签</translation>
+    </message>
+    <message>
+        <source>Recognizes text (&quot;ocr&quot;), things (&quot;detect&quot;) or what the picture shows (&quot;classify&quot;) with an engine, in the next frame after the call, and resolves with what it found, in the order the engine gives: x and y are the middle and width and height the size, as ratios of the whole picture, and confidence goes from 0 to 1. Rejects with GS-API-021 when no new picture comes within the timeout. An engine works on one picture at a time and stops waiting for an extension&apos;s engine after 5 seconds. The logic of an extension needs the permission device.screen.</source>
+        <translation>用引擎识别文字（&quot;ocr&quot;）、物体（&quot;detect&quot;）或画面里是什么（&quot;classify&quot;），对象是调用之后的下一帧；结果按引擎给出的顺序：x 和 y 是中心，width 和 height 是大小，都用整个画面的比例表示，confidence 从 0 到 1。超时前没有新画面时以 GS-API-021 拒绝。一个引擎一次只处理一张画面，扩展的引擎超过 5 秒就不再等待。扩展的逻辑需要权限 device.screen。</translation>
     </message>
     <message>
         <source>A property that names another component; the component gets that component object in props, or null when the named one is not of the class or interface given.</source>
@@ -20186,6 +21204,14 @@
         <translation>名字不是字符串</translation>
     </message>
     <message>
+        <source>Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is &quot;logic&quot;, which keeps it until close() or the logic stops. A socket a handler opens writes options.scope as &quot;logic&quot;.</source>
+        <translation>通过 wss 建立 WebSocket 连接，服务器接受后兑现；可访问的主机与 net.fetch 相同。每条消息为文本或字节，最大 1 MiB，每段逻辑最多同时打开 4 个连接。在任务里打开的连接随那个任务结束而关闭，除非 options.scope 为 &quot;logic&quot;，那样会一直开到 close() 或逻辑停止。由处理函数打开连接时，请把 options.scope 写成 &quot;logic&quot;。</translation>
+    </message>
+    <message>
+        <source>Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is &quot;logic&quot;, which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why. A handler that starts the listener again after a setting changes writes options.scope as &quot;logic&quot;.</source>
+        <translation>用“设置 &gt; 音频”里设好的引擎和语言听麦克风里的语音命令，options 另选的除外。每听到一条把握不低于要求（默认 0.6）的命令，就把处理函数作为一个任务运行，一条接一条。在任务里开的监听随那个任务结束关闭，除非 options.scope 为 &quot;logic&quot;，那样会一直开到 close() 或逻辑停止；引擎停下时它也会关闭，日志里会写明原因。设置改变后由处理函数重新开始监听时，请把 options.scope 写成 &quot;logic&quot;。</translation>
+    </message>
+    <message>
         <source>Whether the phone&apos;s mirror window is the active window, the one that gets the keyboard; false while another window is in front or the mirror window is closed.</source>
         <translation>手机的投屏窗口是不是活动窗口（接收键盘的那个窗口）；别的窗口在最前面或投屏窗口关着时为 false。</translation>
     </message>
@@ -20204,10 +21230,6 @@
     <message>
         <source>What to run when the phone&apos;s mirror window stops being the active window.</source>
         <translation>手机的投屏窗口不再是活动窗口时要执行的内容。</translation>
-    </message>
-    <message>
-        <source>Looks for a picture in the next frame, or in the picture already shown when no new frame comes within 0.25 s, and resolves with the best place; null when it is not there, or when there is no picture before the timeout.</source>
-        <translation>在下一帧画面里找图（0.25 秒内没有新的一帧时，在已经显示的画面里找），以最像的位置兑现；找不到，或超时前一直没有画面时为 null。</translation>
     </message>
     <message>
         <source>Where to look, how alike it must be, how many and how long to wait for a picture.</source>
@@ -20328,10 +21350,6 @@
     <message>
         <source>Where to read (a region or a region name; the whole picture by default), the language as a tag such as &quot;zh-Hans&quot; or &quot;en&quot; (by default the first Windows display language that has text recognition, otherwise the first one this computer has; findText looks for text of English letters, digits and signs with English recognition when the computer has it) and how long to wait while there is no picture yet (2000 ms by default, at most 10000).</source>
         <translation>在哪里读（区域或区域名，默认整个画面）、用哪种语言（写语言标签，如 &quot;zh-Hans&quot; 或 &quot;en&quot;；默认用 Windows 显示语言里第一个有文字识别的，没有就用这台电脑装的第一种；findText 要找的字全是英文字母、数字和符号时，电脑装了英文识别就用英文识别），以及还没有画面时等多久（默认 2000 毫秒，最多 10000）。</translation>
-    </message>
-    <message>
-        <source>Up to 16 sites, such as &quot;https://example.com&quot;, whose pages may call the server from a browser; pages from the server itself always may, and pages whose origin is null, such as local files, may not.</source>
-        <translation>最多 16 个网站的网页可以在浏览器里调用这个服务，网站写成 &quot;https://example.com&quot; 这样；服务自己的网页总是可以，来源为 null 的网页（例如本地文件）不可以。</translation>
     </message>
     <message>
         <source>Says yes for the first times calls with this name, and no after that, until resetDoN with the same name.</source>
@@ -20514,10 +21532,6 @@
         <translation>这份逻辑可以打开的设备，无论是否已连接；present 表示它现在是否已连接。</translation>
     </message>
     <message>
-        <source>Opens an allowed device; a device can be open only once in GameScrcpy. A device opened in a task closes when the task ends, one opened at the top level when the logic stops.</source>
-        <translation>打开一台已允许的设备；同一台设备在 GameScrcpy 里同时只能打开一次。在任务里打开的设备随任务结束而关闭，在顶层打开的设备在逻辑停止时关闭。</translation>
-    </message>
-    <message>
         <source>The id of an allowed device, from hardware.request() or hardware.list().</source>
         <translation>已允许设备的 id，来自 hardware.request() 或 hardware.list()。</translation>
     </message>
@@ -20566,18 +21580,6 @@
         <translation>已允许设备的 id。</translation>
     </message>
     <message>
-        <source>Pass the id of a device from hardware.list().</source>
-        <translation>传入来自 hardware.list() 的设备 id。</translation>
-    </message>
-    <message>
-        <source>the id is not a string that is not empty</source>
-        <translation>id 不是非空字符串</translation>
-    </message>
-    <message>
-        <source>Tells other extensions and GameScrcpy&apos;s own sessions that this logic is using the hardware, so that they leave it alone. Resolves with false when someone else holds it. Devices opened with hardware.open() are claimed while they are open. A claim made in a task ends with the task, one made at the top level when the logic stops.</source>
-        <translation>告诉其他扩展和 GameScrcpy 自己的会话：这份逻辑正在用这件硬件，请别去动它。别人占着时结果为 false。用 hardware.open() 打开的设备在打开期间自动占用。在任务里占用的随任务结束放开，在顶层占用的在逻辑停止时放开。</translation>
-    </message>
-    <message>
         <source>The hardware: serial:COM9, ble:AA:BB:CC:DD:EE:FF, hid: and the device path, or usb:vid:pid:serial number in hexadecimal, such as usb:2341:0043:A1B2.</source>
         <translation>硬件的名字：serial:COM9、ble:AA:BB:CC:DD:EE:FF、hid: 加设备路径，或 usb: 加十六进制的厂商号、产品号和序列号，例如 usb:2341:0043:A1B2。</translation>
     </message>
@@ -20600,10 +21602,6 @@
     <message>
         <source>The hardware, named as for hardware.claim().</source>
         <translation>硬件，命名方式与 hardware.claim() 相同。</translation>
-    </message>
-    <message>
-        <source>Opens an HTTP server on 127.0.0.1 that programs on this computer, such as Stream Deck or OBS, can call; nothing from other computers can reach it. Each request goes to the handler, which answers with an object, a text or nothing (204); a handler that throws answers 500. A server opened in a task closes when the task ends, one opened at the top level when the logic stops.</source>
-        <translation>在 127.0.0.1 上开一个 HTTP 服务，让本机的程序（例如 Stream Deck 或 OBS）调用；别的电脑连不上它。每个请求交给 handler，它用一个对象、一段文字或什么都不给（204）来回答；handler 抛错就回答 500。在任务里开的服务随任务结束关闭，在顶层开的在逻辑停止时关闭。</translation>
     </message>
     <message>
         <source>The port on 127.0.0.1, from 1024 to 65535.</source>
@@ -20710,10 +21708,6 @@
         <translation>引擎没能列出它的声音；消息里写着原因</translation>
     </message>
     <message>
-        <source>Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened in a task closes when the task ends, one opened at the top level when the logic stops; it also closes when its engine stops, and the log says why.</source>
-        <translation>用“设置 &gt; 音频”里设好的引擎和语言听麦克风里的语音命令，options 另选的除外。每听到一条把握不低于要求（默认 0.6）的命令，就把处理函数作为一个任务运行，一条接一条。在任务里开的监听随任务结束关闭，在顶层开的在逻辑停止时关闭；引擎停下时它也会关闭，日志里会写明原因。</translation>
-    </message>
-    <message>
         <source>The commands to listen for, 1 to 256 of 1 to 64 characters each; null takes any words when the engine can.</source>
         <translation>要听的命令，1 到 256 条，每条 1 到 64 个字符；引擎能自由听写时可以传 null，什么话都听。</translation>
     </message>
@@ -20778,14 +21772,6 @@
         <translation>match 不是 &quot;color&quot; 或 &quot;grey&quot;</translation>
     </message>
     <message>
-        <source>Looks for every place a picture appears in the next frame (or the picture already shown), best first, without overlapping matches.</source>
-        <translation>在下一帧画面（或已经显示的画面）里找出图出现的每一处，最像的排在前面，互相重叠的只留一个。</translation>
-    </message>
-    <message>
-        <source>Looks for a color in the next frame (or the picture already shown) and resolves with its largest group of pixels: a pixel matches when its red, green and blue each differ from the color by at most tolerance times 255, and matching pixels that touch, diagonally too, form one group. x and y are the center of the group&apos;s bounding box, width and height its size, and score the share of matching pixels in that box; null when no pixel matches, or when there is no picture before the timeout.</source>
-        <translation>在下一帧画面（或已经显示的画面）里找一种颜色，以最大的一片像素兑现：红、绿、蓝每个分量与目标颜色相差都不超过 tolerance 乘以 255 的像素算匹配，相邻（斜着相邻也算）的匹配像素连成一片。x 和 y 是这片的外接框中心，width 和 height 是外接框大小，score 是框里匹配像素所占的比例；没有像素匹配，或超时前一直没有画面时为 null。</translation>
-    </message>
-    <message>
         <source>A color written &quot;#RRGGBB&quot;, or the name of a color in res/resources.json, whose tolerance and region are the defaults.</source>
         <translation>写成 &quot;#RRGGBB&quot; 的颜色，或 res/resources.json 里的颜色名称（它的容差和区域就是默认值）。</translation>
     </message>
@@ -20814,10 +21800,6 @@
         <translation>容差不在 0 到 1 之间</translation>
     </message>
     <message>
-        <source>Reads the color of one pixel in the next frame, or in the picture already shown when no new frame comes within 0.25 s, and resolves with it written &quot;#RRGGBB&quot;; null when there is no picture before the timeout.</source>
-        <translation>读下一帧画面里一个像素的颜色（0.25 秒内没有新的一帧时，读已经显示的画面），以写成 “#RRGGBB” 的颜色兑现；超时前一直没有画面时为 null。</translation>
-    </message>
-    <message>
         <source>The pixel to read, as picture ratios.</source>
         <translation>要读的像素，用画面比例表示。</translation>
     </message>
@@ -20842,10 +21824,6 @@
         <translation>选项不是对象</translation>
     </message>
     <message>
-        <source>Checks one pixel in the next frame (or the picture already shown) against a color: true when its red, green and blue each differ from the color by at most tolerance times 255; false when they do not, or when there is no picture before the timeout.</source>
-        <translation>拿下一帧画面（或已经显示的画面）里的一个像素和一种颜色比较：红、绿、蓝每个分量与目标颜色相差都不超过 tolerance 乘以 255 时为 true；超出，或超时前一直没有画面时为 false。</translation>
-    </message>
-    <message>
         <source>The pixel to compare, as picture ratios.</source>
         <translation>要比较的像素，用画面比例表示。</translation>
     </message>
@@ -20862,24 +21840,12 @@
         <translation>没有这个名字的颜色</translation>
     </message>
     <message>
-        <source>Looks for a picture again and again until it appears and resolves with where it is; null when it has not appeared within timeoutMs.</source>
-        <translation>反复查找一张图片，直到它出现，给出它的位置；timeoutMs 内没出现时给出 null。</translation>
-    </message>
-    <message>
         <source>Where to look and how alike it must be, as for find(), and how long and how often to look.</source>
         <translation>在哪里找、要多像（同 find()），以及找多久、多久找一次。</translation>
     </message>
     <message>
-        <source>Looks for a picture again and again until it is gone; true when it went away, false when it was still there after timeoutMs.</source>
-        <translation>反复查找一张图片，直到它不在了；它消失了给出 true，过了 timeoutMs 还在给出 false。</translation>
-    </message>
-    <message>
         <source>Looks for a picture once and taps the middle of the best place; resolves with where it was, or null without tapping when it is not there.</source>
         <translation>查找一次图片，点最像的那处的中心，给出它的位置；没找到时不点、给出 null。</translation>
-    </message>
-    <message>
-        <source>Keeps looking for a picture, starting onAppear each time it appears and onGone each time it goes away, each run as its own task; dispose() stops looking.</source>
-        <translation>一直查找一张图片，每次出现时起 onAppear、每次消失时起 onGone，每次各是一个任务；dispose() 停止查找。</translation>
     </message>
     <message>
         <source>What to run when the picture appears; the event says where it is.</source>
@@ -20892,10 +21858,6 @@
     <message>
         <source>Where to look and how alike it must be, as for find(), how often to look and what happens when it comes again while the last task is still running.</source>
         <translation>在哪里找、要多像（同 find()），多久找一次，以及上一个任务还在跑时它又出现怎么办。</translation>
-    </message>
-    <message>
-        <source>Reads the text in the next frame, or in the picture already shown when no new frame comes within 0.25 s, with the text recognition that comes with Windows, and resolves with each line and where it is; null when there is no picture before the timeout. Chinese and Japanese characters are joined without spaces, other words with one. Name the language the game is written in: Chinese recognition reads English words poorly and English recognition cannot read Chinese. Reading a whole picture can take a few tenths of a second, so give a region when you can.</source>
-        <translation>用 Windows 自带的文字识别读下一帧里的字（0.25 秒内没有新帧就读已经显示的画面），兑现为每一行文字和它的位置；超时前没有画面时为 null。中文与日文的字之间不加空格，其他单词之间加一个。请写明游戏用的语言：中文识别读英文单词错得多，英文识别读不了中文。读整个画面可能要零点几秒，能给区域就给区域。</translation>
     </message>
     <message>
         <source>A named point of the profile, as picture ratios.</source>
@@ -21361,86 +22323,6 @@
 <context>
     <name>ScriptCheck</name>
     <message>
-        <source>the TypeScript compiler is missing next to gs.exe (typescript/tsc.exe); reinstall GameScrcpy</source>
-        <translation>gs.exe 旁边缺少 TypeScript 编译器（typescript/tsc.exe），请重新安装 GameScrcpy</translation>
-    </message>
-    <message>
-        <source>the TypeScript compiler did not start</source>
-        <translation>TypeScript 编译器没能启动</translation>
-    </message>
-    <message>
-        <source>the project has no tsconfig.json; run gs new in an empty folder to get one</source>
-        <translation>项目里没有 tsconfig.json；在空文件夹里运行 gs new 可以生成一个</translation>
-    </message>
-    <message>
-        <source>cannot write the temporary type-check files</source>
-        <translation>写不了类型检查用的临时文件</translation>
-    </message>
-    <message>
-        <source>the file cannot be read</source>
-        <translation>这个文件读不了</translation>
-    </message>
-    <message>
-        <source>the profile folder has no logic.ts, logic.js or logic.gsbp</source>
-        <translation>方案文件夹里没有 logic.ts、logic.js 或 logic.gsbp</translation>
-    </message>
-    <message>
-        <source>the project has no src/main.ts or src/main.js</source>
-        <translation>项目里没有 src/main.ts 或 src/main.js</translation>
-    </message>
-    <message>
-        <source>this loop never awaits, so it blocks the script until the watchdog stops it; await sleep() or nextFrame() inside it</source>
-        <translation>这个循环里从不 await，会卡住脚本，直到看门狗把它停下；请在循环里 await sleep() 或 nextFrame()</translation>
-    </message>
-    <message>
-        <source>a fixed sleep before looking for a picture waits too long or not long enough; wait for the picture with the action&apos;s .until(), such as await touch.tap(x, y).until(() =&gt; vision.find(&quot;res/next.png&quot;))</source>
-        <translation>找图前固定等一段时间，不是等太久就是等不够；请用动作的 .until() 等画面出现，例如 await touch.tap(x, y).until(() =&gt; vision.find(&quot;res/next.png&quot;))</translation>
-    </message>
-    <message>
-        <source>enum is not erasable; use a const object instead</source>
-        <translation>enum 不能直接擦除类型；请改用 const 对象</translation>
-    </message>
-    <message>
-        <source>const enum is not erasable; use a const object instead</source>
-        <translation>const enum 不能直接擦除类型；请改用 const 对象</translation>
-    </message>
-    <message>
-        <source>a namespace with runtime code is not erasable; use a module or a plain object instead</source>
-        <translation>带运行代码的 namespace 不能直接擦除类型；请改用模块或普通对象</translation>
-    </message>
-    <message>
-        <source>parameter properties are not erasable; declare the field in the class body and assign it in the constructor</source>
-        <translation>参数属性不能直接擦除类型；请在类里声明字段，在构造函数里赋值</translation>
-    </message>
-    <message>
-        <source>import = require() is not erasable; use import ... from instead</source>
-        <translation>import = require() 不能直接擦除类型；请改用 import ... from</translation>
-    </message>
-    <message>
-        <source>an import alias is not erasable; use const instead</source>
-        <translation>import 别名不能直接擦除类型；请改用 const</translation>
-    </message>
-    <message>
-        <source>export = is not erasable; use export default instead</source>
-        <translation>export = 不能直接擦除类型；请改用 export default</translation>
-    </message>
-    <message>
-        <source>decorators are not supported; call the function on the class or member instead</source>
-        <translation>不支持装饰器；请直接对类或成员调用那个函数</translation>
-    </message>
-    <message>
-        <source>JSX is not supported in scripts</source>
-        <translation>脚本里不支持 JSX</translation>
-    </message>
-    <message>
-        <source>a line break follows this &lt;T&gt; assertion, so erasing it would change the meaning; use &apos;as T&apos; instead</source>
-        <translation>这个 &lt;T&gt; 断言后面换了行，擦掉它会改变意思；请改用 as T</translation>
-    </message>
-    <message>
-        <source>syntax error</source>
-        <translation>语法错误</translation>
-    </message>
-    <message>
         <source>Syntax error: %1</source>
         <translation>语法错误：%1</translation>
     </message>
@@ -21624,6 +22506,10 @@
         <source>Any name and extension</source>
         <translation>任意名字和扩展名</translation>
     </message>
+    <message>
+        <source>it stopped unexpectedly</source>
+        <translation>它意外停止了</translation>
+    </message>
 </context>
 <context>
     <name>ScriptWorkbenchPanel</name>
@@ -21644,6 +22530,10 @@
         <translation>正在检查…</translation>
     </message>
     <message>
+        <source>Stop the check</source>
+        <translation>停止检查</translation>
+    </message>
+    <message>
         <source>Clear the console</source>
         <translation>清空控制台</translation>
     </message>
@@ -21654,6 +22544,10 @@
     <message>
         <source>No log lines yet</source>
         <translation>还没有日志</translation>
+    </message>
+    <message>
+        <source>Copy details</source>
+        <translation>复制详情</translation>
     </message>
     <message>
         <source>Add logic to check it</source>
@@ -21832,6 +22726,10 @@
     <message>
         <source>File name, such as helper.ts</source>
         <translation>文件名，例如 helper.ts</translation>
+    </message>
+    <message>
+        <source>Not every file is listed here; open the folder in an external editor to see the rest</source>
+        <translation>这里没有列出全部文件；请在外部编辑器里打开文件夹查看其余的</translation>
     </message>
     <message>
         <source>Open in external editor</source>
@@ -22094,6 +22992,18 @@
         <translation>息屏 关屏 黑屏 睡眠 省电 投屏时关闭 屏幕</translation>
     </message>
     <message>
+        <source>Keep the phone awake while mirroring</source>
+        <translation>投屏时保持手机唤醒</translation>
+    </message>
+    <message>
+        <source>Only while the phone is charging, so long sessions and tasks are not frozen by the screen turning off.</source>
+        <translation>只在手机充电时生效，这样长时间投屏和任务不会因为熄屏而卡住。</translation>
+    </message>
+    <message>
+        <source>stay awake keep awake screen on sleep long session charging idle afk</source>
+        <translation>stay awake keep awake screen on sleep long session charging idle afk 唤醒 保持唤醒 亮屏 休眠 长时间 充电 挂机</translation>
+    </message>
+    <message>
         <source>Closing while editing keys</source>
         <translation>编辑键位时点关闭</translation>
     </message>
@@ -22250,6 +23160,18 @@
         <translation>recording record video folder location save path mp4 录像 录制 视频 文件夹 位置 保存 路径</translation>
     </message>
     <message>
+        <source>Screenshot location</source>
+        <translation>截图位置</translation>
+    </message>
+    <message>
+        <source>Empty uses GameScrcpy in your Pictures folder.</source>
+        <translation>留空时使用“图片”文件夹里的 GameScrcpy 文件夹。</translation>
+    </message>
+    <message>
+        <source>screenshot picture image png folder location save path</source>
+        <translation>screenshot picture image png folder location save path 截图 图片 png 文件夹 位置 保存 路径</translation>
+    </message>
+    <message>
         <source>Show the cursor on the phone</source>
         <translation>在手机上显示光标</translation>
     </message>
@@ -22384,6 +23306,62 @@
     <message>
         <source>ai assistant bubble mirror window picture frame</source>
         <translation>ai 小助手 气泡 投屏 窗口 画面 当前帧</translation>
+    </message>
+    <message>
+        <source>Read-only tools run without asking</source>
+        <translation>只读工具直接运行，不用问</translation>
+    </message>
+    <message>
+        <source>Reading a profile, a log, a picture or the help changes nothing.</source>
+        <translation>读取方案、日志、画面或帮助不会改动任何东西。</translation>
+    </message>
+    <message>
+        <source>ai assistant permission tools reading screenshot help profile log</source>
+        <translation>ai assistant permission tools reading screenshot help profile log AI 助手 权限 工具 读取 截图 帮助 方案 日志</translation>
+    </message>
+    <message>
+        <source>Ask before it changes anything</source>
+        <translation>改动任何东西之前先问</translation>
+    </message>
+    <message>
+        <source>Files, keys, settings and blueprints wait for your Allow in the conversation; the change can be undone.</source>
+        <translation>文件、键位、设置和蓝图的改动要等你在对话里点“允许”；改动可以撤销。</translation>
+    </message>
+    <message>
+        <source>ai assistant permission confirm allow change file key setting blueprint undo</source>
+        <translation>ai assistant permission confirm allow change file key setting blueprint undo AI 助手 权限 确认 允许 改动 文件 键位 设置 蓝图 撤销</translation>
+    </message>
+    <message>
+        <source>Let it act on the phone</source>
+        <translation>允许它操作手机</translation>
+    </message>
+    <message>
+        <source>Taps, swipes, keys and recordings run straight away, are shown in the conversation, and can be stopped there at any time.</source>
+        <translation>点击、滑动、按键和录像会直接执行，显示在对话里，随时可以在那里停止。</translation>
+    </message>
+    <message>
+        <source>ai assistant permission phone tap swipe key run script recording act</source>
+        <translation>ai assistant permission phone tap swipe key run script recording act AI 助手 权限 手机 点击 滑动 按键 运行 脚本 录像 操作</translation>
+    </message>
+    <message>
+        <source>Open in its own window</source>
+        <translation>在单独的窗口里打开</translation>
+    </message>
+    <message>
+        <source>The assistant takes a window of its own, with the conversations on the left. The button in the corner of each window stays.</source>
+        <translation>助手使用自己的窗口，对话列表在左边。每个窗口角落里的按钮仍然保留。</translation>
+    </message>
+    <message>
+        <source>ai assistant window separate own chat conversations</source>
+        <translation>ai assistant window separate own chat conversations AI 助手 窗口 单独 独立 聊天 对话</translation>
+    </message>
+    <message>
+        <source>Keep the assistant window on top</source>
+        <translation>助手窗口保持在最前</translation>
+    </message>
+    <message>
+        <source>ai assistant window on top always above pin</source>
+        <translation>ai assistant window on top always above pin AI 助手 窗口 最前 置顶 固定</translation>
     </message>
     <message>
         <source>Deep thinking</source>
@@ -22724,6 +23702,14 @@
         <translation>在全局默认中搜索</translation>
     </message>
     <message>
+        <source>%1 no longer applies here: %2</source>
+        <translation>%1 在这里已不适用：%2</translation>
+    </message>
+    <message>
+        <source>Remove this value</source>
+        <translation>移除这个值</translation>
+    </message>
+    <message>
         <source>Everything on this page applies to all devices.</source>
         <translation>这一页的设置对所有设备生效。</translation>
     </message>
@@ -22944,6 +23930,10 @@
         <translation>独立显示器上的应用按电脑屏幕的形状显示，全屏时铺满屏幕且不拉伸。</translation>
     </message>
     <message>
+        <source>Screenshots</source>
+        <translation>截图</translation>
+    </message>
+    <message>
         <source>A touch screen, mouse and keyboard on the USB cable that work even without USB debugging. On Windows USB debugging cannot be used while AOA is, so the picture comes over wireless debugging when the phone has it, otherwise there is no picture. Needs the WinUSB driver.</source>
         <translation>数据线上的触摸屏、鼠标和键盘，不开 USB 调试也能用。Windows 上用 AOA 时不能同时用 USB 调试，手机开了无线调试时画面走无线，否则没有画面。需要 WinUSB 驱动。</translation>
     </message>
@@ -23090,6 +24080,17 @@
     </message>
 </context>
 <context>
+    <name>SettingsSaveBar</name>
+    <message>
+        <source>Settings could not be saved: %1. Changes will be lost when GameScrcpy closes.</source>
+        <translation>设置无法保存：%1。GameScrcpy 关闭时改动会丢失。</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>重试</translation>
+    </message>
+</context>
+<context>
     <name>SettingsSheet</name>
     <message>
         <source>Done</source>
@@ -23148,6 +24149,22 @@
     <message>
         <source>Press keys or a mouse button…</source>
         <translation>按下按键或鼠标键…</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>%1 · Not set</source>
+        <translation>%1 · 未设置</translation>
+    </message>
+    <message>
+        <source>Its keys no longer work in “%1”.</source>
+        <translation>它的按键在“%1”里已经不起作用。</translation>
+    </message>
+    <message>
+        <source>Recording a shortcut</source>
+        <translation>正在录制快捷键</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -23407,6 +24424,25 @@
     </message>
 </context>
 <context>
+    <name>TaskEntryChoice</name>
+    <message>
+        <source>Entry</source>
+        <translation>入口</translation>
+    </message>
+    <message>
+        <source>Blueprint</source>
+        <translation>蓝图</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>代码</translation>
+    </message>
+    <message>
+        <source>The entry could not be changed</source>
+        <translation>入口无法更改</translation>
+    </message>
+</context>
+<context>
     <name>TaskExampleDialog</name>
     <message>
         <source>The example could not be copied.</source>
@@ -23511,6 +24547,14 @@
         <source>Wait for each picture up to (ms)</source>
         <translation>每张图最多等多久（毫秒）</translation>
     </message>
+    <message>
+        <source>This task has both task.gsbp and task.ts. Choose one of them as its entry in the task settings.</source>
+        <translation>这个任务同时有 task.gsbp 和 task.ts。请在任务设置里选其中一个作为入口。</translation>
+    </message>
+    <message>
+        <source>This task has no task.gsbp or task.ts to run</source>
+        <translation>这个任务没有可运行的 task.gsbp 或 task.ts</translation>
+    </message>
 </context>
 <context>
     <name>TaskSettings</name>
@@ -23583,6 +24627,10 @@
     <message>
         <source>Every week</source>
         <translation>每周</translation>
+    </message>
+    <message>
+        <source>Use 24-hour time, such as 09:30</source>
+        <translation>请用 24 小时制时间，例如 09:30</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -24005,6 +25053,25 @@
     </message>
 </context>
 <context>
+    <name>TitleBar</name>
+    <message>
+        <source>Minimize</source>
+        <translation>最小化</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>还原</translation>
+    </message>
+    <message>
+        <source>Maximize</source>
+        <translation>最大化</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+</context>
+<context>
     <name>Toast</name>
     <message>
         <source>Dismiss</source>
@@ -24023,6 +25090,37 @@
     <message>
         <source>%1: %2</source>
         <translation>%1：%2</translation>
+    </message>
+    <message>
+        <source>The touch method was not changed: its settings could not be saved.</source>
+        <translation>触控方式没有更改：它的设置无法保存。</translation>
+    </message>
+</context>
+<context>
+    <name>TourArt</name>
+    <message>
+        <source>Mirroring</source>
+        <translation>投屏</translation>
+    </message>
+    <message>
+        <source>Press F</source>
+        <translation>按 F</translation>
+    </message>
+    <message>
+        <source>Find a picture</source>
+        <translation>找图</translation>
+    </message>
+    <message>
+        <source>Reading the profile</source>
+        <translation>正在读取方案</translation>
+    </message>
+    <message>
+        <source>Looking at the picture</source>
+        <translation>正在看画面</translation>
+    </message>
+    <message>
+        <source>Changing F, asking first</source>
+        <translation>要改 F，先问你</translation>
     </message>
 </context>
 <context>
@@ -24067,6 +25165,10 @@
         <source>Getting started</source>
         <translation>使用引导</translation>
     </message>
+    <message>
+        <source>The tour · %1</source>
+        <translation>引导 · %1</translation>
+    </message>
 </context>
 <context>
     <name>TourOverlay</name>
@@ -24075,8 +25177,16 @@
         <translation>第 %1 步，共 %2 步</translation>
     </message>
     <message>
+        <source>Tip</source>
+        <translation>提示</translation>
+    </message>
+    <message>
         <source>Shortcut</source>
         <translation>快捷键</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>以后再说</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -24087,12 +25197,241 @@
         <translation>上一步</translation>
     </message>
     <message>
+        <source>Contents</source>
+        <translation>目录</translation>
+    </message>
+    <message>
+        <source>Skip this step</source>
+        <translation>跳过这一步</translation>
+    </message>
+    <message>
+        <source>Waiting for your click…</source>
+        <translation>等你点一下…</translation>
+    </message>
+    <message>
         <source>Done</source>
         <translation>完成</translation>
     </message>
     <message>
         <source>Next</source>
         <translation>下一步</translation>
+    </message>
+    <message>
+        <source>Tour contents</source>
+        <translation>引导目录</translation>
+    </message>
+    <message>
+        <source>Pick a chapter to start it at its first step. Steps you have seen are filled in.</source>
+        <translation>选一章，从它的第一步开始。看过的步骤会填满。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n step(s)</source>
+        <translation>
+            <numerusform>%n 步</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Start from the beginning</source>
+        <translation>从头开始</translation>
+    </message>
+</context>
+<context>
+    <name>TourScript</name>
+    <message>
+        <source>Getting started</source>
+        <translation>入门</translation>
+    </message>
+    <message>
+        <source>Keys</source>
+        <translation>键位</translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation>逻辑</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>更多</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>完成</translation>
+    </message>
+    <message>
+        <source>Welcome to GameScrcpy</source>
+        <translation>欢迎使用 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>In three minutes this tour goes through the main parts: connecting a phone, mirroring it, the keys, blueprint logic, tasks, extensions and the assistant.</source>
+        <translation>这段引导用三分钟走一遍主要部分：连接手机、投屏、键位、蓝图逻辑、任务、扩展和小助手。</translation>
+    </message>
+    <message>
+        <source>Esc leaves the tour at any time, and Help › Tours starts it again from any chapter.</source>
+        <translation>随时可以按 Esc 离开引导，在“帮助 › 引导”里可以从任意一章重新开始。</translation>
+    </message>
+    <message>
+        <source>Start the tour</source>
+        <translation>开始引导</translation>
+    </message>
+    <message>
+        <source>The devices page</source>
+        <translation>设备页</translation>
+    </message>
+    <message>
+        <source>Every phone you connect gets a card here, sorted by state: online, reconnecting and not authorized each look different.</source>
+        <translation>连接的每台手机在这里都有一张卡片，按状态排列：在线、正在重连和未授权的样子各不相同。</translation>
+    </message>
+    <message>
+        <source>One computer can drive several phones at once; Grid puts them side by side.</source>
+        <translation>一台电脑可以同时控制好几台手机；“宫格”把它们并排摆放。</translation>
+    </message>
+    <message>
+        <source>Connect a phone</source>
+        <translation>连接手机</translation>
+    </message>
+    <message>
+        <source>Plug the phone in with a USB cable and turn on USB debugging on the phone: it shows up here by itself. With no cable at hand, click Wireless pairing and type the code the phone shows.</source>
+        <translation>用 USB 数据线插上手机，并在手机上打开 USB 调试：它会自己出现在这里。手边没有数据线时，点“无线配对”，输入手机上显示的配对码。</translation>
+    </message>
+    <message>
+        <source>The phone asks once whether to allow USB debugging from this computer: tap Allow.</source>
+        <translation>手机会问一次是否允许这台电脑进行 USB 调试：点“允许”。</translation>
+    </message>
+    <message>
+        <source>A phone card</source>
+        <translation>手机卡片</translation>
+    </message>
+    <message>
+        <source>The card says how the phone is connected, its resolution and frame rate, the delay, and which key mapping profile it uses.</source>
+        <translation>卡片上写着手机是怎么连接的、分辨率和帧率、延迟，以及它用的是哪个键位方案。</translation>
+    </message>
+    <message>
+        <source>The menu on the card has apps, files, screenshots, restarting and ending a wireless connection.</source>
+        <translation>卡片上的菜单里有应用、文件、截图、重启和结束无线连接。</translation>
+    </message>
+    <message>
+        <source>Start mirroring</source>
+        <translation>开始投屏</translation>
+    </message>
+    <message>
+        <source>Mirroring opens the phone&apos;s screen on this computer, and the mouse and the keyboard work the phone as touches.</source>
+        <translation>投屏会把手机屏幕显示在这台电脑上，鼠标和键盘变成触控来操作手机。</translation>
+    </message>
+    <message>
+        <source>Double-clicking a card mirrors too, and F11 makes the mirror window full screen.</source>
+        <translation>双击卡片也能投屏，按 F11 让投屏窗口全屏。</translation>
+    </message>
+    <message>
+        <source>How the keys work</source>
+        <translation>键位怎么用</translation>
+    </message>
+    <message>
+        <source>In the mirror window, W, A, S and D push the walking stick, F fires and Space jumps: a key press becomes a finger on that spot of the phone&apos;s screen.</source>
+        <translation>在投屏窗口里，W、A、S、D 推动移动摇杆，F 开火，空格跳跃：按一个键，就是一根手指按在手机屏幕的对应位置。</translation>
+    </message>
+    <message>
+        <source>Tab hides the key hints for a moment while you play.</source>
+        <translation>玩的时候按 Tab 可以暂时隐藏键位提示。</translation>
+    </message>
+    <message>
+        <source>Put the keys where you want them</source>
+        <translation>把键位放到想要的位置</translation>
+    </message>
+    <message>
+        <source>F12 in the mirror window opens the key mapping editor: drag a component onto the game&apos;s button and press the key that should press it.</source>
+        <translation>在投屏窗口里按 F12 打开键位编辑器：把组件拖到游戏的按钮上，再按下要用来触发它的键。</translation>
+    </message>
+    <message>
+        <source>Resting the pointer on a component says what it does.</source>
+        <translation>把鼠标停在组件上会显示它的作用。</translation>
+    </message>
+    <message>
+        <source>Profiles</source>
+        <translation>方案</translation>
+    </message>
+    <message>
+        <source>A set of keys with its logic is a profile. Each phone can use a different one, and the profile linked to a game comes on by itself when that game is in front.</source>
+        <translation>一套键位加上它的逻辑就是一个方案。每台手机可以用不同的方案，与某个游戏关联的方案会在这个游戏切到前台时自动启用。</translation>
+    </message>
+    <message>
+        <source>A profile is one file: export it to share it, or import one a friend sent.</source>
+        <translation>一个方案就是一个文件：导出后可以分享，也可以导入朋友发来的方案。</translation>
+    </message>
+    <message>
+        <source>Blueprint logic</source>
+        <translation>蓝图逻辑</translation>
+    </message>
+    <message>
+        <source>When a key should do more, such as look for a picture before it taps, its blueprint says so: every key has one, and it opens with the press and the release already in place.</source>
+        <translation>想让一个键做更多事，比如点之前先找图，就写在它的蓝图里：每个键都有一个蓝图，打开时按下和松开已经摆好了。</translation>
+    </message>
+    <message>
+        <source>TypeScript scripts see the same events, so logic and scripts work together.</source>
+        <translation>TypeScript 脚本收到的是同样的事件，所以逻辑和脚本可以配合使用。</translation>
+    </message>
+    <message>
+        <source>Tasks</source>
+        <translation>任务</translation>
+    </message>
+    <message>
+        <source>A task is automation that runs when you say or on a schedule: checking in every morning at eight, farming a level while you are away.</source>
+        <translation>任务是按你的指令或按计划运行的自动化：每天早上八点签到，人不在时刷关卡。</translation>
+    </message>
+    <message>
+        <source>A running task shows its progress in the corner of the window and stops when you say so.</source>
+        <translation>正在运行的任务会在窗口角落显示进度，你说停它就停。</translation>
+    </message>
+    <message>
+        <source>Extensions</source>
+        <translation>扩展</translation>
+    </message>
+    <message>
+        <source>Extensions bring new components, blueprint blocks, picture models and hardware support; what one may do is listed before you turn it on.</source>
+        <translation>扩展带来新的组件、蓝图方块、识图模型和硬件支持；打开之前会先列出它能做什么。</translation>
+    </message>
+    <message>
+        <source>Extensions that carry local code are checked before they may run.</source>
+        <translation>带本地代码的扩展要先通过检查才能运行。</translation>
+    </message>
+    <message>
+        <source>The assistant</source>
+        <translation>小助手</translation>
+    </message>
+    <message>
+        <source>Ask it when a part is unclear or broken, or to write logic for you: it thinks, then looks, then acts, shows every step of it and asks before it changes anything.</source>
+        <translation>哪里看不懂、哪里坏了，或者想让它帮你写逻辑，都可以问它：它先想、再看、后动手，每一步都给你看，改动任何东西之前都会先问。</translation>
+    </message>
+    <message>
+        <source>Settings › Assistant can open the assistant in a window of its own.</source>
+        <translation>在“设置 › AI 小助手”里可以让小助手在单独的窗口里打开。</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Picture quality, delay, shortcuts, the look and the assistant&apos;s model are all in Settings, and a change takes effect at once.</source>
+        <translation>画质、延迟、快捷键、外观和小助手用的模型都在“设置”里，改了马上生效。</translation>
+    </message>
+    <message>
+        <source>The search box at the top finds a setting by its name.</source>
+        <translation>顶部的搜索框可以按名字找到设置。</translation>
+    </message>
+    <message>
+        <source>That&apos;s the tour</source>
+        <translation>引导到此结束</translation>
+    </message>
+    <message>
+        <source>You have met the main parts. Contents goes back to any chapter, and the assistant answers the rest.</source>
+        <translation>主要部分你都见过了。“目录”可以回到任意一章，其他问题问小助手。</translation>
+    </message>
+    <message>
+        <source>The Help page explains each part in words and pictures.</source>
+        <translation>“帮助”页用图文讲解每个部分。</translation>
     </message>
 </context>
 <context>
@@ -24272,6 +25611,13 @@
     </message>
 </context>
 <context>
+    <name>UiPage</name>
+    <message>
+        <source>This extension is turned off or was removed, so it cannot draw this page.</source>
+        <translation>这个扩展已关闭或已移除，无法显示这个页面。</translation>
+    </message>
+</context>
+<context>
     <name>UiPanelView</name>
     <message>
         <source>Waiting for %1 to draw this panel</source>
@@ -24341,6 +25687,10 @@
     <message>
         <source>Variable</source>
         <translation>变量</translation>
+    </message>
+    <message>
+        <source>Code types</source>
+        <translation>代码类型</translation>
     </message>
     <message>
         <source>Name</source>
@@ -24675,6 +26025,10 @@
         <translation>颜色</translation>
     </message>
     <message>
+        <source>Try again</source>
+        <translation>重试</translation>
+    </message>
+    <message>
         <source>No resources yet. Freeze the picture, then use the tools below it to add one.</source>
         <translation>还没有资源。先冻结画面，再用画面下方的工具添加。</translation>
     </message>
@@ -24804,6 +26158,26 @@
     <message>
         <source>Close</source>
         <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Save the changes before closing?</source>
+        <translation>关闭之前保存改动吗？</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Don&apos;t save</source>
+        <translation>不保存</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>The changes to the pictures in res/ are not saved yet.</source>
+        <translation>对 res/ 里图片的改动还没有保存。</translation>
     </message>
 </context>
 <context>
@@ -24984,6 +26358,61 @@
     </message>
 </context>
 <context>
+    <name>gs::app::AiChats</name>
+    <message>
+        <source>This conversation could not be read: %1</source>
+        <translation>读不出这段对话：%1</translation>
+    </message>
+    <message>
+        <source>This conversation could not be read: its file is damaged</source>
+        <translation>读不出这段对话：文件已损坏</translation>
+    </message>
+    <message>
+        <source>Earlier messages are archived</source>
+        <translation>更早的消息已归档</translation>
+    </message>
+    <message>
+        <source>These conversations could not be read: %1</source>
+        <translation>读不出这些对话：%1</translation>
+    </message>
+    <message>
+        <source>Earlier messages could not be archived: %1</source>
+        <translation>更早的消息无法归档：%1</translation>
+    </message>
+    <message>
+        <source>This conversation could not be saved: %1</source>
+        <translation>这段对话无法保存：%1</translation>
+    </message>
+    <message>
+        <source>The list of conversations could not be saved: %1</source>
+        <translation>对话列表无法保存：%1</translation>
+    </message>
+    <message>
+        <source>The conversation file could not be deleted</source>
+        <translation>无法删除对话文件</translation>
+    </message>
+    <message>
+        <source>The archive of the conversation could not be deleted</source>
+        <translation>无法删除这段对话的归档</translation>
+    </message>
+    <message>
+        <source>the archive file could not be made</source>
+        <translation>无法创建归档文件</translation>
+    </message>
+    <message>
+        <source>the archive file cannot be reached</source>
+        <translation>访问不到归档文件</translation>
+    </message>
+    <message>
+        <source>the archive file could not be opened</source>
+        <translation>无法打开归档文件</translation>
+    </message>
+    <message>
+        <source>the archive file could not be written</source>
+        <translation>无法写入归档文件</translation>
+    </message>
+</context>
+<context>
     <name>gs::app::AppActions</name>
     <message>
         <source>The phone did not confirm it</source>
@@ -25034,8 +26463,20 @@
         <translation>无法把 APK 复制到手机</translation>
     </message>
     <message>
+        <source>The APK could not be copied to the phone, and the part that did arrive stays in /data/local/tmp</source>
+        <translation>APK 没能复制到手机上，已经传过去的部分留在 /data/local/tmp</translation>
+    </message>
+    <message>
         <source>The phone did not finish installing</source>
         <translation>手机没有完成安装</translation>
+    </message>
+    <message>
+        <source>The phone did not finish installing, and the copy of the APK it received stays in /data/local/tmp</source>
+        <translation>手机没有装完，它收到的 APK 副本留在 /data/local/tmp</translation>
+    </message>
+    <message>
+        <source>The copy of the APK that was installed stays in /data/local/tmp</source>
+        <translation>装好的 APK 副本留在 /data/local/tmp</translation>
     </message>
 </context>
 <context>
@@ -25165,8 +26606,12 @@
         <translation>卸载</translation>
     </message>
     <message>
-        <source>Mirror this phone to see and start its apps</source>
-        <translation>先投屏这台手机，才能查看和启动它的应用</translation>
+        <source>Start mirroring to see the app list. Installing APKs works without it.</source>
+        <translation>开始投屏后才能看到应用列表。不投屏也能安装 APK。</translation>
+    </message>
+    <message>
+        <source>Connect this phone with USB debugging or wireless debugging to see its apps</source>
+        <translation>请用 USB 调试或无线调试连接这台手机，才能看到它的应用</translation>
     </message>
     <message>
         <source>This phone cannot list its apps</source>
@@ -25290,6 +26735,57 @@
     </message>
 </context>
 <context>
+    <name>gs::app::AppSettings</name>
+    <message>
+        <source>the file cannot be read, so it is left as it is</source>
+        <translation>文件读不出来，所以保持原样</translation>
+    </message>
+    <message>
+        <source>the file comes from a newer GameScrcpy</source>
+        <translation>文件来自更新版本的 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>another program is using the file</source>
+        <translation>另一个程序正在使用这个文件</translation>
+    </message>
+    <message>
+        <source>the disk may be full, or the folder cannot be written</source>
+        <translation>磁盘可能已满，或者文件夹无法写入</translation>
+    </message>
+    <message>
+        <source>the %1 cannot be read, so it is left as it is</source>
+        <translation>%1读不出来，所以保持原样</translation>
+    </message>
+    <message>
+        <source>the %1 comes from a newer GameScrcpy</source>
+        <translation>%1来自更新版本的 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>the %1 is in use by another program</source>
+        <translation>%1正被另一个程序使用</translation>
+    </message>
+    <message>
+        <source>the %1 could not be saved</source>
+        <translation>%1无法保存</translation>
+    </message>
+    <message>
+        <source>list of folders extensions may use</source>
+        <translation>扩展可用的文件夹列表</translation>
+    </message>
+    <message>
+        <source>list of devices extensions may use</source>
+        <translation>扩展可用的设备列表</translation>
+    </message>
+    <message>
+        <source>record of what extensions did</source>
+        <translation>扩展操作记录</translation>
+    </message>
+    <message>
+        <source>record of extension updates</source>
+        <translation>扩展更新记录</translation>
+    </message>
+</context>
+<context>
     <name>gs::app::ComponentLibrary</name>
     <message>
         <source>New component</source>
@@ -25298,6 +26794,10 @@
     <message>
         <source>Key</source>
         <translation>按键</translation>
+    </message>
+    <message>
+        <source>The folder of components cannot be read: %1</source>
+        <translation>读不出组件文件夹：%1</translation>
     </message>
 </context>
 <context>
@@ -25468,11 +26968,27 @@
         <source>Not connected over adb</source>
         <translation>没有通过 adb 连接</translation>
     </message>
+    <message>
+        <source>The install did not start</source>
+        <translation>安装没有开始</translation>
+    </message>
     <message numerus="yes">
         <source>%n file(s)</source>
         <translation>
             <numerusform>%n 个文件</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The transfer did not start</source>
+        <translation>传输没有开始</translation>
+    </message>
+    <message>
+        <source>Screenshot</source>
+        <translation>截图</translation>
+    </message>
+    <message>
+        <source>This phone cannot take screenshots</source>
+        <translation>这台手机无法截图</translation>
     </message>
     <message>
         <source>This app is not on the phone</source>
@@ -25489,6 +27005,10 @@
     <message>
         <source>Waiting</source>
         <translation>等待中</translation>
+    </message>
+    <message>
+        <source>Saving…</source>
+        <translation>正在保存…</translation>
     </message>
     <message>
         <source>Copying %1%</source>
@@ -25513,6 +27033,10 @@
     <message>
         <source>In Download</source>
         <translation>已存入 Download</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>已保存</translation>
     </message>
 </context>
 <context>
@@ -25932,6 +27456,182 @@
         <translation>在文件夹中显示</translation>
     </message>
     <message>
+        <source>Every touch point is already in use, so this press did not reach the phone</source>
+        <translation>所有触点都已占用，这次按下没有送到手机</translation>
+    </message>
+    <message>
+        <source>Input from a script did not reach the phone</source>
+        <translation>脚本的输入没有送到手机</translation>
+    </message>
+    <message>
+        <source>The phone did not open its sound channel</source>
+        <translation>手机没有打开声音通道</translation>
+    </message>
+    <message>
+        <source>The picture and the controls work as usual (%1)</source>
+        <translation>画面和操作照常可用（%1）</translation>
+    </message>
+    <message>
+        <source>Screenshots, the app list and file transfer are unavailable</source>
+        <translation>截图、应用列表和文件传输不可用</translation>
+    </message>
+    <message>
+        <source>The phone did not open the channel they use (%1)</source>
+        <translation>手机没有打开它们要用的通道（%1）</translation>
+    </message>
+    <message>
+        <source>Choose Mirror to try again</source>
+        <translation>选择“投屏”再试一次</translation>
+    </message>
+    <message>
+        <source>Type, the phone cursor and the key hints stay off until it is back</source>
+        <translation>在它恢复之前，打字、手机光标和键位提示保持关闭</translation>
+    </message>
+    <message>
+        <source>GameScrcpy could not read this phone&apos;s identity (%1)</source>
+        <translation>GameScrcpy 读不出这台手机的身份（%1）</translation>
+    </message>
+    <message>
+        <source>Its own settings are not in use until it can; choose Mirror to try again</source>
+        <translation>读出来之前不使用它自己的设置；选择“投屏”再试一次</translation>
+    </message>
+    <message>
+        <source>That phone is not there any more</source>
+        <translation>那台手机已经不在了</translation>
+    </message>
+    <message>
+        <source>The key mapping editor of %1 could not be opened</source>
+        <translation>无法打开 %1 的键位编辑器</translation>
+    </message>
+    <message>
+        <source>Choose the phone to show the draft on first</source>
+        <translation>请先选择要在哪台手机上预览草稿</translation>
+    </message>
+    <message>
+        <source>No phone is mirroring with %1, so there is nothing to show the draft on</source>
+        <translation>没有手机在用 %1 投屏，没有地方可以预览草稿</translation>
+    </message>
+    <message>
+        <source>The USB touch screen did not take some input</source>
+        <translation>USB 触摸屏没有接收部分输入</translation>
+    </message>
+    <message>
+        <source>The phone could not type the text</source>
+        <translation>手机无法输入这段文字</translation>
+    </message>
+    <message>
+        <source>The phone could not turn its screen on or off</source>
+        <translation>手机无法打开或关闭屏幕</translation>
+    </message>
+    <message>
+        <source>The phone could not change the way its screen turns</source>
+        <translation>手机无法改变屏幕的旋转方式</translation>
+    </message>
+    <message>
+        <source>Some parts of the phone&apos;s system cannot be used, so some features will not work</source>
+        <translation>手机系统的某些部分无法使用，所以有些功能不能用</translation>
+    </message>
+    <message>
+        <source>The clipboard is %1 bytes, more than the %2 the phone takes, so only its beginning was shared</source>
+        <translation>剪贴板有 %1 字节，超过手机能接收的 %2，所以只共享了开头部分</translation>
+    </message>
+    <message>
+        <source>The phone did not turn its screen off while mirroring</source>
+        <translation>投屏时手机没有关闭屏幕</translation>
+    </message>
+    <message>
+        <source>Turn the screen off on the phone itself, or choose another phone</source>
+        <translation>请在手机上自己关闭屏幕，或者换一台手机</translation>
+    </message>
+    <message>
+        <source>The phone is not listed</source>
+        <translation>列表里没有这台手机</translation>
+    </message>
+    <message>
+        <source>This phone cannot take screenshots</source>
+        <translation>这台手机无法截图</translation>
+    </message>
+    <message>
+        <source>The screenshot from the phone did not arrive. Try again</source>
+        <translation>手机的截图没有送到。请再试一次</translation>
+    </message>
+    <message>
+        <source>The screenshot could not be saved in %1</source>
+        <translation>截图无法保存到 %1</translation>
+    </message>
+    <message>
+        <source>The phone is not ready for a screenshot</source>
+        <translation>手机还没准备好截图</translation>
+    </message>
+    <message>
+        <source>Saved the screenshot %1</source>
+        <translation>已保存截图 %1</translation>
+    </message>
+    <message>
+        <source>The screenshot is on the clipboard</source>
+        <translation>截图已在剪贴板上</translation>
+    </message>
+    <message>
+        <source>Could not restart the phone: %1</source>
+        <translation>无法重启手机：%1</translation>
+    </message>
+    <message>
+        <source>Restarting the phone</source>
+        <translation>正在重启手机</translation>
+    </message>
+    <message>
+        <source>Restarting into recovery</source>
+        <translation>正在重启进入恢复模式</translation>
+    </message>
+    <message>
+        <source>Restarting into the bootloader</source>
+        <translation>正在重启进入 Bootloader</translation>
+    </message>
+    <message>
+        <source>Frames whose screen time could not be matched: %1 per second (the measurement keeps 16)</source>
+        <translation>对不上屏幕时间的帧：每秒 %1 帧（测量只保留 16 个）</translation>
+    </message>
+    <message>
+        <source>Capture to render: %1 ms, from the card&apos;s frame arriving to the picture being drawn</source>
+        <translation>采集到渲染：%1 ms，从采集卡的帧到达到画面画出来</translation>
+    </message>
+    <message>
+        <source>Capture to screen: %1 ms, from the card&apos;s frame arriving to it being on screen</source>
+        <translation>采集到上屏：%1 ms，从采集卡的帧到达到它显示在屏幕上</translation>
+    </message>
+    <message>
+        <source>Measured with touch dots: over %1 s, %2 of %3 presses were slower</source>
+        <translation>触摸点实测：%3 次里有 %2 次超过 %1 秒</translation>
+    </message>
+    <message>
+        <source>Measured with touch dots: %1 ms, the median of %2 presses (%3 to %4 ms); %5 slower than %6 s</source>
+        <translation>触摸点实测：%1 ms，%2 次的中位数（%3～%4 ms）；%5 次慢于 %6 秒</translation>
+    </message>
+    <message>
+        <source>Audio: %1 packets lost</source>
+        <translation>音频：丢了 %1 个包</translation>
+    </message>
+    <message>
+        <source>No audio output is available: %1</source>
+        <translation>没有可用的音频输出：%1</translation>
+    </message>
+    <message>
+        <source>GameScrcpy could not read this phone&apos;s identity (%1); its own settings wait until it can</source>
+        <translation>GameScrcpy 读不出这台手机的身份（%1）；读出来之前它自己的设置先不使用</translation>
+    </message>
+    <message>
+        <source>A scroll did not reach the phone</source>
+        <translation>一次滚动没有送到手机</translation>
+    </message>
+    <message>
+        <source>A key press did not reach the phone</source>
+        <translation>一次按键没有送到手机</translation>
+    </message>
+    <message>
+        <source>Typed text did not reach the phone</source>
+        <translation>输入的文字没有送到手机</translation>
+    </message>
+    <message>
         <source>No profile was in use while recording, so there is no logic to run on it</source>
         <translation>录制时没有使用方案，所以没有可以在上面运行的逻辑</translation>
     </message>
@@ -25940,12 +27640,20 @@
         <translation>打不开逻辑</translation>
     </message>
     <message>
+        <source>The profiles could not be read</source>
+        <translation>读不出方案</translation>
+    </message>
+    <message>
         <source>There is no picture over AOA without adb, so the vision workbench has nothing to look at</source>
         <translation>没有 adb 时 AOA 没有画面，识图工作台无画面可看</translation>
     </message>
     <message>
         <source>There is no picture with %1, so the vision workbench has nothing to look at</source>
         <translation>%1 没有画面，识图工作台没有可看的</translation>
+    </message>
+    <message>
+        <source>The changes to %1 are not saved yet, so it stays open until they are saved or left out</source>
+        <translation>%1 的改动还没有保存，所以在保存或放弃之前它保持打开</translation>
     </message>
     <message>
         <source>This logic does not belong to a profile, so it has no vision resources</source>
@@ -25988,6 +27696,10 @@
         <translation>不允许</translation>
     </message>
     <message>
+        <source>%1 (repeated %2 times)</source>
+        <translation>%1（重复了 %2 次）</translation>
+    </message>
+    <message>
         <source>This run uses a profile file. Start with --profile and the profile&apos;s folder to edit its logic</source>
         <translation>这次运行用的是方案文件。要编辑逻辑，请用 --profile 加方案文件夹启动</translation>
     </message>
@@ -26002,6 +27714,14 @@
     <message>
         <source>The logic of %1 has changes that are not saved in another window. Save or close them there first</source>
         <translation>%1 的逻辑在另一个窗口里有没保存的改动，请先在那边保存或关掉</translation>
+    </message>
+    <message>
+        <source>The components could not be read</source>
+        <translation>读不出组件</translation>
+    </message>
+    <message>
+        <source>The tasks could not be read</source>
+        <translation>读不出任务</translation>
     </message>
     <message>
         <source>This task is no longer there</source>
@@ -26036,6 +27756,10 @@
         <translation>“%1”没有开始：%2</translation>
     </message>
     <message>
+        <source>The phone did not report that its screen woke within %1 seconds</source>
+        <translation>手机没有在 %1 秒内报告屏幕已唤醒</translation>
+    </message>
+    <message>
         <source>It did not connect within %1 seconds</source>
         <translation>%1 秒内没有连上</translation>
     </message>
@@ -26044,12 +27768,24 @@
         <translation>任务没有开始</translation>
     </message>
     <message>
+        <source>%1 could not tell that %2 woke up</source>
+        <translation>%1 无法确认 %2 已经唤醒</translation>
+    </message>
+    <message>
         <source>%1 could not connect to %2</source>
         <translation>“%1”连不上“%2”</translation>
     </message>
     <message>
         <source>The adb server restarted; reconnected</source>
         <translation>adb 服务重启了，已重新连接</translation>
+    </message>
+    <message>
+        <source>The adb server restarted, but %1 did not reconnect</source>
+        <translation>adb 服务已重启，但 %1 没有重新连接</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
     </message>
     <message>
         <source>Task done</source>
@@ -26094,6 +27830,14 @@
     <message>
         <source>This phone follows %1, so other phones cannot follow it</source>
         <translation>这台手机正在跟随 %1，其他手机不能跟随它</translation>
+    </message>
+    <message>
+        <source>These phones are not mirroring, so they cannot follow this one: %1</source>
+        <translation>这些手机没有在投屏，无法跟随这一台：%1</translation>
+    </message>
+    <message>
+        <source>These phones are in another sync, so they cannot follow this one: %1</source>
+        <translation>这些手机在另一个同步里，无法跟随这一台：%1</translation>
     </message>
     <message>
         <source>%1 is not mirroring. Mirror it to run the script</source>
@@ -26180,6 +27924,14 @@
         <translation>没保存上：文件被别的程序占用</translation>
     </message>
     <message>
+        <source>This computer cannot be found by itself on the network (%1), so the phone has to scan this code every time.</source>
+        <translation>这台电脑无法在网络上被自动发现（%1），所以手机每次都要扫这个码。</translation>
+    </message>
+    <message>
+        <source>The phone has the overlay permission but will not show the cursor or key hints: %1</source>
+        <translation>手机已有悬浮窗权限，但不显示光标和键位提示：%1</translation>
+    </message>
+    <message>
         <source>Install GameScrcpy Companion on the phone to type there with this computer&apos;s keyboard</source>
         <translation>要用这台电脑的键盘在手机上打字，需要在手机上安装 GameScrcpy 伴侣</translation>
     </message>
@@ -26216,6 +27968,10 @@
         <translation>请在手机上允许 GameScrcpy 伴侣显示在其他应用的上层（悬浮窗）</translation>
     </message>
     <message>
+        <source>GameScrcpy Companion cannot show its notifications on the phone; allow notifications for it in the phone&apos;s settings</source>
+        <translation>GameScrcpy 伴侣无法在手机上显示通知；请在手机设置里允许它发通知</translation>
+    </message>
+    <message>
         <source>GameScrcpy Companion is connected over Wi-Fi</source>
         <translation>GameScrcpy 伴侣已通过 Wi-Fi 连接</translation>
     </message>
@@ -26226,14 +27982,6 @@
     <message>
         <source>GameScrcpy Companion disconnected; it connects again by itself on the same Wi-Fi</source>
         <translation>GameScrcpy 伴侣已断开；在同一 Wi-Fi 下会自动重连</translation>
-    </message>
-    <message>
-        <source>GameScrcpy Companion is missing from this installation; reinstall GameScrcpy</source>
-        <translation>这份安装里缺少 GameScrcpy 伴侣，请重新安装 GameScrcpy</translation>
-    </message>
-    <message>
-        <source>GameScrcpy Companion could not be installed on the phone: %1</source>
-        <translation>没能在手机上安装 GameScrcpy 伴侣：%1</translation>
     </message>
     <message>
         <source>GameScrcpy Companion could not be started on the phone</source>
@@ -26272,16 +28020,36 @@
         <translation>USB 上的 AOA</translation>
     </message>
     <message>
+        <source>%1 It is cleared as soon as pictures come again</source>
+        <translation>%1画面一恢复，这条提示就会消失</translation>
+    </message>
+    <message>
+        <source>%1 It has lasted %2 s and is cleared as soon as pictures come again</source>
+        <translation>%1已经持续 %2 秒，画面一恢复，这条提示就会消失</translation>
+    </message>
+    <message>
+        <source>The capture card is not there any more</source>
+        <translation>采集卡已经不在了</translation>
+    </message>
+    <message>
+        <source>That name is too long to remember (at most %1 characters)</source>
+        <translation>这个名字太长，记不住（最多 %1 个字符）</translation>
+    </message>
+    <message>
+        <source>This setting cannot be changed here</source>
+        <translation>这项设置不能在这里更改</translation>
+    </message>
+    <message>
+        <source>The picture comes from the phone until the capture card works again</source>
+        <translation>采集卡恢复工作之前，画面来自手机</translation>
+    </message>
+    <message>
+        <source>There is no picture until the capture card works again</source>
+        <translation>采集卡恢复工作之前没有画面</translation>
+    </message>
+    <message>
         <source>The capture card could not be opened</source>
         <translation>采集卡无法打开</translation>
-    </message>
-    <message>
-        <source>Close other programs that use it, such as OBS or a camera app, then try again</source>
-        <translation>关掉正在用它的其他程序（如 OBS 或相机应用）后再试</translation>
-    </message>
-    <message>
-        <source>%1. Close other programs that use it, such as OBS or a camera app, then try again</source>
-        <translation>%1。关掉正在用它的其他程序（如 OBS 或相机应用）后再试</translation>
     </message>
     <message>
         <source>Plug it in again; the picture comes back by itself</source>
@@ -26312,6 +28080,10 @@
         <translation>控制中</translation>
     </message>
     <message>
+        <source>That phone cannot be remembered with this capture card: its name is too long</source>
+        <translation>无法让这张采集卡记住那台手机：它的名字太长</translation>
+    </message>
+    <message>
         <source>The picture source was disconnected</source>
         <translation>画面来源已断开</translation>
     </message>
@@ -26322,6 +28094,10 @@
     <message>
         <source>%1 has not been allowed everything this needs; turn it off and on again on the Extensions page to allow it</source>
         <translation>%1 还没有获得这件事需要的全部权限；请在“扩展”页把它关掉再打开，以授予权限</translation>
+    </message>
+    <message>
+        <source>%1 reported an error while doing this</source>
+        <translation>%1 在执行时报告了错误</translation>
     </message>
     <message>
         <source>%1 stopped answering</source>
@@ -26336,16 +28112,8 @@
         <translation>确认 %1 已打开、设备已连好，然后再点“控制”</translation>
     </message>
     <message>
-        <source>Reconnecting: %1</source>
-        <translation>正在重新连接：%1</translation>
-    </message>
-    <message>
         <source>GameScrcpy connects again by itself as soon as %1 reaches the phone again</source>
         <translation>等 %1 重新连上手机，GameScrcpy 会自己再连接</translation>
-    </message>
-    <message>
-        <source>Not connected: %1</source>
-        <translation>没有连上：%1</translation>
     </message>
     <message>
         <source>Check that %1 is on and can reach the phone, then connect again</source>
@@ -26376,12 +28144,48 @@
         <translation>演示</translation>
     </message>
     <message>
+        <source>GameScrcpy Companion disconnected from this phone (%1); it connects again by itself on the same Wi-Fi</source>
+        <translation>GameScrcpy 伴侣与这台手机断开了（%1）；在同一个 Wi-Fi 下它会自己重新连接</translation>
+    </message>
+    <message>
+        <source>GameScrcpy Companion stopped on this phone and could not be connected again (%1). Typing, the phone cursor and the key hints wait until it comes back; set the companion settings again to try once more.</source>
+        <translation>GameScrcpy 伴侣在这台手机上停止了，无法重新连接（%1）。打字、手机光标和键位提示要等它回来；重新设置一次伴侣设置可以再试一次。</translation>
+    </message>
+    <message>
+        <source>GameScrcpy Companion could not be installed on this phone (%1)</source>
+        <translation>无法在这台手机上安装 GameScrcpy 伴侣（%1）</translation>
+    </message>
+    <message>
+        <source>GameScrcpy Companion could not be started on this phone (%1)</source>
+        <translation>无法在这台手机上启动 GameScrcpy 伴侣（%1）</translation>
+    </message>
+    <message>
         <source>Capture card</source>
         <translation>采集卡</translation>
     </message>
     <message>
         <source>WiFi</source>
         <translation>WiFi</translation>
+    </message>
+    <message>
+        <source>Script %1 crashed and has been restarted: %2</source>
+        <translation>脚本 %1 崩溃了，已重新启动：%2</translation>
+    </message>
+    <message>
+        <source>A script crashed</source>
+        <translation>有脚本崩溃了</translation>
+    </message>
+    <message>
+        <source>Script %1 crashed three times within a minute, so %2 is off</source>
+        <translation>脚本 %1 一分钟内崩溃了三次，所以 %2 已关闭</translation>
+    </message>
+    <message>
+        <source>Script %1 of %2 stopped with an error and is not started again: %3</source>
+        <translation>%2 的脚本 %1 出错停止，不再重新启动：%3</translation>
+    </message>
+    <message>
+        <source>A script stopped with an error</source>
+        <translation>有脚本出错停止了</translation>
     </message>
     <message>
         <source>Extension missing or off: %1</source>
@@ -26400,6 +28204,14 @@
         <translation>%1 出错后已停止</translation>
     </message>
     <message>
+        <source>%1 put a finger outside the picture; it was kept at the edge</source>
+        <translation>%1 把手指放到了画面外面，已把它限制在边缘</translation>
+    </message>
+    <message>
+        <source>The phone was removed before the screenshot arrived</source>
+        <translation>截图送到之前手机已被移除</translation>
+    </message>
+    <message>
         <source>The phone is not connected</source>
         <translation>手机未连接</translation>
     </message>
@@ -26408,8 +28220,28 @@
         <translation>这种连接方式不能安装应用</translation>
     </message>
     <message>
+        <source>The connection to the phone ended before the screenshot arrived</source>
+        <translation>截图送到之前与手机的连接已断开</translation>
+    </message>
+    <message>
+        <source>The session ended before the screenshot arrived</source>
+        <translation>截图送到之前会话已结束</translation>
+    </message>
+    <message>
+        <source>This phone&apos;s screen size is not known yet, so %1 cannot open on an independent display; mirror the phone&apos;s screen once first.</source>
+        <translation>还不知道这台手机的屏幕尺寸，所以 %1 无法在独立显示器上打开；请先投屏一次。</translation>
+    </message>
+    <message>
+        <source>the desktop</source>
+        <translation>桌面</translation>
+    </message>
+    <message>
         <source>%1 could not open on an independent display</source>
         <translation>%1 没能在独立显示器上打开</translation>
+    </message>
+    <message>
+        <source>%1 could not open on an independent display: %2</source>
+        <translation>%1 无法在独立显示器上打开：%2</translation>
     </message>
     <message>
         <source>Only files on this computer can be sent to the phone</source>
@@ -26449,6 +28281,14 @@
     <message>
         <source>The same version is built in, so this copy is not used. You can remove it.</source>
         <translation>已内置相同的版本，这份副本不会被使用，可以移除。</translation>
+    </message>
+    <message>
+        <source>Component steps missed a frame: %1</source>
+        <translation>组件步骤错过了一帧：%1</translation>
+    </message>
+    <message>
+        <source>A step that takes longer than half a frame is applied on a later frame; the control keeps holding the phone in the meantime.</source>
+        <translation>用时超过半帧的步骤会在之后的一帧生效；在此期间这个键位继续按住手机。</translation>
     </message>
     <message>
         <source>This extension has no version for this computer.</source>
@@ -26639,6 +28479,18 @@
         <translation>签名与文件对不上</translation>
     </message>
     <message>
+        <source>The saved values of this add-on are nested too deeply to be read, so nothing was changed. Clear them to start over.</source>
+        <translation>这个附加保存的值嵌套太深，读不出来，所以没有做任何改动。清除它们可以重新开始。</translation>
+    </message>
+    <message>
+        <source>The saved values of this add-on are not the JSON object GameScrcpy writes, so nothing was changed. Clear them to start over.</source>
+        <translation>这个附加保存的值不是 GameScrcpy 写的 JSON 对象，所以没有做任何改动。清除它们可以重新开始。</translation>
+    </message>
+    <message>
+        <source>These values are larger than an add-on can keep, so nothing was changed.</source>
+        <translation>这些值超过了一个附加能保存的大小，所以没有做任何改动。</translation>
+    </message>
+    <message>
         <source>Its author signature does not match its files: it was changed after it was signed.</source>
         <translation>作者签名与文件对不上：签名之后被改动过。</translation>
     </message>
@@ -26810,8 +28662,16 @@
         <translation>更新列表说这个更新由公钥 %1 签名，但这个包是用公钥 %2 签的。</translation>
     </message>
     <message>
+        <source>The installed versions cannot be read: %1</source>
+        <translation>读不出已安装的版本：%1</translation>
+    </message>
+    <message>
         <source>The installed version is signed with key %1, but this update is not signed. Updates have to be signed with the same key.</source>
         <translation>已安装的版本由公钥 %1 签名，但这个更新没有签名。更新必须用同一个公钥签名。</translation>
+    </message>
+    <message>
+        <source>The installed version is signed, but this update is not signed. Updates have to be signed with the same key.</source>
+        <translation>已安装的版本有签名，但这个更新没有签名。更新必须用同一个密钥签名。</translation>
     </message>
     <message>
         <source>This update is signed with key %1, the installed version with key %2. To accept the new key, remove the extension and install the package again.</source>
@@ -26821,33 +28681,25 @@
         <source>This update does not run on this version of GameScrcpy.</source>
         <translation>这个更新不能在这个版本的 GameScrcpy 上运行。</translation>
     </message>
+    <message>
+        <source>the file cannot be read, so it is left as it is</source>
+        <translation>文件读不出来，所以保持原样</translation>
+    </message>
+    <message>
+        <source>the file comes from a newer GameScrcpy</source>
+        <translation>文件来自更新版本的 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>another program is using the file</source>
+        <translation>另一个程序正在使用这个文件</translation>
+    </message>
+    <message>
+        <source>the disk may be full, or the folder cannot be written</source>
+        <translation>磁盘可能已满，或者文件夹无法写入</translation>
+    </message>
 </context>
 <context>
     <name>gs::app::FileTransfers</name>
-    <message>
-        <source>adb is not running</source>
-        <translation>adb 没有在运行</translation>
-    </message>
-    <message>
-        <source>The phone refused the transfer</source>
-        <translation>手机拒绝了这次传输</translation>
-    </message>
-    <message>
-        <source>The phone refused: %1</source>
-        <translation>手机拒绝了：%1</translation>
-    </message>
-    <message>
-        <source>The phone answered something unexpected</source>
-        <translation>手机的回应不符合预期</translation>
-    </message>
-    <message>
-        <source>The file on this computer could not be read or written</source>
-        <translation>无法读写这台电脑上的文件</translation>
-    </message>
-    <message>
-        <source>The connection to the phone was lost</source>
-        <translation>与手机的连接断开了</translation>
-    </message>
     <message>
         <source>This cannot be sent to the phone</source>
         <translation>这一项不能发送到手机</translation>
@@ -26855,30 +28707,6 @@
     <message>
         <source>This cannot be copied from the phone</source>
         <translation>这一项不能从手机复制</translation>
-    </message>
-    <message>
-        <source>The file is no longer on this computer</source>
-        <translation>这台电脑上已经没有这个文件了</translation>
-    </message>
-    <message>
-        <source>The folder could not be read on this computer</source>
-        <translation>无法读取这台电脑上的文件夹</translation>
-    </message>
-    <message>
-        <source>%1: %2</source>
-        <translation>%1：%2</translation>
-    </message>
-    <message>
-        <source>The file is no longer on the phone</source>
-        <translation>手机上已经没有这个文件了</translation>
-    </message>
-    <message>
-        <source>The folder on this computer cannot be written</source>
-        <translation>无法写入这台电脑上的文件夹</translation>
-    </message>
-    <message>
-        <source>No free name is left for %1</source>
-        <translation>找不到可用的名字来保存 %1</translation>
     </message>
 </context>
 <context>
@@ -26893,8 +28721,23 @@
 <context>
     <name>gs::app::HardwareAccess</name>
     <message>
+        <source>Bluetooth scanning could not start: %1</source>
+        <translation>蓝牙扫描无法开始：%1</translation>
+    </message>
+    <message>
         <source>your logic</source>
         <translation>你的逻辑</translation>
+    </message>
+</context>
+<context>
+    <name>gs::app::HelpLibrary</name>
+    <message>
+        <source>The help index cannot be read. The pages from before are still shown.</source>
+        <translation>读不出帮助索引。仍然显示之前的页面。</translation>
+    </message>
+    <message>
+        <source>The help index is damaged. The pages from before are still shown.</source>
+        <translation>帮助索引已损坏。仍然显示之前的页面。</translation>
     </message>
 </context>
 <context>
@@ -26954,14 +28797,6 @@
 <context>
     <name>gs::app::PhoneFiles</name>
     <message>
-        <source>Connect this phone with USB debugging or wireless debugging to see its files</source>
-        <translation>用 USB 调试或无线调试连接这台手机后才能查看它的文件</translation>
-    </message>
-    <message>
-        <source>This folder could not be read: %1</source>
-        <translation>无法读取这个文件夹：%1</translation>
-    </message>
-    <message>
         <source>Type a name</source>
         <translation>请输入名称</translation>
     </message>
@@ -26986,16 +28821,8 @@
         <translation>已新建文件夹 %1</translation>
     </message>
     <message>
-        <source>Could not make the folder %1: %2</source>
-        <translation>无法新建文件夹 %1：%2</translation>
-    </message>
-    <message>
         <source>Renamed %1 to %2</source>
         <translation>已把 %1 重命名为 %2</translation>
-    </message>
-    <message>
-        <source>Could not rename %1: %2</source>
-        <translation>无法重命名 %1：%2</translation>
     </message>
     <message numerus="yes">
         <source>Deleted %n item(s)</source>
@@ -27004,16 +28831,8 @@
         </translation>
     </message>
     <message>
-        <source>Could not delete: %1</source>
-        <translation>无法删除：%1</translation>
-    </message>
-    <message>
         <source>This phone is not connected</source>
         <translation>这台手机没有连接</translation>
-    </message>
-    <message>
-        <source>Only files and folders on this computer can be uploaded</source>
-        <translation>只能上传这台电脑上的文件和文件夹</translation>
     </message>
     <message numerus="yes">
         <source>Downloading %n item(s) to %1</source>
@@ -27036,18 +28855,6 @@
     <message>
         <source>A temporary folder for dragging could not be made</source>
         <translation>无法创建拖出用的临时文件夹</translation>
-    </message>
-    <message>
-        <source>Could not upload %1: %2</source>
-        <translation>无法上传 %1：%2</translation>
-    </message>
-    <message>
-        <source>Could not download %1: %2</source>
-        <translation>无法下载 %1：%2</translation>
-    </message>
-    <message>
-        <source>Could not prepare %1 for dragging: %2</source>
-        <translation>无法准备拖出 %1：%2</translation>
     </message>
 </context>
 <context>
@@ -27150,6 +28957,34 @@
     <message>
         <source>None</source>
         <translation>无</translation>
+    </message>
+    <message>
+        <source>This value is not a number</source>
+        <translation>这个值不是数字</translation>
+    </message>
+    <message>
+        <source>Enter a number from %1 to %2</source>
+        <translation>请输入 %1 到 %2 之间的数</translation>
+    </message>
+    <message>
+        <source>Use at most %1 characters</source>
+        <translation>最多 %1 个字符</translation>
+    </message>
+    <message>
+        <source>The saved defaults cannot be changed because their file is too large or cannot be read</source>
+        <translation>保存的默认值改不了，因为它的文件太大或读不出来</translation>
+    </message>
+    <message>
+        <source>The saved defaults cannot be changed because their file is nested too deeply to be read</source>
+        <translation>保存的默认值改不了，因为它的文件嵌套太深，读不出来</translation>
+    </message>
+    <message>
+        <source>The saved defaults cannot be changed because their file comes from another version of GameScrcpy</source>
+        <translation>保存的默认值改不了，因为它的文件来自另一个版本的 GameScrcpy</translation>
+    </message>
+    <message>
+        <source>The saved defaults could not be written: %1</source>
+        <translation>无法写入保存的默认值：%1</translation>
     </message>
     <message>
         <source>The logic of this profile cannot be opened</source>
@@ -27283,6 +29118,10 @@
         <translation>%1 副本</translation>
     </message>
     <message>
+        <source>The folder of profiles cannot be read: %1</source>
+        <translation>读不出方案文件夹：%1</translation>
+    </message>
+    <message>
         <source>Your changes to this profile cannot be read.</source>
         <translation>读不出你对这个方案的改动。</translation>
     </message>
@@ -27318,18 +29157,6 @@
 <context>
     <name>gs::app::Recordings</name>
     <message>
-        <source>This phone is being recorded already</source>
-        <translation>这台手机已经在录制了</translation>
-    </message>
-    <message>
-        <source>The recording could not start: the folder %1 cannot be made</source>
-        <translation>无法开始录制：建不了文件夹 %1</translation>
-    </message>
-    <message>
-        <source>The recording could not start: %1</source>
-        <translation>无法开始录制：%1</translation>
-    </message>
-    <message>
         <source>The video was not exported: %1</source>
         <translation>视频没有导出：%1</translation>
     </message>
@@ -27342,6 +29169,10 @@
         <translation>
             <numerusform>已保存 %n 个视频：录制中画面尺寸变了，每一段单独成一个视频</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The recording is incomplete: only the first %1 could be saved.</source>
+        <translation>录像不完整：只保存了开头的 %1。</translation>
     </message>
     <message>
         <source>The recording was not exported: %1</source>
@@ -27416,6 +29247,10 @@
         <translation>方块 %1：%2</translation>
     </message>
     <message>
+        <source>%1 cannot be debugged: %2</source>
+        <translation>%1 无法调试：%2</translation>
+    </message>
+    <message>
         <source>Logic error: it used too much memory and was stopped</source>
         <translation>逻辑出错：占用内存太多，已停止</translation>
     </message>
@@ -27426,6 +29261,10 @@
     <message>
         <source>it ran too long without waiting and was stopped</source>
         <translation>运行太久没有等待，已停止</translation>
+    </message>
+    <message>
+        <source>The blueprint %1 could not be compiled</source>
+        <translation>蓝图 %1 无法编译</translation>
     </message>
     <message>
         <source>Logic error: %1 node %2: %3</source>
@@ -27467,6 +29306,14 @@
         <translation>%1 没能创建</translation>
     </message>
     <message>
+        <source>A blueprint component based on this one can override this method.</source>
+        <translation>基于这个组件的组件蓝图可以重写这个方法。</translation>
+    </message>
+    <message>
+        <source>This component</source>
+        <translation>这个组件</translation>
+    </message>
+    <message>
         <source>This blueprint cannot be written here</source>
         <translation>这里不能写入这个蓝图</translation>
     </message>
@@ -27479,16 +29326,20 @@
         <translation>这里不能写入这个文件</translation>
     </message>
     <message>
+        <source>tsconfig.json could not be written, so the type check does not know this folder: %1</source>
+        <translation>tsconfig.json 无法写入，所以类型检查不认识这个文件夹：%1</translation>
+    </message>
+    <message>
+        <source>the file cannot be written</source>
+        <translation>文件无法写入</translation>
+    </message>
+    <message>
         <source>%1 is not a file of this profile</source>
         <translation>%1 不是这个方案的文件</translation>
     </message>
     <message>
         <source>profile.json belongs to the profile and cannot be renamed</source>
         <translation>profile.json 属于方案本身，不能改名</translation>
-    </message>
-    <message>
-        <source>Save %1 before renaming it</source>
-        <translation>改名前先保存 %1</translation>
     </message>
     <message>
         <source>%1 could not be renamed</source>
@@ -27551,10 +29402,6 @@
         <translation>逻辑已经在一段录像上运行</translation>
     </message>
     <message>
-        <source>%1 is not a recording: choose a folder whose name ends in .gsrec</source>
-        <translation>%1 不是录像：请选择名字以 .gsrec 结尾的文件夹</translation>
-    </message>
-    <message>
         <source>Could not save %1 before running on the recording</source>
         <translation>在录像上运行前没能保存 %1</translation>
     </message>
@@ -27591,6 +29438,10 @@
         <translation>没有检查问题：GameScrcpy 旁边缺少 gs.exe</translation>
     </message>
     <message>
+        <source>The check was stopped before it finished</source>
+        <translation>检查在完成之前被停止了</translation>
+    </message>
+    <message>
         <source>The check did not finish</source>
         <translation>检查没有完成</translation>
     </message>
@@ -27613,6 +29464,10 @@
     <message>
         <source>Add logic to run it</source>
         <translation>先添加逻辑才能运行</translation>
+    </message>
+    <message>
+        <source>%1 is not a recording: choose a .media file or session.json inside a recording folder</source>
+        <translation>%1 不是录像：请选择录像文件夹里的 .media 文件或 session.json</translation>
     </message>
     <message>
         <source>Restart the logic on %1</source>
@@ -27639,6 +29494,14 @@
     <message>
         <source>Rounds</source>
         <translation>局数</translation>
+    </message>
+    <message>
+        <source>The files of %1 cannot be read, so the task may not run what it shows</source>
+        <translation>读不出 %1 的文件，所以这个任务运行的可能与显示的不一样</translation>
+    </message>
+    <message>
+        <source>The folder of tasks cannot be read: %1</source>
+        <translation>读不出任务文件夹：%1</translation>
     </message>
 </context>
 <context>

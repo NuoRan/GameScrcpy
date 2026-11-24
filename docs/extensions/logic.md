@@ -336,6 +336,7 @@ export function convert(input: ConvertInput): ConvertOutput {
 | `GS-API-072` | 扩展没申请或用户没同意这项权限；在服务里，也可能是调用方没有 |
 | `GS-API-073` | 这个逻辑没有手机：应用脚本用了要手机的接口 |
 | `GS-API-075`、`GS-API-076` | 面板、菜单的树不对；清单没为这个脚本声明这个面板 |
+| `GS-API-077`、`GS-API-078` | 画面板时 GameScrcpy 内存不够；画面板时 GameScrcpy 自身出错（消息里写着原因） |
 | `GS-API-080`～`GS-API-085` | 硬件：没权限、设备没允许、不在、打不开、参数不对 |
 | `GS-API-100`～`GS-API-102` | 本机连接：没权限或开关关了、端口或来源不对、端口被占或太多 |
 | `GS-API-110`～`GS-API-113` | 语音：引擎、参数、引擎出错、缺权限 |

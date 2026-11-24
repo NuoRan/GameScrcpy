@@ -336,6 +336,7 @@ Previous and next only move between the articles of the same extension. A comple
 | `GS-API-072` | The extension did not ask for the permission or the user did not allow it; in a service, the caller may lack it |
 | `GS-API-073` | The logic has no phone: an app script used a function that needs one |
 | `GS-API-075`, `GS-API-076` | A panel or menu tree is not right; the manifest does not declare the panel for this script |
+| `GS-API-077`, `GS-API-078` | GameScrcpy ran out of memory while drawing a panel; GameScrcpy itself failed while drawing it (the message says why) |
 | `GS-API-080` to `GS-API-085` | Hardware: no permission, a device not allowed, not there, cannot be opened, wrong options |
 | `GS-API-100` to `GS-API-102` | Local connections: no permission or switched off, a wrong port or origin, a port in use or too many servers |
 | `GS-API-110` to `GS-API-113` | Speech: the engine, the arguments, an engine failure, the permission |

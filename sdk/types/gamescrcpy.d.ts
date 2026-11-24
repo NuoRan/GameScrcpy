@@ -31,7 +31,7 @@ type ParamOptions = { label?: string; min?: number; max?: number };
 /** The Android keys a script can press. */
 type AndroidKey = "back" | "home" | "appSwitch" | "menu" | "power" | "volumeUp" | "volumeDown" | "volumeMute" | "enter" | "delete" | "tab" | "space" | "escape" | "up" | "down" | "left" | "right" | "pageUp" | "pageDown" | "search" | "camera" | "mediaPlayPause" | "notifications" | "settings";
 
-/** The phone: model name, Android version, screen size in pixels and rotation in quarter turns. */
+/** The phone: model name, Android version, screen size in pixels and rotation in quarter turns. A version or a side is null until the phone has reported it. */
 type DeviceInfo = { readonly model: string; readonly android: number | null; readonly width: number | null; readonly height: number | null; readonly rotation: 0 | 1 | 2 | 3 };
 
 /** The 13 kinds of component. */
@@ -3710,7 +3710,7 @@ declare namespace hardware {
     function list(): HardwareInfo[];
 
     /**
-     * Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
+     * Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops. A device a button or a setting handler opens is written with options.scope as "logic", or the click closes it again.
      * @param id The id of an allowed device, from hardware.request() or hardware.list().
      * @param options For a serial port: speed, data bits, parity, stop bits, flow control and the DTR and RTS lines.
      * @throws GS-API-081 when the device has not been allowed. Ask for it with hardware.request() first.
@@ -3788,7 +3788,7 @@ declare namespace net {
     function fetch(url: string, options?: NetFetchOptions): Promise<NetResponse>;
 
     /**
-     * Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
+     * Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops. A socket a handler opens writes options.scope as "logic".
      * @param url A wss address on a host this logic may reach, up to 4096 characters.
      * @param options The subprotocols to offer the server.
      * @throws GS-API-155 when the logic belongs to an extension whose manifest does not ask for the permission network or does not list the host, or the server sends the request on to a host it does not list or to an address that is not https. List the host, such as "api.example.com" or "*.example.com", under hosts of the permission network in the extension's manifest.
@@ -3841,7 +3841,7 @@ declare namespace speech {
     function voices(options?: SpeechVoicesOptions): Promise<readonly SpeechVoice[]>;
 
     /**
-     * Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why.
+     * Listens to the microphone for voice commands with the engine and language set in Settings, Audio, unless the options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the handler as a task, one after another. A listener opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops; it also closes when its engine stops, and the log says why. A handler that starts the listener again after a setting changes writes options.scope as "logic".
      * @param phrases The commands to listen for, 1 to 256 of 1 to 64 characters each; null takes any words when the engine can.
      * @param handler What to run for each command heard, one after another.
      * @param options The engine, the language and how sure the engine must be.
@@ -4831,7 +4831,7 @@ declare namespace prop {
 /** Tools that the app script of an extension offers to AI clients over the local MCP connection. */
 declare namespace mcp {
     /**
-     * Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops.
+     * Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops, not when the task that registered it ends.
      * @param name The tool's name: a lowercase letter, then up to 31 lowercase letters, digits and underscores. AI clients see it as ext_<extension id>_<name>, with the dots and hyphens of the id written as underscores.
      * @param spec What the tool does, for the AI, and the JSON Schema of its input.
      * @param handler Runs as its own task for each call and gives back the tool's result as a JSON value; an error it throws is passed to the client as the tool's error. A call that is not answered within 60 seconds fails.
@@ -4884,7 +4884,7 @@ declare namespace ai {
 /** The phone's picture as frames, for analysis and AI; the logic of an extension needs the permission media.read. */
 declare namespace media {
     /**
-     * Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is "logic", which keeps them until dispose() or the logic stops.
+     * Hands the phone's picture to a handler: the frame shown when it starts, then new ones, at most fps a second (2 by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is "logic", which keeps them until dispose() or the logic stops. A handler that starts them writes options.scope as "logic".
      * @param handler Runs as a task for each frame with its picture and the time the phone made it, in milliseconds of the phone's own clock; a frame that comes while it still runs is left out.
      * @param options How often, how large and which part of the picture.
      * @throws GS-API-008 when the handler is not a function. Pass a function.

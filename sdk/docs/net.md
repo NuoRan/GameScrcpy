@@ -57,7 +57,7 @@ const reply = await net.fetch("https://api.example.com/scores", { method: "POST"
 
 ## net.socket(url, options?)
 
-Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
+Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops. A socket a handler opens writes options.scope as "logic".
 
 ```ts
 net.socket(url: string, options?: NetSocketOptions): Promise<NetSocket>

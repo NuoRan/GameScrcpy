@@ -45,7 +45,7 @@ for (const device of hardware.list()) log.info(device.name, device.present);
 
 ## hardware.open(id, options?)
 
-Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops.
+Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when that task ends, unless options.scope is "logic", which keeps it until close() or the logic stops. A device a button or a setting handler opens is written with options.scope as "logic", or the click closes it again.
 
 ```ts
 hardware.open(id: string, options?: SerialOptions): Promise<SerialDevice | HidDevice | BleDevice>

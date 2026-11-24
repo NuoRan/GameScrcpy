@@ -4,7 +4,7 @@ Tools that the app script of an extension offers to AI clients over the local MC
 
 ## mcp.tool(name, spec, handler)
 
-Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops.
+Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops, not when the task that registered it ends.
 
 ```ts
 mcp.tool(name: string, spec: McpToolSpec, handler: (input: any, event: TaskContext) => unknown): Subscription
