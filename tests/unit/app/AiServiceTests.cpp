@@ -449,8 +449,8 @@ TEST_CASE("R11: only an error that names pictures makes the reply offer a retry 
 {
     const auto failure = [](int status, const char* body) { return gs::app::aiFailure(status, body); };
 
-    const AiReply image = failure(400, R"({"error": {"message": "Invalid content type. image_url is only supported by "
-                                                       "certain models.", "type": "invalid_request_error"}})");
+    const AiReply image = failure(400, R"({"error": {"message": "Invalid content type. image_url is only supported by )"
+                                       R"(certain models.", "type": "invalid_request_error"}})");
     CHECK(image.rejectedPictures);
     CHECK(image.serviceSaid.contains(u"image_url"));
 

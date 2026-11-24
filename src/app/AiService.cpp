@@ -829,6 +829,21 @@ QString codeOf(const QJsonObject& error)
     return error.value(u"type"_s).toString();
 }
 
+QString detailText(const QJsonValue& detail)
+{
+    if (detail.isString()) {
+        return detail.toString();
+    }
+    QStringList parts;
+    for (const QJsonValue& entry : detail.toArray()) {
+        const QString said = entry.isObject() ? entry.toObject().value(u"msg"_s).toString() : entry.toString();
+        if (!said.isEmpty()) {
+            parts.append(said);
+        }
+    }
+    return parts.join(u"; "_s);
+}
+
 ServiceError serviceError(const QByteArray& body)
 {
     const QJsonDocument document = QJsonDocument::fromJson(body);
@@ -845,8 +860,9 @@ ServiceError serviceError(const QByteArray& body)
         if (root.value(u"message"_s).isString()) {
             return {tidy(root.value(u"message"_s).toString()), codeOf(root)};
         }
-        if (root.value(u"detail"_s).isString()) {
-            return {tidy(root.value(u"detail"_s).toString()), {}};
+        const QString detail = detailText(root.value(u"detail"_s));
+        if (!detail.isEmpty()) {
+            return {tidy(detail), {}};
         }
         return {};
     }
