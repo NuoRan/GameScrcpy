@@ -104,6 +104,8 @@ void errorAt(Build& b, std::string_view code, std::string_view graph, std::strin
 [[nodiscard]] std::string eventName(std::string_view nodeId);
 [[nodiscard]] std::string dispatcherName(std::string_view dispatcherId);
 [[nodiscard]] std::string relativeModule(std::string_view from, std::string_view to);
+[[nodiscard]] std::string variableExportName(std::string_view id);
+[[nodiscard]] std::string variableCellName(std::string_view file, std::string_view id);
 
 void emitGraph(Build& b, const Graph& graph);
 [[nodiscard]] bool graphWaits(Build& b, const Graph& graph);

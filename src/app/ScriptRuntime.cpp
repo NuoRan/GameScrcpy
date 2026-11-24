@@ -7,6 +7,8 @@
 #include "NativeExtensions.h"
 #include "VisionSearch.h"
 
+#include <gs/bp/Asset.h>
+#include <gs/bp/Folder.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/Permissions.h>
 #include <gs/script/Resources.h>
@@ -3120,6 +3122,32 @@ void ScriptRuntime::load()
         if (m_source.entry != "logic.gsbp" &&
             std::filesystem::is_regular_file(m_source.folder / "logic.gsbp", blueprint)) {
             source.modules.push_back("logic.gsbp");
+        }
+        blueprint.clear();
+        for (const std::string_view subfolder : {gs::bp::kGlobalFolder, gs::bp::kKeyFolder, gs::bp::kLibraryFolder}) {
+            const std::filesystem::path where =
+                m_source.folder / std::filesystem::path(std::u8string(subfolder.begin(), subfolder.end()));
+            for (std::filesystem::directory_iterator each(where, blueprint), last; !blueprint && each != last;
+                 each.increment(blueprint)) {
+                std::error_code kind;
+                if (!each->is_regular_file(kind) || each->path().extension() != gs::bp::kExtension) {
+                    continue;
+                }
+                const std::u8string name = each->path().filename().u8string();
+                const std::string module = std::string(subfolder) + "/" + std::string(name.begin(), name.end());
+                if (module == m_source.entry) {
+                    continue;
+                }
+                if (subfolder == gs::bp::kKeyFolder) {
+                    const std::string control = gs::bp::controlOfKeyFile(m_source.folder, module);
+                    if (std::ranges::none_of(m_source.profile->controls,
+                                             [&control](const input::Control& known) { return known.id == control; })) {
+                        continue;
+                    }
+                }
+                source.modules.push_back(module);
+            }
+            blueprint.clear();
         }
     }
     if (!m_source.extension.isEmpty()) {

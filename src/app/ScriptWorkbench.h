@@ -32,6 +32,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -100,6 +101,7 @@ public:
 
     [[nodiscard]] bool load(QString& problem);
     [[nodiscard]] bool save(bool& busy);
+    void whenDefault(std::function<bool(const QString& text)> isDefault);
     bool checkDisk();
     void setProblems(std::vector<ScriptProblem> problems);
     void setColors(const std::array<QColor, kScriptTokenKinds>& colors);
@@ -146,6 +148,7 @@ private:
     bool m_crlf = false;
     bool m_bom = false;
     bool m_changedOnDisk = false;
+    std::function<bool(const QString& text)> m_isDefault;
     std::vector<ScriptProblem> m_problems;
     QPointer<QTextDocument> m_edit;
     QPointer<ScriptHighlighter> m_highlighter;

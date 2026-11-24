@@ -641,6 +641,13 @@ void Builder::variables()
         add("var.set:" + variable.id, "vars", made("var.set", {{"profileVar", variable.id}}),
             fill(text(c, "node:setVar", "Set Variable %1"), name), name + " variable");
     }
+    for (const BlueprintVariable& variable : c.blueprintVars) {
+        const std::string ref = blueprintVariableRef(variable.file, variable.id);
+        add("var.get:" + ref, "vars", made("var.get", {{"blueprintVar", ref}}),
+            fill(text(c, "node:varGet", "Get Variable %1"), variable.name), variable.name + " shared variable");
+        add("var.set:" + ref, "vars", made("var.set", {{"blueprintVar", ref}}),
+            fill(text(c, "node:setVar", "Set Variable %1"), variable.name), variable.name + " shared variable");
+    }
 }
 
 void Builder::functions()
@@ -779,7 +786,8 @@ void Builder::externals()
         if (external.kind == ExternalKind::Dispatcher) {
             continue;
         }
-        const bool library = external.file == kCodeLibrary || external.file == kBlueprintLibrary;
+        const bool library = external.file == kCodeLibrary || external.file == kBlueprintLibrary
+                                     || std::string_view(external.file).starts_with(std::string(kLibraryFolder) + "/");
         const std::string type = library ? "call.library" : "call.blueprint";
         const std::string category = external.signature.category;
         const std::string group = category.empty() ? std::string("functions") : "category:" + categoryTail(category);

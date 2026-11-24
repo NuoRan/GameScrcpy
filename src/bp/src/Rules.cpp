@@ -669,12 +669,26 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
     }
     if (type == "var.get" || type == "var.set") {
         const std::string variable = textField(data, "variable");
+        const std::string shared = textField(data, "blueprintVar");
         const std::string profile = textField(data, "profileVar");
         const std::string global = textField(data, "globalVar");
         if (!variable.empty()) {
             if (findVariable(asset, variable, nullptr) == nullptr) {
                 missing("bp.missingVariable", say.fill("diag:missingVariable", "The variable “%1” does not exist",
                                                        variable));
+            }
+            return;
+        }
+        if (!shared.empty()) {
+            const std::optional<std::pair<std::string, std::string>> ref = blueprintVariableOf(shared);
+            const auto found = ref ? std::find_if(context.blueprintVars.begin(), context.blueprintVars.end(),
+                                                  [&ref](const BlueprintVariable& item) {
+                                                      return item.file == ref->first && item.id == ref->second;
+                                                  })
+                                   : context.blueprintVars.end();
+            if (found == context.blueprintVars.end()) {
+                missing("bp.missingBlueprintVariable",
+                        say.fill("diag:missingBlueprintVariable", "The shared variable “%1” no longer exists", shared));
             }
             return;
         }
@@ -841,7 +855,8 @@ void checkReferences(const Asset& asset, const Graph& graph, const Node& node, c
                 }
                 continue;
             }
-            if (item.file == "library.ts" || item.file == "library.gsbp") {
+            if (item.file == "library.ts" || item.file == "library.gsbp"
+                || std::string_view(item.file).starts_with(std::string(kLibraryFolder) + "/")) {
                 found = true;
                 hit = &item;
                 break;
@@ -1245,6 +1260,25 @@ void checkInterfaces(const Asset& asset, const Context& context, const Say& say,
     }
 }
 
+void checkGlobalScope(const Asset& asset, const Say& say, std::vector<Diagnostic>& out)
+{
+    if (asset.scope != Scope::Global) {
+        return;
+    }
+    for (const Graph& graph : asset.graphs) {
+        if (graph.kind != GraphKind::Event) {
+            continue;
+        }
+        for (const Node& node : graph.nodes) {
+            if (node.type == "event.key" || node.type == "event.control") {
+                add(out, Severity::Error, "bp.globalKeyEvent", graph.id, node.id, {},
+                    say.text("diag:globalKeyEvent",
+                             "A global file cannot listen for a key or a component; put this in a key file"));
+            }
+        }
+    }
+}
+
 }
 
 std::vector<Diagnostic> validate(const Asset& source, const Context& context)
@@ -1256,6 +1290,7 @@ std::vector<Diagnostic> validate(const Asset& source, const Context& context)
     std::set<std::string, std::less<>> moduleNames;
     checkAssetNames(asset, say, moduleNames, out);
     checkInterfaces(asset, context, say, out);
+    checkGlobalScope(asset, say, out);
     for (const Graph& graph : asset.graphs) {
         checkGraph(asset, graph, context, say, moduleNames, out);
     }

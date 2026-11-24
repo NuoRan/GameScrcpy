@@ -23,6 +23,17 @@ namespace {
 
 constexpr std::size_t kMostFileBytes = std::size_t{4} << 20;
 
+std::string utf8Of(const std::filesystem::path& path)
+{
+    const std::u8string text = path.generic_u8string();
+    return {text.begin(), text.end()};
+}
+
+std::filesystem::path pathOf(std::string_view utf8)
+{
+    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
 std::string dataText(const nlohmann::json& data, std::string_view key)
 {
     if (!data.is_object()) {
@@ -393,7 +404,7 @@ bool fileText(const std::filesystem::path& folder, const std::string& file, cons
         out = found->second;
         return true;
     }
-    return readFile(folder / file, out);
+    return readFile(folder / pathOf(file), out);
 }
 
 std::vector<std::string> folderFiles(const std::filesystem::path& folder)
@@ -406,13 +417,15 @@ std::vector<std::string> folderFiles(const std::filesystem::path& folder)
         }
     }
     std::error_code failure;
-    std::filesystem::directory_iterator entry(folder / "controls", failure);
-    const std::filesystem::directory_iterator last;
-    while (!failure && entry != last) {
-        if (entry->is_regular_file(failure) && entry->path().extension().string() == kExtension) {
-            files.push_back("controls/" + entry->path().filename().string());
+    for (const std::string_view subfolder : {std::string_view("controls"), kKeyFolder, kGlobalFolder, kLibraryFolder}) {
+        for (std::filesystem::directory_iterator each(folder / pathOf(subfolder), failure), last;
+             !failure && each != last; each.increment(failure)) {
+            std::error_code kind;
+            if (each->is_regular_file(kind) && utf8Of(each->path().extension()) == kExtension) {
+                files.push_back(std::string(subfolder) + "/" + utf8Of(each->path().filename()));
+            }
         }
-        entry.increment(failure);
+        failure.clear();
     }
     std::sort(files.begin(), files.end());
     return files;

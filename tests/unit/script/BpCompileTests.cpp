@@ -1903,3 +1903,145 @@ __bp.registerInterface(control, "Damageable", {
     CHECK_FALSE(harness.failed());
     CHECK(joined(harness.logs()) == "true,false,10,null");
 }
+
+TEST_CASE("R11: a key file reads and writes a variable that lives in the shared variables file")
+{
+    const std::shared_ptr<gs::bp::Context> writer = bp_test::context("按键/F 开火.gsbp");
+    writer->blueprintVars = {{.file = "全局/共享变量.gsbp", .id = "v1", .name = "count", .type = "int"}};
+    const nlohmann::json writerFile = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "var.set", {{"blueprintVar", "全局/共享变量.gsbp|v1"}}, {{"value", 7}}),
+                               logNode("n3", "written")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
+    const gs::bp::CompileResult wrote = gs::bp::compile(bp_test::parse(writerFile.dump()), *writer,
+                                                        gs::bp::CompileOptions{.module = "按键/F 开火.gsbp"});
+    INFO((wrote.diagnostics.empty() ? std::string() : wrote.diagnostics.front().text));
+    REQUIRE(wrote.ok);
+    CHECK(wrote.javascript.find("../全局/共享变量.gsbp") != std::string::npos);
+
+    gs::bp::Asset shared;
+    shared.kind = gs::bp::AssetKind::Library;
+    shared.scope = gs::bp::Scope::Global;
+    gs::bp::Variable count;
+    count.id = "v1";
+    count.name = "count";
+    count.type = "int";
+    count.defaultValue = 0;
+    count.isPublic = true;
+    shared.variables.push_back(count);
+    const gs::bp::CompileResult exported = gs::bp::compile(
+        shared, *bp_test::context("全局/共享变量.gsbp"), gs::bp::CompileOptions{.module = "全局/共享变量.gsbp"});
+    INFO((exported.diagnostics.empty() ? std::string() : exported.diagnostics.front().text));
+    REQUIRE(exported.ok);
+    CHECK(exported.javascript.find("export {") != std::string::npos);
+    CHECK(exported.javascript.find("__bpVar_v1") != std::string::npos);
+    CHECK(exported.javascript.find("set value(__v)") != std::string::npos);
+
+    Harness harness;
+    harness.loadModules(gs::script::ScriptFiles{{"全局/共享变量.gsbp", exported.javascript},
+                                                {"按键/F 开火.gsbp", wrote.javascript}},
+                        "按键/F 开火.gsbp", {"全局/共享变量.gsbp"});
+    harness.runTimers();
+    CHECK_FALSE(harness.failed());
+    CHECK(joined(harness.logs()) == "written");
+}
+
+TEST_CASE("R11: a variable that no shared file declares is refused with the file and the node")
+{
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("按键/F 开火.gsbp");
+    context->blueprintVars = {{.file = "全局/共享变量.gsbp", .id = "v1", .name = "count", .type = "int"}};
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "var.get", {{"blueprintVar", "全局/共享变量.gsbp|v9"}}),
+                               logNode("n3", "x")}),
+        nlohmann::json::array({bpw("n1", "then", "n3", "exec"), bpw("n2", "value", "n3", "values")}))}));
+    const gs::bp::CompileResult result = gs::bp::compile(bp_test::parse(file.dump()), *context,
+                                                         gs::bp::CompileOptions{.module = "按键/F 开火.gsbp"});
+    CHECK_FALSE(result.ok);
+    bool found = false;
+    for (const gs::bp::Diagnostic& diagnostic : result.diagnostics) {
+        if (diagnostic.code == "bp.missingBlueprintVariable") {
+            found = true;
+            CHECK(diagnostic.node == "n2");
+            CHECK(diagnostic.graph == "g1");
+        }
+    }
+    CHECK(found);
+}
+
+TEST_CASE("R11: a global file cannot listen for a key or a component")
+{
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("全局/方案启动.gsbp");
+    gs::bp::Asset global;
+    global.kind = gs::bp::AssetKind::Profile;
+    global.scope = gs::bp::Scope::Global;
+    gs::bp::Graph canvas;
+    canvas.id = "g1";
+    canvas.kind = gs::bp::GraphKind::Event;
+    gs::bp::Node load;
+    load.id = "n1";
+    load.type = "event.load";
+    gs::bp::Node key;
+    key.id = "n2";
+    key.type = "event.key";
+    key.data = nlohmann::json{{"key", "F"}, {"trigger", "onPress"}};
+    canvas.nodes.push_back(load);
+    canvas.nodes.push_back(key);
+    global.graphs.push_back(canvas);
+    const std::vector<gs::bp::Diagnostic> problems = gs::bp::validate(global, *context);
+    bool found = false;
+    for (const gs::bp::Diagnostic& diagnostic : problems) {
+        if (diagnostic.code == "bp.globalKeyEvent") {
+            found = true;
+            CHECK(diagnostic.node == "n2");
+            CHECK(diagnostic.graph == "g1");
+        }
+    }
+    CHECK(found);
+    const gs::bp::CompileResult result =
+        gs::bp::compile(global, *context, gs::bp::CompileOptions{.module = "全局/方案启动.gsbp"});
+    CHECK_FALSE(result.ok);
+
+    gs::bp::Asset watching = global;
+    watching.graphs.front().nodes.back().type = "event.api";
+    watching.graphs.front().nodes.back().data = nlohmann::json{{"member", "globals.onChange"}};
+    for (const gs::bp::Diagnostic& diagnostic : gs::bp::validate(watching, *context)) {
+        CHECK(diagnostic.code != "bp.globalKeyEvent");
+    }
+
+    gs::bp::Asset local = global;
+    local.scope = gs::bp::Scope::Local;
+    const std::shared_ptr<gs::bp::Context> keyContext = bp_test::context("按键/F 开火.gsbp");
+    for (const gs::bp::Diagnostic& diagnostic : gs::bp::validate(local, *keyContext)) {
+        CHECK(diagnostic.code != "bp.globalKeyEvent");
+    }
+}
+
+TEST_CASE("R11: a position left empty in a key file is the place of its component on the screen")
+{
+    const nlohmann::json file = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.api", {{"member", "touch.tap"}, {"overload", 0}},
+                                   {{"x", nlohmann::json{{"fromControl", "holdF"}}}, {"y", nullptr}}),
+                               logNode("n3", "tapped")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
+    const std::shared_ptr<gs::bp::Context> context = bp_test::context("按键/F 开火.gsbp");
+    const gs::bp::CompileResult result = gs::bp::compile(bp_test::parse(file.dump()), *context,
+                                                         gs::bp::CompileOptions{.module = "按键/F 开火.gsbp"});
+    INFO((result.diagnostics.empty() ? std::string() : result.diagnostics.front().text));
+    REQUIRE(result.ok);
+    CHECK(result.javascript.find("globalThis.controls[\"holdF\"].position") != std::string::npos);
+
+    const nlohmann::json own = bpfile(nlohmann::json::array({eventGraph(
+        nlohmann::json::array({bpn("n1", "event.load"),
+                               bpn("n2", "call.api", {{"member", "touch.tap"}, {"overload", 0}},
+                                   {{"x", nlohmann::json{{"fromControl", ""}}}, {"y", nullptr}}),
+                               logNode("n3", "tapped")}),
+        nlohmann::json::array({bpw("n1", "then", "n2", "exec"), bpw("n2", "then", "n3", "exec")}))}));
+    const std::shared_ptr<gs::bp::Context> mine = bp_test::context("controls/holdF.gsbp");
+    const gs::bp::CompileResult here = gs::bp::compile(bp_test::parse(own.dump()), *mine,
+                                                       gs::bp::CompileOptions{.module = "controls/holdF.gsbp"});
+    INFO((here.diagnostics.empty() ? std::string() : here.diagnostics.front().text));
+    REQUIRE(here.ok);
+    CHECK(here.javascript.find("globalThis.controls[\"holdF\"].position") != std::string::npos);
+}

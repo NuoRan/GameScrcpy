@@ -50,6 +50,11 @@ inline std::string readFile(const std::filesystem::path& path)
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
+inline std::filesystem::path utf8Path(std::string_view text)
+{
+    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
+}
+
 inline std::shared_ptr<const gs::bp::Api> api()
 {
     static const std::shared_ptr<const gs::bp::Api> loaded =

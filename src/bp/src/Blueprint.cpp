@@ -2,6 +2,7 @@
 
 #include "gs/bp/Nodes.h"
 #include "gs/bp/References.h"
+#include "gs/bp/Starter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,17 +45,6 @@ const Node* customEvent(const Asset& asset, std::string_view key)
         }
     }
     return nullptr;
-}
-
-std::vector<std::string> controlEvents(std::string_view type)
-{
-    if (type == "Tap" || type == "LongPress" || type == "Swipe") {
-        return {"onPress"};
-    }
-    if (type == "Hold" || type == "Turbo" || type == "MultiPress") {
-        return {"onPress", "onRelease"};
-    }
-    return {};
 }
 
 std::vector<std::string> ghostEvents(const Asset& asset, const Graph& canvas, const Context& environment)
@@ -164,29 +154,14 @@ Asset Blueprint::starter(AssetKind kind, const Context& environment)
         pushNode(canvas, "n1", "event.ready", 40, 60);
         break;
     case AssetKind::Control: {
-        std::string type;
-        bool known = false;
-        for (const ControlInfo& control : environment.controls) {
-            if (!environment.ownControl.empty() && control.id == environment.ownControl) {
-                type = control.type;
-                known = true;
-            }
+        const Asset made = controlStarter(environment, environment.ownControl);
+        if (!made.graphs.empty()) {
+            asset = made;
+            return asset;
         }
-        const std::vector<std::string> events = controlEvents(type);
-        if (!events.empty()) {
-            for (std::size_t index = 0; index < events.size(); ++index) {
-                const std::string eventId = "n" + std::to_string(index * 2 + 1);
-                const std::string actionId = "n" + std::to_string(index * 2 + 2);
-                const double y = 60 + static_cast<double>(index) * 180;
-                pushNode(canvas, eventId.c_str(), "event.control", 40, y);
-                Node& event = canvas.nodes.back();
-                event.data = nlohmann::json::object();
-                event.data["event"] = events[index];
-                pushNode(canvas, actionId.c_str(), "default.action", 300, y);
-                pushWire(canvas, eventId.c_str(), "then", actionId.c_str(), "exec");
-            }
-            break;
-        }
+        const bool known = std::ranges::any_of(environment.controls, [&environment](const ControlInfo& control) {
+            return control.id == environment.ownControl;
+        });
         const std::vector<std::string> ghosts =
             known ? ghostEvents(asset, canvas, environment) : std::vector<std::string>();
         for (std::size_t index = 0; index < ghosts.size(); ++index) {
@@ -220,6 +195,17 @@ const std::vector<Diagnostic>& Blueprint::diagnostics() const
 bool Blueprint::hasPage(std::string_view page) const
 {
     return findGraph(asset(), page) != nullptr;
+}
+
+bool Blueprint::isDefault() const
+{
+    return isControlStarter(asset(), context());
+}
+
+bool Blueprint::canRestoreDefault() const
+{
+    return asset().kind == AssetKind::Control && asset().scope == Scope::Local
+        && !context().ownControl.empty() && !controlStarter(context(), context().ownControl).graphs.empty();
 }
 
 std::string Blueprint::mainPage() const
@@ -403,6 +389,15 @@ Definition Blueprint::definition(std::string_view node) const
             }
             return found;
         }
+        const std::string shared = dataText(*block, "blueprintVar");
+        if (!shared.empty()) {
+            found.kind = "variable";
+            found.node = "bpvar:" + shared;
+            const std::optional<std::pair<std::string, std::string>> ref = blueprintVariableOf(shared);
+            found.symbol = ref ? ref->second : shared;
+            found.file = ref ? ref->first : std::string();
+            return found;
+        }
         const std::string profile = dataText(*block, "profileVar");
         if (profile.empty()) {
             return found;
@@ -440,6 +435,15 @@ Definition Blueprint::definition(std::string_view node) const
         found.symbol = control;
         found.file = "controls/" + control + std::string(kExtension);
         for (const std::string& file : context.files) {
+            if (std::string_view(file).starts_with(std::string(kKeyFolder) + "/")) {
+                const auto entry = std::find_if(context.keyFiles.begin(), context.keyFiles.end(),
+                                                [&file](const KeyFile& each) { return each.file == file; });
+                if (entry != context.keyFiles.end() && entry->control == control) {
+                    found.file = file;
+                    break;
+                }
+                continue;
+            }
             if (file == "controls/" + control + ".ts" || file == "controls/" + control + ".js") {
                 found.file = file;
                 break;

@@ -291,6 +291,23 @@ std::string relativeModule(std::string_view from, std::string_view to)
     return path;
 }
 
+std::string variableExportName(std::string_view id)
+{
+    return "__bpVar_" + std::string(id);
+}
+
+std::string variableCellName(std::string_view file, std::string_view id)
+{
+    std::string name = "__bpV__";
+    for (const char c : file) {
+        const auto value = static_cast<unsigned char>(c);
+        name += (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || (value >= '0' && value <= '9')
+                    ? c
+                    : '_';
+    }
+    return name + "__" + std::string(id);
+}
+
 }
 
 namespace {
@@ -342,6 +359,11 @@ std::string importedFileOf(const Node& node)
     if (node.type == "call.library" || node.type == "call.blueprint") {
         return textData(node, "file");
     }
+    if (node.type == "var.get" || node.type == "var.set") {
+        const std::optional<std::pair<std::string, std::string>> ref =
+            blueprintVariableOf(textData(node, "blueprintVar"));
+        return ref ? ref->first : std::string();
+    }
     if (node.type == "event.codeDispatcher" || node.type == "call.codeDispatcher"
         || node.type == "bind.codeDispatcher" || node.type == "unbind.codeDispatcher") {
         return textData(node, "file", kCodeLibrary);
@@ -365,8 +387,17 @@ std::string importedFileOf(const Node& node)
 void emitImports(Build& b)
 {
     std::set<std::string, std::less<>> files;
+    std::set<std::pair<std::string, std::string>> variableFiles;
     for (const Graph& graph : b.asset.graphs) {
         for (const Node& node : graph.nodes) {
+            if (node.type == "var.get" || node.type == "var.set") {
+                const std::optional<std::pair<std::string, std::string>> ref =
+                    blueprintVariableOf(textData(node, "blueprintVar"));
+                if (ref && ref->first != b.module) {
+                    variableFiles.insert(*ref);
+                }
+                continue;
+            }
             const std::string file = importedFileOf(node);
             if (!file.empty() && file != b.module) {
                 files.insert(file);
@@ -379,15 +410,30 @@ void emitImports(Build& b)
         b.imports.emplace(file, name);
         put(b, "import * as " + name + " from " + jsString(detail::relativeModule(b.module, file)) + ";");
     }
+    for (const auto& [file, id] : variableFiles) {
+        put(b, "import { " + detail::variableExportName(id) + " as " + detail::variableCellName(file, id) + " } from "
+                + jsString(detail::relativeModule(b.module, file)) + ";");
+    }
 }
 
 void emitVariables(Build& b)
 {
+    const bool exported = b.asset.scope == Scope::Global;
     for (const Variable& variable : b.asset.variables) {
         if (!validName(variable.name)) {
             continue;
         }
         put(b, "let " + variable.name + " = " + variableInit(b, variable) + ";");
+        if (exported && variable.isPublic) {
+            const std::string cell = detail::variableCellName(b.module, variable.id);
+            put(b, "const " + cell + " = {");
+            ++b.depth;
+            put(b, "get value() { return " + variable.name + "; },");
+            put(b, "set value(__v) { " + variable.name + " = __v; },");
+            --b.depth;
+            put(b, "};");
+            put(b, "export { " + cell + " as " + detail::variableExportName(variable.id) + " };");
+        }
     }
 }
 
@@ -1510,6 +1556,9 @@ std::vector<std::string> blueprintModules(const std::filesystem::path& folder, s
     };
     scan("");
     scan("controls");
+    scan(std::string(kKeyFolder));
+    scan(std::string(kGlobalFolder));
+    scan(std::string(kLibraryFolder));
     std::ranges::sort(modules);
     modules.erase(std::unique(modules.begin(), modules.end()), modules.end());
     return modules;

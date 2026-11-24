@@ -5,6 +5,7 @@
 #include "TimelineShared.h"
 
 #include "gs/bp/Api.h"
+#include "gs/bp/Context.h"
 #include "gs/bp/Literals.h"
 #include "gs/bp/Nodes.h"
 #include "gs/bp/Types.h"
@@ -280,6 +281,10 @@ std::string variableRef(const nlohmann::json& data)
     const std::string local = textMember(data, "variable");
     if (!local.empty()) {
         return local;
+    }
+    const std::string shared = textMember(data, "blueprintVar");
+    if (!shared.empty()) {
+        return "bpvar." + shared;
     }
     const std::string profile = textMember(data, "profileVar");
     if (!profile.empty()) {
@@ -810,6 +815,10 @@ Json nodeFields(const Asset& asset, const Graph& graph, const Node& node, const 
         for (const ProfileVariable& each : context.vars) {
             variable["choices"].push_back(
                 choiceOf("vars." + each.id, each.name + " · " + say(context, "badge:global")));
+        }
+        for (const BlueprintVariable& each : context.blueprintVars) {
+            variable["choices"].push_back(choiceOf("bpvar." + blueprintVariableRef(each.file, each.id),
+                                                  each.name + " · " + say(context, "badge:shared")));
         }
         fields.push_back(std::move(variable));
     } else if (type == "machine.state") {
@@ -1872,9 +1881,12 @@ FieldResult editDataField(Asset& asset, Graph& graph, std::string_view nodeId, c
     if ((type == "var.get" || type == "var.set") && name == "variable") {
         const std::string text = value.is_string() ? value.get<std::string>() : std::string();
         node->data.erase("variable");
+        node->data.erase("blueprintVar");
         node->data.erase("profileVar");
         node->data.erase("globalVar");
-        if (text.starts_with("vars.")) {
+        if (text.starts_with("bpvar.")) {
+            node->data["blueprintVar"] = text.substr(6);
+        } else if (text.starts_with("vars.")) {
             node->data["profileVar"] = text.substr(5);
         } else if (text.starts_with("globals.")) {
             node->data["globalVar"] = text.substr(8);

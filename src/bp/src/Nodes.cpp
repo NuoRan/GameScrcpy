@@ -7,6 +7,7 @@
 
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
+#include "gs/bp/Context.h"
 #include "gs/bp/Types.h"
 
 #include <algorithm>
@@ -1477,6 +1478,7 @@ bool Maker::variables()
     std::string name;
     bool found = false;
     const std::string variable = dataText(n, "variable");
+    const std::string shared = dataText(n, "blueprintVar");
     const std::string profile = dataText(n, "profileVar");
     const std::string global = dataText(n, "globalVar");
     if (!variable.empty()) {
@@ -1488,6 +1490,20 @@ bool Maker::variables()
             found = true;
         } else {
             name = variable;
+        }
+    } else if (!shared.empty()) {
+        const std::optional<std::pair<std::string, std::string>> ref = blueprintVariableOf(shared);
+        const auto entry = ref ? std::find_if(c.blueprintVars.begin(), c.blueprintVars.end(),
+                                              [&ref](const BlueprintVariable& item) {
+                                                  return item.file == ref->first && item.id == ref->second;
+                                              })
+                               : c.blueprintVars.end();
+        if (entry != c.blueprintVars.end()) {
+            name = entry->name;
+            type = entry->type.empty() ? "any" : entry->type;
+            found = true;
+        } else {
+            name = shared;
         }
     } else if (!profile.empty()) {
         const auto entry = std::find_if(c.vars.begin(), c.vars.end(),

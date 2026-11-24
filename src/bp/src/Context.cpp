@@ -5,6 +5,7 @@
 
 #include "gs/bp/Api.h"
 #include "gs/bp/Asset.h"
+#include "gs/bp/Folder.h"
 #include "gs/bp/Nodes.h"
 
 #include <gs/input/InputSource.h>
@@ -27,6 +28,17 @@ namespace {
 
 constexpr std::size_t kMostProfileBytes = std::size_t{1} << 20;
 constexpr std::size_t kMostLibraryBytes = std::size_t{4} << 20;
+
+std::string utf8Of(const std::filesystem::path& path)
+{
+    const std::u8string text = path.generic_u8string();
+    return {text.begin(), text.end()};
+}
+
+std::filesystem::path pathOf(std::string_view utf8)
+{
+    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
 
 bool readFile(const std::filesystem::path& path, std::size_t limit, std::string& out)
 {
@@ -472,18 +484,19 @@ std::vector<LoadedBlueprint> readBlueprints(const std::filesystem::path& folder,
     std::filesystem::recursive_directory_iterator entry(folder, failure);
     const std::filesystem::recursive_directory_iterator last;
     while (!failure && entry != last) {
-        if (entry->is_regular_file(failure) && entry->path().extension().string() == kExtension) {
+        std::error_code kind;
+        if (entry->is_regular_file(kind) && utf8Of(entry->path().extension()) == kExtension) {
             paths.push_back(entry->path());
         }
         entry.increment(failure);
     }
     std::sort(paths.begin(), paths.end(), [](const std::filesystem::path& left, const std::filesystem::path& right) {
-        return left.generic_string() < right.generic_string();
+        return left.generic_u8string() < right.generic_u8string();
     });
     std::vector<LoadedBlueprint> loaded;
     for (const std::filesystem::path& path : paths) {
         std::error_code relativeFailure;
-        const std::string relative = std::filesystem::relative(path, folder, relativeFailure).generic_string();
+        const std::string relative = utf8Of(std::filesystem::relative(path, folder, relativeFailure));
         if (relativeFailure || relative == skip) {
             continue;
         }
@@ -532,6 +545,32 @@ void readMacros(Context& context, const std::vector<LoadedBlueprint>& blueprints
             }
         }
     }
+}
+
+void readBlueprintVariables(Context& context, const std::vector<LoadedBlueprint>& blueprints)
+{
+    for (const LoadedBlueprint& blueprint : blueprints) {
+        if (blueprint.asset.scope == Scope::Global) {
+            for (const Variable& variable : blueprint.asset.variables) {
+                if (!variable.isPublic || variable.name.empty()) {
+                    continue;
+                }
+                context.blueprintVars.push_back(
+                    {.file = blueprint.file, .id = variable.id, .name = variable.name, .type = variable.type});
+            }
+        }
+        if (blueprint.asset.kind == AssetKind::Control && !blueprint.asset.control.empty()
+            && blueprint.file.starts_with(std::string(kKeyFolder) + "/")) {
+            context.keyFiles.push_back({.file = blueprint.file, .control = blueprint.asset.control});
+        }
+    }
+    std::sort(context.blueprintVars.begin(), context.blueprintVars.end(),
+              [](const BlueprintVariable& left, const BlueprintVariable& right) {
+                  return left.file == right.file ? left.id < right.id : left.file < right.file;
+              });
+    std::sort(context.keyFiles.begin(), context.keyFiles.end(), [](const KeyFile& left, const KeyFile& right) {
+        return left.control == right.control ? left.file < right.file : left.control < right.control;
+    });
 }
 
 void listInterfaces(Context& context, const std::filesystem::path& folder)
@@ -587,7 +626,9 @@ void readInterfaceImplementers(Context& context, const std::vector<LoadedBluepri
         if (blueprint.asset.kind != AssetKind::Control || blueprint.asset.interfaces.empty()) {
             continue;
         }
-        const std::string control = ownControlOf(blueprint.file);
+        const std::string control = blueprint.file.starts_with(std::string(kKeyFolder) + "/")
+                                      ? blueprint.asset.control
+                                      : ownControlOf(blueprint.file);
         if (control.empty()) {
             continue;
         }
@@ -620,13 +661,25 @@ void listFiles(Context& context, const std::filesystem::path& folder)
     std::filesystem::directory_iterator entry(folder / "controls", failure);
     const std::filesystem::directory_iterator last;
     while (!failure && entry != last) {
-        if (entry->is_regular_file(failure)) {
-            const std::string extension = entry->path().extension().string();
+        std::error_code kind;
+        if (entry->is_regular_file(kind)) {
+            const std::string extension = utf8Of(entry->path().extension());
             if (extension == ".ts" || extension == ".js" || extension == ".gsbp") {
-                context.files.push_back("controls/" + entry->path().filename().string());
+                context.files.push_back("controls/" + utf8Of(entry->path().filename()));
             }
         }
         entry.increment(failure);
+    }
+    failure.clear();
+    for (const std::string_view subfolder : {kKeyFolder, kGlobalFolder, kLibraryFolder}) {
+        for (std::filesystem::directory_iterator each(folder / pathOf(subfolder), failure); !failure && each != last;
+             each.increment(failure)) {
+            std::error_code kind;
+            if (each->is_regular_file(kind) && utf8Of(each->path().extension()) == kExtension) {
+                context.files.push_back(std::string(subfolder) + "/" + utf8Of(each->path().filename()));
+            }
+        }
+        failure.clear();
     }
     std::sort(context.files.begin(), context.files.end());
 }
@@ -659,6 +712,20 @@ std::string ownControlOf(std::string_view module)
         return {};
     }
     return std::string(rest.substr(0, dot));
+}
+
+std::string blueprintVariableRef(std::string_view file, std::string_view id)
+{
+    return std::string(file) + kBlueprintVariableSeparator + std::string(id);
+}
+
+std::optional<std::pair<std::string, std::string>> blueprintVariableOf(std::string_view ref)
+{
+    const std::size_t bar = ref.rfind(kBlueprintVariableSeparator);
+    if (bar == std::string_view::npos || bar == 0 || bar + 1 >= ref.size()) {
+        return std::nullopt;
+    }
+    return std::pair<std::string, std::string>{std::string(ref.substr(0, bar)), std::string(ref.substr(bar + 1))};
 }
 
 std::vector<External> externalsOf(const Asset& asset, std::string_view file)
@@ -710,7 +777,7 @@ std::vector<External> externalsOf(const Asset& asset, std::string_view file)
 void readComponentBase(Context& context, const std::filesystem::path& folder, std::string_view module)
 {
     std::string text;
-    if (!readFile(folder / std::string(module), kMostLibraryBytes, text)) {
+    if (!readFile(folder / pathOf(module), kMostLibraryBytes, text)) {
         return;
     }
     const ReadResult read = readAsset(text);
@@ -743,6 +810,9 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     context->labels = labels;
     context->fileName = std::string(module);
     context->ownControl = ownControlOf(module);
+    if (context->ownControl.empty() && module.starts_with(std::string(kKeyFolder) + "/")) {
+        context->ownControl = controlOfKeyFile(folder, module);
+    }
     readProfile(*context, folder);
     readResources(*context, folder);
     std::string code;
@@ -766,6 +836,7 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     }
     fillLatent(*context, blueprints);
     readMacros(*context, blueprints);
+    readBlueprintVariables(*context, blueprints);
     listInterfaces(*context, folder);
     readInterfaceImplementers(*context, blueprints);
     listFiles(*context, folder);

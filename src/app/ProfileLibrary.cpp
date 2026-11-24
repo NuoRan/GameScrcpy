@@ -5,6 +5,9 @@
 #include "InputHost.h"
 #include "TranslateNoop.h"
 
+#include <gs/bp/Asset.h>
+#include <gs/bp/Folder.h>
+#include <gs/bp/Migrate.h>
 #include <gs/ext/Archive.h>
 #include <gs/input/KeyHints.h>
 #include <gs/input/ProfileDiff.h>
@@ -1111,6 +1114,78 @@ void ProfileLibrary::openFolder() const
     QDesktopServices::openUrl(QUrl::fromLocalFile(folder()));
 }
 
+namespace {
+
+QVariantMap migrationResultOf(const bp::MigrationState& state)
+{
+    QVariantMap made;
+    made.insert(QStringLiteral("needed"), state.needed);
+    made.insert(QStringLiteral("done"), state.done);
+    made.insert(QStringLiteral("partial"), state.partial);
+    made.insert(QStringLiteral("backup"), toQString(state.backup));
+    made.insert(QStringLiteral("problem"), toQString(state.problem));
+    QStringList written;
+    for (const std::string& file : state.written) {
+        written.append(toQString(file));
+    }
+    QStringList removed;
+    for (const std::string& file : state.removed) {
+        removed.append(toQString(file));
+    }
+    QStringList problems;
+    for (const std::string& text : state.problems) {
+        problems.append(toQString(text));
+    }
+    QStringList skipped;
+    for (const std::string& text : state.skipped) {
+        skipped.append(toQString(text));
+    }
+    made.insert(QStringLiteral("written"), written);
+    made.insert(QStringLiteral("removed"), removed);
+    made.insert(QStringLiteral("problems"), problems);
+    made.insert(QStringLiteral("skipped"), skipped);
+    return made;
+}
+
+}
+
+QVariantMap ProfileLibrary::migrationState(const QString& id) const
+{
+    m_busy = false;
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->readOnly() || entry->folder.empty()) {
+        return {};
+    }
+    return migrationResultOf(bp::migrationState(entry->folder));
+}
+
+QVariantMap ProfileLibrary::migrate(const QString& id)
+{
+    m_busy = false;
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->readOnly() || entry->folder.empty()) {
+        return {};
+    }
+    const QVariantMap made = migrationResultOf(bp::migrateProfile(entry->folder));
+    reload();
+    return made;
+}
+
+QVariantMap ProfileLibrary::undoMigration(const QString& id)
+{
+    m_busy = false;
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->readOnly() || entry->folder.empty()) {
+        return {};
+    }
+    std::string problem;
+    const bool undone = bp::restoreMigration(entry->folder, problem);
+    QVariantMap made = migrationResultOf(bp::migrationState(entry->folder));
+    made.insert(QStringLiteral("problem"), undone ? QString() : toQString(problem));
+    reload();
+    return made;
+}
+
 void ProfileLibrary::setExtensionProfiles(std::vector<ExtensionProfile> profiles)
 {
     if (profiles == m_extensionProfiles) {
@@ -1421,7 +1496,18 @@ std::string logicEntryOf(const std::filesystem::path& folder)
             return name;
         }
     }
-    return script::controlModules(folder).empty() ? std::string() : std::string("logic.ts");
+    std::error_code error;
+    const std::string start =
+        std::string(bp::kGlobalFolder) + "/" + bp::roleFileName(bp::FileRole::Start) + std::string(bp::kExtension);
+    if (std::filesystem::is_regular_file(folder / std::filesystem::path(std::u8string(start.begin(), start.end())),
+                                         error)) {
+        return start;
+    }
+    const std::string keys(bp::kKeyFolder);
+    const bool parts =
+        !script::controlModules(folder).empty() ||
+        std::filesystem::is_directory(folder / std::filesystem::path(std::u8string(keys.begin(), keys.end())), error);
+    return parts ? std::string("logic.ts") : std::string();
 }
 
 ProfileChoice chooseForApp(const ProfileLibrary& library,

@@ -2,6 +2,8 @@
 #include "CodeTypes.h"
 #include "Families.h"
 
+#include "gs/bp/Context.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -924,6 +926,15 @@ std::string boolText(bool value)
 void emitAssign(Build& b, const Graph& graph, const Node& node, const std::string& value)
 {
     const std::string variable = textData(node, "variable");
+    if (variable.empty()) {
+        const std::optional<std::pair<std::string, std::string>> shared =
+            blueprintVariableOf(textData(node, "blueprintVar"));
+        if (shared) {
+            put(b, "const __v = " + value + ";");
+            put(b, variableCellName(shared->first, shared->second) + ".value = __v;");
+            return;
+        }
+    }
     if (!variable.empty()) {
         const Graph* owner = nullptr;
         const Variable* found = findVariable(b.asset, variable, &owner);
@@ -1240,6 +1251,17 @@ std::string inExpr(Build& b, const Graph& graph, const Node& node, std::string_v
         const std::string type = spec == nullptr ? "any" : spec->type;
         const auto found = node.values.find(std::string(pin));
         if (found != node.values.end() && !found->is_null()) {
+            if (found->is_object() && found->contains("fromControl") && (*found)["fromControl"].is_string()) {
+                std::string control = (*found)["fromControl"].get<std::string>();
+                if (control.empty()) {
+                    control = b.context.ownControl;
+                }
+                if (control.empty()) {
+                    errorAt(b, "bp.needControl", graph.id, node.id, pin, "This block has no component yet");
+                    return defaultOf(b, type);
+                }
+                return "globalThis.controls[" + jsString(control) + "].position";
+            }
             return literalOf(b, type, *found);
         }
         if (spec != nullptr && !spec->defaultValue.is_null()) {
@@ -1261,6 +1283,11 @@ std::string varRead(Build& b, const Graph& graph, const Node& node)
 {
     const std::string variable = textData(node, "variable");
     if (variable.empty()) {
+        const std::optional<std::pair<std::string, std::string>> shared =
+            blueprintVariableOf(textData(node, "blueprintVar"));
+        if (shared) {
+            return variableCellName(shared->first, shared->second) + ".value";
+        }
         const std::string profile = textData(node, "profileVar");
         if (!profile.empty()) {
             return "globalThis.vars[" + jsString(profile) + "].value";
@@ -1288,6 +1315,11 @@ std::string varTarget(Build& b, const Graph& graph, const Node& node)
 {
     const std::string variable = textData(node, "variable");
     if (variable.empty()) {
+        const std::optional<std::pair<std::string, std::string>> shared =
+            blueprintVariableOf(textData(node, "blueprintVar"));
+        if (shared) {
+            return variableCellName(shared->first, shared->second) + ".value";
+        }
         const std::string profile = textData(node, "profileVar");
         if (!profile.empty()) {
             return "globalThis.vars[" + jsString(profile) + "].value";
