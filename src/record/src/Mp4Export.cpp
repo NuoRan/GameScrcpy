@@ -132,10 +132,11 @@ std::vector<Segment> segmentsOf(MediaReader& reader)
             if (repeated && repeated->session == header->session) {
                 if (open && open->frames > 0 && header->ptsUs < open->lastPts) {
                     log::info(kLog,
-                              "the picture starts again at {} ms, {}, so the rest is a video of its own",
-                              header->ptsUs / 1000, open->lastPts / 1000);
+                              "the picture starts again at {} ms, {} ms earlier than the picture before, so the rest "
+                              "is a video of its own",
+                              header->ptsUs / 1000, (open->lastPts - header->ptsUs) / 1000);
                     close(repeated->start);
-                    open = Segment{.info = repeated->info, .session = repeated->session, .start = repeated->start};
+                    open = std::move(repeated);
                 }
                 repeated.reset();
             }

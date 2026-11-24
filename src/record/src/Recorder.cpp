@@ -42,6 +42,8 @@ struct Track {
     bool configured = false;
     bool keyed = false;
     bool written = false;
+    bool repeated = false;
+    bool frameSeen = false;
     std::size_t frames = 0;
     std::optional<std::int64_t> latestPtsUs;
     std::optional<std::int64_t> keyPtsUs;
@@ -70,6 +72,7 @@ struct Recorder::State {
     int width = 0;
     int height = 0;
     std::size_t videoSessions = 0;
+    std::optional<std::int64_t> lastVideoPtsUs;
     std::jthread writer;
 
     [[nodiscard]] Microseconds now() const { return clock->now() - start; }
@@ -225,12 +228,13 @@ void Recorder::video(const protocol::MediaPacket& packet)
     switch (packet.header.kind) {
     case protocol::MediaKind::Session: {
         const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session);
-        const bool again = info != nullptr && track.session &&
-                           *track.session == packet.header.session && state.videoInfo &&
-                           *state.videoInfo == *info;
+        const bool again = info != nullptr && track.session && *track.session == packet.header.session &&
+                           state.videoInfo && *state.videoInfo == *info;
         track.session = packet.header.session;
         track.configured = false;
         track.keyed = false;
+        track.repeated = again;
+        track.frameSeen = false;
         track.latestPtsUs.reset();
         track.keyPtsUs.reset();
         track.askedPtsUs.reset();
@@ -258,6 +262,13 @@ void Recorder::video(const protocol::MediaPacket& packet)
         if (!track.configured || packet.header.session != *track.session) {
             return;
         }
+        if (track.repeated && !track.frameSeen && state.lastVideoPtsUs &&
+            packet.header.ptsUs < *state.lastVideoPtsUs) {
+            ++state.videoSessions;
+            track.repeated = false;
+        }
+        track.frameSeen = true;
+        state.lastVideoPtsUs = packet.header.ptsUs;
         track.latestPtsUs = packet.header.ptsUs;
         if (packet.header.keyFrame) {
             track.keyed = true;

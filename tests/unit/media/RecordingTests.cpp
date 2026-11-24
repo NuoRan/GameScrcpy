@@ -780,6 +780,38 @@ TEST_CASE("R10: a recording counts a video session again only when the picture r
     CHECK(summary.height == 640);
 }
 
+TEST_CASE("R11: a recording counts a video session again when the same description comes back with an earlier picture "
+          "time")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            first = first < 0 ? packet.header.ptsUs : first;
+        }
+    }
+    REQUIRE(first > 0);
+    const Folder root;
+    auto started = record::Recorder::start(record::RecorderOptions{
+        .folder = root.path() / "restarted.gsrec", .clock = std::make_shared<ManualClock>()});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    for (const MediaPacket& packet : packets) {
+        recorder->video(packet);
+    }
+    for (const MediaPacket& packet : packets) {
+        MediaPacket restarted = packet;
+        if (restarted.header.kind == MediaKind::Frame) {
+            restarted.header.ptsUs -= first;
+        }
+        recorder->video(restarted);
+    }
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problem.empty());
+    CHECK(summary.videoSessions == 2);
+}
+
 TEST_CASE("R10: MP4 export keeps every loop of the same video session in one video")
 {
     const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
