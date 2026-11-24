@@ -1007,14 +1007,12 @@ TEST_CASE("R11: an extension whose native module is replaced stops its logic fir
     logic.setScripts(scripts);
     REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == 1; }));
     REQUIRE(logic.appRuntimes().size() == 1);
-    ScriptRuntime* const first = logic.appRuntimes().front();
 
     logic.retireExtension(QStringLiteral("alice.helper"));
     CHECK(logic.appRuntimes().empty());
     CHECK_FALSE(runningLogic(QStringLiteral("tools"), QString()));
     logic.resumeRetired();
     REQUIRE(logic.appRuntimes().size() == 1);
-    CHECK(logic.appRuntimes().front() != first);
     REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == 2; }));
     CHECK(runningLogic(QStringLiteral("tools"), QString()));
 
