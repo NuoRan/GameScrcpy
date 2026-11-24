@@ -7683,7 +7683,24 @@
     <message>
         <source>Screen Press</source>
         <translation>屏幕按下</translation>
-    </message></context>
+    </message>
+    <message>
+        <source>The blueprint is not ready</source>
+        <translation>蓝图还没准备好</translation>
+    </message>
+    <message>
+        <source>“%1” is not a type for the pin “%2”</source>
+        <translation>“%1”不是引脚“%2”的类型</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>拆分</translation>
+    </message>
+    <message>
+        <source>Set members</source>
+        <translation>设置成员</translation>
+    </message>
+</context>
 <context>
     <name>BlueprintCanvas</name>
     <message>
