@@ -1071,8 +1071,6 @@ Item {
             Menu {
                 id: keymapMenu
 
-                readonly property int firstProfile: 4
-
                 y: keymapMenuButton.height + Theme.space.xs
                 onClosed: {
                     if (!internal.focusStart)
@@ -1128,6 +1126,8 @@ Item {
                 MenuSeparator {}
 
                 Item {
+                    id: profileAnchor
+
                     implicitWidth: profileLabel.implicitWidth + 2 * (Theme.space.sm + Theme.space.xxs)
                     implicitHeight: Theme.size.pill + Theme.space.xs
 
@@ -1166,7 +1166,15 @@ Item {
                         onTriggered: DeviceManager.useProfile(overlay.serial, modelData.id)
                     }
 
-                    onObjectAdded: (index, object) => keymapMenu.insertItem(keymapMenu.firstProfile + index, object as Item)
+                    onObjectAdded: (index, object) => {
+                        for (let at = 0; at < keymapMenu.count; ++at) {
+                            if (keymapMenu.itemAt(at) === profileAnchor) {
+                                keymapMenu.insertItem(at + 1 + index, object as Item)
+                                return
+                            }
+                        }
+                        keymapMenu.addItem(object as Item)
+                    }
                     onObjectRemoved: (index, object) => keymapMenu.removeItem(object as Item)
                 }
 

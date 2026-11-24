@@ -389,8 +389,7 @@ Item {
                                         iconName: "copy"
                                         text: qsTr("Copy to my tasks")
                                         onTriggered: {
-                                            page.chosen = card.modelData.id
-                                            taskSettings.askCopy()
+                                            taskSettings.askCopy(card.modelData)
                                         }
                                     }
 
@@ -405,8 +404,7 @@ Item {
                                         danger: true
                                         text: qsTr("Delete…")
                                         onTriggered: {
-                                            page.chosen = card.modelData.id
-                                            taskSettings.confirmRemoval()
+                                            taskSettings.confirmRemoval(card.modelData)
                                         }
                                     }
                                 }

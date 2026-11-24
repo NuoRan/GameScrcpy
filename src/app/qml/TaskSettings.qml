@@ -39,14 +39,17 @@ Item {
         return settings.task.phones.length === 0 && settings.mirrors.length === 1 && settings.mirrors[0].serial === serial
     }
 
-    function confirmRemoval() {
-        if (settings.task !== null && !settings.readOnly)
-            removal.open()
+    function confirmRemoval(task: var) {
+        if (task === null || task.readOnly === true)
+            return
+        removal.removalTask = task
+        removal.open()
     }
 
-    function askCopy() {
-        if (settings.task !== null)
-            copyToMine.ask("task", settings.task.id, settings.task.name)
+    function askCopy(task: var) {
+        if (task === null)
+            return
+        copyToMine.ask("task", task.id, task.name)
     }
 
     function togglePhone(serial: string, on: bool) {
@@ -335,19 +338,23 @@ Item {
                     enabled: !settings.readOnly
                     dense: true
                     mono: true
-                    showsMessage: false
                     value: settings.task !== null ? settings.task.time : ""
                     validator: RegularExpressionValidator {
                         regularExpression: /^([01][0-9]|2[0-3]):[0-5][0-9]$/
                     }
                     Accessible.name: qsTr("Start time")
+                    onTextEdited: errorText = ""
+                    onValueChanged: errorText = ""
                     onEdited: entered => {
                         if (settings.task === null)
                             return
-                        if (acceptableInput)
+                        if (acceptableInput) {
+                            timeField.errorText = ""
                             TaskLibrary.setSchedule(settings.task.id, settings.task.schedule, entered)
-                        else
+                        } else {
                             timeField.revert()
+                            timeField.errorText = qsTr("Use 24-hour time, such as 09:30")
+                        }
                     }
                 }
             }
@@ -536,7 +543,7 @@ Item {
                     visible: settings.task !== null && settings.task.readOnly === true
                     iconName: "copy"
                     text: qsTr("Copy to my tasks")
-                    onTriggered: settings.askCopy()
+                    onTriggered: settings.askCopy(settings.task)
                 }
 
                 MenuItem {
@@ -567,7 +574,7 @@ Item {
                     iconName: "trash-2"
                     danger: true
                     text: qsTr("Delete…")
-                    onTriggered: settings.confirmRemoval()
+                    onTriggered: settings.confirmRemoval(settings.task)
                 }
             }
         }
@@ -576,15 +583,19 @@ Item {
     Dialog {
         id: removal
 
-        title: qsTr("Delete %1?").arg(settings.task !== null ? settings.task.name : "")
+        objectName: "removeTaskDialog"
+        property var removalTask: null
+
+        title: qsTr("Delete %1?").arg(removal.removalTask !== null ? removal.removalTask.name : "")
         acceptText: qsTr("Delete")
         danger: true
         onAccepted: {
-            const id = settings.task.id
+            const id = removal.removalTask.id
             DeviceManager.stopTask(id, "")
             if (!TaskLibrary.remove(id))
                 settings.notify(qsTr("The task could not be deleted"), "bad")
         }
+        onClosed: removal.removalTask = null
 
         Text {
             width: parent.width
