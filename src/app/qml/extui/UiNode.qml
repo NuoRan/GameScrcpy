@@ -12,7 +12,12 @@ Item {
 
     property var host: null
     property var path: []
-    readonly property var node: root.host !== null ? root.host.nodeAt(root.path) : null
+    readonly property var node: {
+        let found = root.host !== null ? root.host.tree ?? null : null
+        for (let at = 0; found !== null && at < root.path.length; ++at)
+            found = (found.children ?? [])[root.path[at]] ?? null
+        return found
+    }
     readonly property string type: root.node?.type ?? ""
     readonly property string nodeId: root.node?.id ?? ""
     readonly property string title: root.node?.title ?? ""
@@ -360,45 +365,18 @@ Item {
                 TextField {
                     id: field
 
-                    property string sent
-
-                    function sync() {
-                        field.text = root.node?.value ?? ""
-                        field.sent = field.text
-                    }
-
-                    function report() {
-                        if (field.text === field.sent)
-                            return
-                        field.sent = field.text
-                        root.send("change", field.text)
-                    }
-
                     objectName: "nodeField"
                     width: parent.width
                     enabled: root.usable
                     maximumLength: 4000
                     placeholderText: root.node?.placeholder ?? ""
+                    value: root.node?.value ?? ""
                     Accessible.name: root.title !== "" ? root.title : field.placeholderText
-                    Component.onCompleted: field.sync()
-                    onEditingFinished: field.report()
+                    onEdited: text => root.send("change", text)
                     onAccepted: {
-                        field.report()
-                        root.send("submit", field.text)
+                        const entered = field.text
+                        root.send("submit", entered)
                         root.release()
-                    }
-                    Keys.onEscapePressed: {
-                        field.sync()
-                        root.release()
-                    }
-                }
-
-                Connections {
-                    target: root
-
-                    function onNodeChanged() {
-                        if (!field.activeFocus)
-                            field.sync()
                     }
                 }
 
@@ -406,8 +384,8 @@ Item {
                     target: root.host
 
                     function onCommitting() {
-                        if (field.activeFocus)
-                            field.report()
+                        if (field.activeFocus && field.text !== (root.node?.value ?? ""))
+                            root.send("change", field.text)
                     }
                 }
             }
@@ -441,6 +419,7 @@ Item {
                     width: Theme.size.numberFieldWide
                     enabled: root.usable
                     unit: root.node?.unit ?? ""
+                    value: root.node?.value ?? 0
                     numbers: NumberScale {
                         minimum: root.node?.min ?? -Infinity
                         maximum: root.node?.max ?? Infinity
@@ -448,21 +427,8 @@ Item {
                         decimals: root.decimalsOf([root.node?.value, root.node?.min, root.node?.max, root.node?.step])
                     }
                     Accessible.name: root.title
-                    Component.onCompleted: number.value = root.node?.value ?? 0
-                    onSubmitted: picked => {
-                        number.value = picked
-                        root.send("change", picked)
-                    }
+                    onSubmitted: picked => root.send("change", picked)
                     onAccepted: root.release()
-                }
-
-                Connections {
-                    target: root
-
-                    function onNodeChanged() {
-                        if (!number.activeFocus)
-                            number.value = root.node?.value ?? 0
-                    }
                 }
 
                 Connections {
@@ -488,11 +454,12 @@ Item {
             Switch {
                 id: toggle
 
+                objectName: "nodeToggle"
                 y: (parent.height - toggle.height) / 2
                 enabled: root.usable
                 focusPolicy: Qt.TabFocus
                 Accessible.name: root.title
-                Component.onCompleted: toggle.checked = root.node?.value === true
+                checked: root.node?.value === true
                 onToggled: on => root.send("change", on)
             }
 
@@ -512,14 +479,6 @@ Item {
                 TapHandler {
                     enabled: root.usable
                     onTapped: root.send("change", toggle.checked !== true)
-                }
-            }
-
-            Connections {
-                target: root
-
-                function onNodeChanged() {
-                    toggle.checked = root.node?.value === true
                 }
             }
         }
@@ -548,35 +507,17 @@ Item {
                 Select {
                     id: choice
 
-                    property var titles: []
-
-                    function sync() {
-                        const options = root.node?.options ?? []
-                        const wanted = options.map(option => option.title)
-                        if (JSON.stringify(wanted) !== JSON.stringify(choice.titles))
-                            choice.titles = wanted
-                        const value = root.node?.value ?? ""
-                        choice.currentIndex = options.findIndex(option => option.id === value)
-                    }
-
+                    objectName: "nodeChoice"
                     width: parent.width
                     enabled: root.usable
                     focusPolicy: Qt.TabFocus
-                    model: choice.titles
+                    model: (root.node?.options ?? []).map(option => option.title)
+                    currentIndex: (root.node?.options ?? []).findIndex(option => option.id === (root.node?.value ?? ""))
                     Accessible.name: root.title
-                    Component.onCompleted: choice.sync()
                     onActivated: index => {
                         const option = (root.node?.options ?? [])[index]
                         if (option !== undefined)
                             root.send("change", option.id)
-                    }
-                }
-
-                Connections {
-                    target: root
-
-                    function onNodeChanged() {
-                        choice.sync()
                     }
                 }
             }
@@ -607,42 +548,21 @@ Item {
                 Slider {
                     id: slider
 
-                    property real sent: NaN
+                    objectName: "nodeSlider"
                     readonly property int decimals: Math.max(root.decimalsOf([root.node?.min, root.node?.max,
                                                                               root.node?.step]),
                                                              slider.to - slider.from <= 1 ? 2 : 0)
 
-                    function sync() {
-                        slider.from = root.node?.min ?? 0
-                        slider.to = root.node?.max ?? 1
-                        slider.stepSize = root.node?.step ?? 0
-                        slider.value = root.node?.value ?? slider.from
-                        slider.sent = slider.value
-                    }
-
-                    function report(value: real) {
-                        if (value === slider.sent)
-                            return
-                        slider.sent = value
-                        root.send("change", value)
-                    }
-
                     width: parent.width
                     enabled: root.usable
                     focusPolicy: Qt.TabFocus
+                    from: root.node?.min ?? 0
+                    to: root.node?.max ?? 1
+                    stepSize: root.node?.step ?? 0
+                    value: root.node?.value ?? slider.from
                     valueText: slider.shownValue.toFixed(slider.decimals)
                     Accessible.name: root.title
-                    Component.onCompleted: slider.sync()
-                    onValueEdited: value => slider.report(value)
-                }
-
-                Connections {
-                    target: root
-
-                    function onNodeChanged() {
-                        if (!slider.pressed)
-                            slider.sync()
-                    }
+                    onValueEdited: value => root.send("change", value)
                 }
             }
         }

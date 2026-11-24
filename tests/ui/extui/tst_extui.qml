@@ -21,13 +21,6 @@ Item {
 
             signal committing()
 
-            function nodeAt(path) {
-                let found = panelHost.tree
-                for (let at = 0; found !== null && at < path.length; ++at)
-                    found = (found.children ?? [])[path[at]] ?? null
-                return found
-            }
-
             function send(kind, id, value) {
                 panelHost.sent = panelHost.sent.concat([[kind, id, value]])
             }
@@ -278,6 +271,48 @@ Item {
             keyClick("0")
             mouseClick(button)
             compare(JSON.stringify(node.host.sent), JSON.stringify([["change", "rate", 60], ["click", "apply", null]]))
+            drop(node)
+        }
+
+        function test_R11_everyPartFollowsItsOwnValueAndSendsOneChange() {
+            const node = settle(make({ type: "column", children: [
+                { type: "field", id: "name", title: "Name", value: "Old" },
+                { type: "number", id: "rate", title: "Rate", value: 30, min: 1, max: 120 },
+                { type: "toggle", id: "flag", title: "Flag", value: false },
+                { type: "choice", id: "pick", title: "Pick", value: "a",
+                  options: [{ id: "a", title: "A" }, { id: "b", title: "B" }] },
+                { type: "slider", id: "level", title: "Level", value: 20, min: 0, max: 100, step: 1 }
+            ] }))
+            const field = findChild(node, "nodeField")
+            const number = findChild(node, "nodeNumber")
+            const toggle = findChild(node, "nodeToggle")
+            const choice = findChild(node, "nodeChoice")
+            const slider = findChild(node, "nodeSlider")
+            verify(field !== null)
+            verify(number !== null)
+            verify(toggle !== null)
+            verify(choice !== null)
+            verify(slider !== null)
+            compare(field.value, "Old")
+            compare(number.value, 30)
+            compare(toggle.checked, false)
+            compare(choice.currentIndex, 0)
+            compare(slider.value, 20)
+
+            node.host.tree = { type: "column", children: [
+                { type: "field", id: "name", title: "Name", value: "New" },
+                { type: "number", id: "rate", title: "Rate", value: 60, min: 1, max: 120 },
+                { type: "toggle", id: "flag", title: "Flag", value: true },
+                { type: "choice", id: "pick", title: "Pick", value: "b",
+                  options: [{ id: "a", title: "A" }, { id: "b", title: "B" }] },
+                { type: "slider", id: "level", title: "Level", value: 80, min: 0, max: 100, step: 1 }
+            ] }
+            tryCompare(field, "value", "New")
+            tryCompare(number, "value", 60)
+            tryCompare(toggle, "checked", true)
+            tryCompare(choice, "currentIndex", 1)
+            tryCompare(slider, "value", 80)
+            compare(JSON.stringify(node.host.sent), "[]")
             drop(node)
         }
 
