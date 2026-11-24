@@ -1021,7 +1021,8 @@ if(GS_BUILD_APP)
     gs_apply_compiler_policy(gs_controls_tests)
     add_test(NAME gs_controls_tests
         COMMAND gs_controls_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
-    set_tests_properties(gs_controls_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_controls_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK qml_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
                                  ui/tours/tst_tour_menu.qml)
@@ -1037,7 +1038,8 @@ if(GS_BUILD_APP)
     gs_apply_compiler_policy(gs_tour_tests)
     add_test(NAME gs_tour_tests
         COMMAND gs_tour_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
-    set_tests_properties(gs_tour_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_tour_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK qml_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml)
     target_link_libraries(gs_keymap_tests PRIVATE
@@ -1053,7 +1055,8 @@ if(GS_BUILD_APP)
     add_test(NAME gs_keymap_tests
         COMMAND gs_keymap_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/keymap/standin")
-    set_tests_properties(gs_keymap_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_keymap_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK qml_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_extui_tests ui/extui/ExtuiTests.cpp ui/extui/tst_extui.qml)
     target_link_libraries(gs_extui_tests PRIVATE
@@ -1069,7 +1072,8 @@ if(GS_BUILD_APP)
     add_test(NAME gs_extui_tests
         COMMAND gs_extui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/extui/standin")
-    set_tests_properties(gs_extui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_extui_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK qml_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_app_ui_tests ui/app/AppUiTests.cpp ui/app/tst_about.qml ui/app/tst_caption_button.qml
                                    ui/app/tst_disclaimer.qml ui/app/tst_example_cards.qml
@@ -1094,7 +1098,8 @@ if(GS_BUILD_APP)
     add_test(NAME gs_app_ui_tests
         COMMAND gs_app_ui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/app/standin")
-    set_tests_properties(gs_app_ui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_app_ui_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK qml_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     find_package(Qt6 6.10 REQUIRED COMPONENTS Test)
     add_executable(gs_shortcut_tests
@@ -1114,7 +1119,8 @@ if(GS_BUILD_APP)
     target_link_libraries(gs_shortcut_tests PRIVATE gs::doctest gs::protocol Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
     gs_apply_compiler_policy(gs_shortcut_tests)
     add_test(NAME gs_shortcut_tests COMMAND gs_shortcut_tests)
-    set_tests_properties(gs_shortcut_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_shortcut_tests PROPERTIES RESOURCE_LOCK qml_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_mirror_input_tests
         unit/app/FrameSlotRouteTests.cpp
@@ -1148,7 +1154,8 @@ if(GS_BUILD_APP)
     )
     gs_apply_compiler_policy(gs_mirror_input_tests)
     add_test(NAME gs_mirror_input_tests COMMAND gs_mirror_input_tests)
-    set_tests_properties(gs_mirror_input_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_mirror_input_tests PROPERTIES RESOURCE_LOCK gpu_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
     target_sources(gs_mirror_input_tests PRIVATE unit/app/AcceptanceMirrorTests.cpp)
 
     add_executable(gs_video_render_probe
@@ -1171,6 +1178,8 @@ if(GS_BUILD_APP)
                 --second-window)
     add_test(NAME gs_video_render_quality
         COMMAND gs_video_render_probe --nv12-pattern --check-quality)
+    set_tests_properties(gs_video_render_probe gs_video_render_sharpness gs_video_render_filters
+        gs_video_render_shared gs_video_render_quality PROPERTIES RESOURCE_LOCK gpu_window)
 
     add_executable(gs_persist_writer
         stability/PersistedFiles.cpp
@@ -1278,6 +1287,7 @@ if(GS_BUILD_APP)
         LABELS endurance
         TIMEOUT 900
         SKIP_RETURN_CODE 77
+        RUN_SERIAL TRUE
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}"
     )
     add_test(NAME gs_endurance
@@ -1285,6 +1295,7 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_endurance PROPERTIES
         LABELS "endurance;weekly"
         TIMEOUT 14400
+        RUN_SERIAL TRUE
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}"
     )
 
@@ -1417,5 +1428,6 @@ if(GS_BUILD_APP)
     gs_apply_compiler_policy(gs_blueprint_ui_tests)
     add_test(NAME gs_blueprint_ui_tests
         COMMAND gs_blueprint_ui_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
-    set_tests_properties(gs_blueprint_ui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    set_tests_properties(gs_blueprint_ui_tests PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE RESOURCE_LOCK qml_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 endif()

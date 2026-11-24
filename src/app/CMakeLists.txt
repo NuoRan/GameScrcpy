@@ -690,12 +690,14 @@ if(GS_BUILD_TESTS)
     set_tests_properties(gs_app_smoke_clean PROPERTIES FIXTURES_SETUP gs_app_smoke_data)
     add_test(NAME gs_app_smoke COMMAND GameScrcpy --smoke-test)
     set_tests_properties(gs_app_smoke PROPERTIES TIMEOUT 60
+        RUN_SERIAL TRUE
         FIXTURES_REQUIRED gs_app_smoke_data
         ENVIRONMENT "GS_DATA_DIR=${CMAKE_CURRENT_BINARY_DIR}/smoke-data"
     )
     add_test(NAME gs_app_smoke_mirror COMMAND GameScrcpy --smoke-test
         --demo-device "${PROJECT_SOURCE_DIR}/tests/data/video/emulator_h264.media")
     set_tests_properties(gs_app_smoke_mirror PROPERTIES TIMEOUT 60
+        RUN_SERIAL TRUE
         FIXTURES_REQUIRED gs_app_smoke_data
         ENVIRONMENT "GS_DATA_DIR=${CMAKE_CURRENT_BINARY_DIR}/smoke-mirror-data"
     )
