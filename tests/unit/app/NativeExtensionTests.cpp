@@ -4644,16 +4644,24 @@ TEST_CASE("ADR-0112: a DLL cannot keep a value nested more than 64 levels deep i
     const auto key = [](std::string text) { return textValue(exthost::ValueType::String, std::move(text)); };
     const auto json = [](std::string text) { return textValue(exthost::ValueType::Json, std::move(text)); };
     std::string problem;
+    std::vector<double> callMs;
+    const auto timed = [&callMs](exthost::Module& module, std::string_view name,
+                                 std::vector<exthost::Value> values) {
+        const auto started = std::chrono::steady_clock::now();
+        exthost::CallResult result = callNode(module, name, std::move(values));
+        callMs.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+        return result;
+    };
     {
         exthost::HostedOptions options = hostedOptions(scratch);
         options.budget = std::chrono::seconds(10);
         std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(options, problem);
         REQUIRE_MESSAGE(module != nullptr, problem);
-        CHECK(callNode(*module, "remember", {key("fits"), json(nested(64))}).value.flag);
-        CHECK_FALSE(callNode(*module, "remember", {key("deep"), json(nested(65))}).value.flag);
-        CHECK_FALSE(callNode(*module, "remember", {key("deeper"), json(nested(30000))}).value.flag);
-        CHECK(callNode(*module, "recall", {key("fits")}).value.text == nested(64));
-        CHECK(callNode(*module, "recall", {key("deeper")}).value.text == "null");
+        CHECK(timed(*module, "remember", {key("fits"), json(nested(64))}).value.flag);
+        CHECK_FALSE(timed(*module, "remember", {key("deep"), json(nested(65))}).value.flag);
+        CHECK_FALSE(timed(*module, "remember", {key("deeper"), json(nested(30000))}).value.flag);
+        CHECK(timed(*module, "recall", {key("fits")}).value.text == nested(64));
+        CHECK(timed(*module, "recall", {key("deeper")}).value.text == "null");
         CHECK(module->crashes() == 0);
     }
 
@@ -4663,10 +4671,16 @@ TEST_CASE("ADR-0112: a DLL cannot keep a value nested more than 64 levels deep i
         {.dll = kTestDll, .store = file, .granted = {}, .services = nullptr, .budget = std::chrono::seconds(10)},
         problem);
     REQUIRE_MESSAGE(inside != nullptr, problem);
-    CHECK(callNode(*inside, "recall", {key("kept")}).value.text == "null");
-    CHECK_FALSE(callNode(*inside, "remember", {key("deep"), json(nested(30000))}).value.flag);
-    CHECK_FALSE(callNode(*inside, "remember", {key("kept"), json("2")}).value.flag);
-    CHECK(callNode(*inside, "recall", {key("kept")}).value.text == "null");
+    CHECK(timed(*inside, "recall", {key("kept")}).value.text == "null");
+    CHECK_FALSE(timed(*inside, "remember", {key("deep"), json(nested(30000))}).value.flag);
+    CHECK_FALSE(timed(*inside, "remember", {key("kept"), json("2")}).value.flag);
+    CHECK(timed(*inside, "recall", {key("kept")}).value.text == "null");
+
+    std::ranges::sort(callMs);
+    REQUIRE_FALSE(callMs.empty());
+    MESSAGE("a node call of this test took " << callMs.front() << " ms at the least, " << callMs[callMs.size() / 2]
+                                             << " ms at the median and " << callMs.back() << " ms at the most, over "
+                                             << callMs.size() << " calls");
 }
 
 TEST_CASE("ADR-0112: a list of devices or phones from a DLL nested more than 64 levels deep is left out, so that it "
