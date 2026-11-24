@@ -2666,7 +2666,7 @@ void McpTools::getFrame(quint64 call, const QJsonObject& given, Reply reply)
     schedule();
     const QPointer<McpTools> self(this);
     const bool asked = m_setup.devices.screenshot &&
-                       m_setup.devices.screenshot(phone->serial, [self, call](const QImage& image) {
+                       m_setup.devices.screenshot(phone->serial, [self, call](const QImage& image, const QString&) {
                            if (self == nullptr) {
                                return;
                            }

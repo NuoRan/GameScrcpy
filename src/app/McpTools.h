@@ -79,7 +79,7 @@ using McpFrameCapture = std::function<std::shared_ptr<const media::LumaSnapshot>
 
 struct McpDevices {
     std::function<std::vector<McpPhone>()> phones;
-    std::function<bool(const QString& serial, std::function<void(const QImage&)> done)> screenshot;
+    std::function<bool(const QString& serial, std::function<void(const QImage&, const QString&)> done)> screenshot;
     std::function<McpFrameCapture(const QString& serial)> frames;
     std::function<QString(const QString& serial, ScriptJob job, quint64& number)> startScript;
     std::function<void(quint64 number)> stopScript;

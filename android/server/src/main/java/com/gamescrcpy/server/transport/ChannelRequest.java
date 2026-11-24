@@ -12,5 +12,7 @@ public interface ChannelRequest {
 
     FrameEndpoint acceptFrames() throws IOException;
 
+    boolean answered();
+
     void reject(ErrorCode code, String message);
 }

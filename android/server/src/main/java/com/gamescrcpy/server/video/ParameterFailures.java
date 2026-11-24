@@ -6,7 +6,8 @@ import java.util.Set;
 final class ParameterFailures {
 
     enum Parameter {
-        BIT_RATE("a bit rate change"), KEY_FRAME("a key frame request"), PAUSE("a pause request");
+        BIT_RATE("a bit rate change"), KEY_FRAME("a key frame request"), PAUSE("a pause request"),
+        UNREADABLE_FRAME("an unreadable source frame");
 
         private final String description;
 

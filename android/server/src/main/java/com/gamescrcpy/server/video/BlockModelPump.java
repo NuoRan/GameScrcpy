@@ -101,6 +101,7 @@ final class BlockModelPump {
     private EncodingSession.Output inUse;
     private long dropped;
     private long skipped;
+    private long unreadable;
 
     BlockModelPump(Sink sink, Runner input, Timer timer, Clock clock, int maxInFlight, int maxFps) {
         this.sink = sink;
@@ -139,6 +140,15 @@ final class BlockModelPump {
                 return;
             }
             ++skipped;
+        }
+    }
+
+    void unreadableFrame() {
+        synchronized (lock) {
+            if (closed || stopped) {
+                return;
+            }
+            ++unreadable;
         }
     }
 
@@ -328,6 +338,12 @@ final class BlockModelPump {
     long skippedFrames() {
         synchronized (lock) {
             return skipped;
+        }
+    }
+
+    long unreadableFrames() {
+        synchronized (lock) {
+            return unreadable;
         }
     }
 

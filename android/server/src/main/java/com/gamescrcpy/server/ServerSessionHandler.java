@@ -16,6 +16,7 @@ import com.gamescrcpy.protocol.Messages.Notice;
 import com.gamescrcpy.protocol.Messages.ReceiverReport;
 import com.gamescrcpy.protocol.Messages.RequestAppIcon;
 import com.gamescrcpy.protocol.Messages.RequestAppList;
+import com.gamescrcpy.protocol.Messages.RequestFailed;
 import com.gamescrcpy.protocol.Messages.RequestKeyFrame;
 import com.gamescrcpy.protocol.Messages.RequestScreenshot;
 import com.gamescrcpy.protocol.Messages.Scroll;
@@ -44,6 +45,7 @@ import com.gamescrcpy.server.device.BulkRequests;
 import com.gamescrcpy.server.device.ClipboardSync;
 import com.gamescrcpy.server.device.DeviceStatusSampler;
 import com.gamescrcpy.server.device.ForegroundTracker;
+import com.gamescrcpy.server.device.MissingParts;
 import com.gamescrcpy.server.device.OrientationLock;
 import com.gamescrcpy.server.device.ScreenPower;
 import com.gamescrcpy.server.device.ScreenStateReporter;
@@ -108,6 +110,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
     private final Map<Integer, DisplaySnapshot> reported = new HashMap<>();
     private DisplayWatcher watcher;
     private final ControlWriter control = new ControlWriter();
+    private final MissingParts missing = new MissingParts(
+            (code, message) -> notice(NoticeLevel.WARNING, code, message));
+    private boolean displayReadFailed;
 
     ServerSessionHandler(VideoController video, int touchLeadMillis, boolean stayAwake) {
         this.video = video;
@@ -116,7 +121,9 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             clipboard = Clipboard.create();
         } catch (PlatformException e) {
-            Log.w("no clipboard: text beyond the keyboard cannot be typed, nor the clipboard shared", e);
+            missing.add(ErrorCode.CLIPBOARD_DENIED,
+                    "the clipboard cannot be reached, so text beyond the keyboard is typed character by character and "
+                            + "the clipboard is not shared", e);
         }
         this.clipboard = clipboard == null ? null : new ClipboardSync(clipboard, new ClipboardPeer());
         InputController created = null;
@@ -141,7 +148,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             screenPower = new ScreenPower(DisplayPower.create());
         } catch (PlatformException e) {
-            Log.w("the screen cannot be turned off while mirroring", e);
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE, "the screen cannot be turned off from the computer: "
+                    + e.getMessage(), e);
         }
         this.screen = screenPower;
         ScreenStateReporter stateReporter = null;
@@ -151,7 +159,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                     screenPower != null ? screenPower::forget : () -> { }, this::send);
             stateReporter.start();
         } catch (PlatformException | RuntimeException e) {
-            Log.w("the phone's screen state will not be reported", e);
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE,
+                    "the phone's screen state cannot be followed: " + e.getMessage(), e);
             if (stateReporter != null) {
                 stateReporter.close();
             }
@@ -162,14 +171,15 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             orientationLock = new OrientationLock(RotationLock.create());
         } catch (PlatformException e) {
-            Log.w("the orientation cannot be locked", e);
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE, "the orientation cannot be locked: " + e.getMessage(), e);
         }
         this.orientation = orientationLock;
         SystemSettings systemSettings = null;
         try {
             systemSettings = SystemSettings.create();
         } catch (PlatformException e) {
-            Log.w("the phone's system settings cannot be reached", e);
+            missing.add(ErrorCode.PERMISSION_DENIED, "the phone's settings cannot be read or written, so touches "
+                    + "cannot be shown and the phone cannot be kept awake: " + e.getMessage(), e);
         }
         ShowTouches showTouches = null;
         if (systemSettings != null) {
@@ -177,7 +187,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                 systemSettings.getSystem(SHOW_TOUCHES);
                 showTouches = new ShowTouches(touchSetting(systemSettings));
             } catch (PlatformException e) {
-                Log.w("touches cannot be shown on the phone, so latency cannot be measured with them", e);
+                missing.add(ErrorCode.PERMISSION_DENIED, "touches cannot be shown on the phone: " + e.getMessage(), e);
             }
         }
         this.touches = showTouches;
@@ -187,7 +197,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                 systemSettings.getGlobal(STAY_ON_WHILE_PLUGGED_IN);
                 stay = new StayAwake(stayAwakeSetting(systemSettings));
             } catch (PlatformException e) {
-                Log.w("the phone cannot be kept awake while it is plugged in", e);
+                missing.add(ErrorCode.PERMISSION_DENIED, "the phone cannot be kept awake while it is plugged in: "
+                        + e.getMessage(), e);
             }
         }
         this.awake = stay;
@@ -195,14 +206,14 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             foregroundApps = ForegroundApps.start(this::foregroundChanged, this::foregroundDisplay);
         } catch (PlatformException e) {
-            Log.w("the foreground app will not be reported", e);
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE, "the foreground app cannot be reported: " + e.getMessage(), e);
         }
         this.foreground = foregroundApps;
         AppService appService = null;
         try {
             appService = new AppService(Apps.create(), video::videoDisplay, this::notice, bulkRequests);
         } catch (PlatformException e) {
-            Log.w("apps will not be listed or started", e);
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE, "apps cannot be listed or started: " + e.getMessage(), e);
         }
         this.apps = appService;
         this.uhid = UhidManager.available(DevUhid::open) ? UhidManager.onPhone(DevUhid::open, this::send) : null;
@@ -210,15 +221,19 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             screenshotService = new ScreenshotService(Screenshots.create(video::showsIndependent), bulkRequests);
         } catch (PlatformException e) {
-            Log.w("lossless screenshots cannot be taken", e);
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE, "lossless screenshots cannot be taken: " + e.getMessage(), e);
         }
         this.screenshots = screenshotService;
-        this.status = new DeviceStatusSampler(batteryBroadcast(), DeviceStatusSampler::readProcStat, this::send);
+        final DeviceStatusSampler.Battery batteryReading = batteryBroadcast();
+        this.status = new DeviceStatusSampler(batteryReading != null ? batteryReading : () -> null,
+                DeviceStatusSampler::readProcStat, this::send);
         SystemPanels.Platform statusBar;
         try {
             statusBar = StatusBar.create();
         } catch (PlatformException e) {
-            Log.w("the notification shade cannot be pulled down from the computer", e);
+            missing.add(ErrorCode.UNSUPPORTED_ANDROID,
+                    "the status bar service cannot be reached to open or close the notification shade: "
+                            + e.getMessage(), e);
             statusBar = SystemPanels.unavailable(e.getMessage());
         }
         this.panels = new SystemPanels(statusBar, this::notice);
@@ -271,22 +286,33 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         if (clipboard != null) {
             clipboard.controlConnected();
         }
+        missing.beginSession();
+        missing.report();
+        String watchProblem = null;
+        String displayProblem = null;
         synchronized (this) {
             reported.clear();
             try {
                 for (DisplaySnapshot display : Displays.get().list()) {
                     reported.put(display.displayId(), display);
                 }
+                displayReadFailed = false;
             } catch (PlatformException e) {
-                Log.w("cannot list displays", e);
+                displayProblem = displayUnreadable(null, e);
             }
             if (watcher == null) {
                 try {
                     watcher = DisplayWatcher.start(this::displayChanged);
                 } catch (PlatformException e) {
-                    Log.w("rotation and display changes will not be followed", e);
+                    watchProblem = "rotation and display changes cannot be followed: " + e.getMessage();
                 }
             }
+        }
+        if (displayProblem != null) {
+            notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE, displayProblem);
+        }
+        if (watchProblem != null) {
+            notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE, watchProblem);
         }
         if (foreground != null) {
             synchronized (foregroundState) {
@@ -408,14 +434,20 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         } else if (message instanceof RequestAppList request) {
             if (apps != null) {
                 apps.list(request);
+            } else {
+                answerUnavailable(request.requestId, "the apps of this phone cannot be listed");
             }
         } else if (message instanceof RequestAppIcon request) {
             if (apps != null) {
                 apps.icon(request);
+            } else {
+                answerUnavailable(request.requestId, "the icons of this phone cannot be read");
             }
         } else if (message instanceof RequestScreenshot request) {
             if (screenshots != null) {
                 screenshots.capture(request);
+            } else {
+                answerUnavailable(request.requestId, "lossless screenshots cannot be taken on this phone");
             }
         } else if (message instanceof StartApp start) {
             if (apps != null) {
@@ -493,6 +525,15 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         notice(NoticeLevel.ERROR, code, message);
     }
 
+    private void answerUnavailable(long requestId, String message) {
+        Log.w("bulk request " + requestId + " cannot be run: " + message);
+        final RequestFailed failed = new RequestFailed();
+        failed.requestId = requestId;
+        failed.code = ErrorCode.CHANNEL_UNAVAILABLE;
+        failed.message = message.length() > 1000 ? message.substring(0, 1000) : message;
+        control.write(failed);
+    }
+
     private void notice(NoticeLevel level, ErrorCode code, String message) {
         Log.w(message);
         final Notice notice = new Notice();
@@ -559,12 +600,13 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
     }
 
-    private static DeviceStatusSampler.Battery batteryBroadcast() {
+    private DeviceStatusSampler.Battery batteryBroadcast() {
         try {
             return BatteryBroadcast.create();
         } catch (PlatformException e) {
-            Log.w("the battery level and temperature will not be reported", e);
-            return () -> null;
+            missing.add(ErrorCode.CHANNEL_UNAVAILABLE, "the battery level and temperature cannot be read, so the "
+                    + "phone status shows them as unknown: " + e.getMessage(), e);
+            return null;
         }
     }
 
@@ -602,11 +644,17 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         try {
             snapshot = independent ? Displays.get().snapshotOfAny(displayId) : Displays.get().snapshot(displayId);
         } catch (PlatformException e) {
-            Log.w("cannot read display " + displayId, e);
+            final String problem = displayUnreadable(displayId, e);
+            if (problem != null) {
+                notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE, problem);
+            }
             return;
         }
         if (snapshot == null) {
             return;
+        }
+        synchronized (this) {
+            displayReadFailed = false;
         }
         video.displayChanged(snapshot);
         if (independent) {
@@ -621,5 +669,20 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         final DisplayChanged changed = new DisplayChanged();
         snapshot.fill(changed.display);
         control.write(changed);
+    }
+
+    private String displayUnreadable(Integer displayId, PlatformException cause) {
+        final boolean first;
+        synchronized (this) {
+            first = !displayReadFailed;
+            displayReadFailed = true;
+        }
+        final String what = displayId == null ? "the displays cannot be listed"
+                : "display " + displayId + " cannot be read";
+        if (!first) {
+            Log.d(what + " still: " + cause.getMessage());
+            return null;
+        }
+        return what + ", so the picture's size and turn stay as they were: " + cause.getMessage();
     }
 }

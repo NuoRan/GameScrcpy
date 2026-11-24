@@ -183,15 +183,17 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
             Log.i(attempt.encoder() + " hands frames to the encoder through the block model");
             return new BlockAttempt(session, null);
         } catch (IOException | RuntimeException | PlatformException | EncoderException e) {
-            final String problem = attempt.encoder() + " cannot use the block model (" + describe(e) + ")";
+            String problem = attempt.encoder() + " cannot use the block model (" + describe(e) + ")";
             Log.i(problem + "; using the input surface");
             if (projection != null) {
                 projection.run();
             }
             if (session != null) {
-                try {
-                    session.close();
-                } catch (RuntimeException ignored) {
+                session.close();
+                if (!session.releaseProblem().isEmpty()) {
+                    problem = problem + "; it could not be released either (" + session.releaseProblem()
+                            + "), so the encoder stays taken until the video session ends";
+                    Log.w(problem);
                 }
             } else {
                 if (inputThread != null) {

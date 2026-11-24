@@ -2284,10 +2284,12 @@ bool DeviceManager::captureScreenshot(const QString& serial, bool copy,
         return false;
     }
     const QString phone = row.name();
-    const bool asked = requestScreenshot(serial, [this, phone, copy, finish](const QImage& image) {
+    const bool asked = requestScreenshot(serial, [this, phone, copy, finish](const QImage& image,
+                                                                            const QString& problem) {
         if (image.isNull()) {
             if (finish) {
-                finish(false, tr("The screenshot from the phone did not arrive. Try again"));
+                finish(false, problem.isEmpty() ? tr("The screenshot from the phone did not arrive. Try again")
+                                                : problem);
             }
             return;
         }
@@ -6912,7 +6914,7 @@ std::shared_ptr<media::FrameSnapshots> DeviceManager::snapshotsOf(const QString&
     return shotsOf(row);
 }
 
-bool DeviceManager::requestScreenshot(const QString& serial, std::function<void(const QImage&)> done)
+bool DeviceManager::requestScreenshot(const QString& serial, const std::function<void(const QImage&, const QString&)>& done)
 {
     const int index = indexOf(serial);
     SessionController* controller = index >= 0 ? m_rows[static_cast<std::size_t>(index)].controller : nullptr;
@@ -6925,13 +6927,18 @@ bool DeviceManager::requestScreenshot(const QString& serial, std::function<void(
     if (!controller->requestScreenshot(id)) {
         return false;
     }
-    m_screenshots.add(id, std::move(done));
+    m_screenshots.add(id, controller, done);
     return true;
 }
 
 void DeviceManager::finishScreenshot(std::uint32_t requestId, const QImage& image)
 {
     static_cast<void>(m_screenshots.finish(requestId, image));
+}
+
+void DeviceManager::dropScreenshots(SessionController* controller, const QString& problem)
+{
+    static_cast<void>(m_screenshots.failAll(controller, problem));
 }
 
 QString DeviceManager::startScriptJob(const QString& serial, ScriptJob job, quint64& number)
@@ -8791,6 +8798,9 @@ void DeviceManager::removeRow(int index)
     Row& row = m_rows[static_cast<std::size_t>(index)];
     const QString identity = identityOf(row);
     m_streamPower.end(row.serial.toStdString());
+    if (row.controller != nullptr) {
+        dropScreenshots(row.controller, tr("The phone was removed before the screenshot arrived"));
+    }
     stopCompanion(row);
     beginRemoveRows({}, index, index);
     if (row.mirror != nullptr) {
@@ -9114,6 +9124,23 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
     };
     connect(controller, &SessionController::stateChanged, this, changed);
     connect(controller, &SessionController::bulkChanged, this, changed);
+    connect(controller, &SessionController::bulkChanged, this, [this, guard = QPointer<SessionController>(controller)](bool ready) {
+        if (ready || guard == nullptr) {
+            return;
+        }
+        dropScreenshots(guard.data(), tr("The connection to the phone ended before the screenshot arrived"));
+    });
+    connect(controller, &SessionController::stateChanged, this,
+            [this, guard = QPointer<SessionController>(controller)](const session::SessionState& state) {
+                if (state.phase != session::SessionPhase::Idle && state.phase != session::SessionPhase::Stopped &&
+                    state.phase != session::SessionPhase::Failed) {
+                    return;
+                }
+                if (guard == nullptr) {
+                    return;
+                }
+                dropScreenshots(guard.data(), tr("The session ended before the screenshot arrived"));
+            });
     connect(controller, &SessionController::appsListed, this,
             [this, serial](std::uint32_t requestId, const std::vector<protocol::AppEntry>& apps) {
                 if (m_catalog != nullptr) {

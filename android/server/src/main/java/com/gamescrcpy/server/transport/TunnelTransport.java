@@ -168,6 +168,11 @@ public final class TunnelTransport implements SessionTransport {
         }
 
         @Override
+        public boolean answered() {
+            return done;
+        }
+
+        @Override
         public FrameEndpoint accept(Welcome welcome) throws IOException {
             answer();
             try {
@@ -190,7 +195,7 @@ public final class TunnelTransport implements SessionTransport {
                 throw new IllegalStateException("the session request was answered already");
             }
             done = true;
-            answered(stream);
+            TunnelTransport.this.answered(stream);
         }
     }
 
@@ -220,6 +225,11 @@ public final class TunnelTransport implements SessionTransport {
         }
 
         @Override
+        public boolean answered() {
+            return done;
+        }
+
+        @Override
         public void reject(ErrorCode code, String message) {
             answer();
             TunnelTransport.reject(stream, code, message);
@@ -244,7 +254,7 @@ public final class TunnelTransport implements SessionTransport {
                 throw new IllegalStateException("the channel request was answered already");
             }
             done = true;
-            answered(stream);
+            TunnelTransport.this.answered(stream);
         }
     }
 }

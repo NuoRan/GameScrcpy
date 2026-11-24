@@ -180,6 +180,12 @@ public final class UdpHandshake {
             return proven;
         }
 
+        public boolean answered() {
+            synchronized (UdpHandshake.this) {
+                return done;
+            }
+        }
+
         public InetSocketAddress source() {
             return source;
         }

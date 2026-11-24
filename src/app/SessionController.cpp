@@ -435,8 +435,16 @@ public:
         if (notice == nullptr) {
             return;
         }
-        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, code = notice->code,
+        QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, level = notice->level, code = notice->code,
                                                   text = QString::fromStdString(notice->message)] {
+            const std::string_view name = protocol::enumName(code);
+            if (level == protocol::NoticeLevel::Info) {
+                qInfo("the phone %s says: %s (%.*s)", qUtf8Printable(controller->m_serial), qUtf8Printable(text),
+                      static_cast<int>(name.size()), name.data());
+            } else {
+                qWarning("the phone %s says: %s (%.*s)", qUtf8Printable(controller->m_serial), qUtf8Printable(text),
+                         static_cast<int>(name.size()), name.data());
+            }
             emit controller->refused(code, text);
         }, Qt::QueuedConnection);
     }
@@ -673,7 +681,6 @@ SessionController::SessionController(adb::AdbClient adb, QString serial,
     });
     connect(this, &SessionController::refused, this, [this](protocol::ErrorCode code, const QString& text) {
         if (text.startsWith(u"system panel: ")) {
-            qInfo("the notification shade of %s: %s", qUtf8Printable(m_serial), qUtf8Printable(text));
             emit systemPanelFailed(code == protocol::ErrorCode::UnsupportedAndroid);
         }
     });

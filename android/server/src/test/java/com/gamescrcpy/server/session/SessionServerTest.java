@@ -365,6 +365,7 @@ class SessionServerTest {
         return new SessionRequest() {
             @Override public ClientHello hello() { return hello; }
             @Override public boolean proven() { return true; }
+            @Override public boolean answered() { return false; }
             @Override public void reject(ErrorCode code, String message) { }
 
             @Override
@@ -417,6 +418,7 @@ class SessionServerTest {
         final ChannelRequest video = new ChannelRequest() {
             @Override public ChannelId channel() { return ChannelId.VIDEO; }
             @Override public FrameEndpoint acceptFrames() { throw new UnsupportedOperationException(); }
+            @Override public boolean answered() { return false; }
             @Override public void reject(ErrorCode code, String message) { outcomes.add("rejected: " + message); }
 
             @Override
@@ -443,6 +445,82 @@ class SessionServerTest {
         assertEquals(SessionServer.Outcome.GOODBYE, CompletableFuture.supplyAsync(server::run).get(10, TimeUnit.SECONDS));
         assertEquals(1, welcomes.size());
         assertEquals(List.of("accepted"), outcomes);
+    }
+
+    @Test
+    void r11AChannelThatCannotBeOpenedIsRejectedWithItsReason() throws Exception {
+        final List<String> outcomes = new CopyOnWriteArrayList<>();
+        final QueueEndpoint control = new QueueEndpoint();
+        control.inbox.add(new Goodbye());
+        final SessionTransport.Events[] events = new SessionTransport.Events[1];
+        final ChannelRequest video = new ChannelRequest() {
+            @Override public ChannelId channel() { return ChannelId.VIDEO; }
+            @Override public FrameEndpoint acceptFrames() { throw new UnsupportedOperationException(); }
+            @Override public boolean answered() { return false; }
+            @Override public void reject(ErrorCode code, String message) { outcomes.add("rejected " + code + ": " + message); }
+
+            @Override
+            public MediaEndpoint acceptMedia() throws IOException {
+                throw new IOException("the socket went away");
+            }
+        };
+        final List<Welcome> welcomes = new CopyOnWriteArrayList<>();
+        final SessionRequest request = requestFor(welcomes, control, () -> events[0].channelRequested(video));
+        final SessionTransport transport = new SessionTransport() {
+            @Override
+            public void start(Events started) {
+                events[0] = started;
+                started.sessionRequested(request);
+            }
+
+            @Override public void close() { }
+        };
+        final SessionServer server = new SessionServer(transport, Welcome::new, handler, fastConfig(),
+                clock::getAndIncrement);
+        assertEquals(SessionServer.Outcome.GOODBYE, CompletableFuture.supplyAsync(server::run).get(10, TimeUnit.SECONDS));
+        assertEquals(1, welcomes.size());
+        assertEquals(1, outcomes.size());
+        assertTrue(outcomes.get(0).startsWith("rejected " + ErrorCode.INTERNAL_ERROR), outcomes.get(0));
+        assertTrue(outcomes.get(0).contains("the socket went away"), outcomes.get(0));
+        assertTrue(outcomes.get(0).contains("video"), outcomes.get(0));
+    }
+
+    @Test
+    void r11ASessionThatCannotBeWelcomedIsRejectedWithItsReason() throws Exception {
+        final List<String> outcomes = new CopyOnWriteArrayList<>();
+        final SessionRequest failed = new SessionRequest() {
+            private final ClientHello hello = new ClientHello();
+            {
+                hello.protocolVersion = Constants.PROTOCOL_VERSION;
+            }
+
+            @Override public ClientHello hello() { return hello; }
+            @Override public boolean proven() { return true; }
+            @Override public boolean answered() { return false; }
+
+            @Override
+            public FrameEndpoint accept(Welcome welcome) throws IOException {
+                throw new IOException("the control connection broke");
+            }
+
+            @Override public void reject(ErrorCode code, String message) { outcomes.add("rejected " + code + ": " + message); }
+        };
+        final SessionTransport transport = new SessionTransport() {
+            @Override
+            public void start(Events started) {
+                started.sessionRequested(failed);
+            }
+
+            @Override public void close() { }
+        };
+        final SessionServer.Config config = fastConfig();
+        config.firstConnectionTimeoutMillis = 200;
+        final SessionServer server = new SessionServer(transport, Welcome::new, handler, config,
+                clock::getAndIncrement);
+        assertEquals(SessionServer.Outcome.NO_CLIENT, CompletableFuture.supplyAsync(server::run).get(10, TimeUnit.SECONDS));
+        assertEquals(1, outcomes.size());
+        assertTrue(outcomes.get(0).startsWith("rejected " + ErrorCode.INTERNAL_ERROR), outcomes.get(0));
+        assertTrue(outcomes.get(0).contains("the control connection broke"), outcomes.get(0));
     }
 
     @Test

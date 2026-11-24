@@ -455,6 +455,13 @@ public final class UdpTransport implements SessionTransport {
             }
 
             @Override
+            public boolean answered() {
+                synchronized (lock) {
+                    return answered;
+                }
+            }
+
+            @Override
             public void reject(ErrorCode code, String message) {
                 synchronized (lock) {
                     answer();
@@ -592,6 +599,11 @@ public final class UdpTransport implements SessionTransport {
         @Override
         public boolean proven() {
             return request.proven();
+        }
+
+        @Override
+        public boolean answered() {
+            return request.answered();
         }
 
         @Override
