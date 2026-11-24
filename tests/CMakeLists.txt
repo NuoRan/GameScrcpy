@@ -358,6 +358,7 @@ gs_add_unit_test(gs_session_tests
         unit/session/ReceiverStatsTests.cpp
         unit/session/ReliableStreamTests.cpp
         unit/session/SendDelayStatsTests.cpp
+        unit/session/ServerLineTests.cpp
         unit/session/SessionTests.cpp
         unit/session/StreamTransportTests.cpp
     LIBRARIES

@@ -1,6 +1,7 @@
 #include "gs/session/AdbServerHost.h"
 
 #include "DirectTransport.h"
+#include "ServerLines.h"
 
 #include "gs/adb/DeviceTracker.h"
 #include "gs/adb/ShellProtocol.h"
@@ -35,7 +36,6 @@ constexpr std::chrono::seconds kLaunchTimeout{10};
 constexpr std::chrono::seconds kComebackWait{10};
 constexpr std::chrono::milliseconds kForwardDropNotice{100};
 constexpr std::size_t kTailLines = 20;
-constexpr std::size_t kMaxLine = 64 * 1024;
 
 SessionFailure failure(FailureKind kind, std::string detail, protocol::ErrorCode code = protocol::ErrorCode::None)
 {
@@ -147,27 +147,6 @@ std::pair<log::Level, std::string_view> serverLogLine(std::string_view line) noe
         return {log::Level::Error, text};
     }
     return {log::Level::Info, text};
-}
-
-template <typename Sink>
-void splitLines(std::string& pending, std::string_view data, Sink&& sink)
-{
-    pending.append(data);
-    std::size_t start = 0;
-    for (std::size_t newline = pending.find('\n'); newline != std::string::npos;
-         newline = pending.find('\n', start)) {
-        std::string_view line(pending.data() + start, newline - start);
-        if (line.ends_with('\r')) {
-            line.remove_suffix(1);
-        }
-        sink(line);
-        start = newline + 1;
-    }
-    pending.erase(0, start);
-    if (pending.size() > kMaxLine) {
-        sink(std::string_view(pending));
-        pending.clear();
-    }
 }
 
 class UnreachableTransport final : public Transport
@@ -632,23 +611,22 @@ private:
     void readOutput()
     {
         platform::setCurrentThreadName("gs-server-out");
-        std::string out;
-        std::string err;
+        ServerLineSplitter out;
+        ServerLineSplitter err;
         std::optional<int> exitCode;
         while (std::optional<adb::ShellPacket> packet = m_process->read()) {
             const std::string_view data(reinterpret_cast<const char*>(packet->data.data()), packet->data.size());
             if (packet->id == static_cast<std::uint8_t>(adb::ShellPacketId::Stdout)) {
-                splitLines(out, data, [this](std::string_view line) { onStdout(line); });
+                out.feed(data, [this](std::string_view line) { onStdout(line); });
             } else if (packet->id == static_cast<std::uint8_t>(adb::ShellPacketId::Stderr)) {
-                splitLines(err, data, [this](std::string_view line) { onStderr(line); });
+                err.feed(data, [this](std::string_view line) { onStderr(line); });
             } else if (packet->id == static_cast<std::uint8_t>(adb::ShellPacketId::Exit)) {
                 exitCode = packet->data.empty() ? -1 : packet->data[0];
                 break;
             }
         }
-        if (!err.empty()) {
-            onStderr(err);
-        }
+        out.flush([this](std::string_view line) { onStdout(line); });
+        err.flush([this](std::string_view line) { onStderr(line); });
         ended(exitCode);
     }
 
