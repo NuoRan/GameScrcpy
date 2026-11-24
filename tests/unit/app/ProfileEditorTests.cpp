@@ -311,11 +311,44 @@ TEST_CASE("profile editor: conflicts are counted per input and can be selected t
     const QVariantList markers = editor.markers(2400, 1080);
     REQUIRE(markers.size() == 2);
     CHECK(markers[0].toMap().value(QStringLiteral("id")).toString() == reload);
-    CHECK(markers[0].toMap().value(QStringLiteral("selected")).toBool());
+    CHECK_FALSE(markers[0].toMap().contains(QStringLiteral("selected")));
+    CHECK(editor.selection().contains(reload));
     CHECK(markers[1].toMap().value(QStringLiteral("conflict")).toBool());
 
     CHECK(editor.setValue(crouch, QStringLiteral("enabled"), false));
     CHECK(editor.conflictCount() == 0);
+}
+
+TEST_CASE("R11: choosing a control counts as a selection change, not as a change of the controls themselves")
+{
+    ProfileEditor editor(Profile{}, kScreen);
+    const QString first = editor.addControl(QStringLiteral("tap"), 0.3, 0.3);
+    const QString second = editor.addControl(QStringLiteral("hold"), 0.6, 0.6);
+    const int content = editor.contentRevision();
+    const int selection = editor.selectionRevision();
+    const QVariantList before = editor.markers(2400, 1080);
+
+    int contentSignals = 0;
+    int selectionSignals = 0;
+    QObject::connect(&editor, &ProfileEditor::contentChanged, [&contentSignals] { ++contentSignals; });
+    QObject::connect(&editor, &ProfileEditor::selectionChanged, [&selectionSignals] { ++selectionSignals; });
+
+    editor.select({first});
+    CHECK(editor.contentRevision() == content);
+    CHECK(editor.selectionRevision() > selection);
+    CHECK(contentSignals == 0);
+    CHECK(selectionSignals == 1);
+    CHECK(editor.markers(2400, 1080) == before);
+    CHECK(editor.selection() == QStringList{first});
+
+    editor.select({first, second});
+    CHECK(editor.contentRevision() == content);
+    CHECK(selectionSignals == 2);
+
+    const int contentAgain = editor.contentRevision();
+    CHECK(editor.setValue(second, QStringLiteral("enabled"), false));
+    CHECK(editor.contentRevision() > contentAgain);
+    CHECK(contentSignals == 1);
 }
 
 TEST_CASE("profile editor: each conflicting input is a group of its own, numbered in the markers and the key list "
@@ -2184,9 +2217,11 @@ TEST_CASE("R10: the key list is a property and handing controls to logic counts 
     const int before = editor.revision();
     int changes = 0;
     QObject::connect(&editor, &ProfileEditor::changed, [&changes] { ++changes; });
+    const int contentBefore = editor.contentRevision();
     editor.setHandedOver({fire});
     CHECK(changes == 1);
     CHECK(editor.revision() > before);
+    CHECK(editor.contentRevision() > contentBefore);
     CHECK(editor.property("keys").toList() == editor.keyList());
     CHECK(editor.property("keys").toList().size() == 1);
     editor.setHandedOver({});

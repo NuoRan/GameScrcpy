@@ -11,6 +11,8 @@ QtObject {
     property var keys: []
     property var handedOver: []
     property int revision: 0
+    property int contentRevision: 0
+    property int selectionRevision: 0
     property int suggestionRevision: 0
 
     function markers(width, height) {

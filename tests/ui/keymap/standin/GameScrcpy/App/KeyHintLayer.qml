@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     property var hints: []
+    property var chosen: []
     property rect picture: Qt.rect(0, 0, 0, 0)
     property bool shown: true
     property bool marks: true
