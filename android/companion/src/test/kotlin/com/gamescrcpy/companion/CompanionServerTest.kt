@@ -676,6 +676,39 @@ class CompanionServerTest {
         }
     }
 
+    @Test
+    fun r11AProgrammingFaultInALinkIsReportedAsAnInternalErrorInsteadOfAPlainDisconnect() {
+        val recorder = Recorder()
+        val listener = SocketListener()
+        CompanionServer(listener, recorder, recorder, timing, ime = ThrowingIme()).use { server ->
+            server.setToken(token)
+            server.start()
+            Client(listener.port).use { client ->
+                client.send(hello())
+                assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
+                client.send(Messages.CommitText().also { it.text = "boom" })
+                val goodbye = assertInstanceOf(Messages.ServerGoodbye::class.java, client.read())
+                assertEquals(ErrorCode.INTERNAL_ERROR, goodbye.reason)
+                assertNull(client.read())
+            }
+            assertEquals(false, recorder.connections.poll(5, TimeUnit.SECONDS))
+        }
+    }
+
+    private class ThrowingIme : ImePort {
+        override var box: InputBox = InputBox.HIDDEN
+
+        override fun commit(text: String) {
+            throw IllegalStateException("the input connection went away")
+        }
+
+        override fun perform(action: Int) = Unit
+
+        override fun watch(listener: (InputBox) -> Unit) = Unit
+
+        override fun unwatch(listener: (InputBox) -> Unit) = Unit
+    }
+
     private class FailingListener : Listener {
         val waiting = java.util.concurrent.CountDownLatch(1)
         private val broken = java.util.concurrent.CountDownLatch(1)

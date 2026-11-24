@@ -263,9 +263,22 @@ class CompanionServer(
             link.clientGoodbye = false
         } catch (e: RuntimeException) {
             link.clientGoodbye = false
+            System.err.println("GameScrcpy companion: a link stopped with a fault: $e")
+            e.printStackTrace()
+            apologize(link)
         } finally {
             link.abort()
             release(link)
+        }
+    }
+
+    private fun apologize(link: Link) {
+        try {
+            refuse(link, ErrorCode.INTERNAL_ERROR, "internal error on the phone")
+        } catch (e: IOException) {
+            System.err.println("GameScrcpy companion: the computer could not be told of the fault: $e")
+        } catch (e: RuntimeException) {
+            System.err.println("GameScrcpy companion: the computer could not be told of the fault: $e")
         }
     }
 
