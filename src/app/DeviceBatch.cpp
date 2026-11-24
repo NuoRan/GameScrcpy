@@ -174,25 +174,30 @@ void DeviceBatch::installApk(const QUrl& file)
         return;
     }
     const QString name = QFileInfo(path).fileName();
-    QStringList targets;
     const QStringList serials = m_selected;
     for (const QString& serial : serials) {
         const BatchPhone* phone = phoneOf(serial);
         const bool online = phone != nullptr && phone->online;
+        if (!online) {
+            add({.kind = Kind::Apk,
+                 .serial = serial,
+                 .phone = phoneName(serial),
+                 .name = name,
+                 .state = QStringLiteral("failed"),
+                 .message = tr("Not connected over adb")});
+            continue;
+        }
+        const qint64 id = m_actions.installApk(serial, path);
         add({.kind = Kind::Apk,
              .serial = serial,
              .phone = phoneName(serial),
              .name = name,
-             .state = online ? QStringLiteral("queued") : QStringLiteral("failed"),
-             .message = online ? QString() : tr("Not connected over adb")});
-        if (online) {
-            targets.append(serial);
-        }
+             .state = id > 0 ? QStringLiteral("queued") : QStringLiteral("failed"),
+             .message = id > 0 ? QString() : tr("The install did not start"),
+             .id = id,
+             .holdsId = id > 0});
     }
     emit jobsChanged();
-    if (!targets.isEmpty()) {
-        m_actions.installApk(targets, path);
-    }
 }
 
 void DeviceBatch::pushFiles(const QList<QUrl>& files)
@@ -203,10 +208,9 @@ void DeviceBatch::pushFiles(const QList<QUrl>& files)
             paths.append(file.toLocalFile());
         }
     }
-    if (paths.isEmpty() || !m_actions.pushFiles || m_selected.isEmpty()) {
+    if (paths.isEmpty() || !m_actions.pushFile || m_selected.isEmpty()) {
         return;
     }
-    QStringList targets;
     const QStringList serials = m_selected;
     for (const QString& serial : serials) {
         const BatchPhone* phone = phoneOf(serial);
@@ -219,19 +223,19 @@ void DeviceBatch::pushFiles(const QList<QUrl>& files)
                  .message = tr("Not connected over adb")});
             continue;
         }
-        targets.append(serial);
         for (const QString& path : paths) {
+            const qint64 id = m_actions.pushFile(serial, path);
             add({.kind = Kind::File,
                  .serial = serial,
                  .phone = phoneName(serial),
                  .name = QFileInfo(path).fileName(),
-                 .state = QStringLiteral("queued")});
+                 .state = id > 0 ? QStringLiteral("queued") : QStringLiteral("failed"),
+                 .message = id > 0 ? QString() : tr("The transfer did not start"),
+                 .id = id,
+                 .holdsId = id > 0});
         }
     }
     emit jobsChanged();
-    if (!targets.isEmpty()) {
-        m_actions.pushFiles(targets, paths);
-    }
 }
 
 void DeviceBatch::screenshot()
@@ -358,20 +362,13 @@ void DeviceBatch::add(Job job)
 void DeviceBatch::follow(Kind kind, const QVariantMap& update)
 {
     const qint64 id = update.value(QStringLiteral("id")).toLongLong();
-    auto found = std::ranges::find_if(
-        m_jobs, [kind, id](const Job& job) { return job.kind == kind && job.assigned && job.id == id; });
+    if (id <= 0) {
+        return;
+    }
+    const auto found = std::ranges::find_if(
+        m_jobs, [kind, id](const Job& job) { return job.kind == kind && job.holdsId && job.id == id; });
     if (found == m_jobs.end()) {
-        const QString serial = update.value(QStringLiteral("serial")).toString();
-        const QString name = update.value(QStringLiteral("name")).toString();
-        found = std::ranges::find_if(m_jobs, [kind, &serial, &name](const Job& job) {
-            return job.kind == kind && !job.assigned && job.state == u"queued" && job.serial == serial &&
-                   job.name == name;
-        });
-        if (found == m_jobs.end()) {
-            return;
-        }
-        found->assigned = true;
-        found->id = id;
+        return;
     }
     found->state = update.value(QStringLiteral("state"), found->state).toString();
     found->done = update.value(QStringLiteral("done")).toDouble();

@@ -483,9 +483,10 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
         {.startTask = [this](const QString& id, const QString& serial) { return startTask(id, serial); },
          .launchApp = [this](const QString& serial, const QString& package,
                              const QString& label) { launchApp(serial, package, label, false); },
-         .installApk = [this](const QStringList& serials, const QString& apkPath) { installApk(serials, apkPath); },
-         .pushFiles = [this](const QStringList& serials,
-                             const QStringList& localPaths) { pushFiles(serials, localPaths); },
+         .installApk = [this](const QString& serial, const QString& apkPath) { return installOn(serial, apkPath); },
+         .pushFile = [this](const QString& serial, const QString& localPath) {
+             return m_transfers->push(serial, localPath, QStringLiteral("/sdcard/Download"), QStringLiteral("batch"));
+         },
          .screenshot = [this](const QString& serial, std::function<void(bool, const QString&)> done) {
              captureScreenshot(serial, false, std::move(done));
          }},
