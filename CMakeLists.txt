@@ -45,3 +45,13 @@ add_subdirectory(src)
 if(GS_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
+
+if(GS_BUILD_APP)
+    set_property(DIRECTORY third_party PROPERTY QT_EXCLUDE_FROM_TRANSLATION ON)
+    if(GS_BUILD_TESTS)
+        set_property(DIRECTORY tests PROPERTY QT_EXCLUDE_FROM_TRANSLATION ON)
+    endif()
+    qt_collect_translation_source_targets(gs_translation_targets)
+    set_property(TARGET ${gs_translation_targets}
+        APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION "${PROJECT_BINARY_DIR}/")
+endif()
