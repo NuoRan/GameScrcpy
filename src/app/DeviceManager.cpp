@@ -9668,6 +9668,8 @@ void DeviceManager::captureEvent(const QString& serial, CaptureEvent event)
     case CaptureEvent::Cropped:
         applyCaptureGeometry(row);
         break;
+    case CaptureEvent::Settled:
+        break;
     case CaptureEvent::Thumbnailed:
         if (std::optional<media::Thumbnail> made = state.feed->takeThumbnail();
             made && made->width > 0 && made->height > 0 && row.session.phase == session::SessionPhase::Streaming) {
@@ -10691,6 +10693,8 @@ void DeviceManager::lentCaptureEvent(Row& card, CaptureEvent event)
     case CaptureEvent::Cropped:
         applyPictureGeometry(m_rows[static_cast<std::size_t>(at)]);
         break;
+    case CaptureEvent::Settled:
+        break;
     case CaptureEvent::Thumbnailed: {
         Row& phone = m_rows[static_cast<std::size_t>(at)];
         if (std::optional<media::Thumbnail> made = state.feed->takeThumbnail();
@@ -11097,10 +11101,12 @@ void DeviceManager::probeEvent(const QString& captureSerial, CaptureEvent event)
         finishProbe(captureSerial, false);
         return;
     case CaptureEvent::Cropped:
-        probe->second.state.croppedOnce();
+        return;
+    case CaptureEvent::Settled:
+        probe->second.state.settledNow();
         return;
     case CaptureEvent::Thumbnailed:
-        if (probe->second.state.ready) {
+        if (probe->second.state.settled) {
             finishProbe(captureSerial, true);
         }
         return;
@@ -11116,7 +11122,7 @@ void DeviceManager::finishProbe(const QString& captureSerial, bool compare)
         return;
     }
     const int ticket = probe->second.ticket;
-    const bool settled = probe->second.state.ready;
+    const bool settled = probe->second.state.settled;
     m_probes.erase(probe);
     bool asked = false;
     QString failure = QStringLiteral("noPicture");

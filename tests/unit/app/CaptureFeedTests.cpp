@@ -286,6 +286,8 @@ TEST_CASE("a capture feed shows the card's NV12 pictures and finds the phone scr
     CHECK(events.count(CaptureEvent::Cropped) == 2);
     CHECK(feed.touchSession() != before);
     CHECK_FALSE(feed.manualCrop());
+    REQUIRE(feedUntil(source, picture, 5s, [&events] { return events.count(CaptureEvent::Settled) > 0; }));
+    CHECK(events.count(CaptureEvent::Settled) == 1);
 
     feed.snapshots()->request();
     source.deliver(nv12Sample(picture));
@@ -386,6 +388,7 @@ TEST_CASE("a picture area picked by hand wins over the automatic one until it is
     feed.setManualCrop(moved);
     CHECK(feed.crop() == moved);
     CHECK(events.count(CaptureEvent::Cropped) == cropped + 1);
+    CHECK(events.count(CaptureEvent::Settled) == 1);
     CHECK(feed.touchSession() != session);
 
     feed.setManualCrop(std::nullopt);
