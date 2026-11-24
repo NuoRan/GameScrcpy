@@ -82,6 +82,8 @@ signals:
     void stoppedWorking(const QString& extensionId, const QString& extensionName);
     void logicCrashed(const QString& extensionId, const QString& extensionName, const QString& scriptName,
                       const QString& reason, bool restarted);
+    void logicFailed(const QString& extensionId, const QString& extensionName, const QString& scriptName,
+                     const QString& reason);
 
 private:
     struct Running {

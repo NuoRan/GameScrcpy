@@ -458,7 +458,7 @@ void ExtensionLogic::appStopped(const ExtensionScript& script, ScriptRuntime& ru
     if (!sandboxStoppedItself) {
         qWarning("extension script %s: its logic failed (%s) and is not started again on its own",
                  qUtf8Printable(runtime.source().name), qUtf8Printable(reason));
-        emit logicCrashed(script.extensionId, script.extensionName, script.name, reason, false);
+        emit logicFailed(script.extensionId, script.extensionName, script.name, reason);
         return;
     }
     const Microseconds now = clockOf(m_clock).now();

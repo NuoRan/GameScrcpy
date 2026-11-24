@@ -8531,6 +8531,21 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
                     id, tr("Script %1 crashed three times within a minute, so %2 is off").arg(script, name));
                 showModuleNotices();
             });
+    connect(logic, &ExtensionLogic::logicFailed, this,
+            [this](const QString&, const QString& name, const QString& script, const QString& reason) {
+                const QString text = tr("Script %1 of %2 stopped with an error and is not started again: %3")
+                                         .arg(script, name, reason);
+                bool shown = false;
+                for (Row& row : m_rows) {
+                    if (row.mirror != nullptr) {
+                        row.mirror->showToast(text, QStringLiteral("triangle-alert"));
+                        shown = true;
+                    }
+                }
+                if (!shown) {
+                    notifyMain(tr("A script stopped with an error"), text);
+                }
+            });
     logic->setFrontPhone([self = QPointer<DeviceManager>(this)]() -> QString {
         if (self == nullptr || self->m_input == nullptr || self->mirrorOf(self->m_input->target()) == nullptr) {
             return {};
