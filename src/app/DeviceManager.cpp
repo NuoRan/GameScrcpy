@@ -10064,9 +10064,14 @@ std::optional<Advice> DeviceManager::captureAdviceOf(const Row& row) const
     }
     if (row.session.phase == session::SessionPhase::Failed) {
         const CaptureFeed* feed = row.capture->feed.get();
+        const capture::CaptureProblem code = feed != nullptr ? feed->problemCode() : capture::CaptureProblem::None;
         const QString detail = feed != nullptr ? feed->problem() : QString();
-        const ProblemText::Message message =
-            detail.isEmpty() ? ProblemText::of("capture.card-not-opened") : ProblemText::forCapture(detail);
+        ProblemText::Message message;
+        if (code != capture::CaptureProblem::None) {
+            message = ProblemText::forCapture(code, detail);
+        } else {
+            message = detail.isEmpty() ? ProblemText::of("capture.card-not-opened") : ProblemText::forCapture(detail);
+        }
         return Advice{message.summary, captureRecovery(row)};
     }
     if (row.session.phase == session::SessionPhase::Reconnecting) {

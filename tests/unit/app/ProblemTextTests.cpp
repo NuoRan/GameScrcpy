@@ -171,6 +171,24 @@ TEST_CASE("R10: a recording read failure says which file could not be read")
     CHECK(unreadable.detail.startsWith(QStringLiteral("session.json")));
 }
 
+TEST_CASE("R11: a capture failure the source named is translated from that name, not from its words")
+{
+    const Application application;
+    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceOpen, QStringLiteral("anything at all")).code ==
+          QStringLiteral("capture.device-open"));
+    CHECK(ProblemText::forCapture(capture::CaptureProblem::MediaFoundation, QStringLiteral("whatever")).code ==
+          QStringLiteral("capture.mf-missing"));
+    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceStopped, QStringLiteral("whatever")).code ==
+          QStringLiteral("capture.device-stopped"));
+    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceNoPicture, QStringLiteral("whatever")).code ==
+          QStringLiteral("capture.device-no-picture"));
+    CHECK(ProblemText::forCapture(capture::CaptureProblem::DeviceRead, QStringLiteral("whatever")).code ==
+          QStringLiteral("capture.device-read"));
+    CHECK(ProblemText::forCapture(capture::CaptureProblem::FormatRefused, QStringLiteral("whatever")).code ==
+          QStringLiteral("capture.not-started"));
+    CHECK(ProblemText::forCapture(capture::CaptureProblem::None, QStringLiteral("whatever")).code.isEmpty());
+}
+
 TEST_CASE("R10: a capture failure is recognised from the capture card's own words")
 {
     const Application application;

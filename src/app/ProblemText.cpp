@@ -165,6 +165,27 @@ ProblemText::Message ProblemText::forRecordingRead(const QString& english, const
     return of("record.read-failed", {file}, english);
 }
 
+ProblemText::Message ProblemText::forCapture(const capture::CaptureProblem problem, const QString& english)
+{
+    switch (problem) {
+    case capture::CaptureProblem::None:
+        return {};
+    case capture::CaptureProblem::MediaFoundation:
+        return of("capture.mf-missing", {}, english);
+    case capture::CaptureProblem::DeviceOpen:
+        return of("capture.device-open", {}, english);
+    case capture::CaptureProblem::DeviceStopped:
+        return of("capture.device-stopped", {}, english);
+    case capture::CaptureProblem::DeviceNoPicture:
+        return of("capture.device-no-picture", {}, english);
+    case capture::CaptureProblem::DeviceRead:
+        return of("capture.device-read", {}, english);
+    case capture::CaptureProblem::FormatRefused:
+        return of("capture.not-started", {}, english);
+    }
+    return {};
+}
+
 ProblemText::Message ProblemText::forCapture(const QString& english)
 {
     struct Known {
