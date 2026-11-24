@@ -8,11 +8,14 @@ import android.view.InputDevice;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import com.gamescrcpy.server.Log;
 
 public final class InputDevices {
 
     public record Device(int id, int vendorId, int productId) {
     }
+
+    public enum Vibration { PRESENT, ABSENT, UNKNOWN }
 
     private final InputManager manager;
 
@@ -80,15 +83,17 @@ public final class InputDevices {
     }
 
     @SuppressWarnings("deprecation")
-    public boolean vibrates(int id) {
+    public Vibration vibrates(int id) {
         final InputDevice device = manager.getInputDevice(id);
         if (device == null) {
-            return false;
+            Log.w("input device " + id + " is gone, so its vibrator cannot be read");
+            return Vibration.UNKNOWN;
         }
         try {
-            return device.getVibrator().hasVibrator();
+            return device.getVibrator().hasVibrator() ? Vibration.PRESENT : Vibration.ABSENT;
         } catch (RuntimeException e) {
-            return false;
+            Log.w("cannot read whether input device " + id + " vibrates", e);
+            return Vibration.UNKNOWN;
         }
     }
 }

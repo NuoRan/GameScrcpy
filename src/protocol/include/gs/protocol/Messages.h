@@ -914,16 +914,20 @@ struct UhidStatus {
     static constexpr std::uint8_t kRefused = 2;
     static constexpr std::uint8_t kFailed = 3;
 
+    static constexpr std::uint8_t kVibrationUnknown = 0;
+    static constexpr std::uint8_t kVibrationPresent = 1;
+    static constexpr std::uint8_t kVibrationAbsent = 2;
+
     std::uint16_t id = 0;
     std::uint8_t state = kUnknown;
-    bool vibration = false;
+    std::uint8_t vibration = kVibrationUnknown;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
     {
         v.u16("id", m.id);
         v.u8Range("state", m.state, kUnknown, kFailed);
-        v.boolean("vibration", m.vibration);
+        v.u8Range("vibration", m.vibration, kVibrationUnknown, kVibrationAbsent);
     }
 
     friend bool operator==(const UhidStatus&, const UhidStatus&) = default;

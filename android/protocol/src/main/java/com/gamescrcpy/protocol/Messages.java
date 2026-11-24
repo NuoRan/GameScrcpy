@@ -715,9 +715,13 @@ public final class Messages {
         public static final int REFUSED = 2;
         public static final int FAILED = 3;
 
+        public static final int VIBRATION_UNKNOWN = 0;
+        public static final int VIBRATION_PRESENT = 1;
+        public static final int VIBRATION_ABSENT = 2;
+
         public int id;
         public int state = UNKNOWN;
-        public boolean vibration;
+        public int vibration = VIBRATION_UNKNOWN;
 
         @Override public MessageType type() { return MessageType.UHID_STATUS; }
 
@@ -725,7 +729,7 @@ public final class Messages {
         public void visit(FieldVisitor v) {
             id = v.u16("id", id);
             state = v.u8Range("state", state, UNKNOWN, FAILED);
-            vibration = v.bool("vibration", vibration);
+            vibration = v.u8Range("vibration", vibration, VIBRATION_UNKNOWN, VIBRATION_ABSENT);
         }
     }
 

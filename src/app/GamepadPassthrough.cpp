@@ -205,7 +205,7 @@ void GamepadPassthrough::output(const ControlChannel* channel, std::uint16_t id,
 }
 
 void GamepadPassthrough::status(const ControlChannel* channel, std::uint16_t id, PhonePadState state,
-                                bool vibration, Microseconds now)
+                                PhoneVibration vibration, Microseconds now)
 {
     if (!m_device || channel != m_channel.get() || id != m_device->id) {
         return;
@@ -225,7 +225,7 @@ void GamepadPassthrough::status(const ControlChannel* channel, std::uint16_t id,
     m_device->confirmed = true;
     switch (state) {
     case PhonePadState::Recognized:
-        if (!vibration && input::padModel(family).rumble) {
+        if (vibration == PhoneVibration::Absent && input::padModel(family).rumble) {
             qInfo("gamepad %u: the phone took %s but gave it no vibrator", static_cast<unsigned>(id),
                   std::string(input::padModel(family).name).c_str());
         }

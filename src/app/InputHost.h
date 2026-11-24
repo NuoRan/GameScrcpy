@@ -121,7 +121,7 @@ public:
     [[nodiscard]] const ControlChannel* leaderOf(const ControlChannel* follower) const;
     void padLinkChanged(const ControlChannel* channel, Microseconds now);
     void padOutput(const ControlChannel* channel, std::uint16_t id, std::span<const std::uint8_t> data);
-    void padStatus(const ControlChannel* channel, std::uint16_t id, PhonePadState state, bool vibration, Microseconds now);
+    void padStatus(const ControlChannel* channel, std::uint16_t id, PhonePadState state, PhoneVibration vibration, Microseconds now);
     [[nodiscard]] GamepadPassthrough& passthrough() noexcept { return m_passthrough; }
 
     [[nodiscard]] bool active() const noexcept { return m_active; }

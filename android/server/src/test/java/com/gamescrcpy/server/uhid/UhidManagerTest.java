@@ -47,6 +47,7 @@ class UhidManagerTest {
     private static final class FakeInputs implements UhidManager.Inputs {
         final List<InputDevices.Device> devices = new CopyOnWriteArrayList<>();
         final Set<Integer> vibrating = ConcurrentHashMap.newKeySet();
+        final Set<Integer> unreadable = ConcurrentHashMap.newKeySet();
         final BlockingQueue<Consumer<InputDevices.Device>> watchers = new LinkedBlockingQueue<>();
         final AtomicInteger listed = new AtomicInteger();
         volatile boolean deaf;
@@ -58,8 +59,11 @@ class UhidManagerTest {
         }
 
         @Override
-        public boolean vibrates(int id) {
-            return vibrating.contains(id);
+        public InputDevices.Vibration vibrates(int id) {
+            if (unreadable.contains(id)) {
+                throw new IllegalStateException("the vibrator of device " + id + " cannot be read");
+            }
+            return vibrating.contains(id) ? InputDevices.Vibration.PRESENT : InputDevices.Vibration.ABSENT;
         }
 
         @Override
@@ -257,8 +261,34 @@ class UhidManagerTest {
         assertNotNull(status);
         assertEquals(1, status.id);
         assertEquals(UhidStatus.RECOGNIZED, status.state);
-        assertTrue(status.vibration);
+        assertEquals(UhidStatus.VIBRATION_PRESENT, status.vibration);
         assertNull(statuses.poll(200, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void r11APadWhoseVibratorCannotBeReadIsReportedAsUnknownNotAsWithoutVibration() throws Exception {
+        inputs.devices.add(new InputDevices.Device(3, 0x045E, 0x0B13));
+        manager.create(create(1));
+        final Consumer<InputDevices.Device> added = watcher();
+        inputs.unreadable.add(12);
+        added.accept(new InputDevices.Device(12, VENDOR, PRODUCT));
+        final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
+        assertNotNull(status);
+        assertEquals(1, status.id);
+        assertEquals(UhidStatus.RECOGNIZED, status.state);
+        assertEquals(UhidStatus.VIBRATION_UNKNOWN, status.vibration);
+    }
+
+    @Test
+    void r11APadWithoutAVibratorIsReportedAsSuch() throws Exception {
+        inputs.devices.add(new InputDevices.Device(3, 0x045E, 0x0B13));
+        manager.create(create(1));
+        final Consumer<InputDevices.Device> added = watcher();
+        added.accept(new InputDevices.Device(13, VENDOR, PRODUCT));
+        final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
+        assertNotNull(status);
+        assertEquals(UhidStatus.RECOGNIZED, status.state);
+        assertEquals(UhidStatus.VIBRATION_ABSENT, status.vibration);
     }
 
     @Test
@@ -289,7 +319,7 @@ class UhidManagerTest {
         assertNotNull(status);
         assertEquals(2, status.id);
         assertEquals(UhidStatus.REFUSED, status.state);
-        assertFalse(status.vibration);
+        assertEquals(UhidStatus.VIBRATION_UNKNOWN, status.vibration);
     }
 
     @Test
@@ -304,7 +334,7 @@ class UhidManagerTest {
         assertNotNull(status);
         assertEquals(6, status.id);
         assertEquals(UhidStatus.REFUSED, status.state);
-        assertFalse(status.vibration);
+        assertEquals(UhidStatus.VIBRATION_UNKNOWN, status.vibration);
         assertTrue(inputs.watchers.isEmpty());
     }
 
@@ -316,7 +346,7 @@ class UhidManagerTest {
         assertNotNull(status);
         assertEquals(9, status.id);
         assertEquals(UhidStatus.UNKNOWN, status.state);
-        assertFalse(status.vibration);
+        assertEquals(UhidStatus.VIBRATION_UNKNOWN, status.vibration);
         blind.connectionLost();
     }
 
@@ -328,7 +358,7 @@ class UhidManagerTest {
         assertNotNull(status);
         assertEquals(5, status.id);
         assertEquals(UhidStatus.UNKNOWN, status.state);
-        assertFalse(status.vibration);
+        assertEquals(UhidStatus.VIBRATION_UNKNOWN, status.vibration);
     }
 
     @Test

@@ -347,11 +347,11 @@
       "hex": "81110000000400010400"
     },
     {
-      "name": "uhid-status-invalid-vibration",
+      "name": "uhid-status-vibration-out-of-range",
       "channel": "control",
       "direction": "toClient",
-      "error": "InvalidBool",
-      "hex": "81110000000400010107"
+      "error": "OutOfRange",
+      "hex": "81110000000400010103"
     },
     {
       "name": "uhid-status-trailing",
