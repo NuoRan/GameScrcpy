@@ -2,6 +2,8 @@
 
 #include "gs/exthost/Module.h"
 
+#include <gs/base/Log.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -625,7 +627,12 @@ Written StreamBox::writeSound(const SoundView& sound)
         const std::scoped_lock lock(m_mutex);
         m_sounds = ring;
     }
-    static_cast<void>(ring->write(sound));
+    if (!ring->write(sound)) {
+        const std::uint64_t dropped = m_droppedSound.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (dropped == 1) {
+            log::warning("ext", "extension stream {}: the sound ring is full, so sound is being dropped", m_id);
+        }
+    }
     SetEvent(m_wake);
     return Written::Yes;
 }
