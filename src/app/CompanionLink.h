@@ -44,8 +44,6 @@ struct CompanionApk {
 [[nodiscard]] std::optional<int> broadcastResult(std::string_view output) noexcept;
 [[nodiscard]] protocol::CursorState phoneCursorOf(std::optional<input::Vec2> position, bool pressed, bool inFront,
                                                   bool locked) noexcept;
-[[nodiscard]] bool imeEnabled(std::string_view output) noexcept;
-[[nodiscard]] bool imeSelected(std::string_view output) noexcept;
 [[nodiscard]] std::string previousInputMethod(std::string_view current, std::string_view enabled);
 [[nodiscard]] std::vector<std::string> splitCommitText(std::string_view utf8);
 [[nodiscard]] bool companionRefusesVersion(const protocol::ToClientMessage& reply) noexcept;
@@ -149,6 +147,8 @@ private:
     [[nodiscard]] std::optional<CompanionNotice> install(const std::stop_token& stop);
     [[nodiscard]] adb::AdbResult<adb::ShellResult> runLong(std::string_view command, const std::stop_token& stop);
     void grantOverlay(const std::stop_token& stop);
+    [[nodiscard]] std::optional<std::string> readCurrentIme(const std::stop_token& stop);
+    [[nodiscard]] std::optional<std::string> readEnabledImes(const std::stop_token& stop);
     void openPermissionPage(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> launch(const std::stop_token& stop);
     [[nodiscard]] Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> handshake(
