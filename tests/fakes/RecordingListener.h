@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -89,6 +91,27 @@ public:
             m_audio.push_back({packet.header.kind, packet.header.session, packet.payload.size()});
         });
     }
+    void onAudioLost(std::uint32_t packets) override
+    {
+        record([&] {
+            m_audioLostTotal += packets;
+            m_audioLost.push_back(packets);
+        });
+    }
+    void onAudioUnavailable(std::string_view reason) override
+    {
+        record([&] {
+            ++m_audioUnavailable;
+            m_audioUnavailableReason = std::string(reason);
+        });
+    }
+    void onBulkUnavailable(std::string_view reason) override
+    {
+        record([&] {
+            ++m_bulkUnavailable;
+            m_bulkUnavailableReason = std::string(reason);
+        });
+    }
     void onBulkOpened() override { record([&] { ++m_bulkOpenings; }); }
     void onBulkClosed() override { record([&] { ++m_bulkClosings; }); }
     void onRestarted() override { record([&] { ++m_restarts; }); }
@@ -135,9 +158,29 @@ public:
         return waitFor(timeout, [&] { return m_audio.size() >= count; });
     }
 
+    bool waitForAudioUnavailable(std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_audioUnavailable > 0; });
+    }
+
+    bool waitForBulkUnavailable(std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_bulkUnavailable > 0; });
+    }
+
     bool waitForMessages(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
     {
         return waitFor(timeout, [&] { return m_messages.size() >= count; });
+    }
+
+    bool waitForAudioUnavailable(std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_audioUnavailable > 0; });
+    }
+
+    bool waitForBulkUnavailable(std::chrono::milliseconds timeout = std::chrono::seconds(5))
+    {
+        return waitFor(timeout, [&] { return m_bulkUnavailable > 0; });
     }
 
     bool waitForRestarts(std::size_t count, std::chrono::milliseconds timeout = std::chrono::seconds(5))
@@ -184,6 +227,12 @@ public:
     [[nodiscard]] bool videoThreadCorrect() const { return locked([&] { return m_videoThreadCorrect; }); }
 
     [[nodiscard]] std::vector<VideoRecord> audio() const { return copy(m_audio); }
+    [[nodiscard]] std::uint32_t audioLost() const { return locked([&] { return m_audioLostTotal; }); }
+    [[nodiscard]] std::vector<std::uint32_t> audioLossReports() const { return copy(m_audioLost); }
+    [[nodiscard]] std::size_t audioUnavailable() const { return locked([&] { return m_audioUnavailable; }); }
+    [[nodiscard]] std::string audioUnavailableReason() const { return locked([&] { return m_audioUnavailableReason; }); }
+    [[nodiscard]] std::size_t bulkUnavailable() const { return locked([&] { return m_bulkUnavailable; }); }
+    [[nodiscard]] std::string bulkUnavailableReason() const { return locked([&] { return m_bulkUnavailableReason; }); }
     [[nodiscard]] std::size_t audioOpenings() const { return locked([&] { return m_audioOpenings; }); }
     [[nodiscard]] std::size_t audioClosings() const { return locked([&] { return m_audioClosings; }); }
     [[nodiscard]] bool audioThreadCorrect() const { return locked([&] { return m_audioThreadCorrect; }); }
@@ -242,6 +291,12 @@ private:
     std::size_t m_audioOpenings = 0;
     std::size_t m_audioClosings = 0;
     bool m_audioThreadCorrect = true;
+    std::vector<std::uint32_t> m_audioLost;
+    std::uint32_t m_audioLostTotal = 0;
+    std::size_t m_audioUnavailable = 0;
+    std::string m_audioUnavailableReason;
+    std::size_t m_bulkUnavailable = 0;
+    std::string m_bulkUnavailableReason;
     std::size_t m_bulkOpenings = 0;
     std::size_t m_bulkClosings = 0;
     std::size_t m_restarts = 0;

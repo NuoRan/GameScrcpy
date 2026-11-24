@@ -47,6 +47,7 @@ struct FakeServerOptions {
     std::vector<protocol::Bytes> videoPackets;
     std::vector<protocol::Bytes> audioPackets;
     bool refuseAudio = false;
+    bool refuseBulk = false;
     std::int64_t clockOffsetUs = 0;
 };
 
@@ -418,6 +419,10 @@ private:
             const bool audio = open->channel == protocol::ChannelId::Audio;
             if (audio && m_options.refuseAudio) {
                 reject(socket, protocol::ErrorCode::ChannelUnavailable, "no audio");
+                return;
+            }
+            if (open->channel == protocol::ChannelId::Bulk && m_options.refuseBulk) {
+                reject(socket, protocol::ErrorCode::ChannelUnavailable, "no bulk channel");
                 return;
             }
             protocol::ChannelAccepted accepted;

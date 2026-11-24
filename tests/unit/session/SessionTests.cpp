@@ -785,6 +785,41 @@ TEST_CASE("a device without audio streams video alone")
     CHECK(rig.server.received<protocol::ConfigureAudio>().empty());
 }
 
+TEST_CASE("R11: an audio channel the phone refuses is reported instead of leaving the sound switch on (S-067)")
+{
+    FakeServerOptions server = audioServer();
+    server.refuseAudio = true;
+    server.welcome.audioStatus = protocol::AudioStatus::Available;
+    Rig rig(std::move(server), withAudio());
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.listener.waitForVideo(4));
+    CHECK(rig.listener.waitForAudioUnavailable());
+    CHECK(rig.listener.audioUnavailable() == 1);
+    CHECK(rig.listener.audioUnavailableReason().find("no audio") != std::string::npos);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
+TEST_CASE("R11: a bulk channel the phone refuses says why screenshots and the app list are unavailable (S-067)")
+{
+    SessionOptions options = withVideo();
+    options.bulk = true;
+    FakeServerOptions server = streamingServer();
+    server.refuseBulk = true;
+    Rig rig(std::move(server), options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    REQUIRE(rig.listener.waitForVideo(4));
+    CHECK(rig.listener.waitForBulkUnavailable());
+    CHECK(rig.listener.bulkUnavailable() == 1);
+    CHECK(rig.listener.bulkUnavailableReason().find("no bulk channel") != std::string::npos);
+
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+}
+
 TEST_CASE("bulk replies arrive on a channel of their own, opened again after a loss")
 {
     SessionOptions options = withVideo();
