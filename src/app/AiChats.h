@@ -79,6 +79,7 @@ class AiChats final : public QObject
     Q_PROPERTY(int menuShown READ menuShown CONSTANT FINAL)
     Q_PROPERTY(bool windowOpen READ windowOpen WRITE setWindowOpen NOTIFY windowOpenChanged FINAL)
     Q_PROPERTY(QVariantMap lastContext READ lastContext NOTIFY lastContextChanged FINAL)
+    Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
 
 public:
     static constexpr int kMenuShown = 20;
@@ -103,6 +104,7 @@ public:
     [[nodiscard]] bool windowOpen() const noexcept { return m_windowOpen; }
     void setWindowOpen(bool open);
     [[nodiscard]] QVariantMap lastContext() const { return m_lastContext; }
+    [[nodiscard]] QString problem() const { return m_problem; }
 
     Q_INVOKABLE bool send(const QString& text, const QVariantMap& context);
     Q_INVOKABLE void newConversation();
@@ -120,6 +122,7 @@ signals:
     void windowWanted();
     void windowOpenChanged();
     void lastContextChanged();
+    void problemChanged();
     void pageWanted(const QString& page, const QString& section);
 
 private:
@@ -131,8 +134,9 @@ private:
 
     void load();
     void save();
-    void writeIndex() const;
+    void writeIndex();
     void setCurrent(const QString& id);
+    void setProblem(const QString& problem);
     [[nodiscard]] QString forget(std::size_t index);
     [[nodiscard]] std::filesystem::path fileOf(const QString& id) const;
     [[nodiscard]] std::filesystem::path archiveOf(const QString& id) const;
@@ -149,6 +153,7 @@ private:
     std::vector<Entry> m_entries;
     QString m_current;
     QVariantMap m_lastContext;
+    QString m_problem;
     bool m_windowOpen = false;
     bool m_archived = false;
 };

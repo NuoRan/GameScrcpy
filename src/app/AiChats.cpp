@@ -804,11 +804,15 @@ bool AiChats::open(const QString& id)
         return false;
     }
     std::string bytes;
-    if (readWholeFile(fileOf(id), bytes)) {
+    if (const std::error_code read = readWholeFile(fileOf(id), bytes)) {
+        log::warning(kCategory, "the conversation {} could not be read: {}", id.toStdString(), read.message());
+        setProblem(tr("This conversation could not be read: %1").arg(QString::fromStdString(read.message())));
         return false;
     }
     const QJsonDocument document = QJsonDocument::fromJson(QByteArray::fromStdString(bytes));
     if (!document.isObject()) {
+        log::warning(kCategory, "the conversation {} is not a JSON object", id.toStdString());
+        setProblem(tr("This conversation could not be read: its file is damaged"));
         return false;
     }
     m_conversation->stop();
@@ -817,6 +821,7 @@ bool AiChats::open(const QString& id)
     if (m_archived && !m_conversation->archiveNoted()) {
         m_conversation->noteArchived(tr("Earlier messages are archived"));
     }
+    setProblem({});
     setCurrent(id);
     return true;
 }
@@ -908,6 +913,7 @@ void AiChats::load()
         }
     }
     bool stale = false;
+    std::vector<std::wstring> unreadable;
     for (const std::filesystem::directory_entry& item : std::filesystem::directory_iterator(m_folder, error)) {
         if (item.path().extension() != L".json") {
             continue;
@@ -923,12 +929,18 @@ void AiChats::load()
         }
         stale = true;
         std::string bytes;
-        if (readWholeFile(item.path(), bytes)) {
+        if (const std::error_code read = readWholeFile(item.path(), bytes)) {
+            log::warning(kCategory, "the conversation {} could not be read: {}",
+                         item.path().filename().string(), read.message());
+            unreadable.push_back(item.path().filename().wstring());
             continue;
         }
         const QJsonObject document = QJsonDocument::fromJson(QByteArray::fromStdString(bytes)).object();
         const QString id = document.value(u"id"_s).toString();
         if (document.value(u"format"_s).toString() != kFormat || id.isEmpty() || fileOf(id) != item.path()) {
+            log::warning(kCategory, "the conversation {} is not a conversation this program wrote",
+                         item.path().filename().string());
+            unreadable.push_back(item.path().filename().wstring());
             continue;
         }
         m_entries.push_back(Entry{.id = id,
@@ -936,6 +948,13 @@ void AiChats::load()
                                   .updated = static_cast<qint64>(document.value(u"updated"_s).toDouble())});
     }
     std::ranges::sort(m_entries, std::ranges::greater{}, &Entry::updated);
+    if (!unreadable.empty()) {
+        QStringList names;
+        for (const std::wstring& name : unreadable) {
+            names.append(QString::fromStdWString(name));
+        }
+        setProblem(tr("These conversations could not be read: %1").arg(names.join(u", ")));
+    }
     if (stale || !listed.empty()) {
         writeIndex();
     }
@@ -983,6 +1002,7 @@ void AiChats::save()
     if (const std::error_code failed =
             platform::writeFileAtomically(fileOf(id), std::string_view(bytes.constData(), bytes.size()))) {
         log::warning(kCategory, "the conversation could not be saved: {}", failed.message());
+        setProblem(tr("This conversation could not be saved: %1").arg(QString::fromStdString(failed.message())));
         return;
     }
     if (const auto found = std::ranges::find(m_entries, id, &Entry::id); found != m_entries.end()) {
@@ -990,11 +1010,12 @@ void AiChats::save()
     }
     m_entries.insert(m_entries.begin(), Entry{.id = id, .title = title, .updated = now});
     writeIndex();
+    setProblem({});
     setCurrent(id);
     emit recentChanged();
 }
 
-void AiChats::writeIndex() const
+void AiChats::writeIndex()
 {
     QJsonArray chats;
     for (const Entry& entry : m_entries) {
@@ -1010,7 +1031,17 @@ void AiChats::writeIndex() const
     if (const std::error_code failed = platform::writeFileAtomically(
             m_folder / kIndexName, std::string_view(bytes.constData(), bytes.size()))) {
         log::warning(kCategory, "the list of conversations could not be saved: {}", failed.message());
+        setProblem(tr("The list of conversations could not be saved: %1").arg(QString::fromStdString(failed.message())));
     }
+}
+
+void AiChats::setProblem(const QString& problem)
+{
+    if (m_problem == problem) {
+        return;
+    }
+    m_problem = problem;
+    emit problemChanged();
 }
 
 void AiChats::setCurrent(const QString& id)

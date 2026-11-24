@@ -1045,6 +1045,17 @@ Rectangle {
         spacing: Theme.space.sm
 
         Text {
+            objectName: "aiChatProblem"
+            width: parent.width
+            visible: AiChats.problem !== ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: AiChats.problem
+            color: Theme.colors.warningText
+            font.pixelSize: Theme.type.caption.size
+        }
+
+        Text {
             objectName: "aiAsking"
             visible: panel.asking
             width: parent.width
