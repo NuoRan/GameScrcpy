@@ -77,13 +77,15 @@ void PointerMerge::setButtons(std::uint32_t buttons)
 
 void PointerMerge::restore(const MouseStep& step)
 {
+    if (std::exchange(m_cornerInFlight, false)) {
+        m_corner = true;
+        m_cornerAt = Microseconds{0};
+        return;
+    }
     m_dx += step.dx;
     m_dy += step.dy;
     m_wheel += step.wheel;
     if (step.buttons != wanted()) {
-        if (m_heldCount > 0 && m_held[m_heldCount - 1] == step.buttons) {
-            return;
-        }
         if (m_heldCount < m_held.size()) {
             m_held[m_heldCount] = step.buttons;
             ++m_heldCount;
@@ -153,6 +155,7 @@ std::optional<MouseStep> PointerMerge::next(Microseconds now)
 {
     if (m_corner) {
         m_corner = false;
+        m_cornerInFlight = true;
         m_cornerAt = now;
         m_last = now;
         return MouseStep{.dx = -kMostMouseDelta, .dy = -kMostMouseDelta, .wheel = 0, .buttons = m_buttons};

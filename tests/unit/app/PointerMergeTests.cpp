@@ -115,7 +115,10 @@ TEST_CASE("R11: a step the sink refused can be put back, and it leaves again wit
 
     merge.restore(*step);
     CHECK(merge.busy());
+    CHECK_FALSE(merge.take().has_value());
+
     merge.addMotion(2, 1);
+    clock.advance(kTick);
     const std::optional<MouseStep> again = merge.take();
     REQUIRE(again.has_value());
     CHECK(again->dx == 7);
@@ -133,6 +136,12 @@ TEST_CASE("R11: a step refused before the pointer is back is put back in order, 
     merge.restore(*corner);
     CHECK(merge.holding());
 
+    clock.advance(kTick);
+    const std::optional<MouseStep> cornerAgain = merge.take();
+    REQUIRE(cornerAgain.has_value());
+    CHECK(cornerAgain->dx == -kMostMouseDelta);
+    CHECK(cornerAgain->dy == -kMostMouseDelta);
+
     clock.advance(gs::app::kRecenterPause);
     const std::optional<MouseStep> back = merge.take();
     REQUIRE(back.has_value());
@@ -140,6 +149,7 @@ TEST_CASE("R11: a step refused before the pointer is back is put back in order, 
     CHECK(back->dy == 600);
     merge.restore(*back);
     CHECK(merge.busy());
+    clock.advance(kTick);
     const std::optional<MouseStep> retry = merge.take();
     REQUIRE(retry.has_value());
     CHECK(retry->dx == 400);

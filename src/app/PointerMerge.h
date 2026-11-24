@@ -14,6 +14,7 @@ struct MouseStep {
     int dy = 0;
     int wheel = 0;
     std::uint32_t buttons = 0;
+    bool corner = false;
 
     friend bool operator==(const MouseStep&, const MouseStep&) = default;
 };
@@ -61,6 +62,7 @@ private:
     Microseconds m_cornerAt{0};
     Phase m_phase;
     bool m_corner = false;
+    bool m_cornerInFlight = false;
     int m_dx = 0;
     int m_dy = 0;
     int m_wheel = 0;
