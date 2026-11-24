@@ -384,7 +384,6 @@ Item {
             MenuItem {
                 objectName: "aiRecentEmpty"
                 visible: AiChats.recent.length === 0
-                height: visible ? implicitHeight : 0
                 enabled: false
                 text: qsTr("No saved conversations yet")
             }
@@ -392,7 +391,6 @@ Item {
             MenuItem {
                 objectName: "aiRecentAll"
                 visible: AiChats.recent.length > 0
-                height: visible ? implicitHeight : 0
                 iconName: "history"
                 text: AiChats.recent.length > AiChats.menuShown
                       ? qsTr("Show all %n conversations…", "", AiChats.recent.length) : qsTr("Show all…")
@@ -405,13 +403,11 @@ Item {
 
             MenuSeparator {
                 visible: AiChats.recent.length > 0
-                height: visible ? implicitHeight : 0
             }
 
             MenuItem {
                 objectName: "aiClearAll"
                 visible: AiChats.recent.length > 0
-                height: visible ? implicitHeight : 0
                 danger: true
                 iconName: "trash-2"
                 text: qsTr("Delete all conversations")

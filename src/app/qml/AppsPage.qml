@@ -236,7 +236,6 @@ Item {
                     MenuItem {
                         objectName: "launchForceStop"
                         visible: AppCatalog.currentApp.forceStop === true
-                        height: visible ? implicitHeight : 0
                         iconName: "square"
                         text: qsTr("Force stop")
                         enabled: page.canManage
@@ -245,7 +244,6 @@ Item {
                     MenuItem {
                         objectName: "launchDisable"
                         visible: AppCatalog.currentApp.disable === true
-                        height: visible ? implicitHeight : 0
                         iconName: "power"
                         text: qsTr("Disable")
                         enabled: page.canManage
@@ -254,7 +252,6 @@ Item {
                     MenuItem {
                         objectName: "launchEnable"
                         visible: AppCatalog.currentApp.enable === true
-                        height: visible ? implicitHeight : 0
                         iconName: "power"
                         text: qsTr("Enable")
                         enabled: page.canManage
@@ -263,7 +260,6 @@ Item {
                     MenuItem {
                         objectName: "launchClearData"
                         visible: AppCatalog.currentApp.clearData === true
-                        height: visible ? implicitHeight : 0
                         iconName: "rotate-ccw"
                         text: qsTr("Clear data…")
                         enabled: page.canManage
@@ -272,7 +268,6 @@ Item {
                     MenuItem {
                         objectName: "launchUninstall"
                         visible: AppCatalog.currentApp.uninstall === true
-                        height: visible ? implicitHeight : 0
                         iconName: "trash-2"
                         danger: true
                         text: qsTr("Uninstall…")
@@ -652,7 +647,6 @@ Item {
         MenuItem {
             objectName: "appMenuForceStop"
             visible: AppCatalog.currentApp.forceStop === true
-            height: visible ? implicitHeight : 0
             iconName: "square"
             text: qsTr("Force stop")
             enabled: page.canManage
@@ -661,7 +655,6 @@ Item {
         MenuItem {
             objectName: "appMenuDisable"
             visible: AppCatalog.currentApp.disable === true
-            height: visible ? implicitHeight : 0
             iconName: "power"
             text: qsTr("Disable")
             enabled: page.canManage
@@ -670,7 +663,6 @@ Item {
         MenuItem {
             objectName: "appMenuEnable"
             visible: AppCatalog.currentApp.enable === true
-            height: visible ? implicitHeight : 0
             iconName: "power"
             text: qsTr("Enable")
             enabled: page.canManage
@@ -679,7 +671,6 @@ Item {
         MenuItem {
             objectName: "appMenuClearData"
             visible: AppCatalog.currentApp.clearData === true
-            height: visible ? implicitHeight : 0
             iconName: "rotate-ccw"
             text: qsTr("Clear data…")
             enabled: page.canManage
@@ -688,7 +679,6 @@ Item {
         MenuItem {
             objectName: "appMenuUninstall"
             visible: AppCatalog.currentApp.uninstall === true
-            height: visible ? implicitHeight : 0
             iconName: "trash-2"
             danger: true
             text: qsTr("Uninstall…")

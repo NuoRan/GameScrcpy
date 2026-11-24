@@ -928,7 +928,6 @@ Item {
 
                                                     MenuItem {
                                                         visible: card.usable && !card.readOnly && card.modelData.app !== ""
-                                                        height: visible ? implicitHeight : 0
                                                         iconName: "unlink"
                                                         text: qsTr("Unlink from %1").arg(card.modelData.app)
                                                         onTriggered: page.link(card.modelData, "")
@@ -938,13 +937,11 @@ Item {
                                                         visible: card.usable && !card.readOnly
                                                                  && (card.modelData.app !== ""
                                                                      || page.runningApps(card.modelData.app).length > 0)
-                                                        height: visible ? implicitHeight : 0
                                                     }
 
                                                     MenuItem {
                                                         objectName: "renameProfile"
                                                         visible: !card.readOnly
-                                                        height: visible ? implicitHeight : 0
                                                         iconName: "pencil"
                                                         text: qsTr("Rename…")
                                                         onTriggered: page.startRename(card.modelData)
@@ -991,7 +988,6 @@ Item {
 
                                                         objectName: "exportProfilePackage"
                                                         visible: !card.readOnly
-                                                        height: visible ? implicitHeight : 0
                                                         iconName: "puzzle"
                                                         text: qsTr("Export as extension package…")
                                                         onTriggered: exportPackage.start("profile", card.modelData.id,
@@ -1001,7 +997,6 @@ Item {
                                                     MenuItem {
                                                         objectName: "restoreOriginal"
                                                         visible: card.readOnly && card.modelData.userPatch === true
-                                                        height: visible ? implicitHeight : 0
                                                         iconName: "rotate-ccw"
                                                         text: qsTr("Restore original…")
                                                         onTriggered: page.confirmRestore(card.modelData)
@@ -1009,7 +1004,6 @@ Item {
 
                                                     MenuItem {
                                                         visible: !card.readOnly
-                                                        height: visible ? implicitHeight : 0
                                                         iconName: "folder-open"
                                                         text: qsTr("Show in folder")
                                                         onTriggered: ProfileLibrary.reveal(card.modelData.id)
@@ -1017,7 +1011,6 @@ Item {
 
                                                     MenuSeparator {
                                                         visible: profileExtensionItems.count > 0
-                                                        height: visible ? implicitHeight : 0
                                                     }
 
                                                     UiCardMenuItems {
@@ -1034,12 +1027,10 @@ Item {
                                                         id: dangerSeparator
 
                                                         visible: !card.readOnly
-                                                        height: visible ? implicitHeight : 0
                                                     }
 
                                                     MenuItem {
                                                         visible: !card.readOnly
-                                                        height: visible ? implicitHeight : 0
                                                         iconName: "trash-2"
                                                         danger: true
                                                         text: qsTr("Delete…")

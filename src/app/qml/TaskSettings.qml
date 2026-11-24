@@ -534,7 +534,6 @@ Item {
                 MenuItem {
                     objectName: "copyTask"
                     visible: settings.task !== null && settings.task.readOnly === true
-                    height: visible ? implicitHeight : 0
                     iconName: "copy"
                     text: qsTr("Copy to my tasks")
                     onTriggered: settings.askCopy()
@@ -543,7 +542,6 @@ Item {
                 MenuItem {
                     objectName: "exportTaskPackage"
                     visible: settings.task !== null && settings.task.readOnly !== true
-                    height: visible ? implicitHeight : 0
                     iconName: "puzzle"
                     text: qsTr("Export as extension package…")
                     onTriggered: exportPackage.start("task", settings.task.id, settings.task.name)
@@ -561,13 +559,11 @@ Item {
                     id: packageSeparator
 
                     visible: settings.task !== null && settings.task.readOnly !== true
-                    height: visible ? implicitHeight : 0
                 }
 
                 MenuItem {
                     objectName: "deleteTask"
                     visible: settings.task !== null && settings.task.readOnly !== true
-                    height: visible ? implicitHeight : 0
                     iconName: "trash-2"
                     danger: true
                     text: qsTr("Delete…")

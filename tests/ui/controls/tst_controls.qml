@@ -671,6 +671,21 @@ Item {
             verify(wide.implicitWidth >= item.implicitWidth + wide.leftPadding + wide.rightPadding)
         }
 
+        function test_R11_aHiddenMenuItemLeavesNoRowAndDoesNotWidenTheMenu() {
+            const menu = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { objectName: "shown"; text: "One" } '
+                + 'MenuItem { objectName: "hidden"; text: "A hidden item with a much longer text"; visible: false } '
+                + 'MenuSeparator { objectName: "goneLine"; visible: false } }', root)
+            compare(findChild(menu, "shown").height, Theme.size.menuItem)
+            compare(findChild(menu, "hidden").height, 0)
+            compare(findChild(menu, "goneLine").height, 0)
+            verify(menu.implicitWidth < findChild(menu, "hidden").implicitWidth + menu.leftPadding + menu.rightPadding)
+            findChild(menu, "hidden").visible = true
+            compare(findChild(menu, "hidden").height, Theme.size.menuItem)
+            verify(menu.implicitWidth >= findChild(menu, "hidden").implicitWidth + menu.leftPadding + menu.rightPadding)
+            menu.destroy()
+        }
+
         function test_menuItemDescriptionAddsALine() {
             const menu = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "Launch" } MenuItem { text: "Launch"; description: "On the phone screen" } }',

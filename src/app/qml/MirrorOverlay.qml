@@ -453,7 +453,6 @@ Item {
         required property int turn
 
         objectName: "turnChoice"
-        height: visible ? implicitHeight : 0
         choice: true
         chosen: overlay.controlTurn === turn
         onTriggered: DeviceManager.setControlOrientation(overlay.serial, turn)
@@ -1377,7 +1376,6 @@ Item {
 
                 MenuItem {
                     visible: TaskLibrary.tasks.length === 0
-                    height: visible ? implicitHeight : 0
                     enabled: false
                     text: qsTr("No tasks yet")
                 }
@@ -1513,7 +1511,6 @@ Item {
                 CommandMenuItem { commandState: muteCommand; visible: toolbar.tight && commandState.enabled }
                 MenuItem {
                     visible: toolbar.tight
-                    height: visible ? implicitHeight : 0
                     iconName: "pin"
                     text: overlay.toolbarPinned ? qsTr("Unpin the toolbar") : qsTr("Pin the toolbar above the picture")
                     onTriggered: AppSettings.setValue("display.toolbar", overlay.toolbarPinned ? "dwell" : "pinned")
@@ -1566,7 +1563,6 @@ Item {
                 CommandMenuItem { objectName: "collapsePanelsInMore"; commandState: collapsePanelsCommand }
                 MenuSeparator {
                     visible: notificationsCommand.enabled
-                    height: visible ? implicitHeight : 0
                 }
                 MenuItem {
                     objectName: "phoneStatusItem"
@@ -1579,7 +1575,6 @@ Item {
                 MenuItem {
                     objectName: "tasksInMore"
                     visible: toolbar.tight
-                    height: visible ? implicitHeight : 0
                     iconName: "bot"
                     text: qsTr("Tasks…")
                     onTriggered: tasksPageCommand.trigger()
@@ -1600,7 +1595,6 @@ Item {
                 MenuItem {
                     objectName: "recordingsInMore"
                     visible: !overlay.noPicture
-                    height: visible ? implicitHeight : 0
                     iconName: "history"
                     text: qsTr("Recordings…")
                     onTriggered: recordingsDialog.show(overlay.serial)
@@ -1610,7 +1604,6 @@ Item {
 
                     objectName: "extensionPanelsInMore"
                     visible: toolbar.tight && overlay.sidePanels.length > 0
-                    height: visible ? implicitHeight : 0
                     iconName: "puzzle"
                     text: extensionSide.shown ? qsTr("Close the extension panel") : qsTr("Extension panel")
                     onTriggered: {
@@ -1662,7 +1655,6 @@ Item {
                 }
                 MenuSeparator {
                     visible: overlay.frameTaps.length > 0
-                    height: visible ? implicitHeight : 0
                 }
                 MenuLabel {
                     id: frameTapsLabel
@@ -1741,7 +1733,6 @@ Item {
                 MenuItem {
                     objectName: "adjustPictureArea"
                     visible: overlay.captureCard
-                    height: visible ? implicitHeight : 0
                     iconName: "expand"
                     text: qsTr("Adjust the picture area…")
                     onTriggered: DeviceManager.beginCaptureCrop(overlay.serial)
@@ -1749,7 +1740,6 @@ Item {
                 MenuItem {
                     objectName: "automaticPictureArea"
                     visible: overlay.captureCard && overlay.manualCrop
-                    height: visible ? implicitHeight : 0
                     iconName: "refresh-cw"
                     text: qsTr("Back to automatic")
                     onTriggered: DeviceManager.autoCaptureCrop(overlay.serial)

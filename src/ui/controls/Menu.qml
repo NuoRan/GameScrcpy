@@ -28,8 +28,11 @@ T.Menu {
     contentItem: ListView {
         implicitWidth: {
             let widest = 0
-            for (let i = 0; i < control.count; ++i)
-                widest = Math.max(widest, control.itemAt(i).implicitWidth)
+            for (let i = 0; i < control.count; ++i) {
+                const item = control.itemAt(i)
+                if (item !== null && item.visible)
+                    widest = Math.max(widest, item.implicitWidth)
+            }
             return widest
         }
         implicitHeight: Math.min(contentHeight, Window.window

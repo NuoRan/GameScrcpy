@@ -30,6 +30,7 @@ T.MenuItem {
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: description === "" ? Theme.size.menuItem : Theme.size.menuItem + Theme.type.caption.lineHeight
+    height: visible ? implicitHeight : 0
     horizontalPadding: Theme.space.sm + Theme.space.xxs
     verticalPadding: 0
     spacing: Theme.space.sm + Theme.space.xxs

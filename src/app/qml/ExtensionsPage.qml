@@ -998,7 +998,6 @@ Item {
 
                                         MenuItem {
                                             visible: !card.modelData.builtin
-                                            height: visible ? implicitHeight : 0
                                             enabled: !ExtensionHost.installing
                                             iconName: "trash-2"
                                             danger: true
