@@ -540,6 +540,7 @@ class VideoControllerTest {
         apps.videoChannelOpened(new StreamEndpoint(pipe));
         final VideoSessionInfo info = assertInstanceOf(VideoSessionInfo.class, pipe.nextPacket().session);
         assertEquals("864x1920", info.frameWidth + "x" + info.frameHeight);
+        assertEquals(MediaKind.FRAME, pipe.nextPacket().header.kind);
         assertEquals("resize 7 864x1920 420", screens.calls.get(screens.calls.size() - 1),
                 "the display follows the picture size the encoder made");
         apps.close();
