@@ -69,6 +69,7 @@ struct UiCheck {
 [[nodiscard]] UiCheck checkMenuItems(std::string_view json);
 [[nodiscard]] UiCheck checkToolbarState(std::string_view json, const std::filesystem::path& folder);
 [[nodiscard]] std::vector<PanelDeclaration> panelDeclarations(const ExtensionHost& host, const QString& language);
+[[nodiscard]] script::ServiceAnswer panelServiceFailure(std::exception_ptr failure);
 
 class ExtensionPanels : public QObject
 {
