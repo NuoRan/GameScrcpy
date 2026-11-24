@@ -29,6 +29,7 @@ public final class ForegroundApps implements AutoCloseable {
 
     private static final String LISTENER = "android.app.ITaskStackListener";
     private static final int TASKS_PER_DISPLAY_LOOKUP = 32;
+    private static final int UNKNOWN_DISPLAY = -1;
 
     private final ActivityManager activities;
     private final PackageManager packages;
@@ -153,7 +154,14 @@ public final class ForegroundApps implements AutoCloseable {
         }
         final int wanted = display.getAsInt();
         for (ActivityManager.RunningTaskInfo task : running) {
-            if (taskDisplay == null || displayOf(task) == wanted) {
+            if (taskDisplay == null) {
+                return task.topActivity;
+            }
+            final int shown = displayOf(task);
+            if (shown == UNKNOWN_DISPLAY) {
+                continue;
+            }
+            if (shown == wanted) {
                 return task.topActivity;
             }
         }
@@ -163,8 +171,9 @@ public final class ForegroundApps implements AutoCloseable {
     private int displayOf(ActivityManager.RunningTaskInfo task) {
         try {
             return taskDisplay.getInt(task);
-        } catch (IllegalAccessException e) {
-            return 0;
+        } catch (IllegalAccessException | RuntimeException e) {
+            Log.d("a task does not say which display it is on: " + e);
+            return UNKNOWN_DISPLAY;
         }
     }
 

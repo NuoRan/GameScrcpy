@@ -30,6 +30,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 
 public final class Apps implements AppService.Platform {
@@ -247,11 +248,14 @@ public final class Apps implements AppService.Platform {
         }
     }
 
-    private static int displayOf(ActivityManager.RunningTaskInfo task) {
+    private static OptionalInt displayOf(ActivityManager.RunningTaskInfo task) {
+        if (TASK_DISPLAY == null) {
+            return OptionalInt.empty();
+        }
         try {
-            return TASK_DISPLAY.getInt(task);
-        } catch (IllegalAccessException e) {
-            return 0;
+            return OptionalInt.of(TASK_DISPLAY.getInt(task));
+        } catch (IllegalAccessException | RuntimeException e) {
+            return OptionalInt.empty();
         }
     }
 
@@ -259,25 +263,32 @@ public final class Apps implements AppService.Platform {
         try {
             return Class.forName("android.app.TaskInfo").getField(name);
         } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w("the display of a task cannot be read on this Android version: " + e);
             return null;
         }
     }
 
     private static String boundsOf(ActivityManager.RunningTaskInfo task) {
         if (TASK_BOUNDS == null) {
-            return "size unknown";
+            return "size unknown, the bounds of a task cannot be read on this Android version";
         }
         try {
             final Object value = TASK_BOUNDS.get(task);
-            return value instanceof Rect bounds ? bounds.flattenToString() : "size unknown";
-        } catch (IllegalAccessException e) {
-            return "size unknown";
+            return value instanceof Rect bounds ? bounds.flattenToString()
+                    : "size unknown, a task has no bounds";
+        } catch (IllegalAccessException | RuntimeException e) {
+            return "size unknown, the bounds of this task cannot be read (" + e.getClass().getSimpleName() + ")";
         }
     }
 
     @SuppressWarnings("deprecation")
     private void logTopTask(int displayId, String event) {
-        if (tasks == null || TASK_DISPLAY == null) {
+        if (tasks == null) {
+            Log.d(event + ": the running tasks cannot be read, so display " + displayId + " is not logged");
+            return;
+        }
+        if (TASK_DISPLAY == null) {
+            Log.d(event + ": a task does not say which display it is on, so display " + displayId + " is not logged");
             return;
         }
         final List<ActivityManager.RunningTaskInfo> running;
@@ -288,18 +299,32 @@ public final class Apps implements AppService.Platform {
             return;
         }
         if (running == null) {
+            Log.d(event + ": the phone returned no task list, so display " + displayId + " is not logged");
             return;
         }
+        final List<TaskOnDisplay> shown = new ArrayList<>(running.size());
         for (ActivityManager.RunningTaskInfo task : running) {
-            if (displayOf(task) != displayId) {
-                continue;
-            }
             final ComponentName top = task.topActivity;
-            Log.i(event + ": display " + displayId + " shows " + (top == null ? "no activity"
-                    : top.flattenToShortString()) + " in " + boundsOf(task));
-            return;
+            shown.add(new TaskOnDisplay(displayOf(task),
+                    top == null ? "no activity" : top.flattenToShortString(), boundsOf(task)));
         }
-        Log.i(event + ": display " + displayId + " shows no task");
+        Log.i(topTaskLine(displayId, event, shown));
+    }
+
+    record TaskOnDisplay(OptionalInt display, String activity, String bounds) {
+    }
+
+    static String topTaskLine(int displayId, String event, List<TaskOnDisplay> shown) {
+        for (TaskOnDisplay task : shown) {
+            if (!task.display().isPresent()) {
+                return event + ": a task whose display cannot be read shows " + task.activity() + " in "
+                        + task.bounds();
+            }
+            if (task.display().getAsInt() == displayId) {
+                return event + ": display " + displayId + " shows " + task.activity() + " in " + task.bounds();
+            }
+        }
+        return event + ": display " + displayId + " shows no task";
     }
 
     @SuppressWarnings("deprecation")
