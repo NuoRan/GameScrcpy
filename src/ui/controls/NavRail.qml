@@ -51,6 +51,7 @@ T.Control {
                     required property var modelData
                     required property int index
 
+                    objectName: "navItem" + index
                     text: modelData.text ?? ""
                     iconName: modelData.icon ?? ""
                     current: index === control.currentIndex

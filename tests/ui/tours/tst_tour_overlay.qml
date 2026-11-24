@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 
 Item {
     id: root
@@ -13,6 +14,9 @@ Item {
 
         property var seen: []
         property bool toursQuiet: false
+        property bool toursBusy: false
+        property int postponed: 0
+        property bool welcomeDue: true
 
         function tourSeen(key) {
             return store.seen.indexOf(key) >= 0
@@ -22,6 +26,12 @@ Item {
             if (store.seen.indexOf(key) < 0)
                 store.seen.push(key)
         }
+
+        function postponeWelcomeTour() {
+            store.postponed += 1
+            if (store.postponed >= 2)
+                store.welcomeDue = false
+        }
     }
 
     Item {
@@ -29,24 +39,17 @@ Item {
 
         anchors.fill: parent
 
-        Item {
+        Button {
             id: spot
 
+            objectName: "spot"
             x: 40
             y: 40
             width: 160
             height: 48
             property int clicks: 0
-
-            Rectangle {
-                anchors.fill: parent
-                color: Theme.colors.bgElevated
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: spot.clicks += 1
-            }
+            text: "Pair"
+            onClicked: spot.clicks += 1
         }
 
         Item {
@@ -97,12 +100,17 @@ Item {
             Theme.reducedMotion = true
             overlay.startWhen = false
             overlay.cancel()
+            overlay.wholeApp = false
+            overlay.contentsOpen = false
             loader.visible = true
             test.actionDone = false
             test.placed = 0
             test.placedAtStart = -1
             store.seen = []
             store.toursQuiet = false
+            store.toursBusy = false
+            store.postponed = 0
+            store.welcomeDue = true
             spot.x = 40
             spot.y = 40
             spot.clicks = 0
@@ -470,6 +478,199 @@ Item {
             verify(card.opacity < 1)
             tryCompare(card, "opacity", 1)
             compare(card.transform[0].y, 0)
+        }
+
+        function test_R11_aClickStepWaitsUntilTheTargetIsClicked() {
+            overlay.steps = [
+                { target: spot, waitForClick: true, text: "Click the pair button" },
+                { target: other, text: "Now here" }
+            ]
+            overlay.wholeApp = true
+            overlay.start()
+            compare(overlay.step, 0)
+            verify(overlay.waitingForClick)
+            const next = findChild(overlay, "next")
+            verify(!next.enabled)
+            compare(next.text, "Waiting for your click…")
+            verify(findChild(overlay, "skipStep").visible)
+
+            keyClick(Qt.Key_Right)
+            compare(overlay.step, 0)
+
+            waitForItemPolished(spot.parent)
+            mouseClick(spot, spot.width / 2, spot.height / 2)
+            tryCompare(overlay, "step", 1)
+            verify(!overlay.waitingForClick)
+            compare(spot.clicks, 1)
+        }
+
+        function test_R11_aClickStepCanBeSkippedWithoutTheClick() {
+            overlay.steps = [
+                { target: spot, waitForClick: true, text: "Click the pair button" },
+                { target: other, text: "Now here" }
+            ]
+            overlay.start()
+            const skipStep = findChild(overlay, "skipStep")
+            verify(skipStep.visible)
+            waitForItemPolished(skipStep.parent)
+            mouseClick(skipStep)
+            compare(overlay.step, 1)
+        }
+
+        function test_R11_aClickStepWhoseTargetIsGoneDoesNotBlock() {
+            other.visible = false
+            overlay.steps = [
+                { target: other, waitForClick: true, text: "Click what is not there" },
+                { target: spot, text: "Now here" }
+            ]
+            overlay.start()
+            verify(overlay.missing)
+            verify(!overlay.waitingForClick)
+            overlay.forward()
+            compare(overlay.step, 1)
+        }
+
+        function test_R11_theKeyboardMovesTheWholeAppTour() {
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "First", chapter: "One" },
+                { target: other, text: "Second", chapter: "One" }
+            ]
+            overlay.start()
+            keyClick(Qt.Key_Right)
+            compare(overlay.step, 1)
+            keyClick(Qt.Key_Left)
+            compare(overlay.step, 0)
+        }
+
+        function test_R11_theContentsListStartsAnyChapter() {
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "One, first", chapter: "One" },
+                { target: spot, text: "One, second", chapter: "One" },
+                { target: other, text: "Two, first", chapter: "Two" },
+                { target: other, text: "Two, second", chapter: "Two" }
+            ]
+            overlay.start()
+            compare(overlay.chapters.length, 2)
+            compare(overlay.chapters[1].name, "Two")
+            compare(overlay.chapters[1].first, 2)
+            compare(overlay.chapters[1].count, 2)
+
+            keyClick(Qt.Key_T)
+            verify(overlay.contentsOpen)
+
+            overlay.startFromChapter(1)
+            verify(!overlay.contentsOpen)
+            compare(overlay.step, 2)
+            compare(findChild(overlay, "sentence").text, "Two, first")
+        }
+
+        function test_R11_theChapterAndTheDotsSayWhereTheTourIs() {
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "One, first", chapter: "One" },
+                { target: spot, text: "One, second", chapter: "One" },
+                { target: other, text: "Two, first", chapter: "Two" }
+            ]
+            overlay.start()
+            const chapter = findChild(overlay, "chapter")
+            compare(chapter.text, "One · 1/2")
+            overlay.forward()
+            compare(chapter.text, "One · 2/2")
+            overlay.forward()
+            compare(chapter.text, "Two · 1/1")
+        }
+
+        function test_R11_laterAsksForItAgainNextTime() {
+            overlay.wholeApp = true
+            overlay.startWhen = true
+            overlay.steps = [{ target: spot, text: "Welcome", chapter: "One" }]
+            tryVerify(() => overlay.running)
+            const later = findChild(overlay, "later")
+            verify(later.visible)
+            waitForItemPolished(later.parent)
+            mouseClick(later)
+            verify(!overlay.running)
+            compare(store.postponed, 1)
+            compare(store.seen, [])
+        }
+
+        function test_R11_theWholeAppTourStartsByItselfOnlyOnce() {
+            overlay.wholeApp = true
+            overlay.steps = [{ target: spot, text: "Welcome", chapter: "One" }]
+            overlay.startWhen = true
+            tryVerify(() => overlay.running)
+            overlay.forward()
+            verify(!overlay.running)
+            compare(store.seen, ["devices"])
+
+            overlay.startWhen = false
+            overlay.startWhen = true
+            wait(20)
+            verify(!overlay.running)
+        }
+
+        function test_R11_aPageTourStaysQuietWhileTheWholeAppTourRuns() {
+            store.toursBusy = true
+            overlay.startWhen = true
+            wait(20)
+            verify(!overlay.running)
+            compare(store.seen, [])
+
+            store.toursBusy = false
+            tryVerify(() => overlay.running)
+        }
+
+        function test_R11_theWholeAppTourIsNotHushedByARunningPageTour() {
+            overlay.wholeApp = true
+            store.toursBusy = true
+            overlay.startWhen = true
+            tryVerify(() => overlay.running)
+            verify(overlay.visible)
+        }
+
+        function test_R11_theCardShowsTheChapterTheTipAndTheArt() {
+            overlay.wholeApp = true
+            overlay.steps = [{
+                target: spot,
+                chapter: "One",
+                art: "connect",
+                tip: "A cable that carries data",
+                title: "Connect",
+                text: "Plug it in",
+                next: "Start the tour"
+            }]
+            overlay.start()
+            verify(findChild(overlay, "art").visible)
+            verify(findChild(overlay, "tip").visible)
+            compare(findChild(overlay, "chapter").text, "One · 1/1")
+            compare(findChild(overlay, "next").text, "Start the tour")
+            verify(!findChild(overlay, "counter").visible)
+        }
+
+        function test_R11_theContentsOpenOnTheLastStepOnly() {
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, text: "One", chapter: "One" },
+                { centered: true, text: "Two", chapter: "Two", finish: true }
+            ]
+            overlay.start()
+            verify(!findChild(overlay, "contents").visible)
+            overlay.forward()
+            verify(findChild(overlay, "contents").visible)
+            compare(overlay.chapters.length, 1)
+            compare(overlay.chapters[0].name, "One")
+        }
+
+        function test_R11_aPageTourHasNoChapterOrContents() {
+            overlay.steps = [{ target: spot, text: "Devices", chapter: "One" }]
+            overlay.start()
+            verify(!findChild(overlay, "chapter").visible)
+            verify(!findChild(overlay, "contents").visible)
+            verify(findChild(overlay, "counter").visible)
+            keyClick(Qt.Key_T)
+            verify(!overlay.contentsOpen)
         }
     }
 }

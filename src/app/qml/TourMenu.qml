@@ -12,6 +12,7 @@ Menu {
     signal chosen(string key)
 
     property var extensionTours: []
+    property var chapters: []
 
     readonly property var builtIn: [
         { key: "devices", name: qsTr("Devices") },
@@ -27,6 +28,10 @@ Menu {
 
     readonly property var entries: {
         const list = [{ key: "setup", name: qsTr("Getting started") }]
+        for (let i = 0; i < menu.chapters.length; ++i) {
+            const chapter = menu.chapters[i]
+            list.push({ key: chapter.key, name: qsTr("The tour · %1").arg(chapter.name) })
+        }
         for (let i = 0; i < menu.builtIn.length; ++i)
             list.push(menu.builtIn[i])
         for (let i = 0; i < menu.extensionTours.length; ++i) {
@@ -50,7 +55,7 @@ Menu {
         delegate: MenuItem {
             required property var modelData
 
-            objectName: "tour-" + modelData.key
+            objectName: "tour-" + modelData.key.replace(/:/g, "-")
             text: modelData.name
             description: modelData.note ?? ""
 

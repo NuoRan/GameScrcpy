@@ -170,6 +170,10 @@ Window {
             root.bringForward()
             return
         }
+        if (key.startsWith("welcome:")) {
+            root.showTourChapter(Number(key.slice(8)))
+            return
+        }
         switch (key) {
         case "devices":
             AppSettings.resetTour(key)
@@ -236,6 +240,85 @@ Window {
         if (target === "")
             return { centered: true, title: step.title, text: step.text }
         return { target: () => root.tourTarget(target), title: step.title, text: step.text }
+    }
+
+    function welcomeSteps(): var {
+        const list = []
+        const entries = welcomeTourScript.steps
+        for (let index = 0; index < entries.length; ++index) {
+            const entry = entries[index]
+            const copy = Object.assign({}, entry)
+            const target = entry.target ?? ""
+            if (target !== "")
+                copy.target = function() { return root.welcomeTarget(target) }
+            list.push(copy)
+        }
+        return list
+    }
+
+    function welcomeTarget(target: string): Item {
+        if (target === "corner")
+            return root.findWhere(root.contentItem, item => item.objectName === "aiBubble")
+        if (target === "devices-pair")
+            return root.findWhere(devicesPage, item => item.objectName === "devicesPair")
+        if (target === "devices-card")
+            return root.findWhere(devicesPage, item => item.objectName === "deviceCard")
+        if (target === "devices-mirror")
+            return root.findWhere(devicesPage, item => item.objectName === "deviceMirror")
+        const colon = target.indexOf("-")
+        const area = target.slice(0, colon)
+        const name = target.slice(colon + 1)
+        if (area === "nav") {
+            const index = root.pageNames.indexOf(name)
+            if (index < 0)
+                return null
+            root.showTourPage(index)
+            return root.findWhere(rail, item => item.objectName === "navItem" + index)
+        }
+        if (area === "profiles") {
+            const page = profilesPage.item as ProfilesPage
+            if (page === null)
+                return null
+            if (name === "list")
+                return root.findWhere(page, item => item.objectName === "profilesList")
+            if (name === "new")
+                return root.findWhere(page, item => item.objectName === "newProfile"
+                                                   || item.objectName === "firstProfile")
+            if (name === "card")
+                return root.findWhere(page, item => item.objectName === "profileCard")
+            if (name === "more")
+                return root.findWhere(page, item => item.objectName === "profileMore")
+        }
+        return null
+    }
+
+    function showTourChapter(index: int) {
+        root.bringForward()
+        welcomeTour.startAt(0)
+        welcomeTour.startFromChapter(index)
+    }
+
+    function showTourPage(index: int) {
+        if (index < 0 || index >= root.pageNames.length)
+            return
+        if (index === 1) {
+            profilesPage.ensure()
+        } else if (index === 2) {
+            tasksPage.ensure()
+        } else if (index === 3) {
+            extensionsPage.ensure()
+        } else if (index === 4) {
+            SettingsCatalog.enterGlobal()
+            settingsPage.ensure()
+        }
+        rail.currentIndex = index
+    }
+
+    function tourNames(): var {
+        const list = []
+        for (let index = 0; index < welcomeTour.chapters.length; ++index)
+            list.push({ key: "welcome:" + index, name: welcomeTour.chapters[index].name })
+        return list
     }
 
     function tourTarget(target: string): Item {
@@ -777,6 +860,7 @@ Window {
                 x: helpItem.width + Theme.space.xs
                 y: helpItem.height - height
                 extensionTours: ExtensionHost.tours
+                chapters: root.tourNames()
                 onChosen: key => root.replayTour(key)
             }
         }
@@ -1285,6 +1369,26 @@ Window {
         settings: AppSettings
         steps: extensionTour.entry !== null ? extensionTour.entry.steps.map(step => root.tourStep(step)) : []
         onEnded: Qt.callLater(root.playWaitingTour)
+    }
+
+    TourScript {
+        id: welcomeTourScript
+    }
+
+    TourOverlay {
+        id: welcomeTour
+
+        anchors.left: rail.left
+        anchors.right: parent.right
+        anchors.top: titleBar.bottom
+        anchors.bottom: parent.bottom
+        objectName: "welcomeTour"
+        wholeApp: true
+        tourKey: "welcome"
+        settings: AppSettings
+        steps: root.welcomeSteps()
+        startWhen: AppSettings.welcomeTourDue && AppSettings.disclaimerShown && AppSettings.setupGuideShown
+        onPageWanted: index => root.showTourPage(index)
     }
 
     Connections {

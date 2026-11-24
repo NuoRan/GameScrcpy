@@ -20,6 +20,7 @@ Item {
         function init() {
             failOnWarning(/.?/)
             loader.item.extensionTours = []
+            loader.item.chapters = []
         }
 
         function test_R10_listsEveryBuiltInTourInOrder() {
@@ -55,6 +56,29 @@ Item {
             compare(menu.entries[10].note, "Deck")
             tryCompare(menu, "count", 11)
             compare(menu.itemAt(10).description, "Deck")
+        }
+
+        function test_R11_theWholeTourChaptersComeBeforeThePageTours() {
+            const menu = loader.item
+            menu.chapters = [
+                { key: "welcome:0", name: "Getting started" },
+                { key: "welcome:1", name: "Keys" }
+            ]
+            compare(menu.entries.length, 12)
+            compare(menu.entries[0].key, "setup")
+            compare(menu.entries[1].key, "welcome:0")
+            compare(menu.entries[1].name, "The tour · Getting started")
+            compare(menu.entries[2].key, "welcome:1")
+            compare(menu.entries[3].key, "devices")
+            tryCompare(menu, "count", 12)
+            compare(menu.itemAt(2).objectName, "tour-welcome-1")
+
+            const played = []
+            const note = key => played.push(key)
+            menu.chosen.connect(note)
+            menu.itemAt(2).triggered()
+            compare(played, ["welcome:1"])
+            menu.chosen.disconnect(note)
         }
     }
 }
