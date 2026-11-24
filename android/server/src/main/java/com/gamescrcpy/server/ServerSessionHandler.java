@@ -74,12 +74,14 @@ import com.gamescrcpy.server.wrappers.Displays;
 import com.gamescrcpy.server.wrappers.ForegroundApps;
 import com.gamescrcpy.server.wrappers.InputInjector;
 import com.gamescrcpy.server.wrappers.PlatformException;
+import com.gamescrcpy.server.wrappers.ProcessEnvironment;
 import com.gamescrcpy.server.wrappers.PowerState;
 import com.gamescrcpy.server.wrappers.ScreenStateWatcher;
 import com.gamescrcpy.server.wrappers.Screenshots;
 import com.gamescrcpy.server.wrappers.StatusBar;
 import com.gamescrcpy.server.wrappers.SystemSettings;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 final class ServerSessionHandler implements SessionServer.SessionHandler {
