@@ -300,6 +300,17 @@ class RobustnessTest {
     }
 
     @Test
+    @DisplayName("R11: the reason an overlay cannot be added is a version 3 message from the phone on the companion link")
+    void theOverlayProblemIsAVersion3MessageFromThePhoneOnTheCompanionLink() {
+        assertTrue(FrameContext.COMPANION.allows(MessageType.OVERLAY_PROBLEM));
+        assertFalse(FrameContext.CONTROL.allows(MessageType.OVERLAY_PROBLEM));
+        assertFalse(FrameContext.HANDSHAKE.allows(MessageType.OVERLAY_PROBLEM));
+        assertEquals(Direction.TO_CLIENT, MessageType.OVERLAY_PROBLEM.direction());
+        assertEquals(3, Constants.COMPANION_OVERLAY_PROBLEM_VERSION);
+        assertTrue(Constants.COMPANION_OVERLAY_PROBLEM_VERSION <= Constants.COMPANION_VERSION);
+    }
+
+    @Test
     @DisplayName("ADR-0112: the companion's settings snapshot and setting change stay in their context and ranges")
     void theCompanionsSettingsMessagesStayInTheirContextAndWithinTheirRanges() {
         for (MessageType type : List.of(MessageType.COMPANION_SETTINGS, MessageType.COMPANION_SETTING_CHANGE)) {
@@ -309,8 +320,8 @@ class RobustnessTest {
         }
         assertEquals(Direction.TO_SERVER, MessageType.COMPANION_SETTINGS.direction());
         assertEquals(Direction.TO_CLIENT, MessageType.COMPANION_SETTING_CHANGE.direction());
-        assertEquals(2, Constants.COMPANION_VERSION);
-        assertEquals(2, new Messages.CompanionHello().version);
+        assertEquals(3, Constants.COMPANION_VERSION);
+        assertEquals(3, new Messages.CompanionHello().version);
 
         final Messages.CompanionSettings longest = new Messages.CompanionSettings();
         longest.name = "n".repeat(Constants.MAX_COMPUTER_NAME);

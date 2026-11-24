@@ -89,6 +89,7 @@ enum class MessageType : std::uint16_t {
     ScreenshotFailed = 0x8605,
     CompanionSettings = 0x0608,
     CompanionSettingChange = 0x8606,
+    OverlayProblem = 0x8607,
 };
 
 using Nonce = std::array<std::uint8_t, 16>;
@@ -259,7 +260,7 @@ struct HandshakeError {
     static void visit(V& v, Self& m)
     {
         v.enumeration("code", m.code);
-        v.str16("message", m.message, 1024);
+        v.str16("message", m.message, kMaxMessage);
     }
 
     friend bool operator==(const HandshakeError&, const HandshakeError&) = default;
@@ -914,16 +915,20 @@ struct UhidStatus {
     static constexpr std::uint8_t kRefused = 2;
     static constexpr std::uint8_t kFailed = 3;
 
+    static constexpr std::uint8_t kVibrationUnknown = 0;
+    static constexpr std::uint8_t kVibrationPresent = 1;
+    static constexpr std::uint8_t kVibrationAbsent = 2;
+
     std::uint16_t id = 0;
     std::uint8_t state = kUnknown;
-    bool vibration = false;
+    std::uint8_t vibration = kVibrationUnknown;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
     {
         v.u16("id", m.id);
         v.u8Range("state", m.state, kUnknown, kFailed);
-        v.boolean("vibration", m.vibration);
+        v.u8Range("vibration", m.vibration, kVibrationUnknown, kVibrationAbsent);
     }
 
     friend bool operator==(const UhidStatus&, const UhidStatus&) = default;
@@ -1071,7 +1076,7 @@ struct ServerGoodbye {
     static void visit(V& v, Self& m)
     {
         v.enumeration("reason", m.reason);
-        v.str16("message", m.message, 1024);
+        v.str16("message", m.message, kMaxMessage);
     }
 
     friend bool operator==(const ServerGoodbye&, const ServerGoodbye&) = default;
@@ -1090,7 +1095,7 @@ struct Notice {
     {
         v.enumeration("level", m.level);
         v.enumeration("code", m.code);
-        v.str16("message", m.message, 1024);
+        v.str16("message", m.message, kMaxMessage);
     }
 
     friend bool operator==(const Notice&, const Notice&) = default;
@@ -1168,7 +1173,7 @@ struct RequestFailed {
     {
         v.u32("requestId", m.requestId);
         v.enumeration("code", m.code);
-        v.str16("message", m.message, 1024);
+        v.str16("message", m.message, kMaxMessage);
     }
 
     friend bool operator==(const RequestFailed&, const RequestFailed&) = default;
@@ -1415,7 +1420,7 @@ struct ScreenshotFailed {
     {
         v.u32("requestId", m.requestId);
         v.enumeration("reason", m.reason);
-        v.str16("message", m.message, 1024);
+        v.str16("message", m.message, kMaxMessage);
     }
 
     friend bool operator==(const ScreenshotFailed&, const ScreenshotFailed&) = default;
@@ -1482,6 +1487,21 @@ struct CompanionSettingChange {
     }
 
     friend bool operator==(const CompanionSettingChange&, const CompanionSettingChange&) = default;
+};
+
+struct OverlayProblem {
+    static constexpr MessageType kType = MessageType::OverlayProblem;
+    static constexpr std::string_view kName = "OverlayProblem";
+
+    std::string problem;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.str8("problem", m.problem, kCompanionOverlayProblemLimit);
+    }
+
+    friend bool operator==(const OverlayProblem&, const OverlayProblem&) = default;
 };
 
 struct VideoSessionInfo {

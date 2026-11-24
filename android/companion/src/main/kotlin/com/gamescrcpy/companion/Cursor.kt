@@ -1,5 +1,8 @@
 package com.gamescrcpy.companion
 
+import com.gamescrcpy.protocol.Constants
+import com.gamescrcpy.protocol.Enums.OverlayStatus
+import com.gamescrcpy.protocol.Utf8
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -63,7 +66,13 @@ object CursorMapper {
         place(sample.y, geometry.displayHeight, geometry.top, geometry.height)
 }
 
-data class OverlayInfo(val granted: Boolean, val width: Int, val height: Int, val rotation: Int) {
+data class OverlayInfo(
+    val granted: Boolean,
+    val width: Int,
+    val height: Int,
+    val rotation: Int,
+    val failure: OverlayFailure? = null,
+) {
     companion object {
         val NONE = OverlayInfo(granted = false, width = 0, height = 0, rotation = 0)
     }
@@ -78,8 +87,15 @@ sealed interface OverlayFailure {
 object OverlayFailures {
     fun of(granted: Boolean, error: Throwable): OverlayFailure =
         if (!granted || error is SecurityException) OverlayFailure.PermissionDenied
-        else OverlayFailure.Failed(describe(error))
+        else OverlayFailure.Failed(errorText(error))
 
-    fun describe(error: Throwable): String =
-        error.javaClass.simpleName + (error.message?.let { ": $it" } ?: "")
+    fun statusOf(failure: OverlayFailure?): OverlayStatus = when (failure) {
+        null, OverlayFailure.PermissionDenied -> OverlayStatus.NO_PERMISSION
+        is OverlayFailure.Failed -> OverlayStatus.FAILED
+    }
+
+    fun problemOf(failure: OverlayFailure?): String = when (failure) {
+        null, OverlayFailure.PermissionDenied -> ""
+        is OverlayFailure.Failed -> Utf8.fit(failure.error, Constants.MAX_OVERLAY_PROBLEM)
+    }
 }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -143,7 +144,8 @@ class ScanActivity : Activity(), LifecycleOwner {
             val provider = try {
                 future.get()
             } catch (e: ExecutionException) {
-                status.setText(R.string.scan_camera_needed)
+                Log.w(TAG, "the camera provider could not be made", e.cause ?: e)
+                scanFailed(R.string.scan_camera_unavailable, e.cause ?: e)
                 return@addListener
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -168,10 +170,17 @@ class ScanActivity : Activity(), LifecycleOwner {
             provider.unbindAll()
             provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, shown, reading)
         } catch (e: IllegalArgumentException) {
-            status.setText(R.string.scan_camera_needed)
+            Log.w(TAG, "the back camera cannot be opened for scanning", e)
+            scanFailed(R.string.scan_camera_unavailable, e)
         } catch (e: IllegalStateException) {
-            status.setText(R.string.scan_camera_needed)
+            Log.w(TAG, "the camera cannot be used for scanning", e)
+            scanFailed(R.string.scan_camera_unavailable, e)
         }
+    }
+
+    private fun scanFailed(text: Int, error: Throwable) {
+        status.text = getString(text, errorText(error))
+        settings.visibility = View.VISIBLE
     }
 
     private fun analyze(image: ImageProxy) {
@@ -215,6 +224,7 @@ class ScanActivity : Activity(), LifecycleOwner {
     private fun legacyBottom(insets: WindowInsets): Int = insets.systemWindowInsetBottom
 
     private companion object {
+        const val TAG = "GameScrcpy"
         const val REQUEST_CAMERA = 1
         const val PANEL_ALPHA = 0.92f
     }

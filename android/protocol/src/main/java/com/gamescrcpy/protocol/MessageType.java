@@ -79,7 +79,8 @@ public enum MessageType {
     INPUT_BOX_CHANGED(0x8603, "InputBoxChanged", Messages.InputBoxChanged::new),
     SCREENSHOT_CHUNK(0x8604, "ScreenshotChunk", Messages.ScreenshotChunk::new),
     SCREENSHOT_FAILED(0x8605, "ScreenshotFailed", Messages.ScreenshotFailed::new),
-    COMPANION_SETTING_CHANGE(0x8606, "CompanionSettingChange", Messages.CompanionSettingChange::new);
+    COMPANION_SETTING_CHANGE(0x8606, "CompanionSettingChange", Messages.CompanionSettingChange::new),
+    OVERLAY_PROBLEM(0x8607, "OverlayProblem", Messages.OverlayProblem::new);
 
     private static final MessageType[] BY_CODE = Arrays.stream(values())
             .sorted(Comparator.comparingInt(MessageType::code))

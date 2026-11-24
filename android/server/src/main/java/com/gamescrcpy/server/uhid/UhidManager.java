@@ -34,7 +34,7 @@ public final class UhidManager {
     public interface Inputs {
         List<InputDevices.Device> list();
 
-        boolean vibrates(int id);
+        InputDevices.Vibration vibrates(int id);
 
         AutoCloseable watch(Consumer<InputDevices.Device> added);
     }
@@ -72,7 +72,7 @@ public final class UhidManager {
                 }
 
                 @Override
-                public boolean vibrates(int id) {
+                public InputDevices.Vibration vibrates(int id) {
                     return devices.vibrates(id);
                 }
 
@@ -129,7 +129,7 @@ public final class UhidManager {
         }
         if (full) {
             Log.w("UHID device " + message.id + " not made: a session has at most " + MAX_DEVICES);
-            report(message.id, UhidStatus.REFUSED, false);
+            report(message.id, UhidStatus.REFUSED, UhidStatus.VIBRATION_UNKNOWN);
             return;
         }
         final Set<Integer> before = present();
@@ -138,7 +138,7 @@ public final class UhidManager {
             device = UhidDevice.create(opener, message, given != null ? given : Map.of(), client, this::deviceFailed);
         } catch (IOException | RuntimeException e) {
             Log.w("cannot make UHID device " + message.id, e);
-            report(message.id, UhidStatus.REFUSED, false);
+            report(message.id, UhidStatus.REFUSED, UhidStatus.VIBRATION_UNKNOWN);
             return;
         }
         synchronized (devices) {
@@ -154,7 +154,7 @@ public final class UhidManager {
             devices.remove(id);
         }
         Log.w("UHID device " + id + " is gone from the session: " + reason);
-        report(id, UhidStatus.FAILED, false);
+        report(id, UhidStatus.FAILED, UhidStatus.VIBRATION_UNKNOWN);
     }
 
     public void input(UhidInput message) {
@@ -209,7 +209,7 @@ public final class UhidManager {
 
     private void watch(UhidDevice device, int vendorId, int productId, Set<Integer> before) {
         if (inputs == null) {
-            reportUnlessGone(device, UhidStatus.UNKNOWN, false);
+            reportUnlessGone(device, UhidStatus.UNKNOWN, UhidStatus.VIBRATION_UNKNOWN);
             return;
         }
         final BlockingQueue<InputDevices.Device> added = new LinkedBlockingQueue<>();
@@ -219,7 +219,7 @@ public final class UhidManager {
         } catch (RuntimeException e) {
             Log.w("cannot hear of new input devices on this phone: UHID device " + device.id()
                     + " stays unconfirmed", e);
-            reportUnlessGone(device, UhidStatus.UNKNOWN, false);
+            reportUnlessGone(device, UhidStatus.UNKNOWN, UhidStatus.VIBRATION_UNKNOWN);
             return;
         }
         final Thread watcher = new Thread(ThreadPriority.atDefault(
@@ -245,7 +245,7 @@ public final class UhidManager {
                     if (!device.destroyed()) {
                         Log.w("UHID device " + device.id() + " did not show up among the phone's input devices within "
                                 + STATUS_LIMIT_MS + " ms");
-                        reportUnlessGone(device, UhidStatus.REFUSED, false);
+                        reportUnlessGone(device, UhidStatus.REFUSED, UhidStatus.VIBRATION_UNKNOWN);
                     }
                     return;
                 }
@@ -282,21 +282,26 @@ public final class UhidManager {
         return null;
     }
 
-    private boolean vibrates(int id) {
+    private int vibrates(int id) {
         try {
-            return inputs.vibrates(id);
+            return switch (inputs.vibrates(id)) {
+                case PRESENT -> UhidStatus.VIBRATION_PRESENT;
+                case ABSENT -> UhidStatus.VIBRATION_ABSENT;
+                case UNKNOWN -> UhidStatus.VIBRATION_UNKNOWN;
+            };
         } catch (RuntimeException e) {
-            return false;
+            Log.w("cannot read whether input device " + id + " vibrates", e);
+            return UhidStatus.VIBRATION_UNKNOWN;
         }
     }
 
-    private void reportUnlessGone(UhidDevice device, int state, boolean vibration) {
+    private void reportUnlessGone(UhidDevice device, int state, int vibration) {
         if (!device.destroyed()) {
             report(device.id(), state, vibration);
         }
     }
 
-    private void report(int id, int state, boolean vibration) {
+    private void report(int id, int state, int vibration) {
         final UhidStatus status = new UhidStatus();
         status.id = id;
         status.state = state;

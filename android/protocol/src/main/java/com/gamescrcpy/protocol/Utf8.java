@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 
 public final class Utf8 {
 
+    private static final int REPLACEMENT = 0xFFFD;
+
     private Utf8() {
     }
 
@@ -63,5 +65,26 @@ public final class Utf8 {
             }
         }
         return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    public static String fit(String text, int maxBytes) {
+        final StringBuilder out = new StringBuilder(Math.min(text.length(), maxBytes));
+        int bytes = 0;
+        int i = 0;
+        while (i < text.length()) {
+            int codePoint = text.codePointAt(i);
+            final int chars = Character.charCount(codePoint);
+            if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
+                codePoint = REPLACEMENT;
+            }
+            final int size = codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+            if (bytes + size > maxBytes) {
+                break;
+            }
+            out.appendCodePoint(codePoint);
+            bytes += size;
+            i += chars;
+        }
+        return out.toString();
     }
 }

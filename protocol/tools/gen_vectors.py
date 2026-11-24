@@ -44,7 +44,7 @@ NOTICE_LEVEL = ["info", "warning", "error"]
 AUDIO_STATUS = ["available", "unsupportedAndroid", "captureFailed"]
 CHANNEL = {"video": 1, "audio": 2, "bulk": 3}
 SCREENSHOT_FORMAT = ["png"]
-OVERLAY_STATUS = ["granted", "noPermission"]
+OVERLAY_STATUS = ["granted", "noPermission", "failed"]
 IME_ACTION = ["unspecified", "none", "go", "search", "send", "next", "done", "previous"]
 KEY_HINT_SHAPE = ["tap", "hold", "longPress", "turbo", "camera", "aim", "freeLook", "swipe", "key", "ring",
                   "unbound"]
@@ -420,9 +420,10 @@ def _uhid_output(w: Writer, f: dict) -> None:
 @message("UhidStatus", 0x8111, "control")
 def _uhid_status(w: Writer, f: dict) -> None:
     assert 0 <= f["state"] <= 3
+    assert 0 <= f["vibration"] <= 2
     w.u16(f["id"])
     w.u8(f["state"])
-    w.boolean(f["vibration"])
+    w.u8(f["vibration"])
 
 
 @message("ClipboardChanged", 0x8301, "control")
@@ -640,6 +641,11 @@ def _companion_setting_change(w: Writer, f: dict) -> None:
     w.u32(f["change"])
     w.u8(enum_value(COMPANION_ITEM, f["item"]))
     w.u8(f["value"])
+
+
+@message("OverlayProblem", 0x8607, "companion")
+def _overlay_problem(w: Writer, f: dict) -> None:
+    w.string("u8", f["problem"], 128)
 
 
 def frame_limit(channel: str) -> int:
@@ -953,11 +959,13 @@ def event_vectors() -> list[dict]:
         ok("uhid-output-typical", "UhidOutput", {"id": 1, "data": "02"}),
         ok("uhid-output-empty", "UhidOutput", {"id": 0, "data": ""}),
         ok("uhid-output-max", "UhidOutput", {"id": 0xFFFF, "data": pattern(512, 9)}),
-        ok("uhid-status-recognized", "UhidStatus", {"id": 0x0101, "state": 1, "vibration": True}),
-        ok("uhid-status-refused", "UhidStatus", {"id": 0x0102, "state": 2, "vibration": False}),
-        ok("uhid-status-unknown", "UhidStatus", {"id": 0x0103, "state": 0, "vibration": False}),
-        ok("uhid-status-failed", "UhidStatus", {"id": 0x0104, "state": 3, "vibration": False}),
-        ok("uhid-status-silent-pad", "UhidStatus", {"id": 0xFFFF, "state": 1, "vibration": False}),
+        ok("uhid-status-recognized", "UhidStatus", {"id": 0x0101, "state": 1, "vibration": 1}),
+        ok("uhid-status-refused", "UhidStatus", {"id": 0x0102, "state": 2, "vibration": 0}),
+        ok("uhid-status-unknown", "UhidStatus", {"id": 0x0103, "state": 0, "vibration": 0}),
+        ok("uhid-status-failed", "UhidStatus", {"id": 0x0104, "state": 3, "vibration": 0}),
+        ok("uhid-status-silent-pad", "UhidStatus", {"id": 0x0105, "state": 1, "vibration": 2}),
+        ok("uhid-status-unread-vibration", "UhidStatus", {"id": 0x0106, "state": 1, "vibration": 0}),
+        ok("uhid-status-pad-with-vibration", "UhidStatus", {"id": 0xFFFF, "state": 1, "vibration": 1}),
         ok("clipboard-changed-ascii", "ClipboardChanged", {"text": "hello"}),
         ok("clipboard-changed-cjk", "ClipboardChanged", {"text": "来自手机的文字"}),
         ok("clipboard-changed-empty", "ClipboardChanged", {"text": ""}),
@@ -1136,10 +1144,18 @@ def companion_vectors() -> list[dict]:
            {"version": 1, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
         ok("companion-welcome-no-permission", "CompanionWelcome",
            {"version": 1, "overlay": "noPermission", "width": 0, "height": 0, "rotation": 1}),
+        ok("companion-welcome-overlay-failed", "CompanionWelcome",
+           {"version": 3, "overlay": "failed", "width": 0, "height": 0, "rotation": 0}),
         ok("overlay-changed-rotated", "OverlayChanged",
            {"overlay": "granted", "width": 2400, "height": 1080, "rotation": 1}),
         ok("overlay-changed-max", "OverlayChanged",
            {"overlay": "granted", "width": 0xFFFF, "height": 0xFFFF, "rotation": 3}),
+        ok("overlay-changed-failed", "OverlayChanged",
+           {"overlay": "failed", "width": 0, "height": 0, "rotation": 2}),
+        ok("overlay-problem-typical", "OverlayProblem",
+           {"problem": "WindowManager$BadTokenException: Unable to add window"}),
+        ok("overlay-problem-max", "OverlayProblem", {"problem": "字" * 42 + "ab"}),
+        ok("overlay-problem-empty", "OverlayProblem", {"problem": ""}),
         ok("companion-ping", "Ping", {"nonce": 7, "clientTimeUs": "123456789"}, channel="companion"),
         ok("companion-pong", "Pong", {"nonce": 7, "clientTimeUs": "123456789", "serverTimeUs": "987654321"},
            channel="companion"),
@@ -1208,8 +1224,11 @@ def companion_vectors() -> list[dict]:
         ok("screenshot-failed-error", "ScreenshotFailed",
            {"requestId": 0xFFFFFFFF, "reason": "error", "message": "无法读取画面"}),
         ok("companion-hello-version-2", "CompanionHello", {"version": 2, "token": pattern(16, 0x20)}),
+        ok("companion-hello-version-3", "CompanionHello", {"version": 3, "token": pattern(16, 0x30)}),
         ok("companion-welcome-version-2", "CompanionWelcome",
            {"version": 2, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
+        ok("companion-welcome-version-3", "CompanionWelcome",
+           {"version": 3, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
         ok("companion-settings-usb", "CompanionSettings",
            {"computer": pattern(16, 0xA0), "name": "DESKTOP-7Q2K1LM", "link": "usb", "accent": 0xFF6B3D,
             "applied": 0, "cursor": False, "hints": False, "hintOpacity": 60, "ime": True, "autoConnect": True}),
@@ -1360,8 +1379,8 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0113, struct.pack(">HBH", 1, 2, 0))),
         bad("uhid-status-state-out-of-range", "control", "toClient", "OutOfRange",
             raw_frame(0x8111, struct.pack(">HBB", 1, 4, 0))),
-        bad("uhid-status-invalid-vibration", "control", "toClient", "InvalidBool",
-            raw_frame(0x8111, struct.pack(">HBB", 1, 1, 7))),
+        bad("uhid-status-vibration-out-of-range", "control", "toClient", "OutOfRange",
+            raw_frame(0x8111, struct.pack(">HBB", 1, 1, 3))),
         bad("uhid-status-trailing", "control", "toClient", "TrailingBytes",
             raw_frame(0x8111, struct.pack(">HBBB", 1, 1, 1, 0))),
         bad("uhid-status-to-server", "control", "toServer", "WrongDirection",
@@ -1418,7 +1437,19 @@ def malformed_vectors() -> list[dict]:
         bad("companion-welcome-rotation-out-of-range", "companion", "toClient", "OutOfRange",
             raw_frame(0x8601, struct.pack(">HBHHB", 1, 0, 1080, 2400, 4))),
         bad("overlay-changed-invalid-status", "companion", "toClient", "InvalidEnum",
-            raw_frame(0x8602, struct.pack(">BHHB", 2, 1080, 2400, 0))),
+            raw_frame(0x8602, struct.pack(">BHHB", 3, 1080, 2400, 0))),
+        bad("overlay-problem-too-long", "companion", "toClient", "LengthExceeded",
+            raw_frame(0x8607, struct.pack(">B", 129) + b"a" * 129)),
+        bad("overlay-problem-truncated", "companion", "toClient", "Truncated",
+            raw_frame(0x8607, struct.pack(">B", 8) + b"a" * 3)),
+        bad("overlay-problem-trailing", "companion", "toClient", "TrailingBytes",
+            raw_frame(0x8607, struct.pack(">B", 1) + b"ab")),
+        bad("overlay-problem-malformed-utf8", "companion", "toClient", "MalformedUtf8",
+            raw_frame(0x8607, struct.pack(">B", 2) + b"\xC3\x28")),
+        bad("overlay-problem-wrong-direction", "companion", "toServer", "WrongDirection",
+            raw_frame(0x8607, struct.pack(">B", 1) + b"a")),
+        bad("overlay-problem-on-control", "control", "toClient", "UnexpectedType",
+            raw_frame(0x8607, struct.pack(">B", 1) + b"a")),
         bad("cursor-state-on-control", "control", "toServer", "UnexpectedType",
             raw_frame(0x0602, struct.pack(">HHB", 1, 2, 1))),
         bad("touch-on-companion", "companion", "toServer", "UnexpectedType",

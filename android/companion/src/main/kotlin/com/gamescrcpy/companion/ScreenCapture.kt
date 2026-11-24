@@ -15,6 +15,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Display
 import com.gamescrcpy.protocol.Enums.ScreenshotProblem
 import java.io.ByteArrayOutputStream
@@ -26,7 +27,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 interface ProjectionHost {
-    fun projecting(on: Boolean): Boolean
+    fun projecting(on: Boolean): String?
 
     fun capturePrompt(shown: Boolean)
 }
@@ -51,6 +52,7 @@ class ScreenCapture(private val context: Context, private val host: ProjectionHo
     private var asking: Request? = null
     private var askedAt = 0L
     private var busy = false
+    private var unreadable = 0
     private val stopped = object : MediaProjection.Callback() {
         override fun onStop() {
             main.post { tearDown() }
@@ -128,18 +130,22 @@ class ScreenCapture(private val context: Context, private val host: ProjectionHo
             request.done(failure(ScreenshotProblem.REFUSED, "the screen capture was not allowed on the phone"))
             return
         }
-        if (!host.projecting(true)) {
-            request.done(failure(ScreenshotProblem.UNSUPPORTED, "the phone did not let the companion capture its screen"))
+        val projectingProblem = host.projecting(true)
+        if (projectingProblem != null) {
+            request.done(failure(ScreenshotProblem.UNSUPPORTED,
+                "the phone did not let the companion capture its screen: $projectingProblem"))
             return
         }
         val made = try {
             manager?.getMediaProjection(grant.resultCode, grant.data)
         } catch (e: RuntimeException) {
+            Log.w(TAG, "the phone refused the screen capture although it was allowed", e)
             null
         }
         if (made == null) {
             host.projecting(false)
-            request.done(failure(ScreenshotProblem.UNSUPPORTED, "the phone gave no screen capture"))
+            request.done(failure(ScreenshotProblem.UNSUPPORTED,
+                "the phone gave no screen capture"))
             return
         }
         made.registerCallback(stopped, main)
@@ -174,8 +180,9 @@ class ScreenCapture(private val context: Context, private val host: ProjectionHo
         val bitmap = try {
             frameAt(projected, target, dpi)
         } catch (e: RuntimeException) {
-            null
-        } ?: return failure(ScreenshotProblem.ERROR, "no picture came from the screen")
+            Log.w(TAG, "no picture came from the screen", e)
+            return failure(ScreenshotProblem.ERROR, "no picture came from the screen: " + errorText(e))
+        } ?: return failure(ScreenshotProblem.ERROR, "no picture came from the screen within ${FRAME_MILLIS}ms")
         try {
             for (step in ScreenshotChunks.qualities(quality)) {
                 val out = ByteArrayOutputStream()
@@ -238,6 +245,10 @@ class ScreenCapture(private val context: Context, private val host: ProjectionHo
         val image = try {
             source.acquireLatestImage()
         } catch (e: IllegalStateException) {
+            if (unreadable == 0) {
+                Log.w(TAG, "a frame of the screen could not be read", e)
+            }
+            ++unreadable
             null
         } ?: return
         lock.withLock {
@@ -245,6 +256,7 @@ class ScreenCapture(private val context: Context, private val host: ProjectionHo
                 image.close()
                 return
             }
+            unreadable = 0
             latest?.close()
             latest = image
             arrived.signalAll()
@@ -326,6 +338,7 @@ class ScreenCapture(private val context: Context, private val host: ProjectionHo
     private fun failure(problem: ScreenshotProblem, text: String) = ScreenshotResult.Failure(problem, text)
 
     private companion object {
+        const val TAG = "GameScrcpy"
         const val ASK_MILLIS = 60_000L
         const val FRAME_MILLIS = 2_000L
         const val MAX_IMAGES = 3

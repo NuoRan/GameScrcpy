@@ -174,6 +174,12 @@ public:
         m_replies[std::move(command)] = std::move(out);
     }
 
+    void fail(std::string command, std::string err)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_failures[std::move(command)] = std::move(err);
+    }
+
     [[nodiscard]] std::vector<std::string> commands() const
     {
         const std::lock_guard lock(m_mutex);
@@ -261,6 +267,20 @@ private:
         return out;
     }
 
+    [[nodiscard]] std::optional<std::string> failureOf(const std::string& command) const
+    {
+        const std::lock_guard lock(m_mutex);
+        std::string_view best;
+        std::optional<std::string> out;
+        for (const auto& [prefix, text] : m_failures) {
+            if (command.starts_with(prefix) && prefix.size() > best.size()) {
+                best = prefix;
+                out = text;
+            }
+        }
+        return out;
+    }
+
     void handle(FakeConnection& c)
     {
         const std::string first = c.readRequest();
@@ -311,9 +331,15 @@ private:
         constexpr std::string_view shell = "shell,v2,raw:";
         if (service.starts_with(shell)) {
             const std::string command = service.substr(shell.size());
+            const std::optional<std::string> refused = failureOf(command);
             const std::string out = imeReply(command).value_or(replyTo(command));
             record(command);
-            c.write("OKAY" + shellPacket(1, out) + shellPacket(3, std::string(1, '\0')));
+            if (refused) {
+                c.write("OKAY" + shellPacket(1, out) + shellPacket(2, *refused) +
+                        shellPacket(3, std::string(1, '\x01')));
+            } else {
+                c.write("OKAY" + shellPacket(1, out) + shellPacket(3, std::string(1, '\0')));
+            }
             return;
         }
         record("unknown " + service);
@@ -324,6 +350,7 @@ private:
     mutable std::mutex m_mutex;
     std::condition_variable m_recorded;
     std::map<std::string, std::string> m_replies;
+    std::map<std::string, std::string> m_failures;
     std::vector<std::string> m_commands;
     std::string m_pushed;
     std::string m_currentIme{kPhoneIme};
@@ -353,6 +380,12 @@ public:
     {
         const std::lock_guard lock(m_mutex);
         m_overlay = overlay;
+    }
+
+    void setOverlayProblem(std::string problem)
+    {
+        const std::lock_guard lock(m_mutex);
+        m_overlayProblem = std::move(problem);
     }
 
     void setRotation(std::uint8_t rotation)
@@ -492,6 +525,12 @@ private:
                 reply.height = 2400;
                 reply.rotation = m_rotation;
                 write(c, reply);
+                if (reply.overlay == protocol::OverlayStatus::Failed &&
+                    reply.version >= protocol::kCompanionOverlayProblemVersion) {
+                    protocol::OverlayProblem problem;
+                    problem.problem = m_overlayProblem;
+                    write(c, problem);
+                }
                 m_connection = &c;
             } else {
                 protocol::ServerGoodbye refusal;
@@ -538,6 +577,7 @@ private:
     std::condition_variable m_changed;
     const FakePhone* m_phone = nullptr;
     protocol::OverlayStatus m_overlay = protocol::OverlayStatus::Granted;
+    std::string m_overlayProblem;
     std::uint8_t m_rotation = 0;
     bool m_refusing = false;
     bool m_silent = false;
@@ -621,11 +661,17 @@ TEST_CASE("companion link: the installed and the bundled version, the overlay ch
     CHECK_FALSE(bundledVersionCode(R"({"elements": [{"versionCode": "2"}]})").has_value());
     CHECK_FALSE(bundledVersionCode("{").has_value());
 
-    CHECK(overlayAllowed("SYSTEM_ALERT_WINDOW: allow; time=+3s12ms ago\n"));
-    CHECK(overlayAllowed("Uid mode: SYSTEM_ALERT_WINDOW: allow\n"));
-    CHECK_FALSE(overlayAllowed("SYSTEM_ALERT_WINDOW: default\n"));
-    CHECK_FALSE(overlayAllowed("SYSTEM_ALERT_WINDOW: ignore; rejectTime=+1s ago\n"));
-    CHECK_FALSE(overlayAllowed("No operations.\n"));
+    CHECK(overlayAllowed("SYSTEM_ALERT_WINDOW: allow; time=+3s12ms ago\n") == true);
+    CHECK(overlayAllowed("Uid mode: SYSTEM_ALERT_WINDOW: allow\n") == true);
+    CHECK(overlayAllowed("SYSTEM_ALERT_WINDOW: default\n") == false);
+    CHECK(overlayAllowed("SYSTEM_ALERT_WINDOW: ignore; rejectTime=+1s ago\n") == false);
+    CHECK_FALSE(overlayAllowed("No operations.\n").has_value());
+    CHECK_FALSE(overlayAllowed("").has_value());
+    CHECK_FALSE(overlayAllowed("Error: no such package\n").has_value());
+    CHECK(overlayAllowed("Uid mode: SYSTEM_ALERT_WINDOW: allow\nSYSTEM_ALERT_WINDOW: default\n") == true);
+    CHECK(overlayAllowed("Uid mode: SYSTEM_ALERT_WINDOW: ignore\nSYSTEM_ALERT_WINDOW: allow; time=+1s ago\n") == false);
+    CHECK(overlayAllowed("Uid mode: SYSTEM_ALERT_WINDOW: default\nSYSTEM_ALERT_WINDOW: allow; time=+1s ago\n") == true);
+    CHECK(overlayAllowed("Uid mode: SYSTEM_ALERT_WINDOW: default\n") == false);
 
     CHECK(broadcastResult("Broadcasting: Intent { flg=0x400000 cmp=com.gamescrcpy.companion/.ReadyReceiver }\n"
                           "Broadcast completed: result=1\n") == 1);
@@ -771,6 +817,51 @@ TEST_CASE("companion link: when the overlay cannot be granted over adb, the phon
     const auto changed = rig.notices.waitFor(CompanionEvent::OverlayChanged);
     REQUIRE(changed);
     CHECK(changed->overlay);
+}
+
+TEST_CASE("R11: an overlay the phone has the permission for but will not add is reported with its reason")
+{
+    Rig rig;
+    rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
+    rig.companion.setOverlay(protocol::OverlayStatus::Failed);
+    rig.companion.setOverlayProblem("WindowManager$BadTokenException: Unable to add window");
+    auto link = rig.link(apkOf(2));
+    const auto connected = rig.notices.waitFor(CompanionEvent::Connected);
+    REQUIRE(connected);
+    CHECK_FALSE(connected->overlay);
+    CHECK(connected->overlayState == protocol::OverlayStatus::Failed);
+    const auto problem = rig.notices.waitFor(CompanionEvent::OverlayProblem);
+    REQUIRE(problem);
+    CHECK(problem->overlayProblem == "WindowManager$BadTokenException: Unable to add window");
+    CHECK_FALSE(contains(rig.phone.commands(), kPermissionPage));
+
+    protocol::OverlayChanged granted;
+    granted.overlay = protocol::OverlayStatus::Granted;
+    granted.width = 1080;
+    granted.height = 2400;
+    rig.companion.send(granted);
+    const auto changed = rig.notices.waitFor(CompanionEvent::OverlayChanged);
+    REQUIRE(changed);
+    CHECK(changed->overlay);
+    CHECK(changed->overlayState == protocol::OverlayStatus::Granted);
+    CHECK(changed->overlayProblem.empty());
+    link->stop();
+}
+
+TEST_CASE("R11: an appops command that does not run is not taken for a permission that is missing")
+{
+    Rig rig;
+    rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
+    rig.phone.fail(std::string(kAppopsSet), "appops: Permission Denial\n");
+    rig.companion.setOverlay(protocol::OverlayStatus::NoPermission);
+    auto link = rig.link(apkOf(2));
+    const auto connected = rig.notices.waitFor(CompanionEvent::Connected);
+    REQUIRE(connected);
+    CHECK_FALSE(connected->overlay);
+    const auto commands = rig.phone.commands();
+    CHECK(contains(commands, kAppopsSet));
+    CHECK(std::ranges::count(commands, std::string(kPermissionPage)) == 1);
+    link->stop();
 }
 
 TEST_CASE("R9: the rotation and the size the companion reports reach the listener, on connection and when they change")

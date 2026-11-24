@@ -46,7 +46,7 @@ using ToClientMessage = std::variant<
     CompanionWelcome, OverlayChanged,
     InputBoxChanged,
     ScreenshotChunk, ScreenshotFailed,
-    CompanionSettingChange>;
+    CompanionSettingChange, OverlayProblem>;
 
 struct FrameHeader {
     std::uint16_t type = 0;

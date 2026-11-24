@@ -216,7 +216,7 @@ public final class Messages {
         @Override
         public void visit(FieldVisitor v) {
             code = v.enumeration("code", code, ErrorCode.CODEC);
-            message = v.str16("message", message, 1024);
+            message = v.str16("message", message, Constants.MAX_MESSAGE);
         }
     }
 
@@ -715,9 +715,13 @@ public final class Messages {
         public static final int REFUSED = 2;
         public static final int FAILED = 3;
 
+        public static final int VIBRATION_UNKNOWN = 0;
+        public static final int VIBRATION_PRESENT = 1;
+        public static final int VIBRATION_ABSENT = 2;
+
         public int id;
         public int state = UNKNOWN;
-        public boolean vibration;
+        public int vibration = VIBRATION_UNKNOWN;
 
         @Override public MessageType type() { return MessageType.UHID_STATUS; }
 
@@ -725,7 +729,7 @@ public final class Messages {
         public void visit(FieldVisitor v) {
             id = v.u16("id", id);
             state = v.u8Range("state", state, UNKNOWN, FAILED);
-            vibration = v.bool("vibration", vibration);
+            vibration = v.u8Range("vibration", vibration, VIBRATION_UNKNOWN, VIBRATION_ABSENT);
         }
     }
 
@@ -846,7 +850,7 @@ public final class Messages {
         @Override
         public void visit(FieldVisitor v) {
             reason = v.enumeration("reason", reason, ErrorCode.CODEC);
-            message = v.str16("message", message, 1024);
+            message = v.str16("message", message, Constants.MAX_MESSAGE);
         }
     }
 
@@ -861,7 +865,7 @@ public final class Messages {
         public void visit(FieldVisitor v) {
             level = v.enumeration("level", level, NoticeLevel.CODEC);
             code = v.enumeration("code", code, ErrorCode.CODEC);
-            message = v.str16("message", message, 1024);
+            message = v.str16("message", message, Constants.MAX_MESSAGE);
         }
     }
 
@@ -923,7 +927,7 @@ public final class Messages {
         public void visit(FieldVisitor v) {
             requestId = v.u32("requestId", requestId);
             code = v.enumeration("code", code, ErrorCode.CODEC);
-            message = v.str16("message", message, 1024);
+            message = v.str16("message", message, Constants.MAX_MESSAGE);
         }
     }
 
@@ -1152,7 +1156,7 @@ public final class Messages {
         public void visit(FieldVisitor v) {
             requestId = v.u32("requestId", requestId);
             reason = v.enumeration("reason", reason, ScreenshotProblem.CODEC);
-            message = v.str16("message", message, 1024);
+            message = v.str16("message", message, Constants.MAX_MESSAGE);
         }
     }
 
@@ -1209,6 +1213,17 @@ public final class Messages {
                 return value >= Constants.MIN_PHONE_HINT_OPACITY && value <= Constants.MAX_PHONE_HINT_OPACITY;
             }
             return value == 0 || value == 1;
+        }
+    }
+
+    public static final class OverlayProblem implements Message {
+        public String problem = "";
+
+        @Override public MessageType type() { return MessageType.OVERLAY_PROBLEM; }
+
+        @Override
+        public void visit(FieldVisitor v) {
+            problem = v.str8("problem", problem, Constants.MAX_OVERLAY_PROBLEM);
         }
     }
 }

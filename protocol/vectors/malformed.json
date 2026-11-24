@@ -347,11 +347,11 @@
       "hex": "81110000000400010400"
     },
     {
-      "name": "uhid-status-invalid-vibration",
+      "name": "uhid-status-vibration-out-of-range",
       "channel": "control",
       "direction": "toClient",
-      "error": "InvalidBool",
-      "hex": "81110000000400010107"
+      "error": "OutOfRange",
+      "hex": "81110000000400010103"
     },
     {
       "name": "uhid-status-trailing",
@@ -547,7 +547,49 @@
       "channel": "companion",
       "direction": "toClient",
       "error": "InvalidEnum",
-      "hex": "860200000006020438096000"
+      "hex": "860200000006030438096000"
+    },
+    {
+      "name": "overlay-problem-too-long",
+      "channel": "companion",
+      "direction": "toClient",
+      "error": "LengthExceeded",
+      "hex": "86070000008281616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+    },
+    {
+      "name": "overlay-problem-truncated",
+      "channel": "companion",
+      "direction": "toClient",
+      "error": "Truncated",
+      "hex": "86070000000408616161"
+    },
+    {
+      "name": "overlay-problem-trailing",
+      "channel": "companion",
+      "direction": "toClient",
+      "error": "TrailingBytes",
+      "hex": "860700000003016162"
+    },
+    {
+      "name": "overlay-problem-malformed-utf8",
+      "channel": "companion",
+      "direction": "toClient",
+      "error": "MalformedUtf8",
+      "hex": "86070000000302c328"
+    },
+    {
+      "name": "overlay-problem-wrong-direction",
+      "channel": "companion",
+      "direction": "toServer",
+      "error": "WrongDirection",
+      "hex": "8607000000020161"
+    },
+    {
+      "name": "overlay-problem-on-control",
+      "channel": "control",
+      "direction": "toClient",
+      "error": "UnexpectedType",
+      "hex": "8607000000020161"
     },
     {
       "name": "cursor-state-on-control",

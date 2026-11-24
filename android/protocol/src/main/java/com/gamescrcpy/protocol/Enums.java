@@ -233,7 +233,7 @@ public final class Enums {
     }
 
     public enum OverlayStatus implements WireEnum {
-        GRANTED(0, "granted"), NO_PERMISSION(1, "noPermission");
+        GRANTED(0, "granted"), NO_PERMISSION(1, "noPermission"), FAILED(2, "failed");
 
         public static final EnumCodec<OverlayStatus> CODEC = EnumCodec.u8(OverlayStatus.class);
         private final int value;

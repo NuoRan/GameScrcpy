@@ -5,6 +5,9 @@ import android.net.LocalSocket
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
+import java.io.Closeable
+import java.io.FileDescriptor
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -16,8 +19,8 @@ class LocalListener(name: String) : Listener {
     override fun accept(): Connection = LocalConnection(socket.accept())
 
     override fun close() {
-        quietly { Os.shutdown(socket.fileDescriptor, OsConstants.SHUT_RDWR) }
-        quietly { socket.close() }
+        shutdown(socket.fileDescriptor)
+        closeQuietly(socket)
     }
 }
 
@@ -31,18 +34,37 @@ private class LocalConnection(private val socket: LocalSocket) : Connection {
     }
 
     override fun close() {
-        quietly { socket.shutdownInput() }
-        quietly { socket.shutdownOutput() }
-        quietly { socket.close() }
+        shutdown(socket.fileDescriptor)
+        closeQuietly(socket)
     }
 }
 
-private inline fun quietly(action: () -> Unit) {
+private fun shutdown(fd: FileDescriptor) {
     try {
-        action()
-    } catch (e: IOException) {
-        return
+        Os.shutdown(fd, OsConstants.SHUT_RDWR)
     } catch (e: ErrnoException) {
-        return
+        report(e)
+    } catch (e: IOException) {
+        report(e)
+    } catch (e: RuntimeException) {
+        report(e)
     }
 }
+
+private fun closeQuietly(socket: Closeable) {
+    try {
+        socket.close()
+    } catch (e: IOException) {
+        report(e)
+    } catch (e: ErrnoException) {
+        report(e)
+    } catch (e: RuntimeException) {
+        report(e)
+    }
+}
+
+private fun report(error: Throwable) {
+    Log.d(TAG, "a local socket was already gone: " + errorText(error))
+}
+
+private const val TAG = "GameScrcpy"

@@ -129,7 +129,8 @@ class CompanionServer(
                 return
             }
             link.lastOverlay = info
-            link.enqueue(Outgoing.Send(overlayChangedMessage(info)))
+            link.enqueue(Outgoing.Send(overlayChangedMessage(info, link.version)))
+            overlayProblem(info, link.version)?.let { link.enqueue(Outgoing.Send(it)) }
         }
     }
 
@@ -263,9 +264,22 @@ class CompanionServer(
             link.clientGoodbye = false
         } catch (e: RuntimeException) {
             link.clientGoodbye = false
+            System.err.println("GameScrcpy companion: a link stopped with a fault: $e")
+            e.printStackTrace()
+            apologize(link)
         } finally {
             link.abort()
             release(link)
+        }
+    }
+
+    private fun apologize(link: Link) {
+        try {
+            refuse(link, ErrorCode.INTERNAL_ERROR, "internal error on the phone")
+        } catch (e: IOException) {
+            System.err.println("GameScrcpy companion: the computer could not be told of the fault: $e")
+        } catch (e: RuntimeException) {
+            System.err.println("GameScrcpy companion: the computer could not be told of the fault: $e")
         }
     }
 
@@ -382,6 +396,7 @@ class CompanionServer(
             active = link
             link.lastOverlay = overlayInfo
             link.enqueue(Outgoing.Send(welcome(overlayInfo, link.version)))
+            overlayProblem(overlayInfo, link.version)?.let { link.enqueue(Outgoing.Send(it)) }
             val box = ime.box
             link.lastBox = box
             if (box != InputBox.HIDDEN) {
@@ -522,16 +537,16 @@ class CompanionServer(
     private fun welcome(info: OverlayInfo, version: Int): Messages.CompanionWelcome {
         val message = Messages.CompanionWelcome()
         message.version = version
-        message.overlay = statusOf(info)
+        message.overlay = statusOf(info, version)
         message.width = dimension(info, info.width)
         message.height = dimension(info, info.height)
         message.rotation = info.rotation.coerceIn(0, 3)
         return message
     }
 
-    private fun overlayChangedMessage(info: OverlayInfo): Messages.OverlayChanged {
+    private fun overlayChangedMessage(info: OverlayInfo, version: Int): Messages.OverlayChanged {
         val message = Messages.OverlayChanged()
-        message.overlay = statusOf(info)
+        message.overlay = statusOf(info, version)
         message.width = dimension(info, info.width)
         message.height = dimension(info, info.height)
         message.rotation = info.rotation.coerceIn(0, 3)
@@ -547,8 +562,26 @@ class CompanionServer(
         return message
     }
 
-    private fun statusOf(info: OverlayInfo): OverlayStatus =
-        if (info.granted) OverlayStatus.GRANTED else OverlayStatus.NO_PERMISSION
+    private fun overlayProblem(info: OverlayInfo, version: Int): Messages.OverlayProblem? {
+        if (statusOf(info, version) != OverlayStatus.FAILED) {
+            return null
+        }
+        val message = Messages.OverlayProblem()
+        message.problem = OverlayFailures.problemOf(info.failure)
+        return message
+    }
+
+    private fun statusOf(info: OverlayInfo, version: Int): OverlayStatus {
+        if (info.granted) {
+            return OverlayStatus.GRANTED
+        }
+        val status = OverlayFailures.statusOf(info.failure)
+        return if (status == OverlayStatus.FAILED && version < Constants.COMPANION_OVERLAY_PROBLEM_VERSION) {
+            OverlayStatus.NO_PERMISSION
+        } else {
+            status
+        }
+    }
 
     private fun dimension(info: OverlayInfo, value: Int): Int =
         if (info.granted) value.coerceIn(0, MAX_U16) else 0

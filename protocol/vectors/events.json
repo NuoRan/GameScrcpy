@@ -44,7 +44,7 @@
       "fields": {
         "id": 257,
         "state": 1,
-        "vibration": true
+        "vibration": 1
       },
       "hex": "81110000000401010101"
     },
@@ -56,7 +56,7 @@
       "fields": {
         "id": 258,
         "state": 2,
-        "vibration": false
+        "vibration": 0
       },
       "hex": "81110000000401020200"
     },
@@ -68,7 +68,7 @@
       "fields": {
         "id": 259,
         "state": 0,
-        "vibration": false
+        "vibration": 0
       },
       "hex": "81110000000401030000"
     },
@@ -80,7 +80,7 @@
       "fields": {
         "id": 260,
         "state": 3,
-        "vibration": false
+        "vibration": 0
       },
       "hex": "81110000000401040300"
     },
@@ -90,11 +90,35 @@
       "channel": "control",
       "direction": "toClient",
       "fields": {
+        "id": 261,
+        "state": 1,
+        "vibration": 2
+      },
+      "hex": "81110000000401050102"
+    },
+    {
+      "name": "uhid-status-unread-vibration",
+      "message": "UhidStatus",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
+        "id": 262,
+        "state": 1,
+        "vibration": 0
+      },
+      "hex": "81110000000401060100"
+    },
+    {
+      "name": "uhid-status-pad-with-vibration",
+      "message": "UhidStatus",
+      "channel": "control",
+      "direction": "toClient",
+      "fields": {
         "id": 65535,
         "state": 1,
-        "vibration": false
+        "vibration": 1
       },
-      "hex": "811100000004ffff0100"
+      "hex": "811100000004ffff0101"
     },
     {
       "name": "clipboard-changed-ascii",

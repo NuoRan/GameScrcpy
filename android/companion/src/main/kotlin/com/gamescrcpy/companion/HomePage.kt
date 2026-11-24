@@ -21,6 +21,7 @@ class HomePage(shell: Shell) : Page(shell, R.string.app_name, R.string.home_subt
     private val link = ui.text(Look.CAPTION, ui.palette.textSecondary)
     private val clock = Chronometer(context)
     private val note = ui.text(Look.BODY, ui.palette.textSecondary)
+    private val reason = ui.text(Look.CAPTION, ui.palette.warningText)
     private val older = ui.text(Look.CAPTION, ui.palette.warningText, R.string.home_older_computer)
     private val scan = ui.button(ButtonKind.PRIMARY, R.string.lan_scan, R.drawable.ic_scan, large = true)
     private val again = ui.button(ButtonKind.SECONDARY, R.string.lan_connect)
@@ -49,6 +50,7 @@ class HomePage(shell: Shell) : Page(shell, R.string.app_name, R.string.home_subt
         facts.addView(clock)
         connection.addView(facts)
         connection.addView(note)
+        connection.addView(reason)
         connection.addView(older)
         connection.addView(scan, wide())
         connection.addView(again, wide())
@@ -170,6 +172,15 @@ class HomePage(shell: Shell) : Page(shell, R.string.app_name, R.string.home_subt
         note.visibility = if (explanation == 0) View.GONE else View.VISIBLE
         if (explanation != 0) {
             note.setText(explanation)
+        }
+        val problem = when {
+            connected -> null
+            CompanionState.lanProblem != null -> CompanionState.lanProblem
+            else -> CompanionState.problem
+        }
+        reason.visibility = if (problem == null) View.GONE else View.VISIBLE
+        if (problem != null) {
+            reason.text = problem
         }
         older.visibility = if (connected && computer == null) View.VISIBLE else View.GONE
         val paired = PairingStore(context).all().isNotEmpty()

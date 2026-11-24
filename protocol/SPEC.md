@@ -1,6 +1,6 @@
 # GameScrcpy 协议规范 v2
 
-> 状态：**v2**（2026-11-24 由 10.6 节的音频分片提升，ADR-0135；v1 于 2026-10-01 定稿，ADR-0025）。v1 在发布前修订（尚无任何已部署实现，不升版本号）：触控帧与安全区（ADR-0030）、会话续连 / 可丢弃帧 / 统一时钟（ADR-0035）、服务端就绪信号（ADR-0037 R1）。接收端反馈消息 `ReceiverReport` 于 2026-10-03 补充（ADR-0051，用户确认）；WiFi 直连传输（第 10 章）在 M5 补充。`ForegroundAppChanged` 末尾的 `flags`（位 0 = 游戏）于 2026-10-30 补充（ADR-0072 第 1 节，起点面板据此判断前台是不是游戏；仍在发布前、尚无已部署实现，不升版本号）。伴侣 App 连接（第 11 章：分区 `0x06`、帧上下文"伴侣连接"、基本类型 `blob8`）于 2026-11-02 补充（ADR-0086）：只新增类型与上下文，已有消息的字节布局不变，不升版本号。设备状态（`SubscribeStatus` 0x030B、`DeviceStatus` 0x8305、能力位 11）于 2026-11-06 补充（ADR-0098）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。手柄直通（`UhidCreate` 末尾的 `bus`、`UhidFeature` 0x0113、`UhidStatus` 0x8111、能力位 12）于 2026-11-06 补充（ADR-0103）：仍在发布前、尚无已部署实现，客户端与服务端随程序一起发布，不升版本号。伴侣截图（`ScreenshotRequest` 0x0607、`ScreenshotChunk` 0x8604、`ScreenshotFailed` 0x8605，11.8 节）于 2026-11-06 补充（ADR-0105 第 5 节）：只新增伴侣分区的消息，已有消息的字节布局不变，不升版本号。伴侣连接的版本 2（`CompanionSettings` 0x0608、`CompanionSettingChange` 0x8606、11.2 节的版本协商与 11.9 节的设置同步）于 2026-11-11 补充（ADR-0112 第 5.2 节）：只新增伴侣分区的消息，已有消息的字节布局不变；升的是伴侣连接自己的版本（`CompanionHello.version`），主协议版本不变，电脑对只会版本 1 的伴侣照旧说版本 1。独立显示器上的桌面（`StartHome` 0x030C，第 7 章）于 2026-11-20 补充（ADR-0127）：只新增消息，已有消息的字节布局不变，不升版本号。手机的屏幕状态（`ScreenState` 0x8306、能力位 13）于 2026-11-20 补充（ADR-0127）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。画面优先（`SetVideoPriority` 0x0206，第 7 章）于 2026-11-23 补充（ADR-0129）：只新增消息，已有消息的字节布局不变，不升版本号。直连音频的分片（10.6 节，ADR-0135）于 2026-11-24 补充：音频数据报新增 `count = 0` 的分片格式，协议版本升到 **2**。没有 bulk 通道的请求改回 `RequestFailed(ChannelUnavailable)`（第 7 章，`RequestFailed` 因此在 control 上也允许）、`UhidStatus` 的 `recognized bool` 改为 `state u8`（0 未知、1 认出、2 拒收、3 失效，第 6.1 节与第 7 章）于 2026-11-24 补充：同一 `UhidStatus` 载荷仍为 4 字节，`state` 的 0/1 与旧的 0/1 编码相同；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。
+> 状态：**v2**（2026-11-24 由 10.6 节的音频分片提升，ADR-0135；v1 于 2026-10-01 定稿，ADR-0025）。v1 在发布前修订（尚无任何已部署实现，不升版本号）：触控帧与安全区（ADR-0030）、会话续连 / 可丢弃帧 / 统一时钟（ADR-0035）、服务端就绪信号（ADR-0037 R1）。接收端反馈消息 `ReceiverReport` 于 2026-10-03 补充（ADR-0051，用户确认）；WiFi 直连传输（第 10 章）在 M5 补充。`ForegroundAppChanged` 末尾的 `flags`（位 0 = 游戏）于 2026-10-30 补充（ADR-0072 第 1 节，起点面板据此判断前台是不是游戏；仍在发布前、尚无已部署实现，不升版本号）。伴侣 App 连接（第 11 章：分区 `0x06`、帧上下文"伴侣连接"、基本类型 `blob8`）于 2026-11-02 补充（ADR-0086）：只新增类型与上下文，已有消息的字节布局不变，不升版本号。设备状态（`SubscribeStatus` 0x030B、`DeviceStatus` 0x8305、能力位 11）于 2026-11-06 补充（ADR-0098）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。手柄直通（`UhidCreate` 末尾的 `bus`、`UhidFeature` 0x0113、`UhidStatus` 0x8111、能力位 12）于 2026-11-06 补充（ADR-0103）：仍在发布前、尚无已部署实现，客户端与服务端随程序一起发布，不升版本号。伴侣截图（`ScreenshotRequest` 0x0607、`ScreenshotChunk` 0x8604、`ScreenshotFailed` 0x8605，11.8 节）于 2026-11-06 补充（ADR-0105 第 5 节）：只新增伴侣分区的消息，已有消息的字节布局不变，不升版本号。伴侣连接的版本 2（`CompanionSettings` 0x0608、`CompanionSettingChange` 0x8606、11.2 节的版本协商与 11.9 节的设置同步）于 2026-11-11 补充（ADR-0112 第 5.2 节）：只新增伴侣分区的消息，已有消息的字节布局不变；升的是伴侣连接自己的版本（`CompanionHello.version`），主协议版本不变，电脑对只会版本 1 的伴侣照旧说版本 1。独立显示器上的桌面（`StartHome` 0x030C，第 7 章）于 2026-11-20 补充（ADR-0127）：只新增消息，已有消息的字节布局不变，不升版本号。手机的屏幕状态（`ScreenState` 0x8306、能力位 13）于 2026-11-20 补充（ADR-0127）：只新增消息与能力位，已有消息的字节布局不变，不升版本号。画面优先（`SetVideoPriority` 0x0206，第 7 章）于 2026-11-23 补充（ADR-0129）：只新增消息，已有消息的字节布局不变，不升版本号。直连音频的分片（10.6 节，ADR-0135）于 2026-11-24 补充：音频数据报新增 `count = 0` 的分片格式，协议版本升到 **2**。没有 bulk 通道的请求改回 `RequestFailed(ChannelUnavailable)`（第 7 章，`RequestFailed` 因此在 control 上也允许）、`UhidStatus` 的 `recognized bool` 改为 `state u8`（0 未知、1 认出、2 拒收、3 失效，第 6.1 节与第 7 章）于 2026-11-24 补充：同一 `UhidStatus` 载荷仍为 4 字节，`state` 的 0/1 与旧的 0/1 编码相同；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。伴侣连接的版本 3（`OverlayStatus` 的 `failed` 与 `OverlayProblem` 0x8607，11.2、11.3 节）于 2026-11-24 补充：只新增伴侣分区的消息与一个只在版本 3 的连接上出现的枚举值，已有消息的字节布局不变；升的是伴侣连接自己的版本，主协议版本不变，版本 1、2 的连接照旧只报 `granted` 与 `noPermission`。`UhidStatus` 的 `vibration bool` 改为 `vibration u8`（0 未知、1 有震动器、2 没有，第 6.1 节与第 7 章）于 2026-11-24 补充：载荷仍为 4 字节，`1`/`0` 的含义与旧的 `true`/`false` 相同（旧的 `false` 现在读作“未知”，客户端不再据此去掉震动）；服务端与客户端随程序一起发布，尚无已部署的旧实现，不升版本号。
 > 本文件是客户端（C++，`src/protocol`）、服务端与伴侣 App（Java，`android/protocol`）的唯一事实来源。
 > 改动流程：先改本文件 → 再改 `vectors/` → 两侧实现 → 两侧测试全绿，才可提交。任何字节布局变化都必须提升协议版本。
 
@@ -246,7 +246,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
 | 类型 | 名称 | 负载 |
 |---|---|---|
 | 0x8110 | UhidOutput | `id u16` · `data blob16（≤ 512）` |
-| 0x8111 | UhidStatus | `id u16` · `state u8`（0 未知、1 认出、2 拒收、3 失效，语义见第 7 章）· `vibration bool`（建好设备后报一次，`state` 为 3 时是设备用着用着坏了） |
+| 0x8111 | UhidStatus | `id u16` · `state u8`（0 未知、1 认出、2 拒收、3 失效，语义见第 7 章）· `vibration u8`（0 未知、1 有震动器、2 没有震动器；建好设备后报一次，`state` 为 3 时是设备用着用着坏了） |
 | 0x8301 | ClipboardChanged | `text str32（≤ 262000）` |
 | 0x8302 | ClipboardAck | `sequence u32` |
 | 0x8303 | DisplayChanged | `display Display`（4.1 节结构） |
@@ -281,7 +281,7 @@ adb 隧道传输（v1）：服务端在抽象 socket 上监听，客户端经 `a
   - `UhidCreate` 经 `/dev/uhid` 的 `UHID_CREATE2` 在手机上建一台设备：名字、厂商号、产品号、总线号 `bus` 与报告描述符原样交给内核，版本号与国家码为 0。同一 `id` 再建时先销毁旧的；每个会话最多 8 台，超出的不建。
   - `UhidFeature` 先把一台设备将要用的特性报告交给服务端：服务端按 `id` 与 `reportNumber` 记下（同一编号再来时替换；每个 `id` 最多 16 个，最多为 8 个还没建的 `id` 记，超出的丢弃），建这个 `id` 的设备时交给它。内核要特性报告（`UHID_GET_REPORT`，类型为特性）时，服务端先按编号查这些报告，再查从描述符算出来的（目前只有触摸屏的"最多触点数"），都没有时回 `EIO`；回答的数据就是 `data` 本身（含开头的报告编号）。不少手柄驱动在建设备的那一刻就来要（例如 DualShock 4 的 0x02、0x81、0xA3、0x12，DualSense 的 0x05、0x09、0x20），所以必须在 `UhidCreate` 之前发。`UhidDestroy`、同一 `id` 的设备销毁与 control 连接断开时一并丢弃。
   - `UhidInput` 把一份输入报告交给这台设备（`UHID_INPUT2`），`UhidDestroy` 销毁它。设备的输出报告（`UHID_OUTPUT`，例如手柄震动）以 `UhidOutput` 转发，超过 512 字节的丢弃；`UHID_SET_REPORT` 一律回成功。
-  - `UhidStatus`：每次 `UhidCreate` 之后报一次，之后设备失效时再报一次。服务端建好设备后最多看 1.5 秒：手机的输入设备里新出现一台厂商号与产品号都相同的设备（建之前就在的不算）就立即回 `state` = 1（认出），`vibration` 为它有没有震动器；1.5 秒内没有出现回 `state` = 2（拒收）、`vibration` = 0。建设备失败（含超出 8 台）时立即回 `state` = 2。服务端读不到输入设备列表、或听不到新输入设备的通知时回 `state` = 0（未知）：手机可能认了也可能没认，客户端不据此改建别的，仍按可用处理。设备建好之后写输入报告失败或读内核事件失败（内核收掉了设备、文件描述符失效）时，服务端把设备从会话里去掉并回 `state` = 3（失效），客户端据此重建。设备在报告之前已被销毁、或已经报过失效时不报。客户端在 `state` 为 2 时改建别的（ADR-0103：改成通用手柄），为 0 时不改建。
+  - `UhidStatus`：每次 `UhidCreate` 之后报一次，之后设备失效时再报一次。服务端建好设备后最多看 1.5 秒：手机的输入设备里新出现一台厂商号与产品号都相同的设备（建之前就在的不算）就立即回 `state` = 1（认出），`vibration` = 1 表示它有震动器、2 表示没有；读不到它的震动能力（设备已消失、或读的时候抛了异常）时 `vibration` = 0（未知），客户端按“可能有震动器”处理，不据此降低手柄的型号。1.5 秒内没有出现回 `state` = 2（拒收）、`vibration` = 0。建设备失败（含超出 8 台）时立即回 `state` = 2。服务端读不到输入设备列表、或听不到新输入设备的通知时回 `state` = 0（未知）：手机可能认了也可能没认，客户端不据此改建别的，仍按可用处理。设备建好之后写输入报告失败或读内核事件失败（内核收掉了设备、文件描述符失效）时，服务端把设备从会话里去掉并回 `state` = 3（失效），客户端据此重建。设备在报告之前已被销毁、或已经报过失效时不报。客户端在 `state` 为 2 时改建别的（ADR-0103：改成通用手柄），为 0 时不改建。
   - control 连接断开时，服务端先给每台设备发一份全零的输入报告（全部松开）再销毁全部设备；顶层应用集合是游戏手柄或摇杆（Generic Desktop 的 Game Pad、Joystick）的设备全零不代表松开，只销毁，由手机在设备移除时自己松开。
   - 服务端能打开 `/dev/uhid` 时同时置能力位 2 与 12；客户端只对置位 12 的服务端发 `UhidFeature`。
 - **剪贴板**（能力位 0）：双方各记一份"已共享的文本"，只有内容与之不同时才发送，以免来回回声。服务端在剪贴板变化后发 `ClipboardChanged`；客户端经 `SetClipboard` 写入的内容、连接时剪贴板里已有的内容、文本注入临时借用剪贴板写入的内容都不回传。`SetClipboard` 写入后回 `ClipboardAck`（`sequence` 原样），`paste` = 1 时随后注入粘贴键；写入被拒绝时以 `Notice(ClipboardDenied)` 报告。`GetClipboard` 的 `copyKey` 为复制 / 剪切时先注入该键，结果经 `ClipboardChanged` 报告（与已共享的文本相同则不报告）；为 0 时总是回复，直接报告当前内容，剪贴板里没有文字时报告空文本。超过长度上限的文本在字符边界截断。
@@ -481,7 +481,7 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 
 ## 11. 伴侣 App 连接（ADR-0086、ADR-0023 修订）
 
-> 状态：2026-11-02 补充（CMP-001～004）。四条消息的格式由金标准向量 `vectors/companion.json` 与 `vectors/malformed.json` 锁定。2026-11-06 补充第二批（ADR-0104，CMP-005～007）：输入法与键位提示的五条消息（0x0603～0x0606、0x8603）与局域网连接（11.7 节，握手、密钥与加密记录由 `vectors/companion/lan.json` 锁定）；仍在发布前，不升版本号。同日补充截图（ADR-0105 第 5 节，HID-008）：三条消息（0x0607、0x8604、0x8605）与 11.8 节，向量在 `vectors/companion.json` 与 `vectors/malformed.json`。2026-11-11 补充版本 2（ADR-0112 第 5.2 节）：版本协商（11.2 节）、两条消息（0x0608、0x8606）与设置同步（11.9 节），向量同样在 `vectors/companion.json` 与 `vectors/malformed.json`。
+> 状态：2026-11-02 补充（CMP-001～004）。四条消息的格式由金标准向量 `vectors/companion.json` 与 `vectors/malformed.json` 锁定。2026-11-06 补充第二批（ADR-0104，CMP-005～007）：输入法与键位提示的五条消息（0x0603～0x0606、0x8603）与局域网连接（11.7 节，握手、密钥与加密记录由 `vectors/companion/lan.json` 锁定）；仍在发布前，不升版本号。同日补充截图（ADR-0105 第 5 节，HID-008）：三条消息（0x0607、0x8604、0x8605）与 11.8 节，向量在 `vectors/companion.json` 与 `vectors/malformed.json`。2026-11-11 补充版本 2（ADR-0112 第 5.2 节）：版本协商（11.2 节）、两条消息（0x0608、0x8606）与设置同步（11.9 节），向量同样在 `vectors/companion.json` 与 `vectors/malformed.json`。2026-11-24 补充版本 3：`overlay` 的 `failed` 与一条消息（0x8607），向量同上。
 
 伴侣 App（包名 `com.gamescrcpy.companion`）是装在手机上的普通应用，与服务端无关：它自己起前台服务、自己监听，电脑经 adb 转发直接连它。第一批只有手机上的光标；第二批加上输入法（识别输入框、接收电脑打的字）、手机上的键位提示，以及没有 adb 时经局域网扫码连接（11.7 节）；没有画面时编辑键位用的手机截图见 11.8 节。
 
@@ -495,8 +495,8 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 ### 11.2 连接与开局
 
 1. 服务在抽象命名空间 socket `gamescrcpy-companion` 上监听；客户端经 `adb forward tcp:0 localabstract:gamescrcpy-companion` 连接。帧格式同 3.1 节，上下文为"伴侣连接"（负载上限 16 KiB，允许的类型见 3.1 节的表）。没有 `ServerHello`。
-2. 客户端连上后先发 `CompanionHello`，`version` 是客户端会说的最高版本（当前为 2）。伴侣 5 秒内没收到它即关闭连接。
-3. `version` 不为 0 且令牌与当前令牌相同（常量时间比较）：伴侣回 `CompanionWelcome`，其中 `version` 取客户端的 `version` 与伴侣自己会说的最高版本（当前为 2）中较小的一个，这就是这条连接用的版本；连接进入工作状态。版本 1 的连接上不出现 0x0608、0x8606，收到即按 `UnexpectedMessage` 处理（伴侣照第 4 步回 `Goodbye`，电脑结束连接）。
+2. 客户端连上后先发 `CompanionHello`，`version` 是客户端会说的最高版本（当前为 3）。伴侣 5 秒内没收到它即关闭连接。
+3. `version` 不为 0 且令牌与当前令牌相同（常量时间比较）：伴侣回 `CompanionWelcome`，其中 `version` 取客户端的 `version` 与伴侣自己会说的最高版本（当前为 3）中较小的一个，这就是这条连接用的版本；连接进入工作状态。版本 1 的连接上不出现 0x0608、0x8606，收到即按 `UnexpectedMessage` 处理（伴侣照第 4 步回 `Goodbye`，电脑结束连接）。版本 1、2 的连接上不出现 0x8607，`overlay` 也不出现 `failed`：伴侣在这些连接上把窗口加不上报成 `noPermission`。
 4. 否则伴侣回 `Goodbye`（0x8402）：令牌不符为 `AuthenticationFailed`；`version` 为 0 时为 `VersionMismatch`，`message` 写明双方版本；开局前收到其他消息为 `UnexpectedMessage`；帧解码失败按第 7 章的对应错误码（`FrameTooLarge`、`UnknownType`、`WrongDirection`、`UnexpectedMessage`，其余为 `MalformedFrame`）。之后照第 7 章"结束"读到对端关闭（最多 5 秒）再关闭。工作状态下的解码失败同样处理。只会版本 1 的伴侣（2.0.0）对 `version` 不是 1 的 `CompanionHello` 也回 `VersionMismatch`。
 5. 伴侣同一时间只服务一条通过认证的连接：新连接认证通过后，伴侣直接关闭旧连接（客户端断线重连时旧连接可能还没被察觉）。
 6. 客户端以高于 1 的版本开局而伴侣回 `VersionMismatch` 时，伴侣只会版本 1：经 adb 的连接关掉这条，在新连接上用同一令牌以版本 1 重新开局；局域网上（11.7 节）电脑记住这台手机（握手里的 `phone`）只会版本 1，伴侣自己重连时以版本 1 开局，记到程序退出。`CompanionWelcome.version` 为 0 或大于客户端发出的版本时，客户端当作开局失败。
@@ -505,10 +505,10 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 
 | 类型 | 名称 | 方向 | 负载 |
 |---|---|---|---|
-| 0x0601 | CompanionHello | 电脑 → 伴侣 | `version u16`（客户端会说的最高版本，当前为 2，见 11.2 节）· `token blob8（≤ 16）`（客户端总是发 16 字节；长度不对等同令牌不符） |
+| 0x0601 | CompanionHello | 电脑 → 伴侣 | `version u16`（客户端会说的最高版本，当前为 3，见 11.2 节）· `token blob8（≤ 16）`（客户端总是发 16 字节；长度不对等同令牌不符） |
 | 0x0602 | CursorState | 电脑 → 伴侣 | `x u16` · `y u16` · `flags u8`（位 0 = `visible` 显示；位 1 = `pressed` 按下；其余保留） |
-| 0x8601 | CompanionWelcome | 伴侣 → 电脑 | `version u16` · `overlay u8`（0 = `granted` 已授权，1 = `noPermission` 没有悬浮窗权限）· `width u16` · `height u16` · `rotation u8（0–3）` |
-| 0x8602 | OverlayChanged | 伴侣 → 电脑 | `overlay u8` · `width u16` · `height u16` · `rotation u8（0–3）` |
+| 0x8601 | CompanionWelcome | 伴侣 → 电脑 | `version u16` · `overlay u8`（0 = `granted` 已授权，1 = `noPermission` 没有悬浮窗权限，2 = `failed` 有权限但窗口加不上，只在版本 3 的连接上出现）· `width u16` · `height u16` · `rotation u8（0–3）` |
+| 0x8602 | OverlayChanged | 伴侣 → 电脑 | `overlay u8`（同上）· `width u16` · `height u16` · `rotation u8（0–3）` |
 | 0x0603 | CommitText | 电脑 → 伴侣 | `text str16（≤ 4096）` |
 | 0x0604 | EditorAction | 电脑 → 伴侣 | `action u8`（`ImeAction`，见下） |
 | 0x0605 | KeyHintLayout | 电脑 → 伴侣 | `count u8（≤ 192）` · `count × KeyHint`；**KeyHint** = `shape u8`（`KeyHintShape`，见下）· `x u16` · `y u16` · `width u16` · `height u16` · `label str8（≤ 32）` |
@@ -519,6 +519,7 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 | 0x8605 | ScreenshotFailed | 伴侣 → 电脑 | `requestId u32` · `reason u8`（`ScreenshotProblem`，见下）· `message str16（≤ 1024）`（给日志看的英文说明，可为空） |
 | 0x0608 | CompanionSettings | 电脑 → 伴侣（版本 2） | `computer bytes[16]` · `name str8（≤ 64）` · `link u8`（`ComputerLink`，见下）· `accent u32`（`0x00RRGGBB`，高 8 位保留为 0）· `applied u32` · `cursor bool` · `hints bool` · `hintOpacity u8（10–100）` · `ime bool` · `autoConnect bool`（11.9 节） |
 | 0x8606 | CompanionSettingChange | 伴侣 → 电脑（版本 2） | `change u32`（不为 0）· `item u8`（`CompanionItem`，见下）· `value u8`（开关项为 0 或 1，`hintOpacity` 为 10–100）（11.9 节） |
+| 0x8607 | OverlayProblem | 伴侣 → 电脑（版本 3） | `problem str8（≤ 128）`（窗口加不上的原因：伴侣记下的异常类与消息，英文） |
 
 伴侣连接里另外沿用 `Ping`（0x0401）、`Goodbye`（0x0402）、`Pong`（0x8401）与 `Goodbye`（0x8402）。
 
@@ -534,7 +535,7 @@ control（通道 0）与 bulk（通道 3）各是一条双向的可靠字节流�
 - **映射**：伴侣把归一化坐标换算到主显示器当前方向的像素：`px = x · W / 65535`（`W` 为显示器当前方向的宽度），夹到 `[0, W − 1]`，再减去覆盖视图在屏幕上的原点并夹到视图之内（`y` 同理）。覆盖层铺满整个屏幕并延伸到刘海区，这时 `W` 就是覆盖视图自身的宽度、原点为 0，所以横竖屏、旋转、刘海机型都不偏移；系统没让覆盖层铺满时（例如 Android 9、10 横屏时刘海所在的长边）减去原点后同样不偏移。
 - **最新值**：客户端只发最新的光标状态，最多每秒 120 条，与上次发出的相同则不发；伴侣读线程只保留最新值，在下一个 Choreographer 帧里平移光标，不重新布局。
 - **隐藏**：指针离开画面、锁定视角、投屏窗口不在前台时，客户端发 `visible` = 0。连接结束时伴侣隐藏光标。
-- **覆盖层信息**：`width`、`height` 为覆盖视图当前的像素尺寸（没有悬浮窗权限或尚未铺好时为 0），`rotation` 为主显示器旋转的 90° 份数。尺寸、方向或授权变化时伴侣发 `OverlayChanged`，与上次发出的完全相同则不发。
+- **覆盖层信息**：`width`、`height` 为覆盖视图当前的像素尺寸（没有悬浮窗权限或尚未铺好时为 0），`rotation` 为主显示器旋转的 90° 份数。`overlay` 为 `granted`（覆盖层已显示）、`noPermission`（没有悬浮窗权限）或 `failed`（有权限，但窗口加不上去）。`overlay` 为 `failed` 的 `CompanionWelcome` 或 `OverlayChanged` 之后，伴侣紧接着发 `OverlayProblem` 说明原因；电脑据此指出原因，只在 `noPermission` 时引导用户去打开悬浮窗权限。尺寸、方向、授权或原因变化时伴侣发 `OverlayChanged`（`failed` 时连同 `OverlayProblem`），与上次发出的完全相同则不发。
 - **心跳**：同第 7 章：客户端至少每 2 秒发一次 `Ping`，伴侣回 `Pong`（`serverTimeUs` 为手机单调时钟）；伴侣 6 秒内没收到任何帧即关闭连接；客户端 6 秒内没收到 `Pong` 即判定连接失效。
 - **结束**：客户端发 `Goodbye`（0x0402）表示不再需要伴侣：伴侣隐藏光标、关闭连接并停止服务。用户在手机通知栏点"停止"时伴侣发 `Goodbye`（0x8402，`None`）后停止服务，客户端不再重连。发送 `Goodbye` 的一方照第 7 章读到对端关闭再关闭。
 - **输入框**（`InputBoxChanged`）：伴侣的输入法开始显示输入视图（`onStartInputView`，输入类型不是 `TYPE_NULL`）时发 `shown` = 1，带输入框的 `inputType`（Android `EditorInfo.inputType` 原值）、`action`（`imeOptions & IME_MASK_ACTION`，不在 0～7 时按 `unspecified`）与 `multiLine`（文字类输入框带 `TYPE_TEXT_FLAG_MULTI_LINE`）；输入视图收起或输入结束（`onFinishInputView`、`onFinishInput`）时发 `shown` = 0，其余字段为 0。连接进入工作状态时已有弹出的输入框，伴侣紧接 `CompanionWelcome` 发一次；之后变化才发，与上次发出的相同不发（客户端在每条新连接开始时都当作没有输入框）。伴侣的输入法不是当前输入法时一直是 `shown` = 0。

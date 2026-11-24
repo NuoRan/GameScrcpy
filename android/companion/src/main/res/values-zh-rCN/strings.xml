@@ -116,6 +116,7 @@
     <string name="scan_title">扫 GameScrcpy 控制窗口里的二维码。</string>
     <string name="scan_not_ours">这不是 GameScrcpy 的二维码。</string>
     <string name="scan_camera_needed">扫码需要相机权限，请在这个应用的设置里允许。</string>
+    <string name="scan_camera_unavailable">相机无法用于扫码：%1$s。请在这个应用的设置里允许相机，或关掉其他正在用相机的应用。</string>
     <string name="scan_open_settings">打开设置</string>
     <string name="capture_title">为 GameScrcpy 截图</string>
     <string name="capture_text">电脑要截一张这台手机的屏幕，点这里允许录屏。</string>

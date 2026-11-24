@@ -75,6 +75,9 @@ object ImeBridge : ImePort {
     private var target: ImeTarget? = null
 
     @Volatile
+    private var unattachedReported = false
+
+    @Volatile
     override var box: InputBox = InputBox.HIDDEN
         private set
 
@@ -104,6 +107,7 @@ object ImeBridge : ImePort {
 
     fun attach(ime: ImeTarget) {
         target = ime
+        unattachedReported = false
     }
 
     fun detach(ime: ImeTarget) {
@@ -122,11 +126,31 @@ object ImeBridge : ImePort {
     }
 
     override fun commit(text: String) {
-        target?.commit(text)
+        val on = target
+        if (on == null) {
+            reportUnattached()
+            return
+        }
+        on.commit(text)
     }
 
     override fun perform(action: Int) {
-        target?.perform(action)
+        val on = target
+        if (on == null) {
+            reportUnattached()
+            return
+        }
+        on.perform(action)
+    }
+
+    private fun reportUnattached() {
+        if (!unattachedReported) {
+            unattachedReported = true
+            System.err.println("GameScrcpy companion: the computer typed, but the phone's current input method is "
+                + "not this companion's, so the text cannot be committed; the computer is told there is no input box "
+                + "and types through the server instead")
+        }
+        report(InputBox.HIDDEN)
     }
 
     override fun watch(listener: (InputBox) -> Unit) {

@@ -104,6 +104,20 @@
       "hex": "8601000000080001010000000001"
     },
     {
+      "name": "companion-welcome-overlay-failed",
+      "message": "CompanionWelcome",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "version": 3,
+        "overlay": "failed",
+        "width": 0,
+        "height": 0,
+        "rotation": 0
+      },
+      "hex": "8601000000080003020000000000"
+    },
+    {
       "name": "overlay-changed-rotated",
       "message": "OverlayChanged",
       "channel": "companion",
@@ -128,6 +142,49 @@
         "rotation": 3
       },
       "hex": "86020000000600ffffffff03"
+    },
+    {
+      "name": "overlay-changed-failed",
+      "message": "OverlayChanged",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "overlay": "failed",
+        "width": 0,
+        "height": 0,
+        "rotation": 2
+      },
+      "hex": "860200000006020000000002"
+    },
+    {
+      "name": "overlay-problem-typical",
+      "message": "OverlayProblem",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "problem": "WindowManager$BadTokenException: Unable to add window"
+      },
+      "hex": "8607000000363557696e646f774d616e6167657224426164546f6b656e457863657074696f6e3a20556e61626c6520746f206164642077696e646f77"
+    },
+    {
+      "name": "overlay-problem-max",
+      "message": "OverlayProblem",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "problem": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字ab"
+      },
+      "hex": "86070000008180e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad976162"
+    },
+    {
+      "name": "overlay-problem-empty",
+      "message": "OverlayProblem",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "problem": ""
+      },
+      "hex": "86070000000100"
     },
     {
       "name": "companion-ping",
@@ -2223,6 +2280,17 @@
       "hex": "060100000013000210202122232425262728292a2b2c2d2e2f"
     },
     {
+      "name": "companion-hello-version-3",
+      "message": "CompanionHello",
+      "channel": "companion",
+      "direction": "toServer",
+      "fields": {
+        "version": 3,
+        "token": "303132333435363738393a3b3c3d3e3f"
+      },
+      "hex": "060100000013000310303132333435363738393a3b3c3d3e3f"
+    },
+    {
       "name": "companion-welcome-version-2",
       "message": "CompanionWelcome",
       "channel": "companion",
@@ -2235,6 +2303,20 @@
         "rotation": 0
       },
       "hex": "8601000000080002000438096000"
+    },
+    {
+      "name": "companion-welcome-version-3",
+      "message": "CompanionWelcome",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "version": 3,
+        "overlay": "granted",
+        "width": 1080,
+        "height": 2400,
+        "rotation": 0
+      },
+      "hex": "8601000000080003000438096000"
     },
     {
       "name": "companion-settings-usb",

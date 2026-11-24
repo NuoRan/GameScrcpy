@@ -65,6 +65,33 @@ class ImeBridgeTest {
     }
 
     @Test
+    fun r11TypingThatFindsNoCompanionInputMethodWithdrawsTheInputBoxAndSaysSo() {
+        val seen = ArrayList<InputBox>()
+        val watcher: (InputBox) -> Unit = { seen.add(it) }
+        val box = InputBoxes.of(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_SEND)
+        val departing = object : ImeTarget {
+            override fun commit(text: String) = Unit
+
+            override fun perform(action: Int) = Unit
+        }
+        ImeBridge.watch(watcher)
+        try {
+            ImeBridge.attach(departing)
+            ImeBridge.detach(departing)
+            ImeBridge.report(box)
+            ImeBridge.commit("lost")
+            assertEquals(InputBox.HIDDEN, ImeBridge.box)
+            ImeBridge.commit("lost again")
+            ImeBridge.perform(EditorInfo.IME_ACTION_SEND)
+            assertEquals(InputBox.HIDDEN, ImeBridge.box)
+        } finally {
+            ImeBridge.unwatch(watcher)
+            ImeBridge.report(InputBox.HIDDEN)
+        }
+        assertEquals(listOf(box, InputBox.HIDDEN), seen)
+    }
+
+    @Test
     fun theBridgeTellsWatchersAboutChangesOnlyAndForwardsToTheInputMethod() {
         val seen = ArrayList<InputBox>()
         val watcher: (InputBox) -> Unit = { seen.add(it) }

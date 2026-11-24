@@ -70,7 +70,8 @@ class CompanionServerTest {
 
                 server.overlayChanged(OverlayInfo(granted = true, width = 2400, height = 1080, rotation = 1))
                 server.overlayChanged(OverlayInfo(granted = true, width = 2400, height = 1080, rotation = 1))
-                server.overlayChanged(OverlayInfo(granted = false, width = 5, height = 5, rotation = 1))
+                server.overlayChanged(OverlayInfo(granted = false, width = 5, height = 5, rotation = 1,
+                    failure = OverlayFailure.PermissionDenied))
                 val rotated = assertInstanceOf(Messages.OverlayChanged::class.java, client.read())
                 assertEquals(OverlayStatus.GRANTED, rotated.overlay)
                 assertEquals(2400, rotated.width)
@@ -80,6 +81,15 @@ class CompanionServerTest {
                 assertEquals(OverlayStatus.NO_PERMISSION, revoked.overlay)
                 assertEquals(0, revoked.width)
                 assertEquals(0, revoked.height)
+
+                server.overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = 1,
+                    failure = OverlayFailure.Failed("WindowManager\$BadTokenException: Unable to add window")))
+                val broken = assertInstanceOf(Messages.OverlayChanged::class.java, client.read())
+                assertEquals(OverlayStatus.FAILED, broken.overlay)
+                assertEquals(0, broken.width)
+                assertEquals(0, broken.height)
+                val problem = assertInstanceOf(Messages.OverlayProblem::class.java, client.read())
+                assertEquals("WindowManager\$BadTokenException: Unable to add window", problem.problem)
 
                 client.send(Messages.Goodbye())
                 assertNull(client.read())
@@ -121,7 +131,8 @@ class CompanionServerTest {
                 client.send(hello(version = 0))
                 val goodbye = assertInstanceOf(Messages.ServerGoodbye::class.java, client.read())
                 assertEquals(ErrorCode.VERSION_MISMATCH, goodbye.reason)
-                assertTrue(goodbye.message.contains("0") && goodbye.message.contains("2"))
+                assertTrue(goodbye.message.contains("0") &&
+                    goodbye.message.contains(Constants.COMPANION_VERSION.toString()))
             }
             Client(listener.port).use { client ->
                 client.send(Messages.Ping())
@@ -663,6 +674,83 @@ class CompanionServerTest {
             assertNull(recorder.endings.poll(500, TimeUnit.MILLISECONDS))
             assertTrue(server.ended)
         }
+    }
+
+    @Test
+    fun r11AWindowThatCannotBeAddedIsToldAsMissingPermissionToAComputerThatOnlyKnowsVersion2() {
+        val recorder = Recorder()
+        val listener = SocketListener()
+        CompanionServer(listener, recorder, recorder, timing).use { server ->
+            server.setToken(token)
+            server.overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = 0,
+                failure = OverlayFailure.Failed("WindowManager\$BadTokenException: Unable to add window")))
+            server.start()
+            Client(listener.port).use { client ->
+                client.send(hello(version = 2))
+                val welcome = assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
+                assertEquals(2, welcome.version)
+                assertEquals(OverlayStatus.NO_PERMISSION, welcome.overlay)
+                client.send(Messages.Ping().also {
+                    it.nonce = 3
+                    it.clientTimeUs = 5
+                })
+                assertInstanceOf(Messages.Pong::class.java, client.read())
+            }
+        }
+    }
+
+    @Test
+    fun r11AWindowThatCannotBeAddedIsWelcomedWithItsReasonOnVersion3() {
+        val recorder = Recorder()
+        val listener = SocketListener()
+        CompanionServer(listener, recorder, recorder, timing).use { server ->
+            server.setToken(token)
+            server.overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = 0,
+                failure = OverlayFailure.Failed("IllegalStateException: the window cannot be added")))
+            server.start()
+            Client(listener.port).use { client ->
+                client.send(hello(version = 3))
+                val welcome = assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
+                assertEquals(3, welcome.version)
+                assertEquals(OverlayStatus.FAILED, welcome.overlay)
+                val problem = assertInstanceOf(Messages.OverlayProblem::class.java, client.read())
+                assertEquals("IllegalStateException: the window cannot be added", problem.problem)
+            }
+        }
+    }
+
+    @Test
+    fun r11AProgrammingFaultInALinkIsReportedAsAnInternalErrorInsteadOfAPlainDisconnect() {
+        val recorder = Recorder()
+        val listener = SocketListener()
+        CompanionServer(listener, recorder, recorder, timing, ime = ThrowingIme()).use { server ->
+            server.setToken(token)
+            server.start()
+            Client(listener.port).use { client ->
+                client.send(hello())
+                assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
+                assertEquals(true, recorder.connections.poll(5, TimeUnit.SECONDS))
+                client.send(Messages.CommitText().also { it.text = "boom" })
+                val goodbye = assertInstanceOf(Messages.ServerGoodbye::class.java, client.read())
+                assertEquals(ErrorCode.INTERNAL_ERROR, goodbye.reason)
+                assertNull(client.read())
+            }
+            assertEquals(false, recorder.connections.poll(5, TimeUnit.SECONDS))
+        }
+    }
+
+    private class ThrowingIme : ImePort {
+        override var box: InputBox = InputBox.HIDDEN
+
+        override fun commit(text: String) {
+            throw IllegalStateException("the input connection went away")
+        }
+
+        override fun perform(action: Int) = Unit
+
+        override fun watch(listener: (InputBox) -> Unit) = Unit
+
+        override fun unwatch(listener: (InputBox) -> Unit) = Unit
     }
 
     private class FailingListener : Listener {

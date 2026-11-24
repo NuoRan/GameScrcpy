@@ -20,8 +20,9 @@ inline constexpr std::uint32_t kAudioPayloadLimit = 64U * 1024U;
 
 inline constexpr std::uint8_t kMaxPointerId = 31;
 
-inline constexpr std::uint16_t kCompanionVersion = 2;
+inline constexpr std::uint16_t kCompanionVersion = 3;
 inline constexpr std::uint16_t kCompanionSettingsVersion = 2;
+inline constexpr std::uint16_t kCompanionOverlayProblemVersion = 3;
 inline constexpr std::size_t kCompanionTokenSize = 16;
 inline constexpr std::size_t kCompanionTextLimit = 4096;
 inline constexpr std::size_t kMaxKeyHints = 192;
@@ -37,6 +38,8 @@ inline constexpr std::uint32_t kAccentMask = 0x00FFFFFFU;
 inline constexpr std::uint8_t kMinPhoneHintOpacity = 10;
 inline constexpr std::uint8_t kMaxPhoneHintOpacity = 100;
 inline constexpr std::uint8_t kDefaultPhoneHintOpacity = 60;
+inline constexpr std::size_t kCompanionOverlayProblemLimit = 128;
+inline constexpr std::size_t kMaxMessage = 1024;
 
 enum class FrameContext : std::uint8_t {
     Handshake,

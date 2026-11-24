@@ -40,7 +40,7 @@ struct CompanionApk {
 
 [[nodiscard]] std::optional<std::int64_t> bundledVersionCode(std::string_view metadata);
 [[nodiscard]] std::optional<std::int64_t> installedVersionCode(std::string_view packages);
-[[nodiscard]] bool overlayAllowed(std::string_view appops) noexcept;
+[[nodiscard]] std::optional<bool> overlayAllowed(std::string_view appops) noexcept;
 [[nodiscard]] std::optional<int> broadcastResult(std::string_view output) noexcept;
 [[nodiscard]] protocol::CursorState phoneCursorOf(std::optional<input::Vec2> position, bool pressed, bool inFront,
                                                   bool locked) noexcept;
@@ -56,6 +56,7 @@ enum class CompanionEvent : std::uint8_t {
     PermissionNeeded,
     Connected,
     OverlayChanged,
+    OverlayProblem,
     InputBox,
     ImeSwitched,
     ImeRefused,
@@ -77,6 +78,8 @@ enum class CompanionEvent : std::uint8_t {
 struct CompanionNotice {
     CompanionEvent event = CompanionEvent::Ended;
     bool overlay = false;
+    protocol::OverlayStatus overlayState = protocol::OverlayStatus::Granted;
+    std::string overlayProblem;
     std::string detail;
     std::optional<protocol::InputBoxChanged> box;
     std::uint32_t shot = 0;

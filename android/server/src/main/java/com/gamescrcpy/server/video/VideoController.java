@@ -1,6 +1,7 @@
 package com.gamescrcpy.server.video;
 
 import android.os.Looper;
+import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.NoticeLevel;
 import com.gamescrcpy.protocol.Enums.VideoPriority;
@@ -9,6 +10,7 @@ import com.gamescrcpy.protocol.Messages.ConfigureVideo;
 import com.gamescrcpy.protocol.Messages.Notice;
 import com.gamescrcpy.protocol.Messages.ReceiverReport;
 import com.gamescrcpy.protocol.Messages.VideoSessionInfo;
+import com.gamescrcpy.protocol.Utf8;
 import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.MediaClock;
 import com.gamescrcpy.server.ThreadPriority;
@@ -627,7 +629,7 @@ public final class VideoController {
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
-        notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
+        notice.message = Utf8.fit(message, Constants.MAX_MESSAGE);
         return notice;
     }
 

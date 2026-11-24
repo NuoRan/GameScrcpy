@@ -39,6 +39,7 @@ import com.gamescrcpy.protocol.Messages.UhidDestroy;
 import com.gamescrcpy.protocol.Messages.UhidFeature;
 import com.gamescrcpy.protocol.Messages.UhidInput;
 import com.gamescrcpy.protocol.Messages.VideoSessionInfo;
+import com.gamescrcpy.protocol.Utf8;
 import com.gamescrcpy.server.audio.AudioController;
 import com.gamescrcpy.server.device.AppService;
 import com.gamescrcpy.server.device.BulkRequests;
@@ -135,7 +136,8 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
                     message -> notice(NoticeLevel.WARNING, ErrorCode.INJECTION_DENIED, message),
                     android.os.SystemClock::uptimeMillis);
             final TextInjector text = new TextInjector(injector, clipboard,
-                    reason -> notice(ErrorCode.CLIPBOARD_DENIED, reason), refusals);
+                    reason -> notice(ErrorCode.CLIPBOARD_DENIED, reason),
+                    problem -> notice(NoticeLevel.WARNING, ErrorCode.INTERNAL_ERROR, problem), refusals);
             created = new InputController(injector, text, this::touchGeometry, PowerState::interactive,
                     touchLeadMillis, refusals);
         } catch (PlatformException e) {
@@ -530,7 +532,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         final RequestFailed failed = new RequestFailed();
         failed.requestId = requestId;
         failed.code = ErrorCode.CHANNEL_UNAVAILABLE;
-        failed.message = message.length() > 1000 ? message.substring(0, 1000) : message;
+        failed.message = Utf8.fit(message, Constants.MAX_MESSAGE);
         control.write(failed);
     }
 
@@ -539,7 +541,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
-        notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
+        notice.message = Utf8.fit(message, Constants.MAX_MESSAGE);
         control.write(notice);
     }
 

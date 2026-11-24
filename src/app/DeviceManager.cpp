@@ -1916,8 +1916,9 @@ void DeviceManager::connectDevice(const QString& serial)
                     m_input->padOutput(channel, id, data);
                 });
         connect(row.controller, &SessionController::uhidStatus, this,
-                [this, channel = row.controller->channel()](quint16 id, int state, bool vibration) {
-                    m_input->padStatus(channel, id, static_cast<PhonePadState>(state), vibration);
+                [this, channel = row.controller->channel()](quint16 id, int state, int vibration) {
+                    m_input->padStatus(channel, id, static_cast<PhonePadState>(state),
+                                       static_cast<PhoneVibration>(vibration));
                 });
         connect(row.controller, &SessionController::stateChanged, this,
                 [this, serial](const session::SessionState& state) { sessionChanged(serial, state); });
@@ -7880,6 +7881,22 @@ void DeviceManager::dropInputBox(Row& row)
     static_cast<void>(row.inputBox.lost());
 }
 
+void DeviceManager::companionOverlayFailed(Row& row, const CompanionNotice& notice)
+{
+    const QString problem = QString::fromStdString(notice.overlayProblem);
+    if (problem.isEmpty() || problem == QString::fromStdString(row.companionOverlayProblem)) {
+        return;
+    }
+    row.companionOverlayProblem = notice.overlayProblem;
+    qWarning("companion on %s: the overlay window cannot be shown although the permission is granted: %s",
+             qUtf8Printable(row.name()), notice.overlayProblem.c_str());
+    if (MirrorWindow* mirror = mirrorOf(row.serial)) {
+        mirror->showToast(tr("The phone has the overlay permission but will not show the cursor or key hints: %1")
+                              .arg(problem),
+                          QStringLiteral("triangle-alert"));
+    }
+}
+
 void DeviceManager::followCompanionTurn(Row& row, const CompanionNotice& notice)
 {
     if (!noPictureOf(row) || (row.touchBox == nullptr && row.aoa == nullptr) || !active(row.session.phase)) {
@@ -8064,7 +8081,12 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
     case CompanionEvent::Connected:
         row.companionOverlay = notice.overlay;
         qInfo("companion on %s: the app is connected%s", qUtf8Printable(row.name()),
-              notice.overlay ? "" : ", waiting for the overlay permission");
+              notice.overlay ? "" : (notice.overlayState == protocol::OverlayStatus::Failed
+                                             ? ", but its overlay window cannot be added"
+                                             : ", waiting for the overlay permission"));
+        if (notice.overlayState != protocol::OverlayStatus::Failed) {
+            row.companionOverlayProblem.clear();
+        }
         row.shotTicket = ticket;
         row.shotPending = 0;
         bumpBackgrounds();
@@ -8096,11 +8118,17 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         }
         return;
     case CompanionEvent::OverlayChanged:
-        if (notice.overlay && !row.companionOverlay && mirror != nullptr && row.companionCursor) {
-            mirror->showToast(tr("The cursor now shows on the phone"), QStringLiteral("mouse-pointer-click"));
+        if (notice.overlayState != protocol::OverlayStatus::Failed) {
+            row.companionOverlayProblem.clear();
+            if (notice.overlay && !row.companionOverlay && mirror != nullptr && row.companionCursor) {
+                mirror->showToast(tr("The cursor now shows on the phone"), QStringLiteral("mouse-pointer-click"));
+            }
         }
         row.companionOverlay = notice.overlay;
         followCompanionTurn(row, notice);
+        return;
+    case CompanionEvent::OverlayProblem:
+        companionOverlayFailed(row, notice);
         return;
     case CompanionEvent::InstallFailed:
     case CompanionEvent::Failed:

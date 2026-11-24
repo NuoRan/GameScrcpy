@@ -146,7 +146,7 @@ signals:
     void screenAsleepRefused();
     void padLinkChanged();
     void uhidOutput(quint16 id, const QByteArray& data);
-    void uhidStatus(quint16 id, int state, bool vibration);
+    void uhidStatus(quint16 id, int state, int vibration);
     void systemPanelFailed(bool unsupported);
     void restarted();
 

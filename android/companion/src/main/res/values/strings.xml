@@ -123,6 +123,7 @@
     <string name="scan_title">Scan the code in GameScrcpy\'s control window.</string>
     <string name="scan_not_ours">This is not a GameScrcpy code.</string>
     <string name="scan_camera_needed">Scanning needs the camera. Allow it in this app\'s settings.</string>
+    <string name="scan_camera_unavailable">The camera cannot be used for scanning: %1$s. Allow it in this app\'s settings, or close other apps that use the camera.</string>
     <string name="scan_open_settings">Open settings</string>
     <string name="capture_title">Screenshot for GameScrcpy</string>
     <string name="capture_text">The computer wants a screenshot of this phone. Tap to allow the screen capture.</string>
