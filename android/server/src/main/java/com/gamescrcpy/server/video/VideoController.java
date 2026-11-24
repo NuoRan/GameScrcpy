@@ -320,29 +320,32 @@ public final class VideoController {
         shown = shown.sized(width, height, target.densityDpi());
     }
 
-    public synchronized void setBitrate(long bitrate) {
-        if (settings == null) {
-            return;
+    public void setBitrate(long bitrate) {
+        final String refused;
+        synchronized (this) {
+            if (settings == null) {
+                return;
+            }
+            settings = settings.withBitrate(bitrate);
+            rate.setCeiling(settings.bitrate());
+            refused = streamer == null ? null : setEncoderBitrate(streamer, rate.rate());
         }
-        settings = settings.withBitrate(bitrate);
-        rate.setCeiling(settings.bitrate());
-        if (streamer != null) {
-            setEncoderBitrate(streamer, rate.rate());
+        if (refused != null) {
+            notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE, refused);
         }
     }
 
-    private void setEncoderBitrate(VideoStreamer target, long bitrate) {
+    private String setEncoderBitrate(VideoStreamer target, long bitrate) {
         if (target.setBitrate(bitrate)) {
             bitrateRefused = false;
-            return;
+            return null;
         }
         if (bitrateRefused) {
-            return;
+            return null;
         }
         bitrateRefused = true;
-        notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
-                "the encoder did not take the new bit rate of " + bitrate / 1000
-                        + " kbit/s; the picture keeps the rate it has, and every later change is tried again");
+        return "the encoder did not take the new bit rate of " + bitrate / 1000
+                + " kbit/s; the picture keeps the rate it has, and every later change is tried again";
     }
 
     public synchronized void setMaxFps(int maxFps) {
@@ -375,6 +378,7 @@ public final class VideoController {
     public void receiverReport(ReceiverReport report) {
         final Runnable announcement;
         final MediaEndpoint media;
+        final String bitrateRefusal;
         synchronized (this) {
             if (streamer == null || queue == null) {
                 return;
@@ -396,10 +400,8 @@ public final class VideoController {
                 announcement = announcement(change, base);
             } else {
                 announcement = null;
-                if (after != before) {
-                    setEncoderBitrate(streamer, after);
-                }
             }
+            bitrateRefusal = after != before ? setEncoderBitrate(streamer, after) : null;
             if (after < before) {
                 Log.i("video bit rate down to " + after / 1000 + " kbit/s for the link (queueing "
                         + rate.lastQueueingUs() / 1000 + " ms, " + rate.lastReceivedBps() / 1000 + " kbit/s arriving)");
@@ -411,6 +413,9 @@ public final class VideoController {
         }
         if (media != null) {
             media.feedback(report.lostPackets, report.recoveredPackets);
+        }
+        if (bitrateRefusal != null) {
+            notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE, bitrateRefusal);
         }
         if (announcement != null) {
             announcement.run();
@@ -567,14 +572,18 @@ public final class VideoController {
         } else {
             Log.w(message);
         }
+        final ControlWriter through = writer;
+        if (through != null) {
+            through.write(noticeOf(level, code, message));
+        }
+    }
+
+    private static Notice noticeOf(NoticeLevel level, ErrorCode code, String message) {
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
         notice.message = message.length() > 1000 ? message.substring(0, 1000) : message;
-        final ControlWriter through = writer;
-        if (through != null) {
-            through.write(notice);
-        }
+        return notice;
     }
 
     private static void prepareLooper() {
