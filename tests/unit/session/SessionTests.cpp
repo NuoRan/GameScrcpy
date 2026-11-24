@@ -639,6 +639,7 @@ TEST_CASE("R11: an input is followed by a Ping that times its injection, and two
     CHECK(pingTimes[1] - pingTimes[0] >= 100'000);
     CHECK(rig.server.received<protocol::TouchFrame>().size() == 2);
 
+    REQUIRE(rig.listener.waitForHeartbeats(2));
     const std::vector<Heartbeat> heartbeats = rig.listener.heartbeats();
     REQUIRE(heartbeats.size() >= 2);
     for (const Heartbeat& heartbeat : heartbeats) {
