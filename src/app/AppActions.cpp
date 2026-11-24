@@ -396,6 +396,17 @@ quint64 AppActions::refuse(const QString& serial, const QString& apkPath, const 
     return id;
 }
 
+quint64 AppActions::refuseAction(const QString& serial, PackageAction action, const QString& package,
+                                 const QString& reason)
+{
+    const quint64 id = ++m_lastJob;
+    Job job{.id = id, .serial = serial, .install = false, .action = action, .package = package};
+    const ActionOutcome outcome{.ok = false, .reason = reason};
+    QMetaObject::invokeMethod(
+        this, [this, job = std::move(job), outcome] { acted(job, outcome); }, Qt::QueuedConnection);
+    return id;
+}
+
 quint64 AppActions::enqueue(Job job)
 {
     job.id = ++m_lastJob;

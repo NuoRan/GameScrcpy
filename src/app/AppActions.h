@@ -90,6 +90,7 @@ public:
     quint64 act(const QString& serial, PackageAction action, const QString& package);
     quint64 install(const QString& serial, const QString& apkPath);
     quint64 refuse(const QString& serial, const QString& apkPath, const QString& message);
+    quint64 refuseAction(const QString& serial, PackageAction action, const QString& package, const QString& reason);
     [[nodiscard]] bool idle() const noexcept { return m_workers.empty() && m_waiting.empty(); }
 
 signals:
