@@ -11,6 +11,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 namespace gs::session {
@@ -70,6 +71,9 @@ public:
     virtual void onAudioOpened() {}
     virtual void onAudioClosed() {}
     virtual void onAudioPacket(const protocol::MediaPacket&) {}
+    virtual void onAudioLost(std::uint32_t) {}
+    virtual void onAudioUnavailable(std::string_view) {}
+    virtual void onBulkUnavailable(std::string_view) {}
     virtual void onBulkOpened() {}
     virtual void onBulkClosed() {}
     virtual void onRestarted() {}

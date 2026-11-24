@@ -10,9 +10,12 @@ import com.gamescrcpy.server.MediaClock;
 import com.gamescrcpy.server.ThreadPriority;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 final class AudioStreamer {
+
+    private static final long STOP_WAIT_MILLIS = 2_000;
 
     interface FailureListener {
         void failed(ErrorCode code, String message);
@@ -173,10 +176,16 @@ final class AudioStreamer {
         if (thread == null) {
             return;
         }
+        final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_WAIT_MILLIS);
         boolean interrupted = false;
         while (thread.isAlive()) {
+            final long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                Log.w("an audio thread did not stop within " + STOP_WAIT_MILLIS + " ms");
+                break;
+            }
             try {
-                thread.join();
+                TimeUnit.NANOSECONDS.timedJoin(thread, remaining);
             } catch (InterruptedException e) {
                 interrupted = true;
             }

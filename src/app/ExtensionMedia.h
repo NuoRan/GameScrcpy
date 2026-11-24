@@ -36,8 +36,9 @@ class ExtensionVideoSource final : public capture::CaptureSource
 public:
     using Opener = std::function<std::unique_ptr<SourceLease>(exthost::MediaKind kind, const std::string& params)>;
     using Phone = std::function<std::string()>;
+    using HasSound = std::function<bool()>;
 
-    ExtensionVideoSource(Opener open, Phone phone);
+    ExtensionVideoSource(Opener open, Phone phone, HasSound hasSound = {});
     ~ExtensionVideoSource() override;
     ExtensionVideoSource(const ExtensionVideoSource&) = delete;
     ExtensionVideoSource& operator=(const ExtensionVideoSource&) = delete;
@@ -53,6 +54,7 @@ private:
 
     Opener m_open;
     Phone m_phone;
+    HasSound m_hasSound;
     mutable std::mutex m_mutex;
     std::string m_problem;
     bool m_givesSound = false;

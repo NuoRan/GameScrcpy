@@ -305,6 +305,48 @@ TEST_CASE("under random shard loss every packet handed out is the one sent, and 
     CHECK(assembler.stats().packetsLost == lostBefore);
 }
 
+TEST_CASE("R11: only a group whose shards really rebuilt counts as recovered, and a rebuilt packet still reaches the decoder (SPEC 10.7)")
+{
+    VideoShard first;
+    first.packet = 0;
+    first.packetSize = 2000;
+    first.shardSize = 1000;
+    first.index = 0;
+    first.k = 2;
+    first.m = 1;
+    const std::vector<std::uint8_t> bytes(1000, 0x41);
+    first.bytes = bytes;
+
+    VideoAssembler assembler;
+    assembler.add(first);
+    CHECK(assembler.stats().shardsRecovered == 0);
+    VideoShard parity = first;
+    parity.index = 2;
+    assembler.add(parity);
+    CHECK(assembler.stats().shardsRecovered == 1);
+    CHECK(assembler.stats().shardsLost == 0);
+
+    const auto rebuilt = assembler.next();
+    REQUIRE(rebuilt.has_value());
+    CHECK(rebuilt->bytes.size() == 2000);
+    CHECK(rebuilt->bytes[0] == 0x41);
+    CHECK(rebuilt->lostBefore == 0);
+
+    VideoShard next = first;
+    next.packet = 1;
+    next.packetSize = 100;
+    next.index = 0;
+    next.k = 1;
+    next.m = 0;
+    assembler.add(next);
+    const auto following = assembler.next();
+    REQUIRE(following.has_value());
+    CHECK(following->bytes.size() == 100);
+    CHECK(assembler.stats().shardsRecovered == 1);
+    CHECK(assembler.stats().shardsLost == 0);
+    CHECK(assembler.stats().packetsLost == 0);
+}
+
 TEST_CASE("R11: an audio packet too large for one datagram travels as fixed 1179-byte fragments (SPEC 10.6, ADR-0135)")
 {
     const json vector = mediaVector();

@@ -226,6 +226,52 @@ public:
         }
     }
 
+    void onAudioLost(std::uint32_t packets) override
+    {
+        const std::lock_guard gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        m_controller.m_metrics.audioLost(packets);
+    }
+
+    void onAudioOpened() override
+    {
+        const std::lock_guard gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            &m_controller, [controller = &m_controller] { emit controller->audioChannelOpened(); },
+            Qt::QueuedConnection);
+    }
+
+    void onAudioUnavailable(std::string_view reason) override
+    {
+        const std::lock_guard gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        const QString detail = QString::fromUtf8(reason.data(), static_cast<qsizetype>(reason.size()));
+        QMetaObject::invokeMethod(
+            &m_controller,
+            [controller = &m_controller, detail] { emit controller->audioChannelUnavailable(detail); },
+            Qt::QueuedConnection);
+    }
+
+    void onBulkUnavailable(std::string_view reason) override
+    {
+        const std::lock_guard gate(m_gate);
+        if (!m_attached) {
+            return;
+        }
+        const QString detail = QString::fromUtf8(reason.data(), static_cast<qsizetype>(reason.size()));
+        QMetaObject::invokeMethod(
+            &m_controller,
+            [controller = &m_controller, detail] { emit controller->bulkChannelUnavailable(detail); },
+            Qt::QueuedConnection);
+    }
+
     void onAudioClosed() override
     {
         const std::lock_guard gate(m_gate);

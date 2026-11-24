@@ -900,6 +900,14 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
     if (!row.refusalProblem.isEmpty() && phase == session::SessionPhase::Streaming) {
         return Advice{row.refusalProblem, row.refusalAction};
     }
+    if (row.soundChannelProblem && phase == session::SessionPhase::Streaming) {
+        return Advice{tr("The phone did not open its sound channel"),
+                      tr("The picture and the controls work as usual (%1)").arg(*row.soundChannelProblem)};
+    }
+    if (row.bulkChannelProblem && phase == session::SessionPhase::Streaming) {
+        return Advice{tr("Screenshots, the app list and file transfer are unavailable"),
+                      tr("The phone did not open the channel they use (%1)").arg(*row.bulkChannelProblem)};
+    }
     if (row.reach == DeviceReach::Online && row.state == adb::DeviceState::Unauthorized) {
         session::SessionFailure failure;
         failure.kind = session::FailureKind::DeviceUnauthorized;
@@ -2067,6 +2075,44 @@ void DeviceManager::connectDevice(const QString& serial)
                     silent.refusalCode = protocol::ErrorCode::None;
                     rowChanged(at);
                 });
+        connect(row.controller, &SessionController::audioChannelUnavailable, this, [this, serial](const QString& reason) {
+            const int at = indexOf(serial);
+            if (at < 0) {
+                return;
+            }
+            Row& silent = m_rows[static_cast<std::size_t>(at)];
+            silent.silent = true;
+            silent.soundChannelProblem = reason;
+            rowChanged(at);
+        });
+        connect(row.controller, &SessionController::audioChannelOpened, this, [this, serial] {
+            const int at = indexOf(serial);
+            if (at < 0 || !m_rows[static_cast<std::size_t>(at)].soundChannelProblem) {
+                return;
+            }
+            Row& sounding = m_rows[static_cast<std::size_t>(at)];
+            sounding.soundChannelProblem.reset();
+            if (!sounding.silenceStatus) {
+                sounding.silent = false;
+            }
+            rowChanged(at);
+        });
+        connect(row.controller, &SessionController::bulkChannelUnavailable, this, [this, serial](const QString& reason) {
+            const int at = indexOf(serial);
+            if (at < 0) {
+                return;
+            }
+            m_rows[static_cast<std::size_t>(at)].bulkChannelProblem = reason;
+            rowChanged(at);
+        });
+        connect(row.controller, &SessionController::bulkChanged, this, [this, serial](bool ready) {
+            const int at = indexOf(serial);
+            if (!ready || at < 0 || !m_rows[static_cast<std::size_t>(at)].bulkChannelProblem) {
+                return;
+            }
+            m_rows[static_cast<std::size_t>(at)].bulkChannelProblem.reset();
+            rowChanged(at);
+        });
         connect(row.controller, &SessionController::phoneClipboardRead, this,
                 [this, controller = row.controller](bool ok, const QString& text) {
                     phoneClipboardRead(controller, ok, text);
@@ -2125,6 +2171,8 @@ void DeviceManager::connectDevice(const QString& serial)
     row.refusalProblem.clear();
     row.refusalAction.clear();
     row.refusalCode = protocol::ErrorCode::None;
+    row.soundChannelProblem.reset();
+    row.bulkChannelProblem.reset();
     row.silent = false;
     row.link.reset();
     qInfo("connecting to %s (%s)", qUtf8Printable(row.name()), qUtf8Printable(serial));
@@ -2765,6 +2813,9 @@ QStringList DeviceManager::describe(const Measures& measures)
         lines << tr("Audio: %1 ms buffered, target %2 ms; %3 ms of silence so far")
                      .arg(ms(static_cast<double>(audio.bufferedFrames)), ms(static_cast<double>(audio.targetFrames)),
                           ms(static_cast<double>(audio.underflowFrames)));
+        if (sample.audioLostPackets > 0) {
+            lines << tr("Audio: %1 packets lost").arg(QString::number(sample.audioLostPackets));
+        }
         if (audio.problem.empty()) {
             lines << tr("Audio output: %1 period of %2 ms")
                          .arg(audio.lowLatency ? tr("low-latency") : tr("shared"),
@@ -11374,8 +11425,13 @@ void DeviceManager::addSourceRow(const QString& serial, const MediaSourceDevice&
         const int shown = indexOf(m_rows[static_cast<std::size_t>(index)].capture->drivenBy);
         return shown >= 0 ? m_rows[static_cast<std::size_t>(shown)].deviceId.toStdString() : std::string();
     };
+    ExtensionVideoSource::HasSound hasSound = [this, video = source]() {
+        const NativeExtensions* native = m_extensions != nullptr ? m_extensions->native() : nullptr;
+        return native != nullptr && pairedSound(native->mediaSources(), video).has_value();
+    };
     state->feed = std::make_unique<CaptureFeed>(
-        m_graphics->device(), std::make_unique<ExtensionVideoSource>(std::move(open), std::move(phone)));
+        m_graphics->device(),
+        std::make_unique<ExtensionVideoSource>(std::move(open), std::move(phone), std::move(hasSound)));
     state->channel->attach(state->dropping);
     const int at = static_cast<int>(m_rows.size());
     beginInsertRows({}, at, at);

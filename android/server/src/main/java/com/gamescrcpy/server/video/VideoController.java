@@ -157,7 +157,9 @@ public final class VideoController {
         }
         synchronized (lifecycle) {
             final Thread previous;
+            final long dropped;
             synchronized (this) {
+                dropped = takeDropped();
                 previous = detach();
                 channel = video;
                 receivedBytes = 0;
@@ -166,6 +168,7 @@ public final class VideoController {
                 }
             }
             awaitEnd(previous);
+            reportDropped(dropped);
             synchronized (this) {
                 startIfReady();
             }
@@ -508,12 +511,15 @@ public final class VideoController {
     public void connectionLost() {
         synchronized (lifecycle) {
             final Thread previous;
+            final long dropped;
             synchronized (this) {
+                dropped = takeDropped();
                 previous = detach();
                 channel = null;
                 writer = null;
             }
             awaitEnd(previous);
+            reportDropped(dropped);
         }
     }
 
@@ -550,6 +556,16 @@ public final class VideoController {
         thread = null;
         current = null;
         return stopping;
+    }
+
+    private long takeDropped() {
+        return queue != null ? queue.droppedFrames() : 0;
+    }
+
+    private void reportDropped(long dropped) {
+        if (dropped > 0) {
+            notice(NoticeLevel.INFO, ErrorCode.NONE, "video: " + dropped + " frames were dropped for the link");
+        }
     }
 
     private VideoSettings streamed() {
@@ -597,19 +613,24 @@ public final class VideoController {
         }
     }
 
-    private synchronized void streamerEnded(VideoStreamer ended) {
-        if (streamer != ended) {
-            return;
+    private void streamerEnded(VideoStreamer ended) {
+        final long dropped;
+        synchronized (this) {
+            if (streamer != ended) {
+                return;
+            }
+            streamer = null;
+            queue.close();
+            dropped = queue.droppedFrames();
+            queue = null;
+            thread = null;
+            current = null;
+            if (channel != null) {
+                channel.close();
+                channel = null;
+            }
         }
-        streamer = null;
-        queue.close();
-        queue = null;
-        thread = null;
-        current = null;
-        if (channel != null) {
-            channel.close();
-            channel = null;
-        }
+        reportDropped(dropped);
     }
 
     private void notice(NoticeLevel level, ErrorCode code, String message) {

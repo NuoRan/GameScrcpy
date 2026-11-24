@@ -21,6 +21,7 @@ public:
     void videoFrame(std::uint32_t bytes, std::int64_t ptsUs, std::uint32_t encodeDelayUs, std::int64_t receivedUs,
                     std::int64_t decodeUs) noexcept;
     void decoderHolds(int frames) noexcept;
+    void audioLost(std::uint32_t packets) noexcept;
     void heartbeat(const session::Heartbeat& heartbeat) noexcept;
     void videoStall(const session::VideoStall& stall) noexcept;
 
@@ -38,6 +39,7 @@ public:
         std::uint64_t stalls = 0;
         double longestStallMs = 0;
         std::uint64_t lostPackets = 0;
+        std::uint64_t audioLostPackets = 0;
         std::optional<double> inputMs;
         std::optional<double> inputBestMs;
         std::optional<double> mergeWaitMeanMs;
@@ -101,6 +103,7 @@ private:
     std::atomic<std::uint64_t> m_stalls{0};
     std::atomic<std::int64_t> m_longestStallUs{0};
     std::atomic<std::uint64_t> m_stallLostPackets{0};
+    std::atomic<std::uint64_t> m_audioLostPackets{0};
 
     std::mutex m_timingMutex;
     Window<32> m_capturedPts;

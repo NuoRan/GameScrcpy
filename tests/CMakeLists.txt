@@ -150,10 +150,13 @@ gs_add_unit_test(gs_ext_tests
         unit/ext/SigningTests.cpp
         unit/ext/UpdateIndexTests.cpp
         "${PROJECT_SOURCE_DIR}/src/exthost/src/Channel.cpp"
+        unit/ext/MediaRingTests.cpp
+        "${PROJECT_SOURCE_DIR}/src/exthost/src/MediaRing.cpp"
     LIBRARIES
         gs::ext
         gs::miniz
         gs::nlohmann_json
+        gs::base
 )
 target_include_directories(gs_ext_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/exthost/src")
 target_compile_definitions(gs_ext_tests PRIVATE

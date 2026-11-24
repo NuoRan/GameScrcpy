@@ -251,6 +251,8 @@ struct AudioPlayer::State {
             const std::lock_guard guard(statProblemLock);
             statProblem = std::move(problem);
         } catch (...) {
+            const std::lock_guard guard(statProblemLock);
+            statProblem.clear();
         }
     }
 

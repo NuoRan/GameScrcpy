@@ -247,7 +247,7 @@ void AppEvents::schedule()
         return;
     }
     const Microseconds left = std::max(*next - clock().now(), Microseconds{0});
-    m_flush.start(std::chrono::ceil<std::chrono::milliseconds>(left) + std::chrono::milliseconds{1});
+    m_flush.start(std::chrono::ceil<std::chrono::milliseconds>(left));
 }
 
 void AppEvents::forget(quint64 logic)

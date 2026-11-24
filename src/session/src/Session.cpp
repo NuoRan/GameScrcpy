@@ -598,6 +598,7 @@ private:
         auto opened = link.openMedia(protocol::MediaChannel::Audio, stop);
         if (!opened) {
             log::warning(kLog, "[{}] no audio: {}", m_id, opened.error().detail);
+            m_listener.onAudioUnavailable(opened.error().detail);
             return nullptr;
         }
         return std::move(*opened);
@@ -608,6 +609,7 @@ private:
         auto opened = link.openBulk(stop);
         if (!opened) {
             log::warning(kLog, "[{}] no bulk channel: {}", m_id, opened.error().detail);
+            m_listener.onBulkUnavailable(opened.error().detail);
             return nullptr;
         }
         return std::move(*opened);
@@ -795,6 +797,9 @@ private:
                 return;
             }
             if (!video) {
+                if (received->lostBefore != 0) {
+                    m_listener.onAudioLost(received->lostBefore);
+                }
                 m_listener.onAudioPacket(*packet);
                 continue;
             }

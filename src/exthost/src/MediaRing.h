@@ -115,6 +115,7 @@ public:
     [[nodiscard]] HANDLE wakeHandle() const noexcept { return m_wake; }
     [[nodiscard]] Written writeFrame(const FrameView& frame);
     [[nodiscard]] Written writeSound(const SoundView& sound);
+    [[nodiscard]] std::uint64_t droppedSound() const noexcept { return m_droppedSound.load(std::memory_order_relaxed); }
     void adoptFrames(std::shared_ptr<FrameRing> ring);
     void adoptSounds(std::shared_ptr<SoundRing> ring);
     void end(const std::string& why);
@@ -136,6 +137,7 @@ private:
     std::mutex m_writing;
     std::mutex m_reading;
     std::shared_ptr<FrameRing> m_shown;
+    std::atomic<std::uint64_t> m_droppedSound{0};
 };
 
 class SinkBox final : public SinkPort

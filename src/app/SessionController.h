@@ -131,6 +131,9 @@ signals:
     void codecsDescribed(const QStringList& codecs);
     void refused(gs::protocol::ErrorCode code, const QString& message);
     void audioUnavailable(gs::protocol::AudioStatus status);
+    void audioChannelUnavailable(const QString& reason);
+    void audioChannelOpened();
+    void bulkChannelUnavailable(const QString& reason);
     void thumbnailed(const QImage& image);
     void foregroundAppChanged(const QString& package, const QString& activity, bool game);
     void latencyTestChanged();
