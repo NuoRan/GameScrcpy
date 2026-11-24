@@ -62,6 +62,10 @@ Item {
         pulse.restart()
     }
 
+    function pinX(side: string): real {
+        return side === "out" ? outX : inX
+    }
+
     function anchorY(side: string, pin: string): real {
         return height / 2
     }

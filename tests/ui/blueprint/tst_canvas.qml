@@ -188,6 +188,13 @@ Item {
             return item.mapToItem(canvas, item.width / 2, item.height / 2)
         }
 
+        function pinCenter(node, pin, output) {
+            const block = findChild(canvas, "bpNode_" + node)
+            verify(block !== null, "node " + node)
+            const side = output ? "out" : "in"
+            return block.mapToItem(canvas, block.pinX(side), block.anchorY(side, pin))
+        }
+
         function argsOf(spy, index) {
             return Array.prototype.slice.call(spy.signalArguments[index])
         }
@@ -272,7 +279,7 @@ Item {
             for (const zoom of [1, 0.9, 0.75, 0.5, 0.25]) {
                 root.storedView = { x: 0, y: 0, zoom: zoom }
                 wait(0)
-                const from = centerOf(pinItem("pressKey", "exec", true))
+                const from = pinCenter("pressKey", "exec", true)
                 dragBetween(Qt.point(from.x + Theme.size.bpPinHit / 2 - 1, from.y),
                             centerOf(pinItem("log", "exec", false)))
                 compare(connects.count, 1, "zoom " + zoom)
@@ -287,8 +294,8 @@ Item {
             for (const zoom of [1, 0.9, 0.75, 0.5, 0.25]) {
                 root.storedView = { x: 0, y: 0, zoom: zoom }
                 wait(0)
-                const from = centerOf(pinItem("find", "pos", true))
-                const beyond = Qt.point(from.x + Theme.size.bpPinHit / 2 + 3, from.y)
+                const from = pinCenter("find", "pos", true)
+                const beyond = Qt.point(from.x - Theme.size.bpPinHit / 2 - 3, from.y)
                 dragBetween(beyond, Qt.point(beyond.x, beyond.y + 80))
                 compare(connects.count, 0, "zoom " + zoom)
                 compare(moves.count, 1, "zoom " + zoom)
@@ -303,7 +310,7 @@ Item {
                 wait(0)
                 const dot = pinItem("aiming", "value", true)
                 const centre = centerOf(dot)
-                const beyond = Qt.point(centre.x + Theme.size.bpPinHit / 2 + 3, centre.y)
+                const beyond = Qt.point(centre.x - Theme.size.bpPinHit / 2 - 3, centre.y)
                 dragBetween(beyond, Qt.point(beyond.x, beyond.y + 80))
                 compare(moves.count, 1, "zoom " + zoom)
                 dragBetween(centre, Qt.point(centre.x, centre.y + 80))
@@ -318,10 +325,9 @@ Item {
             verify(line.visible)
             const from = findChild(canvas, "bpNode_fTap")
             verify(from !== null)
-            const before = line.start
+            const before = line.start.x
             from.modelX = from.modelX + 40
-            tryVerify(() => line.start.x !== before.x)
-            fuzzyCompare(line.start.x - before.x, 40, 0.5)
+            fuzzyCompare(line.start.x - before, 40, 0.5)
         }
 
         function test_r11_aWireThatAppearsWithANewBlockIsVisibleAtOnce() {
@@ -525,8 +531,8 @@ Item {
         }
 
         function test_altClickDisconnects() {
-            const pin = pinItem("branch", "cond", false)
-            mouseClick(pin, pin.width / 2, pin.height / 2, Qt.LeftButton, Qt.AltModifier)
+            const at = pinCenter("branch", "cond", false)
+            mouseClick(canvas, at.x, at.y, Qt.LeftButton, Qt.AltModifier)
             compare(disconnects.count, 1)
             compare(argsOf(disconnects, 0), ["branch", "cond"])
             compare(connects.count, 0)

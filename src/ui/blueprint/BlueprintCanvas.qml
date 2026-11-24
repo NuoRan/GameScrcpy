@@ -450,7 +450,10 @@ FocusScope {
             nodeHolders = next
         }
 
-        function discard(registry: string, key: string, item: var) {
+        function discard(registry: string, item: var) {
+            if (item === null)
+                return
+            const key = item.key
             const items = internal.registryOf(registry)
             if (items.get(key) === item)
                 items.delete(key)
@@ -813,11 +816,8 @@ FocusScope {
             let best = ""
             let nearest = Infinity
             for (const key of Object.keys(anchors)) {
-                const split = key.indexOf(":")
-                const output = key.substring(0, split) === "out"
-                const x = (item.x + (output ? item.outX : item.inX) - view.x) * view.zoom
-                const y = (item.y + anchors[key] - view.y) * view.zoom
-                const distance = (x - at.x) * (x - at.x) + (y - at.y) * (y - at.y)
+                const spot = pinSpot(item, key)
+                const distance = (spot.x - at.x) * (spot.x - at.x) + (spot.y - at.y) * (spot.y - at.y)
                 if (distance < nearest) {
                     nearest = distance
                     best = key
@@ -830,6 +830,37 @@ FocusScope {
             return Theme.size.bpPinHit / 2
         }
 
+        function pinSpot(item: var, key: string): point {
+            const split = key.indexOf(":")
+            const side = key.substring(0, split)
+            return Qt.point((item.x + item.pinX(side) - view.x) * view.zoom,
+                            (item.y + item.anchorY(side, key.substring(split + 1)) - view.y) * view.zoom)
+        }
+
+        function pinAround(point: point): var {
+            const reach = pinReach()
+            const scene = viewport.mapToItem(null, point.x, point.y)
+            let found = null
+            let nearest = reach * reach
+            for (const [key, item] of nodeItems) {
+                const left = (item.x - view.x) * view.zoom
+                const top = (item.y - view.y) * view.zoom
+                if (point.x < left - reach || point.y < top - reach || point.x > left + item.width * view.zoom + reach
+                        || point.y > top + item.height * view.zoom + reach)
+                    continue
+                const pin = nearestPin(key, scene)
+                if (pin === "")
+                    continue
+                const spot = pinSpot(item, pin)
+                const distance = (spot.x - point.x) * (spot.x - point.x) + (spot.y - point.y) * (spot.y - point.y)
+                if (distance <= nearest) {
+                    nearest = distance
+                    found = { node: key, pin: pin, scene: scene }
+                }
+            }
+            return found
+        }
+
         function pinWithin(node: string, scene: point): string {
             const item = nodeItems.get(node)
             if (!item)
@@ -837,13 +868,10 @@ FocusScope {
             const key = nearestPin(node, scene)
             if (key === "")
                 return ""
-            const split = key.indexOf(":")
-            const output = key.substring(0, split) === "out"
             const at = fromScene(scene)
-            const x = (item.x + (output ? item.outX : item.inX) - view.x) * view.zoom
-            const y = (item.y + item.anchorY(key.substring(0, split), key.substring(split + 1)) - view.y) * view.zoom
+            const spot = pinSpot(item, key)
             const reach = pinReach()
-            return (x - at.x) * (x - at.x) + (y - at.y) * (y - at.y) <= reach * reach ? key : ""
+            return (spot.x - at.x) * (spot.x - at.x) + (spot.y - at.y) * (spot.y - at.y) <= reach * reach ? key : ""
         }
 
         function acceptPin(node: string, pin: string, output: bool, scene: point): bool {
@@ -1305,6 +1333,15 @@ FocusScope {
                 beginPan(point)
                 return
             }
+            if (button === Qt.LeftButton) {
+                const hit = pinAround(point)
+                if (hit !== null) {
+                    const split = hit.pin.indexOf(":")
+                    pinPressed(hit.node, hit.pin.substring(split + 1), hit.pin.substring(0, split) === "out", button,
+                               modifiers, hit.scene)
+                    return
+                }
+            }
             const at = toCanvas(point)
             const wire = wireAt(at)
             if (button === Qt.RightButton) {
@@ -1682,6 +1719,8 @@ FocusScope {
             Repeater {
                 model: commentRows
 
+                onItemRemoved: (index, item) => internal.discard("comment", item)
+
                 delegate: CommentBox {
                     id: note
 
@@ -1690,7 +1729,6 @@ FocusScope {
                     moveX: internal.movingSet[note.key] === true ? internal.moveX : 0
                     moveY: internal.movingSet[note.key] === true ? internal.moveY : 0
                     Component.onCompleted: internal.register("comment", note, internal.commentData)
-                    Component.onDestruction: internal.discard("comment", note.key, note)
                     onTitlePressed: (button, modifiers, scene) => internal.commentPressed(note.key, button, modifiers,
                                                                                           scene)
                     onTitleMoved: scene => internal.drag(internal.fromScene(scene))
@@ -1703,6 +1741,8 @@ FocusScope {
 
             Repeater {
                 model: internal.machinePage ? null : wireRows
+
+                onItemRemoved: (index, item) => internal.discard("wire", item)
 
                 delegate: BlueprintWire {
                     id: line
@@ -1721,7 +1761,6 @@ FocusScope {
                     faded: canvas.debugging && !(internal.reachedSet[line.info.from ?? ""] === true
                                                  && internal.reachedSet[line.info.to ?? ""] === true)
                     Component.onCompleted: internal.register("wire", line, internal.wireData)
-                    Component.onDestruction: internal.discard("wire", line.key, line)
                 }
             }
 
@@ -1759,6 +1798,8 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? wireRows : null
 
+                onItemRemoved: (index, item) => internal.discard("wire", item)
+
                 delegate: TransitionWire {
                     id: arrow
 
@@ -1776,7 +1817,6 @@ FocusScope {
                     selected: internal.selectedWire === arrow.key
                     readOnly: canvas.readOnly
                     Component.onCompleted: internal.register("wire", arrow, internal.wireData)
-                    Component.onDestruction: internal.discard("wire", arrow.key, arrow)
                     onLabelPressed: (button, modifiers, scene) => internal.transitionPressed(arrow.key, button, scene)
                     onLabelMoved: scene => internal.drag(internal.fromScene(scene))
                     onLabelReleased: scene => internal.release(internal.fromScene(scene))
@@ -1795,6 +1835,8 @@ FocusScope {
 
             Repeater {
                 model: internal.machinePage ? null : nodeRows
+
+                onItemRemoved: (index, item) => internal.discard("node", item)
 
                 delegate: BlueprintNode {
                     id: block
@@ -1816,7 +1858,6 @@ FocusScope {
                         internal.register("node", block, internal.nodeData)
                         internal.noteSize(block.key, block.width, block.height)
                     }
-                    Component.onDestruction: internal.discard("node", block.key, block)
                     onWidthChanged: internal.noteSize(block.key, block.width, block.height)
                     onHeightChanged: internal.noteSize(block.key, block.width, block.height)
                     onBodyPressed: (button, modifiers, scene) => internal.nodePressed(block.key, button, modifiers,
@@ -1845,6 +1886,8 @@ FocusScope {
             Repeater {
                 model: internal.machinePage ? nodeRows : null
 
+                onItemRemoved: (index, item) => internal.discard("node", item)
+
                 delegate: StateNode {
                     id: card
 
@@ -1858,7 +1901,6 @@ FocusScope {
                         internal.register("node", card, internal.nodeData)
                         internal.noteSize(card.key, card.width, card.height)
                     }
-                    Component.onDestruction: internal.discard("node", card.key, card)
                     onWidthChanged: internal.noteSize(card.key, card.width, card.height)
                     onHeightChanged: internal.noteSize(card.key, card.width, card.height)
                     onBodyPressed: (button, modifiers, scene) => internal.nodePressed(card.key, button, modifiers,
@@ -2309,57 +2351,6 @@ FocusScope {
     }
 
     Menu {
-        id: alignMenu
-
-        objectName: "bpMenuAlignment"
-        title: qsTr("Alignment")
-
-        MenuItem {
-            objectName: "bpMenuAlignLeft"
-            iconName: "align-start-vertical"
-            text: qsTr("Align left")
-            shortcut: "Shift+A"
-            onTriggered: internal.alignSelected("left")
-        }
-        MenuItem {
-            objectName: "bpMenuAlignRight"
-            iconName: "align-end-vertical"
-            text: qsTr("Align right")
-            shortcut: "Shift+D"
-            onTriggered: internal.alignSelected("right")
-        }
-        MenuItem {
-            objectName: "bpMenuAlignTop"
-            iconName: "align-start-horizontal"
-            text: qsTr("Align top")
-            shortcut: "Shift+W"
-            onTriggered: internal.alignSelected("top")
-        }
-        MenuItem {
-            objectName: "bpMenuAlignBottom"
-            iconName: "align-end-horizontal"
-            text: qsTr("Align bottom")
-            shortcut: "Shift+S"
-            onTriggered: internal.alignSelected("bottom")
-        }
-        MenuSeparator {}
-        MenuItem {
-            objectName: "bpMenuDistributeH"
-            iconName: "align-horizontal-distribute-center"
-            text: qsTr("Distribute horizontally")
-            shortcut: "Shift+Alt+H"
-            onTriggered: internal.alignSelected("distributeH")
-        }
-        MenuItem {
-            objectName: "bpMenuDistributeV"
-            iconName: "align-vertical-distribute-center"
-            text: qsTr("Distribute vertically")
-            shortcut: "Shift+Alt+V"
-            onTriggered: internal.alignSelected("distributeV")
-        }
-    }
-
-    Menu {
         id: nodeMenu
 
         property string target: ""
@@ -2399,10 +2390,7 @@ FocusScope {
             shortcut: "Ctrl+C"
             onTriggered: canvas.copyRequested((canvas.selection ?? []).slice())
         }
-        MenuSeparator {
-            visible: internal.canStraighten() || nodeMenu.several
-            height: visible ? implicitHeight : 0
-        }
+        MenuSeparator {}
         MenuItem {
             objectName: "bpMenuStraighten"
             visible: internal.canStraighten()
@@ -2412,13 +2400,57 @@ FocusScope {
             shortcut: "Q"
             onTriggered: internal.straighten()
         }
-        MenuItem {
-            objectName: "bpMenuAlign"
-            visible: nodeMenu.several
-            height: visible ? implicitHeight : 0
+        Menu {
+            id: alignMenu
+
+            objectName: "bpMenuAlignment"
+            title: qsTr("Alignment")
             iconName: "align-start-vertical"
-            text: alignMenu.title
-            subMenu: alignMenu
+            enabled: nodeMenu.several
+
+            MenuItem {
+                objectName: "bpMenuAlignLeft"
+                iconName: "align-start-vertical"
+                text: qsTr("Align left")
+                shortcut: "Shift+A"
+                onTriggered: internal.alignSelected("left")
+            }
+            MenuItem {
+                objectName: "bpMenuAlignRight"
+                iconName: "align-end-vertical"
+                text: qsTr("Align right")
+                shortcut: "Shift+D"
+                onTriggered: internal.alignSelected("right")
+            }
+            MenuItem {
+                objectName: "bpMenuAlignTop"
+                iconName: "align-start-horizontal"
+                text: qsTr("Align top")
+                shortcut: "Shift+W"
+                onTriggered: internal.alignSelected("top")
+            }
+            MenuItem {
+                objectName: "bpMenuAlignBottom"
+                iconName: "align-end-horizontal"
+                text: qsTr("Align bottom")
+                shortcut: "Shift+S"
+                onTriggered: internal.alignSelected("bottom")
+            }
+            MenuSeparator {}
+            MenuItem {
+                objectName: "bpMenuDistributeH"
+                iconName: "align-horizontal-distribute-center"
+                text: qsTr("Distribute horizontally")
+                shortcut: "Shift+Alt+H"
+                onTriggered: internal.alignSelected("distributeH")
+            }
+            MenuItem {
+                objectName: "bpMenuDistributeV"
+                iconName: "align-vertical-distribute-center"
+                text: qsTr("Distribute vertically")
+                shortcut: "Shift+Alt+V"
+                onTriggered: internal.alignSelected("distributeV")
+            }
         }
         MenuItem {
             objectName: "bpMenuFindReferences"

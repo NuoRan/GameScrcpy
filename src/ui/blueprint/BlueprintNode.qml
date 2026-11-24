@@ -93,6 +93,15 @@ Item {
         return pure ? Theme.size.bpPure / 2 : Theme.size.bpHeader / 2
     }
 
+    function pinX(side: string): real {
+        if (reroute)
+            return side === "out" ? outX : inX
+        if (compact && side === "out")
+            return compactHandle.mapToItem(node, compactHandle.width / 2, 0).x
+        const glyph = internal.edge + Theme.size.bpPin / 2
+        return side === "out" ? width - glyph : glyph
+    }
+
     function pinAt(localY: real, side: string): string {
         if (reroute)
             return side === "in" ? (info.inputs?.[0]?.name ?? "") : (info.outputs?.[0]?.name ?? "")
@@ -176,7 +185,7 @@ Item {
 
         function pressAt(scene: point, button: int, modifiers: int) {
             const near = node.pinNear
-            if (typeof near === "function" && button === Qt.LeftButton && (modifiers & Qt.AltModifier) === 0) {
+            if (typeof near === "function" && button === Qt.LeftButton) {
                 const key = String(near(node.key, scene) ?? "")
                 if (key !== "") {
                     const split = key.indexOf(":")
