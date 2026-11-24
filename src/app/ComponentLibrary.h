@@ -15,6 +15,7 @@
 
 #include <filesystem>
 #include <map>
+#include <system_error>
 #include <vector>
 
 class QJSEngine;
