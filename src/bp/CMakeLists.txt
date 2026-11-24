@@ -8,6 +8,7 @@ add_library(gs_bp STATIC
     include/gs/bp/Nodes.h
     include/gs/bp/References.h
     include/gs/bp/Rules.h
+    include/gs/bp/Folder.h
     include/gs/bp/Starter.h
     include/gs/bp/Types.h
     src/Api.cpp
@@ -47,6 +48,7 @@ add_library(gs_bp STATIC
     src/References.cpp
     src/Rules.cpp
     src/Starter.cpp
+    src/Folder.cpp
     src/Timeline.cpp
     src/TimelineCompile.cpp
     src/TimelineShared.h

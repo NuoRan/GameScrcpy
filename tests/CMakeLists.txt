@@ -1345,6 +1345,7 @@ gs_add_unit_test(gs_bp_tests
         unit/bp/ComponentInheritanceTests.cpp
         unit/bp/CodeOverrideTests.cpp
         unit/bp/EditTests.cpp
+        unit/bp/FolderTests.cpp
         unit/bp/FamCollectionsTests.cpp
         unit/bp/FamCompareTests.cpp
         unit/bp/FamDelegatesTests.cpp
