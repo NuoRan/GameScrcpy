@@ -1635,7 +1635,7 @@ TEST_CASE("R11: a lift the phone never takes is given up on and its pointer come
     CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers);
 }
 
-TEST_CASE("R11: a script gesture that cannot go out says so instead of returning quietly")
+TEST_CASE("R11: a script gesture the phone refuses says so on the window instead of returning quietly")
 {
     const auto profile = profileOf(kLogicProfile);
     RecordingSink sink;
@@ -1651,15 +1651,15 @@ TEST_CASE("R11: a script gesture that cannot go out says so instead of returning
     host.setActive(true, 0us);
     host.attach(channel, profile, watch, 0us);
 
-    for (int gesture = 0; gesture < 8; ++gesture) {
-        CHECK(host.holdGesture(channel.get(), static_cast<std::uint64_t>(gesture), {0.1, 0.5}, 1000us));
-    }
-    CHECK(host.activeTouches() == 8);
     sink.refusals = 1000;
-    CHECK_FALSE(host.holdGesture(channel.get(), 60, {0.5, 0.5}, 2000us));
     CHECK_FALSE(host.tap(channel.get(), 61, {0.5, 0.5}, 10ms, 3000us));
     REQUIRE(problems.size() == 1);
-    CHECK(problems[0].find("all 8 script fingers") != std::string::npos);
+    CHECK(problems[0].find("refused a script press") != std::string::npos);
+    CHECK(host.activeTouches() == 0);
+
+    sink.refusals = 0;
+    CHECK(host.tap(channel.get(), 62, {0.5, 0.5}, 10ms, 4000us));
+    REQUIRE(sink.frames.size() == 1);
 }
 
 TEST_CASE("R11: a refused script press gives its pointer back to the next press")

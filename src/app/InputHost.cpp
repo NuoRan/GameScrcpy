@@ -784,14 +784,14 @@ bool InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, inpu
     }
     const std::optional<InputScreen> screen = lane->channel->screen();
     if (!screen) {
-        warnTouch(*lane, now, "a script gesture does not go out: the phone's screen size is not known yet");
+        tellProblem(*lane, "a script gesture does not go out: the phone's screen size is not known yet");
         return false;
     }
     const std::optional<std::uint8_t> pointer = scriptPointer(*lane, now);
     if (!pointer) {
-        warnTouch(*lane, now,
-                  "a script gesture does not go out: all 8 script fingers are on the screen or still waiting to be "
-                  "lifted");
+        tellProblem(*lane,
+                    "a script gesture does not go out: all 8 script fingers are on the screen or still waiting to be "
+                    "lifted");
         return false;
     }
     const bool moves = from != to;
@@ -809,9 +809,9 @@ bool InputHost::swipe(const ControlChannel* channel, std::uint64_t gesture, inpu
     if (!sendTouch(*lane, protocol::TouchAction::Down, touch.pointer, touch.videoSession, from)) {
         lane->usedPointers = static_cast<std::uint8_t>(lane->usedPointers & ~pointerBit(touch.pointer));
         lane->nextPointer = static_cast<std::uint8_t>(touch.pointer - kEnginePointers);
-        warnTouch(*lane, now,
-                  "the phone refused a script press, so that finger is not on the screen and the rest of the gesture is "
-                  "skipped");
+        tellProblem(*lane,
+                    "the phone refused a script press, so that finger is not on the screen and the rest of the gesture "
+                    "is skipped");
         return false;
     }
     lane->touches.push_back(touch);
@@ -1416,11 +1416,11 @@ void InputHost::warnTouch(Lane& lane, Microseconds now, std::string_view text)
     }
     lane.warnedTouch = now;
     log::warning("input", "{}", text);
-    tellProblem(lane, text);
 }
 
 void InputHost::tellProblem(Lane& lane, std::string_view text)
 {
+    log::warning("input", "{}", text);
     if (m_callbacks.inputProblem) {
         m_callbacks.inputProblem(lane.channel.get(), text);
     }
@@ -1441,10 +1441,10 @@ void InputHost::retryLifts(Lane& lane, Microseconds now)
                 lane.usedPointers = static_cast<std::uint8_t>(lane.usedPointers & ~pointerBit(pending.pointer));
             }
             lane.lifts.clear();
-            warnTouch(lane, now,
-                      std::format("the phone did not take {} finger lift(s) within {} ms, so the fingers are given up "
-                                  "on and their places are free again",
-                                  given, kLiftGiveUp.count() / 1000));
+            tellProblem(lane,
+                        std::format("the phone did not take {} finger lift(s) within {} ms, so the fingers are given up "
+                                    "on and their places are free again",
+                                    given, kLiftGiveUp.count() / 1000));
             return;
         }
         lane.retryAt = now + kLiftRetry;
