@@ -395,7 +395,7 @@ public:
     [[nodiscard]] std::shared_ptr<media::FrameSnapshots> snapshotsOf(const QString& serial) const;
     bool setAudioTap(const QString& serial,
                      std::function<void(std::span<const float>, int, int, std::int64_t)> tap);
-    bool requestScreenshot(const QString& serial, std::function<void(const QImage&)> done);
+    bool requestScreenshot(const QString& serial, const std::function<void(const QImage&, const QString&)>& done);
     bool captureScreenshot(const QString& serial, bool copy, std::function<void(bool, const QString&)> done);
     [[nodiscard]] QString startScriptJob(const QString& serial, ScriptJob job, quint64& number);
     void stopScriptJob(quint64 number);
@@ -748,6 +748,7 @@ private:
     quint64 installOn(const QString& serial, const QString& apkPath);
     quint64 startAppAction(const QString& serial, PackageAction action, const QString& package);
     void finishScreenshot(std::uint32_t requestId, const QImage& image);
+    void dropScreenshots(SessionController* controller, const QString& problem);
     void openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop = false);
     void appDisplayChanged(const QString& key, const session::SessionState& state);
     void appDisplayRefused(const QString& key, protocol::ErrorCode code, const QString& message);

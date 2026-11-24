@@ -39,7 +39,7 @@ McpDevices mcpDevicesOf(DeviceManager& devices)
         }
         return phones;
     };
-    hooks.screenshot = [&devices](const QString& serial, std::function<void(const QImage&)> done) {
+    hooks.screenshot = [&devices](const QString& serial, std::function<void(const QImage&, const QString&)> done) {
         return devices.requestScreenshot(serial, std::move(done));
     };
     hooks.frames = [&devices](const QString& serial) -> McpFrameCapture {

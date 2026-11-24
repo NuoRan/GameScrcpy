@@ -74,12 +74,12 @@ public:
     {
         McpDevices made;
         made.phones = [this] { return phones; };
-        made.screenshot = [this](const QString&, std::function<void(const QImage&)> done) {
+        made.screenshot = [this](const QString&, std::function<void(const QImage&, const QString&)> done) {
             if (!canShoot) {
                 return false;
             }
             if (shot) {
-                done(*shot);
+                done(*shot, QString());
             } else {
                 waitingShot = std::move(done);
             }
@@ -167,7 +167,7 @@ public:
     std::vector<McpPhone> phones;
     bool canShoot = false;
     std::optional<QImage> shot;
-    std::function<void(const QImage&)> waitingShot;
+    std::function<void(const QImage&, const QString&)> waitingShot;
     std::shared_ptr<const gs::media::LumaSnapshot> frame;
     std::vector<ScriptJob> jobs;
     std::vector<quint64> stopped;
@@ -1401,7 +1401,7 @@ TEST_CASE("get_frame returns the phone's lossless screenshot, or the latest vide
     setup.tools.expire();
     REQUIRE(gs::test::waitUntil([&waiting] { return waiting->done; }));
     CHECK(textOf(waiting->outcome).contains(QStringLiteral("288 x 640 pixels: the latest frame")));
-    setup.devices.waitingShot(red);
+    setup.devices.waitingShot(red, QString());
 
     setup.devices.frame = nullptr;
     setup.devices.canShoot = false;
