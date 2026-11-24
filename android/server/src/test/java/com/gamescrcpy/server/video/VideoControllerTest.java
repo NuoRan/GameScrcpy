@@ -307,6 +307,8 @@ class VideoControllerTest {
     void r11TheRateControlKeepsFollowingTheLinkAfterTheEncoderRefusesAChange() throws Exception {
         factory.then(new Script().frame(1, true, 0x65));
         video.configure(configure(VideoSource.DISPLAY));
+        final Pipe control = new Pipe();
+        video.controlConnected(new StreamEndpoint(control));
         final Pipe pipe = new Pipe();
         video.videoChannelOpened(new StreamEndpoint(pipe));
         pipe.nextPacket();
@@ -317,6 +319,8 @@ class VideoControllerTest {
         video.receiverReport(report(50_000, 51_000, 100_000));
         video.receiverReport(report(50_000, 160_000, 50_000));
         assertTrue(bitratesOf(session).contains("bitrate 3400000"), session.calls.toString());
+        final Notice refused = assertInstanceOf(Notice.class, control.messages().get(0));
+        assertEquals(ErrorCode.ENCODER_FAILURE, refused.code);
 
         for (int i = 0; i < 12; ++i) {
             video.receiverReport(report(50_000, 400_000, 0));
@@ -324,6 +328,9 @@ class VideoControllerTest {
         assertTrue(bitratesOf(session).size() > 1,
                 "the rate control must not freeze when the encoder refuses nothing but is still asked: "
                         + session.calls);
+        assertEquals(1, control.messages().stream().filter(Notice.class::isInstance).map(Notice.class::cast)
+                .filter(notice -> notice.code == ErrorCode.ENCODER_FAILURE).count(),
+                "the link keeps the rate control moving without reporting the same refusal again");
     }
 
     private static List<String> bitratesOf(FakeEncoding.Session session) {
