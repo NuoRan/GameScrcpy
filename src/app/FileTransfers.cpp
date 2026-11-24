@@ -48,32 +48,6 @@ QString withoutTrailingSlash(QString path)
     return path;
 }
 
-QString failureText(const adb::AdbError& error)
-{
-    switch (error.kind) {
-    case adb::AdbErrorKind::ServerUnavailable:
-    case adb::AdbErrorKind::ServerTooOld:
-    case adb::AdbErrorKind::LaunchFailed:
-        return ProblemText::of("adb.not-running").summary;
-    case adb::AdbErrorKind::Rejected:
-        return error.message.empty()
-                   ? ProblemText::of("adb.refused").summary
-                   : ProblemText::of("adb.refused", {}, QString::fromStdString(error.message)).summary;
-    case adb::AdbErrorKind::Protocol:
-        return ProblemText::of("adb.unexpected").summary;
-    case adb::AdbErrorKind::TimedOut:
-        return ProblemText::of("adb.timeout").summary;
-    case adb::AdbErrorKind::Cancelled:
-        return ProblemText::of("adb.cancelled").summary;
-    case adb::AdbErrorKind::Io:
-        break;
-    }
-    if (error.message.find("local file") != std::string::npos) {
-        return ProblemText::of("adb.local-file").summary;
-    }
-    return ProblemText::of("adb.connection-lost").summary;
-}
-
 std::optional<std::filesystem::path> freeLocalPath(const std::filesystem::path& folder, const QString& name,
                                                    bool directory)
 {
@@ -107,6 +81,31 @@ void scanPushed(const adb::AdbClient& client, const QString& serial, const QStri
     }
 }
 
+}
+
+QString failureText(const adb::AdbError& error)
+{
+    switch (error.kind) {
+    case adb::AdbErrorKind::ServerUnavailable:
+    case adb::AdbErrorKind::ServerTooOld:
+    case adb::AdbErrorKind::LaunchFailed:
+        return ProblemText::of("adb.not-running").summary;
+    case adb::AdbErrorKind::Rejected:
+        return error.message.empty()
+                   ? ProblemText::of("adb.refused").summary
+                   : ProblemText::of("adb.refused", {}, QString::fromStdString(error.message)).summary;
+    case adb::AdbErrorKind::Protocol:
+        return ProblemText::of("adb.unexpected").summary;
+    case adb::AdbErrorKind::TimedOut:
+        return ProblemText::of("adb.timeout").summary;
+    case adb::AdbErrorKind::Cancelled:
+        return ProblemText::of("adb.cancelled").summary;
+    case adb::AdbErrorKind::LocalFile:
+        return ProblemText::of("adb.local-file").summary;
+    case adb::AdbErrorKind::Io:
+        break;
+    }
+    return ProblemText::of("adb.connection-lost").summary;
 }
 
 QString transferStateName(TransferState state)

@@ -850,19 +850,19 @@ AdbResult<void> AdbClient::pushFile(std::string_view serial, const std::filesyst
     std::error_code error;
     const std::uint64_t total = std::filesystem::file_size(local, error);
     if (error) {
-        return failure(AdbErrorKind::Io, "the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be read");
     }
     std::ifstream file(local, std::ios::binary);
     if (!file) {
-        return failure(AdbErrorKind::Io, "the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be read");
     }
     const std::optional<std::uint32_t> mode = localMode(local);
     if (!mode) {
-        return failure(AdbErrorKind::Io, "the permissions of the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the permissions of the local file cannot be read");
     }
     const std::optional<std::uint32_t> modified = localModified(local);
     if (!modified) {
-        return failure(AdbErrorKind::Io, "the last write time of the local file cannot be read");
+        return failure(AdbErrorKind::LocalFile, "the last write time of the local file cannot be read");
     }
     const std::string pathAndMode = std::format("{},{}", remote, kRegularFile | *mode);
     if (pathAndMode.size() > kSyncPathMax) {
@@ -904,7 +904,7 @@ AdbResult<void> AdbClient::pushFile(std::string_view serial, const std::filesyst
         }
         if (!file) {
             if (!file.eof()) {
-                return failure(AdbErrorKind::Io, "the local file cannot be read");
+                return failure(AdbErrorKind::LocalFile, "the local file cannot be read");
             }
             break;
         }
@@ -960,7 +960,7 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
     partial += L".gs-part";
     std::ofstream file(partial, std::ios::binary | std::ios::trunc);
     if (!file) {
-        return failure(AdbErrorKind::Io, "the local file cannot be created");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be created");
     }
     const auto discard = [&file, &partial] {
         file.close();
@@ -1008,7 +1008,7 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
         file.write(reinterpret_cast<const char*>(chunk.data()), static_cast<std::streamsize>(length));
         if (!file) {
             discard();
-            return failure(AdbErrorKind::Io, "the local file cannot be written");
+            return failure(AdbErrorKind::LocalFile, "the local file cannot be written");
         }
         done += length;
         if (progress) {
@@ -1022,13 +1022,13 @@ AdbResult<void> AdbClient::pullFile(std::string_view serial, std::string_view re
     file.close();
     if (file.fail()) {
         discard();
-        return failure(AdbErrorKind::Io, "the local file cannot be written");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be written");
     }
     std::error_code renamed;
     std::filesystem::rename(partial, local, renamed);
     if (renamed) {
         discard();
-        return failure(AdbErrorKind::Io, "the local file cannot be replaced");
+        return failure(AdbErrorKind::LocalFile, "the local file cannot be replaced");
     }
     quitSync(*stream);
     return {};

@@ -1064,6 +1064,19 @@ TEST_CASE("R11: a local file that cannot be read is refused before anything is s
     const std::filesystem::path missing = temp.path() / "gone.bin";
     const auto pushed = AdbClient(closedPort()).pushFile("emulator-5556", missing, "/sdcard/gone.bin");
     REQUIRE_FALSE(pushed);
-    CHECK(pushed.error().kind == AdbErrorKind::Io);
+    CHECK(pushed.error().kind == AdbErrorKind::LocalFile);
     CHECK(pushed.error().message == "the local file cannot be read");
+}
+
+TEST_CASE("R11: a pull whose local file cannot be made says the local file is at fault, not the connection")
+{
+    FakeStorage storage;
+    storage.addFile("/sdcard/a.bin", "abcd");
+    FakeAdbServer server([&storage](FakeConnection& c) { storage.serve(c); });
+    const TempFolder temp;
+    const std::filesystem::path unwritable = temp.path() / "no-such-folder" / "a.bin";
+    const auto pulled = AdbClient(server.port()).pullFile("emulator-5556", "/sdcard/a.bin", unwritable);
+    REQUIRE_FALSE(pulled);
+    CHECK(pulled.error().kind == AdbErrorKind::LocalFile);
+    CHECK(pulled.error().message == "the local file cannot be created");
 }

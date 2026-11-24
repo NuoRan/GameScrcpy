@@ -30,6 +30,7 @@ enum class AdbErrorKind : std::uint8_t {
     Rejected,
     Protocol,
     Io,
+    LocalFile,
     TimedOut,
     Cancelled,
     LaunchFailed,
