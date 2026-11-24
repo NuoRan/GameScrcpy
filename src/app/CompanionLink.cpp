@@ -774,21 +774,18 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::hand
     if (channel == nullptr) {
         return makeUnexpected(noticeOf(CompanionEvent::Failed, "there is no connection to the companion"));
     }
-    Expected<protocol::ToClientMessage, CompanionRead> reply = greet(*channel, token, protocol::kCompanionVersion);
-    if (reply && companionRefusesVersion(*reply)) {
-        log::info(kLog, "[{}] the companion app speaks only version 1 of its protocol; greeting it again", m_serial);
-        channel.reset();
-        std::optional<platform::TcpStream> stream = platform::TcpStream::connectLoopback(m_port);
-        if (!stream) {
-            return makeUnexpected(
-                noticeOf(CompanionEvent::Failed, std::format("nothing accepts the forwarded port {}", m_port)));
-        }
-        channel = plainCompanionChannel(std::move(*stream));
-        reply = greet(*channel, token, 1);
-    }
+    const Expected<protocol::ToClientMessage, CompanionRead> reply = greet(*channel, token, protocol::kCompanionVersion);
     if (!reply) {
         return makeUnexpected(stopping() ? noticeOf(CompanionEvent::Ended)
                                          : noticeOf(CompanionEvent::Failed, readEndText(reply.error())));
+    }
+    if (companionRefusesVersion(*reply)) {
+        return makeUnexpected(noticeOf(
+            CompanionEvent::InstallFailed,
+            std::format("the companion app on the phone is older than this GameScrcpy: it speaks none of protocol "
+                        "version {}, which this computer needs; install the companion app that comes with this "
+                        "GameScrcpy",
+                        protocol::kCompanionVersion)));
     }
     return admitted(std::move(channel), *reply, stop);
 }
@@ -827,6 +824,13 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::admi
         return makeUnexpected(noticeOf(CompanionEvent::Failed, "there is no connection to the companion"));
     }
     if (const auto* goodbye = std::get_if<protocol::ServerGoodbye>(&reply)) {
+        if (goodbye->reason == protocol::ErrorCode::VersionMismatch) {
+            return makeUnexpected(noticeOf(
+                CompanionEvent::InstallFailed,
+                std::format("the companion app on the phone would not take protocol version {}: {}; install the "
+                            "companion app that comes with this GameScrcpy",
+                            protocol::kCompanionVersion, goodbye->message)));
+        }
         return makeUnexpected(noticeOf(CompanionEvent::Failed,
                                        std::format("the companion refused the connection ({}): {}",
                                                    protocol::enumName(goodbye->reason), goodbye->message)));
@@ -836,10 +840,12 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::admi
         return makeUnexpected(
             noticeOf(CompanionEvent::Failed, std::format("expected CompanionWelcome, got {}", nameOf(reply))));
     }
-    if (welcome->version == 0 || welcome->version > protocol::kCompanionVersion) {
-        return makeUnexpected(noticeOf(CompanionEvent::Failed,
-                                       std::format("the companion answered with version {}, this client speaks up to {}",
-                                                   welcome->version, protocol::kCompanionVersion)));
+    if (welcome->version != protocol::kCompanionVersion) {
+        return makeUnexpected(noticeOf(
+            CompanionEvent::InstallFailed,
+            std::format("the companion app on the phone answered with protocol version {} while this GameScrcpy "
+                        "speaks {}; install the companion app that comes with this GameScrcpy",
+                        welcome->version, protocol::kCompanionVersion)));
     }
     m_version = welcome->version;
     const bool granted = welcome->overlay == protocol::OverlayStatus::Granted;
@@ -893,7 +899,6 @@ CompanionNotice CompanionLink::talk(CompanionChannel& channel, const std::stop_t
     std::optional<protocol::KeyHintLayout> sentHints;
     std::optional<protocol::KeyHintState> sentHintState;
     std::optional<protocol::CompanionSettings> sentSettings;
-    const bool syncs = m_version >= protocol::kCompanionSettingsVersion;
     Clock::time_point sentAt{};
     Clock::time_point pingAt = Clock::now() + m_timing.ping;
     std::uint32_t nonce = 0;
@@ -930,7 +935,7 @@ CompanionNotice CompanionLink::talk(CompanionChannel& channel, const std::stop_t
                 if (m_hintState && m_hintState != sentHintState) {
                     hintState = m_hintState;
                 }
-                if (syncs && m_settings && m_settings != sentSettings) {
+                if (m_settings && m_settings != sentSettings) {
                     settings = m_settings;
                 }
                 outbox.swap(m_outbox);
@@ -1053,8 +1058,7 @@ void CompanionLink::listen(CompanionChannel& channel)
             notify(changed);
             continue;
         }
-        if (const auto* change = std::get_if<protocol::CompanionSettingChange>(&*message);
-            change != nullptr && m_version >= protocol::kCompanionSettingsVersion) {
+        if (const auto* change = std::get_if<protocol::CompanionSettingChange>(&*message)) {
             CompanionNotice changed = noticeOf(CompanionEvent::SettingChanged);
             changed.change = *change;
             notify(changed);

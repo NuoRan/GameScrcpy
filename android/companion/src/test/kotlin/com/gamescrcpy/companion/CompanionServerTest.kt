@@ -402,20 +402,29 @@ class CompanionServerTest {
     }
 
     @Test
-    @DisplayName("ADR-0112: a version 1 computer is welcomed with version 1 and a newer one with this companion's version")
-    fun theWelcomeCarriesTheLowerOfBothVersions() {
+    @DisplayName("r11: only a computer that speaks this companion's version is taken, and any other is told to update")
+    fun onlyThisProtocolVersionIsTaken() {
         val recorder = Recorder()
         val listener = SocketListener()
         CompanionServer(listener, recorder, recorder, timing, ime = FakeIme()).use { server ->
             server.setToken(token)
             server.start()
-            for ((offered, answered) in listOf(1 to 1, 2 to 2, 7 to Constants.COMPANION_VERSION)) {
+            Client(listener.port).use { client ->
+                client.send(hello(version = Constants.COMPANION_VERSION))
+                val welcome = assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
+                assertEquals(Constants.COMPANION_VERSION, welcome.version)
+                client.send(Messages.Ping().also { it.nonce = 7L })
+                assertEquals(7L, assertInstanceOf(Messages.Pong::class.java, client.read()).nonce)
+            }
+            for (offered in listOf(1, 2, 7)) {
+                if (offered == Constants.COMPANION_VERSION) {
+                    continue
+                }
                 Client(listener.port).use { client ->
                     client.send(hello(version = offered))
-                    val welcome = assertInstanceOf(Messages.CompanionWelcome::class.java, client.read())
-                    assertEquals(answered, welcome.version)
-                    client.send(Messages.Ping().also { it.nonce = offered.toLong() })
-                    assertEquals(offered.toLong(), assertInstanceOf(Messages.Pong::class.java, client.read()).nonce)
+                    val goodbye = assertInstanceOf(Messages.ServerGoodbye::class.java, client.read())
+                    assertEquals(ErrorCode.VERSION_MISMATCH, goodbye.reason)
+                    assertTrue(goodbye.message.contains("update"), goodbye.message)
                 }
             }
         }
@@ -479,8 +488,8 @@ class CompanionServerTest {
     }
 
     @Test
-    @DisplayName("ADR-0112: a version 1 connection gets no changes and a snapshot on it is refused")
-    fun aVersionOneConnectionDoesNotSync() {
+    @DisplayName("r11: a computer that speaks another protocol version is told to update before anything is synced")
+    fun anotherVersionIsToldToUpdateAndDoesNotSync() {
         val recorder = Recorder()
         val listener = SocketListener()
         val sync = SettingsSync(MemoryStore()) { 42L }
@@ -489,16 +498,11 @@ class CompanionServerTest {
             server.start()
             Client(listener.port).use { client ->
                 client.send(hello(version = 1))
-                assertEquals(1, assertInstanceOf(Messages.CompanionWelcome::class.java, client.read()).version)
-                sync.change(CompanionItem.CURSOR, 1)
-                client.send(Messages.Ping().also { it.nonce = 6 })
-                assertEquals(6L, assertInstanceOf(Messages.Pong::class.java, client.read()).nonce)
-                client.send(settings(applied = 0, cursor = false))
                 val goodbye = assertInstanceOf(Messages.ServerGoodbye::class.java, client.read())
-                assertEquals(ErrorCode.UNEXPECTED_MESSAGE, goodbye.reason)
+                assertEquals(ErrorCode.VERSION_MISMATCH, goodbye.reason)
             }
             assertNull(sync.connected)
-            assertEquals(setOf(CompanionItem.CURSOR), sync.pendingItems)
+            assertEquals(setOf<CompanionItem>(), sync.pendingItems)
         }
     }
 

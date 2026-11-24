@@ -37,7 +37,6 @@ constexpr std::chrono::milliseconds kHandshakeTimeout = 5s;
 constexpr std::chrono::milliseconds kDownloadTimeout = 30s;
 constexpr std::chrono::milliseconds kDrainTimeout = 2s;
 constexpr std::size_t kMostConnections = 8;
-constexpr std::size_t kMostOlderPhones = 16;
 constexpr std::string_view kApkName = "gs-companion.apk";
 
 constexpr std::string_view kPageEnglish =
@@ -249,29 +248,38 @@ std::optional<std::string> readHttpHead(LanSocket& socket, std::string text)
 
 struct Greeting {
     std::optional<protocol::CompanionWelcome> welcome;
-    bool olderApp = false;
+    std::string problem;
 };
 
-Greeting provenWelcome(CompanionChannel& channel, std::uint16_t version)
+Greeting provenWelcome(CompanionChannel& channel)
 {
     protocol::CompanionHello hello;
-    hello.version = version;
+    hello.version = protocol::kCompanionVersion;
     const auto frame = protocol::encodeFrame(hello);
     if (!frame || !channel.send(*frame)) {
-        return {};
+        return {.problem = "the greeting could not be sent"};
     }
     std::vector<std::uint8_t> reply;
     if (channel.receive(reply) != CompanionRead::Frame) {
-        return {};
+        return {.problem = "the companion did not answer the greeting"};
     }
     const auto message = protocol::decodeToClientFrame(protocol::FrameContext::Companion, reply);
     if (!message) {
-        return {};
+        return {.problem = "the companion answered the greeting with a frame that cannot be read"};
     }
     if (const auto* welcome = std::get_if<protocol::CompanionWelcome>(&*message)) {
+        if (welcome->version != protocol::kCompanionVersion) {
+            return {.problem = std::format("the companion speaks protocol version {} while this GameScrcpy speaks {}",
+                                           welcome->version, protocol::kCompanionVersion)};
+        }
         return {.welcome = *welcome};
     }
-    return {.olderApp = version > 1 && companionRefusesVersion(*message)};
+    if (const auto* goodbye = std::get_if<protocol::ServerGoodbye>(&*message);
+        goodbye != nullptr && goodbye->reason == protocol::ErrorCode::VersionMismatch) {
+        return {.problem = std::format("the companion would not take protocol version {}: {}",
+                                       protocol::kCompanionVersion, goodbye->message)};
+    }
+    return {.problem = "the companion did not welcome this computer"};
 }
 
 struct MdnsInstance {
@@ -820,15 +828,6 @@ void CompanionLan::serve(Slot& slot)
                 break;
             }
         }
-        const auto older = std::ranges::find(m_older, decoded->phone, &OlderPhone::phone);
-        if (!arrival && decoded->token.empty() && older != m_older.end() && older->pairing &&
-            std::ranges::any_of(m_expected, [&older](const LanExpectation& expectation) {
-                return expectation.serial == older->serial && !expectation.token.empty();
-            })) {
-            key = older->pairing->key;
-            pc = older->pairing->pc;
-            arrival = LanArrival{.serial = older->serial, .paired = older->pairing};
-        }
     }
     if (!arrival) {
         static_cast<void>(socket->writeAll(encodeLanReply({.status = LanStatus::Unknown})));
@@ -844,29 +843,11 @@ void CompanionLan::serve(Slot& slot)
         return;
     }
     auto channel = std::make_unique<LanChannel>(socket, lanSessionKey(key, hello, reply));
-    bool older = false;
-    {
-        const std::lock_guard lock(m_mutex);
-        older = std::ranges::find(m_older, decoded->phone, &OlderPhone::phone) != m_older.end();
-    }
-    const Greeting greeting = provenWelcome(*channel, older ? std::uint16_t{1} : protocol::kCompanionVersion);
+    const Greeting greeting = provenWelcome(*channel);
     const std::optional<protocol::CompanionWelcome>& welcome = greeting.welcome;
     if (!welcome) {
         socket->interrupt();
-        if (greeting.olderApp) {
-            const std::lock_guard lock(m_mutex);
-            std::erase_if(m_older, [&decoded](const OlderPhone& phone) { return phone.phone == decoded->phone; });
-            if (m_older.size() >= kMostOlderPhones) {
-                m_older.erase(m_older.begin());
-            }
-            m_older.push_back({.phone = decoded->phone, .serial = arrival->serial, .pairing = arrival->paired});
-            log::info(kLog, "[{}] the companion on the local network speaks only version 1 of its protocol; it is "
-                            "greeted with version 1 when it comes back",
-                      arrival->serial);
-            return;
-        }
-        log::info(kLog, "[{}] turned away a companion on the local network: it did not prove it holds the key",
-                  arrival->serial);
+        log::warning(kLog, "[{}] turned away a companion on the local network: {}", arrival->serial, greeting.problem);
         return;
     }
     {

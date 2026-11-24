@@ -1282,7 +1282,7 @@ TEST_CASE("companion link: an input box the companion reports reaches the listen
     CHECK_FALSE(gs::app::isFinal(CompanionEvent::ImeRefused));
 }
 
-TEST_CASE("ADR-0112: a companion that speaks only version 1 is greeted again with version 1 and gets no settings")
+TEST_CASE("R11: a companion that speaks another protocol version is refused with the reason, not greeted again")
 {
     Rig rig;
     rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
@@ -1291,19 +1291,16 @@ TEST_CASE("ADR-0112: a companion that speaks only version 1 is greeted again wit
     timing.ping = 60s;
     auto link = rig.link(apkOf(2), timing);
     link->setSettings(protocol::CompanionSettings{});
-    const auto connected = rig.notices.waitFor(CompanionEvent::Connected);
-    REQUIRE(connected);
-    CHECK(connected->version == 1);
-    CHECK(rig.companion.helloVersions() == std::vector<std::uint16_t>{protocol::kCompanionVersion, 1});
+    const auto refused = rig.notices.waitFor(CompanionEvent::InstallFailed);
+    REQUIRE(refused);
+    CHECK(refused->detail.find("older") != std::string::npos);
+    CHECK(refused->detail.find("install") != std::string::npos);
+    CHECK(rig.companion.helloVersions() == std::vector<std::uint16_t>{protocol::kCompanionVersion});
     CHECK(rig.companion.helloToken() == rig.phone.token());
     CHECK(std::ranges::count(rig.phone.commands(), std::string(kForward)) == 1);
-    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Failed, 0ms).has_value());
-    CHECK_FALSE(rig.companion.waitForOthers(1, 300ms));
-
-    link->commitText("gg");
-    REQUIRE(rig.companion.waitForOthers(1));
+    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Connected, 0ms).has_value());
     CHECK(othersOf<protocol::CompanionSettings>(rig.companion).empty());
-    CHECK(othersOf<protocol::CommitText>(rig.companion).size() == 1);
+    CHECK(othersOf<protocol::CommitText>(rig.companion).empty());
 }
 
 TEST_CASE("ADR-0112: the settings go to a version 2 companion when it connects and again only when they change, and "
@@ -1349,7 +1346,7 @@ TEST_CASE("ADR-0112: the settings go to a version 2 companion when it connects a
     CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Failed, 0ms).has_value());
 }
 
-TEST_CASE("ADR-0112: a setting change on a version 1 connection ends the link as a broken companion")
+TEST_CASE("R11: a companion that speaks another protocol version never reaches the point where settings change")
 {
     Rig rig;
     rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
@@ -1357,11 +1354,9 @@ TEST_CASE("ADR-0112: a setting change on a version 1 connection ends the link as
     CompanionTiming timing;
     timing.ping = 60s;
     auto link = rig.link(apkOf(2), timing);
-    REQUIRE(rig.notices.waitFor(CompanionEvent::Connected));
+    REQUIRE(rig.notices.waitFor(CompanionEvent::InstallFailed));
+    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Connected, 0ms).has_value());
     rig.companion.send(
         protocol::CompanionSettingChange{.change = 1, .item = protocol::CompanionItem::Cursor, .value = 1});
-    const auto failed = rig.notices.waitFor(CompanionEvent::Failed);
-    REQUIRE(failed.has_value());
-    CHECK(failed->detail.find("CompanionSettingChange") != std::string::npos);
     CHECK_FALSE(rig.notices.waitFor(CompanionEvent::SettingChanged, 0ms).has_value());
 }
