@@ -1181,6 +1181,7 @@ void DeviceManager::setMini(const QString& serial, bool on)
         showFromGrid(serial, true);
     }
     m_rows[static_cast<std::size_t>(index)].mirror->setMini(on);
+    syncGrid();
     foregroundChanged();
     rowChanged(index);
 }
@@ -1347,6 +1348,7 @@ void DeviceManager::finishEditing(const QString& serial, bool save)
     editor->deleteLater();
     applyProfile(row);
     syncInputProfile();
+    syncGrid();
     foregroundChanged();
     rowChanged(index);
     emit mirrorsChanged();
@@ -3741,7 +3743,8 @@ bool DeviceManager::gridEligible(const Row& row)
 
 bool DeviceManager::placeInGrid(Row& row)
 {
-    if (m_grid == nullptr || !gridEligible(row) || m_grid->contains(row.serial)) {
+    if (m_grid == nullptr || !gridEligible(row) || m_grid->contains(row.serial) || row.mirror->editing() ||
+        row.mirror->mini()) {
         return false;
     }
     const QSize picture = row.mirror->pictureSize();
@@ -3749,9 +3752,6 @@ bool DeviceManager::placeInGrid(Row& row)
                     picture.isEmpty() ? 0.0 : static_cast<double>(picture.width()) / picture.height());
     cropGridCell(row);
     row.mirror->setKeptOnClose(true);
-    if (row.mirror->editing() || row.mirror->mini()) {
-        return false;
-    }
     row.mirror->hide();
     row.mirror->lendVideo(true);
     m_grid->setFrames(row.serial, framesOf(row));
