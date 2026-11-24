@@ -309,6 +309,7 @@ public:
     Q_INVOKABLE bool enableAttachment(const QString& id, int index, bool on);
     Q_INVOKABLE bool skipGlobal(const QString& id, const QString& module, bool skip);
     Q_INVOKABLE QVariantList behaviorParams(const QString& id) const;
+    Q_INVOKABLE bool behaviorParamsUnreadable(const QString& id) const;
     Q_INVOKABLE bool setModuleParam(const QString& id, int attachment, const QString& key, const QString& json);
 
 private:

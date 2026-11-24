@@ -19,7 +19,7 @@ Item {
     readonly property var keyData: {
         if (editor === null || keyId === "")
             return ({ revision: -1, native: -1, addOns: -1, component: "", cells: [], targets: [], params: [],
-                      attached: [], offers: [] })
+                      paramsUnreadable: false, attached: [], offers: [] })
         return ({ revision: editor.revision,
                   native: ExtensionHost.nativeRevision,
                   addOns: ExtensionHost.addOnsRevision,
@@ -27,6 +27,7 @@ Item {
                   cells: editor.wheelCells(keyId),
                   targets: editor.wheelTargets(keyId),
                   params: editor.behaviorParams(keyId),
+                  paramsUnreadable: editor.behaviorParamsUnreadable(keyId),
                   attached: editor.attachmentsOf(keyId),
                   offers: editor.attachable(keyId) })
     }
@@ -578,16 +579,31 @@ Item {
 
                 readonly property var params: panel.row !== null && panel.row.type === "behavior"
                                               ? panel.keyData.params : []
+                readonly property bool unreadable: panel.row !== null && panel.row.type === "behavior"
+                                                    && panel.keyData.paramsUnreadable === true
 
                 objectName: "behaviorParams"
-                visible: params.length > 0
+                visible: params.length > 0 || unreadable
                 title: qsTr("Parameters")
 
                 DeclaredParams {
                     width: parent.width
+                    visible: !behaviorGroup.unreadable
                     editor: panel.editor
                     params: behaviorGroup.params
                     onEdited: (key, json) => panel.editor.setModuleParam(panel.keyId, -1, key, json)
+                }
+
+                Text {
+                    objectName: "behaviorParamsUnreadable"
+                    width: parent.width
+                    visible: behaviorGroup.unreadable
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: qsTr("The saved values of this component are nested too deeply to be read, so they cannot be "
+                               "shown here and nothing will be changed.")
+                    color: Theme.colors.warningText
+                    font.pixelSize: Theme.type.caption.size
                 }
             }
 
@@ -737,10 +753,23 @@ Item {
                             DeclaredParams {
                                 width: parent.width
                                 visible: !addOn.fromGlobal && addOn.modelData.available && addOn.modelData.enabled
-                                         && params.length > 0
+                                         && addOn.modelData.paramsUnreadable !== true && params.length > 0
                                 editor: panel.editor
                                 params: addOn.modelData.params ?? []
                                 onEdited: (key, json) => panel.editor.setModuleParam(panel.keyId, addOn.place, key, json)
+                            }
+
+                            Text {
+                                objectName: "addOnParamsUnreadable"
+                                width: parent.width
+                                visible: !addOn.fromGlobal && addOn.modelData.available
+                                         && addOn.modelData.paramsUnreadable === true
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                text: qsTr("The saved values of this add-on are nested too deeply to be read, so they "
+                                           "cannot be shown here and nothing will be changed.")
+                                color: Theme.colors.warningText
+                                font.pixelSize: Theme.type.caption.size
                             }
                         }
                     }
