@@ -1186,6 +1186,30 @@ TEST_CASE("R10: the video reader reports the start of the wait for a key frame a
     REQUIRE(listener.waitForEnd());
 }
 
+TEST_CASE("R11: a session says when it has stopped, and a stop that has not finished says so")
+{
+    Rig rig;
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.session->stop();
+    CHECK(rig.session->waitStopped(5s));
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.session->waitStopped(0ms));
+}
+
+TEST_CASE("R11: a session that is still streaming does not claim to have stopped")
+{
+    SessionOptions options = fastOptions();
+    options.linger = 30s;
+    Rig rig({}, options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    CHECK_FALSE(rig.session->waitStopped(20ms));
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd());
+    CHECK(rig.session->waitStopped(5s));
+}
+
 TEST_CASE("R11: the control queue says how many bytes are waiting for the link")
 {
     FakeDeviceServer server;

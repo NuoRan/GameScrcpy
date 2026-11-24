@@ -156,6 +156,20 @@ public:
         }
     }
 
+    [[nodiscard]] bool waitStopped(std::chrono::milliseconds limit)
+    {
+        const auto deadline = SteadyClock::now() + limit;
+        std::unique_lock lock(m_finishMutex);
+        if (!m_finish.wait_until(lock, deadline, [this] { return m_finished; })) {
+            return false;
+        }
+        lock.unlock();
+        if (m_sessionThread.joinable()) {
+            m_sessionThread.join();
+        }
+        return true;
+    }
+
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
 
@@ -323,6 +337,11 @@ private:
             }
         }
         shutDown(stop, std::move(ended));
+        {
+            const std::lock_guard lock(m_finishMutex);
+            m_finished = true;
+        }
+        m_finish.notify_all();
     }
 
     std::optional<SessionFailure> establish(const std::stop_token& stop)
@@ -979,6 +998,9 @@ private:
 
     std::mutex m_eventMutex;
     std::condition_variable_any m_wake;
+    std::mutex m_finishMutex;
+    std::condition_variable m_finish;
+    bool m_finished = false;
     std::optional<SessionFailure> m_lost;
     std::optional<SessionFailure> m_fatal;
     bool m_controlReaderDone = true;
@@ -1001,6 +1023,11 @@ void Session::start()
 void Session::stop() noexcept
 {
     m_impl->stop();
+}
+
+bool Session::waitStopped(std::chrono::milliseconds limit)
+{
+    return m_impl->waitStopped(limit);
 }
 
 SessionPhase Session::phase() const noexcept

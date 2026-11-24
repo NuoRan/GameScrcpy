@@ -87,6 +87,8 @@ public:
     void start();
     void stop() noexcept;
 
+    [[nodiscard]] bool waitStopped(std::chrono::milliseconds limit);
+
     [[nodiscard]] SessionPhase phase() const noexcept;
 
     void setTouchWaitLimit(std::chrono::microseconds limit) noexcept;
