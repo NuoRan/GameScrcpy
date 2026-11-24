@@ -1470,7 +1470,7 @@ Item {
                                 iconName: "trash-2"
                                 text: qsTr("Remove this value")
                                 onClicked: AppSettings.resetDeviceValue(SettingsCatalog.device,
-                                                                        brokenRow.modelData.path)
+                                                                        brokenRow.modelData.path ?? "")
                             }
                         }
                     }
