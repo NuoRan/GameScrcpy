@@ -680,5 +680,40 @@ Item {
             keyClick(Qt.Key_T)
             verify(!overlay.contentsOpen)
         }
+
+        function test_R11_aStepWhosePlaceIsMissingTurnsIntoACenteredCard() {
+            other.visible = false
+            overlay.wholeApp = true
+            const asked = []
+            const note = index => asked.push(index)
+            overlay.pageWanted.connect(note)
+            overlay.steps = [
+                { target: other, page: 3, chapter: "One", text: "Nothing to point at" },
+                { target: spot, text: "Now something", chapter: "One" }
+            ]
+            overlay.start()
+            compare(asked, [3])
+            verify(overlay.missing)
+            const card = findChild(overlay, "tourCard")
+            tryVerify(() => Math.abs(card.x + card.width / 2 - overlay.width / 2) <= 1)
+            overlay.forward()
+            overlay.pageWanted.disconnect(note)
+        }
+
+        function test_R11_thePageIsAskedForBeforeTheStepIsShown() {
+            const asked = []
+            const note = index => asked.push(index)
+            overlay.wholeApp = true
+            overlay.steps = [
+                { target: spot, page: 1, chapter: "One", text: "Profiles" },
+                { target: other, page: 2, chapter: "Two", text: "Tasks" }
+            ]
+            overlay.pageWanted.connect(note)
+            overlay.start()
+            compare(asked, [1])
+            overlay.forward()
+            compare(asked, [1, 2])
+            overlay.pageWanted.disconnect(note)
+        }
     }
 }
