@@ -275,16 +275,18 @@ void flowCheck(const Asset& asset, const Graph& graph, const Node& node, const C
     };
     if (node.type == "flow.sequence" || node.type == "flow.multiGate") {
         if (node.data.is_object() && node.data.contains("count")) {
-            const int count = intData(node, "count", 2);
-            if (count < 2 || count > 16) {
+            const nlohmann::json& given = node.data.at("count");
+            const int count = given.is_number() ? static_cast<int>(given.get<double>()) : 0;
+            if (!given.is_number() || count < 2 || count > 16) {
                 report("bp.countRange", "diag:countRange", "The count must be from %1 to %2", "2", "16");
             }
         }
     }
     if (node.type == "flow.multiGate") {
         if (node.data.is_object() && node.data.contains("startIndex")) {
-            const int index = intData(node, "startIndex", 0);
-            if (index < 0 || index > 15) {
+            const nlohmann::json& given = node.data.at("startIndex");
+            const int index = given.is_number() ? static_cast<int>(given.get<double>()) : -1;
+            if (!given.is_number() || index < 0 || index > 15) {
                 report("bp.startIndexRange", "diag:startIndexRange", "The start index must be from %1 to %2", "0",
                        "15");
             }

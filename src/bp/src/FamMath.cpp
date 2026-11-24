@@ -543,8 +543,9 @@ void mathCheck(const Asset&, const Graph& graph, const Node& node, const Context
     if (countedOf(node.type) == nullptr || !node.data.is_object() || !node.data.contains("count")) {
         return;
     }
-    const int count = intData(node, "count", 2);
-    if (count >= 2 && count <= 8) {
+    const nlohmann::json& given = node.data.at("count");
+    const int count = given.is_number() ? static_cast<int>(given.get<double>()) : 0;
+    if (given.is_number() && count >= 2 && count <= 8) {
         return;
     }
     Diagnostic made;

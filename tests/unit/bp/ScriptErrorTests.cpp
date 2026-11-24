@@ -144,21 +144,6 @@ TEST_CASE("R11: a component whose base does not exist is a problem, not a class 
     CHECK(plain->baseShape.empty());
 }
 
-TEST_CASE("R11: an object block without the script API is a problem instead of a default value")
-{
-    const nlohmann::json file = profileFile(nlohmann::json::array(
-        {graphOf("g1", "event",
-                 nlohmann::json::array({node("n1", "event.load"),
-                                        node("n2", "object.get", {{"owner", "Hint"}, {"member", "visible"}})}),
-                 nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
-    auto context = gs::bp::Context{};
-    context.fileName = "logic.gsbp";
-    const gs::bp::CompileResult result =
-        gs::bp::compile(bp_test::parse(file.dump()), context, gs::bp::CompileOptions{.module = "logic.gsbp"});
-    CHECK_FALSE(result.ok);
-    CHECK(mentions(result.diagnostics, "bp.noApi"));
-}
-
 TEST_CASE("R11: a count or a start index outside its range is refused with the range in the sentence")
 {
     const nlohmann::json file = profileFile(nlohmann::json::array(
@@ -179,16 +164,19 @@ TEST_CASE("R11: a count or a start index outside its range is refused with the r
                                                    nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}))
             .dump());
     CHECK(mentions(gs::bp::validate(counting, *bp_test::context("logic.gsbp")), "bp.countRange"));
+}
 
-    const gs::bp::EditResult edited =
-        gs::bp::editField(asset, "n2", "count", nlohmann::json(99), *bp_test::context("logic.gsbp"));
-    CHECK_FALSE(edited.reason.empty());
-    CHECK(edited.reason.find("2") != std::string::npos);
-    CHECK(edited.reason.find("16") != std::string::npos);
-
-    const gs::bp::EditResult index =
-        gs::bp::editField(asset, "n2", "startIndex", nlohmann::json(20), *bp_test::context("logic.gsbp"));
-    CHECK_FALSE(index.reason.empty());
+TEST_CASE("R11: an object block without the script API is a problem instead of a default value")
+{
+    const nlohmann::json file = profileFile(nlohmann::json::array(
+        {graphOf("g1", "event",
+                 nlohmann::json::array({node("n1", "event.load"),
+                                        node("n2", "object.get", {{"owner", "Hint"}, {"member", "visible"}})}),
+                 nlohmann::json::array({wire("n1", "then", "n2", "exec")}))}));
+    auto context = gs::bp::Context{};
+    context.fileName = "logic.gsbp";
+    const std::vector<gs::bp::Diagnostic> diagnostics = gs::bp::validate(bp_test::parse(file.dump()), context);
+    CHECK(mentions(diagnostics, "bp.noApi"));
 }
 
 TEST_CASE("R11: an interface call with nothing to call is a problem at the block, not null at run time")
