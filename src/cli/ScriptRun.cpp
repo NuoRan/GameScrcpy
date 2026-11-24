@@ -154,11 +154,20 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
     request.entry = entryOf(request.folder).value_or(std::string());
     std::vector<BlueprintProblem> blueprintProblems;
     request.compiled = compileBlueprints(request.folder, false, blueprintProblems);
+    Json broken = Json::array();
     for (const BlueprintProblem& problem : blueprintProblems) {
-        if (problem.error) {
-            std::cerr << "gs run: blueprint " << problemLine(problem) << '\n';
+        if (!problem.error) {
+            continue;
         }
+        std::cerr << "gs run: blueprint " << problemLine(problem) << '\n';
+        broken.push_back({{"module", problem.module},
+                          {"graph", problem.graph},
+                          {"node", problem.node},
+                          {"pin", problem.pin},
+                          {"code", problem.code},
+                          {"text", problem.text}});
     }
+    const bool compiled = broken.empty();
     const script::ReplayRun run = script::replaySession(request, replayKit());
     if (!run.problem.empty()) {
         std::cerr << "gs run: " << run.problem << '\n';
@@ -182,7 +191,8 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
                                 {"state", state.state},
                                 {"reason", state.reason}});
         }
-        std::cout << Json{{"ok", run.ok},
+        std::cout << Json{{"ok", run.ok && compiled},
+                          {"blueprints", broken},
                           {"lines", lines},
                           {"machines", machines},
                           {"ended", static_cast<double>(run.result.ended.count()) / 1000.0},
@@ -190,13 +200,13 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
                           {"diverged", run.result.diverged}}
                          .dump(2)
                   << '\n';
-        return run.ok ? kSuccess : kProblems;
+        return run.ok && compiled ? kSuccess : kProblems;
     }
     for (const script::ReplayLine& line : run.lines) {
         std::cout << script::formatLine(line) << '\n';
     }
     std::cout << endText(run) << '\n';
-    return run.ok ? kSuccess : kProblems;
+    return run.ok && compiled ? kSuccess : kProblems;
 }
 
 int runTestCommand(const std::vector<std::wstring_view>& args)
@@ -234,11 +244,20 @@ int runTestCommand(const std::vector<std::wstring_view>& args)
     const script::ReplayKit kit = replayKit();
     std::vector<BlueprintProblem> blueprintProblems;
     const std::shared_ptr<const script::ScriptFiles> compiled = compileBlueprints(folder, false, blueprintProblems);
+    Json broken = Json::array();
     for (const BlueprintProblem& problem : blueprintProblems) {
-        if (problem.error) {
-            std::cerr << "gs test: blueprint " << problemLine(problem) << '\n';
+        if (!problem.error) {
+            continue;
         }
+        std::cerr << "gs test: blueprint " << problemLine(problem) << '\n';
+        broken.push_back({{"module", problem.module},
+                          {"graph", problem.graph},
+                          {"node", problem.node},
+                          {"pin", problem.pin},
+                          {"code", problem.code},
+                          {"text", problem.text}});
     }
+    const bool blueprintsBuilt = broken.empty();
     Json results = Json::array();
     std::size_t passed = 0;
     for (const fs::path& file : files) {
@@ -267,11 +286,13 @@ int runTestCommand(const std::vector<std::wstring_view>& args)
     }
     const std::size_t failedCount = files.size() - passed;
     if (json) {
-        std::cout << Json{{"ok", failedCount == 0}, {"tests", results}}.dump(2) << '\n';
+        std::cout << Json{{"ok", failedCount == 0 && blueprintsBuilt}, {"blueprints", broken}, {"tests", results}}
+                         .dump(2)
+                  << '\n';
     } else {
         std::cout << passed << " passed, " << failedCount << " failed\n";
     }
-    return failedCount == 0 ? kSuccess : kProblems;
+    return failedCount == 0 && blueprintsBuilt ? kSuccess : kProblems;
 }
 
 }

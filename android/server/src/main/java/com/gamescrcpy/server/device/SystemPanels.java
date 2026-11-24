@@ -7,8 +7,6 @@ import com.gamescrcpy.server.Log;
 
 public final class SystemPanels {
 
-    public static final String NOTICE_PREFIX = "system panel: ";
-
     public static final class Failure extends Exception {
         private static final long serialVersionUID = 1L;
 
@@ -66,9 +64,9 @@ public final class SystemPanels {
             platform.show(action);
             Log.i("asked the status bar to " + describe(action));
         } catch (Failure e) {
-            notices.panelFailed(e.code(), NOTICE_PREFIX + e.getMessage());
+            notices.panelFailed(e.code(), e.getMessage());
         } catch (RuntimeException e) {
-            notices.panelFailed(ErrorCode.INTERNAL_ERROR, NOTICE_PREFIX + "cannot " + describe(action) + ": " + e);
+            notices.panelFailed(ErrorCode.INTERNAL_ERROR, "cannot " + describe(action) + ": " + e);
         }
     }
 }

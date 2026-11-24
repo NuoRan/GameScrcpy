@@ -21,6 +21,7 @@ public:
     [[nodiscard]] bool start(SampleSink& sink, const std::string& format) override;
     void stop() override;
     [[nodiscard]] std::string problem() const override;
+    [[nodiscard]] CaptureProblem problemCode() const override;
     [[nodiscard]] std::wstring container() const override { return m_container; }
 
     struct Shared;

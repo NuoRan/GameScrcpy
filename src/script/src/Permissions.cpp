@@ -200,7 +200,7 @@ ServiceRule serviceRule(std::string_view method) noexcept
 ServiceRule appRule(std::string_view request) noexcept
 {
     const auto found = std::ranges::find(kAppRequests, request, &Named::name);
-    return found != std::end(kAppRequests) ? found->rule : ServiceRule{kInput, true};
+    return found != std::end(kAppRequests) ? found->rule : ServiceRule{kNeverGranted, true};
 }
 
 ServiceRule eventRule(std::string_view kind, std::string_view id) noexcept

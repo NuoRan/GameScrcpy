@@ -31,14 +31,16 @@ std::string trailingLine(const std::string& output)
 std::optional<CheckProblem> compilerFailureOf(const CompilerRun& run, std::size_t parsedProblems)
 {
     if (run.timedOut) {
-        return CheckProblem{.code = "GS-CHECK-001",
+        return CheckProblem{.code = "GS-CHECK-013",
                             .message = std::format("the TypeScript compiler did not finish within {} seconds",
-                                                   kCompilerBudgetSeconds)};
+                                                   kCompilerBudgetSeconds),
+                            .arguments = {std::to_string(kCompilerBudgetSeconds)}};
     }
     if (run.exitCode != 0 && parsedProblems == 0) {
-        return CheckProblem{.code = "GS-CHECK-001",
+        return CheckProblem{.code = "GS-CHECK-012",
                             .message = std::format("the TypeScript compiler failed (exit code {}): {}",
-                                                   run.exitCode, trailingLine(run.output))};
+                                                   run.exitCode, trailingLine(run.output)),
+                            .arguments = {std::to_string(run.exitCode), trailingLine(run.output)}};
     }
     return std::nullopt;
 }

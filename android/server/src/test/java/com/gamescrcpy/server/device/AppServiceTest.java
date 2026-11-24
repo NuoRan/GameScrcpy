@@ -115,7 +115,8 @@ class AppServiceTest {
     private final BlockingQueue<Message> control = new LinkedBlockingQueue<>();
     private final BulkRequests bulkRequests = new BulkRequests(control::add);
     private final AppService service = new AppService(phone, videoDisplay::get,
-            (code, message) -> notices.add(code.specName() + ": " + message), bulkRequests);
+            (topic, code, message) -> notices.add(topic.specName() + " " + code.specName() + ": " + message),
+            bulkRequests);
 
     @AfterEach
     void tearDown() {
@@ -262,7 +263,7 @@ class AppServiceTest {
         assertEquals("com.example.game@0 stopped first", phone.started.poll(WAIT_SECONDS, TimeUnit.SECONDS));
 
         service.start(startRequest("com.example.game", StartApp.ON_VIDEO_DISPLAY));
-        assertEquals("notFound: cannot start com.example.game on the video display: no video yet",
+        assertEquals("application notFound: cannot start com.example.game on the video display: no video yet",
                 notices.poll(WAIT_SECONDS, TimeUnit.SECONDS));
 
         videoDisplay.set(7);
@@ -273,14 +274,15 @@ class AppServiceTest {
     @Test
     void aLaunchTheSystemRefusesBecomesANotice() throws Exception {
         service.start(startRequest("nolauncher", 0));
-        assertEquals("notFound: nolauncher has no launcher entry", notices.poll(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals("application notFound: nolauncher has no launcher entry",
+                notices.poll(WAIT_SECONDS, TimeUnit.SECONDS));
         assertNull(phone.started.poll(100, TimeUnit.MILLISECONDS));
     }
 
     @Test
     void theDesktopStartsOnTheDisplayTheVideoShows() throws Exception {
         service.home();
-        assertEquals("notFound: desktop: no video display to put it on yet",
+        assertEquals("desktop notFound: no video display to put it on yet",
                 notices.poll(WAIT_SECONDS, TimeUnit.SECONDS));
 
         videoDisplay.set(9);

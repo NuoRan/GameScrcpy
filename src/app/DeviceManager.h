@@ -772,7 +772,8 @@ private:
     void dropScreenshots(SessionController* controller, const QString& problem);
     void openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop = false);
     void appDisplayChanged(const QString& key, const session::SessionState& state);
-    void appDisplayRefused(const QString& key, protocol::ErrorCode code, const QString& message);
+    void appDisplayRefused(const QString& key, protocol::NoticeTopic topic, protocol::ErrorCode code,
+                           const QString& message);
     void endAppDisplay(const QString& key);
     struct Measures;
     [[nodiscard]] Measures measure(Row& row);

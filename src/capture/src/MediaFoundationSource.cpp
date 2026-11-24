@@ -150,6 +150,7 @@ struct MediaFoundationSource::Shared {
     std::vector<std::uint8_t> sequence;
     bool nativeMjpeg = false;
     std::string problem;
+    CaptureProblem problemCode = CaptureProblem::None;
     Event flushed;
 
     [[nodiscard]] ComPtr<IMFSourceReader> readerNow() const
@@ -160,15 +161,21 @@ struct MediaFoundationSource::Shared {
 
     void end(std::string reason)
     {
+        end(CaptureProblem::None, reason);
+    }
+
+    void end(CaptureProblem code, std::string reason)
+    {
         if (over.exchange(true) || stopping.load()) {
             return;
         }
         {
             const std::scoped_lock lock(mutex);
             problem = reason;
+            problemCode = code;
         }
         if (sink != nullptr) {
-            sink->ended(reason);
+            sink->ended(code, reason);
         }
     }
 
@@ -313,11 +320,11 @@ public:
             return S_OK;
         }
         if (FAILED(status)) {
-            shared.end(failureText("the capture device stopped", status));
+            shared.end(CaptureProblem::DeviceStopped, failureText("the capture device stopped", status));
             return S_OK;
         }
         if ((flags & (MF_SOURCE_READERF_ENDOFSTREAM | MF_SOURCE_READERF_ERROR)) != 0) {
-            shared.end("the capture device ended its picture");
+            shared.end(CaptureProblem::DeviceStopped, "the capture device ended its picture");
             return S_OK;
         }
         const ComPtr<IMFSourceReader> reader = shared.readerNow();
@@ -329,7 +336,7 @@ public:
         }
         if (const HRESULT next = reader->ReadSample(kVideoStream, 0, nullptr, nullptr, nullptr, nullptr);
             FAILED(next)) {
-            shared.end(failureText("the capture device stopped giving pictures", next));
+            shared.end(CaptureProblem::DeviceStopped, failureText("the capture device stopped giving pictures", next));
         }
         if (sample != nullptr) {
             shared.deliver(*sample, timestamp);
@@ -414,13 +421,22 @@ std::string MediaFoundationSource::problem() const
     return m_shared->problem;
 }
 
+CaptureProblem MediaFoundationSource::problemCode() const
+{
+    if (m_shared == nullptr) {
+        return CaptureProblem::None;
+    }
+    const std::scoped_lock lock(m_shared->mutex);
+    return m_shared->problemCode;
+}
+
 void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
 {
     const std::shared_ptr<Shared> shared = m_shared;
     const ComScope com;
     const MediaFoundation foundation;
     if (!com.ready() || !foundation.ready()) {
-        shared->end("Media Foundation is not available on this computer");
+        shared->end(CaptureProblem::MediaFoundation, "Media Foundation is not available on this computer");
         return;
     }
     ComPtr<IMFAttributes> wanted;
@@ -432,7 +448,8 @@ void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
         return;
     }
     if (const HRESULT created = MFCreateDeviceSource(wanted.Get(), &source); FAILED(created)) {
-        shared->end(failureText("the capture device cannot be opened; another program may be using it", created));
+        shared->end(CaptureProblem::DeviceOpen,
+                    failureText("the capture device cannot be opened; another program may be using it", created));
         return;
     }
     ComPtr<IMFDXGIDeviceManager> manager;
@@ -458,7 +475,8 @@ void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
     }
     if (FAILED(made)) {
         source->Shutdown();
-        shared->end(failureText("the picture of the capture device cannot be read", made));
+        shared->end(CaptureProblem::DeviceRead,
+                    failureText("the picture of the capture device cannot be read", made));
         return;
     }
     const std::vector<CaptureFormat> formats = nativeFormats(*reader.Get());
@@ -475,7 +493,8 @@ void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
     if (!choice.format || !configure(*reader.Get(), *choice.format, *shared)) {
         reader.Reset();
         source->Shutdown();
-        shared->end(choice.format ? "the capture device refused its picture format"
+        shared->end(CaptureProblem::FormatRefused,
+                    choice.format ? "the capture device refused its picture format"
                                   : "the capture device offers no picture format GameScrcpy can show");
         return;
     }
@@ -485,7 +504,7 @@ void MediaFoundationSource::run(const std::stop_token& stop, std::string format)
         shared->reader = reader;
     }
     if (const HRESULT first = reader->ReadSample(kVideoStream, 0, nullptr, nullptr, nullptr, nullptr); FAILED(first)) {
-        shared->end(failureText("the capture device gives no picture", first));
+        shared->end(CaptureProblem::DeviceNoPicture, failureText("the capture device gives no picture", first));
     }
     std::mutex idle;
     std::condition_variable_any parked;

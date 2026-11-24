@@ -168,6 +168,85 @@ std::ptrdiff_t firstOf(const std::vector<protocol::ToServerMessage>& messages)
 
 }
 
+TEST_CASE("R11: a notice is placed by its topic, whatever its English words are")
+{
+    const Application application;
+    session::test::FakeServerOptions options;
+    options.welcome.capabilities |= protocol::Welcome::kShowTouches;
+    Rig rig(std::move(options));
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    bool systemPanelFailed = false;
+    bool toldUnsupported = false;
+    bool touchesRefused = false;
+    QObject::connect(&rig.controller(), &SessionController::systemPanelFailed, &rig.controller(),
+                     [&systemPanelFailed, &toldUnsupported](bool unsupported) {
+                         systemPanelFailed = true;
+                         toldUnsupported = unsupported;
+                     });
+    QObject::connect(&rig.controller(), &SessionController::latencyTestChanged, &rig.controller(), [&rig, &touchesRefused] {
+        const std::optional<gs::app::LatencyProgress>& progress = rig.controller().latencyTest();
+        touchesRefused = touchesRefused || (progress.has_value() && progress->touchesRefused);
+    });
+    REQUIRE(rig.controller().startLatencyTest());
+    REQUIRE(rig.device().waitForReceived<protocol::SetShowTouches>(1, 20s));
+
+    protocol::Notice wrongWords;
+    wrongWords.level = protocol::NoticeLevel::Error;
+    wrongWords.code = protocol::ErrorCode::PermissionDenied;
+    wrongWords.topic = protocol::NoticeTopic::SystemPanel;
+    wrongWords.message = "the phone refused to show touches";
+    REQUIRE(rig.device().sendControl(wrongWords));
+    REQUIRE(settle([&systemPanelFailed] { return systemPanelFailed; }, 10s));
+    CHECK_FALSE(toldUnsupported);
+    CHECK_FALSE(touchesRefused);
+
+    protocol::Notice rightTopic;
+    rightTopic.level = protocol::NoticeLevel::Error;
+    rightTopic.code = protocol::ErrorCode::PermissionDenied;
+    rightTopic.topic = protocol::NoticeTopic::ShowTouches;
+    rightTopic.message = "the dots are not allowed here";
+    REQUIRE(rig.device().sendControl(rightTopic));
+    REQUIRE(settle([&touchesRefused] { return touchesRefused; }, 10s));
+
+    CHECK(rig.stop());
+}
+
+TEST_CASE("R11: the words in a notice no longer decide which operation failed, only its topic does")
+{
+    const Application application;
+    Rig rig;
+    rig.controller().start(session::TransportChoice::AdbTunnel, wantedSettings());
+    REQUIRE(settle([&rig] { return rig.streaming(); }, 20s));
+
+    std::vector<protocol::NoticeTopic> topics;
+    QObject::connect(&rig.controller(), &SessionController::refused, &rig.controller(),
+                     [&topics](protocol::NoticeTopic topic, protocol::ErrorCode, const QString&) {
+                         topics.push_back(topic);
+                     });
+
+    protocol::Notice desktop;
+    desktop.level = protocol::NoticeLevel::Error;
+    desktop.code = protocol::ErrorCode::ChannelUnavailable;
+    desktop.topic = protocol::NoticeTopic::Desktop;
+    desktop.message = "cannot create the independent display";
+    REQUIRE(rig.device().sendControl(desktop));
+
+    protocol::Notice launched;
+    launched.level = protocol::NoticeLevel::Error;
+    launched.code = protocol::ErrorCode::NotFound;
+    launched.topic = protocol::NoticeTopic::Application;
+    launched.message = "desktop: these words say desktop, the topic says otherwise";
+    REQUIRE(rig.device().sendControl(launched));
+
+    REQUIRE(settle([&topics] { return topics.size() >= 2; }, 10s));
+    CHECK(topics[0] == protocol::NoticeTopic::Desktop);
+    CHECK(topics[1] == protocol::NoticeTopic::Application);
+
+    CHECK(rig.stop());
+}
+
 TEST_CASE("ADR-0108: a phone whose picture comes from a capture card asks for a small paused video from the first "
           "handshake on, keeps it paused after a resumption and turns its sound off")
 {

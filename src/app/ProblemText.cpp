@@ -1,5 +1,7 @@
 #include "ProblemText.h"
 
+#include <gs/record/Recorder.h>
+
 #include <QCoreApplication>
 
 #include <algorithm>
@@ -70,36 +72,36 @@ constexpr Template kTemplates[] = {
     {"record.read-failed", QT_TRANSLATE_NOOP("Problem", "This recording cannot be read: %1"), 1},
     {"GS-CHECK-005", QT_TRANSLATE_NOOP("Problem", "The profile has a problem at %1: %2"), 2},
     {"GS-CHECK-007", QT_TRANSLATE_NOOP("Problem", "The resources file has a problem at %1: %2"), 2},
+    {"GS-CHECK-001", QT_TRANSLATE_NOOP("Problem", "The TypeScript compiler is missing next to gs.exe (typescript/tsc.exe); reinstall GameScrcpy"), 0},
+    {"GS-CHECK-002", QT_TRANSLATE_NOOP("Problem", "The project has no tsconfig.json; run gs new in an empty folder to get one"), 0},
+    {"GS-CHECK-003", QT_TRANSLATE_NOOP("Problem", "The temporary type-check files cannot be written"), 0},
+    {"GS-CHECK-004", QT_TRANSLATE_NOOP("Problem", "%1 cannot be read"), 1},
+    {"GS-CHECK-006", QT_TRANSLATE_NOOP("Problem", "The profile folder has no logic.ts, logic.js or logic.gsbp"), 0},
+    {"GS-CHECK-008", QT_TRANSLATE_NOOP("Problem", "The folder cannot be read: %1"), 1},
+    {"GS-CHECK-009", QT_TRANSLATE_NOOP("Problem", "The API description cannot be read: %1"), 1},
+    {"GS-CHECK-010", QT_TRANSLATE_NOOP("Problem", "This task has both task.gsbp and task.ts. Choose one of them as its entry in the task settings."), 0},
+    {"GS-CHECK-011", QT_TRANSLATE_NOOP("Problem", "The TypeScript compiler did not start"), 0},
+    {"GS-CHECK-012", QT_TRANSLATE_NOOP("Problem", "The TypeScript compiler failed (exit code %1): %2"), 2},
+    {"GS-CHECK-013", QT_TRANSLATE_NOOP("Problem", "The TypeScript compiler did not finish within %1 seconds"), 1},
+    {"GS-CHECK-014", QT_TRANSLATE_NOOP("Problem", "The project has no src/main.ts or src/main.js"), 0},
+    {"GS-CHECK-101", QT_TRANSLATE_NOOP("Problem", "This loop never awaits, so it blocks the script until the watchdog stops it; await sleep() or nextFrame() inside it"), 0},
+    {"GS-CHECK-102", QT_TRANSLATE_NOOP("Problem", "A fixed sleep before looking for a picture waits too long or not long enough; wait for the picture with the action's .until(), such as await touch.tap(x, y).until(() => vision.find(\"res/next.png\"))"), 0},
+    {"GS0001", QT_TRANSLATE_NOOP("Problem", "enum cannot be used; use a const object or a union of literal types instead"), 0},
+    {"GS0002", QT_TRANSLATE_NOOP("Problem", "const enum cannot be used; use a const object or a union of literal types instead"), 0},
+    {"GS0003", QT_TRANSLATE_NOOP("Problem", "a namespace with runtime code is not erasable; use a module or a plain object instead"), 0},
+    {"GS0004", QT_TRANSLATE_NOOP("Problem", "parameter properties are not erasable; declare the field in the class body and assign it in the constructor"), 0},
+    {"GS0005", QT_TRANSLATE_NOOP("Problem", "import = require() is not erasable; use import ... from instead"), 0},
+    {"GS0006", QT_TRANSLATE_NOOP("Problem", "an import alias is not erasable; use const instead"), 0},
+    {"GS0007", QT_TRANSLATE_NOOP("Problem", "export = is not erasable; use export default instead"), 0},
+    {"GS0008", QT_TRANSLATE_NOOP("Problem", "decorators are not supported; call the function on the class or member instead"), 0},
+    {"GS0009", QT_TRANSLATE_NOOP("Problem", "JSX is not supported in scripts"), 0},
+    {"GS0010", QT_TRANSLATE_NOOP("Problem", "a line break follows this <T> assertion, so erasing it would change the meaning; use 'as T' instead"), 0},
 };
 
 const Template* find(std::string_view code)
 {
     const auto found = std::ranges::find(kTemplates, code, &Template::code);
     return found == std::end(kTemplates) ? nullptr : &*found;
-}
-
-std::string_view recordingCode(const QString& english)
-{
-    struct Known {
-        const char* english;
-        const char* code;
-        bool prefix;
-    };
-    static constexpr Known kKnown[] = {
-        {"the recording folder exists already", "record.folder-exists", false},
-        {"the recording folder cannot be made", "record.folder-unwritable", true},
-        {"the recording's session cannot be written", "record.session-write-failed", true},
-        {"the disk does not keep up with the recording", "record.disk-slow", false},
-        {"the recording could not be written to the disk", "record.write-failed", false},
-    };
-    for (const Known& known : kKnown) {
-        const bool match = known.prefix ? english.startsWith(QLatin1StringView(known.english))
-                                        : english == QLatin1StringView(known.english);
-        if (match) {
-            return known.code;
-        }
-    }
-    return {};
 }
 
 }
@@ -139,21 +141,51 @@ ProblemText::Message ProblemText::of(std::string_view code, const QStringList& a
     return message;
 }
 
-ProblemText::Message ProblemText::forRecordingStart(const QString& english)
+ProblemText::Message ProblemText::forRecording(const record::RecordingProblem problem, const QString& english)
 {
-    const std::string_view code = recordingCode(english);
-    return of(code.empty() ? std::string_view("record.start-failed") : code, {}, english);
-}
-
-ProblemText::Message ProblemText::forRecordingRun(const QString& english)
-{
-    const std::string_view code = recordingCode(english);
-    return of(code.empty() ? std::string_view("record.failed") : code, {}, english);
+    switch (problem) {
+    case record::RecordingProblem::None:
+        return english.isEmpty() ? Message{} : of("record.failed", {}, english);
+    case record::RecordingProblem::FolderExists:
+        return of("record.folder-exists", {}, english);
+    case record::RecordingProblem::FolderUnwritable:
+        return of("record.folder-unwritable", {}, english);
+    case record::RecordingProblem::SessionUnwritable:
+        return of("record.session-write-failed", {}, english);
+    case record::RecordingProblem::DiskSlow:
+        return of("record.disk-slow", {}, english);
+    case record::RecordingProblem::WriteFailed:
+        return of("record.write-failed", {}, english);
+    case record::RecordingProblem::Failed:
+        return of("record.failed", {}, english);
+    }
+    return {};
 }
 
 ProblemText::Message ProblemText::forRecordingRead(const QString& english, const QString& file)
 {
     return of("record.read-failed", {file}, english);
+}
+
+ProblemText::Message ProblemText::forCapture(const capture::CaptureProblem problem, const QString& english)
+{
+    switch (problem) {
+    case capture::CaptureProblem::None:
+        return {};
+    case capture::CaptureProblem::MediaFoundation:
+        return of("capture.mf-missing", {}, english);
+    case capture::CaptureProblem::DeviceOpen:
+        return of("capture.device-open", {}, english);
+    case capture::CaptureProblem::DeviceStopped:
+        return of("capture.device-stopped", {}, english);
+    case capture::CaptureProblem::DeviceNoPicture:
+        return of("capture.device-no-picture", {}, english);
+    case capture::CaptureProblem::DeviceRead:
+        return of("capture.device-read", {}, english);
+    case capture::CaptureProblem::FormatRefused:
+        return of("capture.not-started", {}, english);
+    }
+    return {};
 }
 
 ProblemText::Message ProblemText::forCapture(const QString& english)

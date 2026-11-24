@@ -167,6 +167,25 @@ public final class Enums {
         @Override public String specName() { return name; }
     }
 
+    public enum NoticeTopic implements WireEnum {
+        NONE(0, "none"), SHOW_TOUCHES(1, "showTouches"), SYSTEM_PANEL(2, "systemPanel"), DESKTOP(3, "desktop"),
+        APPLICATION(4, "application"), CLIPBOARD(5, "clipboard"), INJECTION(6, "injection"),
+        STAY_AWAKE(7, "stayAwake"), SCREEN_POWER(8, "screenPower"), ORIENTATION(9, "orientation"),
+        AUDIO(10, "audio"), VIDEO(11, "video");
+
+        public static final EnumCodec<NoticeTopic> CODEC = EnumCodec.u8(NoticeTopic.class);
+        private final int value;
+        private final String name;
+
+        NoticeTopic(int value, String name) {
+            this.value = value;
+            this.name = name;
+        }
+
+        @Override public int wireValue() { return value; }
+        @Override public String specName() { return name; }
+    }
+
     public enum AudioStatus implements WireEnum {
         AVAILABLE(0, "available"), UNSUPPORTED_ANDROID(1, "unsupportedAndroid"),
         CAPTURE_FAILED(2, "captureFailed");

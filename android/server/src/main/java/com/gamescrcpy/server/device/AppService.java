@@ -1,6 +1,7 @@
 package com.gamescrcpy.server.device;
 
 import com.gamescrcpy.protocol.Enums.ErrorCode;
+import com.gamescrcpy.protocol.Enums.NoticeTopic;
 import com.gamescrcpy.protocol.Messages.AppEntry;
 import com.gamescrcpy.protocol.Messages.AppIcon;
 import com.gamescrcpy.protocol.Messages.AppList;
@@ -54,7 +55,7 @@ public final class AppService implements AutoCloseable {
     }
 
     public interface Notices {
-        void launchFailed(ErrorCode code, String message);
+        void launchFailed(NoticeTopic topic, ErrorCode code, String message);
     }
 
     private final Platform platform;
@@ -108,7 +109,8 @@ public final class AppService implements AutoCloseable {
         final boolean forceStop = (request.flags & StartApp.FORCE_STOP) != 0;
         final int displayId = (request.flags & StartApp.ON_VIDEO_DISPLAY) != 0 ? videoDisplay.getAsInt() : MAIN_DISPLAY;
         if (displayId == NO_DISPLAY) {
-            launchFailed(ErrorCode.NOT_FOUND, "cannot start " + packageName + " on the video display: no video yet");
+            launchFailed(NoticeTopic.APPLICATION, ErrorCode.NOT_FOUND,
+                    "cannot start " + packageName + " on the video display: no video yet");
             return;
         }
         launches.execute(() -> {
@@ -116,9 +118,9 @@ public final class AppService implements AutoCloseable {
                 platform.start(packageName, displayId, forceStop);
                 Log.i("started " + packageName + " on display " + displayId);
             } catch (Failure e) {
-                launchFailed(e.code(), e.getMessage());
+                launchFailed(NoticeTopic.APPLICATION, e.code(), e.getMessage());
             } catch (RuntimeException e) {
-                launchFailed(ErrorCode.INTERNAL_ERROR, "cannot start " + packageName + ": " + e);
+                launchFailed(NoticeTopic.APPLICATION, ErrorCode.INTERNAL_ERROR, "cannot start " + packageName + ": " + e);
             }
         });
     }
@@ -126,7 +128,7 @@ public final class AppService implements AutoCloseable {
     public void home() {
         final int displayId = videoDisplay.getAsInt();
         if (displayId == NO_DISPLAY) {
-            launchFailed(ErrorCode.NOT_FOUND, "desktop: no video display to put it on yet");
+            launchFailed(NoticeTopic.DESKTOP, ErrorCode.NOT_FOUND, "no video display to put it on yet");
             return;
         }
         launches.execute(() -> {
@@ -134,9 +136,9 @@ public final class AppService implements AutoCloseable {
                 platform.startHome(displayId);
                 Log.i("the desktop is on display " + displayId);
             } catch (Failure e) {
-                launchFailed(e.code(), "desktop: " + e.getMessage());
+                launchFailed(NoticeTopic.DESKTOP, e.code(), e.getMessage());
             } catch (RuntimeException e) {
-                launchFailed(ErrorCode.INTERNAL_ERROR, "desktop: cannot start the home screen: " + e);
+                launchFailed(NoticeTopic.DESKTOP, ErrorCode.INTERNAL_ERROR, "cannot start the home screen: " + e);
             }
         });
     }
@@ -165,8 +167,9 @@ public final class AppService implements AutoCloseable {
         return list;
     }
 
-    private void launchFailed(ErrorCode code, String message) {
-        notices.launchFailed(code, message.length() > MESSAGE_LIMIT ? message.substring(0, MESSAGE_LIMIT) : message);
+    private void launchFailed(NoticeTopic topic, ErrorCode code, String message) {
+        notices.launchFailed(topic, code,
+                message.length() > MESSAGE_LIMIT ? message.substring(0, MESSAGE_LIMIT) : message);
     }
 
     static String clip(String text) {

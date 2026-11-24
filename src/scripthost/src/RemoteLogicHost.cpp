@@ -214,7 +214,8 @@ struct RemoteLogicHost::Impl {
     void serve(Reader& in, std::optional<std::uint64_t> call, Method method);
     void ended(std::uint64_t which);
     void emit(const script::Report& report);
-    void fail(script::ScriptId script, const std::string& entry, std::string text);
+    void fail(script::ScriptId script, const std::string& entry, std::string text,
+              script::StopReason stop = script::StopReason::None);
     bool send(Writer& out);
     [[nodiscard]] bool stopping() const;
     void release() noexcept;
@@ -453,7 +454,7 @@ void RemoteLogicHost::Impl::deliver(Outgoing& next, const std::shared_ptr<detail
         }
     }
     if (gone) {
-        fail(message.script, message.source.entry, std::string(kStoppedText));
+        fail(message.script, message.source.entry, std::string(kStoppedText), script::StopReason::SandboxStopped);
         return;
     }
     Writer out(Kind::Load);
@@ -467,7 +468,7 @@ void RemoteLogicHost::Impl::deliver(Outgoing& next, const std::shared_ptr<detail
         mine = loaded.erase(message.script) > 0;
     }
     if (mine) {
-        fail(message.script, message.source.entry, std::string(kStoppedText));
+        fail(message.script, message.source.entry, std::string(kStoppedText), script::StopReason::SandboxStopped);
     }
 }
 
@@ -996,6 +997,7 @@ void RemoteLogicHost::Impl::ended(std::uint64_t which)
     for (const script::ScriptId script : lost) {
         script::Report report{.kind = script::ReportKind::ScriptFailed, .level = log::Level::Error, .script = script};
         report.message = std::string(kStoppedText);
+        report.stop = script::StopReason::SandboxStopped;
         emit(report);
     }
 }
@@ -1025,10 +1027,12 @@ void RemoteLogicHost::Impl::emit(const script::Report& report)
     }
 }
 
-void RemoteLogicHost::Impl::fail(script::ScriptId script, const std::string& entry, std::string text)
+void RemoteLogicHost::Impl::fail(script::ScriptId script, const std::string& entry, std::string text,
+                                 script::StopReason stop)
 {
     script::Report report{.kind = script::ReportKind::ScriptFailed, .level = log::Level::Error, .script = script};
     report.message = std::move(text);
+    report.stop = stop;
     report.location.module = entry;
     emit(report);
 }

@@ -63,6 +63,7 @@ bool CaptureFeed::start(const CaptureOptions& options)
         m_manualCrop = options.manualCrop;
         m_autoCrop.reset();
         m_problem.clear();
+        m_problemCode = capture::CaptureProblem::None;
         m_problemAt = {};
         m_formatNote.clear();
         m_soundProblem.clear();
@@ -80,6 +81,7 @@ bool CaptureFeed::start(const CaptureOptions& options)
         m_running.store(false, std::memory_order_release);
         const std::scoped_lock lock(m_mutex);
         m_problem = m_source != nullptr ? QString::fromStdString(m_source->problem()) : QString();
+        m_problemCode = m_source != nullptr ? m_source->problemCode() : capture::CaptureProblem::None;
         if (m_problem.isEmpty()) {
             m_problem = QCoreApplication::translate("CaptureFeed", "The capture device could not be started");
         }
@@ -191,6 +193,12 @@ QString CaptureFeed::problem() const
         }
     }
     return QString::fromStdString(m_builder->problem());
+}
+
+capture::CaptureProblem CaptureFeed::problemCode() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_problemCode;
 }
 
 std::optional<CaptureFeed::Clock::time_point> CaptureFeed::problemSince() const
@@ -356,12 +364,18 @@ void CaptureFeed::frame(media::VideoFrame frame)
 
 void CaptureFeed::ended(const std::string& problem)
 {
+    ended(capture::CaptureProblem::None, problem);
+}
+
+void CaptureFeed::ended(capture::CaptureProblem problem, const std::string& text)
+{
     {
         const std::scoped_lock lock(m_mutex);
-        m_problem = QString::fromStdString(problem);
+        m_problem = QString::fromStdString(text);
+        m_problemCode = problem;
         m_problemAt = Clock::now();
     }
-    qWarning("capture card: %s", problem.c_str());
+    qWarning("capture card: %s", text.c_str());
     notify(CaptureEvent::Failed);
 }
 

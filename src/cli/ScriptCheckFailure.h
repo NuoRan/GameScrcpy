@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace gs::cli {
 
@@ -17,6 +18,7 @@ struct CompilerRun {
 struct CheckProblem {
     std::string code;
     std::string message;
+    std::vector<std::string> arguments;
 };
 
 [[nodiscard]] std::optional<CheckProblem> compilerFailureOf(const CompilerRun& run, std::size_t parsedProblems);

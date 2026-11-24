@@ -625,7 +625,8 @@ Expected<std::shared_ptr<record::Recorder>, ProblemText::Message> Recordings::st
                                                                     .startedAtMs = now.toMSecsSinceEpoch(),
                                                                     .frameRate = begin.frameRate});
     if (!recorder) {
-        return makeUnexpected(ProblemText::forRecordingStart(QString::fromStdString(recorder.error())));
+        return makeUnexpected(ProblemText::forRecording(recorder.error().code,
+                                                        QString::fromStdString(recorder.error().text)));
     }
     writeRecordingInfo(folder, begin);
     auto run = std::make_unique<Run>();
@@ -689,7 +690,7 @@ QVariantMap Recordings::stop(const QString& serial)
     const QImage first = thumbnails.isEmpty() ? QImage() : thumbnails.front().value<QImage>();
     const ProblemText::Message problem =
         summary.problem.empty() ? ProblemText::Message{}
-                                : ProblemText::forRecordingRun(QString::fromStdString(summary.problem));
+                                : ProblemText::forRecording(summary.problemCode, QString::fromStdString(summary.problem));
     publishPhoneEvent(AppTopic::RecordingEnded, serial, run->start.phone,
                       {{QStringLiteral("path"), QDir::toNativeSeparators(run->folder)},
                        {QStringLiteral("durationMs"), static_cast<qint64>(summary.durationMs)}});
@@ -727,18 +728,20 @@ void Recordings::stopAll()
 
 void Recordings::tick()
 {
-    std::vector<std::pair<QString, QString>> broken;
+    std::vector<std::pair<QString, ProblemText::Message>> broken;
     for (const auto& [serial, run] : m_runs) {
         if (run->start.thumbnail) {
             run->thumbnails.offer(run->start.thumbnail());
         }
         if (const std::string problem = run->recorder->problem(); !problem.empty()) {
-            broken.emplace_back(serial, QString::fromStdString(problem));
+            broken.emplace_back(serial,
+                                ProblemText::forRecording(run->recorder->problemCode(), QString::fromStdString(problem)));
         }
     }
     for (const auto& [serial, problem] : broken) {
-        qWarning("recording of %s failed: %s", qUtf8Printable(serial), qUtf8Printable(problem));
-        emit failed(serial, ProblemText::forRecordingRun(problem).summary);
+        qWarning("recording of %s failed: %s", qUtf8Printable(serial),
+                 qUtf8Printable(problem.hasDetail() ? problem.detail : problem.summary));
+        emit failed(serial, problem.summary);
     }
 }
 

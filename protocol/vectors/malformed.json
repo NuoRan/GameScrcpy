@@ -396,6 +396,20 @@
       "hex": "0402000000020015"
     },
     {
+      "name": "notice-invalid-topic",
+      "channel": "control",
+      "direction": "toClient",
+      "error": "InvalidEnum",
+      "hex": "8403000000060100000c0000"
+    },
+    {
+      "name": "notice-invalid-level",
+      "channel": "control",
+      "direction": "toClient",
+      "error": "InvalidEnum",
+      "hex": "840300000006030000000000"
+    },
+    {
       "name": "request-key-frame-trailing",
       "channel": "control",
       "direction": "toServer",

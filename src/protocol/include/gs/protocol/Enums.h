@@ -60,6 +60,20 @@ enum class CopyKey : std::uint8_t { None = 0, Copy = 1, Cut = 2 };
 enum class OrientationMode : std::uint8_t { Follow = 0, Lock0 = 1, Lock90 = 2, Lock180 = 3, Lock270 = 4 };
 enum class SystemPanelAction : std::uint8_t { ExpandNotifications = 0, ExpandQuickSettings = 1, Collapse = 2 };
 enum class NoticeLevel : std::uint8_t { Info = 0, Warning = 1, Error = 2 };
+enum class NoticeTopic : std::uint8_t {
+    None = 0,
+    ShowTouches = 1,
+    SystemPanel = 2,
+    Desktop = 3,
+    Application = 4,
+    Clipboard = 5,
+    Injection = 6,
+    StayAwake = 7,
+    ScreenPower = 8,
+    Orientation = 9,
+    Audio = 10,
+    Video = 11,
+};
 enum class AudioStatus : std::uint8_t { Available = 0, UnsupportedAndroid = 1, CaptureFailed = 2 };
 enum class ChannelId : std::uint8_t { Video = 1, Audio = 2, Bulk = 3 };
 enum class ScreenshotFormat : std::uint8_t { Png = 0 };
@@ -202,6 +216,24 @@ struct EnumTraits<NoticeLevel> {
         {NoticeLevel::Info, "info"},
         {NoticeLevel::Warning, "warning"},
         {NoticeLevel::Error, "error"},
+    }};
+};
+
+template <>
+struct EnumTraits<NoticeTopic> {
+    static constexpr std::array<EnumEntry<NoticeTopic>, 12> entries{{
+        {NoticeTopic::None, "none"},
+        {NoticeTopic::ShowTouches, "showTouches"},
+        {NoticeTopic::SystemPanel, "systemPanel"},
+        {NoticeTopic::Desktop, "desktop"},
+        {NoticeTopic::Application, "application"},
+        {NoticeTopic::Clipboard, "clipboard"},
+        {NoticeTopic::Injection, "injection"},
+        {NoticeTopic::StayAwake, "stayAwake"},
+        {NoticeTopic::ScreenPower, "screenPower"},
+        {NoticeTopic::Orientation, "orientation"},
+        {NoticeTopic::Audio, "audio"},
+        {NoticeTopic::Video, "video"},
     }};
 };
 

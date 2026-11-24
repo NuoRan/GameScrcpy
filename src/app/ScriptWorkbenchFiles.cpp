@@ -69,31 +69,32 @@ QFileInfoList entriesOf(const QString& directory)
                                          QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
 }
 
-void listInto(std::vector<ScriptFile>& files, const QDir& root, const QString& relative, int depth,
-              const QSet<QString>& collapsed)
+void listInto(ScriptTree& tree, const QDir& root, const QString& relative, int depth, const QSet<QString>& collapsed)
 {
     if (depth > kMostTreeDepth) {
+        ++tree.deepFolders;
         return;
     }
     for (const QFileInfo& info : entriesOf(relative.isEmpty() ? root.path() : root.filePath(relative))) {
-        if (files.size() >= kMostTreeEntries) {
-            return;
-        }
         const QString name = info.fileName();
         if (!shownInTree(name)) {
+            continue;
+        }
+        if (tree.files.size() >= kMostTreeEntries) {
+            ++tree.hiddenEntries;
             continue;
         }
         const QString path = relative.isEmpty() ? name : relative + u'/' + name;
         const bool folder = info.isDir();
         const bool open = folder && !collapsed.contains(path);
-        files.push_back({.path = path,
-                         .name = name,
-                         .depth = depth,
-                         .folder = folder,
-                         .open = open,
-                         .kind = folder ? ScriptFileKind::Other : fileKindOf(path)});
+        tree.files.push_back({.path = path,
+                              .name = name,
+                              .depth = depth,
+                              .folder = folder,
+                              .open = open,
+                              .kind = folder ? ScriptFileKind::Other : fileKindOf(path)});
         if (open) {
-            listInto(files, root, path, depth + 1, collapsed);
+            listInto(tree, root, path, depth + 1, collapsed);
         }
     }
 }
@@ -213,11 +214,11 @@ bool blueprintPath(QStringView path)
     return fileKindOf(path) == ScriptFileKind::Blueprint;
 }
 
-std::vector<ScriptFile> scriptFiles(const QString& folder, const QSet<QString>& collapsed)
+ScriptTree scriptTree(const QString& folder, const QSet<QString>& collapsed)
 {
-    std::vector<ScriptFile> files;
-    listInto(files, QDir(folder), {}, 0, collapsed);
-    return files;
+    ScriptTree tree;
+    listInto(tree, QDir(folder), {}, 0, collapsed);
+    return tree;
 }
 
 QStringList watchedFolders(const QString& folder)
@@ -294,7 +295,9 @@ std::vector<ScriptProblem> mergedProblems(const std::vector<ScriptProblem>& chec
     std::vector<ScriptProblem> all = checked;
     for (const ScriptProblem& problem : run) {
         const bool known = std::ranges::any_of(all, [&problem](const ScriptProblem& other) {
-            return !problem.file.isEmpty() && other.file == problem.file && other.line == problem.line;
+            return !problem.file.isEmpty() && other.file == problem.file && other.line == problem.line &&
+                   other.column == problem.column && other.code == problem.code &&
+                   other.message == problem.message;
         });
         if (!known) {
             all.push_back(problem);
@@ -356,70 +359,22 @@ LogicSnippet referenceSnippet(const QString& id)
     return {.text = head + QStringLiteral("\n});\n"), .caret = static_cast<int>(head.size())};
 }
 
-QString localizedCheckMessage(const QString& code, const QString& message)
+QString localizedCheckMessage(const ScriptProblem& problem)
 {
-    struct Known {
-        const char* code;
-        const char* english;
-    };
-    static constexpr Known kKnown[] = {
-        {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler is missing next to gs.exe (typescript/tsc.exe); reinstall GameScrcpy")},
-        {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler did not start")},
-        {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler failed (exit code %1): %2")},
-        {"GS-CHECK-001", QT_TRANSLATE_NOOP("ScriptCheck", "the TypeScript compiler did not finish within %1 seconds")},
-        {"GS-CHECK-002", QT_TRANSLATE_NOOP("ScriptCheck", "the project has no tsconfig.json; run gs new in an empty folder to get one")},
-        {"GS-CHECK-003", QT_TRANSLATE_NOOP("ScriptCheck", "cannot write the temporary type-check files")},
-        {"GS-CHECK-004", QT_TRANSLATE_NOOP("ScriptCheck", "the file cannot be read")},
-        {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the profile folder has no logic.ts, logic.js or logic.gsbp")},
-        {"GS-CHECK-006", QT_TRANSLATE_NOOP("ScriptCheck", "the project has no src/main.ts or src/main.js")},
-        {"GS-CHECK-010",
-         QT_TRANSLATE_NOOP("ScriptCheck", "This task has both task.gsbp and task.ts. Choose one of them as its entry "
-                                          "in the task settings.")},
-        {"GS-CHECK-101", QT_TRANSLATE_NOOP("ScriptCheck", "this loop never awaits, so it blocks the script until the watchdog stops it; await sleep() or nextFrame() inside it")},
-        {"GS-CHECK-102", QT_TRANSLATE_NOOP("ScriptCheck", "a fixed sleep before looking for a picture waits too long or not long enough; wait for the picture with the action's .until(), such as await touch.tap(x, y).until(() => vision.find(\"res/next.png\"))")},
-        {"GS0001", QT_TRANSLATE_NOOP("ScriptCheck", "enum cannot be used; use a const object or a union of literal types instead")},
-        {"GS0002", QT_TRANSLATE_NOOP("ScriptCheck", "const enum cannot be used; use a const object or a union of literal types instead")},
-        {"GS0003", QT_TRANSLATE_NOOP("ScriptCheck", "a namespace with runtime code is not erasable; use a module or a plain object instead")},
-        {"GS0004", QT_TRANSLATE_NOOP("ScriptCheck", "parameter properties are not erasable; declare the field in the class body and assign it in the constructor")},
-        {"GS0005", QT_TRANSLATE_NOOP("ScriptCheck", "import = require() is not erasable; use import ... from instead")},
-        {"GS0006", QT_TRANSLATE_NOOP("ScriptCheck", "an import alias is not erasable; use const instead")},
-        {"GS0007", QT_TRANSLATE_NOOP("ScriptCheck", "export = is not erasable; use export default instead")},
-        {"GS0008", QT_TRANSLATE_NOOP("ScriptCheck", "decorators are not supported; call the function on the class or member instead")},
-        {"GS0009", QT_TRANSLATE_NOOP("ScriptCheck", "JSX is not supported in scripts")},
-        {"GS0010", QT_TRANSLATE_NOOP("ScriptCheck", "a line break follows this <T> assertion, so erasing it would change the meaning; use 'as T' instead")},
-        {"GS0100", QT_TRANSLATE_NOOP("ScriptCheck", "syntax error")},
-    };
-    for (const Known& known : kKnown) {
-        if (code == QLatin1String(known.code) && message == QLatin1String(known.english)) {
-            return QCoreApplication::translate("ScriptCheck", known.english);
-        }
-    }
+    const QString& code = problem.code;
     if (code == QStringLiteral("GS0100")) {
-        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(message);
+        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(problem.message);
     }
-    if (code == QStringLiteral("GS-CHECK-001")) {
-        static const QString failed = QStringLiteral("the TypeScript compiler failed (exit code ");
-        if (message.startsWith(failed)) {
-            const qsizetype close = message.indexOf(QStringLiteral("): "), failed.size());
-            if (close > 0) {
-                return QCoreApplication::translate("ScriptCheck", "the TypeScript compiler failed (exit code %1): %2")
-                    .arg(message.mid(failed.size(), close - failed.size()), message.mid(close + 3));
-            }
-        }
-        static const QString tooSlow = QStringLiteral("the TypeScript compiler did not finish within ");
-        const QString tail = QStringLiteral(" seconds");
-        if (message.startsWith(tooSlow) && message.endsWith(tail)) {
-            return QCoreApplication::translate("ScriptCheck", "the TypeScript compiler did not finish within %1 seconds")
-                .arg(message.mid(tooSlow.size(), message.size() - tooSlow.size() - tail.size()));
-        }
+    if (!code.startsWith(u"GS")) {
+        return problem.message;
     }
-    if (code == QStringLiteral("GS-CHECK-005") || code == QStringLiteral("GS-CHECK-007")) {
-        const qsizetype colon = message.indexOf(QStringLiteral(": "));
-        if (colon > 0) {
-            return ProblemText::of(code.toStdString(), {message.left(colon), message.mid(colon + 2)}, message).summary;
-        }
+    const std::string text = code.toStdString();
+    const std::span<const ProblemText::Template> templates = ProblemText::templates();
+    const auto known = std::ranges::find(templates, std::string_view(text), &ProblemText::Template::code);
+    if (known == templates.end() || known->arguments != problem.arguments.size()) {
+        return problem.message;
     }
-    return message;
+    return ProblemText::of(text, problem.arguments).summary;
 }
 
 QByteArray profileTsconfig()

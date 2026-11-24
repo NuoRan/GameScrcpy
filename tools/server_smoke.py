@@ -230,10 +230,10 @@ class ControlReader(threading.Thread):
                             self.best_rtt_us = rtt
                             self.offset_us = server_time - (client_time + now) // 2
                 elif type_id == 0x8403:
-                    level, code = struct.unpack_from(">BH", payload)
-                    length = struct.unpack_from(">H", payload, 3)[0]
-                    text = payload[5:5 + length].decode("utf-8")
-                    print(f"  notice level={level} code={code}: {text}")
+                    level, code, topic = struct.unpack_from(">BHB", payload)
+                    length = struct.unpack_from(">H", payload, 4)[0]
+                    text = payload[6:6 + length].decode("utf-8")
+                    print(f"  notice level={level} code={code} topic={topic}: {text}")
                     if level == 2:
                         with self.lock:
                             self.notices.append(text)

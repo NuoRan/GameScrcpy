@@ -443,7 +443,7 @@ TEST_CASE("the file tree hides dot-names, node_modules and types and keeps folde
     CHECK(logicEntryIn(dir.path()) == QStringLiteral("logic.ts"));
 }
 
-TEST_CASE("R10: the type checker's generic erasable error is dropped when the eraser already named the syntax")
+TEST_CASE("R11: the type checker's diagnostics on a line the eraser already named are dropped, whatever their code")
 {
     const CheckOutcome outcome = parseCheckOutput(
         QByteArrayLiteral(R"({"ok": false, "problems": [
@@ -451,6 +451,8 @@ TEST_CASE("R10: the type checker's generic erasable error is dropped when the er
    "message": "enum cannot be used; use a const object or a union of literal types instead", "source": "erase"},
   {"file": "library.ts", "line": 22, "column": 13, "severity": "error", "code": "TS1294",
    "message": "This syntax is not allowed when 'erasableSyntaxOnly' is enabled.", "source": "types"},
+  {"file": "library.ts", "line": 22, "column": 15, "severity": "error", "code": "TS1005",
+   "message": "'}' expected.", "source": "types"},
   {"file": "library.ts", "line": 30, "column": 5, "severity": "error", "code": "TS1294",
    "message": "This syntax is not allowed when 'erasableSyntaxOnly' is enabled.", "source": "types"}]})"),
         QStringLiteral("C:/Profiles/demo"));
@@ -462,7 +464,7 @@ TEST_CASE("R10: the type checker's generic erasable error is dropped when the er
     CHECK(outcome.problems[1].line == 30);
 }
 
-TEST_CASE("R10: a run failure shares the problem list with the check and is not listed twice")
+TEST_CASE("R11: a run failure is listed next to the check problem of the same line unless both are the same problem")
 {
     ScriptProblem checked;
     checked.file = QStringLiteral("library.ts");
@@ -474,23 +476,30 @@ TEST_CASE("R10: a run failure shares the problem list with the check and is not 
     checked.message = QStringLiteral("enum cannot be used; use a const object or a union of literal types instead");
     checked.source = QStringLiteral("erase");
 
-    ScriptProblem run = checked;
-    run.column = 13;
-    run.message = QStringLiteral("SyntaxError: GS0001 enum cannot be used");
-    run.source = QStringLiteral("run");
+    ScriptProblem same = checked;
+    same.message = QStringLiteral("SyntaxError: GS0001 enum cannot be used");
+    same.source = QStringLiteral("run");
 
-    const std::vector<ScriptProblem> merged = mergedProblems({checked}, {run});
-    REQUIRE(merged.size() == 1);
-    CHECK(merged.front().source == QStringLiteral("erase"));
+    const std::vector<ScriptProblem> merged = mergedProblems({checked}, {same});
+    REQUIRE(merged.size() == 2);
+    CHECK(merged[0].source == QStringLiteral("erase"));
+    CHECK(merged[1].source == QStringLiteral("run"));
 
-    ScriptProblem elsewhere = run;
+    ScriptProblem repeat = checked;
+    repeat.source = QStringLiteral("run");
+    const std::vector<ScriptProblem> once = mergedProblems({checked}, {repeat});
+    REQUIRE(once.size() == 1);
+    CHECK(once.front().source == QStringLiteral("erase"));
+
+    ScriptProblem elsewhere = same;
     elsewhere.file = QStringLiteral("task.ts");
     elsewhere.line = 8;
-    const std::vector<ScriptProblem> both = mergedProblems({checked}, {run, elsewhere});
-    REQUIRE(both.size() == 2);
+    const std::vector<ScriptProblem> both = mergedProblems({checked}, {same, elsewhere});
+    REQUIRE(both.size() == 3);
     CHECK(both[0].source == QStringLiteral("erase"));
-    CHECK(both[1].file == QStringLiteral("task.ts"));
-    CHECK(both[1].source == QStringLiteral("run"));
+    CHECK(both[1].file == QStringLiteral("library.ts"));
+    CHECK(both[2].file == QStringLiteral("task.ts"));
+    CHECK(both[2].source == QStringLiteral("run"));
 }
 
 TEST_CASE("R10: a code component's interface tab lists its own @blueprintEvent methods")
@@ -771,50 +780,85 @@ TEST_CASE("ADR-0091: a task folder's task.ts is its logic entry")
     CHECK(gs::app::logicEntryIn(dir.path()) == QStringLiteral("task.ts"));
 }
 
-TEST_CASE("check messages that the program knows are translated, others are kept (issue 28)")
+TEST_CASE("R11: a check message is chosen by its code and arguments, so other words for it change nothing")
 {
-    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS-CHECK-004"), QStringLiteral("the file cannot be read")) ==
-          QStringLiteral("the file cannot be read"));
-    CHECK(gs::app::localizedCheckMessage(QStringLiteral("TS2322"), QStringLiteral("anything")) ==
-          QStringLiteral("anything"));
-    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS0100"), QStringLiteral("expected ')'")) ==
-          QStringLiteral("Syntax error: expected ')'"));
+    ScriptProblem file;
+    file.code = QStringLiteral("GS-CHECK-004");
+    file.arguments = {QStringLiteral("library.ts")};
+    file.message = QStringLiteral("the file cannot be read");
+    CHECK(gs::app::localizedCheckMessage(file).startsWith(QStringLiteral("library.ts cannot be read")));
+
+    file.message = QStringLiteral("whatever words a later compiler writes here");
+    CHECK(gs::app::localizedCheckMessage(file).startsWith(QStringLiteral("library.ts cannot be read")));
+
+    ScriptProblem unknown;
+    unknown.code = QStringLiteral("TS2322");
+    unknown.message = QStringLiteral("anything");
+    CHECK(gs::app::localizedCheckMessage(unknown) == QStringLiteral("anything"));
+
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("expected ')'");
+    CHECK(gs::app::localizedCheckMessage(syntax) == QStringLiteral("Syntax error: expected ')'"));
+
+    ScriptProblem failed;
+    failed.code = QStringLiteral("GS-CHECK-012");
+    failed.arguments = {QStringLiteral("2"), QStringLiteral("tsc: unknown option")};
+    failed.message = QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option");
+    CHECK(gs::app::localizedCheckMessage(failed).startsWith(
+        QStringLiteral("The TypeScript compiler failed (exit code 2): tsc: unknown option")));
+
+    ScriptProblem slow;
+    slow.code = QStringLiteral("GS-CHECK-013");
+    slow.arguments = {QStringLiteral("180")};
+    slow.message = QStringLiteral("the TypeScript compiler did not finish within 180 seconds");
+    CHECK(gs::app::localizedCheckMessage(slow).startsWith(
+        QStringLiteral("The TypeScript compiler did not finish within 180 seconds")));
+
+    ScriptProblem missing;
+    missing.code = QStringLiteral("GS-CHECK-011");
+    missing.message = QStringLiteral("the TypeScript compiler did not start");
+    CHECK(gs::app::localizedCheckMessage(missing).startsWith(QStringLiteral("The TypeScript compiler did not start")));
+
+    ScriptProblem rule;
+    rule.code = QStringLiteral("GS-CHECK-101");
+    rule.message = QStringLiteral("this loop never awaits, so it blocks the script until the watchdog stops it");
+    CHECK(gs::app::localizedCheckMessage(rule).startsWith(QStringLiteral("This loop never awaits")));
+
+    ScriptProblem profileFolder;
+    profileFolder.code = QStringLiteral("GS-CHECK-006");
+    CHECK(gs::app::localizedCheckMessage(profileFolder).startsWith(
+        QStringLiteral("The profile folder has no logic.ts")));
+
+    ScriptProblem project;
+    project.code = QStringLiteral("GS-CHECK-014");
+    CHECK(gs::app::localizedCheckMessage(project).startsWith(QStringLiteral("The project has no src/main.ts")));
 }
 
-TEST_CASE("check messages that the program knows are translated, others are kept (issue 28)")
+TEST_CASE("R11: a broken profile or resources file says where the problem is, from its arguments")
 {
-    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS-CHECK-004"), QStringLiteral("the file cannot be read")) ==
-          QStringLiteral("the file cannot be read"));
-    CHECK(gs::app::localizedCheckMessage(QStringLiteral("TS2322"), QStringLiteral("anything")) ==
-          QStringLiteral("anything"));
-    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS0100"), QStringLiteral("expected ')'")) ==
-          QStringLiteral("Syntax error: expected ')'"));
-    CHECK(gs::app::localizedCheckMessage(
-              QStringLiteral("GS-CHECK-001"),
-              QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option")) ==
-          QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option"));
-    CHECK(gs::app::localizedCheckMessage(
-              QStringLiteral("GS-CHECK-001"),
-              QStringLiteral("the TypeScript compiler did not finish within 180 seconds")) ==
-          QStringLiteral("the TypeScript compiler did not finish within 180 seconds"));
-}
+    ScriptProblem profile;
+    profile.code = QStringLiteral("GS-CHECK-005");
+    profile.arguments = {QStringLiteral("$.controls[0].type"), QStringLiteral("must be a string")};
+    profile.message = QStringLiteral("$.controls[0].type: must be a string");
+    const QString profileText = gs::app::localizedCheckMessage(profile);
+    CHECK(profileText.contains(QStringLiteral("$.controls[0].type")));
+    CHECK(profileText.contains(QStringLiteral("must be a string")));
+    CHECK_FALSE(profileText.startsWith(QStringLiteral("$.controls[0].type: must be a string")));
 
-TEST_CASE("R10: a broken profile or resources file says where the problem is")
-{
-    const QString profile =
-        gs::app::localizedCheckMessage(QStringLiteral("GS-CHECK-005"),
-                                       QStringLiteral("$.controls[0].type: must be a string"));
-    CHECK(profile.contains(QStringLiteral("$.controls[0].type")));
-    CHECK(profile.contains(QStringLiteral("must be a string")));
-    CHECK(profile != QStringLiteral("$.controls[0].type: must be a string"));
-    const QString resources = gs::app::localizedCheckMessage(
-        QStringLiteral("GS-CHECK-007"),
-        QStringLiteral("$.templates[0].file: must be the name of a .png file in res/, without folders"));
-    CHECK(resources.contains(QStringLiteral("$.templates[0].file")));
-    CHECK(resources.contains(QStringLiteral("must be the name of a .png file in res/, without folders")));
-    CHECK(resources != QStringLiteral("$.templates[0].file: must be the name of a .png file in res/, without folders"));
-    CHECK(gs::app::localizedCheckMessage(QStringLiteral("GS-CHECK-007"), QStringLiteral("no colon here")) ==
-          QStringLiteral("no colon here"));
+    ScriptProblem resources;
+    resources.code = QStringLiteral("GS-CHECK-007");
+    resources.arguments = {QStringLiteral("$.templates[0].file"),
+                           QStringLiteral("must be the name of a .png file in res/, without folders")};
+    resources.message = QStringLiteral("$.templates[0].file: must be the name of a .png file in res/, without folders");
+    const QString resourcesText = gs::app::localizedCheckMessage(resources);
+    CHECK(resourcesText.contains(QStringLiteral("$.templates[0].file")));
+    CHECK(resourcesText.contains(QStringLiteral("must be the name of a .png file in res/, without folders")));
+
+    ScriptProblem noParts;
+    noParts.code = QStringLiteral("GS-CHECK-007");
+    noParts.message = QStringLiteral("no colon here");
+    CHECK(gs::app::localizedCheckMessage(noParts) == QStringLiteral("no colon here"));
 }
 
 TEST_CASE("R10: blueprint files are listed and opened like code")
@@ -835,6 +879,29 @@ TEST_CASE("R10: blueprint files are listed and opened like code")
     CHECK(fileAt(files, QStringLiteral("logic.gsbp")).kind == ScriptFileKind::Blueprint);
     CHECK(fileAt(files, QStringLiteral("controls/fire.gsbp")).kind == ScriptFileKind::Blueprint);
     CHECK(fileAt(files, QStringLiteral("controls/fire.ts")).kind == ScriptFileKind::Code);
+}
+
+TEST_CASE("R11: a folder too large for the tree says so instead of quietly listing a part of it")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("logic.ts")), "x");
+    for (int index = 0; index < 2100; ++index) {
+        put(dir.filePath(QStringLiteral("res/frame%1.png").arg(index, 4, 10, QLatin1Char('0'))), "x");
+    }
+    const ScriptTree tree = scriptTree(dir.path(), {});
+    CHECK(tree.files.size() == 2000);
+    CHECK(tree.hiddenEntries > 0);
+    CHECK(tree.deepFolders == 0);
+    CHECK_FALSE(scriptFiles(dir.path(), {}).empty());
+
+    QString deep = dir.filePath(QStringLiteral("deep"));
+    for (int level = 0; level < 14; ++level) {
+        deep += QStringLiteral("/d");
+    }
+    put(deep + QStringLiteral("/below.ts"), "x");
+    const ScriptTree deepTree = scriptTree(dir.path(), {});
+    CHECK(deepTree.deepFolders > 0);
 }
 
 TEST_CASE("R10: a folder's logic entry is its code or its blueprint, whichever it has")

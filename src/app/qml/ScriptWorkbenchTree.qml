@@ -191,7 +191,7 @@ Item {
         anchors.right: parent.right
         anchors.top: tree.adding ? nameField.bottom : heading.bottom
         anchors.topMargin: tree.adding ? Theme.space.xs : 0
-        anchors.bottom: treeFooter.top
+        anchors.bottom: cutOffRow.visible ? cutOffRow.top : treeFooter.top
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: tree.bench.files
@@ -336,6 +336,34 @@ Item {
                         renameField.takeFocus()
                 }
             }
+        }
+    }
+
+    Item {
+        id: cutOffRow
+
+        objectName: "filesCutOff"
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: treeFooter.top
+        height: cutOffText.height + 2 * Theme.space.xs
+        visible: tree.bench.filesCutOff
+
+        Text {
+            id: cutOffText
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Theme.space.lg
+            anchors.rightMargin: Theme.space.lg
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: qsTr("Not every file is listed here; open the folder in an external editor to see the rest")
+            elide: Text.ElideRight
+            color: Theme.colors.textTertiary
+            font.pixelSize: Theme.type.micro.size
+            font.weight: Theme.type.micro.weight
         }
     }
 

@@ -1,0 +1,24 @@
+{
+  "format": "gamescrcpy.blueprint",
+  "version": 1,
+  "kind": "task",
+  "variables": [],
+  "structs": [],
+  "enums": [],
+  "dispatchers": [],
+  "graphs": [
+    {
+      "id": "g1",
+      "kind": "event",
+      "name": "Started",
+      "nodes": [
+        { "id": "n1", "type": "event.task", "x": 0, "y": 0, "data": {}, "values": {}, "comment": "" },
+        { "id": "n2", "type": "no.such.node", "x": 240, "y": 0, "data": {}, "values": {}, "comment": "" }
+      ],
+      "wires": [
+        { "from": [ "n1", "then" ], "to": [ "n2", "exec" ] }
+      ],
+      "comments": []
+    }
+  ]
+}

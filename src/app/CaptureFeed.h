@@ -68,6 +68,7 @@ public:
 
     [[nodiscard]] bool running() const noexcept { return m_running.load(std::memory_order_acquire); }
     [[nodiscard]] QString problem() const;
+    [[nodiscard]] capture::CaptureProblem problemCode() const;
     [[nodiscard]] std::optional<Clock::time_point> problemSince() const;
     [[nodiscard]] std::shared_ptr<render::FrameSlot> frames() const noexcept { return m_slot; }
     [[nodiscard]] const std::shared_ptr<render::FrameSlot>& benchFrames() const noexcept { return m_bench; }
@@ -95,6 +96,7 @@ public:
     void sample(const capture::CaptureSample& sample) override;
     void frame(media::VideoFrame frame) override;
     void ended(const std::string& problem) override;
+    void ended(capture::CaptureProblem problem, const std::string& text) override;
     void heard(std::span<const float> interleaved, int channels, int sampleRate, std::int64_t ptsUs) override;
     void setAudioTap(std::function<void(std::span<const float>, int, int, std::int64_t)> tap);
 
@@ -132,6 +134,7 @@ private:
     Listener m_listener;
     CaptureOptions m_options;
     QString m_problem;
+    capture::CaptureProblem m_problemCode = capture::CaptureProblem::None;
     Clock::time_point m_problemAt;
     QString m_formatNote;
     QString m_soundProblem;

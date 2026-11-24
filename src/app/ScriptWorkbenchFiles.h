@@ -32,10 +32,20 @@ struct ScriptFile {
     ScriptFileKind kind = ScriptFileKind::Other;
 };
 
+struct ScriptTree {
+    std::vector<ScriptFile> files;
+    int deepFolders = 0;
+    std::size_t hiddenEntries = 0;
+};
+
 [[nodiscard]] bool shownInTree(QStringView name);
 [[nodiscard]] ScriptFileKind fileKindOf(QStringView path);
 [[nodiscard]] bool blueprintPath(QStringView path);
-[[nodiscard]] std::vector<ScriptFile> scriptFiles(const QString& folder, const QSet<QString>& collapsed);
+[[nodiscard]] ScriptTree scriptTree(const QString& folder, const QSet<QString>& collapsed);
+inline std::vector<ScriptFile> scriptFiles(const QString& folder, const QSet<QString>& collapsed)
+{
+    return scriptTree(folder, collapsed).files;
+}
 [[nodiscard]] QStringList watchedFolders(const QString& folder);
 [[nodiscard]] QString logicEntryIn(const QString& folder);
 [[nodiscard]] bool controlBlueprintsIn(const QString& folder);
@@ -56,6 +66,7 @@ struct ScriptProblem {
     QString severity;
     QString code;
     QString message;
+    QStringList arguments;
     QString source;
     QString graph;
     QString node;
@@ -100,7 +111,7 @@ struct LogicSnippet {
 };
 
 [[nodiscard]] LogicSnippet referenceSnippet(const QString& id);
-[[nodiscard]] QString localizedCheckMessage(const QString& code, const QString& message);
+[[nodiscard]] QString localizedCheckMessage(const ScriptProblem& problem);
 
 enum class LogicWrite : std::uint8_t { Written, Exists, Busy, Failed };
 enum class NewFileWrite : std::uint8_t { Written, Exists, Busy, Failed };

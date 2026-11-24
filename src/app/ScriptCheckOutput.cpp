@@ -133,6 +133,9 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
                                                                                             : QStringLiteral("error");
         problem.code = object.value(QStringLiteral("code")).toString();
         problem.message = object.value(QStringLiteral("message")).toString().simplified();
+        for (const QJsonValue& argument : object.value(QStringLiteral("arguments")).toArray()) {
+            problem.arguments.append(argument.toString());
+        }
         problem.source = object.value(QStringLiteral("source")).toString();
         problem.graph = object.value(QStringLiteral("graph")).toString();
         problem.node = object.value(QStringLiteral("node")).toString();
@@ -153,7 +156,7 @@ CheckOutcome parseCheckOutput(const QByteArray& output, const QString& folder)
         }
     }
     std::erase_if(outcome.problems, [&erased](const ScriptProblem& problem) {
-        if (problem.source != u"types" || problem.code != u"TS1294") {
+        if (problem.source != u"types") {
             return false;
         }
         return std::ranges::any_of(erased, [&problem](const std::pair<QString, int>& each) {

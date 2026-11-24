@@ -84,7 +84,17 @@ struct Problem {
     std::string graph;
     std::string node;
     std::string pin;
+    std::vector<std::string> arguments;
 };
+
+std::vector<std::string> placeAndProblem(const std::string& problem)
+{
+    const std::size_t colon = problem.find(": ");
+    if (colon == std::string::npos || colon == 0) {
+        return {};
+    }
+    return {problem.substr(0, colon), problem.substr(colon + 2)};
+}
 
 int usage(std::string_view text)
 {
@@ -451,8 +461,8 @@ std::vector<fs::path> sourceFiles(const fs::path& folder, std::vector<Problem>& 
         }
     }
     if (error && error != std::errc::no_such_file_or_directory) {
-        problems.push_back({utf8(folder), 0, 0, "error", "GS-CHECK-008",
-                            "the folder cannot be read: " + error.message(), "check"});
+        problems.push_back({utf8(folder), 0, 0, "error", "GS-CHECK-008", "the folder cannot be read: " + error.message(),
+                            "check", {}, {}, {}, {error.message()}});
     }
     std::ranges::sort(files);
     return files;
@@ -479,7 +489,8 @@ void sourceProblems(const fs::path& folder, const std::vector<fs::path>& files, 
         const std::string file = utf8(path.lexically_relative(folder));
         const std::optional<std::string> source = readText(path);
         if (!source) {
-            problems.push_back({file, 0, 0, "error", "GS-CHECK-004", "the file cannot be read", "check"});
+            problems.push_back({file, 0, 0, "error", "GS-CHECK-004", "the file cannot be read", "check", {}, {}, {},
+                                {file}});
             continue;
         }
         if (!typeScriptFile(path)) {
@@ -557,7 +568,7 @@ void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, co
     const std::optional<ProcessResult> result = runProcess(compiler, arguments, folder);
     fs::remove_all(scratch, error);
     if (!result) {
-        problems.push_back({"", 0, 0, "error", "GS-CHECK-001", "the TypeScript compiler did not start", "check"});
+        problems.push_back({"", 0, 0, "error", "GS-CHECK-011", "the TypeScript compiler did not start", "check"});
         return;
     }
     static const std::regex located(R"(^(.+)\((\d+),(\d+)\): (error|warning) (TS\d+): (.*)$)");
@@ -586,7 +597,7 @@ void typeProblems(const fs::path& folder, const std::vector<fs::path>& files, co
             CompilerRun{.exitCode = result->exitCode, .output = result->output, .timedOut = result->timedOut},
             parsed);
         failed) {
-        problems.push_back({"", 0, 0, "error", failed->code, failed->message, "check"});
+        problems.push_back({"", 0, 0, "error", failed->code, failed->message, "check", {}, {}, {}, failed->arguments});
     }
 }
 
@@ -602,6 +613,7 @@ int printProblems(const std::vector<Problem>& problems, bool json)
                             {"severity", problem.severity},
                             {"code", problem.code},
                             {"message", problem.message},
+                            {"arguments", problem.arguments},
                             {"source", problem.source},
                             {"graph", problem.graph},
                             {"node", problem.node},
@@ -816,10 +828,13 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
     std::vector<Problem> problems;
     const bool profileFolder = isProfileFolder(folder);
     if (!entryOf(folder)) {
-        problems.push_back({profileFolder ? "logic.ts" : "src/main.ts", 0, 0, "error", "GS-CHECK-006",
-                            profileFolder ? "the profile folder has no logic.ts, logic.js or logic.gsbp"
-                                          : "the project has no src/main.ts or src/main.js",
-                            "check"});
+        if (profileFolder) {
+            problems.push_back({"logic.ts", 0, 0, "error", "GS-CHECK-006",
+                                "the profile folder has no logic.ts, logic.js or logic.gsbp", "check"});
+        } else {
+            problems.push_back({"src/main.ts", 0, 0, "error", "GS-CHECK-014",
+                                "the project has no src/main.ts or src/main.js", "check"});
+        }
     }
     if (taskEntryClash(folder)) {
         problems.push_back({"task.json", 0, 0, "error", "GS-CHECK-010", std::string(kTaskEntryClash), "check"});
@@ -831,15 +846,16 @@ int checkScriptProject(const fs::path& folder, bool json, const std::string& loc
             const script::LoadedResources resources = projectResources(folder);
             if (!resources) {
                 for (const std::string& problem : resources.error()) {
-                    problems.push_back(
-                        {std::string(script::kResourcesFile), 0, 0, "error", "GS-CHECK-007", problem, "resources"});
+                    problems.push_back({std::string(script::kResourcesFile), 0, 0, "error", "GS-CHECK-007", problem,
+                                        "resources", {}, {}, {}, placeAndProblem(problem)});
                 }
             }
             profileTypes = script::profileTypes(loaded->controls, loaded->states,
                                                 resources ? *resources : script::Resources{});
         } else {
             for (const std::string& problem : loaded.error()) {
-                problems.push_back({std::string(kProfileFile), 0, 0, "error", "GS-CHECK-005", problem, "profile"});
+                problems.push_back({std::string(kProfileFile), 0, 0, "error", "GS-CHECK-005", problem, "profile", {}, {},
+                                    {}, placeAndProblem(problem)});
             }
         }
     }

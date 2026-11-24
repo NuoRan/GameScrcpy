@@ -184,7 +184,7 @@ TEST_CASE("one table names the permission and whether a phone is needed for ever
     CHECK_FALSE(appRule("notify").phone);
     CHECK(appRule("taskParams").permission.empty());
     CHECK_FALSE(appRule("taskParams").phone);
-    CHECK(appRule("unknown").permission == "device.input");
+    CHECK(appRule("unknown").permission == kNeverGranted);
     CHECK(eventRule("control", "jump").permission == "mapping");
     CHECK(eventRule("global", "score").permission == "mapping");
     CHECK(eventRule("key", "KeyA").permission == "input.read");

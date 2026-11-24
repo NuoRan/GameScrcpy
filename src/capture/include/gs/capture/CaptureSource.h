@@ -16,6 +16,16 @@ struct ID3D11Texture2D;
 
 namespace gs::capture {
 
+enum class CaptureProblem : std::uint8_t {
+    None,
+    MediaFoundation,
+    DeviceOpen,
+    DeviceStopped,
+    DeviceNoPicture,
+    DeviceRead,
+    FormatRefused,
+};
+
 enum class SampleKind : std::uint8_t { Nv12, Yuy2, Mjpg, H264, Texture, Bgra };
 
 struct CaptureSample {
@@ -45,6 +55,7 @@ public:
     virtual void sample(const CaptureSample& sample) = 0;
     virtual void frame(media::VideoFrame frame) = 0;
     virtual void ended(const std::string& problem) = 0;
+    virtual void ended(CaptureProblem problem, const std::string& text) { ended(text); }
     virtual void heard(std::span<const float>, int, int, std::int64_t) {}
 };
 
@@ -56,6 +67,7 @@ public:
     [[nodiscard]] virtual bool start(SampleSink& sink, const std::string& format) = 0;
     virtual void stop() = 0;
     [[nodiscard]] virtual std::string problem() const = 0;
+    [[nodiscard]] virtual CaptureProblem problemCode() const { return CaptureProblem::None; }
     [[nodiscard]] virtual std::wstring container() const { return {}; }
     [[nodiscard]] virtual bool givesSound() const { return false; }
 };

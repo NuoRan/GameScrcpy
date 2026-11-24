@@ -4,6 +4,7 @@ import android.os.Looper;
 import com.gamescrcpy.protocol.Constants;
 import com.gamescrcpy.protocol.Enums.ErrorCode;
 import com.gamescrcpy.protocol.Enums.NoticeLevel;
+import com.gamescrcpy.protocol.Enums.NoticeTopic;
 import com.gamescrcpy.protocol.Enums.VideoPriority;
 import com.gamescrcpy.protocol.Enums.VideoSource;
 import com.gamescrcpy.protocol.Messages.ConfigureVideo;
@@ -650,6 +651,7 @@ public final class VideoController {
         final Notice notice = new Notice();
         notice.level = level;
         notice.code = code;
+        notice.topic = NoticeTopic.VIDEO;
         notice.message = Utf8.fit(message, Constants.MAX_MESSAGE);
         return notice;
     }

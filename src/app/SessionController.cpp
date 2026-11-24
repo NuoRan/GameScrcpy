@@ -485,16 +485,19 @@ public:
             return;
         }
         QMetaObject::invokeMethod(&m_controller, [controller = &m_controller, level = notice->level, code = notice->code,
+                                                  topic = notice->topic,
                                                   text = QString::fromStdString(notice->message)] {
             const std::string_view name = protocol::enumName(code);
+            const std::string_view about = protocol::enumName(topic);
             if (level == protocol::NoticeLevel::Info) {
-                qInfo("the phone %s says: %s (%.*s)", qUtf8Printable(controller->m_serial), qUtf8Printable(text),
-                      static_cast<int>(name.size()), name.data());
+                qInfo("the phone %s says: %s (%.*s, %.*s)", qUtf8Printable(controller->m_serial), qUtf8Printable(text),
+                      static_cast<int>(name.size()), name.data(), static_cast<int>(about.size()), about.data());
             } else {
-                qWarning("the phone %s says: %s (%.*s)", qUtf8Printable(controller->m_serial), qUtf8Printable(text),
-                         static_cast<int>(name.size()), name.data());
+                qWarning("the phone %s says: %s (%.*s, %.*s)", qUtf8Printable(controller->m_serial),
+                         qUtf8Printable(text), static_cast<int>(name.size()), name.data(),
+                         static_cast<int>(about.size()), about.data());
             }
-            emit controller->refused(code, text);
+            emit controller->refused(topic, code, text);
         }, Qt::QueuedConnection);
     }
 
@@ -726,13 +729,13 @@ SessionController::SessionController(adb::AdbClient adb, QString serial,
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &SessionController::computerClipboardChanged);
     m_latencyPoll.setInterval(kLatencyPollInterval); // source-rule-allow R9: the latency test pings at a fixed rate to show a live average
     connect(&m_latencyPoll, &QTimer::timeout, this, &SessionController::pollLatency);
-    connect(this, &SessionController::refused, this, [this](protocol::ErrorCode code, const QString& text) {
-        if (code == protocol::ErrorCode::PermissionDenied && text.startsWith(u"the phone refused to show touches")) {
+    connect(this, &SessionController::refused, this,
+            [this](protocol::NoticeTopic topic, protocol::ErrorCode code, const QString& text) {
+        if (topic == protocol::NoticeTopic::ShowTouches) {
             refuseLatencyTest();
+            return;
         }
-    });
-    connect(this, &SessionController::refused, this, [this](protocol::ErrorCode code, const QString& text) {
-        if (text.startsWith(u"system panel: ")) {
+        if (topic == protocol::NoticeTopic::SystemPanel) {
             emit systemPanelFailed(code == protocol::ErrorCode::UnsupportedAndroid);
         }
     });
