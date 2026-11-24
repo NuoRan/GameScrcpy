@@ -12,6 +12,9 @@ QtObject {
     property string saveProblem: ""
     property int retries: 0
     property bool toursQuiet: false
+    property bool toursBusy: false
+    property bool welcomeTourDue: false
+    property int welcomePostponed: 0
     property string palette: ""
     property bool systemReducedMotion: false
     property bool systemReducedTransparency: false
@@ -48,5 +51,16 @@ QtObject {
     }
 
     function markTourSeen(key) {
+    }
+
+    function postponeWelcomeTour() {
+        welcomePostponed += 1
+        if (welcomePostponed >= 2)
+            welcomeTourDue = false
+    }
+
+    function resetWelcomeTour() {
+        welcomePostponed = 0
+        welcomeTourDue = true
     }
 }

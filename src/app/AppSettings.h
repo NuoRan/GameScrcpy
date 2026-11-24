@@ -47,6 +47,8 @@ class AppSettings : public QObject
     Q_PROPERTY(bool setupGuideShown READ setupGuideShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool disclaimerShown READ disclaimerShown NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool toursQuiet READ toursQuiet WRITE setToursQuiet NOTIFY toursQuietChanged FINAL)
+    Q_PROPERTY(bool toursBusy READ toursBusy WRITE setToursBusy NOTIFY toursBusyChanged FINAL)
+    Q_PROPERTY(bool welcomeTourDue READ welcomeTourDue NOTIFY welcomeTourChanged FINAL)
     Q_PROPERTY(int sponsorMilestone READ sponsorMilestone NOTIFY hintsChanged FINAL)
     Q_PROPERTY(QString saveProblem READ saveProblem NOTIFY saveProblemChanged FINAL)
 
@@ -118,6 +120,11 @@ public:
     Q_INVOKABLE void resetTours();
     [[nodiscard]] bool toursQuiet() const noexcept { return m_toursQuiet; }
     void setToursQuiet(bool quiet);
+    [[nodiscard]] bool toursBusy() const noexcept { return m_toursBusy; }
+    void setToursBusy(bool busy);
+    [[nodiscard]] bool welcomeTourDue() const;
+    Q_INVOKABLE void postponeWelcomeTour();
+    Q_INVOKABLE void resetWelcomeTour();
     [[nodiscard]] QString acknowledgedCrash() const;
     void acknowledgeCrash(const QString& name);
     [[nodiscard]] int launches() const;
@@ -146,6 +153,8 @@ signals:
     void hintsChanged();
     void toursChanged();
     void toursQuietChanged();
+    void toursBusyChanged();
+    void welcomeTourChanged();
     void saveBusy();
     void saveProblemChanged();
     void mcpClientsChanged();
@@ -175,6 +184,7 @@ private:
     bool m_systemReducedMotion = false;
     bool m_systemReducedTransparency = false;
     bool m_toursQuiet = false;
+    bool m_toursBusy = false;
     std::optional<std::chrono::steady_clock::time_point> m_busyShown;
     mutable std::set<std::string> m_reportedOverrides;
     QStringList m_languagePacks;

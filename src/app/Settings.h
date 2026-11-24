@@ -655,6 +655,7 @@ struct Hints {
     static constexpr std::size_t kMaxTours = 64;
     static constexpr std::size_t kMaxTourNameLength = 112;
     static constexpr std::int32_t kMaxLaunches = 1'000'000'000;
+    static constexpr std::int32_t kMaxWelcomeLater = 2;
 
     bool mirrorToolbar = false;
     bool setupGuide = false;
@@ -663,6 +664,7 @@ struct Hints {
     std::vector<std::string> tours;
     std::int32_t launches = 0;
     std::int32_t sponsorAsked = 0;
+    std::int32_t welcomeLater = 0;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -674,6 +676,7 @@ struct Hints {
         v.textList("tours", m.tours, kMaxTours, kMaxTourNameLength);
         v.integer("launches", m.launches, 0, kMaxLaunches);
         v.integer("sponsorAsked", m.sponsorAsked, 0, kMaxLaunches);
+        v.integer("welcomeLater", m.welcomeLater, 0, kMaxWelcomeLater);
     }
 
     friend bool operator==(const Hints&, const Hints&) = default;

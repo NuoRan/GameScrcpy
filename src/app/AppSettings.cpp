@@ -36,6 +36,7 @@ namespace gs::app {
 namespace {
 
 constexpr std::chrono::milliseconds kSettle{300};
+constexpr std::string_view kWelcomeTourKey = "welcome";
 
 template <typename E, std::size_t N>
 QString nameOf(E value, const std::array<std::string_view, N>& names)
@@ -851,6 +852,9 @@ void AppSettings::markTourSeen(const QString& key)
     next.hints.tours.push_back(key.toStdString());
     m_file.update(next);
     emit toursChanged();
+    if (key == QString::fromLatin1(kWelcomeTourKey)) {
+        emit welcomeTourChanged();
+    }
 }
 
 void AppSettings::resetTour(const QString& key)
@@ -876,13 +880,15 @@ void AppSettings::resetTour(const QString& key)
 
 void AppSettings::resetTours()
 {
-    if (m_file.document().hints.tours.empty()) {
+    if (m_file.document().hints.tours.empty() && m_file.document().hints.welcomeLater == 0) {
         return;
     }
     settings::Settings next = m_file.document();
     next.hints.tours.clear();
+    next.hints.welcomeLater = 0;
     m_file.update(next);
     emit toursChanged();
+    emit welcomeTourChanged();
 }
 
 void AppSettings::setToursQuiet(bool quiet)
@@ -892,6 +898,46 @@ void AppSettings::setToursQuiet(bool quiet)
     }
     m_toursQuiet = quiet;
     emit toursQuietChanged();
+}
+
+void AppSettings::setToursBusy(bool busy)
+{
+    if (busy == m_toursBusy) {
+        return;
+    }
+    m_toursBusy = busy;
+    emit toursBusyChanged();
+}
+
+bool AppSettings::welcomeTourDue() const
+{
+    const settings::Hints& hints = m_file.document().hints;
+    return !tourSeen(QString::fromLatin1(kWelcomeTourKey)) && hints.welcomeLater < settings::Hints::kMaxWelcomeLater;
+}
+
+void AppSettings::postponeWelcomeTour()
+{
+    if (m_file.document().hints.welcomeLater >= settings::Hints::kMaxWelcomeLater) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    ++next.hints.welcomeLater;
+    m_file.update(next);
+    emit welcomeTourChanged();
+}
+
+void AppSettings::resetWelcomeTour()
+{
+    const bool seen = tourSeen(QString::fromLatin1(kWelcomeTourKey));
+    if (!seen && m_file.document().hints.welcomeLater == 0) {
+        return;
+    }
+    settings::Settings next = m_file.document();
+    next.hints.welcomeLater = 0;
+    std::erase(next.hints.tours, std::string(kWelcomeTourKey));
+    m_file.update(next);
+    emit toursChanged();
+    emit welcomeTourChanged();
 }
 
 QString AppSettings::acknowledgedCrash() const
