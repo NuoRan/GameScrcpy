@@ -7683,6 +7683,7 @@ void DeviceManager::syncCompanion(Row& row)
         pushCompanionSettings(row);
         return;
     }
+    retireEndedCompanions();
     if (std::ranges::any_of(m_endingCompanions,
                             [&row](const EndingCompanion& ending) { return ending.deviceId == row.deviceId; })) {
         return;
@@ -7729,6 +7730,20 @@ void DeviceManager::stopCompanion(Row& row)
     row.companion->stop();
     m_endingCompanions.push_back(
         {.ticket = row.companionTicket, .deviceId = row.deviceId, .link = std::move(row.companion)});
+    row.companionTicket = 0;
+    retireEndedCompanions();
+}
+
+void DeviceManager::retireEndedCompanions()
+{
+    for (EndingCompanion& ending : m_endingCompanions) {
+        if (ending.link == nullptr || !ending.link->ended()) {
+            continue;
+        }
+        std::unique_ptr<CompanionLink> done = std::move(ending.link);
+        base::Reaper::shared().retire(std::move(done), "a companion link that has ended");
+    }
+    std::erase_if(m_endingCompanions, [](const EndingCompanion& ending) { return ending.link == nullptr; });
 }
 
 void DeviceManager::syncCompanionLan(Row& row)
@@ -7985,9 +8000,7 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
             return;
         }
         const QString deviceId = ending->deviceId;
-        std::unique_ptr<CompanionLink> done = std::move(ending->link);
-        m_endingCompanions.erase(ending);
-        base::Reaper::shared().retire(std::move(done), "a companion link that has ended");
+        retireEndedCompanions();
         for (Row& twin : m_rows) {
             if (!deviceId.isEmpty() && identityOf(twin) == deviceId) {
                 syncCompanion(twin);

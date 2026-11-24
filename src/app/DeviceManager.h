@@ -703,6 +703,7 @@ private:
     void resetInputAfterRestart(const QString& serial);
     void syncCompanion(Row& row);
     void stopCompanion(Row& row);
+    void retireEndedCompanions();
     void companionNotice(const QString& serial, quint64 ticket, const CompanionNotice& notice);
     void phoneCursorChanged(Row& row, const protocol::CursorState& cursor);
     [[nodiscard]] bool phoneStatusOn(const Row& row) const;

@@ -23,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <atomic>
 #include <vector>
 
 namespace gs::app {
@@ -141,6 +142,7 @@ public:
     void setSettings(const protocol::CompanionSettings& settings);
     void stop();
     void detachListener();
+    [[nodiscard]] bool ended() const noexcept { return m_ended.load(std::memory_order_acquire); }
 
 private:
     void run(const std::stop_token& stop);
@@ -182,6 +184,7 @@ private:
     std::condition_variable m_wake;
     std::condition_variable m_noticeDone;
     bool m_stopping = false;
+    std::atomic<bool> m_ended{false};
     bool m_hurry = false;
     int m_notifying = 0;
     bool m_installAllowed = false;
