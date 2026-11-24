@@ -957,9 +957,20 @@ int main(int argc, char* argv[])
         std::printf("two windows sharing the device: decoded %.1f, first window presented %.1f, second %.1f frames "
                     "per second\n",
                     decodedRate, firstRate, secondRate);
+        const bool bothReceived = slot->taken() > 0 && secondSlot->taken() > 0 && presentedSecondFrames > 0;
+        if (!bothReceived) {
+            std::fprintf(stderr,
+                         "a window sharing the device never showed a frame: the first window took %llu frames and "
+                         "presented %llu, the second took %llu and presented %llu\n",
+                         static_cast<unsigned long long>(slot->taken()),
+                         static_cast<unsigned long long>(presentedFrames),
+                         static_cast<unsigned long long>(secondSlot->taken()),
+                         static_cast<unsigned long long>(presentedSecondFrames));
+        }
+        bothPresent = bothReceived;
         if (graphics->warp()) {
-            std::printf("software rendering: the presentation rate of the two windows is printed, not judged\n");
-        } else {
+            std::printf("software rendering: whether both windows present is judged, their rate is only printed\n");
+        } else if (bothReceived) {
             constexpr double kWindowFloor = 0.9;
             bothPresent = firstRate >= kWindowFloor * decodedRate && secondRate >= kWindowFloor * decodedRate;
             if (!bothPresent) {
