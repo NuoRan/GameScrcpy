@@ -371,23 +371,23 @@ Item {
     ListView {
         id: list
 
-        function chainCard(card: Item, index: int) {
-            const first = TabOrder.firstStop(card)
-            const last = TabOrder.lastStop(card)
-            const before = index > 0 ? list.itemAtIndex(index - 1) : null
-            const after = index + 1 < list.count ? list.itemAtIndex(index + 1) : null
-            if (index === 0)
-                TabOrder.link(page.headerLast, first)
-            else if (before !== null)
-                TabOrder.link(TabOrder.lastStop(before), first)
-            TabOrder.link(last, after !== null ? TabOrder.firstStop(after) : TabOrder.firstStop(list.footerItem))
+        function cardAt(index: int): Item {
+            const card = list.itemAtIndex(index)
+            return card !== null && card !== undefined ? card : null
         }
 
-        function chainFooter() {
-            const first = TabOrder.firstStop(list.footerItem)
-            const last = list.count > 0 ? list.itemAtIndex(list.count - 1) : null
-            if (first !== null && last !== null)
-                TabOrder.link(TabOrder.lastStop(last), first)
+        function liveCards(): var {
+            const found = []
+            for (let index = 0; index < list.count; ++index) {
+                const card = list.cardAt(index)
+                if (card !== null)
+                    found.push(card)
+            }
+            return found
+        }
+
+        function relink() {
+            TabOrder.chain(page.headerLast, list.liveCards(), list.footerItem)
         }
 
         anchors.left: parent.left
@@ -406,12 +406,12 @@ Item {
         T.ScrollBar.vertical: ScrollBar {}
 
         onCountChanged: {
-            list.chainFooter()
+            list.relink()
             page.settlePairing()
             page.settleNetwork()
         }
         onFooterItemChanged: {
-            list.chainFooter()
+            list.relink()
             page.settlePairing()
             page.settleNetwork()
         }
@@ -431,7 +431,44 @@ Item {
             width: ListView.view.width
             onCaptureSettingsRequested: captureSheet.show(deviceCard.serial)
             onCaptureAssignRequested: assignDialog.show(deviceCard.serial, deviceCard.capture)
-            Component.onCompleted: list.chainCard(deviceCard, deviceCard.index)
+            onIndexChanged: list.relink()
+            Component.onCompleted: list.relink()
+        }
+
+        Connections {
+            target: list.contentItem
+
+            function onChildrenChanged() {
+                list.relink()
+            }
+        }
+
+        Connections {
+            target: list.model
+
+            function onDataChanged() {
+                list.relink()
+            }
+
+            function onRowsInserted() {
+                list.relink()
+            }
+
+            function onRowsRemoved() {
+                list.relink()
+            }
+
+            function onRowsMoved() {
+                list.relink()
+            }
+
+            function onLayoutChanged() {
+                list.relink()
+            }
+
+            function onModelReset() {
+                list.relink()
+            }
         }
 
         header: Item {
