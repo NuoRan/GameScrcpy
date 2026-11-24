@@ -1153,6 +1153,7 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
     CHECK(session.send(touchFrame(protocol::TouchAction::Move, 101, 200)));
 
     int acceptedMoves = 0;
+    std::vector<std::uint16_t> acceptedAt;
     bool refusedAtLeastOnce = false;
     const auto deadline = std::chrono::steady_clock::now() + 5s;
     for (int i = 0; i < 20000 && std::chrono::steady_clock::now() < deadline; ++i) {
@@ -1161,6 +1162,7 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
             REQUIRE_MESSAGE(!refusedAtLeastOnce,
                             "a move was taken after one had been refused while the writer was stalled");
             ++acceptedMoves;
+            acceptedAt.push_back(x);
             continue;
         }
         refusedAtLeastOnce = true;
@@ -1195,7 +1197,7 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
         const auto* taken = std::get_if<protocol::TouchFrame>(&sent[2 + index]);
         REQUIRE(taken != nullptr);
         CHECK(taken->points[0].action == protocol::TouchAction::Move);
-        CHECK(taken->points[0].x == static_cast<std::uint16_t>(110 + index));
+        CHECK(taken->points[0].x == acceptedAt[index]);
     }
     const std::size_t after = 2 + static_cast<std::size_t>(acceptedMoves);
     const auto* tapDown = std::get_if<protocol::TouchFrame>(&sent[after]);
