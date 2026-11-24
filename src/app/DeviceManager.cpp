@@ -8079,6 +8079,8 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
                                              : ", waiting for the overlay permission"));
         if (notice.overlayState == protocol::OverlayStatus::Failed) {
             companionOverlayFailed(row, notice);
+        } else {
+            row.companionOverlayProblem.clear();
         }
         row.shotTicket = ticket;
         row.shotPending = 0;
@@ -8113,8 +8115,11 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
     case CompanionEvent::OverlayChanged:
         if (notice.overlayState == protocol::OverlayStatus::Failed) {
             companionOverlayFailed(row, notice);
-        } else if (notice.overlay && !row.companionOverlay && mirror != nullptr && row.companionCursor) {
-            mirror->showToast(tr("The cursor now shows on the phone"), QStringLiteral("mouse-pointer-click"));
+        } else {
+            row.companionOverlayProblem.clear();
+            if (notice.overlay && !row.companionOverlay && mirror != nullptr && row.companionCursor) {
+                mirror->showToast(tr("The cursor now shows on the phone"), QStringLiteral("mouse-pointer-click"));
+            }
         }
         row.companionOverlay = notice.overlay;
         followCompanionTurn(row, notice);
