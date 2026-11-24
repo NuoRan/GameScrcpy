@@ -114,6 +114,7 @@ constexpr int kKeySleep = 223;
 constexpr quint64 kTaskGestureSlots = 255;
 constexpr int kTaskGestureShift = 56;
 constexpr std::uint32_t kScreenshotRequests = 0x80000000U;
+constexpr quint64 kReadAskRequests = quint64{1} << 62;
 constexpr int kTileGap = 8;
 
 bool active(session::SessionPhase phase)
@@ -175,10 +176,14 @@ QString problemText(StatusProblem problem)
     return {};
 }
 
+QString appDisplaySerialOf(const QString& host, int number)
+{
+    return QStringLiteral("%1#%2").arg(host).arg(number);
+}
+
 bool isWireless(const QString& serial)
 {
-    return !serial.startsWith(u"emulator-") && !serial.startsWith(u"box:") && !serial.startsWith(u"via:") &&
-           (serial.contains(u':') || serial.contains(u"._adb-tls-connect._tcp"));
+    return !serial.startsWith(u"emulator-") && (serial.contains(u':') || serial.contains(u"._adb-tls-connect._tcp"));
 }
 
 session::TransportChoice defaultTransportFor(const QString& serial)
@@ -855,14 +860,15 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case HostRole:
         return row.host;
     case FactsRole: {
-        const QString attachment = row.demo != nullptr                  ? QStringLiteral("demo")
-                                   : row.capture != nullptr             ? QStringLiteral("capture")
-                                   : row.provided.has_value()           ? QStringLiteral("touch-box")
-                                   : row.transported.has_value()        ? QStringLiteral("transport")
-                                   : row.aoaOnly                        ? QStringLiteral("aoa")
-                                   : row.serial.startsWith(u"emulator-") ? QStringLiteral("emulator")
-                                   : isWireless(row.serial)             ? QStringLiteral("wireless-adb")
-                                                                        : QStringLiteral("usb");
+        const QString attachment = row.serial.startsWith(u"emulator-") ? QStringLiteral("emulator")
+                                   : row.source == RowSource::Demo          ? QStringLiteral("demo")
+                                   : row.source == RowSource::Capture       ? QStringLiteral("capture")
+                                   : row.source == RowSource::Provided      ? QStringLiteral("touch-box")
+                                   : row.source == RowSource::Transported   ? QStringLiteral("transport")
+                                   : row.source == RowSource::Aoa           ? QStringLiteral("aoa")
+                                   : row.source == RowSource::AppDisplay    ? QStringLiteral("app-display")
+                                   : isWireless(row.serial)                 ? QStringLiteral("wireless-adb")
+                                                                            : QStringLiteral("usb");
         QVariantMap facts{{QStringLiteral("android"), row.androidRelease}, {QStringLiteral("attachment"), attachment}};
         if (phase == session::SessionPhase::Streaming && row.link) {
             const bool direct = *row.link == session::TransportKind::WifiDirect;
@@ -1824,6 +1830,7 @@ bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
     row.demoNumber = number;
+    row.source = RowSource::Demo;
     row.session = {session::SessionPhase::Streaming, std::nullopt};
     row.demo = std::move(demo);
     row.demoChannel = std::make_shared<ControlChannel>();
@@ -3003,6 +3010,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         beginInsertRows({}, at, at);
         Row row;
         row.serial = serial;
+        row.source = RowSource::Adb;
         row.model = std::move(model);
         row.state = entry.state;
         row.reach = entry.state == adb::DeviceState::Device ? DeviceReach::Online : DeviceReach::Offline;
@@ -5089,7 +5097,7 @@ void DeviceManager::syncLogic(Row& row)
                 writeClipboardFor(serial, *runtime, request, text);
             });
     connect(row.logic.get(), &ScriptRuntime::inputWanted, this,
-            [this, serial, runtime = row.logic.get()] { askToRead(serial, *runtime, 0); });
+            [this, serial, runtime = row.logic.get()] { askToRead(serial, *runtime); });
     connect(row.logic.get(), &QObject::destroyed, this, [this, runtime = row.logic.get()] { dropReadAsk(runtime); });
     row.logic->setKeymapOn(keymapOf(row));
     row.logic->setForeground(row.foregroundApp, row.foregroundGame);
@@ -5498,7 +5506,10 @@ void DeviceManager::answerPrompt(const QString& serial, quint64 request, const Q
     if (m_extensionLogic != nullptr && m_extensionLogic->answerPrompt(request, json)) {
         return;
     }
-    if (answerRead(serial, request, json)) {
+    if ((request & kReadAskRequests) != 0) {
+        if (!answerRead(serial, request, json)) {
+            qWarning("a read request of %s was answered that is no longer waiting", qUtf8Printable(serial));
+        }
         return;
     }
     if (const quint64 number = request >> kTaskIdShift; number != 0) {
@@ -5560,7 +5571,7 @@ void DeviceManager::finishSave(Row& row, bool confirmed)
     }
 }
 
-void DeviceManager::askToRead(const QString& serial, ScriptRuntime& runtime, quint64 request)
+void DeviceManager::askToRead(const QString& serial, ScriptRuntime& runtime)
 {
     if (std::ranges::any_of(m_readAsks, [&runtime](const ReadAsk& ask) { return ask.runtime == &runtime; })) {
         return;
@@ -5569,6 +5580,7 @@ void DeviceManager::askToRead(const QString& serial, ScriptRuntime& runtime, qui
     if (mirror == nullptr) {
         return;
     }
+    const quint64 request = kReadAskRequests | m_nextReadAsk++;
     m_readAsks.push_back(ReadAsk{.runtime = &runtime, .serial = serial, .request = request, .mirror = mirror});
     const LogicSource& source = runtime.source();
     qInfo("logic %s on %s: asks to read the keys and the cursor", qUtf8Printable(source.name),
@@ -5583,13 +5595,10 @@ void DeviceManager::askToRead(const QString& serial, ScriptRuntime& runtime, qui
 
 bool DeviceManager::answerRead(const QString& serial, quint64 request, const QString& json)
 {
-    if ((request & ((quint64{1} << kTaskIdShift) - 1)) != 0) {
-        return false;
-    }
     const auto found = std::ranges::find_if(
         m_readAsks, [&](const ReadAsk& ask) { return ask.serial == serial && ask.request == request; });
     if (found == m_readAsks.end()) {
-        return true;
+        return false;
     }
     ScriptRuntime* runtime = found->runtime;
     m_readAsks.erase(found);
@@ -6226,7 +6235,7 @@ void DeviceManager::wireTask(TaskRun& run)
                 writeClipboardFor(serial, *runtime, request, text);
             });
     connect(runtime, &ScriptRuntime::inputWanted, this,
-            [this, serial, runtime, offset] { askToRead(serial, *runtime, offset); });
+            [this, serial, runtime] { askToRead(serial, *runtime); });
     connect(runtime, &QObject::destroyed, this, [this, runtime] { dropReadAsk(runtime); });
     connect(runtime, &ScriptRuntime::reported, this, [this, serial, number](const LogicReport& report) {
         m_logicConsole.append(serial, report);
@@ -7334,6 +7343,7 @@ void DeviceManager::usbChanged()
         Row row;
         row.serial = key;
         row.aoaOnly = true;
+        row.source = RowSource::Aoa;
         row.usb = usb;
         row.listed = true;
         row.reach = DeviceReach::Online;
@@ -9161,10 +9171,6 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
             });
     connect(controller, &SessionController::bulkRequestFailed, this,
             [this, serial](std::uint32_t requestId, protocol::ErrorCode code, const QString& message) {
-                if ((requestId & kScreenshotRequests) != 0) {
-                    finishScreenshot(requestId, {});
-                    return;
-                }
                 if (m_catalog != nullptr) {
                     m_catalog->requestFailed(serial, requestId, code, message);
                 }
@@ -9176,7 +9182,8 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
 void DeviceManager::openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop)
 {
     Row row;
-    row.serial = QStringLiteral("%1#%2").arg(phone.serial).arg(++m_appDisplays);
+    row.serial = appDisplaySerialOf(phone.serial, ++m_appDisplays);
+    row.source = RowSource::AppDisplay;
     row.host = phone.serial;
     row.appPackage = package;
     row.appLabel = label.isEmpty() ? package : label;
@@ -9565,6 +9572,7 @@ void DeviceManager::addCaptureRow(const QString& serial, const QString& name, co
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
     row.capture = std::move(state);
+    row.source = RowSource::Capture;
     m_rows.push_back(std::move(row));
     endInsertRows();
     qInfo("capture card plugged in: %s (%s)", qUtf8Printable(m_rows.back().name()), qUtf8Printable(serial));
@@ -11205,6 +11213,7 @@ void DeviceManager::syncProvided()
         row.serial = serial;
         row.deviceId = serial;
         row.provided = device;
+        row.source = RowSource::Provided;
         row.listed = listed;
         row.reach = listed ? DeviceReach::Online : DeviceReach::Offline;
         row.state = adb::DeviceState::Unknown;
@@ -11365,6 +11374,7 @@ void DeviceManager::addSourceRow(const QString& serial, const MediaSourceDevice&
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
     row.capture = std::move(state);
+    row.source = RowSource::Capture;
     m_rows.push_back(std::move(row));
     endInsertRows();
     qInfo("%s adds the picture %s to the devices page (%s)", qUtf8Printable(source.extensionName),
@@ -11617,6 +11627,7 @@ void DeviceManager::syncTransportPhones()
         row.serial = serial;
         row.deviceId = serial;
         row.transported = phone;
+        row.source = RowSource::Transported;
         row.listed = true;
         row.reach = DeviceReach::Online;
         row.state = adb::DeviceState::Unknown;

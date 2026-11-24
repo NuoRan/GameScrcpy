@@ -90,6 +90,8 @@ class ForegroundWatcher;
 
 namespace gs::app {
 
+enum class RowSource : std::uint8_t { Adb, Aoa, Capture, Provided, Transported, Demo, AppDisplay };
+
 class AppActions;
 enum class PackageAction : std::uint8_t;
 class AppCatalog;
@@ -506,6 +508,7 @@ private:
 
     struct Row {
         QString serial;
+        RowSource source = RowSource::Adb;
         QString model;
         adb::DeviceState state = adb::DeviceState::Unknown;
         DeviceReach reach = DeviceReach::Offline;
@@ -650,7 +653,7 @@ private:
     void askToSave(const QString& serial, ScriptRuntime& runtime, quint64 request, const QVariantList& changes,
                    std::shared_ptr<const input::Profile> profile);
     void finishSave(Row& row, bool confirmed);
-    void askToRead(const QString& serial, ScriptRuntime& runtime, quint64 request);
+    void DeviceManager::askToRead(const QString& serial, ScriptRuntime& runtime);
     [[nodiscard]] bool answerRead(const QString& serial, quint64 request, const QString& json);
     void dropReadAsk(const ScriptRuntime* runtime);
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);
@@ -878,6 +881,7 @@ private:
         QPointer<MirrorWindow> mirror;
     };
     std::vector<ReadAsk> m_readAsks;
+    quint64 m_nextReadAsk = 0;
     bool m_keyHints = true;
     std::unique_ptr<platform::ForegroundWatcher> m_foreground;
     std::unique_ptr<platform::TrayNotice> m_tray;
