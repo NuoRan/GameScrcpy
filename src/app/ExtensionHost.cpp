@@ -14,6 +14,7 @@
 #include <gs/base/BuildInfo.h>
 #include <gs/base/JsonNesting.h>
 #include <gs/base/Log.h>
+#include <gs/base/Reaper.h>
 #include <gs/ext/Archive.h>
 #include <gs/ext/Bundle.h>
 #include <gs/ext/Resolution.h>
@@ -1278,10 +1279,11 @@ QVariantList ExtensionHost::nativeBehaviors() const
 
 ExtensionHost::~ExtensionHost()
 {
-    m_installer.request_stop();
-    if (m_installer.joinable()) {
-        m_installer.join();
+    {
+        const std::scoped_lock lock(m_installGuard->mutex);
+        m_installGuard->alive = false;
     }
+    base::Reaper::shared().retireThread(m_installer, "an extension install");
     s_instance = nullptr;
 }
 
@@ -1944,7 +1946,7 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
     }
     m_installing = true;
     emit installingChanged();
-    m_installer = std::jthread([this, package = std::move(*package), root = m_roots.user,
+    m_installer = std::jthread([this, guard = m_installGuard, package = std::move(*package), root = m_roots.user,
                                 builtins = builtinReleases(m_extensions), scanner = m_scanner](
                                    const std::stop_token& stop) {
         std::optional<ext::Manifest> builtin;
@@ -1985,7 +1987,8 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
             refused  ? ext::InstalledExtension{{}, std::move(builtin), {}}
             : unsafe ? ext::InstalledExtension{{}, std::move(checked), {}}
                      : ext::installPackage(package, root, {}, stop);
-        if (stop.stop_requested()) {
+        const std::scoped_lock lock(guard->mutex);
+        if (!guard->alive || stop.stop_requested()) {
             return;
         }
         QMetaObject::invokeMethod(
@@ -2198,7 +2201,7 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
     }
     m_installing = true;
     emit installingChanged();
-    m_installer = std::jthread([this, archive = std::move(*local), root = m_roots.user,
+    m_installer = std::jthread([this, guard = m_installGuard, archive = std::move(*local), root = m_roots.user,
                                 builtins = builtinReleases(m_extensions), scanner = m_scanner](
                                    const std::stop_token& stop) {
         BundleWork work;
@@ -2241,10 +2244,11 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
             std::error_code error;
             fs::remove_all(staging, error);
         }
-        if (stop.stop_requested()) {
+        work.bundle = std::move(check.bundle);
+        const std::scoped_lock lock(guard->mutex);
+        if (!guard->alive || stop.stop_requested()) {
             return;
         }
-        work.bundle = std::move(check.bundle);
         QMetaObject::invokeMethod(
             this, [this, work = std::move(work)]() mutable { finishBundle(std::move(work)); }, Qt::QueuedConnection);
     });

@@ -5,6 +5,7 @@
 #include "unit/ext/PeImage.h"
 #include "unit/ext/TestFiles.h"
 
+#include <gs/base/Reaper.h>
 #include <gs/ext/Archive.h>
 #include <gs/ext/Bundle.h>
 #include <gs/ext/Minisign.h>
@@ -717,7 +718,15 @@ TEST_CASE("R11: destroying the extension host while a native scan runs returns b
     const auto before = std::chrono::steady_clock::now();
     host.reset();
     const auto spent = std::chrono::steady_clock::now() - before;
+    CHECK_FALSE(stopped.load());
+    {
+        const std::scoped_lock lock(mutex);
+        letGo = true;
+    }
+    released.notify_all();
+    CHECK_FALSE(gs::base::Reaper::shared().drain(kInstallTimeout).has_value());
 
+    CHECK(stopped.load());
     CHECK(spent < std::chrono::seconds(3));
     CHECK_FALSE(fs::exists(fixture.user / "alice.scan"));
 }

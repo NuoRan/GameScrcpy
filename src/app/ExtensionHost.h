@@ -29,6 +29,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
@@ -314,6 +315,11 @@ private:
     };
     std::map<std::string, Announced, std::less<>> m_announced;
     std::map<std::string, ext::PublisherKey, std::less<>> m_publishers;
+    struct InstallGuard {
+        std::mutex mutex;
+        bool alive = true;
+    };
+    std::shared_ptr<InstallGuard> m_installGuard = std::make_shared<InstallGuard>();
     std::jthread m_installer;
 };
 
