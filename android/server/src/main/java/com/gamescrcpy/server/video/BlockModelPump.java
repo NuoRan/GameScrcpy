@@ -4,12 +4,13 @@ import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 final class BlockModelPump {
 
     static final long REPEAT_NANOS = 100_000_000L;
-    static final long MAX_JITTER_US = 2_000;
-    static final int MAX_SLOTS = 64;
+    static final int JITTER_SHARE = 4;
 
     interface Image {
         long timestampNanos();
@@ -73,8 +74,8 @@ final class BlockModelPump {
     private final Runner input;
     private final Timer timer;
     private final Clock clock;
-    private final Sent[] slotImages = new Sent[MAX_SLOTS];
-    private final boolean[] slotKnown = new boolean[MAX_SLOTS];
+    private final TreeMap<Integer, Sent> slotImages = new TreeMap<>();
+    private final TreeSet<Integer> freeSlots = new TreeSet<>();
     private final int maxInFlight;
     private final long minIntervalUs;
     private final ArrayDeque<Sent> awaiting = new ArrayDeque<>();
@@ -143,16 +144,15 @@ final class BlockModelPump {
 
     void slotAvailable(int slot) {
         synchronized (lock) {
-            if (closed || stopped || slot < 0 || slot >= MAX_SLOTS) {
+            if (closed || stopped || slot < 0) {
                 return;
             }
-            slotKnown[slot] = true;
-            final Sent previous = slotImages[slot];
+            final Sent previous = slotImages.remove(slot);
             if (previous != null) {
-                slotImages[slot] = null;
                 --inFlight;
                 awaiting.addLast(previous);
             }
+            freeSlots.add(slot);
             scheduleDrainLocked();
         }
     }
@@ -281,7 +281,7 @@ final class BlockModelPump {
                 }
             }
             final List<Held> held = new ArrayList<>();
-            for (Sent sent : slotImages) {
+            for (Sent sent : slotImages.values()) {
                 if (sent != null && !held.contains(sent.held)) {
                     held.add(sent.held);
                 }
@@ -301,9 +301,8 @@ final class BlockModelPump {
             for (Held one : held) {
                 images.add(one.image);
             }
-            for (int i = 0; i < slotImages.length; ++i) {
-                slotImages[i] = null;
-            }
+            slotImages.clear();
+            freeSlots.clear();
             awaiting.clear();
             inFlight = 0;
             pending = null;
@@ -345,7 +344,7 @@ final class BlockModelPump {
             desiredMinUs = ptsUs + minIntervalUs;
             return false;
         }
-        if (ptsUs < desiredMinUs - MAX_JITTER_US) {
+        if (ptsUs < desiredMinUs - jitterToleranceUs()) {
             return true;
         }
         if (ptsUs >= desiredMinUs + minIntervalUs) {
@@ -358,6 +357,10 @@ final class BlockModelPump {
 
     private long nextPtsLocked(long ptsUs) {
         return ptsUs > lastSentPtsUs ? ptsUs : lastSentPtsUs + 1;
+    }
+
+    private long jitterToleranceUs() {
+        return minIntervalUs / JITTER_SHARE;
     }
 
     private void scheduleDrainLocked() {
@@ -393,7 +396,7 @@ final class BlockModelPump {
                 }
                 ptsUs = nextPtsLocked(fresh ? candidate.ptsUs : clock.nowNanos() / 1000);
                 sent = new Sent(candidate.retain(), ptsUs);
-                slotImages[slot] = sent;
+                slotImages.put(slot, sent);
                 ++inFlight;
                 lastSentPtsUs = ptsUs;
                 if (fresh) {
@@ -411,8 +414,8 @@ final class BlockModelPump {
             synchronized (lock) {
                 queueing = false;
                 if (!accepted) {
-                    if (slotImages[slot] == sent) {
-                        slotImages[slot] = null;
+                    if (slotImages.get(slot) == sent) {
+                        slotImages.remove(slot);
                         --inFlight;
                         sent.held.release();
                     }
@@ -429,15 +432,10 @@ final class BlockModelPump {
     }
 
     private int freeSlotLocked() {
-        if (inFlight >= maxInFlight) {
+        if (inFlight >= maxInFlight || freeSlots.isEmpty()) {
             return -1;
         }
-        for (int i = 0; i < slotImages.length; ++i) {
-            if (slotKnown[i] && slotImages[i] == null) {
-                return i;
-            }
-        }
-        return -1;
+        return freeSlots.pollFirst();
     }
 
     private boolean repeatDueLocked() {

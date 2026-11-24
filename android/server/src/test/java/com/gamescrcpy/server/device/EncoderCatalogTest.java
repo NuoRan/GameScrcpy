@@ -82,6 +82,17 @@ class EncoderCatalogTest {
     }
 
     @Test
+    void r11AnEncoderWhoseNameOnlyMentionsSecureInTheMiddleIsKept() {
+        final List<Encoder> encoders = EncoderCatalog.select(List.of(
+                encoder("c2.vendor.secure.encoder", true, "video/avc"),
+                encoder("c2.mtk.avc.encoder.secure", true, "video/avc"),
+                encoder("c2.mtk.avc.encoder", true, "video/avc")));
+        assertEquals(List.of(
+                new Encoder(VideoCodec.H264, "c2.vendor.secure.encoder", true),
+                new Encoder(VideoCodec.H264, "c2.mtk.avc.encoder", true)), encoders);
+    }
+
+    @Test
     void r10TheHighestHighProfileLevelIsPickedFromTheEncodersProfileLevels() {
         final int high = MediaCodecInfo.CodecProfileLevel.AVCProfileHigh;
         final int main = MediaCodecInfo.CodecProfileLevel.AVCProfileMain;

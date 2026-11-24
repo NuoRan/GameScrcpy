@@ -1,10 +1,13 @@
 package com.gamescrcpy.server.video;
 
 import com.gamescrcpy.protocol.Enums.VideoCodec;
+import com.gamescrcpy.server.Log;
 import com.gamescrcpy.server.device.EncoderCatalog;
 import com.gamescrcpy.server.device.EncoderCatalog.Encoder;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class EncoderLadder {
 
@@ -25,6 +28,8 @@ public final class EncoderLadder {
     private final List<List<Encoder>> rungs = new ArrayList<>();
     private final int maxSize;
     private final SizeSupport support;
+    private final Set<String> skippedEncoders = new LinkedHashSet<>();
+    private final List<String> skipped = new ArrayList<>();
     private int codecIndex;
     private int encoderIndex;
     private int sizeIndex;
@@ -83,15 +88,23 @@ public final class EncoderLadder {
                 candidates.add(VideoSize.fit(displayWidth, displayHeight, longSide, 16));
             }
         }
-        final List<VideoSize> sizes = pick(candidates, encoder, true);
-        return sizes.isEmpty() ? pick(candidates, encoder, false) : sizes;
+        final List<VideoSize> sizes = pick(candidates, encoder);
+        if (sizes.isEmpty() && skippedEncoders.add(encoder.name())) {
+            final String problem = encoder.name() + " declares support for none of " + candidates;
+            skipped.add(problem);
+            Log.w(problem + "; the video does not use it");
+        }
+        return sizes;
     }
 
-    private List<VideoSize> pick(List<VideoSize> candidates, Encoder encoder, boolean declaredOnly) {
+    String skippedSizes() {
+        return skipped.isEmpty() ? "" : String.join("; ", skipped);
+    }
+
+    private List<VideoSize> pick(List<VideoSize> candidates, Encoder encoder) {
         final List<VideoSize> sizes = new ArrayList<>();
         for (VideoSize size : candidates) {
-            if (sizes.size() < MAX_SIZES_PER_ENCODER && !sizes.contains(size)
-                    && (!declaredOnly || declared(encoder, size))) {
+            if (sizes.size() < MAX_SIZES_PER_ENCODER && !sizes.contains(size) && declared(encoder, size)) {
                 sizes.add(size);
             }
         }

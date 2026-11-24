@@ -83,8 +83,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         this.blockInput = blockInput;
     }
 
-    static boolean blockModelWanted(String encoder, int choice, int sdkInt, int peakFps) {
-        if (choice == Options.BLOCK_INPUT_OFF || sdkInt < Build.VERSION_CODES.R || !encoder.startsWith("c2.")) {
+    static boolean blockModelWanted(int choice, int sdkInt, int peakFps) {
+        if (choice == Options.BLOCK_INPUT_OFF || sdkInt < Build.VERSION_CODES.R) {
             return false;
         }
         return choice == Options.BLOCK_INPUT_ON || peakFps > INPUT_SURFACE_FPS_LIMIT;
@@ -104,8 +104,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         final int intervalSeconds = keyFrameIntervalSeconds(keyFramesOnRequest);
         final String blockModelProblem;
         if (blockModelAllowed
-                && blockModelWanted(attempt.encoder(), blockInput, Build.VERSION.SDK_INT,
-                        peakFrameRate(display, settings))) {
+                && blockModelWanted(blockInput, Build.VERSION.SDK_INT, peakFrameRate(display, settings))) {
             final BlockAttempt block = openBlockModel(attempt, display, settings, keyFramesOnRequest, intervalSeconds);
             if (block.session() != null) {
                 return block.session();

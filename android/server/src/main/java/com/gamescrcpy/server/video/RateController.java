@@ -35,7 +35,6 @@ final class RateController {
     private boolean lastLoaded;
     private VideoPriority priority = VideoPriority.BALANCED;
     private int qualityStrikes;
-    private boolean bitrateHeld;
 
     RateController(long ceiling) {
         this.ceiling = ceiling;
@@ -90,19 +89,6 @@ final class RateController {
         sentAverageBps = -1;
         receivedAverageBps = -1;
         capacityBps = -1;
-        bitrateHeld = false;
-    }
-
-    void holdBitrate() {
-        bitrateHeld = true;
-    }
-
-    void releaseBitrate() {
-        bitrateHeld = false;
-    }
-
-    boolean bitrateHeld() {
-        return bitrateHeld;
     }
 
     long report(ReceiverReport report, long nowUs, long sendQueueUs, long sentBytes) {
@@ -136,38 +122,36 @@ final class RateController {
         lastReceivedBps = receivedBps;
         lastLoaded = loaded;
         long next = rate;
-        if (!bitrateHeld) {
-            if (priority == VideoPriority.QUALITY) {
-                if (report.frames > 0 && receiverUs > QUALITY_SEVERE_US) {
-                    ++qualityStrikes;
-                } else {
-                    qualityStrikes = 0;
+        if (priority == VideoPriority.QUALITY) {
+            if (report.frames > 0 && receiverUs > QUALITY_SEVERE_US) {
+                ++qualityStrikes;
+            } else {
+                qualityStrikes = 0;
+            }
+            if (qualityStrikes >= QUALITY_STRIKES) {
+                qualityStrikes = 0;
+                next = Math.max(qualityFloor(), rate * 3 / 4);
+            } else if (report.frames > 0 && receiverUs < QUIET_US && rate < ceiling) {
+                next = Math.min(ceiling, rate + Math.max(rate * 8 / 100, MIN_STEP_BPS));
+            }
+        } else if (overuse) {
+            if (!holding || loaded && rate > carriedBps * 95 / 100) {
+                long target = rate * 85 / 100;
+                if (loaded) {
+                    final long share = Math.max(50, Math.min(90, 100 - queueingUs / 10_000));
+                    target = Math.min(target, carriedBps * share / 100);
+                    capacityBps = carriedBps;
                 }
-                if (qualityStrikes >= QUALITY_STRIKES) {
-                    qualityStrikes = 0;
-                    next = Math.max(qualityFloor(), rate * 3 / 4);
-                } else if (report.frames > 0 && receiverUs < QUIET_US && rate < ceiling) {
-                    next = Math.min(ceiling, rate + Math.max(rate * 8 / 100, MIN_STEP_BPS));
-                }
-            } else if (overuse) {
-                if (!holding || loaded && rate > carriedBps * 95 / 100) {
-                    long target = rate * 85 / 100;
-                    if (loaded) {
-                        final long share = Math.max(50, Math.min(90, 100 - queueingUs / 10_000));
-                        target = Math.min(target, carriedBps * share / 100);
-                        capacityBps = carriedBps;
-                    }
-                    next = Math.max(floor(), Math.max(rate / 2, target));
-                }
-            } else if (queueingUs < QUIET_US && report.frames > 0 && !holding && rate < ceiling
-                    && sentAverageBps * 100 >= rate * PROBE_SHARE) {
-                final boolean near = capacityBps > 0 && rate >= capacityBps * 9 / 10;
-                final long step = near ? Math.max(rate / 40, MIN_STEP_BPS / 4)
-                        : Math.max(rate * 8 / 100, MIN_STEP_BPS);
-                next = Math.min(ceiling, rate + step);
-                if (capacityBps > 0 && next > capacityBps * 115 / 100) {
-                    capacityBps = -1;
-                }
+                next = Math.max(floor(), Math.max(rate / 2, target));
+            }
+        } else if (queueingUs < QUIET_US && report.frames > 0 && !holding && rate < ceiling
+                && sentAverageBps * 100 >= rate * PROBE_SHARE) {
+            final boolean near = capacityBps > 0 && rate >= capacityBps * 9 / 10;
+            final long step = near ? Math.max(rate / 40, MIN_STEP_BPS / 4)
+                    : Math.max(rate * 8 / 100, MIN_STEP_BPS);
+            next = Math.min(ceiling, rate + step);
+            if (capacityBps > 0 && next > capacityBps * 115 / 100) {
+                capacityBps = -1;
             }
         }
         if (next != rate) {

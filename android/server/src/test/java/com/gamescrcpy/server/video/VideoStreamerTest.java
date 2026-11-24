@@ -234,6 +234,21 @@ class VideoStreamerTest {
     }
 
     @Test
+    void r11AnEncoderWhoseSizesAreAllUndeclaredIsNamedInTheFailure() throws Exception {
+        streamer = new VideoStreamer(factory, List.of(FakeEncoding.AVC_HW), (e, w, h) -> false, displays, channel,
+                new SessionCounter(), listener, settings(VideoCodec.H264), false, TimeUnit.SECONDS.toNanos(1));
+        thread = new Thread(streamer, "test-video");
+        thread.start();
+
+        final String notice = listener.nextNotice();
+        assertTrue(notice.startsWith("error encoderFailure: no video encoder works on this device; "),
+                notice);
+        assertTrue(notice.contains("avc.hw declares support for none of [1080x2400"), notice);
+        assertTrue(notice.endsWith("]; the video does not use it"), notice);
+        awaitEnd();
+    }
+
+    @Test
     void noFirstFrameDeadlineWhileTheDisplayIsOff() throws Exception {
         displays.current.set(FakeEncoding.display(1080, 2400, 0, false));
         final Script silent = new Script();

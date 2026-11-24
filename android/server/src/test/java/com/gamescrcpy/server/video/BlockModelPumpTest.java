@@ -454,7 +454,7 @@ class BlockModelPumpTest {
     }
 
     @Test
-    void adr0118FramesWithinTwoMillisecondsOfTheRateLimitAreKept() {
+    void adr0118FramesAtTheRateLimitsIntervalAreKept() {
         final BlockModelPump pump = pump(120);
         pump.slotAvailable(0);
         final long[] offsetsUs = {0, 8_300, 16_700, 24_950, 33_400, 41_600};
@@ -484,6 +484,53 @@ class BlockModelPumpTest {
         pump.slotAvailable(5);
         pump.frame(new FakeImage(FRAME_NANOS));
         assertEquals(List.of(5), slots);
+    }
+
+    @Test
+    void r11ASlotAboveTheOldSixtyFourCapIsUsedLikeAnyOther() {
+        final BlockModelPump pump = pump(0);
+        pump.slotAvailable(130);
+        pump.frame(new FakeImage(FRAME_NANOS));
+        assertEquals(List.of(130), slots);
+
+        pump.slotAvailable(130);
+        assertTrue(pump.output(EncodingSession.Kind.FRAME, ByteBuffer.allocate(4), 1_000_000, 1_000, false, 1, null,
+                false));
+    }
+
+    @Test
+    void r11AFrameGoesOnlyToASlotTheEncoderOfferedAndGaveBack() {
+        final BlockModelPump pump = pump(0);
+        pump.frame(new FakeImage(FRAME_NANOS));
+        assertEquals(List.of(), slots, "no slot was offered yet");
+
+        pump.slotAvailable(2);
+        assertEquals(List.of(2), slots, "the frame went to a slot the encoder never offered");
+        pump.slotAvailable(0);
+        pump.frame(new FakeImage(FRAME_NANOS + 8_000_000L));
+        assertEquals(List.of(2, 0), slots, "an offered slot stayed unused");
+    }
+
+    @Test
+    void r11TheJitterToleranceFollowsTheFrameIntervalInsteadOfAFixedTwoMilliseconds() {
+        final BlockModelPump slow = pump(30);
+        slow.slotAvailable(0);
+        slow.frame(new FakeImage(FRAME_NANOS));
+        slow.slotAvailable(0);
+        slow.frame(new FakeImage(FRAME_NANOS + 28_000_000L));
+        assertEquals(2, slots.size(), "a frame 28 ms after one of a 33 ms interval was dropped by a fixed 2 ms tolerance");
+        assertEquals(0, slow.droppedFrames());
+    }
+
+    @Test
+    void r11AShortFrameIntervalToleratesLessThanAFixedTwoMilliseconds() {
+        final BlockModelPump fast = pump(240);
+        fast.slotAvailable(0);
+        fast.frame(new FakeImage(FRAME_NANOS));
+        fast.slotAvailable(0);
+        fast.frame(new FakeImage(FRAME_NANOS + 2_500_000L));
+        assertEquals(1, slots.size(), "a frame 2.5 ms after one of a 4.2 ms interval is a quarter early, so it is dropped");
+        assertEquals(1, fast.droppedFrames());
     }
 
     @Test

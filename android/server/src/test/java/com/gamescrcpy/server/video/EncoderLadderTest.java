@@ -58,9 +58,17 @@ class EncoderLadderTest {
     }
 
     @Test
-    void capabilitiesRulingOutEverySizeAreIgnored() {
+    void r11AnEncoderThatDeclaresNoneOfTheSizesIsNotTried() {
+        final EncoderLadder ladder = new EncoderLadder(VideoCodec.H264, List.of(AVC_HW, AVC_SW), 0,
+                (e, w, h) -> e.name().equals("avc.sw"));
+        assertEquals(List.of("avc.sw@1080x2400", "avc.sw@864x1920", "avc.sw@720x1600"), walk(ladder, 1080, 2400));
+    }
+
+    @Test
+    void r11AnEncoderThatDeclaresNoSizeAtAllGivesTheLadderNothing() {
         final EncoderLadder ladder = new EncoderLadder(VideoCodec.H264, List.of(AVC_HW), 0, (e, w, h) -> false);
-        assertEquals(List.of("avc.hw@1080x2400", "avc.hw@864x1920", "avc.hw@720x1600"), walk(ladder, 1080, 2400));
+        assertEquals(List.of(), walk(ladder, 1080, 2400));
+        assertNull(ladder.current(1080, 2400));
     }
 
     @Test
