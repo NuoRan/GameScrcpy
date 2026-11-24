@@ -90,7 +90,7 @@ QString problemOf(const script::Report& report)
         return Converters::tr("it ran too long without waiting");
     }
     QString text = QString::fromStdString(report.message).simplified();
-    if (report.kind == script::ReportKind::ScriptFailed && text == toQString(scripthost::kStoppedText)) {
+    if (report.stop == script::StopReason::SandboxStopped) {
         return Converters::tr("its logic stopped unexpectedly");
     }
     static const QRegularExpression kind(QStringLiteral("^(Error: |[A-Za-z]+Error: (?=GS-API-))"));

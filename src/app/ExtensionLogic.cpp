@@ -39,9 +39,7 @@ QString pathText(const std::filesystem::path& path)
 
 bool sandboxStopped(const LogicReport& report)
 {
-    return report.kind == script::ReportKind::ScriptFailed &&
-           report.text == QLatin1StringView(scripthost::kStoppedText.data(),
-                                            static_cast<qsizetype>(scripthost::kStoppedText.size()));
+    return report.stop == script::StopReason::SandboxStopped;
 }
 
 QString tagged(const QString& extension, const QString& text)

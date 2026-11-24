@@ -6,6 +6,7 @@
 #include <gs/platform/AtomicFile.h>
 #include <gs/platform/TextReader.h>
 #include <gs/script/Resources.h>
+#include <gs/scripthost/RemoteLogicHost.h>
 
 #include <doctest/doctest.h>
 
@@ -1876,6 +1877,22 @@ TEST_CASE("R10: a blueprint that could not be compiled says so from its report c
     other.location.module = "logic.gsbp";
     CHECK(problemTextOf(other, false) ==
           QStringLiteral("Logic error: The blueprint logic.gsbp could not be compiled"));
+}
+
+TEST_CASE("R11: a sandbox that stopped is known by its stop reason, so later words about it cannot hide it")
+{
+    const Application application;
+    script::Report stopped;
+    stopped.kind = script::ReportKind::ScriptFailed;
+    stopped.stop = script::StopReason::SandboxStopped;
+    stopped.message = scripthost::kStoppedText + " (watchdog)";
+    CHECK(problemTextOf(stopped, true) == QStringLiteral("The extension's logic stopped unexpectedly"));
+    CHECK(problemTextOf(stopped, false) != QStringLiteral("The extension's logic stopped unexpectedly"));
+
+    script::Report failed;
+    failed.kind = script::ReportKind::ScriptFailed;
+    failed.message = scripthost::kStoppedText;
+    CHECK(problemTextOf(failed, true) != QStringLiteral("The extension's logic stopped unexpectedly"));
 }
 
 TEST_CASE("logic retunes a component on the phone's engine, offers the change to profile.save and puts it back when "

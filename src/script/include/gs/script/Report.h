@@ -36,6 +36,8 @@ enum class ReportKind : std::uint8_t {
 
 enum class StepMode : std::uint8_t { Continue, Over, Into, Out };
 
+enum class StopReason : std::uint8_t { None, SandboxStopped };
+
 struct SourceLocation {
     std::string module;
     int line = 0;
@@ -55,6 +57,7 @@ struct Report {
     std::string code;
     std::string subject;
     std::string message;
+    StopReason stop = StopReason::None;
     SourceLocation location;
     std::string stack;
     Microseconds duration{0};

@@ -973,6 +973,7 @@ void RemoteLogicHost::Impl::ended(std::uint64_t which)
     for (const script::ScriptId script : lost) {
         script::Report report{.kind = script::ReportKind::ScriptFailed, .level = log::Level::Error, .script = script};
         report.message = std::string(kStoppedText);
+        report.stop = script::StopReason::SandboxStopped;
         emit(report);
     }
 }
@@ -1003,6 +1004,7 @@ void RemoteLogicHost::Impl::fail(script::ScriptId script, const std::string& ent
 {
     script::Report report{.kind = script::ReportKind::ScriptFailed, .level = log::Level::Error, .script = script};
     report.message = std::move(text);
+    report.stop = script::StopReason::SandboxStopped;
     report.location.module = entry;
     emit(report);
 }

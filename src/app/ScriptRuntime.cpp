@@ -3289,7 +3289,7 @@ QString problemTextOf(const script::Report& report, bool sandboxed)
     if (report.kind == script::ReportKind::MemoryLimit) {
         return ScriptRuntime::tr("Logic error: it used too much memory and was stopped");
     }
-    if (sandboxed && report.kind == script::ReportKind::ScriptFailed && report.message == scripthost::kStoppedText) {
+    if (sandboxed && report.stop == script::StopReason::SandboxStopped) {
         return ScriptRuntime::tr("The extension's logic stopped unexpectedly");
     }
     const bool tooLong = report.kind == script::ReportKind::TaskInterrupted ||
@@ -3348,6 +3348,7 @@ void ScriptRuntime::announce(const script::Report& report)
     }
     emit reported(LogicReport{.kind = report.kind,
                               .level = failure ? log::Level::Error : report.level,
+                              .stop = report.stop,
                               .code = QString::fromStdString(report.code),
                               .text = text,
                               .file = module,
