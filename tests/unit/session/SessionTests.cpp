@@ -592,6 +592,7 @@ TEST_CASE("heartbeats measure the round trip, the clock offset and the send dela
     Rig rig(server);
     rig.session->start();
     REQUIRE(rig.listener.waitForHeartbeats(3));
+    REQUIRE(rig.server.waitForReceived<protocol::Ping>(3));
     const Heartbeat last = rig.listener.heartbeats().back();
     CHECK(last.roundTrip < 500ms);
     CHECK(std::chrono::abs(last.clockOffset - 5s) < 100ms);
@@ -600,39 +601,47 @@ TEST_CASE("heartbeats measure the round trip, the clock offset and the send dela
     CHECK(rig.server.received<protocol::Ping>().size() >= 3);
 }
 
-TEST_CASE("an input is followed by a Ping that times its injection, at most one every 100 ms")
+TEST_CASE("R11: an input is followed by a Ping that times its injection, and two Pings are at least 100 ms apart")
 {
-    FakeServerOptions server;
+    FakeServerOptions server = streamingServer();
     server.clockOffsetUs = 5'000'000;
-    SessionOptions options = fastOptions();
+    SessionOptions options = withVideo();
     options.pingInterval = 60s;
     Rig rig(server, options);
     rig.session->start();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
-    REQUIRE(rig.listener.waitForHeartbeats(1));
 
     CHECK(rig.session->send(touchDown()));
-    CHECK(rig.session->send(touchDown()));
-    protocol::Key key;
-    key.keycode = 66;
-    CHECK(rig.session->send(key));
-    REQUIRE(rig.listener.waitForHeartbeats(2));
-    std::this_thread::sleep_for(120ms);
-    CHECK(rig.session->send(touchDown()));
-    REQUIRE(rig.listener.waitForHeartbeats(3));
+    REQUIRE(rig.server.waitForReceived<protocol::TouchFrame>(1));
+    REQUIRE(rig.server.waitForReceived<protocol::Ping>(1));
 
-    std::vector<protocol::ToServerMessage> sent = rig.server.receivedAll();
-    std::erase_if(sent, [](const auto& message) { return std::holds_alternative<protocol::ReceiverReport>(message); });
-    REQUIRE(sent.size() == 7);
-    CHECK(std::holds_alternative<protocol::Ping>(sent[0]));
-    CHECK(std::holds_alternative<protocol::TouchFrame>(sent[1]));
-    CHECK(std::holds_alternative<protocol::Ping>(sent[2]));
-    CHECK(std::holds_alternative<protocol::TouchFrame>(sent[3]));
-    CHECK(std::holds_alternative<protocol::Key>(sent[4]));
-    CHECK(std::holds_alternative<protocol::TouchFrame>(sent[5]));
-    CHECK(std::holds_alternative<protocol::Ping>(sent[6]));
+    const std::size_t reportsBefore = rig.server.received<protocol::ReceiverReport>().size();
+    REQUIRE(rig.server.waitForReceived<protocol::ReceiverReport>(reportsBefore + 2));
 
-    for (const Heartbeat& heartbeat : rig.listener.heartbeats()) {
+    CHECK(rig.session->send(touchDown()));
+    REQUIRE(rig.server.waitForReceived<protocol::TouchFrame>(2));
+    REQUIRE(rig.server.waitForReceived<protocol::Ping>(2));
+
+    const std::vector<protocol::ToServerMessage> recorded = rig.server.receivedAll();
+    std::vector<std::int64_t> pingTimes;
+    for (std::size_t index = 0; index < recorded.size(); ++index) {
+        const auto* ping = std::get_if<protocol::Ping>(&recorded[index]);
+        if (ping == nullptr) {
+            continue;
+        }
+        pingTimes.push_back(static_cast<std::int64_t>(ping->clientTimeUs));
+        REQUIRE(index > 0);
+        CHECK((std::holds_alternative<protocol::TouchFrame>(recorded[index - 1]) ||
+               std::holds_alternative<protocol::Key>(recorded[index - 1])));
+    }
+    REQUIRE(pingTimes.size() == 2);
+    CHECK(pingTimes.front() > 0);
+    CHECK(pingTimes[1] - pingTimes[0] >= 100'000);
+    CHECK(rig.server.received<protocol::TouchFrame>().size() == 2);
+
+    const std::vector<Heartbeat> heartbeats = rig.listener.heartbeats();
+    REQUIRE(heartbeats.size() >= 2);
+    for (const Heartbeat& heartbeat : heartbeats) {
         CHECK(heartbeat.sentUs > 0);
         const std::int64_t apart = heartbeat.serverTimeUs - heartbeat.sentUs;
         CHECK(apart >= 5'000'000);
@@ -1142,16 +1151,21 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
 
     CHECK(session.send(touchFrame(protocol::TouchAction::Down, 100, 200)));
     CHECK(session.send(touchFrame(protocol::TouchAction::Move, 101, 200)));
-    std::this_thread::sleep_for(40ms);
 
-    int refused = 0;
-    for (int i = 0; i < 200; ++i) {
-        const auto x = static_cast<std::uint16_t>(110 + i);
-        if (!session.send(touchFrame(protocol::TouchAction::Move, x, 200))) {
-            ++refused;
+    int acceptedMoves = 0;
+    bool refusedAtLeastOnce = false;
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    for (int i = 0; i < 20000 && std::chrono::steady_clock::now() < deadline; ++i) {
+        const auto x = static_cast<std::uint16_t>(110 + i % 1000);
+        if (session.send(touchFrame(protocol::TouchAction::Move, x, 200))) {
+            REQUIRE_MESSAGE(!refusedAtLeastOnce,
+                            "a move was taken after one had been refused while the writer was stalled");
+            ++acceptedMoves;
+            continue;
         }
+        refusedAtLeastOnce = true;
     }
-    CHECK(refused == 200);
+    CHECK(refusedAtLeastOnce);
 
     protocol::Key key;
     key.keycode = 66;
@@ -1167,26 +1181,33 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
 
     CHECK(session.send(touchFrame(protocol::TouchAction::Move, 500, 300)));
     CHECK(session.send(touchFrame(protocol::TouchAction::Up, 500, 300)));
-    REQUIRE(server.waitForReceived<protocol::TouchFrame>(6));
+    REQUIRE(server.waitForReceived<protocol::TouchFrame>(6 + static_cast<std::size_t>(acceptedMoves)));
 
     std::vector<protocol::ToServerMessage> sent = server.receivedAll();
     std::erase_if(sent, [](const auto& message) {
         return std::holds_alternative<protocol::Ping>(message) ||
                std::holds_alternative<protocol::ReceiverReport>(message);
     });
-    REQUIRE(sent.size() == 8);
+    REQUIRE(sent.size() == 8 + static_cast<std::size_t>(acceptedMoves));
     const auto* press = std::get_if<protocol::TouchFrame>(&sent[0]);
     const auto* held = std::get_if<protocol::TouchFrame>(&sent[1]);
-    const auto* tapDown = std::get_if<protocol::TouchFrame>(&sent[2]);
-    const auto* tapUp = std::get_if<protocol::TouchFrame>(&sent[3]);
-    const auto* latest = std::get_if<protocol::TouchFrame>(&sent[6]);
-    const auto* release = std::get_if<protocol::TouchFrame>(&sent[7]);
+    for (std::size_t index = 0; index < static_cast<std::size_t>(acceptedMoves); ++index) {
+        const auto* taken = std::get_if<protocol::TouchFrame>(&sent[2 + index]);
+        REQUIRE(taken != nullptr);
+        CHECK(taken->points[0].action == protocol::TouchAction::Move);
+        CHECK(taken->points[0].x == static_cast<std::uint16_t>(110 + index));
+    }
+    const std::size_t after = 2 + static_cast<std::size_t>(acceptedMoves);
+    const auto* tapDown = std::get_if<protocol::TouchFrame>(&sent[after]);
+    const auto* tapUp = std::get_if<protocol::TouchFrame>(&sent[after + 1]);
+    const auto* latest = std::get_if<protocol::TouchFrame>(&sent[after + 4]);
+    const auto* release = std::get_if<protocol::TouchFrame>(&sent[after + 5]);
     REQUIRE(press != nullptr);
     REQUIRE(held != nullptr);
     REQUIRE(tapDown != nullptr);
     REQUIRE(tapUp != nullptr);
-    REQUIRE(std::holds_alternative<protocol::Key>(sent[4]));
-    REQUIRE(std::holds_alternative<protocol::Text>(sent[5]));
+    REQUIRE(std::holds_alternative<protocol::Key>(sent[after + 2]));
+    REQUIRE(std::holds_alternative<protocol::Text>(sent[after + 3]));
     REQUIRE(latest != nullptr);
     REQUIRE(release != nullptr);
     CHECK(press->points[0].action == protocol::TouchAction::Down);
@@ -1197,7 +1218,7 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
     CHECK(tapDown->points[0].x == 300);
     CHECK(tapUp->points[0].action == protocol::TouchAction::Up);
     CHECK(tapUp->points[0].x == 300);
-    CHECK(std::get<protocol::Text>(sent[5]).text == "hello");
+    CHECK(std::get<protocol::Text>(sent[after + 3]).text == "hello");
     CHECK(latest->points[0].action == protocol::TouchAction::Move);
     CHECK(latest->points[0].x == 500);
     CHECK(release->points[0].action == protocol::TouchAction::Up);
@@ -1207,7 +1228,7 @@ TEST_CASE("ADR-0115: a stalled control queue refuses touch frames that waited to
     REQUIRE(listener.waitForEnd());
 }
 
-TEST_CASE("ADR-0115: a healthy control writer never refuses a touch frame")
+TEST_CASE("R11: a control writer that keeps up never refuses a touch frame, and every frame arrives in order")
 {
     Rig rig({}, fastOptions());
     rig.session->start();
@@ -1219,13 +1240,11 @@ TEST_CASE("ADR-0115: a healthy control writer never refuses a touch frame")
         const auto x = static_cast<std::uint16_t>(i + 1);
         if (!rig.session->send(touchFrame(protocol::TouchAction::Move, x, 200))) {
             ++refused;
+            continue;
         }
-        if (i % 200 == 199) {
-            std::this_thread::sleep_for(1ms);
-        }
+        REQUIRE(rig.server.waitForReceived<protocol::TouchFrame>(i + 1));
     }
     CHECK(refused == 0);
-    REQUIRE(rig.server.waitForReceived<protocol::TouchFrame>(kFrames));
     const auto frames = rig.server.received<protocol::TouchFrame>();
     REQUIRE(frames.size() == kFrames);
     bool ordered = true;

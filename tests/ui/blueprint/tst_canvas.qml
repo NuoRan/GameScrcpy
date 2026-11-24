@@ -804,8 +804,8 @@ Item {
         function test_problemShowsTheBanner() {
             canvas.graph = mock.problemGraph()
             const banner = findChild(canvas, "bpProblem")
-            verify(banner.visible)
-            compare(banner.title, mock.problemGraph().problem)
+            tryVerify(() => banner !== null && banner.visible)
+            tryCompare(banner, "title", mock.problemGraph().problem)
         }
 
         function test_aWaitingNodeShowsItsClock() {
