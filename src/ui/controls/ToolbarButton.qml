@@ -12,6 +12,7 @@ T.AbstractButton {
     property bool selected: checked
     property bool compact: false
     property bool alert: false
+    property string tier: "always"
 
     readonly property color foreground: {
         if (selected)
@@ -21,6 +22,7 @@ T.AbstractButton {
 
     implicitWidth: compact ? Theme.size.toolbarChevron : Theme.size.toolbarButton
     implicitHeight: Theme.size.toolbarButton
+    readonly property bool available: true
     padding: 0
     hoverEnabled: true
     focusPolicy: Qt.TabFocus

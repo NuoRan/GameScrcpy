@@ -110,4 +110,28 @@ Item {
             spacing: Theme.space.xxs
         }
     }
+
+    readonly property var pieces: row.children
+    property real extensionWidth: 0
+
+    function widthOf(mode: string): real {
+        const limit = mode === "full" ? 2 : mode === "compact" ? 1 : 0
+        let total = 0
+        let shown = 0
+        for (const piece of pieces) {
+            const need = piece.tier ?? "always"
+            const rank = need === "compact" ? 1 : need === "tight" ? 2 : 0
+            if (rank > limit)
+                continue
+            if (piece.available === false)
+                continue
+            const width = piece.implicitWidth > 0 ? piece.implicitWidth : piece.width
+            if (width <= 0)
+                continue
+            total += width
+            ++shown
+        }
+        const extra = mode === "full" && extensionWidth > 0 ? extensionWidth + row.spacing : 0
+        return total + Math.max(0, shown - 1) * row.spacing + extra
+    }
 }

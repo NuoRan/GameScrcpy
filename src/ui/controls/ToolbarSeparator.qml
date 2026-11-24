@@ -5,6 +5,9 @@ Item {
     implicitWidth: Theme.size.stroke + 2 * Theme.space.xs
     implicitHeight: Theme.size.toolbarButton
 
+    property string tier: "always"
+    readonly property bool available: true
+
     Accessible.role: Accessible.Separator
 
     Rectangle {
