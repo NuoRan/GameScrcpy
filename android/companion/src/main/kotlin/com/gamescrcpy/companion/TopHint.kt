@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.util.Log
 import android.view.Display
 import android.view.Gravity
 import android.view.View
@@ -13,6 +14,8 @@ class TopHint(context: Context, private val onTap: () -> Unit) {
     private val windowContext = windowContextOf(context)
     private val windowManager = windowContext.getSystemService(WindowManager::class.java)
     private var shown: View? = null
+    private var refused = false
+    private var removalFailed = false
 
     fun show() {
         if (shown != null) {
@@ -42,6 +45,10 @@ class TopHint(context: Context, private val onTap: () -> Unit) {
         try {
             windowManager.addView(pill, params)
         } catch (e: RuntimeException) {
+            if (!refused) {
+                refused = true
+                Log.w(TAG, "the typing hint cannot be shown over other apps", e)
+            }
             return
         }
         shown = pill
@@ -59,11 +66,15 @@ class TopHint(context: Context, private val onTap: () -> Unit) {
         try {
             windowManager.removeViewImmediate(view)
         } catch (e: RuntimeException) {
-            return
+            if (!removalFailed) {
+                removalFailed = true
+                Log.w(TAG, "the typing hint could not be taken off the screen", e)
+            }
         }
     }
 
     private companion object {
+        const val TAG = "GameScrcpy"
         const val TITLE = "GameScrcpy typing hint"
         const val PILL_RADIUS = 999f
 
