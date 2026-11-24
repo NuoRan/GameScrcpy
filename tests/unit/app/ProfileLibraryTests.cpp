@@ -203,7 +203,7 @@ TEST_CASE("importing copies usable profiles under a free name and refuses the re
     QStringList discarded;
     ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
     int entries = 0;
-    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&entries] { ++entries; });
+    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&entries](const QStringList&) { ++entries; });
 
     const QVariantMap result = library.importFiles({QUrl::fromLocalFile(source.filePath(QStringLiteral("shooter.json"))),
                                                     QUrl::fromLocalFile(source.filePath(QStringLiteral("broken.json"))),
@@ -284,6 +284,42 @@ TEST_CASE("reloading notices a profile whose file changed")
     CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("Driving"));
 }
 
+TEST_CASE("R11: a reload names the profiles that appeared, went away or changed")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    write(dir.filePath(QStringLiteral("racer.json")), kRacer);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+    QStringList touched;
+    QObject::connect(&library, &ProfileLibrary::entriesChanged,
+                     [&touched](const QStringList& changed) { touched.append(changed); });
+
+    library.reload();
+    CHECK(touched.isEmpty());
+
+    write(dir.filePath(QStringLiteral("shooter.json")), kDriving);
+    library.reload();
+    CHECK(touched == QStringList{QStringLiteral("shooter")});
+
+    touched.clear();
+    write(dir.filePath(QStringLiteral("general.json")), kGeneral);
+    library.reload();
+    CHECK(touched == QStringList{QStringLiteral("general")});
+
+    touched.clear();
+    CHECK(QFile::remove(dir.filePath(QStringLiteral("racer.json"))));
+    library.reload();
+    CHECK(touched == QStringList{QStringLiteral("racer")});
+
+    touched.clear();
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    library.reload();
+    CHECK(touched == QStringList{QStringLiteral("shooter")});
+}
+
 TEST_CASE("saving writes the edited profile over its file and announces the change")
 {
     const Application app;
@@ -318,7 +354,7 @@ TEST_CASE("R9: a profile is renamed in its own file and keeps its id and file na
     ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
     int announced = 0;
     QStringList changed;
-    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&announced] { ++announced; });
+    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&announced](const QStringList&) { ++announced; });
     QObject::connect(&library, &ProfileLibrary::profileChanged, [&changed](const QString& id) { changed.append(id); });
 
     CHECK(library.rename(QStringLiteral("shooter"), QStringLiteral("  Aim trainer  ")));
@@ -1038,7 +1074,7 @@ TEST_CASE("a profile folder copied in while running shows up once its profile.js
     QStringList discarded;
     ProfileLibrary library(dir.path().toStdWString(), deletingFolders(discarded));
     int reloads = 0;
-    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&reloads] { ++reloads; });
+    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&reloads](const QStringList&) { ++reloads; });
     const auto settle = [](const std::function<bool()>& done) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while (!done() && std::chrono::steady_clock::now() < deadline) {

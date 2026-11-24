@@ -170,7 +170,7 @@ TEST_CASE("a profile made from a template is written to the library with its nam
     REQUIRE(dir.isValid());
     ProfileLibrary library(dir.path().toStdWString(), deleting());
     int entries = 0;
-    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&entries] { ++entries; });
+    QObject::connect(&library, &ProfileLibrary::entriesChanged, [&entries](const QStringList&) { ++entries; });
 
     const QString shooter = library.createFromTemplate(QStringLiteral("shooter"), QStringLiteral("  My shooter "),
                                                        QStringLiteral("com.example.shooter"), false);

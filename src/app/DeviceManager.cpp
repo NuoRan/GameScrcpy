@@ -4329,11 +4329,11 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
     }
     m_library = library;
     if (m_library != nullptr) {
-        connect(m_library, &ProfileLibrary::entriesChanged, this, [this] { refreshProfiles({}); });
-        connect(m_library, &ProfileLibrary::profileChanged, this, &DeviceManager::refreshProfiles);
+        connect(m_library, &ProfileLibrary::entriesChanged, this,
+                [this](const QStringList& changed) { refreshRows(changed, changed.isEmpty()); });
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
     }
-    refreshProfiles({});
+    refreshAllProfiles();
 }
 
 QVariantList DeviceManager::mirrors() const
@@ -7390,11 +7390,34 @@ void DeviceManager::syncInputProfile()
     m_input->setProfile(m_inputProfile, same);
 }
 
-void DeviceManager::refreshProfiles(const QString& changed)
+void DeviceManager::refreshRows(const QStringList& changed, bool everything)
 {
+    if (!everything && changed.isEmpty()) {
+        return;
+    }
+    std::set<QString> apps;
+    bool removed = false;
+    if (m_library != nullptr) {
+        for (const QString& id : changed) {
+            if (const ProfileEntry* entry = m_library->find(id); entry != nullptr) {
+                if (!entry->app.isEmpty()) {
+                    apps.insert(entry->app);
+                }
+            } else {
+                removed = true;
+            }
+        }
+    }
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
-        if (!row.profileId.isEmpty() && m_library != nullptr && (changed.isEmpty() || row.profileId == changed)) {
+        const bool usesChanged = everything || (!row.profileId.isEmpty() && changed.contains(row.profileId));
+        const bool editsChanged = !everything && !row.editingId.isEmpty() && changed.contains(row.editingId);
+        const bool linkedChanged =
+            !everything && !row.foregroundApp.isEmpty() && (removed || apps.contains(row.foregroundApp));
+        if (!usesChanged && !editsChanged && !linkedChanged) {
+            continue;
+        }
+        if (usesChanged && !row.profileId.isEmpty() && m_library != nullptr) {
             std::shared_ptr<const input::Profile> profile = m_library->profile(row.profileId);
             if (profile != row.profile) {
                 if (profile == nullptr) {
@@ -7405,8 +7428,9 @@ void DeviceManager::refreshProfiles(const QString& changed)
             }
         }
         if (ProfileEditor* editor = row.mirror != nullptr ? row.mirror->editor() : nullptr;
-            editor != nullptr && !changed.isEmpty() && row.editingId == changed && m_library != nullptr) {
-            if (const std::shared_ptr<const input::Profile> latest = m_library->profile(changed); latest != nullptr) {
+            editor != nullptr && editsChanged && m_library != nullptr) {
+            if (const std::shared_ptr<const input::Profile> latest = m_library->profile(row.editingId);
+                latest != nullptr) {
                 if (editor->dirty()) {
                     editor->renameProfile(QString::fromStdString(latest->meta.name));
                 } else {
@@ -7414,11 +7438,14 @@ void DeviceManager::refreshProfiles(const QString& changed)
                 }
             }
         }
-        if (row.mirror != nullptr) {
-            syncLogic(row);
-            followApp(row);
-            offerStart(row);
+        if (row.mirror == nullptr) {
+            continue;
         }
+        if (usesChanged || editsChanged) {
+            syncLogic(row);
+        }
+        followApp(row);
+        offerStart(row);
         rowChanged(static_cast<int>(i));
     }
     syncInputProfile();
