@@ -40,6 +40,7 @@ namespace gs::app {
 class InputController;
 
 [[nodiscard]] QString problemTextOf(const script::Report& report, bool sandboxed);
+[[nodiscard]] QString problemIdentityOf(const script::Report& report);
 
 class LaneAccess
 {
@@ -186,7 +187,7 @@ public:
 
 signals:
     void loaded();
-    void failed(const QString& message);
+    void failed(const QString& message, const QString& identity);
     void tooFast();
     void storeBusy();
     void toast(const QString& text);

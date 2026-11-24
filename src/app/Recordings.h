@@ -121,6 +121,7 @@ struct RecordingStart {
 [[nodiscard]] QString sizeText(quint64 bytes);
 [[nodiscard]] QString clockText(qint64 milliseconds);
 [[nodiscard]] QString droppedFramesNote(qint64 frames);
+[[nodiscard]] QString recordingNotes(std::uint64_t dropped, std::size_t omittedEvents, std::size_t omittedOperations);
 [[nodiscard]] QVariantList recordingEntries(const QString& location, const QString& serial, const QString& phone,
                                             int most);
 

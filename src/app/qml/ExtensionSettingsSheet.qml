@@ -212,10 +212,22 @@ SettingsSheet {
 
                 below: DeclaredParams {
                     width: parent ? parent.width : 0
-                    visible: addOnRow.modelData.on === true && params.length > 0
+                    visible: addOnRow.modelData.on === true && addOnRow.modelData.paramsUnreadable !== true
+                             && params.length > 0
                     params: addOnRow.modelData.params ?? []
                     onEdited: (key, json) => ExtensionHost.setGlobalAddOnParam(sheet.extensionId,
                                                                               addOnRow.modelData.name ?? "", key, json)
+                }
+
+                Text {
+                    width: parent ? parent.width : 0
+                    visible: addOnRow.modelData.on === true && addOnRow.modelData.paramsUnreadable === true
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: qsTr("The saved values of this add-on are nested too deeply to be read, so they cannot be "
+                               "shown here and nothing will be changed.")
+                    color: Theme.colors.warningText
+                    font.pixelSize: Theme.type.caption.size
                 }
             }
         }

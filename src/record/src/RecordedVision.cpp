@@ -31,6 +31,7 @@ namespace {
 
 constexpr std::size_t kMostPatterns = 64;
 constexpr std::uint64_t kMostDecodeWarnings = 100;
+constexpr std::int64_t kFallbackFrameUs = 33'333;
 
 constexpr std::string_view kLog = "record";
 
@@ -223,9 +224,17 @@ struct RecordedVision::State {
     vision::GlanceTable glances{script::kMostChangeLooks};
     bool lost = false;
     std::uint64_t failed = 0;
+    std::optional<std::int64_t> lastPtsUs;
+    std::optional<std::int64_t> brokenAtPtsUs;
+    std::int64_t lastGapUs = 0;
+    bool pastEndWarned = false;
+    bool brokenWarned = false;
 
     void advance(std::int64_t target)
     {
+        if (brokenAtPtsUs) {
+            return;
+        }
         for (;;) {
             const std::optional<protocol::MediaHeader> header = reader.peek();
             if (!header || (header->kind == protocol::MediaKind::Frame && header->ptsUs > target &&
@@ -237,6 +246,25 @@ struct RecordedVision::State {
                 return;
             }
             const bool frame = packet->header.kind == protocol::MediaKind::Frame;
+            if (frame) {
+                if (lastPtsUs && packet->header.ptsUs < *lastPtsUs) {
+                    brokenAtPtsUs = *lastPtsUs;
+                    if (!brokenWarned) {
+                        brokenWarned = true;
+                        log::warning(kLog,
+                                     "the recording's picture starts again at {} ms, {} ms earlier than the frame "
+                                     "before, so vision has no picture past {} ms: the phone opened a new encoder "
+                                     "without the picture changing",
+                                     packet->header.ptsUs / 1000, (*lastPtsUs - packet->header.ptsUs) / 1000,
+                                     *lastPtsUs / 1000);
+                    }
+                    return;
+                }
+                if (lastPtsUs && packet->header.ptsUs > *lastPtsUs) {
+                    lastGapUs = packet->header.ptsUs - *lastPtsUs;
+                }
+                lastPtsUs = packet->header.ptsUs;
+            }
             const std::uint64_t shown = sink.count;
             const auto decoded = decoder.push(*packet, sink);
             if (decoded) {
@@ -263,10 +291,42 @@ struct RecordedVision::State {
         }
     }
 
+    std::optional<std::int64_t> coverageEndUs() const
+    {
+        if (!lastPtsUs) {
+            return std::nullopt;
+        }
+        const std::int64_t gap = lastGapUs > 0 ? lastGapUs : kFallbackFrameUs;
+        return *lastPtsUs + gap;
+    }
+
+    bool covered(std::int64_t target)
+    {
+        if (brokenAtPtsUs && target > *brokenAtPtsUs) {
+            return false;
+        }
+        if (!reader.truncated()) {
+            return true;
+        }
+        const std::optional<std::int64_t> end = coverageEndUs();
+        if (!end || target <= *end) {
+            return true;
+        }
+        if (!pastEndWarned) {
+            pastEndWarned = true;
+            log::warning(kLog,
+                         "the recording's picture was cut short at {} ms, so vision has no picture past it while the "
+                         "session goes on",
+                         *end / 1000);
+        }
+        return false;
+    }
+
     std::shared_ptr<const media::LumaSnapshot> shot(Microseconds at, bool color)
     {
-        advance(startPtsUs + at.count());
-        if (!sink.latest) {
+        const std::int64_t target = startPtsUs + at.count();
+        advance(target);
+        if (!covered(target) || !sink.latest) {
             return nullptr;
         }
         if (offered != sink.count) {

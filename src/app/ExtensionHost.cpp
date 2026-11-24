@@ -1190,6 +1190,8 @@ QVariantList ExtensionHost::globalAddOns(const QString& id) const
             {QStringLiteral("description"), declared->texts.description},
             {QStringLiteral("fits"), everywhere ? tr("Every kind of key") : fits.join(tr(", ", "list separator"))},
             {QStringLiteral("on"), chosen != nullptr && chosen->on},
+            {QStringLiteral("paramsUnreadable"),
+             chosen != nullptr && !chosen->params.empty() && !jsonNestingWithin(chosen->params, kMostJsonNesting)},
             {QStringLiteral("params"), declaredParamMaps(*declared, chosen != nullptr ? chosen->params : std::string())}});
     }
     return list;

@@ -347,7 +347,11 @@ struct Logic {
                   std::make_shared<FakeLane>(rig, phone.channel), store.folder())
     {
         QObject::connect(&runtime, &ScriptRuntime::loaded, [this] { ++loads; });
-        QObject::connect(&runtime, &ScriptRuntime::failed, [this](const QString& text) { failures.append(text); });
+        QObject::connect(&runtime, &ScriptRuntime::failed,
+                         [this](const QString& text, const QString& identity) {
+                             failures.append(text);
+                             identities.append(identity);
+                         });
         QObject::connect(&runtime, &ScriptRuntime::tooFast, [this] { ++fast; });
         QObject::connect(&runtime, &ScriptRuntime::storeBusy, [this] { ++busy; });
         runtime.setDevice({.model = "Pixel test", .android = 15, .width = 1080, .height = 2400});
@@ -357,6 +361,7 @@ struct Logic {
     int fast = 0;
     std::atomic<int> busy{0};
     QStringList failures;
+    QStringList identities;
     ScriptRuntime runtime;
 };
 
@@ -544,6 +549,13 @@ constexpr std::string_view kSteadyLogic = R"(controls.jump.onPress(async () => {
 
 constexpr std::string_view kCountLogic = R"(controls.jump.onPress(() => {
     store.set("presses", Number(store.get("presses") ?? 0) + 1);
+});
+)";
+
+constexpr std::string_view kCountingThrow = R"(controls.jump.onPress(() => {
+    const count = Number(store.get("count") ?? 0) + 1;
+    store.set("count", count);
+    throw new Error("nothing at 0." + count);
 });
 )";
 
@@ -804,6 +816,28 @@ TEST_CASE("a handler that throws is reported while the phone, the logic's other 
     CHECK(other.failures.isEmpty());
     CHECK(thrower.failures.size() == 2);
     CHECK(pointsOf(setup.phone.sink, true).empty());
+}
+
+TEST_CASE("R11: the same failure with a different number in its text keeps one identity, so the notice is not repeated")
+{
+    const Application app;
+    const Store store;
+    const LogicFolder folder(kCountingThrow);
+    Setup setup;
+    Rig& rig = setup.rig;
+    Logic logic(rig, setup.phone, folder, setup.profile, QStringLiteral("counting"), store);
+    REQUIRE(rig.until([&] { return logic.loads == 1; }));
+
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] { return logic.failures.size() == 1; }));
+    rig.settle(50ms);
+    rig.press(kSpace);
+    REQUIRE(rig.until([&] { return logic.failures.size() == 2; }));
+    CHECK(logic.identities.size() == 2);
+    CHECK(logic.failures[0] != logic.failures[1]);
+    CHECK(logic.identities[0] == logic.identities[1]);
+    CHECK(logic.identities[0].contains(QStringLiteral("logic.ts")));
+    CHECK(logic.identities[0].contains(QStringLiteral("4:")));
 }
 
 TEST_CASE("logic acting more than 100 times a second is noticed once per load and nothing is held back (ADR-0081)")

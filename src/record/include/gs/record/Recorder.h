@@ -31,6 +31,8 @@ struct RecorderSummary {
     std::uintmax_t bytes = 0;
     std::size_t operations = 0;
     std::size_t events = 0;
+    std::size_t omittedEvents = 0;
+    std::size_t omittedOperations = 0;
     int width = 0;
     int height = 0;
     std::size_t videoSessions = 0;

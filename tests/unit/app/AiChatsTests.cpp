@@ -602,6 +602,46 @@ TEST_CASE("R11: deleting a conversation reports an archive that could not be del
     CHECK_FALSE(QFile::exists(QDir(folder.path()).filePath(id + u".json"_s)));
 }
 
+TEST_CASE("R11: a conversation file that cannot be read is named in the list instead of disappearing")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    QString broken;
+    {
+        Rig rig(folder.path());
+        REQUIRE(rig.chats.send(u"Will be damaged"_s, {}));
+        broken = rig.chats.current();
+    }
+    REQUIRE(!broken.isEmpty());
+    REQUIRE(QFile::remove(QDir(folder.path()).filePath(QString::fromStdWString(std::wstring(AiChats::kIndexName)))));
+    const QString path = QDir(folder.path()).filePath(broken + u".json"_s);
+    REQUIRE(QFile::remove(path));
+    REQUIRE(QDir(folder.path()).mkpath(path));
+
+    const Rig reopened(folder.path());
+    CHECK(reopened.chats.recent().isEmpty());
+    CHECK(reopened.chats.problem().contains(broken + u".json"_s));
+}
+
+TEST_CASE("R11: a conversation that cannot be opened says why, instead of doing nothing")
+{
+    gs::test::McpApplication application;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Rig rig(folder.path());
+    REQUIRE(rig.chats.send(u"Will be damaged"_s, {}));
+    const QString id = rig.chats.current();
+    REQUIRE(!id.isEmpty());
+    const QString path = QDir(folder.path()).filePath(id + u".json"_s);
+    REQUIRE(QFile::remove(path));
+    REQUIRE(QDir(folder.path()).mkpath(path));
+
+    CHECK_FALSE(rig.chats.open(id));
+    CHECK(rig.chats.problem().contains(QStringLiteral("could not be read")));
+    CHECK(rig.chats.current().isEmpty());
+}
+
 TEST_CASE("ADR-0099 2026-11-10: the list of conversations comes from a small index that mends itself")
 {
     gs::test::McpApplication application;

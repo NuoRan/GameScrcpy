@@ -34,6 +34,8 @@ void checkSame(const Session& left, const Session& right)
     CHECK(left.videoStartPtsUs == right.videoStartPtsUs);
     CHECK(left.durationMs == right.durationMs);
     CHECK(left.operations == right.operations);
+    CHECK(left.omittedEvents == right.omittedEvents);
+    CHECK(left.omittedOperations == right.omittedOperations);
 }
 
 Session recorded()
@@ -141,6 +143,37 @@ TEST_CASE("sessions: a session with no known screen is still written so that it 
     CHECK(parsed->device == DeviceInfo{"Phone", 15, 1080, 2400, 0});
     CHECK(parsed->frameRate == 240.0);
     CHECK(parsed->video.empty());
+}
+
+TEST_CASE("sessions: a session that holds more events than one file does says how many were left out")
+{
+    Session session;
+    session.device = DeviceInfo{"Phone", 15, 1080, 2400, 0};
+    session.startedAtMs = gs::script::kDefaultSessionStartMs;
+    session.events.reserve(gs::script::kMostSessionEvents + 2);
+    for (std::size_t index = 0; index <= gs::script::kMostSessionEvents + 1; ++index) {
+        session.events.push_back(
+            SessionEvent{Microseconds{static_cast<std::int64_t>(index) * 1000}, SessionEventKind::Run, "reload", false});
+    }
+    const std::string text = writeSession(session);
+    CHECK(text.find(R"("omittedEvents": 2)") != std::string::npos);
+    const auto parsed = parseSession(text);
+    REQUIRE(parsed.has_value());
+    CHECK(parsed->events.size() == gs::script::kMostSessionEvents);
+    CHECK(parsed->omittedEvents == 2);
+    CHECK(parsed->omittedOperations == 0);
+
+    Session counted;
+    counted.device = DeviceInfo{"Phone", 15, 1080, 2400, 0};
+    counted.omittedOperations = 7;
+    const auto read = parseSession(writeSession(counted));
+    REQUIRE(read.has_value());
+    CHECK(read->omittedOperations == 7);
+    CHECK(read->omittedEvents == 0);
+
+    const std::string plain = writeSession(recorded());
+    CHECK(plain.find("omittedEvents") == std::string::npos);
+    CHECK(plain.find("omittedOperations") == std::string::npos);
 }
 
 TEST_CASE("sessions: broken recordings are named by their path")

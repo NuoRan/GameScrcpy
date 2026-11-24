@@ -1344,6 +1344,10 @@ Item {
         default property alias cards: cardList.data
         property alias tools: toolRow.data
         readonly property var ownPaths: SettingsCatalog.pageOverrides[name] ?? []
+        readonly property var brokenPaths: {
+            const rows = SettingsCatalog.invalidOverrides[SettingsCatalog.device] ?? []
+            return rows.filter(row => (SettingsCatalog.entries[row.path] ?? {}).page === name)
+        }
 
         function forgetAll() {
             const device = SettingsCatalog.device
@@ -1414,6 +1418,59 @@ Item {
                         iconName: "rotate-ccw"
                         text: qsTr("Restore all to the global defaults")
                         onClicked: section.forgetAll()
+                    }
+                }
+
+                Column {
+                    id: invalidOverrides
+
+                    objectName: "invalidOverrides"
+
+                    readonly property var rows: section.brokenPaths
+
+                    visible: rows.length > 0 && !SettingsCatalog.searching
+                    width: parent.width
+                    spacing: Theme.space.xxs
+
+                    Repeater {
+                        model: invalidOverrides.rows
+
+                        delegate: Row {
+                            id: brokenRow
+
+                            required property var modelData
+
+                            objectName: "invalidOverride"
+                            width: parent ? parent.width : implicitWidth
+                            spacing: Theme.space.sm
+
+                            Text {
+                                objectName: "invalidOverrideText"
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, brokenRow.width - forgetOne.width - brokenRow.spacing)
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                text: qsTr("%1 no longer applies here: %2")
+                                          .arg((SettingsCatalog.entries[brokenRow.modelData.path] ?? {}).title
+                                               ?? brokenRow.modelData.path)
+                                          .arg(brokenRow.modelData.reason ?? "")
+                                color: Theme.colors.warningText
+                                font.pixelSize: Theme.type.caption.size
+                            }
+
+                            Button {
+                                id: forgetOne
+
+                                objectName: "invalidOverrideForget"
+                                anchors.verticalCenter: parent.verticalCenter
+                                tone: "ghost"
+                                small: true
+                                iconName: "trash-2"
+                                text: qsTr("Remove this value")
+                                onClicked: AppSettings.resetDeviceValue(SettingsCatalog.device,
+                                                                        brokenRow.modelData.path ?? "")
+                            }
+                        }
                     }
                 }
             }

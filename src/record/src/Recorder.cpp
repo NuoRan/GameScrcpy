@@ -42,6 +42,8 @@ struct Track {
     bool configured = false;
     bool keyed = false;
     bool written = false;
+    bool repeated = false;
+    bool frameSeen = false;
     std::size_t frames = 0;
     std::optional<std::int64_t> latestPtsUs;
     std::optional<std::int64_t> keyPtsUs;
@@ -67,9 +69,12 @@ struct Recorder::State {
     std::optional<protocol::VideoSessionInfo> videoInfo;
     std::vector<script::SessionEvent> events;
     std::vector<script::SessionOperation> operations;
+    std::size_t omittedEvents = 0;
+    std::size_t omittedOperations = 0;
     int width = 0;
     int height = 0;
     std::size_t videoSessions = 0;
+    std::optional<std::int64_t> lastVideoPtsUs;
     std::jthread writer;
 
     [[nodiscard]] Microseconds now() const { return clock->now() - start; }
@@ -109,6 +114,8 @@ struct Recorder::State {
         session.audio = audio.written ? std::string(kAudioFile) : std::string();
         session.videoStartPtsUs = videoStartPtsUs.value_or(0);
         session.durationMs = duration.count() / 1000;
+        session.omittedEvents = omittedEvents;
+        session.omittedOperations = omittedOperations;
     }
 
     void write()
@@ -225,12 +232,13 @@ void Recorder::video(const protocol::MediaPacket& packet)
     switch (packet.header.kind) {
     case protocol::MediaKind::Session: {
         const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet.session);
-        const bool again = info != nullptr && track.session &&
-                           *track.session == packet.header.session && state.videoInfo &&
-                           *state.videoInfo == *info;
+        const bool again = info != nullptr && track.session && *track.session == packet.header.session &&
+                           state.videoInfo && *state.videoInfo == *info;
         track.session = packet.header.session;
         track.configured = false;
         track.keyed = false;
+        track.repeated = again;
+        track.frameSeen = false;
         track.latestPtsUs.reset();
         track.keyPtsUs.reset();
         track.askedPtsUs.reset();
@@ -258,6 +266,13 @@ void Recorder::video(const protocol::MediaPacket& packet)
         if (!track.configured || packet.header.session != *track.session) {
             return;
         }
+        if (track.repeated && !track.frameSeen && state.lastVideoPtsUs &&
+            packet.header.ptsUs < *state.lastVideoPtsUs) {
+            ++state.videoSessions;
+            track.repeated = false;
+        }
+        track.frameSeen = true;
+        state.lastVideoPtsUs = packet.header.ptsUs;
         track.latestPtsUs = packet.header.ptsUs;
         if (packet.header.keyFrame) {
             track.keyed = true;
@@ -341,7 +356,11 @@ void Recorder::event(script::SessionEventKind kind, std::string id, bool value)
 {
     State& state = *m_state;
     const std::scoped_lock lock(state.mutex);
-    if (state.stopping || id.empty() || state.events.size() >= script::kMostSessionEvents) {
+    if (state.stopping || id.empty()) {
+        return;
+    }
+    if (state.events.size() >= script::kMostSessionEvents) {
+        ++state.omittedEvents;
         return;
     }
     state.events.push_back(script::SessionEvent{.at = state.now(), .kind = kind, .id = std::move(id), .value = value});
@@ -351,7 +370,11 @@ void Recorder::operation(script::SessionAction action)
 {
     State& state = *m_state;
     const std::scoped_lock lock(state.mutex);
-    if (state.stopping || state.operations.size() >= script::kMostSessionOperations) {
+    if (state.stopping) {
+        return;
+    }
+    if (state.operations.size() >= script::kMostSessionOperations) {
+        ++state.omittedOperations;
         return;
     }
     state.operations.push_back(script::SessionOperation{.at = state.now(), .action = std::move(action)});
@@ -407,6 +430,8 @@ RecorderSummary Recorder::stop()
         summary.durationMs = state.endedAt.value_or(Microseconds{0}).count() / 1000;
         summary.operations = state.operations.size();
         summary.events = state.events.size();
+        summary.omittedEvents = state.omittedEvents;
+        summary.omittedOperations = state.omittedOperations;
         summary.width = state.width;
         summary.height = state.height;
         summary.videoSessions = state.videoSessions;

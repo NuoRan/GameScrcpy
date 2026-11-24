@@ -30,6 +30,8 @@ Item {
             SettingsCatalog.entries = ({})
             SettingsCatalog.extensionGroups = []
             SettingsCatalog.perDevicePages = []
+            SettingsCatalog.pageOverrides = ({})
+            SettingsCatalog.invalidOverrides = ({})
             SettingsCatalog.enterGlobal()
             SettingsCatalog.scopeDevice = ""
             SettingsCatalog.scopeDeviceName = ""
@@ -112,6 +114,29 @@ Item {
             compare(SettingsCatalog.scoped, true)
             compare(SettingsCatalog.device, "aid:1")
             tryCompare(choice, "currentIndex", 1)
+        }
+
+        function test_R11_aValueThatNoLongerAppliesShowsItsReasonAndCanBeRemoved() {
+            SettingsCatalog.entries = ({ "video.maxFps": { title: "Frame rate", page: "video" } })
+            SettingsCatalog.enterDevice("aid:1", "Pixel 8")
+            SettingsCatalog.invalidOverrides = ({
+                "aid:1": [{ path: "video.maxFps", reason: "Not for this device" }]
+            })
+            test.page.open("video")
+
+            const shown = findChild(test.page, "invalidOverrides")
+            verify(shown !== null)
+            compare(shown.visible, true)
+            const line = findChild(shown, "invalidOverrideText")
+            verify(line !== null)
+            compare(line.text, "Frame rate no longer applies here: Not for this device")
+
+            AppSettings.deviceValues = ({ "aid:1/video.maxFps": 90 })
+            const remove = findChild(shown, "invalidOverrideForget")
+            verify(remove !== null)
+            waitForItemPolished(shown)
+            mouseClick(remove, remove.width / 2, remove.height / 2)
+            compare(AppSettings.deviceValues["aid:1/video.maxFps"], undefined)
         }
 
         function test_R11_extensionRowsWriteTheGlobalValueAndLeaveTheScopeAlone() {

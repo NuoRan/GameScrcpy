@@ -231,9 +231,13 @@ Dialog {
         InlineAlert {
             objectName: "recordingProblem"
             width: parent.width
-            visible: (dialog.info.problem ?? "") !== ""
-            tone: "bad"
-            title: dialog.info.problem ?? ""
+            readonly property string problem: dialog.info.problem ?? ""
+            readonly property string note: dialog.info.note ?? ""
+
+            visible: problem !== "" || note !== ""
+            tone: problem !== "" ? "bad" : "warn"
+            title: problem !== "" ? problem : note
+            detail: problem !== "" ? note : ""
             technicalDetail: dialog.info.problemDetail ?? ""
         }
 

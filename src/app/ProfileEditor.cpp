@@ -3740,6 +3740,7 @@ QVariantList ProfileEditor::attachmentsOf(const QString& id) const
             {QStringLiteral("fits"), true},
             {QStringLiteral("global"), true},
             {QStringLiteral("place"), -1},
+            {QStringLiteral("paramsUnreadable"), false},
             {QStringLiteral("params"), QVariantList()}});
     }
     for (std::size_t place = 0; place < control.attachments.size(); ++place) {
@@ -3756,6 +3757,8 @@ QVariantList ProfileEditor::attachmentsOf(const QString& id) const
             {QStringLiteral("fits"), available && moduleFits(declared->appliesTo, type)},
             {QStringLiteral("global"), false},
             {QStringLiteral("place"), static_cast<int>(place)},
+            {QStringLiteral("paramsUnreadable"),
+             !attachment.params.empty() && !jsonNestingWithin(attachment.params, kMostJsonNesting)},
             {QStringLiteral("params"), available ? paramMaps(*declared, attachment.params) : QVariantList()}});
     }
     return list;
@@ -3880,6 +3883,13 @@ QVariantList ProfileEditor::behaviorParams(const QString& id) const
     return paramMaps(*declared, behavior->params);
 }
 
+bool ProfileEditor::behaviorParamsUnreadable(const QString& id) const
+{
+    const auto at = indexOf(id);
+    const auto* behavior = at ? std::get_if<input::BehaviorControl>(&profile().controls[*at].kind) : nullptr;
+    return behavior != nullptr && !behavior->params.empty() && !jsonNestingWithin(behavior->params, kMostJsonNesting);
+}
+
 bool ProfileEditor::setModuleParam(const QString& id, int attachment, const QString& key, const QString& json)
 {
     const auto at = indexOf(id);
@@ -3894,13 +3904,20 @@ bool ProfileEditor::setModuleParam(const QString& id, int attachment, const QStr
         if (behavior == nullptr) {
             return false;
         }
+        if (!behavior->params.empty() && !jsonNestingWithin(behavior->params, kMostJsonNesting)) {
+            return false;
+        }
         module = behavior->behavior;
         path = QStringLiteral("params.") + key;
     } else {
         if (static_cast<std::size_t>(attachment) >= control.attachments.size()) {
             return false;
         }
-        module = control.attachments[static_cast<std::size_t>(attachment)].module;
+        const input::Attachment& chosen = control.attachments[static_cast<std::size_t>(attachment)];
+        if (!chosen.params.empty() && !jsonNestingWithin(chosen.params, kMostJsonNesting)) {
+            return false;
+        }
+        module = chosen.module;
         path = QStringLiteral("attachments.%1.params.").arg(attachment) + key;
     }
     const std::string valueText = json.toStdString();
@@ -3998,6 +4015,9 @@ QVariantList ProfileEditor::modulePoints(std::size_t index, double width, double
     const input::Vec2 origin = geometry.position(control.anchor, control.offset);
     QVariantList points;
     const auto collect = [&](const DeclaredModule& declared, const std::string& params, int place) {
+        if (!params.empty() && !jsonNestingWithin(params, kMostJsonNesting)) {
+            return;
+        }
         const Json chosen = chosenOf(params);
         for (const ext::DeclaredParam& param : declared.params) {
             if (param.type != ext::DeclaredParamType::Point && param.type != ext::DeclaredParamType::Region) {

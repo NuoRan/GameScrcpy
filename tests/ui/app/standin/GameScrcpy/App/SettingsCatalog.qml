@@ -16,6 +16,7 @@ QtObject {
     property var perDevicePages: []
     property var pageHits: ({})
     property var pageOverrides: ({})
+    property var invalidOverrides: ({})
     property int hitCount: 0
 
     function enterGlobal() {

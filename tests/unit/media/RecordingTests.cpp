@@ -596,6 +596,30 @@ TEST_CASE("recording: operations keep touches, keys and wheel turns, and only th
     CHECK(session->events[1].kind == script::SessionEventKind::Answer);
 }
 
+TEST_CASE("R11: a recording that holds more events than one session file does says how many were left out")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>();
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "many.gsrec", .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    for (std::size_t index = 0; index <= gs::script::kMostSessionEvents; ++index) {
+        recorder->event(script::SessionEventKind::Press, "fire");
+    }
+    recorder->operation(record::textOf("x"));
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.events == gs::script::kMostSessionEvents);
+    CHECK(summary.omittedEvents == 1);
+    CHECK(summary.operations == 1);
+    CHECK(summary.omittedOperations == 0);
+
+    const auto opened = record::openRecording(root.path() / "many.gsrec");
+    REQUIRE(opened);
+    CHECK(opened->session.events.size() == gs::script::kMostSessionEvents);
+    CHECK(opened->session.omittedEvents == 1);
+    CHECK(opened->session.omittedOperations == 0);
+}
+
 TEST_CASE("recording: a recording killed at any moment keeps a readable session and whole packets")
 {
     const Folder root;
@@ -780,6 +804,38 @@ TEST_CASE("R10: a recording counts a video session again only when the picture r
     CHECK(summary.height == 640);
 }
 
+TEST_CASE("R11: a recording counts a video session again when the same description comes back with an earlier picture "
+          "time")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            first = first < 0 ? packet.header.ptsUs : first;
+        }
+    }
+    REQUIRE(first > 0);
+    const Folder root;
+    auto started = record::Recorder::start(record::RecorderOptions{
+        .folder = root.path() / "restarted.gsrec", .clock = std::make_shared<ManualClock>()});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    for (const MediaPacket& packet : packets) {
+        recorder->video(packet);
+    }
+    for (const MediaPacket& packet : packets) {
+        MediaPacket restarted = packet;
+        if (restarted.header.kind == MediaKind::Frame) {
+            restarted.header.ptsUs -= first;
+        }
+        recorder->video(restarted);
+    }
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.problem.empty());
+    CHECK(summary.videoSessions == 2);
+}
+
 TEST_CASE("R10: MP4 export keeps every loop of the same video session in one video")
 {
     const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
@@ -823,6 +879,46 @@ TEST_CASE("R10: MP4 export keeps every loop of the same video session in one vid
     const Movie movie = movieOf(exported->front().file);
     REQUIRE(movie.tracks.size() == 1);
     CHECK(movie.tracks.front().samples == frames * kLoops);
+}
+
+TEST_CASE("R11: a picture that starts again at an earlier time, with the same description, is a video of its own")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    std::size_t frames = 0;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            first = first < 0 ? packet.header.ptsUs : first;
+            ++frames;
+        }
+    }
+    REQUIRE(first > 0);
+    REQUIRE(frames > 0);
+    std::vector<std::uint8_t> stream = original;
+    for (const MediaPacket& packet : packets) {
+        MediaPacket restarted = packet;
+        if (restarted.header.kind == MediaKind::Frame) {
+            restarted.header.ptsUs -= first;
+        }
+        const std::vector<std::uint8_t> bytes = record::packetBytes(restarted);
+        stream.insert(stream.end(), bytes.begin(), bytes.end());
+    }
+    const Folder root;
+    const fs::path recording = root.path() / "restarted.gsrec";
+    writeBytes(recording / "video.media", stream);
+    writeText(recording / "session.json", sessionText(first, 6000));
+
+    const auto exported = record::exportMp4(recording);
+    REQUIRE_MESSAGE(exported, (exported ? std::string() : exported.error()));
+    REQUIRE(exported->size() == 2);
+    for (const record::ExportedVideo& video : *exported) {
+        const Movie movie = movieOf(video.file);
+        REQUIRE(movie.tracks.size() == 1);
+        CHECK(movie.tracks.front().samples == frames);
+        CHECK(video.durationUs > static_cast<std::int64_t>(frames) * 1000);
+    }
+    CHECK(exported->front().durationUs == doctest::Approx(exported->back().durationUs).epsilon(0.1));
 }
 
 TEST_CASE("recording: MP4 export puts the recorded sound next to the picture")
@@ -1199,6 +1295,75 @@ TEST_CASE("R10: replay vision reads no picture where a frame does not decode, no
     const script::VisionAnswer back = vision.pickColor(Microseconds{recovered - start}, pixel);
     CHECK(back.json.size() == 9);
     CHECK(vision.shownPtsUs() == recovered);
+}
+
+TEST_CASE("R11: replay vision reads no picture past the last frame of a recording the phone kept writing while the "
+          "session went on")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h264.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    REQUIRE(packets.size() > 4);
+    REQUIRE(packets[2].header.kind == MediaKind::Frame);
+    const std::int64_t start = packets[2].header.ptsUs;
+    std::int64_t last = start;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            last = packet.header.ptsUs;
+        }
+    }
+    REQUIRE(last > start);
+    const Folder root;
+    const fs::path recording = root.path() / "cut.gsrec";
+    const std::vector<std::uint8_t> cut(original.begin(), original.end() - 7);
+    writeBytes(recording / "video.media", cut);
+    record::RecordedVision vision(root.path() / "logic", recording / "video.media", start);
+    REQUIRE(vision.opened());
+    script::PixelQuery pixel;
+    pixel.at = script::Point{0.5, 0.5};
+    REQUIRE(vision.pickColor(Microseconds{packets[3].header.ptsUs - start}, pixel).json.size() == 9);
+    const Microseconds after{last - start + 5'000'000};
+    CHECK(vision.pickColor(after, pixel).json == "null");
+    script::ColorQuery colour;
+    colour.rgb = script::Rgb{1, 2, 3};
+    colour.region = script::Region{0.0, 0.0, 1.0, 1.0};
+    CHECK(vision.findColor(after, colour).json == "null");
+    CHECK(vision.capture(after, script::CaptureQuery{}).json == "null");
+    CHECK(vision.changed(after, script::ChangeQuery{}).json == "false");
+    CHECK(vision.readText(after, script::TextQuery{}).json == "null");
+}
+
+TEST_CASE("R11: replay vision reads no picture after the phone opened a new encoder without the picture changing")
+{
+    const std::vector<std::uint8_t> original = readBytes(media("emulator_h265.media"));
+    const std::vector<MediaPacket> packets = packetsOf(original);
+    std::int64_t first = -1;
+    std::int64_t last = 0;
+    for (const MediaPacket& packet : packets) {
+        if (packet.header.kind == MediaKind::Frame) {
+            first = first < 0 ? packet.header.ptsUs : first;
+            last = packet.header.ptsUs;
+        }
+    }
+    REQUIRE(first >= 0);
+    std::vector<std::uint8_t> stream = original;
+    for (const MediaPacket& packet : packets) {
+        MediaPacket restarted = packet;
+        if (restarted.header.kind == MediaKind::Frame) {
+            restarted.header.ptsUs -= first;
+        }
+        const std::vector<std::uint8_t> bytes = record::packetBytes(restarted);
+        stream.insert(stream.end(), bytes.begin(), bytes.end());
+    }
+    const Folder root;
+    const fs::path recording = root.path() / "restart.gsrec";
+    writeBytes(recording / "video.media", stream);
+    record::RecordedVision vision(root.path() / "logic", recording / "video.media", first);
+    REQUIRE(vision.opened());
+    script::PixelQuery pixel;
+    pixel.at = script::Point{0.5, 0.5};
+    REQUIRE(vision.pickColor(Microseconds{0}, pixel).json.size() == 9);
+    const Microseconds later{last - first + 500'000};
+    CHECK(vision.pickColor(later, pixel).json == "null");
 }
 
 TEST_CASE("recording: recording folders and the videos exported from them are named after the recording")

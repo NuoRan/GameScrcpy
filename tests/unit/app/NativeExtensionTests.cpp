@@ -3882,6 +3882,26 @@ TEST_CASE("the profile editor adds the add-ons that fit, edits their parameters,
     CHECK(editor.moveAttachment(fire, 1, -1));
     CHECK_FALSE(attachmentsNow()[0].enabled);
     CHECK(attachmentsNow()[1].params == R"({"dx":0.4})");
+    CHECK_FALSE(editor.attachmentsOf(fire)[1].toMap().value(QStringLiteral("paramsUnreadable")).toBool());
+
+    std::string nested = "1";
+    for (int level = 0; level < 70; ++level) {
+        nested = R"({"deep":)" + nested + "}";
+    }
+    input::LoadResult deepAttachment = input::loadProfile(
+        R"({"format":"gamescrcpy.profile","version":3,"controls":[{"id":"held","type":"tap","inputs":{"press":"KeyF"},"attachments":[{"module":"gstest.feel/shift","enabled":true,"params":)"
+        + nested + R"(}]}]})");
+    REQUIRE(deepAttachment.ok());
+    app::ProfileEditor deepEditor(deepAttachment.profile, {.width = 2400, .height = 1080});
+    const QString held = QStringLiteral("held");
+    const QVariantMap deepShown = deepEditor.attachmentsOf(held)[0].toMap();
+    CHECK(deepShown.value(QStringLiteral("paramsUnreadable")).toBool());
+    const std::string kept = deepEditor.profile().controls.at(0).attachments.at(0).params;
+    CHECK_FALSE(deepEditor.setModuleParam(held, 0, QStringLiteral("dx"), QStringLiteral("0.2")));
+    CHECK(deepEditor.profile().controls.at(0).attachments.at(0).params == kept);
+    CHECK_FALSE(deepEditor.setModulePoint(held, QStringLiteral("module:0:dx"), 0.5, 0.5));
+    CHECK(deepEditor.profile().controls.at(0).attachments.at(0).params == kept);
+    CHECK(deepEditor.modulePoints(0, 2400.0, 1080.0).isEmpty());
     CHECK_FALSE(editor.moveAttachment(fire, 0, -1));
     CHECK(editor.removeAttachment(fire, 0));
     REQUIRE(attachmentsNow().size() == 1);

@@ -644,7 +644,7 @@ private:
     void syncLogic(Row& row);
     [[nodiscard]] static script::DeviceInfo deviceInfoOf(const Row& row);
     [[nodiscard]] static QString logicKeyOf(const Row& row);
-    void logicFailed(const QString& serial, const QString& text);
+    void logicFailed(const QString& serial, const QString& text, const QString& identity);
     void logicTooFast(const QString& serial);
     void logicRequest(const QString& serial, const QString& source, const QString& request, const QString& json);
     void showActionWheel(const QString& control, bool open, int cell);

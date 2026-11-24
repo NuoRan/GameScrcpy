@@ -590,6 +590,30 @@ TEST_CASE("the settings catalog lists a device's own settings by page and follow
     CHECK(catalog.pageOverrides().isEmpty());
 }
 
+TEST_CASE("R11: the settings catalog hands the page the device's values that no longer apply, under its id")
+{
+    const TemporaryDirectory directory;
+    {
+        std::ofstream out(directory.path() / "devices.json", std::ios::binary);
+        out << R"({"format":"gamescrcpy.devices","version":1,"devices":{"aid:ab3f31256ae3d44c":{"overrides":{)"
+               R"("video.maxFps":999}}}})";
+    }
+    AppSettings settings(directory.path());
+    SettingsCatalog catalog;
+    CHECK(catalog.invalidOverrides().isEmpty());
+
+    catalog.enterDevice(kDevice, QStringLiteral("Pixel 8"));
+    const QVariantList rows = catalog.invalidOverrides().value(kDevice).toList();
+    REQUIRE(rows.size() == 1);
+    CHECK(rows.front().toMap().value(QStringLiteral("path")).toString() == kMaxFps);
+    CHECK_FALSE(rows.front().toMap().value(QStringLiteral("reason")).toString().isEmpty());
+
+    settings.resetDeviceValue(kDevice, kMaxFps);
+    CHECK(catalog.invalidOverrides().isEmpty());
+    catalog.enterGlobal();
+    CHECK(catalog.invalidOverrides().isEmpty());
+}
+
 TEST_CASE("a search finds the status capsule by its words, and not while scoped to a device (UI-007)")
 {
     SettingsCatalog catalog;

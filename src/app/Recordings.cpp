@@ -412,6 +412,45 @@ QString droppedFramesNote(qint64 frames)
                                        static_cast<int>(std::max<qint64>(frames, 0)));
 }
 
+QString omittedEventsNote(qint64 events)
+{
+    return QCoreApplication::translate(
+        "Recordings", "%n more event(s) did not fit in the session file and were not saved", "",
+        static_cast<int>(std::max<qint64>(events, 0)));
+}
+
+QString omittedOperationsNote(qint64 operations)
+{
+    return QCoreApplication::translate(
+        "Recordings", "%n more operation(s) did not fit in the session file and were not saved", "",
+        static_cast<int>(std::max<qint64>(operations, 0)));
+}
+
+QString sessionOmittedNote(std::size_t events, std::size_t operations)
+{
+    QStringList parts;
+    if (events > 0) {
+        parts.append(omittedEventsNote(static_cast<qint64>(events)));
+    }
+    if (operations > 0) {
+        parts.append(omittedOperationsNote(static_cast<qint64>(operations)));
+    }
+    return parts.join(u' ');
+}
+
+QString recordingNotes(std::uint64_t dropped, std::size_t omittedEvents, std::size_t omittedOperations)
+{
+    QStringList parts;
+    if (dropped > 0) {
+        parts.append(droppedFramesNote(static_cast<qint64>(dropped)));
+    }
+    const QString omitted = sessionOmittedNote(omittedEvents, omittedOperations);
+    if (!omitted.isEmpty()) {
+        parts.append(omitted);
+    }
+    return parts.join(u' ');
+}
+
 namespace {
 
 qint64 exportedMilliseconds(const std::vector<record::ExportedVideo>& made)
@@ -449,6 +488,7 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
         entry.insert(QStringLiteral("width"), session.device.width);
         entry.insert(QStringLiteral("height"), session.device.height);
         entry.insert(QStringLiteral("operations"), static_cast<int>(session.operations.size()));
+        entry.insert(QStringLiteral("note"), recordingNotes(0, session.omittedEvents, session.omittedOperations));
         const bool filmed = !opened->video.empty();
         entry.insert(QStringLiteral("video"), filmed);
         entry.insert(QStringLiteral("sound"), !opened->audio.empty());
@@ -670,7 +710,9 @@ QVariantMap Recordings::stop(const QString& serial)
             {QStringLiteral("problem"), problem.summary},
             {QStringLiteral("problemDetail"), problem.detail},
             {QStringLiteral("dropped"), static_cast<qulonglong>(dropped)},
-            {QStringLiteral("note"), dropped > 0 ? droppedFramesNote(static_cast<qint64>(dropped)) : QString()},
+            {QStringLiteral("note"), recordingNotes(dropped, summary.omittedEvents, summary.omittedOperations)},
+            {QStringLiteral("omittedEvents"), static_cast<qulonglong>(summary.omittedEvents)},
+            {QStringLiteral("omittedOperations"), static_cast<qulonglong>(summary.omittedOperations)},
             {QStringLiteral("thumbnails"), thumbnails},
             {QStringLiteral("thumbnailAspect"),
              first.isNull() || first.width() <= 0 ? 0.5625 : static_cast<double>(first.height()) / first.width()}};

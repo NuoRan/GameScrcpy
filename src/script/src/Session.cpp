@@ -412,6 +412,20 @@ std::optional<std::string> readRecording(const Json& root, Session& session)
         }
         session.durationMs = *value;
     }
+    if (const Json* omitted = field(root, "omittedEvents")) {
+        const auto value = wholeNumber(omitted, 0, std::numeric_limits<std::int64_t>::max());
+        if (!value) {
+            return at("$.omittedEvents", "must be a whole number of events, 0 or more");
+        }
+        session.omittedEvents = static_cast<std::size_t>(*value);
+    }
+    if (const Json* omitted = field(root, "omittedOperations")) {
+        const auto value = wholeNumber(omitted, 0, std::numeric_limits<std::int64_t>::max());
+        if (!value) {
+            return at("$.omittedOperations", "must be a whole number of operations, 0 or more");
+        }
+        session.omittedOperations = static_cast<std::size_t>(*value);
+    }
     const Json* operations = field(root, "operations");
     if (operations == nullptr) {
         return std::nullopt;
@@ -598,6 +612,28 @@ Expected<Session, std::string> loadSession(const std::filesystem::path& file)
 
 std::string writeSession(const Session& session)
 {
+    std::vector<OrderedJson> events;
+    std::size_t omittedEvents = session.omittedEvents;
+    events.reserve(std::min(session.events.size(), kMostSessionEvents));
+    for (const SessionEvent& event : session.events) {
+        if (event.at.count() >= 0 && event.at.count() <= kLongestSessionUs && events.size() < kMostSessionEvents) {
+            events.push_back(eventJson(event));
+        } else {
+            ++omittedEvents;
+        }
+    }
+    std::vector<OrderedJson> operations;
+    std::size_t omittedOperations = session.omittedOperations;
+    operations.reserve(std::min(session.operations.size(), kMostSessionOperations));
+    for (const SessionOperation& operation : session.operations) {
+        if (operation.at.count() >= 0 && operation.at.count() <= kLongestSessionUs
+            && operations.size() < kMostSessionOperations) {
+            operations.push_back(operationJson(operation));
+        } else {
+            ++omittedOperations;
+        }
+    }
+
     OrderedJson header;
     header["format"] = std::string(kSessionFormat);
     header["version"] = kSessionVersion;
@@ -629,32 +665,18 @@ std::string writeSession(const Session& session)
     }
     header["videoStartPtsUs"] = session.videoStartPtsUs;
     header["durationMs"] = std::max<std::int64_t>(session.durationMs, 0);
+    if (omittedEvents > 0) {
+        header["omittedEvents"] = omittedEvents;
+    }
+    if (omittedOperations > 0) {
+        header["omittedOperations"] = omittedOperations;
+    }
 
     std::string text = "{\n";
     for (const auto& item : header.items()) {
         text += std::format("  {}: {},\n", OrderedJson(item.key()).dump(), item.value().dump());
     }
-    std::vector<OrderedJson> events;
-    events.reserve(std::min(session.events.size(), kMostSessionEvents));
-    for (const SessionEvent& event : session.events) {
-        if (events.size() == kMostSessionEvents) {
-            break;
-        }
-        if (event.at.count() >= 0 && event.at.count() <= kLongestSessionUs) {
-            events.push_back(eventJson(event));
-        }
-    }
     appendList(text, "events", events, false);
-    std::vector<OrderedJson> operations;
-    operations.reserve(std::min(session.operations.size(), kMostSessionOperations));
-    for (const SessionOperation& operation : session.operations) {
-        if (operations.size() == kMostSessionOperations) {
-            break;
-        }
-        if (operation.at.count() >= 0 && operation.at.count() <= kLongestSessionUs) {
-            operations.push_back(operationJson(operation));
-        }
-    }
     appendList(text, "operations", operations, true);
     text += "}\n";
     return text;
