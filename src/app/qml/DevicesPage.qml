@@ -557,6 +557,8 @@ Item {
 
     CaptureAssignDialog {
         id: assignDialog
+
+        onNotified: message => DeviceManager.notifyMain(qsTr("The capture card was not assigned"), message)
     }
 
     DevicePanelSheet {

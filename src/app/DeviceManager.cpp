@@ -1354,21 +1354,36 @@ void DeviceManager::finishEditing(const QString& serial, bool save)
 
 bool DeviceManager::editProfile(const QString& serial, const QString& id)
 {
-    const int index = indexOf(serial);
-    if (index < 0 || m_library == nullptr || m_library->profile(id) == nullptr) {
+    return editProfileIn(serial, id, nullptr);
+}
+
+bool DeviceManager::editProfileIn(const QString& serial, const QString& id, QString* problem)
+{
+    const auto refuse = [problem](const QString& text) {
+        if (problem != nullptr) {
+            *problem = text;
+        }
         return false;
+    };
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return refuse(tr("That phone is not there any more"));
+    }
+    if (m_library == nullptr || m_library->profile(id) == nullptr) {
+        return refuse(tr("This profile is no longer there"));
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
     if (row.mirror == nullptr) {
-        return false;
+        return refuse(tr("Start mirroring a phone first; the key mapping editor draws the keys on its picture"));
     }
     if (row.mirror->editing()) {
         showWindow(serial);
         if (row.editingId == id) {
             return true;
         }
-        row.mirror->showToast(tr("Finish editing %1 first").arg(profileName(row.editingId)), QStringLiteral("info"));
-        return false;
+        const QString text = tr("Finish editing %1 first").arg(profileName(row.editingId));
+        row.mirror->showToast(text, QStringLiteral("info"));
+        return refuse(text);
     }
     if (row.mirror->mini()) {
         setMini(serial, false);
@@ -1376,7 +1391,10 @@ bool DeviceManager::editProfile(const QString& serial, const QString& id)
     selectProfile(row, id, true);
     setEditing(serial, true);
     showWindow(serial);
-    return row.mirror != nullptr && row.mirror->editing();
+    if (row.mirror == nullptr || !row.mirror->editing()) {
+        return refuse(tr("The key mapping editor of %1 could not be opened").arg(profileName(id)));
+    }
+    return true;
 }
 
 void DeviceManager::showAssistant(const QString& serial)
@@ -5848,15 +5866,20 @@ QString DeviceManager::openLogic(const QString& id)
             }
         }
         if (!serial.isEmpty()) {
-            showLogicIn(serial, id);
-            return {};
+            QString reason;
+            if (showLogicIn(serial, id, &reason)) {
+                return {};
+            }
+            return reason.isEmpty() ? tr("The logic of %1 cannot be opened").arg(name) : reason;
         }
     }
     const QString folder = m_library->ensureFolder(id);
     if (folder.isEmpty()) {
         return m_library->lastWriteBusy() ? busyText() : tr("The logic of %1 cannot be opened").arg(name);
     }
-    openWorkbench(folder, name);
+    if (!openWorkbench(folder, name)) {
+        return tr("The logic of %1 cannot be opened").arg(name);
+    }
     return {};
 }
 
@@ -5873,26 +5896,42 @@ QString DeviceManager::openLogicFor(const QString& serial)
         }
         const QString folder = QString::fromStdWString(m_overrideFolder.wstring());
         const QString name = QString::fromStdString(m_override->meta.name);
-        openWorkbench(folder, name.isEmpty() ? QString::fromStdWString(m_overrideFolder.filename().wstring()) : name);
+        const QString shown = name.isEmpty() ? QString::fromStdWString(m_overrideFolder.filename().wstring()) : name;
+        if (!openWorkbench(folder, shown)) {
+            return tr("The logic of %1 cannot be opened").arg(shown);
+        }
         return {};
     }
     if (row.profileId.isEmpty()) {
         return tr("Choose a profile first, then edit its logic");
     }
     const QString id = row.profileId;
-    showLogicIn(serial, id);
-    return {};
+    QString reason;
+    if (showLogicIn(serial, id, &reason)) {
+        return {};
+    }
+    return reason.isEmpty() ? tr("The logic of %1 cannot be opened").arg(profileName(id)) : reason;
 }
 
-bool DeviceManager::showLogicIn(const QString& serial, const QString& id)
+bool DeviceManager::showLogicIn(const QString& serial, const QString& id, QString* problem)
 {
-    if (!editProfile(serial, id)) {
+    QString reason;
+    if (!editProfileIn(serial, id, &reason)) {
+        if (problem != nullptr) {
+            *problem = reason;
+        }
         return false;
     }
     const int index = indexOf(serial);
     MirrorWindow* mirror = index >= 0 ? m_rows[static_cast<std::size_t>(index)].mirror : nullptr;
     ProfileEditor* editor = mirror != nullptr ? mirror->editor() : nullptr;
-    return editor != nullptr && editor->showLogic(true);
+    if (editor == nullptr || !editor->showLogic(true)) {
+        if (problem != nullptr) {
+            *problem = tr("The logic of %1 cannot be opened").arg(profileName(id));
+        }
+        return false;
+    }
+    return true;
 }
 
 void DeviceManager::attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name)
@@ -6757,14 +6796,28 @@ QString DeviceManager::setSyncFollowers(const QString& master, const QStringList
             .arg(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : leader);
     }
     QStringList usable;
+    QStringList dropped;
     for (const QString& serial : followers) {
-        const int at = indexOf(serial);
-        if (at >= 0 && syncable(m_rows[static_cast<std::size_t>(at)])) {
+        if (!usable.contains(serial)) {
             usable.append(serial);
         }
     }
     if (!m_sync.setFollowers(master, usable)) {
-        return {};
+        QStringList now;
+        for (const QString& serial : m_sync.followersOf(master)) {
+            now.append(serial);
+        }
+        for (const QString& serial : usable) {
+            if (!now.contains(serial)) {
+                const int at = indexOf(serial);
+                dropped.append(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial);
+            }
+        }
+        if (dropped.isEmpty()) {
+            return {};
+        }
+        return tr("These phones are not mirroring, so they cannot follow this one: %1")
+            .arg(dropped.join(QStringLiteral(", ")));
     }
     QStringList names;
     for (const QString& serial : m_sync.followersOf(master)) {
@@ -8363,6 +8416,17 @@ void DeviceManager::syncTouchRate(const Row& row)
 
 void DeviceManager::applyLiveSettings()
 {
+    if (std::exchange(m_liveSettingsPending, true)) {
+        return;
+    }
+    QMetaObject::invokeMethod(this, [this] {
+        m_liveSettingsPending = false;
+        applyLiveSettingsNow();
+    }, Qt::QueuedConnection);
+}
+
+void DeviceManager::applyLiveSettingsNow()
+{
     m_keyHints = m_settings.effective({}).keymap.hints;
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
@@ -9129,7 +9193,10 @@ quint64 DeviceManager::installOn(const QString& serial, const QString& apkPath)
 
 quint64 DeviceManager::startAppAction(const QString& serial, PackageAction action, const QString& package)
 {
-    return adbRefusal(serial).isEmpty() ? appActions().act(serial, action, package) : 0;
+    if (const QString refusal = adbRefusal(serial); !refusal.isEmpty()) {
+        return appActions().refuseAction(serial, action, package, refusal);
+    }
+    return appActions().act(serial, action, package);
 }
 
 void DeviceManager::connectApps(const QString& serial, SessionController* controller)
@@ -10128,29 +10195,31 @@ QString DeviceManager::captureRecovery(const Row& row) const
                        : tr("%1 It has lasted %2 s and is cleared as soon as pictures come again").arg(advice, shown);
 }
 
-void DeviceManager::setCaptureOption(const QString& serial, const QString& key, const QVariant& value)
+QString DeviceManager::setCaptureOption(const QString& serial, const QString& key, const QVariant& value)
 {
-    constexpr qsizetype kMostOptionLength = 64;
     const int index = indexOf(serial);
     if (index < 0 || m_rows[static_cast<std::size_t>(index)].capture == nullptr) {
-        return;
+        return tr("The capture card is not there any more");
     }
     const std::string id = serial.toStdString();
     settings::DeviceSettings device = m_settings.device(id);
     settings::CaptureSettings& wanted = device.capture;
-    const qsizetype most =
-        key == u"touch" ? static_cast<qsizetype>(settings::CaptureSettings::kMaxTouchLength) : kMostOptionLength;
-    const std::string text = value.toString().left(most).toStdString();
+    const QString text = value.toString();
+    const qsizetype most = key == u"touch" ? static_cast<qsizetype>(settings::CaptureSettings::kMaxTouchLength)
+                                           : static_cast<qsizetype>(settings::CaptureSettings::kMaxPhoneLength);
+    if (key != u"sound" && text.size() > most) {
+        return tr("That name is too long to remember (at most %1 characters)").arg(most);
+    }
     if (key == u"touch") {
-        wanted.touch = text.empty() ? std::string("none") : text;
+        wanted.touch = text.isEmpty() ? std::string("none") : text.toStdString();
     } else if (key == u"aoaPhone") {
-        wanted.aoaPhone = text;
+        wanted.aoaPhone = text.toStdString();
     } else if (key == u"format") {
-        wanted.format = text;
+        wanted.format = text.toStdString();
     } else if (key == u"sound") {
         wanted.sound = value.toBool();
     } else {
-        return;
+        return tr("This setting cannot be changed here");
     }
     m_settings.setDevice(id, device);
     Row& row = m_rows[static_cast<std::size_t>(index)];
@@ -10164,6 +10233,7 @@ void DeviceManager::setCaptureOption(const QString& serial, const QString& key, 
         restartCaptureFeed(row);
     }
     rowChanged(indexOf(serial));
+    return {};
 }
 
 void DeviceManager::hideCaptureCard(const QString& serial)
@@ -10946,16 +11016,15 @@ QVariantList DeviceManager::phonesForCapture(const QString& captureSerial) const
     return phones;
 }
 
-void DeviceManager::assignCapture(const QString& captureSerial, const QString& phoneDeviceId)
+QString DeviceManager::assignCapture(const QString& captureSerial, const QString& phoneDeviceId)
 {
     const int index = indexOf(captureSerial);
     if (index < 0 || m_rows[static_cast<std::size_t>(index)].capture == nullptr) {
-        return;
+        return tr("The capture card is not there any more");
     }
     const std::string phone = phoneDeviceId.toStdString();
     if (phone.size() > settings::CaptureSettings::kMaxPhoneLength) {
-        qWarning("capture card %s: the id of the phone is too long to remember", qUtf8Printable(captureSerial));
-        return;
+        return tr("That phone cannot be remembered with this capture card: its name is too long");
     }
     const std::string id = captureSerial.toStdString();
     settings::DeviceSettings card = m_settings.device(id);
@@ -10982,6 +11051,7 @@ void DeviceManager::assignCapture(const QString& captureSerial, const QString& p
         }
     }
     bumpLinks();
+    return {};
 }
 
 std::vector<PhoneSource> DeviceManager::phoneSources() const

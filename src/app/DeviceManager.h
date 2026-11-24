@@ -298,6 +298,7 @@ public:
     Q_INVOKABLE bool saveEditing(const QString& serial);
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
+    bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);
     Q_INVOKABLE void applyDraftPreview(const QString& serial);
     Q_INVOKABLE void discardDraftPreview(const QString& serial);
@@ -369,7 +370,7 @@ public:
     [[nodiscard]] QVariantList otherVideoDevices() const { return m_otherVideoDevices; }
     [[nodiscard]] QString captureDevicesProblem() const;
     [[nodiscard]] QVariantList hiddenCaptureCards() const;
-    Q_INVOKABLE void setCaptureOption(const QString& serial, const QString& key, const QVariant& value);
+    Q_INVOKABLE QString setCaptureOption(const QString& serial, const QString& key, const QVariant& value);
     Q_INVOKABLE void hideCaptureCard(const QString& serial);
     Q_INVOKABLE void showCaptureCard(const QString& serial);
     Q_INVOKABLE void hideCaptureDevice(const QString& serial);
@@ -382,7 +383,7 @@ public:
     [[nodiscard]] int linkRevision() const noexcept { return m_linkRevision; }
     Q_INVOKABLE QVariantMap pictureAndTouch(const QString& deviceId) const;
     Q_INVOKABLE QVariantList phonesForCapture(const QString& captureSerial) const;
-    Q_INVOKABLE void assignCapture(const QString& captureSerial, const QString& phoneDeviceId);
+    Q_INVOKABLE QString assignCapture(const QString& captureSerial, const QString& phoneDeviceId);
     Q_INVOKABLE int suggestPhoneForCapture(const QString& captureSerial);
 
     [[nodiscard]] int backgroundRevision() const noexcept { return m_backgroundRevision; }
@@ -658,7 +659,7 @@ private:
     [[nodiscard]] QString logicFolderOf(const Row& row) const;
     ScriptWorkbench* openWorkbench(const QString& folder, const QString& name,
                                    const std::function<void(ScriptWorkbench&)>& prepare = {});
-    bool showLogicIn(const QString& serial, const QString& id);
+    bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
     void attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name);
     [[nodiscard]] QString busyText() const;
     void refreshProfiles(const QString& changed);
@@ -729,6 +730,7 @@ private:
     [[nodiscard]] static std::shared_ptr<render::FrameSlot> framesOf(const Row& row);
     void nameConnections();
     void applyLiveSettings();
+    void applyLiveSettingsNow();
     void applyFilters(Row& row);
     void applyAllFilters();
     void applyModules();
@@ -960,6 +962,7 @@ private:
     CaptureMatcher* m_matcher = nullptr;
     int m_linkRevision = 0;
     bool m_linksPending = false;
+    bool m_liveSettingsPending = false;
     QStringList m_listedCaptures;
     std::map<QString, quint64> m_assignOrder;
     quint64 m_lastAssign = 0;

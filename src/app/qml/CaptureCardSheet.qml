@@ -32,6 +32,8 @@ SettingsSheet {
 
     signal assignWanted()
 
+    property string problem
+
     component DeviceRow: QtObject {
         required property string serial
         required property string name
@@ -100,6 +102,17 @@ SettingsSheet {
         delegate: DeviceRow {}
     }
 
+    Text {
+        objectName: "captureSheetProblem"
+        Layout.fillWidth: true
+        visible: sheet.problem !== ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        text: sheet.problem
+        color: Theme.colors.dangerText
+        font.pixelSize: Theme.type.caption.size
+    }
+
     SettingsGroup {
         objectName: "capturePhoneGroup"
         title: qsTr("Phone")
@@ -125,7 +138,11 @@ SettingsSheet {
                 tone: "ghost"
                 iconName: "unlink"
                 text: qsTr("Use on its own")
-                onClicked: DeviceManager.assignCapture(sheet.serial, "standalone")
+                onClicked: {
+                    const problem = DeviceManager.assignCapture(sheet.serial, "standalone")
+                    if (problem !== "")
+                        sheet.problem = problem
+                }
             }
         }
 
@@ -163,7 +180,10 @@ SettingsSheet {
                 model: sheet.methods.map(method => method.name)
                 currentIndex: Math.max(0, sheet.methods.findIndex(method => method.id === sheet.touch))
                 Accessible.name: qsTr("Touch method")
-                onActivated: index => DeviceManager.setCaptureOption(sheet.serial, "touch", sheet.methods[index].id)
+                onActivated: index => {
+                    const problem = DeviceManager.setCaptureOption(sheet.serial, "touch", sheet.methods[index].id)
+                    sheet.problem = problem
+                }
             }
         }
 
@@ -185,7 +205,10 @@ SettingsSheet {
                 currentIndex: sheet.phones.findIndex(phone => phone.serial === sheet.capture.aoaPhone)
                 shownText: phoneChoice.currentIndex >= 0 ? phoneChoice.currentText : qsTr("Choose a phone")
                 Accessible.name: qsTr("Phone on USB")
-                onActivated: index => DeviceManager.setCaptureOption(sheet.serial, "aoaPhone", sheet.phones[index].serial)
+                onActivated: index => {
+                    const problem = DeviceManager.setCaptureOption(sheet.serial, "aoaPhone", sheet.phones[index].serial)
+                    sheet.problem = problem
+                }
             }
 
             Button {
@@ -216,7 +239,10 @@ SettingsSheet {
                 model: sheet.formats.map(name => sheet.formatLabel(name))
                 currentIndex: Math.max(0, sheet.formats.indexOf(sheet.capture.chosenFormat ?? ""))
                 Accessible.name: qsTr("Picture format")
-                onActivated: index => DeviceManager.setCaptureOption(sheet.serial, "format", sheet.formats[index])
+                onActivated: index => {
+                    const problem = DeviceManager.setCaptureOption(sheet.serial, "format", sheet.formats[index])
+                    sheet.problem = problem
+                }
             }
         }
 
@@ -235,7 +261,10 @@ SettingsSheet {
                 objectName: "captureSound"
                 checked: sheet.capture.sound === true
                 Accessible.name: qsTr("Sound")
-                onToggled: on => DeviceManager.setCaptureOption(sheet.serial, "sound", on)
+                onToggled: on => {
+                    const problem = DeviceManager.setCaptureOption(sheet.serial, "sound", on)
+                    sheet.problem = problem
+                }
             }
         }
 

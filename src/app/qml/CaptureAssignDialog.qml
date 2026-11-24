@@ -81,7 +81,11 @@ Dialog {
     implicitWidth: Theme.size.sheetWidth
     width: parent ? Math.min(implicitWidth, parent.width - 2 * Theme.space.lg) : implicitWidth
     title: qsTr("Which phone is this the picture of?")
-    onAccepted: DeviceManager.assignCapture(dialog.serial, dialog.chosen)
+    onAccepted: {
+        const problem = DeviceManager.assignCapture(dialog.serial, dialog.chosen)
+        if (problem !== "")
+            dialog.notified(problem)
+    }
 
     footer: Item {
         implicitHeight: buttons.implicitHeight + 2 * Theme.space.xl
