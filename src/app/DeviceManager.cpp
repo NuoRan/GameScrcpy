@@ -1366,21 +1366,36 @@ void DeviceManager::finishEditing(const QString& serial, bool save)
 
 bool DeviceManager::editProfile(const QString& serial, const QString& id)
 {
-    const int index = indexOf(serial);
-    if (index < 0 || m_library == nullptr || m_library->profile(id) == nullptr) {
+    return editProfileIn(serial, id, nullptr);
+}
+
+bool DeviceManager::editProfileIn(const QString& serial, const QString& id, QString* problem)
+{
+    const auto refuse = [problem](const QString& text) {
+        if (problem != nullptr) {
+            *problem = text;
+        }
         return false;
+    };
+    const int index = indexOf(serial);
+    if (index < 0) {
+        return refuse(tr("That phone is not there any more"));
+    }
+    if (m_library == nullptr || m_library->profile(id) == nullptr) {
+        return refuse(tr("This profile is no longer there"));
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
     if (row.mirror == nullptr) {
-        return false;
+        return refuse(tr("Start mirroring a phone first; the key mapping editor draws the keys on its picture"));
     }
     if (row.mirror->editing()) {
         showWindow(serial);
         if (row.editingId == id) {
             return true;
         }
-        row.mirror->showToast(tr("Finish editing %1 first").arg(profileName(row.editingId)), QStringLiteral("info"));
-        return false;
+        const QString text = tr("Finish editing %1 first").arg(profileName(row.editingId));
+        row.mirror->showToast(text, QStringLiteral("info"));
+        return refuse(text);
     }
     if (row.mirror->mini()) {
         setMini(serial, false);
@@ -1388,7 +1403,10 @@ bool DeviceManager::editProfile(const QString& serial, const QString& id)
     selectProfile(row, id, true);
     setEditing(serial, true);
     showWindow(serial);
-    return row.mirror != nullptr && row.mirror->editing();
+    if (row.mirror == nullptr || !row.mirror->editing()) {
+        return refuse(tr("The key mapping editor of %1 could not be opened").arg(profileName(id)));
+    }
+    return true;
 }
 
 void DeviceManager::showAssistant(const QString& serial)
@@ -1432,27 +1450,9 @@ bool DeviceManager::openDraftPreviewAt(const QString& target, const QString& ser
         }
     }
     const QString id = target.section(u':', 1);
-    int index = serial.isEmpty() ? -1 : indexOf(serial);
-    if (index < 0 || m_rows[static_cast<std::size_t>(index)].mirror == nullptr) {
-        index = -1;
-        for (int at = 0; at < static_cast<int>(m_rows.size()); ++at) {
-            const Row& row = m_rows[static_cast<std::size_t>(at)];
-            if (row.mirror != nullptr && row.profileId == id) {
-                index = at;
-                break;
-            }
-        }
-    }
+    const int index = serial.isEmpty() ? -1 : indexOf(serial);
     if (index < 0) {
-        for (int at = 0; at < static_cast<int>(m_rows.size()); ++at) {
-            if (m_rows[static_cast<std::size_t>(at)].mirror != nullptr) {
-                index = at;
-                break;
-            }
-        }
-    }
-    if (index < 0) {
-        problem = tr("Start mirroring a phone first; the key mapping editor draws the keys on its picture");
+        problem = tr("Choose the phone to show the draft on first");
         return false;
     }
     Row& row = m_rows[static_cast<std::size_t>(index)];
@@ -1519,7 +1519,27 @@ bool DeviceManager::openDraftPreviewAt(const QString& target, const QString& ser
 bool DeviceManager::openDraftPreview(const QString& target)
 {
     QString problem;
-    if (openDraftPreviewAt(target, QString(), problem)) {
+    const QString id = target.section(u':', 1);
+    QString onProfile;
+    for (const Row& row : m_rows) {
+        if (row.mirror != nullptr && row.profileId == id) {
+            onProfile = row.serial;
+            break;
+        }
+    }
+    if (onProfile.isEmpty()) {
+        const QString text =
+            tr("No phone is mirroring with %1, so there is nothing to show the draft on").arg(profileName(id));
+        for (const Row& row : m_rows) {
+            if (row.mirror != nullptr) {
+                row.mirror->showToast(text, QStringLiteral("triangle-alert"));
+                return false;
+            }
+        }
+        notifyMain(tr("The draft cannot be shown"), text);
+        return false;
+    }
+    if (openDraftPreviewAt(target, onProfile, problem)) {
         return true;
     }
     for (const Row& row : m_rows) {
@@ -1831,6 +1851,7 @@ bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
     const int at = static_cast<int>(m_rows.size());
     beginInsertRows({}, at, at);
     Row row;
+    row.rowId = ++m_lastRowId;
     row.serial = serial;
     row.listed = true;
     row.reach = DeviceReach::Online;
@@ -3074,6 +3095,7 @@ void DeviceManager::devicesChanged(const adb::TrackerUpdate& update)
         const int at = static_cast<int>(m_rows.size());
         beginInsertRows({}, at, at);
         Row row;
+        row.rowId = ++m_lastRowId;
         row.serial = serial;
         row.model = std::move(model);
         row.state = entry.state;
@@ -3491,7 +3513,11 @@ void DeviceManager::openMirror(Row& row)
     if (QQmlEngine* engine = m_engine.data(); engine != nullptr) {
         row.mirror->attachOverlay(*engine);
     }
-    connect(row.mirror, &MirrorWindow::closedByUser, this, [this, serial] { mirrorClosed(serial); });
+    connect(row.mirror, &MirrorWindow::closedByUser, this, [this, serial, rowId = row.rowId] {
+        if (const int at = indexOf(serial); at >= 0 && m_rows[static_cast<std::size_t>(at)].rowId == rowId) {
+            mirrorClosed(serial);
+        }
+    });
     connect(row.mirror, &MirrorWindow::wakeRequested, this, [this, serial] { wakeScreen(serial); });
     row.mirror->setScreenAsleep(!row.phoneAwake);
     connect(row.mirror, &MirrorWindow::filterStatusChanged, this, [this, serial] { checkBudget(serial); });
@@ -4420,12 +4446,18 @@ QVariantList DeviceManager::mirrors() const
         if (row.mirror == nullptr) {
             continue;
         }
+        const ProfileEditor* editor = row.mirror->editor();
+        const bool preview = editor != nullptr && editor->preview();
+        const QString previewTarget = preview ? editor->previewTarget() : QString();
         list.append(QVariantMap{{QStringLiteral("serial"), row.serial},
                                 {QStringLiteral("name"), row.name()},
                                 {QStringLiteral("app"), row.foregroundApp},
                                 {QStringLiteral("profileId"), row.profileId},
                                 {QStringLiteral("profileName"), profileName(row.profileId)},
-                                {QStringLiteral("editingId"), row.editingId}});
+                                {QStringLiteral("editingId"), row.editingId},
+                                {QStringLiteral("previewTarget"), previewTarget},
+                                {QStringLiteral("previewId"),
+                                 previewTarget.isEmpty() ? QString() : previewTarget.section(u':', 1)}});
     }
     return list;
 }
@@ -5767,7 +5799,11 @@ script::DeviceInfo DeviceManager::deviceInfoOf(const Row& row)
     script::DeviceInfo info;
     info.model = (row.model.isEmpty() ? row.name() : row.model).toStdString();
     const QString release = row.androidRelease.section(u'.', 0, 0);
-    info.android = release.toInt();
+    bool whole = false;
+    const int android = release.toInt(&whole);
+    if (whole && android >= 1 && android <= 99) {
+        info.android = android;
+    }
     QSize size = row.screen;
     if (size.isEmpty()) {
         if (const std::shared_ptr<ControlChannel> channel = channelOf(row)) {
@@ -5776,8 +5812,10 @@ script::DeviceInfo DeviceManager::deviceInfoOf(const Row& row)
             }
         }
     }
-    info.width = size.width();
-    info.height = size.height();
+    if (size.width() > 0 && size.height() > 0) {
+        info.width = size.width();
+        info.height = size.height();
+    }
     info.rotation = row.rotation;
     return info;
 }
@@ -5939,15 +5977,20 @@ QString DeviceManager::openLogic(const QString& id)
             }
         }
         if (!serial.isEmpty()) {
-            showLogicIn(serial, id);
-            return {};
+            QString reason;
+            if (showLogicIn(serial, id, &reason)) {
+                return {};
+            }
+            return reason.isEmpty() ? tr("The logic of %1 cannot be opened").arg(name) : reason;
         }
     }
     const QString folder = m_library->ensureFolder(id);
     if (folder.isEmpty()) {
         return m_library->lastWriteBusy() ? busyText() : tr("The logic of %1 cannot be opened").arg(name);
     }
-    openWorkbench(folder, name);
+    if (!openWorkbench(folder, name)) {
+        return tr("The logic of %1 cannot be opened").arg(name);
+    }
     return {};
 }
 
@@ -5964,26 +6007,42 @@ QString DeviceManager::openLogicFor(const QString& serial)
         }
         const QString folder = QString::fromStdWString(m_overrideFolder.wstring());
         const QString name = QString::fromStdString(m_override->meta.name);
-        openWorkbench(folder, name.isEmpty() ? QString::fromStdWString(m_overrideFolder.filename().wstring()) : name);
+        const QString shown = name.isEmpty() ? QString::fromStdWString(m_overrideFolder.filename().wstring()) : name;
+        if (!openWorkbench(folder, shown)) {
+            return tr("The logic of %1 cannot be opened").arg(shown);
+        }
         return {};
     }
     if (row.profileId.isEmpty()) {
         return tr("Choose a profile first, then edit its logic");
     }
     const QString id = row.profileId;
-    showLogicIn(serial, id);
-    return {};
+    QString reason;
+    if (showLogicIn(serial, id, &reason)) {
+        return {};
+    }
+    return reason.isEmpty() ? tr("The logic of %1 cannot be opened").arg(profileName(id)) : reason;
 }
 
-bool DeviceManager::showLogicIn(const QString& serial, const QString& id)
+bool DeviceManager::showLogicIn(const QString& serial, const QString& id, QString* problem)
 {
-    if (!editProfile(serial, id)) {
+    QString reason;
+    if (!editProfileIn(serial, id, &reason)) {
+        if (problem != nullptr) {
+            *problem = reason;
+        }
         return false;
     }
     const int index = indexOf(serial);
     MirrorWindow* mirror = index >= 0 ? m_rows[static_cast<std::size_t>(index)].mirror : nullptr;
     ProfileEditor* editor = mirror != nullptr ? mirror->editor() : nullptr;
-    return editor != nullptr && editor->showLogic(true);
+    if (editor == nullptr || !editor->showLogic(true)) {
+        if (problem != nullptr) {
+            *problem = tr("The logic of %1 cannot be opened").arg(profileName(id));
+        }
+        return false;
+    }
+    return true;
 }
 
 void DeviceManager::attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name)
@@ -6848,28 +6907,54 @@ QString DeviceManager::setSyncFollowers(const QString& master, const QStringList
             .arg(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : leader);
     }
     QStringList usable;
+    QStringList notMirroring;
     for (const QString& serial : followers) {
         const int at = indexOf(serial);
+        const QString shown = at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial;
+        if (usable.contains(serial) || notMirroring.contains(shown)) {
+            continue;
+        }
         if (at >= 0 && syncable(m_rows[static_cast<std::size_t>(at)])) {
             usable.append(serial);
+        } else {
+            notMirroring.append(shown);
         }
     }
-    if (!m_sync.setFollowers(master, usable)) {
-        return {};
-    }
-    QStringList names;
+    const bool changed = m_sync.setFollowers(master, usable);
+    QStringList now;
     for (const QString& serial : m_sync.followersOf(master)) {
-        const int at = indexOf(serial);
-        names.append(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial);
+        now.append(serial);
     }
-    const QString name = m_rows[static_cast<std::size_t>(index)].name();
-    if (names.isEmpty()) {
-        qInfo("sync: %s stopped leading", qUtf8Printable(name));
-    } else {
-        qInfo("sync: %s leads %s", qUtf8Printable(name), qUtf8Printable(names.join(QStringLiteral(", "))));
+    QStringList elsewhere;
+    for (const QString& serial : usable) {
+        if (!now.contains(serial)) {
+            elsewhere.append(m_rows[static_cast<std::size_t>(indexOf(serial))].name());
+        }
     }
-    refreshSync();
-    return {};
+    if (changed) {
+        QStringList names;
+        for (const QString& serial : now) {
+            const int at = indexOf(serial);
+            names.append(at >= 0 ? m_rows[static_cast<std::size_t>(at)].name() : serial);
+        }
+        const QString name = m_rows[static_cast<std::size_t>(index)].name();
+        if (names.isEmpty()) {
+            qInfo("sync: %s stopped leading", qUtf8Printable(name));
+        } else {
+            qInfo("sync: %s leads %s", qUtf8Printable(name), qUtf8Printable(names.join(QStringLiteral(", "))));
+        }
+        refreshSync();
+    }
+    QStringList problems;
+    if (!notMirroring.isEmpty()) {
+        problems.append(tr("These phones are not mirroring, so they cannot follow this one: %1")
+                            .arg(notMirroring.join(QStringLiteral(", "))));
+    }
+    if (!elsewhere.isEmpty()) {
+        problems.append(tr("These phones are in another sync, so they cannot follow this one: %1")
+                            .arg(elsewhere.join(QStringLiteral(", "))));
+    }
+    return problems.join(u' ');
 }
 
 void DeviceManager::stopSync(const QString& master)
@@ -7195,15 +7280,14 @@ void DeviceManager::rememberScreen(const Row& row)
         return;
     }
     const QSize natural = naturalScreenOf(row.screen, row.rotation);
-    QMetaObject::invokeMethod(this, [this, id = row.deviceId.toStdString(), natural] {
-        settings::DeviceSettings device = m_settings.device(id);
-        if (device.screenWidth == natural.width() && device.screenHeight == natural.height()) {
-            return;
-        }
-        device.screenWidth = natural.width();
-        device.screenHeight = natural.height();
-        m_settings.setDevice(id, device);
-    }, Qt::QueuedConnection);
+    const std::string id = row.deviceId.toStdString();
+    settings::DeviceSettings device = m_settings.device(id);
+    if (device.screenWidth == natural.width() && device.screenHeight == natural.height()) {
+        return;
+    }
+    device.screenWidth = natural.width();
+    device.screenHeight = natural.height();
+    m_settings.setDevice(id, device);
 }
 
 void DeviceManager::setControlOrientation(const QString& serial, int orientation)
@@ -7415,6 +7499,7 @@ void DeviceManager::usbChanged()
         const int at = static_cast<int>(m_rows.size());
         beginInsertRows({}, at, at);
         Row row;
+        row.rowId = ++m_lastRowId;
         row.serial = key;
         row.aoaOnly = true;
         row.usb = usb;
@@ -8486,6 +8571,17 @@ void DeviceManager::syncTouchRate(const Row& row)
 
 void DeviceManager::applyLiveSettings()
 {
+    if (std::exchange(m_liveSettingsPending, true)) {
+        return;
+    }
+    QMetaObject::invokeMethod(this, [this] {
+        m_liveSettingsPending = false;
+        applyLiveSettingsNow();
+    }, Qt::QueuedConnection);
+}
+
+void DeviceManager::applyLiveSettingsNow()
+{
     m_keyHints = m_settings.effective({}).keymap.hints;
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
@@ -8933,6 +9029,15 @@ int DeviceManager::indexOf(const QString& serial) const
     return found == m_rows.end() ? -1 : static_cast<int>(found - m_rows.begin());
 }
 
+int DeviceManager::indexOfRow(quint64 rowId) const
+{
+    if (rowId == 0) {
+        return -1;
+    }
+    const auto found = std::ranges::find(m_rows, rowId, &Row::rowId);
+    return found == m_rows.end() ? -1 : static_cast<int>(found - m_rows.begin());
+}
+
 void DeviceManager::removeRow(int index)
 {
     stopTasksOn(m_rows[static_cast<std::size_t>(index)].serial, QStringLiteral("disconnected"));
@@ -8944,6 +9049,18 @@ void DeviceManager::removeRow(int index)
         dropScreenshots(row.controller, tr("The phone was removed before the screenshot arrived"));
     }
     stopCompanion(row);
+    if (row.mirror != nullptr) {
+        disconnect(row.mirror, nullptr, this, nullptr);
+    }
+    if (row.controller != nullptr) {
+        disconnect(row.controller, nullptr, this, nullptr);
+    }
+    if (row.aoa != nullptr) {
+        disconnect(row.aoa, nullptr, this, nullptr);
+    }
+    if (row.touchBox != nullptr) {
+        disconnect(row.touchBox, nullptr, this, nullptr);
+    }
     beginRemoveRows({}, index, index);
     if (row.mirror != nullptr) {
         row.mirror->deleteLater();
@@ -9254,7 +9371,10 @@ quint64 DeviceManager::installOn(const QString& serial, const QString& apkPath)
 
 quint64 DeviceManager::startAppAction(const QString& serial, PackageAction action, const QString& package)
 {
-    return adbRefusal(serial).isEmpty() ? appActions().act(serial, action, package) : 0;
+    if (const QString refusal = adbRefusal(serial); !refusal.isEmpty()) {
+        return appActions().refuseAction(serial, action, package, refusal);
+    }
+    return appActions().act(serial, action, package);
 }
 
 void DeviceManager::connectApps(const QString& serial, SessionController* controller)
@@ -9312,6 +9432,7 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
 void DeviceManager::openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop)
 {
     Row row;
+    row.rowId = ++m_lastRowId;
     row.serial = QStringLiteral("%1#%2").arg(phone.serial).arg(++m_appDisplays);
     row.host = phone.serial;
     row.appPackage = package;
@@ -9628,17 +9749,27 @@ void DeviceManager::captureDevicesChanged()
     for (const CaptureCard& card : plan.added) {
         addCaptureRow(card.serial, card.name, card.link, card.container);
     }
-    for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
-        Row& row = m_rows[static_cast<std::size_t>(i)];
-        if (row.capture == nullptr || row.capture->demo || !row.capture->sourceExtension.empty()) {
+    std::vector<quint64> cards;
+    for (const Row& row : m_rows) {
+        if (row.capture != nullptr && !row.capture->demo && row.capture->sourceExtension.empty()) {
+            cards.push_back(row.rowId);
+        }
+    }
+    for (auto it = cards.rbegin(); it != cards.rend(); ++it) {
+        const int i = indexOfRow(*it);
+        if (i < 0) {
             continue;
         }
+        Row& row = m_rows[static_cast<std::size_t>(i)];
         const bool present = std::ranges::find(plan.removed, row.serial) == plan.removed.end();
         const bool was = row.listed;
         row.listed = present;
         row.reach = present ? DeviceReach::Online : DeviceReach::Offline;
         if (present) {
             row.capture->goneShown = false;
+            for (Row& phone : m_rows) {
+                phone.skippedCards.erase(row.serial);
+            }
             if (!was && !row.capture->drivenBy.isEmpty()) {
                 lentCaptureBack(row);
             } else if (!was && row.session.phase == session::SessionPhase::Reconnecting) {
@@ -9651,7 +9782,7 @@ void DeviceManager::captureDevicesChanged()
                 qInfo("capture card unplugged while a phone showed its picture: %s", qUtf8Printable(row.name()));
                 lentCaptureLeft(row);
             }
-            rowChanged(i);
+            rowChanged(indexOfRow(*it));
             continue;
         }
         if (!active(row.session.phase) && row.mirror == nullptr) {
@@ -9671,7 +9802,7 @@ void DeviceManager::captureDevicesChanged()
             detachCaptureTouch(row);
             row.session = {session::SessionPhase::Reconnecting, std::nullopt};
         }
-        rowChanged(i);
+        rowChanged(indexOfRow(*it));
     }
     if (othersChanged) {
         emit capturesChanged();
@@ -9700,6 +9831,7 @@ void DeviceManager::addCaptureRow(const QString& serial, const QString& name, co
     const int at = static_cast<int>(m_rows.size());
     beginInsertRows({}, at, at);
     Row row;
+    row.rowId = ++m_lastRowId;
     row.serial = serial;
     row.listed = true;
     row.reach = DeviceReach::Online;
@@ -10261,19 +10393,22 @@ QString DeviceManager::captureRecovery(const Row& row) const
                        : tr("%1 It has lasted %2 s and is cleared as soon as pictures come again").arg(advice, shown);
 }
 
-void DeviceManager::setCaptureOption(const QString& serial, const QString& key, const QVariant& value)
+QString DeviceManager::setCaptureOption(const QString& serial, const QString& key, const QVariant& value)
 {
-    constexpr qsizetype kMostOptionLength = 64;
     const int index = indexOf(serial);
     if (index < 0 || m_rows[static_cast<std::size_t>(index)].capture == nullptr) {
-        return;
+        return tr("The capture card is not there any more");
     }
     const std::string id = serial.toStdString();
     settings::DeviceSettings device = m_settings.device(id);
     settings::CaptureSettings& wanted = device.capture;
-    const qsizetype most =
-        key == u"touch" ? static_cast<qsizetype>(settings::CaptureSettings::kMaxTouchLength) : kMostOptionLength;
-    const std::string text = value.toString().left(most).toStdString();
+    const std::string text = value.toString().toStdString();
+    const std::size_t most = key == u"touch"    ? settings::CaptureSettings::kMaxTouchLength
+                             : key == u"format" ? settings::CaptureSettings::kMaxFormatLength
+                                                : settings::CaptureSettings::kMaxPhoneLength;
+    if (key != u"sound" && text.size() > most) {
+        return tr("That name is too long to remember (at most %1 characters)").arg(most);
+    }
     if (key == u"touch") {
         wanted.touch = text.empty() ? std::string("none") : text;
     } else if (key == u"aoaPhone") {
@@ -10283,7 +10418,7 @@ void DeviceManager::setCaptureOption(const QString& serial, const QString& key, 
     } else if (key == u"sound") {
         wanted.sound = value.toBool();
     } else {
-        return;
+        return tr("This setting cannot be changed here");
     }
     m_settings.setDevice(id, device);
     Row& row = m_rows[static_cast<std::size_t>(index)];
@@ -10297,6 +10432,7 @@ void DeviceManager::setCaptureOption(const QString& serial, const QString& key, 
         restartCaptureFeed(row);
     }
     rowChanged(indexOf(serial));
+    return {};
 }
 
 void DeviceManager::hideCaptureCard(const QString& serial)
@@ -10698,13 +10834,16 @@ settings::PictureSource DeviceManager::usePicture(Row& phone)
     PhoneLinks links = phoneLinksOf(phone.deviceId, effective.touch);
     links.adb = links.adb || adb;
     PictureInUse chosen = effectivePicture(effective.picture.source, links);
-    if (chosen.source == settings::PictureSource::Capture && std::exchange(phone.skipCapture, false)) {
-        chosen = {.source = adb ? settings::PictureSource::Phone : settings::PictureSource::None};
+    const int wanted = cardIndexOf(phone.deviceId);
+    if (chosen.source == settings::PictureSource::Capture && wanted >= 0 &&
+        phone.skippedCards.contains(m_rows[static_cast<std::size_t>(wanted)].serial)) {
+        chosen = {.source = adb ? settings::PictureSource::Phone : settings::PictureSource::None,
+                  .note = adb ? tr("The picture comes from the phone until the capture card works again")
+                              : tr("There is no picture until the capture card works again")};
     }
-    phone.skipCapture = false;
     if (chosen.source == settings::PictureSource::Capture) {
-        if (const int card = cardIndexOf(phone.deviceId);
-            card >= 0 && borrowCapture(phone, m_rows[static_cast<std::size_t>(card)])) {
+        if (wanted >= 0 && borrowCapture(phone, m_rows[static_cast<std::size_t>(wanted)])) {
+            phone.skippedCards.erase(m_rows[static_cast<std::size_t>(wanted)].serial);
             phone.picture = chosen.source;
             return chosen.source;
         }
@@ -10872,7 +11011,7 @@ void DeviceManager::lentCaptureLeft(Row& card)
         qInfo("%s starts again with the picture from the phone: its capture card is gone",
               qUtf8Printable(phone.name()));
         phone.pictureNotice = tr("The capture card was disconnected, so the picture comes from the phone");
-        phone.skipCapture = true;
+        phone.skippedCards.insert(card.serial);
         phone.reconnectWhenStopped = true;
         phone.controller->stop();
         return;
@@ -10886,14 +11025,14 @@ void DeviceManager::lentCaptureLeft(Row& card)
         }
         returnCapture(phone);
         phone.pictureNotice = tr("The capture card was disconnected, so the picture comes from the phone");
-        phone.skipCapture = true;
+        phone.skippedCards.insert(card.serial);
         openDemoMirror(phone);
         rowChanged(at);
         return;
     }
     qInfo("%s goes on without a picture: its capture card is gone", qUtf8Printable(phone.name()));
     phone.pictureNotice = tr("The capture card was disconnected, so there is no picture");
-    phone.skipCapture = true;
+    phone.skippedCards.insert(card.serial);
     phone.reconnectWhenStopped = true;
     sessionChanged(serial, {session::SessionPhase::Stopped, std::nullopt});
 }
@@ -11079,16 +11218,15 @@ QVariantList DeviceManager::phonesForCapture(const QString& captureSerial) const
     return phones;
 }
 
-void DeviceManager::assignCapture(const QString& captureSerial, const QString& phoneDeviceId)
+QString DeviceManager::assignCapture(const QString& captureSerial, const QString& phoneDeviceId)
 {
     const int index = indexOf(captureSerial);
     if (index < 0 || m_rows[static_cast<std::size_t>(index)].capture == nullptr) {
-        return;
+        return tr("The capture card is not there any more");
     }
     const std::string phone = phoneDeviceId.toStdString();
     if (phone.size() > settings::CaptureSettings::kMaxPhoneLength) {
-        qWarning("capture card %s: the id of the phone is too long to remember", qUtf8Printable(captureSerial));
-        return;
+        return tr("That phone cannot be remembered with this capture card: its name is too long");
     }
     const std::string id = captureSerial.toStdString();
     settings::DeviceSettings card = m_settings.device(id);
@@ -11115,6 +11253,7 @@ void DeviceManager::assignCapture(const QString& captureSerial, const QString& p
         }
     }
     bumpLinks();
+    return {};
 }
 
 std::vector<PhoneSource> DeviceManager::phoneSources() const
@@ -11337,6 +11476,7 @@ void DeviceManager::syncProvided()
         const int at = static_cast<int>(m_rows.size());
         beginInsertRows({}, at, at);
         Row row;
+        row.rowId = ++m_lastRowId;
         row.serial = serial;
         row.deviceId = serial;
         row.provided = device;
@@ -11401,11 +11541,18 @@ void DeviceManager::syncSources()
     for (const MediaSourceDevice& source : plan.added) {
         addSourceRow(extensionSourceSerial(source), source);
     }
-    for (int i = static_cast<int>(m_rows.size()) - 1; i >= 0; --i) {
-        Row& row = m_rows[static_cast<std::size_t>(i)];
-        if (row.capture == nullptr || row.capture->sourceExtension.empty()) {
+    std::vector<quint64> rows;
+    for (const Row& row : m_rows) {
+        if (row.capture != nullptr && !row.capture->sourceExtension.empty()) {
+            rows.push_back(row.rowId);
+        }
+    }
+    for (auto it = rows.rbegin(); it != rows.rend(); ++it) {
+        const int i = indexOfRow(*it);
+        if (i < 0) {
             continue;
         }
+        Row& row = m_rows[static_cast<std::size_t>(i)];
         const bool present = std::ranges::find(plan.removed, row.serial) == plan.removed.end();
         const bool was = row.listed;
         row.listed = present;
@@ -11431,7 +11578,7 @@ void DeviceManager::syncSources()
                 qInfo("the picture source %s is gone while a phone showed it", qUtf8Printable(row.name()));
                 lentCaptureLeft(row);
             }
-            rowChanged(i);
+            rowChanged(indexOfRow(*it));
             continue;
         }
         if (!active(row.session.phase) && row.mirror == nullptr) {
@@ -11452,7 +11599,7 @@ void DeviceManager::syncSources()
             detachCaptureTouch(row);
             row.session = {session::SessionPhase::Reconnecting, std::nullopt};
         }
-        rowChanged(i);
+        rowChanged(indexOfRow(*it));
     }
     updateStatsTimer();
     usbChanged();
@@ -11499,6 +11646,7 @@ void DeviceManager::addSourceRow(const QString& serial, const MediaSourceDevice&
     const int at = static_cast<int>(m_rows.size());
     beginInsertRows({}, at, at);
     Row row;
+    row.rowId = ++m_lastRowId;
     row.serial = serial;
     row.listed = true;
     row.reach = DeviceReach::Online;
@@ -11577,7 +11725,11 @@ void DeviceManager::startProvidedJob(Row& row, const QString& job, const QString
                       "to allow it")
                 .arg(device.extensionName);
         }
-        return QString::fromStdString(problem);
+        if (!problem.empty()) {
+            qInfo("%s: the job of %s failed with %s: %s", qUtf8Printable(device.extensionName),
+                  qUtf8Printable(device.name), code.c_str(), problem.c_str());
+        }
+        return tr("%1 reported an error while doing this").arg(device.extensionName);
     };
     const NativeJobTarget target = native->jobTarget(device.extension, job.toStdString());
     if (!target.code.empty()) {
@@ -11600,10 +11752,21 @@ void DeviceManager::startProvidedJob(Row& row, const QString& job, const QString
                 }
             },
         .done =
-            [self, serial, shown](bool worked, const QString& text) {
-                if (self) {
-                    self->showProvidedJob(serial, shown(false, !worked, -1.0, worked ? QString() : text));
+            [self, serial, shown, name = device.extensionName,
+             extension = device.extension](bool worked, const QString& text) {
+                if (!self) {
+                    return;
                 }
+                if (worked) {
+                    self->showProvidedJob(serial, shown(false, false, -1.0, QString()));
+                    return;
+                }
+                if (!text.isEmpty()) {
+                    qInfo("%s: its job on %s failed: %s", qUtf8Printable(name), extension.c_str(),
+                          qUtf8Printable(text));
+                }
+                self->showProvidedJob(
+                    serial, shown(false, true, -1.0, tr("%1 reported an error while doing this").arg(name)));
             }};
     showProvidedJob(serial, shown(true, false, -1.0, QString()));
     const script::ServiceAnswer started = m_jobs->startForHost(request.dump(), std::move(events));
@@ -11651,7 +11814,10 @@ void DeviceManager::runDeviceAction(const QString& serial, const QString& action
                                      {QStringLiteral("running"), false},
                                      {QStringLiteral("failed"), !done.ok()},
                                      {QStringLiteral("finished"), done.ok()},
-                                     {QStringLiteral("text"), QString::fromStdString(done.problem)}});
+                                     {QStringLiteral("text"),
+                                      done.ok() ? QString()
+                                                : tr("%1 reported an error while doing this")
+                                                      .arg(device.extensionName)}});
         }
         return;
     }
@@ -11754,6 +11920,7 @@ void DeviceManager::syncTransportPhones()
         const int at = static_cast<int>(m_rows.size());
         beginInsertRows({}, at, at);
         Row row;
+        row.rowId = ++m_lastRowId;
         row.serial = serial;
         row.deviceId = serial;
         row.transported = phone;
@@ -11819,16 +11986,16 @@ std::optional<Advice> DeviceManager::transportedAdviceOf(const Row& row)
         return std::nullopt;
     }
     const TransportPhone& phone = *row.transported;
-    const QString reason = QString::fromStdString(row.session.failure->detail);
+    const session::SessionFailure& failure = *row.session.failure;
     if (row.session.phase == session::SessionPhase::Reconnecting) {
-        return Advice{tr("Reconnecting: %1").arg(reason),
+        return Advice{FailureAdvice::forReconnecting(failure).problem,
                       tr("GameScrcpy connects again by itself as soon as %1 reaches the phone again")
                           .arg(phone.transportTitle)};
     }
     if (row.session.phase != session::SessionPhase::Failed) {
         return std::nullopt;
     }
-    return Advice{tr("Not connected: %1").arg(reason),
+    return Advice{FailureAdvice::forFailure(failure).problem,
                   tr("Check that %1 is on and can reach the phone, then connect again").arg(phone.extensionName)};
 }
 

@@ -254,13 +254,28 @@ bool get(Reader& in, script::PictureSize& value)
 
 void put(Writer& out, const script::DeviceInfo& value)
 {
-    out.text(value.model).i32(value.android).i32(value.width).i32(value.height).i32(value.rotation);
+    out.text(value.model);
+    for (const std::optional<int>& each : {value.android, value.width, value.height}) {
+        out.flag(each.has_value());
+        out.i32(each.value_or(0));
+    }
+    out.i32(value.rotation);
 }
 
 bool get(Reader& in, script::DeviceInfo& value)
 {
-    return in.text(value.model) && in.i32(value.android) && in.i32(value.width) && in.i32(value.height) &&
-           in.i32(value.rotation);
+    if (!in.text(value.model)) {
+        return false;
+    }
+    for (std::optional<int>* each : {&value.android, &value.width, &value.height}) {
+        bool known = false;
+        std::int32_t number = 0;
+        if (!in.flag(known) || !in.i32(number)) {
+            return false;
+        }
+        *each = known ? std::optional<int>(number) : std::nullopt;
+    }
+    return in.i32(value.rotation);
 }
 
 void put(Writer& out, const script::ControlInfo& value)

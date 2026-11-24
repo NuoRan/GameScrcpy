@@ -3219,7 +3219,7 @@
     },
     {
       "name": "DeviceInfo",
-      "definition": "{ readonly model: string; readonly android: number; readonly width: number; readonly height: number; readonly rotation: 0 | 1 | 2 | 3 }"
+      "definition": "{ readonly model: string; readonly android: number | null; readonly width: number | null; readonly height: number | null; readonly rotation: 0 | 1 | 2 | 3 }"
     },
     {
       "name": "ComponentType",

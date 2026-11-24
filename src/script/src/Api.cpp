@@ -288,11 +288,14 @@ JSValue deviceInfoNative(JSContext* ctx, JSValueConst, int, JSValueConst*, int) 
         }
         const DeviceInfo info = services->device();
         JSValue result = JS_NewObject(ctx);
+        const auto count = [ctx](const std::optional<int>& value) {
+            return value ? JS_NewInt32(ctx, *value) : JS_NULL;
+        };
         const bool made = define(ctx, result, "model", JS_NewStringLen(ctx, info.model.data(), info.model.size()),
                                  JS_PROP_ENUMERABLE)
-                       && define(ctx, result, "android", JS_NewInt32(ctx, info.android), JS_PROP_ENUMERABLE)
-                       && define(ctx, result, "width", JS_NewInt32(ctx, info.width), JS_PROP_ENUMERABLE)
-                       && define(ctx, result, "height", JS_NewInt32(ctx, info.height), JS_PROP_ENUMERABLE)
+                       && define(ctx, result, "android", count(info.android), JS_PROP_ENUMERABLE)
+                       && define(ctx, result, "width", count(info.width), JS_PROP_ENUMERABLE)
+                       && define(ctx, result, "height", count(info.height), JS_PROP_ENUMERABLE)
                        && define(ctx, result, "rotation", JS_NewInt32(ctx, info.rotation), JS_PROP_ENUMERABLE);
         if (!made) {
             JS_FreeValue(ctx, result);
@@ -4417,9 +4420,10 @@ constexpr Type kTypes[] = {
      "\"pageUp\" | \"pageDown\" | \"search\" | \"camera\" | \"mediaPlayPause\" | \"notifications\" | \"settings\"",
      "The Android keys a script can press."},
     {"DeviceInfo",
-     "{ readonly model: string; readonly android: number; readonly width: number; readonly height: number; "
-     "readonly rotation: 0 | 1 | 2 | 3 }",
-     "The phone: model name, Android version, screen size in pixels and rotation in quarter turns."},
+     "{ readonly model: string; readonly android: number | null; readonly width: number | null; "
+     "readonly height: number | null; readonly rotation: 0 | 1 | 2 | 3 }",
+     "The phone: model name, Android version, screen size in pixels and rotation in quarter turns. A version or a "
+     "side is null until the phone has reported it."},
     {"ComponentType",
      "\"tap\" | \"hold\" | \"longPress\" | \"turbo\" | \"swipe\" | \"pinch\" | \"wasd\" | \"rightWalk\" | "
      "\"padStick\" | \"camera\" | \"padCamera\" | \"freeLook\" | \"skill\"",

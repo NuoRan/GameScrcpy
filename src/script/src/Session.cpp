@@ -106,6 +106,18 @@ std::optional<std::string> readDevice(const Json& value, DeviceInfo& device)
         }
         device.model = found->get<std::string>();
     }
+    const auto count = [&value](const char* name, int low, int high,
+                                std::optional<int>& field) -> std::optional<std::string> {
+        const auto found = value.find(name);
+        if (found == value.end()) {
+            return std::nullopt;
+        }
+        if (!found->is_number_integer() || found->get<std::int64_t>() < low || found->get<std::int64_t>() > high) {
+            return at(std::string("$.device.") + name, std::format("must be a whole number from {} to {}", low, high));
+        }
+        field = found->get<int>();
+        return std::nullopt;
+    };
     const auto integer = [&value](const char* name, int low, int high, int& field) -> std::optional<std::string> {
         const auto found = value.find(name);
         if (found == value.end()) {
@@ -117,13 +129,13 @@ std::optional<std::string> readDevice(const Json& value, DeviceInfo& device)
         field = found->get<int>();
         return std::nullopt;
     };
-    if (auto problem = integer("android", 0, 99, device.android)) {
+    if (auto problem = count("android", 0, 99, device.android)) {
         return problem;
     }
-    if (auto problem = integer("width", 1, 65535, device.width)) {
+    if (auto problem = count("width", 1, 65535, device.width)) {
         return problem;
     }
-    if (auto problem = integer("height", 1, 65535, device.height)) {
+    if (auto problem = count("height", 1, 65535, device.height)) {
         return problem;
     }
     return integer("rotation", 0, 3, device.rotation);
@@ -639,14 +651,14 @@ std::string writeSession(const Session& session)
     header["version"] = kSessionVersion;
     OrderedJson device;
     device["model"] = session.device.model;
-    if (session.device.android >= 0 && session.device.android <= 99) {
-        device["android"] = session.device.android;
+    if (session.device.android && *session.device.android >= 0 && *session.device.android <= 99) {
+        device["android"] = *session.device.android;
     }
-    if (session.device.width >= 1 && session.device.width <= 65535) {
-        device["width"] = session.device.width;
+    if (session.device.width && *session.device.width >= 1 && *session.device.width <= 65535) {
+        device["width"] = *session.device.width;
     }
-    if (session.device.height >= 1 && session.device.height <= 65535) {
-        device["height"] = session.device.height;
+    if (session.device.height && *session.device.height >= 1 && *session.device.height <= 65535) {
+        device["height"] = *session.device.height;
     }
     if (session.device.rotation >= 0 && session.device.rotation <= 3) {
         device["rotation"] = session.device.rotation;

@@ -28,8 +28,8 @@ McpDevices mcpDevicesOf(DeviceManager& devices)
                            .profileId = mirror.value(QStringLiteral("profileId")).toString(),
                            .profileName = mirror.value(QStringLiteral("profileName")).toString()};
             if (const std::optional<script::DeviceInfo> info = devices.deviceInfo(phone.serial)) {
-                phone.width = info->width;
-                phone.height = info->height;
+                phone.width = info->width.value_or(0);
+                phone.height = info->height.value_or(0);
             }
             const auto found = std::ranges::find(logic, phone.serial, &LogicPhone::serial);
             if (found != logic.end() && !found->folder.isEmpty()) {

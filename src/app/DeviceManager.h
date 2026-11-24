@@ -53,6 +53,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -297,6 +298,7 @@ public:
     Q_INVOKABLE bool saveEditing(const QString& serial);
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
+    bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);
     Q_INVOKABLE void applyDraftPreview(const QString& serial);
     Q_INVOKABLE void discardDraftPreview(const QString& serial);
@@ -368,7 +370,7 @@ public:
     [[nodiscard]] QVariantList otherVideoDevices() const { return m_otherVideoDevices; }
     [[nodiscard]] QString captureDevicesProblem() const;
     [[nodiscard]] QVariantList hiddenCaptureCards() const;
-    Q_INVOKABLE void setCaptureOption(const QString& serial, const QString& key, const QVariant& value);
+    Q_INVOKABLE QString setCaptureOption(const QString& serial, const QString& key, const QVariant& value);
     Q_INVOKABLE void hideCaptureCard(const QString& serial);
     Q_INVOKABLE void showCaptureCard(const QString& serial);
     Q_INVOKABLE void hideCaptureDevice(const QString& serial);
@@ -381,7 +383,7 @@ public:
     [[nodiscard]] int linkRevision() const noexcept { return m_linkRevision; }
     Q_INVOKABLE QVariantMap pictureAndTouch(const QString& deviceId) const;
     Q_INVOKABLE QVariantList phonesForCapture(const QString& captureSerial) const;
-    Q_INVOKABLE void assignCapture(const QString& captureSerial, const QString& phoneDeviceId);
+    Q_INVOKABLE QString assignCapture(const QString& captureSerial, const QString& phoneDeviceId);
     Q_INVOKABLE int suggestPhoneForCapture(const QString& captureSerial);
 
     [[nodiscard]] int backgroundRevision() const noexcept { return m_backgroundRevision; }
@@ -503,6 +505,7 @@ private:
     void forwardScroll(const QString& serial, input::Vec2 position, int horizontal, int vertical);
 
     struct Row {
+        quint64 rowId = 0;
         QString serial;
         QString model;
         adb::DeviceState state = adb::DeviceState::Unknown;
@@ -605,7 +608,7 @@ private:
         std::shared_ptr<render::FrameSlot> pictureFrames;
         std::shared_ptr<ControlChannel> pictureChannel;
         QString pictureNotice;
-        bool skipCapture = false;
+        std::set<QString> skippedCards;
         TouchBoxSession* touchBox = nullptr;
         std::optional<ProvidedDevice> provided;
         QVariantMap providedJob;
@@ -661,7 +664,7 @@ private:
     [[nodiscard]] QString logicFolderOf(const Row& row) const;
     ScriptWorkbench* openWorkbench(const QString& folder, const QString& name,
                                    const std::function<void(ScriptWorkbench&)>& prepare = {});
-    bool showLogicIn(const QString& serial, const QString& id);
+    bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
     void attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name);
     [[nodiscard]] QString busyText() const;
     void refreshProfiles(const QString& changed);
@@ -733,6 +736,7 @@ private:
     [[nodiscard]] static std::shared_ptr<render::FrameSlot> framesOf(const Row& row);
     void nameConnections();
     void applyLiveSettings();
+    void applyLiveSettingsNow();
     void applyFilters(Row& row);
     void applyAllFilters();
     void applyModules();
@@ -742,6 +746,7 @@ private:
     void noteModuleTrouble(const QString& module, const QString& control, int kind);
     void checkBudget(const QString& serial);
     [[nodiscard]] int indexOf(const QString& serial) const;
+    [[nodiscard]] int indexOfRow(quint64 rowId) const;
     void rowChanged(int index);
     [[nodiscard]] QString identityOf(const Row& row) const;
     [[nodiscard]] bool carded(const Row& row) const;
@@ -901,7 +906,8 @@ private:
     quint64 m_lastCompanionTicket = 0;
     std::unique_ptr<CompanionLan> m_companionLan;
     std::optional<CompanionComputer> m_thisComputer;
-    std::vector<Row> m_rows;
+    std::deque<Row> m_rows;
+    quint64 m_lastRowId = 0;
     std::optional<session::SessionFailure> m_adbFailure;
     QString m_adbProblem;
     QString m_adbAction;
@@ -964,6 +970,7 @@ private:
     CaptureMatcher* m_matcher = nullptr;
     int m_linkRevision = 0;
     bool m_linksPending = false;
+    bool m_liveSettingsPending = false;
     QStringList m_listedCaptures;
     std::map<QString, quint64> m_assignOrder;
     quint64 m_lastAssign = 0;

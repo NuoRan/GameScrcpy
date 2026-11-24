@@ -485,8 +485,8 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
             at = session.startedAtMs;
         }
         entry.insert(QStringLiteral("duration"), clockText(session.durationMs));
-        entry.insert(QStringLiteral("width"), session.device.width);
-        entry.insert(QStringLiteral("height"), session.device.height);
+        entry.insert(QStringLiteral("width"), session.device.width.value_or(0));
+        entry.insert(QStringLiteral("height"), session.device.height.value_or(0));
         entry.insert(QStringLiteral("operations"), static_cast<int>(session.operations.size()));
         entry.insert(QStringLiteral("note"), recordingNotes(0, session.omittedEvents, session.omittedOperations));
         const bool filmed = !opened->video.empty();

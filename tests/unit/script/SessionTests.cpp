@@ -41,7 +41,7 @@ void checkSame(const Session& left, const Session& right)
 Session recorded()
 {
     Session session;
-    session.device = DeviceInfo{"Pixel 8 Pro", 15, 1080, 2400, 1};
+    session.device = DeviceInfo{.model = "Pixel 8 Pro", .android = 15, .width = 1080, .height = 2400, .rotation = 1};
     session.startedAtMs = 1'793'534'400'123;
     session.frameRate = 60.0;
     session.profile = "../profiles/shooter.json";
@@ -78,7 +78,7 @@ TEST_CASE("sessions: version 1 files still load, with no recording")
         "events": [{"at": 10, "press": "a"}, {"at": 20, "release": "a"}],
         "operations": [{"at": 1, "text": {"length": 3}}], "video": "video.media"})");
     REQUIRE(session.has_value());
-    CHECK(session->device == DeviceInfo{"Pixel", 14, 1080, 2340, 0});
+    CHECK(session->device == DeviceInfo{.model = "Pixel", .android = 14, .width = 1080, .height = 2340, .rotation = 0});
     CHECK(session->events.size() == 2);
     CHECK(session->video.empty());
     CHECK(session->audio.empty());
@@ -125,7 +125,7 @@ TEST_CASE("sessions: writing a session and reading it back gives the same sessio
     CHECK(writeSession(*parsed) == text);
 
     Session empty;
-    empty.device = DeviceInfo{"Phone", 15, 1080, 2400, 0};
+    empty.device = DeviceInfo{.model = "Phone", .android = 15, .width = 1080, .height = 2400, .rotation = 0};
     empty.startedAtMs = gs::script::kDefaultSessionStartMs;
     const auto reread = parseSession(writeSession(empty));
     REQUIRE(reread.has_value());
@@ -135,12 +135,12 @@ TEST_CASE("sessions: writing a session and reading it back gives the same sessio
 TEST_CASE("sessions: a session with no known screen is still written so that it reads back")
 {
     Session session;
-    session.device = DeviceInfo{"Phone", 120, 0, 70'000, 9};
+    session.device = DeviceInfo{.model = "Phone", .android = 120, .width = 0, .height = 70'000, .rotation = 9};
     session.frameRate = 1'000.0;
     session.video = "../video.media";
     const auto parsed = parseSession(writeSession(session));
     REQUIRE(parsed.has_value());
-    CHECK(parsed->device == DeviceInfo{"Phone", 15, 1080, 2400, 0});
+    CHECK(parsed->device == DeviceInfo{.model = "Phone", .android = 15, .width = 1080, .height = 2400, .rotation = 0});
     CHECK(parsed->frameRate == 240.0);
     CHECK(parsed->video.empty());
 }

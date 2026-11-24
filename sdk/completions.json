@@ -451,7 +451,7 @@
     "label": "device.info",
     "kind": "function",
     "detail": "device.info(): DeviceInfo",
-    "documentation": "The phone this script runs on: model, Android version, screen size and rotation.",
+    "documentation": "The phone this script runs on: model, Android version, screen size and rotation. The version and each side are null until the phone has reported them.",
     "insertText": "device.info()"
   },
   {

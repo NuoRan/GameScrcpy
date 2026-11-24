@@ -26,9 +26,9 @@ struct Point {
 
 struct DeviceInfo {
     std::string model;
-    int android = 0;
-    int width = 0;
-    int height = 0;
+    std::optional<int> android;
+    std::optional<int> width;
+    std::optional<int> height;
     int rotation = 0;
 
     friend bool operator==(const DeviceInfo&, const DeviceInfo&) = default;

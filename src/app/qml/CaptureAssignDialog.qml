@@ -23,6 +23,8 @@ Dialog {
     readonly property real bodyLimit: (parent ? parent.height : 0) - 2 * Theme.space.x3l - implicitHeaderHeight
                                       - implicitFooterHeight - topPadding - bottomPadding
 
+    signal notified(string message)
+
     function show(target: string, capture: var) {
         const assignment = capture?.assignment ?? ""
         const current = assignment === "assigned" ? capture.phone ?? ""
@@ -81,7 +83,11 @@ Dialog {
     implicitWidth: Theme.size.sheetWidth
     width: parent ? Math.min(implicitWidth, parent.width - 2 * Theme.space.lg) : implicitWidth
     title: qsTr("Which phone is this the picture of?")
-    onAccepted: DeviceManager.assignCapture(dialog.serial, dialog.chosen)
+    onAccepted: {
+        const problem = DeviceManager.assignCapture(dialog.serial, dialog.chosen)
+        if (problem !== "")
+            dialog.notified(problem)
+    }
 
     footer: Item {
         implicitHeight: buttons.implicitHeight + 2 * Theme.space.xl

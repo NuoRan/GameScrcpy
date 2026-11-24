@@ -5,6 +5,7 @@
 #include "ScriptTools.h"
 
 #include <gs/base/BuildInfo.h>
+#include <gs/base/Reaper.h>
 #include <gs/ext/Archive.h>
 #include <gs/ext/Bundle.h>
 #include <gs/ext/Diagnostics.h>
@@ -99,16 +100,16 @@ struct Extras {
     std::vector<ext::NativeLibrary> libraries;
 };
 
-struct Compiler {
-    std::chrono::seconds limit{kDefaultCompileSeconds};
-    bool stalled = false;
-};
-
 enum class Outcome : std::uint8_t { Compiled, Failed, TimedOut };
 
 struct Compilation {
     Outcome outcome = Outcome::Failed;
     std::string errors;
+};
+
+struct Compiler {
+    std::chrono::seconds limit{kDefaultCompileSeconds};
+    bool stalled = false;
 };
 
 struct BundleItem {
@@ -293,13 +294,19 @@ Compilation compile(Compiler& compiler, std::string shader, std::string file, st
         [source = std::move(shader), name = std::move(file), function = std::move(entry)] {
             return compileOnce(source, name, function);
         });
-    std::future<Compilation> done = task->get_future();
-    std::thread([task] { (*task)(); }).detach();
-    if (done.wait_for(compiler.limit) == std::future_status::timeout) {
+    auto done = std::make_shared<std::future<Compilation>>(task->get_future());
+    auto worker = std::make_shared<std::jthread>([task] { (*task)(); });
+    if (done->wait_for(compiler.limit) == std::future_status::timeout) {
         compiler.stalled = true;
+        gs::base::Reaper::shared().retire(
+            [worker] { if (worker->joinable()) { worker->join(); } }, "a shader that is still compiling");
         return {Outcome::TimedOut, {}};
     }
-    return done.get();
+    const Compilation result = done->get();
+    if (worker->joinable()) {
+        worker->join();
+    }
+    return result;
 }
 
 void compileFilters(const ext::Manifest& manifest, const Reader& reader, Compiler& compiler,
@@ -852,7 +859,16 @@ int wmain(int argc, wchar_t** argv)
     gs::cli::writeTo(gs::cli::Stream::Out, out.str());
     gs::cli::writeTo(gs::cli::Stream::Error, err.str());
     if (compiler.stalled) {
-        TerminateProcess(GetCurrentProcess(), static_cast<UINT>(result));
+        const std::chrono::seconds wait = compiler.limit;
+        if (const std::optional<gs::base::Reaper::Stall> stall = gs::base::Reaper::shared().drain(wait)) {
+            std::string text = "gs: " + stall->name;
+            if (!stall->step.empty()) {
+                text += " is still " + stall->step;
+            }
+            text += " after the time allowed for it; a compile cannot be stopped, so gs ends without it\n";
+            gs::cli::writeTo(gs::cli::Stream::Error, text);
+            TerminateProcess(GetCurrentProcess(), static_cast<UINT>(result));
+        }
     }
     return result;
 }

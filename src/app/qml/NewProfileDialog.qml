@@ -30,7 +30,7 @@ Dialog {
     readonly property var target: {
         if (serial !== "")
             return mirrors.find(mirror => mirror.serial === serial) ?? null
-        const free = mirrors.filter(mirror => (mirror.editingId ?? "") === "")
+        const free = mirrors.filter(mirror => (mirror.editingId ?? "") === "" && (mirror.previewId ?? "") === "")
         return free.find(mirror => game !== "" && mirror.app === game) ?? free[0] ?? null
     }
     readonly property var current: templates[chosen] ?? null

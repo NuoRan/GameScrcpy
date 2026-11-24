@@ -875,10 +875,10 @@ type AndroidKey = "back" | "home" | "appSwitch" | "menu" | "power" | "volumeUp" 
 
 ### DeviceInfo
 
-The phone: model name, Android version, screen size in pixels and rotation in quarter turns.
+The phone: model name, Android version, screen size in pixels and rotation in quarter turns. The version and each side are null until the phone has reported them.
 
 ```ts
-type DeviceInfo = { readonly model: string; readonly android: number; readonly width: number; readonly height: number; readonly rotation: 0 | 1 | 2 | 3 };
+type DeviceInfo = { readonly model: string; readonly android: number | null; readonly width: number | null; readonly height: number | null; readonly rotation: 0 | 1 | 2 | 3 };
 ```
 
 ### ComponentType

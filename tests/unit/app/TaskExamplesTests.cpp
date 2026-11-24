@@ -144,7 +144,7 @@ Replayed replayed(const fs::path& folder, const std::string& entry, std::vector<
     const std::optional<std::int64_t> start = firstFramePts(demoRecording());
     REQUIRE(start.has_value());
     gs::ManualClock clock;
-    script::RecordingServices services(clock, script::DeviceInfo{"Emulator", 15, 288, 640, 0}, {}, {});
+    script::RecordingServices services(clock, script::DeviceInfo{.model = "Emulator", .android = 15, .width = 288, .height = 640, .rotation = 0}, {}, {});
     gs::record::RecordedVision vision(folder, demoRecording(), *start);
     REQUIRE(vision.opened());
     services.setVision(&vision);

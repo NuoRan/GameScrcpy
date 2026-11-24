@@ -1348,11 +1348,14 @@ public:
         m_device = device;
         m_deviceSet = true;
         if (turned && m_host != nullptr && m_script != 0) {
+            const auto count = [](const std::optional<int>& value) {
+                return value ? QJsonValue(*value) : QJsonValue();
+            };
             m_host->event("app", "rotation",
                           QJsonDocument(QJsonObject{{QStringLiteral("model"), QString::fromStdString(device.model)},
-                                                    {QStringLiteral("android"), device.android},
-                                                    {QStringLiteral("width"), device.width},
-                                                    {QStringLiteral("height"), device.height},
+                                                    {QStringLiteral("android"), count(device.android)},
+                                                    {QStringLiteral("width"), count(device.width)},
+                                                    {QStringLiteral("height"), count(device.height)},
                                                     {QStringLiteral("rotation"), device.rotation}})
                               .toJson(QJsonDocument::Compact)
                               .toStdString());
@@ -1768,12 +1771,13 @@ public:
         }
         const std::scoped_lock lock(m_mutex);
         std::vector<script::ControlInfo> list = m_controls;
-        if (m_profile == nullptr || m_device.width <= 0 || m_device.height <= 0) {
+        if (m_profile == nullptr || !m_device.width || !m_device.height) {
             return list;
         }
-        const input::CoordinateMapper mapper{input::ScreenGeometry{.width = static_cast<double>(m_device.width),
-                                                                   .height = static_cast<double>(m_device.height)},
-                                             m_profile->screen.scaleMode, m_profile->screen.safeArea};
+        const input::CoordinateMapper mapper{
+            input::ScreenGeometry{.width = static_cast<double>(*m_device.width),
+                                  .height = static_cast<double>(*m_device.height)},
+            m_profile->screen.scaleMode, m_profile->screen.safeArea};
         for (std::size_t i = 0; i < list.size() && i < m_profile->controls.size(); ++i) {
             const input::Control& control = m_profile->controls[i];
             const auto tuned = m_tuned.find(control.id);
@@ -2690,11 +2694,11 @@ private:
 
     [[nodiscard]] std::optional<input::CoordinateMapper> mapperLocked() const
     {
-        if (m_profile == nullptr || m_device.width <= 0 || m_device.height <= 0) {
+        if (m_profile == nullptr || !m_device.width || !m_device.height) {
             return std::nullopt;
         }
-        return input::CoordinateMapper{input::ScreenGeometry{.width = static_cast<double>(m_device.width),
-                                                             .height = static_cast<double>(m_device.height)},
+        return input::CoordinateMapper{input::ScreenGeometry{.width = static_cast<double>(*m_device.width),
+                                                             .height = static_cast<double>(*m_device.height)},
                                        m_profile->screen.scaleMode, m_profile->screen.safeArea};
     }
 

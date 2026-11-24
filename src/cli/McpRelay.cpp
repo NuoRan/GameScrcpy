@@ -1,6 +1,7 @@
 #include "McpRelay.h"
 
 #include <gs/base/JsonNesting.h>
+#include <gs/base/Reaper.h>
 #include <gs/platform/PipeName.h>
 
 #include <nlohmann/json.hpp>
@@ -252,7 +253,29 @@ int relay(HANDLE pipe)
 {
     const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
     auto shared = std::make_shared<Shared>();
-    std::thread(forward, pipe, shared).detach();
+    std::jthread reader(forward, pipe, shared);
+    const struct Joins {
+        std::jthread& thread;
+        std::shared_ptr<Shared> shared;
+
+        ~Joins()
+        {
+            if (!thread.joinable()) {
+                return;
+            }
+            bool ended = false;
+            {
+                const std::scoped_lock lock(shared->mutex);
+                ended = shared->inputEnded;
+            }
+            if (ended) {
+                thread.join();
+                return;
+            }
+            CancelSynchronousIo(thread.native_handle());
+            gs::base::Reaper::shared().retireThread(thread, "the stdin reader of gs mcp");
+        }
+    } joins{reader, shared};
     const Event event;
     std::vector<char> chunk(kChunkBytes);
     Replies replies;

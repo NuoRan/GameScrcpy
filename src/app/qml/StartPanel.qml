@@ -21,7 +21,7 @@ FocusScope {
         const mirrors = DeviceManager.mirrors
         if (serial !== "")
             return mirrors.find(mirror => mirror.serial === panel.serial) ?? null
-        const free = mirrors.filter(mirror => (mirror.editingId ?? "") === "")
+        const free = mirrors.filter(mirror => (mirror.editingId ?? "") === "" && (mirror.previewId ?? "") === "")
         return free.find(mirror => panel.game !== "" && mirror.app === panel.game) ?? free[0] ?? null
     }
     readonly property string kinds: visible ? ProfileLibrary.templates().filter(each => each.controls > 0)
