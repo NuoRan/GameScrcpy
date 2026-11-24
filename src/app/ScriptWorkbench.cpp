@@ -296,6 +296,20 @@ bool ScriptDocument::save(bool& busy)
         emit saved();
         return true;
     }
+    if (m_isDefault && m_isDefault(m_text)) {
+        const bool wasDirty = dirty();
+        m_saved = m_text;
+        m_disk.clear();
+        m_fresh = false;
+        setChangedOnDisk(false);
+        std::error_code failure;
+        std::filesystem::remove(toPath(absolutePath()), failure);
+        if (wasDirty) {
+            emit dirtyChanged();
+        }
+        emit saved();
+        return true;
+    }
     QString text = m_text;
     if (m_crlf) {
         text.replace(u'\n', QStringLiteral("\r\n"));
@@ -323,6 +337,11 @@ bool ScriptDocument::save(bool& busy)
     }
     emit saved();
     return true;
+}
+
+void ScriptDocument::whenDefault(std::function<bool(const QString& text)> isDefault)
+{
+    m_isDefault = std::move(isDefault);
 }
 
 void ScriptDocument::setLayoutDirty(bool dirty)
@@ -1231,6 +1250,20 @@ int ScriptWorkbench::openFresh(const QString& path, const QString& initial, Scri
     }
     auto* document = new ScriptDocument(*this, m_folder, path, kind, this);
     document->markFresh(initial);
+    if (kind == ScriptFileKind::Blueprint) {
+        const QString folder = m_folder;
+        const QString module = path;
+        document->whenDefault([folder, module](const QString& text) {
+            const std::shared_ptr<const gs::bp::Context> context = blueprintContext(folder, module);
+            if (context == nullptr) {
+                return false;
+            }
+            if (text != blueprintStarter(gs::bp::AssetKind::Control, folder, module)) {
+                return false;
+            }
+            return !gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *context).graphs.empty();
+        });
+    }
     const int index = adopt(document, path);
     if (index >= 0) {
         connect(document, &ScriptDocument::saved, this, &ScriptWorkbench::rescan, Qt::SingleShotConnection);
