@@ -53,6 +53,73 @@ std::optional<T> parseNumber(std::string_view text, int base) noexcept
     return value;
 }
 
+std::optional<int> bracketedNumber(std::string_view text) noexcept
+{
+    const std::size_t open = text.rfind('(');
+    if (open == std::string_view::npos || !text.ends_with(')')) {
+        return std::nullopt;
+    }
+    return parseNumber<int>(text.substr(open + 1, text.size() - open - 2), 10);
+}
+
+AdbFailureReason socketReasonOf(int code) noexcept
+{
+    switch (code) {
+    case 10050:
+        return AdbFailureReason::ConnectionRefused;
+    case 10051:
+    case 10060:
+    case 10065:
+        return AdbFailureReason::ConnectionTimedOut;
+    case 10061:
+        return AdbFailureReason::ConnectionRefused;
+    case 11001:
+        return AdbFailureReason::NameNotResolved;
+    case 10013:
+        return AdbFailureReason::AddressNotUnderstood;
+    default:
+        break;
+    }
+    return AdbFailureReason::Unknown;
+}
+
+AdbFailureReason reasonOfWirelessReply(std::string_view reply) noexcept
+{
+    if (reply.find("Unable to start pairing client") != std::string_view::npos) {
+        return AdbFailureReason::PairingServiceUnreachable;
+    }
+    if (reply.find("Wrong password") != std::string_view::npos) {
+        return AdbFailureReason::PairingCodeRejected;
+    }
+    if (reply.find("failed to authenticate") != std::string_view::npos) {
+        return AdbFailureReason::AuthenticationRequired;
+    }
+    if (reply.find("Invalid port") != std::string_view::npos) {
+        return AdbFailureReason::AddressNotUnderstood;
+    }
+    if (const std::optional<int> code = bracketedNumber(reply)) {
+        if (const AdbFailureReason socket = socketReasonOf(*code); socket != AdbFailureReason::Unknown) {
+            return socket;
+        }
+    }
+    if (reply.find("unable to connect") != std::string_view::npos) {
+        return AdbFailureReason::HostUnreachable;
+    }
+    return AdbFailureReason::Unknown;
+}
+
+AdbError wirelessRefusal(std::string message)
+{
+    AdbError error;
+    error.kind = AdbErrorKind::Rejected;
+    error.reason = reasonOfWirelessReply(message);
+    if (const std::optional<int> code = bracketedNumber(message)) {
+        error.systemError = *code;
+    }
+    error.message = std::move(message);
+    return error;
+}
+
 AdbResult<std::string> hostQuery(std::uint16_t port, std::string_view text, const std::stop_token& stop,
                                  std::chrono::milliseconds timeout)
 {
@@ -469,7 +536,7 @@ AdbResult<std::string> AdbClient::connect(std::string_view address, std::stop_to
             return serial;
         }
     }
-    return failure(AdbErrorKind::Rejected, std::move(*reply));
+    return makeUnexpected(wirelessRefusal(std::move(*reply)));
 }
 
 AdbResult<std::string> AdbClient::pair(std::string_view address, std::string_view code, std::stop_token stop) const
@@ -482,7 +549,7 @@ AdbResult<std::string> AdbClient::pair(std::string_view address, std::string_vie
     if (reply->starts_with("Successfully paired")) {
         return reply;
     }
-    return failure(AdbErrorKind::Rejected, std::move(*reply));
+    return makeUnexpected(wirelessRefusal(std::move(*reply)));
 }
 
 AdbResult<std::vector<WirelessService>> AdbClient::wirelessServices(std::stop_token stop) const

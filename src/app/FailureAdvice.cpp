@@ -2,29 +2,7 @@
 
 #include "PhoneVendors.h"
 
-#include <charconv>
-#include <optional>
-
 namespace gs::app {
-
-namespace {
-
-std::optional<int> socketErrorOf(std::string_view message)
-{
-    const std::size_t open = message.rfind('(');
-    if (open == std::string_view::npos || !message.ends_with(')')) {
-        return std::nullopt;
-    }
-    const std::string_view digits = message.substr(open + 1, message.size() - open - 2);
-    int code = 0;
-    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), code);
-    if (error != std::errc{} || end != digits.data() + digits.size()) {
-        return std::nullopt;
-    }
-    return code;
-}
-
-}
 
 QString FailureAdvice::phase(session::SessionPhase phase)
 {
@@ -200,32 +178,31 @@ Advice FailureAdvice::forWirelessConnect(const adb::AdbError& error)
     if (error.kind != adb::AdbErrorKind::Rejected) {
         return {tr("adb did not answer"), tr("Try again once adb is running.")};
     }
-    const std::string_view message = error.message;
-    if (message == "empty address") {
-        return {tr("Enter an address"), tr("Such as 192.168.1.5:5555.")};
-    }
-    if (message.find("authenticate") != std::string_view::npos) {
+    switch (error.reason) {
+    case adb::AdbFailureReason::AuthenticationRequired:
         return {tr("The phone did not accept this computer"),
                 tr("Pair it first: on the phone, Wireless debugging > Pair device with pairing code.")};
-    }
-    switch (socketErrorOf(message).value_or(0)) {
-    case 11001:
+    case adb::AdbFailureReason::NameNotResolved:
         return {tr("No phone can be found at that address"),
                 tr("Enter the IP address and port that the phone's Wireless debugging screen shows, such as "
                    "192.168.1.5:41234.")};
-    case 10061:
+    case adb::AdbFailureReason::ConnectionRefused:
         return {tr("The phone refused the connection"),
                 tr("Make sure Wireless debugging is on, and use the IP address and port on its main screen, not "
                    "those for pairing. Phones before Android 11 need “adb tcpip 5555” over USB first.")};
-    case 10060:
-    case 10065:
-    case 10051:
+    case adb::AdbFailureReason::HostUnreachable:
+    case adb::AdbFailureReason::ConnectionTimedOut:
         return {tr("No answer from that address"),
                 tr("Check that the phone and this computer are on the same network and that the IP address is "
                    "current. Some routers keep their devices apart.")};
-    default:
-        return {tr("Could not connect"), tr("Check the address and that Wireless debugging is on, then try again.")};
+    case adb::AdbFailureReason::AddressNotUnderstood:
+        return {tr("Enter an address"), tr("Such as 192.168.1.5:5555.")};
+    case adb::AdbFailureReason::PairingCodeRejected:
+    case adb::AdbFailureReason::PairingServiceUnreachable:
+    case adb::AdbFailureReason::Unknown:
+        break;
     }
+    return {tr("Could not connect"), tr("Check the address and that Wireless debugging is on, then try again.")};
 }
 
 Advice FailureAdvice::forPairing(const adb::AdbError& error, bool byQrCode)
@@ -233,23 +210,34 @@ Advice FailureAdvice::forPairing(const adb::AdbError& error, bool byQrCode)
     if (error.kind != adb::AdbErrorKind::Rejected) {
         return {tr("adb did not answer"), tr("Try again once adb is running.")};
     }
-    const std::string_view message = error.message;
-    if (message.find("Unable to start pairing client") != std::string_view::npos) {
+    switch (error.reason) {
+    case adb::AdbFailureReason::PairingServiceUnreachable:
         return {tr("Could not reach the phone's pairing dialog"),
                 tr("Keep the pairing dialog open on the phone, and make sure the phone and this computer are on "
                    "the same network.")};
-    }
-    if (message.find("Wrong password") != std::string_view::npos && byQrCode) {
-        return {tr("The phone did not accept the QR code"), tr("Scan the code shown here again with the phone.")};
-    }
-    if (message.find("Wrong password") != std::string_view::npos) {
+    case adb::AdbFailureReason::PairingCodeRejected:
+        if (byQrCode) {
+            return {tr("The phone did not accept the QR code"), tr("Scan the code shown here again with the phone.")};
+        }
         return {tr("The pairing code was not accepted"),
                 tr("Type the six digits the phone shows now; it shows a new code each time the pairing dialog "
                    "opens.")};
-    }
-    if (message.find("Invalid port") != std::string_view::npos || message.find("parse") != std::string_view::npos) {
+    case adb::AdbFailureReason::AddressNotUnderstood:
         return {tr("That address is not valid"),
                 tr("Enter the IP address and port that the pairing dialog shows, such as 192.168.1.5:37123.")};
+    case adb::AdbFailureReason::NameNotResolved:
+    case adb::AdbFailureReason::HostUnreachable:
+    case adb::AdbFailureReason::ConnectionTimedOut:
+        return {tr("No answer from that address"),
+                tr("Check that the phone and this computer are on the same network and that the address is "
+                   "current.")};
+    case adb::AdbFailureReason::ConnectionRefused:
+        return {tr("The phone refused the connection"),
+                tr("Open the pairing dialog on the phone again and use the port it shows, not the one on its main "
+                   "screen.")};
+    case adb::AdbFailureReason::AuthenticationRequired:
+    case adb::AdbFailureReason::Unknown:
+        break;
     }
     return {tr("Could not pair"), tr("Open the pairing dialog on the phone again, then retry.")};
 }

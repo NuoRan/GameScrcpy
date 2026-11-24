@@ -66,41 +66,55 @@ TEST_CASE("a missing server package asks for a reinstall, not for anything on th
     CHECK(advice.action.contains(QStringLiteral("Reinstall")));
 }
 
-TEST_CASE("a failed wireless connection is told by the system's error code in adb's answer (UI-005)")
+TEST_CASE("a failed wireless connection is told by the reason adb gave, not by the words in its answer (UI-005)")
 {
-    const auto rejected = [](std::string message) {
-        return FailureAdvice::forWirelessConnect(adb::AdbError{adb::AdbErrorKind::Rejected, std::move(message)});
+    const auto rejected = [](gs::adb::AdbFailureReason reason, std::string message = {}) {
+        return FailureAdvice::forWirelessConnect(
+            adb::AdbError{.kind = adb::AdbErrorKind::Rejected, .message = std::move(message), .reason = reason});
     };
-    CHECK(rejected("cannot connect to 192.168.31.68:5555: \xe7\x94\xb1\xe4\xba\x8e (10061)")
-              .problem.contains(QStringLiteral("refused")));
-    CHECK(rejected("cannot connect to 192.0.2.1:5555: \xe7\x94\xb1\xe4\xba\x8e (10060)")
-              .problem.contains(QStringLiteral("No answer")));
-    CHECK(rejected("cannot resolve host 'abc' and port 5555:  (11001)").problem.contains(QStringLiteral("found")));
-    CHECK(rejected("empty address").problem.contains(QStringLiteral("Enter")));
-    CHECK(rejected("failed to authenticate to 192.168.1.5:41234").action.contains(QStringLiteral("Pair")));
-    const auto other = rejected("something unforeseen (abc)");
+    CHECK(rejected(gs::adb::AdbFailureReason::ConnectionRefused).problem.contains(QStringLiteral("refused")));
+    CHECK(rejected(gs::adb::AdbFailureReason::ConnectionTimedOut).problem.contains(QStringLiteral("No answer")));
+    CHECK(rejected(gs::adb::AdbFailureReason::NameNotResolved).problem.contains(QStringLiteral("found")));
+    CHECK(rejected(gs::adb::AdbFailureReason::AuthenticationRequired).action.contains(QStringLiteral("Pair")));
+    const auto other = rejected(gs::adb::AdbFailureReason::Unknown, "something unforeseen");
     CHECK(other.problem.contains(QStringLiteral("Could not connect")));
     CHECK_FALSE(other.action.isEmpty());
     CHECK(FailureAdvice::forWirelessConnect(adb::AdbError{adb::AdbErrorKind::ServerUnavailable, "no adb server"})
               .problem.contains(QStringLiteral("adb")));
 }
 
+TEST_CASE("R11: an answer that merely holds the word parse is not taken for an address that is not valid")
+{
+    const auto advice = FailureAdvice::forPairing(
+        adb::AdbError{.kind = adb::AdbErrorKind::Rejected,
+                      .message = "failed to parse the pairing code the phone showed",
+                      .reason = gs::adb::AdbFailureReason::Unknown});
+    CHECK(advice.problem.contains(QStringLiteral("Could not pair")));
+    CHECK_FALSE(advice.problem.contains(QStringLiteral("address")));
+}
+
 TEST_CASE("a failed pairing says whether the dialog, the code or the address is to blame (UI-005)")
 {
-    const auto rejected = [](std::string message) {
-        return FailureAdvice::forPairing(adb::AdbError{adb::AdbErrorKind::Rejected, std::move(message)});
+    const auto rejected = [](gs::adb::AdbFailureReason reason) {
+        return FailureAdvice::forPairing(adb::AdbError{.kind = adb::AdbErrorKind::Rejected,
+                                                       .message = "Failed: see the reason",
+                                                       .reason = reason});
     };
-    CHECK(rejected("Failed: Unable to start pairing client.").problem.contains(QStringLiteral("pairing dialog")));
-    CHECK(rejected("Failed: Wrong password or connection was dropped.").problem.contains(QStringLiteral("code")));
-    CHECK(rejected("Invalid port while parsing address [notanaddress]").problem.contains(QStringLiteral("address")));
-    const auto other = rejected("something unforeseen");
+    CHECK(rejected(gs::adb::AdbFailureReason::PairingServiceUnreachable)
+              .problem.contains(QStringLiteral("pairing dialog")));
+    CHECK(rejected(gs::adb::AdbFailureReason::PairingCodeRejected).problem.contains(QStringLiteral("code")));
+    CHECK(rejected(gs::adb::AdbFailureReason::AddressNotUnderstood).problem.contains(QStringLiteral("address")));
+    const auto other = rejected(gs::adb::AdbFailureReason::Unknown);
     CHECK(other.problem.contains(QStringLiteral("Could not pair")));
     CHECK_FALSE(other.action.isEmpty());
     CHECK(FailureAdvice::forPairing(adb::AdbError{adb::AdbErrorKind::Io, "connection closed"})
               .problem.contains(QStringLiteral("adb")));
 
     const auto byQr = FailureAdvice::forPairing(
-        adb::AdbError{adb::AdbErrorKind::Rejected, "Failed: Wrong password or connection was dropped."}, true);
+        adb::AdbError{.kind = adb::AdbErrorKind::Rejected,
+                      .message = "Failed: Wrong password or connection was dropped.",
+                      .reason = gs::adb::AdbFailureReason::PairingCodeRejected},
+        true);
     CHECK(byQr.problem.contains(QStringLiteral("QR code")));
     CHECK(byQr.action.contains(QStringLiteral("Scan")));
     CHECK_FALSE(byQr.action.contains(QStringLiteral("digits")));
