@@ -1026,15 +1026,19 @@ TEST_CASE("a broken store file another program holds for a moment is still kept 
     REQUIRE(scanner != INVALID_HANDLE_VALUE);
     Logic logic(rig, setup.phone, folder, setup.profile, id, store);
     REQUIRE(rig.until([&] { return logic.loads == 1; }));
-    rig.press(kSpace);
-    REQUIRE(rig.until([&] { return logic.busy == 1; }));
+    {
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        CHECK(file.readAll() == broken);
+    }
+    CHECK_FALSE(QFile::exists(path + QStringLiteral(".bad")));
     ::CloseHandle(scanner);
     rig.press(kSpace);
     REQUIRE(rig.until([&] { return store.number(id, QStringLiteral("presses")) == 1; }));
     QFile aside(path + QStringLiteral(".bad"));
     REQUIRE(aside.open(QIODevice::ReadOnly));
     CHECK(aside.readAll() == broken);
-    CHECK(logic.busy == 1);
+    CHECK(logic.busy == 0);
     CHECK(logic.failures.isEmpty());
 }
 
