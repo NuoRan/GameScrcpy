@@ -703,6 +703,40 @@ TEST_CASE("a stream that breaks off, carries an error or bad arguments reports i
     CHECK(bad.calls[0].problem.contains(u"get_frame"));
 }
 
+TEST_CASE("R11: an event of the stream that is not JSON is counted and told, not dropped without a word")
+{
+    QByteArray bytes;
+    bytes += sse(R"({"choices": [{"index": 0, "delta": {"content": "Half"}}]})");
+    bytes += "data: not json\n\n";
+    bytes += "data: {\"choices\": [broken\n\n";
+    bytes += sse(R"({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})");
+
+    AiSseParser parser;
+    AiStream stream(AiKind::OpenAi);
+    parser.feed(bytes);
+    parser.end();
+    for (const AiSseEvent& event : parser.take()) {
+        static_cast<void>(stream.feed(event));
+    }
+    CHECK(stream.unreadableEvents() == 2);
+    const AiReply reply = stream.reply();
+    CHECK(reply.text == u"Half");
+    CHECK(reply.problem.contains(u"2 event(s)"));
+    CHECK(reply.problem.contains(u"could not be read"));
+}
+
+TEST_CASE("R11: an SSE line over the limit says so instead of ending the answer silently")
+{
+    AiSseParser parser;
+    QByteArray huge = "data: ";
+    huge.append(QByteArray(AiSseParser::kMostLineBytes + 1, 'x'));
+    CHECK_FALSE(parser.broken());
+    parser.feed(huge);
+    CHECK(parser.broken());
+    CHECK(parser.brokenReason().contains(u"16 MiB"));
+    CHECK(parser.brokenReason().contains(u"not read"));
+}
+
 TEST_CASE("an answer splits into prose and fenced code blocks")
 {
     const QVariantList blocks =

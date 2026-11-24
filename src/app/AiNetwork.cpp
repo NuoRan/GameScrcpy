@@ -1,5 +1,6 @@
 #include "AiNetwork.h"
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QList>
@@ -52,6 +53,7 @@ public:
         m_parser = AiSseParser();
         m_stream.emplace(m_connection.kind);
         m_body.clear();
+        m_bodyTruncated = false;
         m_mode = Mode::Unknown;
         m_timer.start();
         if (m_network == nullptr) {
@@ -144,11 +146,16 @@ private:
             deliver();
             break;
         case Mode::Whole:
-        case Mode::Unknown:
-            if (m_body.size() < kMostBodyBytes) {
-                m_body.append(bytes.left(kMostBodyBytes - m_body.size()));
+        case Mode::Unknown: {
+            const qsizetype room = kMostBodyBytes - m_body.size();
+            if (room > 0) {
+                m_body.append(bytes.left(room));
+            }
+            if (static_cast<qsizetype>(bytes.size()) > room) {
+                m_bodyTruncated = true;
             }
             break;
+        }
         }
     }
 
@@ -194,11 +201,21 @@ private:
             m_parser.end();
             deliver();
             answer = m_stream->reply();
+            if (m_parser.broken() && answer.problem.isEmpty()) {
+                answer.problem = m_parser.brokenReason();
+            } else if (m_parser.broken()) {
+                answer.problem = answer.problem + u' ' + m_parser.brokenReason();
+            }
             if (error != QNetworkReply::NoError && !m_stream->complete()) {
                 answer.problem = aiNetworkProblem(error, host, detail);
             }
         } else if (m_body.trimmed().isEmpty() && error != QNetworkReply::NoError) {
             answer.problem = aiNetworkProblem(error, host, detail);
+        } else if (m_bodyTruncated) {
+            answer = AiReply{.problem = QCoreApplication::translate("AiNetwork", "The answer is longer than %1 MiB, "
+                                                                                 "so it was not read in full.")
+                                            .arg(kMostBodyBytes / (qsizetype{1} << 20))};
+            answer.status = status;
         } else {
             answer = aiReplyOf(m_connection.kind, m_body);
         }
@@ -247,6 +264,7 @@ private:
     std::optional<AiStream> m_stream;
     QByteArray m_body;
     Mode m_mode = Mode::Unknown;
+    bool m_bodyTruncated = false;
     QElapsedTimer m_timer;
 };
 
