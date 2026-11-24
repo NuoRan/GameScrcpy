@@ -27,6 +27,14 @@ object CompanionState {
         private set
 
     @Volatile
+    var problem: String? = null
+        private set
+
+    @Volatile
+    var lanProblem: String? = null
+        private set
+
+    @Volatile
     var connectedAt = 0L
         private set
 
@@ -37,26 +45,28 @@ object CompanionState {
     val connected: Boolean
         get() = localConnected || lanConnected
 
-    fun update(listening: Boolean, connected: Boolean) {
-        if (listening == this.listening && connected == localConnected) {
+    fun update(listening: Boolean, connected: Boolean, reason: String? = null) {
+        if (listening == this.listening && connected == localConnected && reason == problem) {
             return
         }
         val joined = connected && !this.connected
         this.listening = listening
         localConnected = connected
+        problem = reason
         if (joined) {
             stamp()
         }
         listeners.forEach { it.changed() }
     }
 
-    fun updateLan(state: LanState, connected: Boolean) {
-        if (state == lan && connected == lanConnected) {
+    fun updateLan(state: LanState, connected: Boolean, reason: String? = null) {
+        if (state == lan && connected == lanConnected && reason == lanProblem) {
             return
         }
         val joined = connected && !this.connected
         lan = state
         lanConnected = connected
+        lanProblem = reason
         if (joined) {
             stamp()
         }

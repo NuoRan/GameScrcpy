@@ -44,7 +44,7 @@ class LanConnectorTest {
             val store = MemoryPairings()
             val events = Recorder()
             val delivered = LinkedBlockingQueue<LanConnection>()
-            LanConnector(store, Discovery { _, _ -> emptyMap() }, { delivered.put(it) }, events, timing).use { connector ->
+            LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) }, events, timing).use { connector ->
                 connector.start(QrLink("127.0.0.1", computer.port, "tok_en-1", key))
                 val connection = delivered.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("nothing was delivered")
                 val visit = computer.next()
@@ -75,7 +75,7 @@ class LanConnectorTest {
         FakeComputer(key, pc).use { computer ->
             val store = MemoryPairings(listOf(Pairing(Hex.encode(pc), Hex.encode(key), "127.0.0.1", computer.port)))
             val delivered = LinkedBlockingQueue<LanConnection>()
-            LanConnector(store, Discovery { _, _ -> emptyMap() }, { delivered.put(it) }, Recorder(), timing).use { connector ->
+            LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) }, Recorder(), timing).use { connector ->
                 connector.start(null)
                 val first = delivered.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("nothing was delivered")
                 assertEquals("", computer.next().hello.token)
@@ -101,7 +101,7 @@ class LanConnectorTest {
             val store = MemoryPairings(listOf(pairing))
             val events = Recorder()
             val delivered = LinkedBlockingQueue<LanConnection>()
-            LanConnector(store, Discovery { _, _ -> emptyMap() }, { delivered.put(it) }, events, timing).use { connector ->
+            LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) }, events, timing).use { connector ->
                 connector.start(null)
                 val connection = delivered.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("nothing was delivered")
                 assertTrue(answers.get() >= 2)
@@ -119,12 +119,41 @@ class LanConnectorTest {
             val store = MemoryPairings()
             val events = Recorder()
             val delivered = LinkedBlockingQueue<LanConnection>()
-            LanConnector(store, Discovery { _, _ -> emptyMap() }, { delivered.put(it) }, events, timing).use { connector ->
+            LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) }, events, timing).use { connector ->
                 connector.start(QrLink("127.0.0.1", computer.port, "stale", key))
                 assertTrue(events.reaches(LanState.FAILED))
                 assertNull(delivered.poll(300, TimeUnit.MILLISECONDS))
                 assertEquals(emptyList<Pairing>(), store.all())
             }
+        }
+    }
+
+    @Test
+    fun r11AConnectionThatFailsSaysWhichAddressCouldNotBeJoined() {
+        val closed = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
+        val store = MemoryPairings(listOf(Pairing(Hex.encode(pc), Hex.encode(key), "127.0.0.1", closed)))
+        val events = Recorder()
+        val delivered = LinkedBlockingQueue<LanConnection>()
+        LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) }, events,
+            timing) { false }.use { connector ->
+            connector.start(null)
+            assertTrue(events.reaches(LanState.FAILED))
+            val reason = events.problems.poll(5, TimeUnit.SECONDS)
+            assertTrue(reason != null && reason.contains("127.0.0.1:$closed"))
+            assertNull(delivered.poll(300, TimeUnit.MILLISECONDS))
+        }
+    }
+
+    @Test
+    fun r11AServiceDiscoveryThatFailsSaysSoInsteadOfJustNotFound() {
+        val store = MemoryPairings(listOf(Pairing(Hex.encode(pc), Hex.encode(key), "127.0.0.1", 1)))
+        val events = Recorder()
+        val delivered = LinkedBlockingQueue<LanConnection>()
+        val failing = Discovery { _, _ -> DiscoveryResult(emptyMap(), "service discovery could not start (error 0)") }
+        LanConnector(store, failing, { delivered.put(it) }, events, timing) { false }.use { connector ->
+            connector.start(null)
+            assertTrue(events.reaches(LanState.FAILED))
+            assertEquals("service discovery could not start (error 0)", events.problems.poll(5, TimeUnit.SECONDS))
         }
     }
 
@@ -136,7 +165,7 @@ class LanConnectorTest {
             val asked = LinkedBlockingQueue<Set<String>>()
             val discovery = Discovery { names, _ ->
                 asked.put(names)
-                mapOf("gs-" + Hex.encode(pc) to LanAddress("127.0.0.1", computer.port))
+                DiscoveryResult(mapOf("gs-" + Hex.encode(pc) to LanAddress("127.0.0.1", computer.port)), null)
             }
             val delivered = LinkedBlockingQueue<LanConnection>()
             LanConnector(store, discovery, { delivered.put(it) }, Recorder(), timing).use { connector ->
@@ -158,7 +187,7 @@ class LanConnectorTest {
             val serverTiming = CompanionServer.Timing(idleMillis = 200, helloMillis = 2_000, silenceMillis = 4_000, drainMillis = 1_000)
             CompanionServer(queue, CursorSink { }, events, serverTiming, persistent = true).use { server ->
                 server.start()
-                LanConnector(store, Discovery { _, _ -> emptyMap() }, { queue.offer(it) }, Recorder(), timing).use { connector ->
+                LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { queue.offer(it) }, Recorder(), timing).use { connector ->
                     connector.start(QrLink("127.0.0.1", computer.port, "token", key))
                     val first = computer.next()
                     first.sendMessage(hello())
@@ -190,7 +219,7 @@ class LanConnectorTest {
             val serverTiming = CompanionServer.Timing(idleMillis = 200, helloMillis = 2_000, silenceMillis = 4_000, drainMillis = 1_000)
             CompanionServer(queue, CursorSink { }, events, serverTiming, persistent = true).use { server ->
                 server.start()
-                LanConnector(MemoryPairings(), Discovery { _, _ -> emptyMap() }, { queue.offer(it) }, Recorder(), timing).use { connector ->
+                LanConnector(MemoryPairings(), Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { queue.offer(it) }, Recorder(), timing).use { connector ->
                     connector.start(QrLink("127.0.0.1", computer.port, "token", key))
                     val live = computer.next()
                     live.sendMessage(hello())
@@ -225,7 +254,7 @@ class LanConnectorTest {
             val store = MemoryPairings(listOf(Pairing(Hex.encode(pc), Hex.encode(key), "127.0.0.1", computer.port)))
             val events = Recorder()
             val delivered = LinkedBlockingQueue<LanConnection>()
-            LanConnector(store, Discovery { _, _ -> emptyMap() }, { delivered.put(it) }, events, timing) { false }.use { connector ->
+            LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) }, events, timing) { false }.use { connector ->
                 connector.start(null)
                 val first = delivered.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("nothing was delivered")
                 assertEquals(Hex.encode(pc), first.pc)
@@ -250,7 +279,7 @@ class LanConnectorTest {
             val events = Recorder()
             val delivered = LinkedBlockingQueue<LanConnection>()
             val wanted = AtomicBoolean(false)
-            LanConnector(store, Discovery { _, _ -> emptyMap() }, { delivered.put(it) }, events, timing) { wanted.get() }.use { connector ->
+            LanConnector(store, Discovery { _, _ -> DiscoveryResult(emptyMap(), null) }, { delivered.put(it) }, events, timing) { wanted.get() }.use { connector ->
                 connector.start(null)
                 val first = delivered.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("nothing was delivered")
                 computer.next()
@@ -295,9 +324,13 @@ class LanConnectorTest {
     private class Recorder : LanConnector.Events {
         val states = LinkedBlockingQueue<LanState>()
         val pairings = LinkedBlockingQueue<Pairing>()
+        val problems = LinkedBlockingQueue<String>()
 
-        override fun state(state: LanState) {
+        override fun state(state: LanState, reason: String?) {
             states.put(state)
+            if (reason != null) {
+                problems.put(reason)
+            }
         }
 
         override fun paired(pairing: Pairing) {

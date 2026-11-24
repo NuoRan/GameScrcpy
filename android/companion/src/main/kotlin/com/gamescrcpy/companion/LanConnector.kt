@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import java.io.DataInputStream
 import java.io.IOException
@@ -12,6 +13,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
@@ -21,8 +23,10 @@ enum class LanState { IDLE, PAIRING, SEARCHING, CONNECTED, FAILED }
 
 data class LanAddress(val host: String, val port: Int)
 
+class DiscoveryResult(val addresses: Map<String, LanAddress>, val problem: String?)
+
 fun interface Discovery {
-    fun find(names: Set<String>, timeoutMillis: Long): Map<String, LanAddress>
+    fun find(names: Set<String>, timeoutMillis: Long): DiscoveryResult
 }
 
 interface PairingSource {
@@ -52,12 +56,16 @@ class LanConnector(
     )
 
     interface Events {
-        fun state(state: LanState)
+        fun state(state: LanState, reason: String? = null)
 
         fun paired(pairing: Pairing)
     }
 
     private class Joined(val connection: LanConnection, val pc: ByteArray)
+
+    private class Attempt(val joined: Joined?, val reason: String)
+
+    private var lastProblem: String? = null
 
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
@@ -119,6 +127,7 @@ class LanConnector(
                 reconnect()
             }
             if (connection != null) {
+                lastProblem = null
                 if (hasPending()) {
                     connection.close()
                     continue
@@ -166,10 +175,18 @@ class LanConnector(
                 none
             }
             if (exhausted) {
-                events.state(if (link != null || paired) LanState.FAILED else LanState.IDLE)
+                if (link != null || paired) {
+                    events.state(LanState.FAILED, lastProblem)
+                } else {
+                    events.state(LanState.IDLE)
+                }
                 return
             }
-            events.state(if (link != null) LanState.FAILED else LanState.SEARCHING)
+            if (link != null) {
+                events.state(LanState.FAILED, lastProblem)
+            } else {
+                events.state(LanState.SEARCHING)
+            }
             pause(backoff)
             backoff = (backoff * 2).coerceAtMost(timing.mostBackoffMillis)
         }
@@ -177,7 +194,11 @@ class LanConnector(
     }
 
     private fun pair(link: QrLink): LanConnection? {
-        val joined = join(link.host, link.port, link.token, link.key, null) ?: return null
+        val attempt = join(link.host, link.port, link.token, link.key, null)
+        val joined = attempt.joined ?: run {
+            lastProblem = attempt.reason
+            return null
+        }
         val pairing = Pairing(Hex.encode(joined.pc), Hex.encode(link.key), link.host, link.port)
         pairings.remember(pairing)
         events.paired(pairing)
@@ -189,32 +210,43 @@ class LanConnector(
         if (known.isEmpty()) {
             return null
         }
+        var problem = "no computer answered"
         for (pairing in known) {
-            attempt(pairing, pairing.host, pairing.port)?.let { return it }
+            val attempt = attempt(pairing, pairing.host, pairing.port)
+            attempt.joined?.let { return it.connection }
+            problem = attempt.reason
             if (!isRunning() || hasPending()) {
                 return null
             }
         }
         val names = known.associateBy { "gs-" + it.pc }
-        for ((name, address) in discovery.find(names.keys, timing.discoverMillis)) {
+        val located = discovery.find(names.keys, timing.discoverMillis)
+        if (located.problem != null) {
+            problem = located.problem!!
+        }
+        for ((name, address) in located.addresses) {
             val pairing = names[name] ?: continue
             if (address.host == pairing.host && address.port == pairing.port) {
                 continue
             }
-            attempt(pairing, address.host, address.port)?.let { return it }
+            val attempt = attempt(pairing, address.host, address.port)
+            attempt.joined?.let { return it.connection }
+            problem = attempt.reason
         }
+        lastProblem = problem
         return null
     }
 
-    private fun attempt(pairing: Pairing, host: String, port: Int): LanConnection? {
-        val joined = join(host, port, "", pairing.keyBytes, pairing.pcBytes) ?: return null
+    private fun attempt(pairing: Pairing, host: String, port: Int): Attempt {
+        val attempt = join(host, port, "", pairing.keyBytes, pairing.pcBytes)
+        val joined = attempt.joined ?: return attempt
         pairings.remember(pairing.copy(host = host, port = port))
-        return joined.connection
+        return attempt
     }
 
-    private fun join(host: String, port: Int, token: String, key: ByteArray, expectedPc: ByteArray?): Joined? {
+    private fun join(host: String, port: Int, token: String, key: ByteArray, expectedPc: ByteArray?): Attempt {
         if (key.size != LanCodec.KEY_SIZE) {
-            return null
+            return Attempt(null, "the remembered key for this computer is not ${LanCodec.KEY_SIZE} bytes")
         }
         val socket = Socket()
         try {
@@ -229,21 +261,28 @@ class LanConnector(
             val answer = ByteArray(LanCodec.REPLY_SIZE)
             DataInputStream(socket.getInputStream()).readFully(answer)
             val reply = LanCodec.parseReply(answer)
-            if (reply.status != LanStatus.ACCEPTED || (expectedPc != null && !reply.pc.contentEquals(expectedPc))) {
+            if (reply.status != LanStatus.ACCEPTED) {
                 socket.close()
-                return null
+                return Attempt(null, "the computer at $host:$port did not accept this phone: " + reply.status.name.lowercase())
+            }
+            if (expectedPc != null && !reply.pc.contentEquals(expectedPc)) {
+                socket.close()
+                return Attempt(null, "another computer answers at $host:$port")
             }
             socket.soTimeout = 0
             val session = LanCodec.sessionKey(key, hello, answer)
-            return Joined(LanConnection(socket, session, Hex.encode(reply.pc)), reply.pc)
+            return Attempt(Joined(LanConnection(socket, session, Hex.encode(reply.pc)), reply.pc), "")
         } catch (e: IOException) {
             runCatching { socket.close() }
-            return null
+            return Attempt(null, "$host:$port could not be joined: ${describe(e)}")
         } catch (e: IllegalArgumentException) {
             runCatching { socket.close() }
-            return null
+            return Attempt(null, "$host:$port answered with something that is not a GameScrcpy reply: ${describe(e)}")
         }
     }
+
+    private fun describe(error: Throwable): String =
+        error.javaClass.simpleName + (error.message?.let { ": $it" } ?: "")
 
     private fun isRunning(): Boolean = lock.withLock { running }
 
@@ -272,13 +311,14 @@ class LanConnector(
 class NsdDiscovery(private val context: Context) : Discovery {
     private val nsd: NsdManager? = context.getSystemService(NsdManager::class.java)
 
-    override fun find(names: Set<String>, timeoutMillis: Long): Map<String, LanAddress> {
-        val manager = nsd ?: return emptyMap()
+    override fun find(names: Set<String>, timeoutMillis: Long): DiscoveryResult {
+        val manager = nsd ?: return DiscoveryResult(emptyMap(), "this phone has no service discovery")
         if (names.isEmpty()) {
-            return emptyMap()
+            return DiscoveryResult(emptyMap(), null)
         }
         val found = ConcurrentHashMap<String, LanAddress>()
         val done = CountDownLatch(1)
+        val problems = CopyOnWriteArrayList<String>()
         val record = { name: String, address: LanAddress ->
             found[name] = address
             if (found.keys.containsAll(names)) {
@@ -291,46 +331,61 @@ class NsdDiscovery(private val context: Context) : Discovery {
             override fun onDiscoveryStopped(serviceType: String) = Unit
 
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                problems.add("service discovery could not start (error $errorCode)")
                 done.countDown()
             }
 
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                Log.w(TAG, "service discovery could not be stopped (error $errorCode)")
+            }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 val name = serviceInfo.serviceName
                 if (name in names && !found.containsKey(name)) {
-                    resolve(manager, serviceInfo) { address -> record(name, address) }
+                    resolve(manager, serviceInfo, problems) { address -> record(name, address) }
                 }
             }
         }
         try {
             manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (e: IllegalArgumentException) {
-            return emptyMap()
+            return DiscoveryResult(emptyMap(), "service discovery is not available here: " + describe(e))
         }
         try {
             done.await(timeoutMillis, TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
         }
-        runCatching { manager.stopServiceDiscovery(listener) }
-        return HashMap(found)
+        try {
+            manager.stopServiceDiscovery(listener)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "service discovery could not be stopped", e)
+        }
+        val problem = problems.firstOrNull()
+        if (problem != null) {
+            Log.w(TAG, problem)
+        }
+        return DiscoveryResult(HashMap(found), problem)
     }
 
-    private fun resolve(manager: NsdManager, info: NsdServiceInfo, resolved: (LanAddress) -> Unit) {
+    private fun resolve(manager: NsdManager, info: NsdServiceInfo, problems: MutableList<String>,
+                        resolved: (LanAddress) -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            follow(manager, info, resolved)
+            follow(manager, info, problems, resolved)
         } else {
-            resolveOld(manager, info, resolved)
+            resolveOld(manager, info, problems, resolved)
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun follow(manager: NsdManager, info: NsdServiceInfo, resolved: (LanAddress) -> Unit) {
+    private fun follow(manager: NsdManager, info: NsdServiceInfo, problems: MutableList<String>,
+                       resolved: (LanAddress) -> Unit) {
         val callback = object : NsdManager.ServiceInfoCallback {
-            override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) = Unit
+            override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                problems.add("the address of a computer could not be looked up (error $errorCode)")
+            }
 
             override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
                 val addresses = serviceInfo.hostAddresses
@@ -338,7 +393,7 @@ class NsdDiscovery(private val context: Context) : Discovery {
                 val text = host?.hostAddress
                 if (text != null) {
                     resolved(LanAddress(text, serviceInfo.port))
-                    runCatching { manager.unregisterServiceInfoCallback(this) }
+                    unregister(manager, this)
                 }
             }
 
@@ -349,14 +404,18 @@ class NsdDiscovery(private val context: Context) : Discovery {
         try {
             manager.registerServiceInfoCallback(info, context.mainExecutor, callback)
         } catch (e: IllegalArgumentException) {
-            return
+            Log.w(TAG, "a computer's address cannot be looked up", e)
+            problems.add("a computer's address could not be looked up: " + describe(e))
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveOld(manager: NsdManager, info: NsdServiceInfo, resolved: (LanAddress) -> Unit) {
+    private fun resolveOld(manager: NsdManager, info: NsdServiceInfo, problems: MutableList<String>,
+                           resolved: (LanAddress) -> Unit) {
         manager.resolveService(info, object : NsdManager.ResolveListener {
-            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                problems.add("the address of ${serviceInfo.serviceName} could not be looked up (error $errorCode)")
+            }
 
             override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                 val text = serviceInfo.host?.hostAddress ?: return
@@ -365,7 +424,19 @@ class NsdDiscovery(private val context: Context) : Discovery {
         })
     }
 
+    private fun unregister(manager: NsdManager, callback: NsdManager.ServiceInfoCallback) {
+        try {
+            manager.unregisterServiceInfoCallback(callback)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "a looked-up address was not released", e)
+        }
+    }
+
+    private fun describe(error: Throwable): String =
+        error.javaClass.simpleName + (error.message?.let { ": $it" } ?: "")
+
     private companion object {
+        const val TAG = "GameScrcpy"
         const val SERVICE_TYPE = "_gs-companion._tcp"
     }
 }

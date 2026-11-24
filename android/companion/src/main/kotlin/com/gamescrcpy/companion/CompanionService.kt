@@ -160,7 +160,8 @@ class CompanionService : Service(), ProjectionHost {
         val listener = try {
             LocalListener(SOCKET)
         } catch (e: IOException) {
-            CompanionState.update(listening = false, connected = false)
+            Log.w(TAG, "the computer cannot reach this phone: the companion cannot listen", e)
+            CompanionState.update(listening = false, connected = false, reason = describe(e))
             return null
         }
         val events = ServerEvents()
@@ -237,8 +238,13 @@ class CompanionService : Service(), ProjectionHost {
                 connector?.nudge()
             }
         }
-        runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback) }
-            .onSuccess { networkWatcher = callback }
+        try {
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "network changes will not wake the LAN connector", e)
+            return
+        }
+        networkWatcher = callback
     }
 
     private fun stopIfIdle() {
@@ -346,13 +352,14 @@ class CompanionService : Service(), ProjectionHost {
 
     private fun rotation(): Int = CursorOverlay.rotationOf(getSystemService(DisplayManager::class.java))
 
-    override fun projecting(on: Boolean): Boolean =
+    override fun projecting(on: Boolean): String? =
         try {
             goForeground(on)
             projectingNow = on
-            true
+            null
         } catch (e: RuntimeException) {
-            false
+            Log.w(TAG, "the companion cannot become a projecting service", e)
+            e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
         }
 
     override fun capturePrompt(shown: Boolean) {
@@ -470,11 +477,13 @@ class CompanionService : Service(), ProjectionHost {
                 }
                 if (lanServer == null) {
                     if (failed) {
-                        CompanionState.update(listening = false, connected = false)
+                        CompanionState.update(listening = false, connected = false,
+                            reason = "the phone stopped letting the companion listen")
                     }
                     stopSelfResult(lastStartId)
                 } else {
-                    CompanionState.update(listening = false, connected = false)
+                    CompanionState.update(listening = false, connected = false,
+                        reason = if (failed) "the phone stopped letting the companion listen" else null)
                 }
             }
         }
@@ -499,16 +508,17 @@ class CompanionService : Service(), ProjectionHost {
             main.post {
                 if (owner === lanServer) {
                     Log.w(TAG, "the companion's LAN server stopped listening")
-                    CompanionState.updateLan(LanState.FAILED, connected = false)
+                    CompanionState.updateLan(LanState.FAILED, connected = false,
+                        reason = "the phone stopped letting the LAN server listen")
                     refreshNotification()
                 }
             }
         }
 
-        override fun state(state: LanState) {
+        override fun state(state: LanState, reason: String?) {
             main.post {
                 if (owner === lanServer) {
-                    CompanionState.updateLan(state, CompanionState.lanConnected)
+                    CompanionState.updateLan(state, CompanionState.lanConnected, reason)
                     refreshNotification()
                 }
             }
@@ -518,12 +528,16 @@ class CompanionService : Service(), ProjectionHost {
     }
 
     companion object {
+        private const val TAG = "GameScrcpy"
+
+        private fun describe(error: Throwable): String =
+            error.javaClass.simpleName + (error.message?.let { ": $it" } ?: "")
+
         const val EXTRA_TOKEN = "token"
         const val EXTRA_LINK = "link"
         const val ACTION_PAIR = "com.gamescrcpy.companion.action.PAIR"
         const val ACTION_CONNECT = "com.gamescrcpy.companion.action.CONNECT"
         const val ACTION_STOP = "com.gamescrcpy.companion.action.STOP"
-        private const val TAG = "GameScrcpy"
         private const val SOCKET = "gamescrcpy-companion"
         private const val CHANNEL = "companion"
         private const val NOTIFICATION_ID = 1
