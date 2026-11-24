@@ -31,7 +31,6 @@
 #include <QJSValue>
 #include <QRegularExpression>
 #include <QTextDocument>
-#include <QTimer>
 #include <QUrl>
 #include <QtConcurrent>
 
@@ -467,18 +466,6 @@ void BlueprintModel::savePersonalState()
     }
 }
 
-void BlueprintModel::schedulePersonalSave()
-{
-    if (m_stateSaveQueued) {
-        return;
-    }
-    m_stateSaveQueued = true;
-    QTimer::singleShot(0, this, [this] {
-        m_stateSaveQueued = false;
-        savePersonalState();
-    });
-}
-
 void BlueprintModel::setBench(QObject* bench)
 {
     if (bench == m_bench) {
@@ -575,6 +562,7 @@ void BlueprintModel::refreshEnvironment()
         scheduleEnvironment();
         return;
     }
+    m_environmentInFlight = true;
     EnvironmentRead read;
     QElapsedTimer timer;
     timer.start();
@@ -592,23 +580,21 @@ void BlueprintModel::refreshEnvironment()
     read.context = readEnvironment();
     read.ms = timer.elapsed();
     applyEnvironment(read);
+    m_environmentInFlight = false;
+    if (m_environmentWanted) {
+        m_environmentWanted = false;
+        refreshEnvironment();
+    }
 }
 
 void BlueprintModel::scheduleEnvironment()
 {
     m_environmentWanted = true;
-    if (m_environmentScheduled) {
+    if (m_environmentInFlight) {
         return;
     }
-    m_environmentScheduled = true;
-    QTimer::singleShot(0, this, [this] {
-        m_environmentScheduled = false;
-        if (!m_environmentWanted) {
-            return;
-        }
-        m_environmentWanted = false;
-        requestEnvironment();
-    });
+    m_environmentInFlight = true;
+    requestEnvironment();
 }
 
 void BlueprintModel::requestApi()
@@ -640,6 +626,9 @@ void BlueprintModel::requestEnvironment()
 {
     if (m_api == nullptr) {
         m_environmentWaitingForApi = true;
+        if (!m_environmentInFlight) {
+            m_environmentInFlight = true;
+        }
         requestApi();
         if (m_api == nullptr && !m_apiQueued) {
             m_environmentWaitingForApi = false;
@@ -683,7 +672,13 @@ void BlueprintModel::environmentRead()
     if (read.generation != m_environmentGeneration) {
         return;
     }
+    m_environmentInFlight = false;
     applyEnvironment(read);
+    if (!m_environmentWanted) {
+        return;
+    }
+    m_environmentWanted = false;
+    scheduleEnvironment();
 }
 
 std::shared_ptr<gs::bp::Context> BlueprintModel::readEnvironment() const
@@ -767,7 +762,7 @@ void BlueprintModel::textChanged()
     if (m_applying) {
         return;
     }
-    scheduleParse();
+    parse();
 }
 
 void BlueprintModel::documentSaved()
@@ -781,15 +776,6 @@ void BlueprintModel::benchFilesChanged()
     if (m_bp != nullptr) {
         rebuild(m_bp->shared());
     }
-}
-
-void BlueprintModel::scheduleParse()
-{
-    if (m_parseQueued) {
-        return;
-    }
-    m_parseQueued = true;
-    QTimer::singleShot(0, this, [this] { parse(); });
 }
 
 namespace {
@@ -881,7 +867,7 @@ void BlueprintModel::parse()
         return;
     }
     const QString current = source->text();
-    if (m_context == nullptr || (m_asynchronous && (m_environmentScheduled || m_environmentWaitingForApi))) {
+    if (m_context == nullptr || (m_asynchronous && (m_environmentInFlight || m_environmentWaitingForApi))) {
         m_parseQueued = true;
         return;
     }
@@ -1487,7 +1473,7 @@ void BlueprintModel::setView(double x, double y, double zoom)
     if (m_viewState != before) {
         emit viewStateChanged();
     }
-    schedulePersonalSave();
+    savePersonalState();
 }
 
 namespace {
@@ -2431,7 +2417,7 @@ bool BlueprintModel::applyBookmark(const Bookmark& bookmark)
     } else {
         publish();
     }
-    schedulePersonalSave();
+    savePersonalState();
     return true;
 }
 
@@ -2515,7 +2501,7 @@ void BlueprintModel::toggleFavorite(const QString& id)
     } else {
         m_favorites.push_back(id);
     }
-    schedulePersonalSave();
+    savePersonalState();
     emit favoritesChanged();
 }
 

@@ -962,7 +962,24 @@ TEST_CASE("R11: a failed script API read is not read again while the installed A
     CHECK(model.loading() == false);
 }
 
-TEST_CASE("R11 BP-APP-1131 a pause and a pin value sent before the blueprint loads are applied when it does")
+TEST_CASE("R11: an asynchronous model asks for its script API in the same turn it is given a document, not one event-loop turn later")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setApiSource([](const nlohmann::json&) { return std::shared_ptr<const gs::bp::Api>(); });
+    model.setAsynchronous(true);
+    CHECK(model.apiReads() == 0);
+    model.setDocument(&text);
+    CHECK(model.apiReads() == 1);
+    CHECK(model.loading());
+    REQUIRE(waitUntilLoaded(model));
+    CHECK_FALSE(model.loading());
+    CHECK(model.ready());
+    CHECK(model.apiReads() == 1);
+}
+
+TEST_CASE("R11: a pause and a pin value sent before the blueprint loads are applied when it does")
 {
     const Application application;
     FakeText text(kBlueprint);

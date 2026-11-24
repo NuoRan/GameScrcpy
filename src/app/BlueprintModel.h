@@ -366,7 +366,6 @@ private:
     void requestEnvironment();
     void apiRead();
     void environmentRead();
-    void scheduleParse();
     void parse();
     void rebuild(std::shared_ptr<const gs::bp::Asset> asset);
     [[nodiscard]] QString apply(const gs::bp::Outcome& outcome);
@@ -380,7 +379,6 @@ private:
     [[nodiscard]] PageView currentPageView() const;
     void loadPersonalState();
     void savePersonalState();
-    void schedulePersonalSave();
     [[nodiscard]] nlohmann::ordered_json bookmarkSection() const;
     [[nodiscard]] std::string freshBookmarkId() const;
     void placeBookmark(int number, const PageView& view);
@@ -406,7 +404,7 @@ private:
     int m_apiReads = 0;
     ApiSource m_apiSource = &blueprintApiFor;
     bool m_environmentWanted = false;
-    bool m_environmentScheduled = false;
+    bool m_environmentInFlight = false;
     bool m_environmentWaitingForApi = false;
     bool m_timingLogged = false;
     quint64 m_environmentGeneration = 0;
@@ -415,7 +413,6 @@ private:
     gs::bp::Sizes m_measured;
     std::map<std::string, FileState, std::less<>> m_personal;
     bool m_personalLoaded = false;
-    bool m_stateSaveQueued = false;
     QString m_parsedText;
     bool m_parseQueued = false;
     bool m_applying = false;
