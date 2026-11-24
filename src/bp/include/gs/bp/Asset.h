@@ -13,10 +13,16 @@ namespace gs::bp {
 struct Context;
 
 inline constexpr std::string_view kFormat = "gamescrcpy.blueprint";
-inline constexpr int kVersion = 1;
+inline constexpr int kVersion = 2;
 inline constexpr std::string_view kExtension = ".gsbp";
 
+inline constexpr std::string_view kGlobalFolder = "全局";
+inline constexpr std::string_view kKeyFolder = "按键";
+inline constexpr std::string_view kLibraryFolder = "函数库";
+
 enum class AssetKind : std::uint8_t { Profile, Control, Library, Task, Component, Interface };
+
+enum class Scope : std::uint8_t { Local, Global };
 
 enum class GraphKind : std::uint8_t { Event, Function, Machine, State, Macro, Collapsed };
 
@@ -136,6 +142,8 @@ struct ComponentInfo {
 struct Asset {
     int version = kVersion;
     AssetKind kind = AssetKind::Profile;
+    Scope scope = Scope::Local;
+    bool upgraded = false;
     std::string control;
     ComponentInfo component;
     std::vector<Variable> variables;
@@ -158,6 +166,8 @@ struct ReadResult {
 
 [[nodiscard]] std::string_view kindName(AssetKind kind) noexcept;
 [[nodiscard]] std::optional<AssetKind> kindNamed(std::string_view name) noexcept;
+[[nodiscard]] std::string_view scopeName(Scope scope) noexcept;
+[[nodiscard]] std::optional<Scope> scopeNamed(std::string_view name) noexcept;
 [[nodiscard]] std::string_view graphKindName(GraphKind kind) noexcept;
 [[nodiscard]] std::optional<GraphKind> graphKindNamed(std::string_view name) noexcept;
 

@@ -864,6 +864,7 @@ ReadResult readAsset(std::string_view json)
     }
     Asset asset;
     asset.version = static_cast<int>(version);
+    const bool wasOld = asset.version < kVersion;
     const std::string kindText = fields.text("kind");
     const std::optional<AssetKind> kind = kindNamed(kindText);
     if (error.empty() && !kind) {
@@ -872,6 +873,15 @@ ReadResult readAsset(std::string_view json)
     if (error.empty()) {
         asset.kind = *kind;
         asset.control = asset.kind == AssetKind::Control ? fields.text("control") : std::string();
+        const std::string scopeText = fields.text("scope");
+        if (!scopeText.empty()) {
+            const std::optional<Scope> made = scopeNamed(scopeText);
+            if (!made) {
+                error = "the unknown blueprint scope \"" + scopeText + "\"";
+            } else {
+                asset.scope = *made;
+            }
+        }
         if (asset.kind == AssetKind::Component && root.contains("component")) {
             readComponent(root.at("component"), asset.component, error);
         }
@@ -924,8 +934,12 @@ ReadResult readAsset(std::string_view json)
             }
         }
         asset.extra = fields.extras(
-            {"format", "version", "kind", "control", "component", "variables", "structs", "enums", "dispatchers",
-             "implements", "graphs"});
+            {"format", "version", "kind", "scope", "control", "component", "variables", "structs", "enums",
+             "dispatchers", "implements", "graphs"});
+    }
+    if (error.empty() && wasOld) {
+        asset.version = kVersion;
+        asset.upgraded = true;
     }
     if (error.empty()) {
         Ids ids;
@@ -944,8 +958,11 @@ std::string writeAsset(const Asset& asset)
 {
     Ordered root = Ordered::object();
     root["format"] = std::string(kFormatText);
-    root["version"] = asset.version;
+    root["version"] = kVersion;
     root["kind"] = std::string(kindName(asset.kind));
+    if (asset.scope == Scope::Global) {
+        root["scope"] = std::string(scopeName(asset.scope));
+    }
     if (asset.kind == AssetKind::Control && !asset.control.empty()) {
         root["control"] = asset.control;
     }
@@ -1063,6 +1080,22 @@ std::optional<AssetKind> kindNamed(std::string_view name) noexcept
     }
     if (name == "interface") {
         return AssetKind::Interface;
+    }
+    return std::nullopt;
+}
+
+std::string_view scopeName(Scope scope) noexcept
+{
+    return scope == Scope::Global ? "global" : "local";
+}
+
+std::optional<Scope> scopeNamed(std::string_view name) noexcept
+{
+    if (name == "global") {
+        return Scope::Global;
+    }
+    if (name == "local") {
+        return Scope::Local;
     }
     return std::nullopt;
 }

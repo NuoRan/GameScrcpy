@@ -35,7 +35,7 @@ TEST_CASE("R10: a blueprint with every member reads, writes and reads back to th
     const gs::bp::ReadResult second = read(written);
     REQUIRE(second.asset.has_value());
     CHECK(gs::bp::writeAsset(*second.asset) == written);
-    CHECK(written.starts_with("{\n  \"format\": \"gamescrcpy.blueprint\",\n  \"version\": 1,\n  \"kind\": \"component\",\n"
+    CHECK(written.starts_with("{\n  \"format\": \"gamescrcpy.blueprint\",\n  \"version\": 2,\n  \"kind\": \"component\",\n"
                               "  \"component\": {"));
     CHECK(written.find("\"x\": 40,") != std::string::npos);
     CHECK(written.find("\"x\": 40.0") == std::string::npos);
@@ -107,7 +107,7 @@ TEST_CASE("R10: the reader refuses what the format does not allow")
     CHECK_FALSE(read(R"({"format":"gamescrcpy.blueprint","version":0,"kind":"profile"})").asset.has_value());
     CHECK_FALSE(read(R"({"format":"gamescrcpy.blueprint","version":1.5,"kind":"profile"})").asset.has_value());
     CHECK_FALSE(read(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"nonsense"})").asset.has_value());
-    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":2,"kind":"profile"})")
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":3,"kind":"profile"})")
               .error.find("newer") != std::string::npos);
     CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[
               {"id":"g1","kind":"nonsense"}]})").error.find("unknown kind") != std::string::npos);
@@ -133,7 +133,7 @@ TEST_CASE("R10: a refused blueprint carries the code that says what is wrong")
     CHECK(read(R"({"format":"gamescrcpy.blueprint"})").code == "blueprint.version-invalid");
     CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1.5,"kind":"profile"})").code ==
           "blueprint.version-invalid");
-    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":2,"kind":"profile"})").code ==
+    CHECK(read(R"({"format":"gamescrcpy.blueprint","version":3,"kind":"profile"})").code ==
           "blueprint.version-newer");
     CHECK(read(R"({"format":"gamescrcpy.blueprint","version":1,"kind":"nonsense"})").code ==
           "blueprint.kind-unknown");
