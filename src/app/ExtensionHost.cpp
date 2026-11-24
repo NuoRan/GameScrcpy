@@ -2895,7 +2895,8 @@ void ExtensionHost::resolve()
             }
         }
     }
-    for (const std::string& id : m_native->departing(native)) {
+    const std::vector<std::string> departing = m_native->departing(native);
+    for (const std::string& id : departing) {
         emit nativeRetiring(QString::fromStdString(id));
     }
     m_native->apply(std::move(native));
@@ -2919,7 +2920,9 @@ void ExtensionHost::resolve()
     }
     composeProfiles();
     composeLibraries();
-    emit nativeRetired();
+    if (!departing.empty()) {
+        emit nativeRetired();
+    }
     markRun();
     std::map<std::string, Announced, std::less<>> announced;
     for (const Extension& extension : m_extensions) {
