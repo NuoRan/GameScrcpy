@@ -489,12 +489,20 @@ public final class VideoController {
         }
         streamer.stop();
         queue.close();
+        reportDropped(queue);
         final Thread stopping = thread;
         streamer = null;
         queue = null;
         thread = null;
         current = null;
         return stopping;
+    }
+
+    private void reportDropped(VideoSendQueue ending) {
+        final long dropped = ending != null ? ending.droppedFrames() : 0;
+        if (dropped > 0) {
+            notice(NoticeLevel.INFO, ErrorCode.NONE, "video: " + dropped + " frames were dropped for the link");
+        }
     }
 
     private VideoSettings streamed() {
@@ -548,6 +556,7 @@ public final class VideoController {
         }
         streamer = null;
         queue.close();
+        reportDropped(queue);
         queue = null;
         thread = null;
         current = null;
