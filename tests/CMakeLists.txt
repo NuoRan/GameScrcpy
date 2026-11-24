@@ -1170,8 +1170,11 @@ if(GS_BUILD_APP)
                 --second-window)
     add_test(NAME gs_video_render_quality
         COMMAND gs_video_render_probe --nv12-pattern --check-quality)
+    add_test(NAME gs_video_render_basic_loop
+        COMMAND gs_video_render_probe "${PROJECT_SOURCE_DIR}/tests/data/video/emulator_h264.media" --seconds 2)
+    set_tests_properties(gs_video_render_basic_loop PROPERTIES ENVIRONMENT_MODIFICATION "QSG_RENDER_LOOP=set:basic")
     set_tests_properties(gs_video_render_probe gs_video_render_sharpness gs_video_render_filters
-        gs_video_render_shared gs_video_render_quality PROPERTIES RESOURCE_LOCK gpu_window)
+        gs_video_render_shared gs_video_render_quality gs_video_render_basic_loop PROPERTIES RESOURCE_LOCK gpu_window)
 
     add_executable(gs_persist_writer
         stability/PersistedFiles.cpp

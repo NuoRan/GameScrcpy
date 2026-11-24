@@ -19,6 +19,7 @@ extern "C" {
 #include <QMatrix4x4>
 #include <QQuickWindow>
 #include <QRunnable>
+#include <QThread>
 #include <QVector4D>
 #include <rhi/qrhi.h>
 
@@ -88,7 +89,8 @@ private:
 VideoRenderNode::VideoRenderNode(QQuickWindow* window)
     : m_window(window), m_wake(std::make_shared<WakeFlag>())
 {
-    m_guiWake = qEnvironmentVariable("GS_RENDER_WAKE") == u"gui";
+    m_guiWake = qEnvironmentVariable("GS_RENDER_WAKE") == u"gui" ||
+                (m_window != nullptr && QThread::currentThread() == m_window->thread());
     m_present.setSink([this](const PresentClock::Sample& sample, PresentationMode) {
         if (m_slot) {
             m_slot->recordScreen(sample.ptsUs, sample.receivedUs, sample.takenUs, sample.screenUs);

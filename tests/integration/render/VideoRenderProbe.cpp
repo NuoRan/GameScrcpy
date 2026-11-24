@@ -34,6 +34,7 @@
 #include <QRandomGenerator>
 #include <QScreen>
 #include <QSurfaceFormat>
+#include <QThread>
 #include <QTimer>
 
 #include <algorithm>
@@ -715,6 +716,7 @@ int main(int argc, char* argv[])
                 graphics->debugLayer() ? ", debug layer" : "");
 
     std::atomic<std::uint64_t> presented{0};
+    std::atomic<bool> renderedOffInterface{false};
     LatencySamples latency;
     QQuickWindow window;
     if (parser.isSet(lowLatencyOption)) {
@@ -734,8 +736,12 @@ int main(int argc, char* argv[])
     const auto fill = [&] { video->setSize(window.size()); };
     QObject::connect(&window, &QWindow::widthChanged, fill);
     QObject::connect(&window, &QWindow::heightChanged, fill);
-    QObject::connect(&window, &QQuickWindow::frameSwapped, &window, [&presented] { ++presented; },
-                     Qt::DirectConnection);
+    QObject::connect(&window, &QQuickWindow::frameSwapped, &window, [&presented, &renderedOffInterface] {
+        ++presented;
+        if (QThread::currentThread() != QCoreApplication::instance()->thread()) {
+            renderedOffInterface.store(true, std::memory_order_relaxed);
+        }
+    }, Qt::DirectConnection);
     const auto slot = std::make_shared<gs::render::FrameSlot>();
     video->setSource(slot);
     window.resize(480, 720);
@@ -918,7 +924,8 @@ int main(int argc, char* argv[])
     const Spread gpu = spreadOf(std::move(gpuValues));
     const QByteArray latencySetting = qgetenv("QT_D3D_MAX_FRAME_LATENCY");
     std::printf("wake route %s, frame latency %s, presentation %s\n",
-                qEnvironmentVariable("GS_RENDER_WAKE") == u"gui" ? "interface" : "render thread",
+                qEnvironmentVariable("GS_RENDER_WAKE") == u"gui" || !renderedOffInterface.load() ? "interface"
+                                                                                                 : "render thread",
                 latencySetting.isEmpty() ? "2 (Qt default)" : latencySetting.constData(),
                 modeName(slot->presentationMode()));
     std::printf("arrival to render: p50 %.2f ms, p95 %.2f ms, max %.2f ms (%zu frames)\n", taken.p50, taken.p95,
