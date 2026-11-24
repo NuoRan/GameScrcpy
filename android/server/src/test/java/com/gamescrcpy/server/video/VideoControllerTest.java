@@ -273,7 +273,38 @@ class VideoControllerTest {
     }
 
     @Test
-    void r10AnEncoderThatRefusesABitRateChangeStopsTheRateControl() throws Exception {
+    void r11AnEncoderThatRefusesABitRateChangeIsReportedAndEveryLaterChangeIsTried() throws Exception {
+        factory.then(new Script().frame(1, true, 0x65));
+        video.configure(configure(VideoSource.DISPLAY));
+        final Pipe control = new Pipe();
+        video.controlConnected(new StreamEndpoint(control));
+        final Pipe pipe = new Pipe();
+        video.videoChannelOpened(new StreamEndpoint(pipe));
+        pipe.nextPacket();
+        pipe.nextPacket();
+        final FakeEncoding.Session session = factory.awaitOpened();
+        session.refusesBitrate = true;
+
+        video.setBitrate(6_000_000);
+        assertEquals(List.of("bitrate 6000000"), bitratesOf(session), session.calls.toString());
+        final Notice refused = assertInstanceOf(Notice.class, control.messages().get(0));
+        assertEquals(NoticeLevel.WARNING, refused.level);
+        assertEquals(ErrorCode.ENCODER_FAILURE, refused.code);
+        assertTrue(refused.message.contains("6000 kbit/s"), refused.message);
+
+        session.refusesBitrate = false;
+        video.setBitrate(7_000_000);
+        assertTrue(bitratesOf(session).contains("bitrate 7000000"),
+                "a later change must reach the encoder again: " + session.calls);
+
+        video.setBitrate(5_000_000);
+        assertTrue(bitratesOf(session).contains("bitrate 5000000"), session.calls.toString());
+        assertEquals(1, control.messages().stream().filter(Notice.class::isInstance).count(),
+                "the same refusal is reported once, not on every change");
+    }
+
+    @Test
+    void r11TheRateControlKeepsFollowingTheLinkAfterTheEncoderRefusesAChange() throws Exception {
         factory.then(new Script().frame(1, true, 0x65));
         video.configure(configure(VideoSource.DISPLAY));
         final Pipe pipe = new Pipe();
@@ -290,7 +321,9 @@ class VideoControllerTest {
         for (int i = 0; i < 12; ++i) {
             video.receiverReport(report(50_000, 400_000, 0));
         }
-        assertEquals(1, bitratesOf(session).size(), session.calls.toString());
+        assertTrue(bitratesOf(session).size() > 1,
+                "the rate control must not freeze when the encoder refuses nothing but is still asked: "
+                        + session.calls);
     }
 
     private static List<String> bitratesOf(FakeEncoding.Session session) {

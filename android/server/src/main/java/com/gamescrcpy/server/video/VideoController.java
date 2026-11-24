@@ -85,6 +85,7 @@ public final class VideoController {
     private Thread thread;
     private volatile ControlWriter writer;
     private volatile Current current;
+    private boolean bitrateRefused;
     private int encodedLongSide;
     private long receivedBytes;
 
@@ -324,7 +325,6 @@ public final class VideoController {
             return;
         }
         settings = settings.withBitrate(bitrate);
-        rate.releaseBitrate();
         rate.setCeiling(settings.bitrate());
         if (streamer != null) {
             setEncoderBitrate(streamer, rate.rate());
@@ -333,12 +333,16 @@ public final class VideoController {
 
     private void setEncoderBitrate(VideoStreamer target, long bitrate) {
         if (target.setBitrate(bitrate)) {
+            bitrateRefused = false;
             return;
         }
-        if (!rate.bitrateHeld()) {
-            rate.holdBitrate();
-            Log.w("the encoder does not take bit rate changes; the rate control stops until the next session");
+        if (bitrateRefused) {
+            return;
         }
+        bitrateRefused = true;
+        notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
+                "the encoder did not take the new bit rate of " + bitrate / 1000
+                        + " kbit/s; the picture keeps the rate it has, and every later change is tried again");
     }
 
     public synchronized void setMaxFps(int maxFps) {
@@ -594,9 +598,7 @@ public final class VideoController {
                     return;
                 }
                 current = new Current(session, info);
-                if (rate != null) {
-                    rate.releaseBitrate();
-                }
+                bitrateRefused = false;
                 if (fallback.level() == 0) {
                     encodedLongSide = Math.max(info.frameWidth, info.frameHeight);
                 }
