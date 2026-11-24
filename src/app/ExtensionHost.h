@@ -24,6 +24,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -32,6 +34,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -55,6 +58,13 @@ struct ExtensionRoots {
     std::filesystem::path hostProgram;
     std::filesystem::path data;
     std::filesystem::path log;
+};
+
+struct InstallGuard {
+    std::mutex mutex;
+    std::condition_variable stopped;
+    bool alive = true;
+    std::size_t running = 0;
 };
 
 [[nodiscard]] const ext::HostApi& extensionHostApi();
@@ -113,6 +123,7 @@ public:
 
     void start(bool safeModeRequested, std::filesystem::path runMarker = {}, std::filesystem::path bisectFile = {});
     void finish();
+    [[nodiscard]] bool waitStopped(std::chrono::milliseconds limit);
 
     [[nodiscard]] Mode mode() const noexcept { return m_mode; }
     [[nodiscard]] const std::vector<Extension>& extensions() const noexcept { return m_extensions; }
@@ -315,11 +326,8 @@ private:
     };
     std::map<std::string, Announced, std::less<>> m_announced;
     std::map<std::string, ext::PublisherKey, std::less<>> m_publishers;
-    struct InstallGuard {
-        std::mutex mutex;
-        bool alive = true;
-    };
     std::shared_ptr<InstallGuard> m_installGuard = std::make_shared<InstallGuard>();
+    std::stop_source m_stop;
     std::jthread m_installer;
 };
 

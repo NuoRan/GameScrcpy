@@ -8,6 +8,7 @@
 
 #include <gs/base/JsonNesting.h>
 #include <gs/base/Log.h>
+#include <gs/base/Reaper.h>
 #include <gs/exthost/Hosted.h>
 #include <gs/exthost/InProcess.h>
 #include <gs/input/InputSource.h>
@@ -716,6 +717,7 @@ NativeExtensions::~NativeExtensions()
         gone.swap(m_entries);
     }
     gone.clear();
+    m_modules.reset();
 }
 
 std::vector<std::shared_ptr<NativeExtensions::Entry>> NativeExtensions::entries() const
@@ -768,11 +770,15 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
                                            problem);
         if (module != nullptr) {
             entry->module = std::shared_ptr<exthost::Module>(
-                module.release(), [services, holder, loadKey](exthost::Module* done) {
+                module.release(), [services, holder, loadKey, id = wanted.id](exthost::Module* done) {
                     services->stop();
-                    delete done;
-                    releaseClaims(holder);
-                    HardwareAccess::endNative(loadKey);
+                    base::Reaper::shared().retire(
+                        [done, holder, loadKey] {
+                            delete done;
+                            releaseClaims(holder);
+                            HardwareAccess::endNative(loadKey);
+                        },
+                        "the DLL of " + id);
                 });
             slot->set(entry->module);
         }
@@ -911,11 +917,15 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
             exthost::HostedModule::start(std::move(options), problem);
         const bool waiting = hosted != nullptr && !hosted->ready();
         if (hosted != nullptr) {
-            entry->module =
-                std::shared_ptr<exthost::Module>(hosted.release(), [holder, loadKey](exthost::Module* done) {
-                    delete done;
-                    releaseClaims(holder);
-                    HardwareAccess::endNative(loadKey);
+            entry->module = std::shared_ptr<exthost::Module>(
+                hosted.release(), [holder, loadKey, id = wanted.id](exthost::Module* done) {
+                    base::Reaper::shared().retire(
+                        [done, holder, loadKey] {
+                            delete done;
+                            releaseClaims(holder);
+                            HardwareAccess::endNative(loadKey);
+                        },
+                        "the extension process of " + id);
                 });
             slot->set(entry->module);
         }

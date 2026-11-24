@@ -59,6 +59,30 @@ constexpr int kMaxTextureSide = 8192;
 constexpr std::size_t kMaxBisectBytes = 256 * 1024;
 constexpr std::size_t kMaxProfileBytes = 1024 * 1024;
 
+class InstallTicket
+{
+public:
+    explicit InstallTicket(std::shared_ptr<InstallGuard> guard)
+        : m_guard(std::move(guard))
+    {
+    }
+
+    ~InstallTicket()
+    {
+        {
+            const std::scoped_lock lock(m_guard->mutex);
+            --m_guard->running;
+        }
+        m_guard->stopped.notify_all();
+    }
+
+    InstallTicket(const InstallTicket&) = delete;
+    InstallTicket& operator=(const InstallTicket&) = delete;
+
+private:
+    std::shared_ptr<InstallGuard> m_guard;
+};
+
 std::string memberPath(std::string_view id)
 {
     return "$[\"" + std::string(id) + "\"]";
@@ -1279,6 +1303,7 @@ QVariantList ExtensionHost::nativeBehaviors() const
 
 ExtensionHost::~ExtensionHost()
 {
+    m_stop.request_stop();
     {
         const std::scoped_lock lock(m_installGuard->mutex);
         m_installGuard->alive = false;
@@ -1946,12 +1971,17 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
     }
     m_installing = true;
     emit installingChanged();
+    {
+        const std::scoped_lock lock(m_installGuard->mutex);
+        ++m_installGuard->running;
+    }
     m_installer = std::jthread([this, guard = m_installGuard, package = std::move(*package), root = m_roots.user,
-                                builtins = builtinReleases(m_extensions), scanner = m_scanner](
-                                   const std::stop_token& stop) {
+                                builtins = builtinReleases(m_extensions), scanner = m_scanner,
+                                stopping = m_stop.get_token()](const std::stop_token& stop) {
+        InstallTicket ticket(guard);
         std::optional<ext::Manifest> builtin;
         if (!builtins.empty()) {
-            if (stop.stop_requested()) {
+            if (stop.stop_requested() || stopping.stop_requested()) {
                 return;
             }
             ext::PackageCheck check = ext::checkPackage(package, {.official = false});
@@ -1964,7 +1994,7 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
         std::string detail;
         std::optional<ext::Manifest> checked;
         if (!builtin) {
-            if (stop.stop_requested()) {
+            if (stop.stop_requested() || stopping.stop_requested()) {
                 return;
             }
             ext::PackageCheck check = ext::checkPackage(package, {.official = false});
@@ -1980,7 +2010,7 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
         }
         const bool refused = builtin.has_value();
         const bool unsafe = refusal != ext::NativeRefusal::None;
-        if (stop.stop_requested()) {
+        if (stop.stop_requested() || stopping.stop_requested()) {
             return;
         }
         ext::InstalledExtension outcome =
@@ -1988,7 +2018,7 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
             : unsafe ? ext::InstalledExtension{{}, std::move(checked), {}}
                      : ext::installPackage(package, root, {}, stop);
         const std::scoped_lock lock(guard->mutex);
-        if (!guard->alive || stop.stop_requested()) {
+        if (!guard->alive || stop.stop_requested() || stopping.stop_requested()) {
             return;
         }
         QMetaObject::invokeMethod(
@@ -2201,16 +2231,21 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
     }
     m_installing = true;
     emit installingChanged();
+    {
+        const std::scoped_lock lock(m_installGuard->mutex);
+        ++m_installGuard->running;
+    }
     m_installer = std::jthread([this, guard = m_installGuard, archive = std::move(*local), root = m_roots.user,
-                                builtins = builtinReleases(m_extensions), scanner = m_scanner](
-                                   const std::stop_token& stop) {
+                                builtins = builtinReleases(m_extensions), scanner = m_scanner,
+                                stopping = m_stop.get_token()](const std::stop_token& stop) {
+        InstallTicket ticket(guard);
         BundleWork work;
         ext::BundleCheck check = ext::checkBundle(archive);
         work.problems = std::move(check.diagnostics);
         if (check.ok()) {
             const fs::path staging = stagingOf(root);
             for (const ext::BundleEntry& entry : check.bundle->extensions) {
-                if (stop.stop_requested()) {
+                if (stop.stop_requested() || stopping.stop_requested()) {
                     work.problems.push_back({ext::Severity::Error, ext::Code::Cancelled, "$", entry.id});
                     break;
                 }
@@ -2235,7 +2270,7 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
                                              ext::bundlePackagePath(entry), native.detail});
                     continue;
                 }
-                if (stop.stop_requested()) {
+                if (stop.stop_requested() || stopping.stop_requested()) {
                     work.problems.push_back({ext::Severity::Error, ext::Code::Cancelled, "$", entry.id});
                     break;
                 }
@@ -2246,7 +2281,7 @@ void ExtensionHost::installBundle(const QString& fileOrUrl)
         }
         work.bundle = std::move(check.bundle);
         const std::scoped_lock lock(guard->mutex);
-        if (!guard->alive || stop.stop_requested()) {
+        if (!guard->alive || stop.stop_requested() || stopping.stop_requested()) {
             return;
         }
         QMetaObject::invokeMethod(
@@ -2498,6 +2533,7 @@ QString ExtensionHost::nameOf(std::string_view id) const
 
 void ExtensionHost::finish()
 {
+    m_stop.request_stop();
     const auto unsaved = m_unsavedConsents;
     for (const auto& [id, wanted] : unsaved) {
         if (wanted) {
@@ -2516,6 +2552,19 @@ void ExtensionHost::finish()
                          error.value());
         }
     }
+}
+
+bool ExtensionHost::waitStopped(std::chrono::milliseconds limit)
+{
+    m_stop.request_stop();
+    {
+        const std::scoped_lock lock(m_installGuard->mutex);
+        m_installGuard->alive = false;
+    }
+    base::Reaper::shared().retireThread(m_installer, "an extension install");
+    const std::shared_ptr<InstallGuard> guard = m_installGuard;
+    std::unique_lock lock(guard->mutex);
+    return guard->stopped.wait_for(lock, limit, [&guard] { return guard->running == 0; });
 }
 
 std::vector<ext::Diagnostic> ExtensionHost::problemsOf(std::string_view id) const
