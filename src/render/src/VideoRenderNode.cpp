@@ -112,19 +112,20 @@ VideoRenderNode::VideoRenderNode(QQuickWindow* window)
 VideoRenderNode::~VideoRenderNode()
 {
     if (m_slot) {
-        m_slot->clearRenderWaker(this);
+        m_slot->clearRenderWaker(m_wakeOwner);
     }
     m_present.detach();
     releaseResources();
 }
 
-void VideoRenderNode::setSource(std::shared_ptr<FrameSlot> slot, bool frozen)
+void VideoRenderNode::setSource(std::shared_ptr<FrameSlot> slot, bool frozen, const void* owner)
 {
-    if (slot != m_slot) {
+    if (slot != m_slot || owner != m_wakeOwner) {
         if (m_slot) {
-            m_slot->clearRenderWaker(this);
+            m_slot->clearRenderWaker(m_wakeOwner);
         }
         m_slot = std::move(slot);
+        m_wakeOwner = owner;
         m_gpuMeasuring = false;
         installWake();
     }
@@ -133,10 +134,10 @@ void VideoRenderNode::setSource(std::shared_ptr<FrameSlot> slot, bool frozen)
 
 void VideoRenderNode::installWake()
 {
-    if (!m_slot || m_window == nullptr || m_guiWake) {
+    if (!m_slot || m_window == nullptr || m_guiWake || m_wakeOwner == nullptr) {
         return;
     }
-    m_slot->setRenderWaker(this, [this] { postWake(); });
+    m_slot->setRenderWaker(m_wakeOwner, [this] { postWake(); });
 }
 
 void VideoRenderNode::postWake()

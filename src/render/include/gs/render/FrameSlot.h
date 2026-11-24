@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -50,7 +51,8 @@ public:
     [[nodiscard]] media::VideoFrame take(std::int64_t* takenUs = nullptr);
     [[nodiscard]] bool pending() const;
 
-    void setWaker(std::function<void()> waker);
+    void setGuiWaker(const void* owner, std::function<void()> waker);
+    void clearGuiWaker(const void* owner);
     void setRenderWaker(const void* owner, std::function<void()> waker);
     void clearRenderWaker(const void* owner);
     void wakeGui();
@@ -86,12 +88,16 @@ private:
     [[nodiscard]] bool pacedLocked() const noexcept;
     void addScreenLocked(const ScreenSample& sample);
     void addGpuLocked(double ms);
+    [[nodiscard]] std::vector<std::function<void()>> frameWakersLocked() const;
+
+    struct Waker {
+        std::function<void()> gui;
+        std::function<void()> render;
+    };
 
     mutable std::mutex m_mutex;
     std::deque<media::VideoFrame> m_frames;
-    std::function<void()> m_waker;
-    const void* m_renderOwner = nullptr;
-    std::function<void()> m_renderWaker;
+    std::map<const void*, Waker> m_wakers;
     std::shared_ptr<const ShownListener> m_shown;
     std::shared_ptr<const ScreenListener> m_screen;
     std::uint64_t m_replaced = 0;

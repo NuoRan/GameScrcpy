@@ -40,7 +40,7 @@ public:
     explicit VideoRenderNode(QQuickWindow* window);
     ~VideoRenderNode() override;
 
-    void setSource(std::shared_ptr<FrameSlot> slot, bool frozen);
+    void setSource(std::shared_ptr<FrameSlot> slot, bool frozen, const void* owner);
     void setBounds(const QRectF& bounds);
     void setCrop(const QRectF& crop);
     void setSharpness(float sharpness);
@@ -104,6 +104,7 @@ private:
 
     QQuickWindow* m_window;
     std::shared_ptr<FrameSlot> m_slot;
+    const void* m_wakeOwner = nullptr;
     std::shared_ptr<WakeFlag> m_wake;
     PresentClock m_present;
     bool m_guiWake = false;

@@ -36,7 +36,7 @@ class Arrivals
 public:
     explicit Arrivals(FrameSlot& slot) : m_slot(slot)
     {
-        m_slot.setWaker([this] {
+        m_slot.setGuiWaker(this, [this] {
             {
                 const std::scoped_lock lock(m_mutex);
                 ++m_wakes;
@@ -45,7 +45,7 @@ public:
         });
     }
 
-    ~Arrivals() { m_slot.setWaker({}); }
+    ~Arrivals() { m_slot.clearGuiWaker(this); }
 
     Arrivals(const Arrivals&) = delete;
     Arrivals& operator=(const Arrivals&) = delete;

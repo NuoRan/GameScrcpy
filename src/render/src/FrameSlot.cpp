@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <utility>
+#include <vector>
 
 namespace gs::render {
 
@@ -61,6 +62,7 @@ private:
 void FrameSlot::put(media::VideoFrame frame)
 {
     std::deque<media::VideoFrame> dropped;
+    std::vector<std::function<void()>> waking;
     {
         const std::scoped_lock lock(m_mutex);
         const std::int64_t ptsUs = frame.ptsUs();
@@ -81,12 +83,11 @@ void FrameSlot::put(media::VideoFrame frame)
             ++m_replaced;
         }
         if (wasEmpty) {
-            if (m_renderWaker) {
-                m_renderWaker();
-            } else if (m_waker) {
-                m_waker();
-            }
+            waking = frameWakersLocked();
         }
+    }
+    for (const std::function<void()>& wake : waking) {
+        wake();
     }
 }
 
@@ -164,33 +165,85 @@ std::optional<double> FrameSlot::takeArrivalToRenderMs()
     return mean;
 }
 
-void FrameSlot::setWaker(std::function<void()> waker)
+void FrameSlot::setGuiWaker(const void* owner, std::function<void()> waker)
 {
     const std::scoped_lock lock(m_mutex);
-    m_waker = std::move(waker);
+    if (!waker) {
+        if (const auto found = m_wakers.find(owner); found != m_wakers.end()) {
+            found->second.gui = {};
+            if (!found->second.render) {
+                m_wakers.erase(found);
+            }
+        }
+        return;
+    }
+    m_wakers[owner].gui = std::move(waker);
+}
+
+void FrameSlot::clearGuiWaker(const void* owner)
+{
+    const std::scoped_lock lock(m_mutex);
+    if (const auto found = m_wakers.find(owner); found != m_wakers.end()) {
+        found->second.gui = {};
+        if (!found->second.render) {
+            m_wakers.erase(found);
+        }
+    }
 }
 
 void FrameSlot::setRenderWaker(const void* owner, std::function<void()> waker)
 {
     const std::scoped_lock lock(m_mutex);
-    m_renderOwner = owner;
-    m_renderWaker = std::move(waker);
+    if (!waker) {
+        if (const auto found = m_wakers.find(owner); found != m_wakers.end()) {
+            found->second.render = {};
+            if (!found->second.gui) {
+                m_wakers.erase(found);
+            }
+        }
+        return;
+    }
+    m_wakers[owner].render = std::move(waker);
 }
 
 void FrameSlot::clearRenderWaker(const void* owner)
 {
     const std::scoped_lock lock(m_mutex);
-    if (m_renderOwner == owner) {
-        m_renderWaker = {};
-        m_renderOwner = nullptr;
+    if (const auto found = m_wakers.find(owner); found != m_wakers.end()) {
+        found->second.render = {};
+        if (!found->second.gui) {
+            m_wakers.erase(found);
+        }
     }
+}
+
+std::vector<std::function<void()>> FrameSlot::frameWakersLocked() const
+{
+    std::vector<std::function<void()>> waking;
+    waking.reserve(m_wakers.size());
+    for (const auto& [owner, waker] : m_wakers) {
+        const std::function<void()>& chosen = waker.render ? waker.render : waker.gui;
+        if (chosen) {
+            waking.push_back(chosen);
+        }
+    }
+    return waking;
 }
 
 void FrameSlot::wakeGui()
 {
-    const std::scoped_lock lock(m_mutex);
-    if (m_waker) {
-        m_waker();
+    std::vector<std::function<void()>> waking;
+    {
+        const std::scoped_lock lock(m_mutex);
+        waking.reserve(m_wakers.size());
+        for (const auto& [owner, waker] : m_wakers) {
+            if (waker.gui) {
+                waking.push_back(waker.gui);
+            }
+        }
+    }
+    for (const std::function<void()>& wake : waking) {
+        wake();
     }
 }
 

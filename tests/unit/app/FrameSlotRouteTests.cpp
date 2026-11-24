@@ -26,8 +26,9 @@ VideoFrame makeFrame(int width, int height, std::int64_t ptsUs)
 TEST_CASE("ADR-0114: a frame wakes the interface route only when it finds the slot empty")
 {
     FrameSlot slot;
+    int owner = 0;
     int gui = 0;
-    slot.setWaker([&gui] { ++gui; });
+    slot.setGuiWaker(&owner, [&gui] { ++gui; });
     slot.put(makeFrame(4, 4, 1'000));
     CHECK(gui == 1);
     slot.put(makeFrame(4, 4, 2'000));
@@ -38,26 +39,71 @@ TEST_CASE("ADR-0114: a frame wakes the interface route only when it finds the sl
     CHECK(gui == 2);
 }
 
-TEST_CASE("ADR-0114: an installed render route takes the wake instead of the interface route")
+TEST_CASE("ADR-0114: a view with a render route is woken through it instead of the interface route")
 {
     FrameSlot slot;
+    int view = 0;
     int gui = 0;
     int render = 0;
-    slot.setWaker([&gui] { ++gui; });
-    slot.setRenderWaker(&render, [&render] { ++render; });
+    slot.setGuiWaker(&view, [&gui] { ++gui; });
+    slot.setRenderWaker(&view, [&render] { ++render; });
     slot.put(makeFrame(4, 4, 1'000));
     CHECK(render == 1);
     CHECK(gui == 0);
-    slot.clearRenderWaker(&gui);
+    slot.clearRenderWaker(&view);
     (void)slot.take();
     slot.put(makeFrame(4, 4, 2'000));
-    CHECK(render == 2);
-    CHECK(gui == 0);
-    slot.clearRenderWaker(&render);
+    CHECK(render == 1);
+    CHECK(gui == 1);
+}
+
+TEST_CASE("R11: two views sharing one picture are both woken, and closing one leaves the other waking")
+{
+    FrameSlot slot;
+    int mirrorView = 0;
+    int gridView = 0;
+    int mirrorWakes = 0;
+    int gridWakes = 0;
+    slot.setGuiWaker(&mirrorView, [&mirrorWakes] { ++mirrorWakes; });
+    slot.setGuiWaker(&gridView, [&gridWakes] { ++gridWakes; });
+    slot.put(makeFrame(4, 4, 1'000));
+    CHECK(mirrorWakes == 1);
+    CHECK(gridWakes == 1);
+    (void)slot.take();
+    (void)slot.take();
+    slot.clearGuiWaker(&gridView);
+    slot.put(makeFrame(4, 4, 2'000));
+    CHECK(mirrorWakes == 2);
+    CHECK(gridWakes == 1);
+    slot.clearGuiWaker(&mirrorView);
     (void)slot.take();
     slot.put(makeFrame(4, 4, 3'000));
-    CHECK(render == 2);
-    CHECK(gui == 1);
+    CHECK(mirrorWakes == 2);
+    CHECK(gridWakes == 1);
+}
+
+TEST_CASE("R11: a view's render route replaces its own interface route, and the other view keeps its own")
+{
+    FrameSlot slot;
+    int mirrorView = 0;
+    int gridView = 0;
+    int mirrorGui = 0;
+    int mirrorRender = 0;
+    int gridGui = 0;
+    slot.setGuiWaker(&mirrorView, [&mirrorGui] { ++mirrorGui; });
+    slot.setGuiWaker(&gridView, [&gridGui] { ++gridGui; });
+    slot.setRenderWaker(&mirrorView, [&mirrorRender] { ++mirrorRender; });
+    slot.put(makeFrame(4, 4, 1'000));
+    CHECK(mirrorRender == 1);
+    CHECK(mirrorGui == 0);
+    CHECK(gridGui == 1);
+    (void)slot.take();
+    (void)slot.take();
+    slot.clearRenderWaker(&mirrorView);
+    slot.put(makeFrame(4, 4, 2'000));
+    CHECK(mirrorRender == 1);
+    CHECK(mirrorGui == 1);
+    CHECK(gridGui == 2);
 }
 
 TEST_CASE("ADR-0114: the screen listener sees every recorded frame")

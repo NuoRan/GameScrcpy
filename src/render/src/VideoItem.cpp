@@ -39,18 +39,18 @@ VideoItem::VideoItem(QQuickItem* parent) : QQuickItem(parent)
 VideoItem::~VideoItem()
 {
     if (m_slot) {
-        m_slot->setWaker({});
+        m_slot->clearGuiWaker(this);
     }
 }
 
 void VideoItem::setSource(std::shared_ptr<FrameSlot> slot)
 {
     if (m_slot) {
-        m_slot->setWaker({});
+        m_slot->clearGuiWaker(this);
     }
     m_slot = std::move(slot);
     if (m_slot) {
-        m_slot->setWaker([this] { QMetaObject::invokeMethod(this, [this] { update(); }, Qt::QueuedConnection); });
+        m_slot->setGuiWaker(this, [this] { QMetaObject::invokeMethod(this, [this] { update(); }, Qt::QueuedConnection); });
     }
     followDisplay();
     update();
@@ -157,7 +157,7 @@ QSGNode* VideoItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
             },
             Qt::QueuedConnection);
     }
-    node->setSource(m_slot, m_frozen);
+    node->setSource(m_slot, m_frozen, this);
     if (const QSize size = node->frameSize(); size != m_frameSize) {
         m_frameSize = size;
         QMetaObject::invokeMethod(this, &VideoItem::updateContentRect, Qt::QueuedConnection);
