@@ -30,6 +30,8 @@ final class BlockModelSession implements EncodingSession {
     private final Callback callback = new Callback();
     private Runnable projection = () -> {
     };
+    private boolean closed;
+    private String releaseProblem = "";
 
     BlockModelSession(String encoder, MediaCodec codec, ImageReader reader, HandlerThread inputThread,
                       Handler inputHandler, HandlerThread codecThread, int keyFrameIntervalSeconds, int maxFps,
@@ -129,12 +131,24 @@ final class BlockModelSession implements EncodingSession {
 
     @Override
     public void close() {
-        projection.run();
-        try {
-            reader.setOnImageAvailableListener(null, null);
-        } catch (RuntimeException ignored) {
+        if (closed) {
+            return;
         }
-        final BlockModelPump.Closing closing = pump.close();
+        closed = true;
+        final Releases releases = new Releases(encoder + ": the block model");
+        releases.run("the display projection", projection::run);
+        releases.run("the image listener", () -> reader.setOnImageAvailableListener(null, null));
+        final BlockModelPump.Closing closing;
+        try {
+            closing = pump.close();
+        } catch (RuntimeException e) {
+            releases.run("the pump", () -> {
+                throw e;
+            });
+            releaseProblem = releases.description();
+            releases.log();
+            return;
+        }
         for (Output leftover : closing.outputs()) {
             if (leftover.payload instanceof MediaCodec.LinearBlock block) {
                 try {
@@ -167,10 +181,16 @@ final class BlockModelSession implements EncodingSession {
             } catch (IllegalStateException ignored) {
             }
         }
-        reader.close();
-        codec.release();
-        Log.i("block model input closed after " + pump.skippedFrames() + " skipped and " + pump.droppedFrames()
-                + " dropped source frames");
+        releases.run("the image reader", reader::close);
+        releases.run("the encoder", codec::release);
+        Log.i("block model input closed after " + pump.skippedFrames() + " skipped, " + pump.droppedFrames()
+                + " dropped and " + pump.unreadableFrames() + " unreadable source frames");
+        releaseProblem = releases.description();
+        releases.log();
+    }
+
+    String releaseProblem() {
+        return releaseProblem;
     }
 
     private boolean setParameters(ParameterFailures.Parameter parameter, Bundle parameters) {
@@ -190,11 +210,18 @@ final class BlockModelSession implements EncodingSession {
         try {
             image = source.acquireLatestImage();
         } catch (IllegalStateException e) {
-            pump.skippedFrame();
+            unreadable(e);
             return;
         }
         if (image != null) {
             pump.frame(new Captured(image));
+        }
+    }
+
+    private void unreadable(IllegalStateException e) {
+        pump.unreadableFrame();
+        if (failures.first(ParameterFailures.Parameter.DROPPED_FRAME)) {
+            Log.w(encoder + ": the camera's pictures cannot be taken, so they are dropped (" + e.getMessage() + ")", e);
         }
     }
 
