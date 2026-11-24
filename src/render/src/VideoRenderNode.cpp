@@ -104,6 +104,11 @@ VideoRenderNode::VideoRenderNode(QQuickWindow* window)
             m_slot->recordDiscarded(frames);
         }
     });
+    m_present.setLateSink([this](std::uint32_t samples) {
+        if (m_slot) {
+            m_slot->recordLatePresentation(samples);
+        }
+    });
     if (m_window != nullptr) {
         m_present.attach(m_window);
     }

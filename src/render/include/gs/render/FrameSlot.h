@@ -74,6 +74,8 @@ public:
     [[nodiscard]] std::uint64_t taken() const;
     void recordDiscarded(std::uint64_t frames);
     [[nodiscard]] std::uint64_t discarded() const;
+    void recordLatePresentation(std::uint64_t frames);
+    [[nodiscard]] std::uint64_t latePresentations() const;
     [[nodiscard]] std::optional<double> takeArrivalToRenderMs();
     [[nodiscard]] bool paced() const;
 
@@ -103,6 +105,7 @@ private:
     std::uint64_t m_replaced = 0;
     std::uint64_t m_taken = 0;
     std::uint64_t m_discarded = 0;
+    std::uint64_t m_late = 0;
     std::int64_t m_waitedUs = 0;
     std::uint64_t m_waitedFrames = 0;
     std::int64_t m_displayIntervalUs = -1;

@@ -77,6 +77,11 @@ void PresentClock::setDiscardSink(DiscardSink sink)
     m_discardSink = std::move(sink);
 }
 
+void PresentClock::setLateSink(LateSink sink)
+{
+    m_lateSink = std::move(sink);
+}
+
 void PresentClock::detach()
 {
     if (m_connection) {
@@ -163,6 +168,9 @@ void PresentClock::afterFrame()
     const bool fresh = m_drew;
     if (m_drew && (!m_presented || count != m_lastPresentCount)) {
         if (m_pendingCount == kMostPending) {
+            if (m_lateSink) {
+                m_lateSink(1);
+            }
             for (std::size_t i = 1; i < m_pendingCount; ++i) {
                 m_pending[i - 1] = m_pending[i];
             }

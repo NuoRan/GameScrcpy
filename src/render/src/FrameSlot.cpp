@@ -435,4 +435,16 @@ std::uint64_t FrameSlot::discarded() const
     return m_discarded;
 }
 
+void FrameSlot::recordLatePresentation(std::uint64_t frames)
+{
+    const std::scoped_lock lock(m_mutex);
+    m_late += frames;
+}
+
+std::uint64_t FrameSlot::latePresentations() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_late;
+}
+
 }

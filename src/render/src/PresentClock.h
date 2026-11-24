@@ -28,6 +28,7 @@ public:
     using Sink = std::function<void(const Sample&, PresentationMode)>;
     using ModeSink = std::function<void(PresentationMode)>;
     using DiscardSink = std::function<void(std::uint32_t frames)>;
+    using LateSink = std::function<void(std::uint32_t samples)>;
 
     static constexpr std::size_t kMostPending = 16;
     static constexpr std::uint32_t kMostRefreshesBetweenSyncs = 16;
@@ -40,6 +41,7 @@ public:
     void setSink(Sink sink);
     void setModeSink(ModeSink sink);
     void setDiscardSink(DiscardSink sink);
+    void setLateSink(LateSink sink);
     bool attach(QQuickWindow* window);
     void detach();
     void drew(std::int64_t ptsUs, std::int64_t receivedUs, std::int64_t takenUs);
@@ -56,6 +58,7 @@ private:
     Sink m_sink;
     ModeSink m_modeSink;
     DiscardSink m_discardSink;
+    LateSink m_lateSink;
     QMetaObject::Connection m_connection;
     QQuickWindow* m_window = nullptr;
     IDXGISwapChain* m_swapChain = nullptr;

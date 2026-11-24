@@ -932,9 +932,16 @@ std::shared_ptr<LatencyMeter> SessionController::meter() const
 void SessionController::setRecorder(std::shared_ptr<record::Recorder> recorder)
 {
     const bool asked = recorder != nullptr;
+    std::shared_ptr<record::Recorder> previous;
     {
         const std::scoped_lock lock(m_recorderMutex);
+        previous = std::move(m_recorder);
         m_recorder = std::move(recorder);
+    }
+    if (previous != nullptr && previous != m_recorder) {
+        static_cast<void>(previous->stop());
+        base::Reaper::shared().retire(
+            [held = std::move(previous)]() mutable { held.reset(); }, "the recorder of a session");
     }
     if (asked && m_session && m_phase == session::SessionPhase::Streaming) {
         m_session->send(protocol::RequestKeyFrame{});
