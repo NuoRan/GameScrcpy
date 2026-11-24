@@ -19,7 +19,6 @@ InputController::InputController(QObject* parent)
                           this, [this, state] { lockChanged(state == input::PointerState::Captured); },
                           Qt::QueuedConnection);
                   },
-              .held = [this](input::InputSource source) { return heldOnTarget(source); },
               .notice =
                   [this](input::EngineNotice notice) {
                       if (notice == input::EngineNotice::NoCamera) {
@@ -40,6 +39,7 @@ InputController::InputController(QObject* parent)
                           },
                           Qt::QueuedConnection);
                   },
+              .held = [this](input::InputSource source) { return heldOnTarget(source); },
               .cursor = [this] { return locateCursor(); },
               .aiming =
                   [this](const ControlChannel* channel, std::vector<bool> aiming, std::uintptr_t profile) {

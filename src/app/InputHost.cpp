@@ -1156,7 +1156,7 @@ void InputHost::resync(Microseconds now)
                                       return m_callbacks.held && !m_callbacks.held(pushed.first);
                                   }),
                    m_pushed.end());
-    const auto up = [&released](input::MappingEngine& engine, Lane& lane, Microseconds when) {
+    const auto up = [this, &released](input::MappingEngine& engine, Lane& lane, Microseconds when) {
         for (const input::InputSource source : released) {
             const input::DeviceEvent event{.source = source, .action = input::DeviceAction::Up, .value = {}};
             input::deliver(event, engine, when);

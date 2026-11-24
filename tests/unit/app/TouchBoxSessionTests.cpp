@@ -85,8 +85,11 @@ public:
 
     [[nodiscard]] bool mouse(const exthost::MouseEvent& mouse) override
     {
+        if (refuseMouse) {
+            return false;
+        }
         mice.push_back(mouse);
-        return !refuseMouse;
+        return true;
     }
 
     [[nodiscard]] bool gamepad(const exthost::PadEvent&) override { return true; }
