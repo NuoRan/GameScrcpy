@@ -3,7 +3,6 @@
 #include <gs/script/Services.h>
 
 #include <QObject>
-#include <QPointer>
 #include <QString>
 
 #include <cstdint>
@@ -43,6 +42,48 @@ public:
     using Request = std::function<void(const LogicCaller& caller, quint64 request, const QString& json)>;
     using Drop = std::function<void(const LogicCaller& caller, quint64 request)>;
 
+    class Handle
+    {
+    public:
+        Handle() = default;
+        ~Handle() { retire(); }
+        Handle(const Handle&) = delete;
+        Handle& operator=(const Handle&) = delete;
+
+        void bind(ScriptRuntime* runtime) noexcept
+        {
+            const std::scoped_lock lock(m_mutex);
+            m_runtime = runtime;
+        }
+
+        void retire() noexcept
+        {
+            const std::scoped_lock lock(m_mutex);
+            m_runtime = nullptr;
+        }
+
+        template <typename Body>
+        bool use(Body&& body) const
+        {
+            const std::scoped_lock lock(m_mutex);
+            if (m_runtime == nullptr) {
+                return false;
+            }
+            body(*m_runtime);
+            return true;
+        }
+
+        [[nodiscard]] bool alive() const noexcept
+        {
+            const std::scoped_lock lock(m_mutex);
+            return m_runtime != nullptr;
+        }
+
+    private:
+        mutable std::mutex m_mutex;
+        ScriptRuntime* m_runtime = nullptr;
+    };
+
     static LogicServices& instance();
 
     void offerCall(std::string name, Call handler);
@@ -56,7 +97,7 @@ public:
                                const QString& json) const;
     void drop(const LogicCaller& caller, std::string_view name, quint64 id) const;
 
-    [[nodiscard]] std::uint64_t join(ScriptRuntime* runtime, LogicCaller caller);
+    [[nodiscard]] std::uint64_t join(std::shared_ptr<Handle> handle, LogicCaller caller);
     void leave(std::uint64_t logic);
     [[nodiscard]] std::vector<LogicCaller> running() const;
     [[nodiscard]] bool tell(std::uint64_t logic, const QString& kind, const QString& id, const QString& json) const;
@@ -78,11 +119,11 @@ private:
     LogicServices() = default;
 
     struct Live {
-        QPointer<ScriptRuntime> runtime;
+        std::shared_ptr<Handle> handle;
         LogicCaller caller;
     };
 
-    [[nodiscard]] ScriptRuntime* runtimeOf(std::uint64_t logic) const;
+    [[nodiscard]] std::shared_ptr<Handle> handleOf(std::uint64_t logic) const;
 
     mutable std::mutex m_mutex;
     std::map<std::string, Call, std::less<>> m_calls;

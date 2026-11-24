@@ -222,6 +222,8 @@ gs_add_unit_test(gs_script_tests
         unit/script/ResourcesTests.cpp
         unit/script/ScriptApiTests.cpp
         unit/script/ScriptFixture.h
+        unit/script/FailingServices.h
+        unit/script/ScriptFailureTests.cpp
         unit/script/ScriptHostTests.cpp
         unit/script/ScriptTimingTests.cpp
         unit/script/SessionTests.cpp

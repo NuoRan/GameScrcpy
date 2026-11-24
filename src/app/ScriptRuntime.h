@@ -226,6 +226,7 @@ private:
 
     LogicSource m_source;
     LogicCaller m_caller;
+    std::shared_ptr<LogicServices::Handle> m_handle;
     std::shared_ptr<LaneAccess> m_lane;
     std::filesystem::path m_storeFolder;
     std::unique_ptr<StoreWriter> m_writer;

@@ -100,14 +100,14 @@ void LogicServices::drop(const LogicCaller& caller, std::string_view name, quint
     handler(caller, id);
 }
 
-std::uint64_t LogicServices::join(ScriptRuntime* runtime, LogicCaller caller)
+std::uint64_t LogicServices::join(std::shared_ptr<Handle> handle, LogicCaller caller)
 {
     std::uint64_t logic = 0;
     {
         const std::scoped_lock lock(m_mutex);
         logic = ++m_lastLogic;
         caller.logic = logic;
-        m_live.insert_or_assign(logic, Live{runtime, std::move(caller)});
+        m_live.insert_or_assign(logic, Live{std::move(handle), std::move(caller)});
     }
     emit logicStarted(logic);
     return logic;
@@ -115,11 +115,18 @@ std::uint64_t LogicServices::join(ScriptRuntime* runtime, LogicCaller caller)
 
 void LogicServices::leave(std::uint64_t logic)
 {
+    std::shared_ptr<Handle> gone;
     {
         const std::scoped_lock lock(m_mutex);
-        if (m_live.erase(logic) == 0) {
+        const auto found = m_live.find(logic);
+        if (found == m_live.end()) {
             return;
         }
+        gone = std::move(found->second.handle);
+        m_live.erase(found);
+    }
+    if (gone) {
+        gone->retire();
     }
     emit logicEnded(logic);
 }
@@ -130,74 +137,83 @@ std::vector<LogicCaller> LogicServices::running() const
     std::vector<LogicCaller> callers;
     callers.reserve(m_live.size());
     for (const auto& [logic, live] : m_live) {
-        if (!live.runtime.isNull()) {
+        if (live.handle && live.handle->alive()) {
             callers.push_back(live.caller);
         }
     }
     return callers;
 }
 
-ScriptRuntime* LogicServices::runtimeOf(std::uint64_t logic) const
+std::shared_ptr<LogicServices::Handle> LogicServices::handleOf(std::uint64_t logic) const
 {
     const std::scoped_lock lock(m_mutex);
     const auto found = m_live.find(logic);
-    return found != m_live.end() ? found->second.runtime.data() : nullptr;
+    return found != m_live.end() ? found->second.handle : nullptr;
 }
 
 bool LogicServices::tell(std::uint64_t logic, const QString& kind, const QString& id, const QString& json) const
 {
-    ScriptRuntime* runtime = runtimeOf(logic);
-    if (runtime == nullptr) {
+    const std::shared_ptr<Handle> handle = handleOf(logic);
+    if (!handle) {
         return false;
     }
-    runtime->tell(kind, id, json);
-    return true;
+    return handle->use([&](ScriptRuntime& runtime) { runtime.tell(kind, id, json); });
 }
 
 bool LogicServices::answer(std::uint64_t logic, quint64 id, const QString& json) const
 {
-    ScriptRuntime* runtime = runtimeOf(logic);
-    if (runtime == nullptr) {
+    const std::shared_ptr<Handle> handle = handleOf(logic);
+    if (!handle) {
         return false;
     }
-    runtime->answer(id, json);
-    return true;
+    return handle->use([&](ScriptRuntime& runtime) { runtime.answer(id, json); });
 }
 
 bool LogicServices::refuse(std::uint64_t logic, quint64 id, const QString& message) const
 {
-    ScriptRuntime* runtime = runtimeOf(logic);
-    if (runtime == nullptr) {
+    const std::shared_ptr<Handle> handle = handleOf(logic);
+    if (!handle) {
         return false;
     }
-    runtime->refuse(id, message);
-    return true;
+    return handle->use([&](ScriptRuntime& runtime) { runtime.refuse(id, message); });
 }
 
 std::uint64_t LogicServices::keepFrame(std::uint64_t logic, const QImage& picture, script::PictureSize source,
                                        quint64 frames) const
 {
-    ScriptRuntime* runtime = runtimeOf(logic);
-    return runtime != nullptr ? runtime->keepFrame(picture, source, frames) : 0;
+    const std::shared_ptr<Handle> handle = handleOf(logic);
+    if (!handle) {
+        return 0;
+    }
+    std::uint64_t kept = 0;
+    handle->use([&](ScriptRuntime& runtime) { kept = runtime.keepFrame(picture, source, frames); });
+    return kept;
 }
 
 void LogicServices::forgetFrames(std::uint64_t logic, quint64 frames) const
 {
-    if (ScriptRuntime* runtime = runtimeOf(logic)) {
-        runtime->forgetFrames(frames);
+    if (const std::shared_ptr<Handle> handle = handleOf(logic)) {
+        handle->use([&](ScriptRuntime& runtime) { runtime.forgetFrames(frames); });
     }
 }
 
 bool LogicServices::grab(std::uint64_t logic, quint64 id, bool color, FrameTaken taken) const
 {
-    ScriptRuntime* runtime = runtimeOf(logic);
-    return runtime != nullptr && runtime->grab(id, color, std::move(taken));
+    const std::shared_ptr<Handle> handle = handleOf(logic);
+    if (!handle) {
+        return false;
+    }
+    bool started = false;
+    handle->use([&](ScriptRuntime& runtime) {
+        started = runtime.grab(id, color, std::move(taken));
+    });
+    return started;
 }
 
 void LogicServices::ungrab(std::uint64_t logic, quint64 id) const
 {
-    if (ScriptRuntime* runtime = runtimeOf(logic)) {
-        runtime->ungrab(id);
+    if (const std::shared_ptr<Handle> handle = handleOf(logic)) {
+        handle->use([&](ScriptRuntime& runtime) { runtime.ungrab(id); });
     }
 }
 
