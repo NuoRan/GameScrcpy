@@ -26,7 +26,11 @@ public:
                 if (line.ends_with('\r')) {
                     line.remove_suffix(1);
                 }
-                sink(line);
+                if (line.size() > kMaxServerLine) {
+                    passCut(line.substr(0, kMaxServerLine), sink);
+                } else {
+                    sink(line);
+                }
             }
             m_discarding = false;
             start = newline + 1;
@@ -39,11 +43,7 @@ public:
             return;
         }
         if (m_pending.size() > kMaxServerLine) {
-            m_pending.resize(kMaxServerLine);
-            m_pending += kTruncatedLineMark;
-            log::warning("server", "a line from the server is longer than {} bytes, so the rest of it is dropped",
-                         kMaxServerLine);
-            sink(std::string_view(m_pending));
+            passCut(std::string_view(m_pending).substr(0, kMaxServerLine), sink);
             m_pending.clear();
             m_discarding = true;
         }
@@ -64,6 +64,16 @@ public:
     }
 
 private:
+    template <typename Sink>
+    static void passCut(std::string_view kept, Sink& sink)
+    {
+        std::string cut(kept);
+        cut += kTruncatedLineMark;
+        log::warning("server", "a line from the server is longer than {} bytes, so the rest of it is dropped",
+                     kMaxServerLine);
+        sink(std::string_view(cut));
+    }
+
     std::string m_pending;
     bool m_discarding = false;
 };

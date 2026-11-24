@@ -65,10 +65,13 @@ public:
             --m_restoreFailures;
             return makeUnexpected(m_restoreFailure);
         }
-        if (cause == RestoreCause::TransportLost) {
+        if (cause != RestoreCause::LinkLost) {
             const std::uint64_t seen = m_reconnects;
-            const bool changed =
-                m_changed.wait_until(lock, stop, deadline, [&] { return m_reconnects != seen || m_ended; });
+            const std::uint64_t heard = m_news;
+            const bool newsCounts = cause == RestoreCause::ChannelOrHandshake;
+            const bool changed = m_changed.wait_until(lock, stop, deadline, [&] {
+                return m_reconnects != seen || m_ended || (newsCounts && m_news != heard);
+            });
             if (!changed || m_ended) {
                 SessionFailure failure;
                 failure.kind = m_ended ? FailureKind::ServerEnded : FailureKind::ConnectionLost;
@@ -103,6 +106,15 @@ public:
         {
             const std::lock_guard lock(m_mutex);
             ++m_reconnects;
+        }
+        m_changed.notify_all();
+    }
+
+    void serverSpoke()
+    {
+        {
+            const std::lock_guard lock(m_mutex);
+            ++m_news;
         }
         m_changed.notify_all();
     }
@@ -168,6 +180,7 @@ private:
     SessionPhase m_failAt = SessionPhase::Idle;
     std::optional<Token> m_serverToken;
     std::uint64_t m_reconnects = 0;
+    std::uint64_t m_news = 0;
     std::vector<RestoreCause> m_causes;
     int m_restoreFailures = 0;
     SessionFailure m_restoreFailure;

@@ -21,6 +21,7 @@ struct LaunchParams {
 };
 
 enum class RestoreCause : std::uint8_t {
+    LinkLost,
     TransportLost,
     ChannelOrHandshake,
 };

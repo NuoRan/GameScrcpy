@@ -337,31 +337,23 @@ public:
     Expected<void, SessionFailure> restore(RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                            const std::stop_token& stop)
     {
-        if (cause == RestoreCause::TransportLost) {
-            if (!listedOnTheSameTransport()) {
-                if (auto changed = awaitChange(deadline, stop); !changed) {
-                    return changed;
-                }
+        if (!listedOnTheSameTransport()) {
+            if (auto changed = awaitChange(deadline, stop); !changed) {
+                return changed;
+            }
+        } else if (cause != RestoreCause::LinkLost && !serverEnded()) {
+            if (!awaitNews(deadline, stop)) {
+                return makeUnexpected(
+                    stop.stop_requested()
+                        ? cancelled()
+                        : failure(FailureKind::ConnectionLost,
+                                  "the device stayed on the same connection and the server printed nothing new"));
             }
         }
         if (serverEnded()) {
             log::info(kLog, "[{}] the device is here but the server is gone; it is started again", m_id);
             if (auto restarted = relaunch(stop); !restarted) {
                 return restarted;
-            }
-        } else if (cause != RestoreCause::TransportLost) {
-            if (!awaitServerEvent(deadline, stop)) {
-                return makeUnexpected(
-                    stop.stop_requested()
-                        ? cancelled()
-                        : failure(FailureKind::ConnectionLost,
-                                  "the server neither took the connection again nor printed anything new"));
-            }
-            if (serverEnded()) {
-                log::info(kLog, "[{}] the server ended while the connection was down; it is started again", m_id);
-                if (auto restarted = relaunch(stop); !restarted) {
-                    return restarted;
-                }
             }
         }
         if (m_port != 0) {
@@ -553,12 +545,30 @@ private:
         return online->transportId == m_attemptTransport;
     }
 
-    [[nodiscard]] bool awaitServerEvent(std::chrono::steady_clock::time_point deadline, const std::stop_token& stop)
+    [[nodiscard]] bool awaitNews(std::chrono::steady_clock::time_point deadline, const std::stop_token& stop)
     {
+        const std::optional<std::uint64_t> used = m_attemptTransport;
+        std::uint64_t lines = 0;
+        {
+            const std::lock_guard lock(m_mutex);
+            lines = m_linesSeen;
+        }
+        bool moved = false;
+        const adb::DeviceTracker tracker(m_client.port(), [&](const adb::TrackerUpdate& update) {
+            const std::lock_guard lock(m_mutex);
+            const auto entry = std::ranges::find(update.devices, m_serial, &adb::DeviceEntry::serial);
+            const bool same = update.serverAvailable && entry != update.devices.end() &&
+                              entry->state == adb::DeviceState::Device &&
+                              (!used || !entry->transportId || *entry->transportId == *used);
+            if (!same) {
+                moved = true;
+                m_changed.notify_all();
+            }
+        });
         std::unique_lock lock(m_mutex);
-        const std::size_t seen = m_tail.size();
-        return m_changed.wait_until(lock, stop, deadline,
-                                    [this, seen] { return m_tail.size() != seen || m_outputEnded; });
+        return m_changed.wait_until(lock, stop, deadline, [&] {
+            return moved || m_linesSeen != lines || m_outputEnded || m_exitCode.has_value();
+        });
     }
 
     Expected<void, SessionFailure> relaunch(const std::stop_token& stop)
@@ -694,8 +704,8 @@ private:
     void readOutput()
     {
         platform::setCurrentThreadName("gs-server-out");
-        ServerLineSplitter out;
-        ServerLineSplitter err;
+        detail::ServerLineSplitter out;
+        detail::ServerLineSplitter err;
         std::optional<int> exitCode;
         while (std::optional<adb::ShellPacket> packet = m_process->read()) {
             const std::string_view data(reinterpret_cast<const char*>(packet->data.data()), packet->data.size());
@@ -717,6 +727,7 @@ private:
     {
         {
             const std::lock_guard lock(m_mutex);
+            ++m_linesSeen;
             if (!m_ready && !m_launchFailure) {
                 if (line.starts_with("GS_READY ")) {
                     const std::string_view fields = line.substr(9);
@@ -747,6 +758,7 @@ private:
                 }
             }
         }
+        m_changed.notify_all();
         log::info(kServerLog, "[{}] {}", m_id, line);
     }
 
@@ -756,6 +768,7 @@ private:
         log::message(level, kServerLog, "[{}] {}", m_id, text);
         {
             const std::lock_guard lock(m_mutex);
+            ++m_linesSeen;
             m_tail.emplace_back(line);
             if (m_tail.size() > kTailLines) {
                 m_tail.pop_front();
@@ -827,6 +840,7 @@ private:
     std::optional<int> m_exitCode;
     bool m_stopping = false;
     std::deque<std::string> m_tail;
+    std::uint64_t m_linesSeen = 0;
 
     std::jthread m_output;
 };

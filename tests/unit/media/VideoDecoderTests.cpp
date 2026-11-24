@@ -306,7 +306,8 @@ TEST_CASE("R11: a frame the graphics card cannot decode waits for the next key f
         MESSAGE("this graphics card does not decode h264: the failure path is not tested");
         return;
     }
-    const auto packets = packetsOf(readRecording("emulator_h264.media"));
+    const auto recording = readRecording("emulator_h264.media");
+    const auto packets = packetsOf(recording);
     REQUIRE(packets.size() > 6);
     REQUIRE(packets[2].header.keyFrame);
     REQUIRE_FALSE(packets[3].header.keyFrame);
@@ -327,7 +328,9 @@ TEST_CASE("R11: a frame the graphics card cannot decode waits for the next key f
     CHECK(waited.error().kind == VideoDecodeErrorKind::NeedsKeyFrame);
     CHECK(recorder.pictures.empty());
 
-    REQUIRE(decoder.push(packets[2], recorder));
+    const auto again = decoder.push(packets[2], recorder);
+    INFO((again ? std::string() : again.error().message));
+    REQUIRE(again);
     REQUIRE(recorder.pictures.size() == 1);
     CHECK(decoder.hardware());
 }
@@ -345,7 +348,8 @@ TEST_CASE("R11: a graphics card that keeps failing takes the rest of the video s
         MESSAGE("this graphics card does not decode h264: the failure path is not tested");
         return;
     }
-    const auto packets = packetsOf(readRecording("emulator_h264.media"));
+    const auto recording = readRecording("emulator_h264.media");
+    const auto packets = packetsOf(recording);
     REQUIRE(packets.size() > 6);
     REQUIRE(packets[2].header.keyFrame);
     REQUIRE_FALSE(packets[3].header.keyFrame);
@@ -366,7 +370,9 @@ TEST_CASE("R11: a graphics card that keeps failing takes the rest of the video s
 
     REQUIRE_FALSE(decoder.push(packets[2], recorder));
     CHECK_FALSE(decoder.hardware());
-    REQUIRE(decoder.push(packets[2], recorder));
+    const auto onProcessor = decoder.push(packets[2], recorder);
+    INFO((onProcessor ? std::string() : onProcessor.error().message));
+    REQUIRE(onProcessor);
     REQUIRE(recorder.pictures.size() == 1);
     CHECK_FALSE(recorder.pictures.back().hardware);
 

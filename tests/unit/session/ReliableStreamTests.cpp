@@ -530,7 +530,8 @@ TEST_CASE("R11: every segment the stream cuts is one the datagram writer takes")
         std::size_t segments = 0;
         for (auto datagram = a.stream.poll(t0); !datagram.empty(); datagram = a.stream.poll(t0)) {
             CHECK(datagram.size() <= protocol::kReliableDatagramLimit);
-            const auto block = blockOf(kind, copy(datagram));
+            const auto bytes = copy(datagram);
+            const auto block = blockOf(kind, bytes);
             segments += block.count;
             protocol::SegmentReader reader(block);
             while (const auto segment = reader.next()) {

@@ -319,8 +319,10 @@ private:
                     ReliableStream& stream = control ? m_controlStream : m_bulkStream;
                     const std::size_t wasReadable = stream.readable().size();
                     const bool wasSettled = stream.settled();
+                    const SteadyClock::time_point now = SteadyClock::now();
                     const auto wasDue = stream.deadline(now);
-                    if (stream.receive(datagram, SteadyClock::now()).verdict == ReliableStream::Verdict::Broken || stream.broken()) {
+                    if (stream.receive(datagram, now).verdict == ReliableStream::Verdict::Broken ||
+                        stream.broken()) {
                         m_broken = true;
                         allWake = true;
                     } else {
@@ -501,11 +503,8 @@ Expected<std::span<const std::uint8_t>, ChannelFailure> BulkChannel::receive()
         if (*frame) {
             return std::span<const std::uint8_t>(m_frame);
         }
-        if (m_link.m_bulkInterrupted) {
+        if (m_link.m_bulkInterrupted || m_link.m_closed) {
             return makeUnexpected(ChannelFailure{ChannelError::Interrupted});
-        }
-        if (m_link.m_closed) {
-            return makeUnexpected(ChannelFailure{ChannelError::Closed});
         }
         m_link.m_bulkChanged.wait(lock);
     }
@@ -525,11 +524,8 @@ Expected<MediaChannel::Packet, ChannelFailure> DirectMediaChannel::receive()
     std::unique_lock lock(m_link.m_mutex);
     MediaState& media = m_link.m_media[m_channel];
     while (true) {
-        if (media.interrupted) {
+        if (media.interrupted || m_link.m_closed) {
             return makeUnexpected(ChannelFailure{ChannelError::Interrupted});
-        }
-        if (m_link.m_closed) {
-            return makeUnexpected(ChannelFailure{ChannelError::Closed});
         }
         auto delivery = m_channel == protocol::kVideoChannel ? media.video.next() : media.audio.next();
         if (delivery) {

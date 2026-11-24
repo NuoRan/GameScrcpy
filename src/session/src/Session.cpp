@@ -439,7 +439,7 @@ private:
         const auto deadline = SteadyClock::now() + m_options.linger;
         const SessionFailure first = lost;
         SessionFailure last = std::move(lost);
-        RestoreCause cause = RestoreCause::TransportLost;
+        RestoreCause cause = RestoreCause::LinkLost;
         while (!stop.stop_requested()) {
             if (std::optional<SessionFailure> ended = takeFatal()) {
                 return ended;
@@ -998,7 +998,7 @@ private:
 
     detail::ReceiverStats m_receiverStats;
 
-    std::mutex m_keyFrameMutex;
+    mutable std::mutex m_keyFrameMutex;
     std::optional<detail::KeyFrameGate> m_keyFrameGate;
 
     std::mutex m_videoMutex;

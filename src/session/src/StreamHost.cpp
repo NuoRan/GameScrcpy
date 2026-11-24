@@ -357,7 +357,7 @@ std::unique_ptr<Transport> StreamServerHost::transport(std::chrono::milliseconds
 Expected<void, SessionFailure> StreamServerHost::restore(RestoreCause cause, SteadyClock::time_point deadline,
                                                          std::stop_token stop)
 {
-    if (cause != RestoreCause::TransportLost) {
+    if (cause == RestoreCause::LinkLost) {
         return {};
     }
     return m_streams->awaitChange(deadline, std::move(stop));

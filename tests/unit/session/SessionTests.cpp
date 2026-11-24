@@ -958,7 +958,7 @@ TEST_CASE("the server's goodbye ends the session with its reason")
     CHECK(failure.detail.find("encoder died") != std::string::npos);
 }
 
-TEST_CASE("R11: a resumption asks the host for the device only when the transport was lost")
+TEST_CASE("R11: the first try after the link drops goes at once, and a try that failed waits for something new")
 {
     Rig rig;
     rig.session->start();
@@ -966,8 +966,12 @@ TEST_CASE("R11: a resumption asks the host for the device only when the transpor
     rig.server.setMode(FakeDeviceServer::Mode::Refuse);
     rig.server.dropControl();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
-    REQUIRE(rig.host->waitForRestores(1));
-    CHECK(rig.host->causes() == std::vector<RestoreCause>{RestoreCause::TransportLost});
+    REQUIRE(rig.host->waitForRestores(2));
+    CHECK_FALSE(rig.host->waitForRestores(3, 300ms));
+    const auto causes = rig.host->causes();
+    REQUIRE(causes.size() == 2);
+    CHECK(causes[0] == RestoreCause::LinkLost);
+    CHECK(causes[1] != RestoreCause::LinkLost);
     rig.server.setMode(FakeDeviceServer::Mode::Normal);
     rig.host->deviceReconnected();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
@@ -975,21 +979,50 @@ TEST_CASE("R11: a resumption asks the host for the device only when the transpor
     REQUIRE(rig.listener.waitForEnd());
 }
 
-TEST_CASE("R11: a channel that will not open is not waited on like a device that went away")
+TEST_CASE("R11: a channel that will not open waits for the server to say something new, not for the device")
 {
     SessionOptions options = fastOptions();
     options.linger = 30s;
     Rig rig({}, options);
     rig.session->start();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
-    rig.host->failRestores(1, failureOf(FailureKind::HandshakeRejected, "the server did not open the video channel"));
+    rig.host->failRestores(1, failureOf(FailureKind::ConnectFailed, "the server did not open the video channel"));
     rig.server.setMode(FakeDeviceServer::Mode::Refuse);
     rig.server.dropControl();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
     REQUIRE(rig.host->waitForRestores(2));
+    CHECK_FALSE(rig.host->waitForRestores(3, 300ms));
     const auto causes = rig.host->causes();
-    CHECK(causes[0] == RestoreCause::TransportLost);
+    REQUIRE(causes.size() == 2);
+    CHECK(causes[0] == RestoreCause::LinkLost);
     CHECK(causes[1] == RestoreCause::ChannelOrHandshake);
+    rig.host->serverSpoke();
+    REQUIRE(rig.host->waitForRestores(3));
+    rig.session->stop();
+    REQUIRE(rig.listener.waitForEnd(30s));
+}
+
+TEST_CASE("R11: a try that lost the transport waits for the device to come back")
+{
+    SessionOptions options = fastOptions();
+    options.linger = 30s;
+    Rig rig({}, options);
+    rig.session->start();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming));
+    rig.host->failRestores(1, failureOf(FailureKind::ConnectionLost, "adb lost the device"));
+    rig.server.setMode(FakeDeviceServer::Mode::Refuse);
+    rig.server.dropControl();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
+    REQUIRE(rig.host->waitForRestores(2));
+    rig.host->serverSpoke();
+    CHECK_FALSE(rig.host->waitForRestores(3, 300ms));
+    const auto causes = rig.host->causes();
+    REQUIRE(causes.size() == 2);
+    CHECK(causes[0] == RestoreCause::LinkLost);
+    CHECK(causes[1] == RestoreCause::TransportLost);
+    rig.server.setMode(FakeDeviceServer::Mode::Normal);
+    rig.host->deviceReconnected();
+    REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
     rig.session->stop();
     REQUIRE(rig.listener.waitForEnd(30s));
 }

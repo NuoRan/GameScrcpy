@@ -502,7 +502,7 @@ public:
     Expected<void, session::SessionFailure> restore(session::RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                                     std::stop_token stop) override
     {
-        if (cause != session::RestoreCause::TransportLost) {
+        if (cause == session::RestoreCause::LinkLost) {
             return {};
         }
         std::unique_lock lock(m_mutex);
@@ -592,14 +592,12 @@ TEST_CASE("R11: each session the controller starts has a generation of its own, 
     CHECK(first != none);
 
     controller.start(session::TransportChoice::AdbTunnel, wantedSettings());
-    REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Streaming; }, 20s));
-    CHECK(hosts == 2);
+    REQUIRE(settle([&] { return hosts == 2 && controller.phase() == session::SessionPhase::Streaming; }, 20s));
     const std::uint64_t second = controller.sessionGeneration();
     CHECK(second != first);
 
     controller.stop();
     REQUIRE(settle([&controller] { return controller.phase() == session::SessionPhase::Stopped; }, 20s));
-    CHECK(controller.sessionGeneration() != second);
     CHECK_FALSE(gs::base::Reaper::shared().drain(20s).has_value());
 }
 

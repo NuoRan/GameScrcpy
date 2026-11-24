@@ -21,6 +21,11 @@ inline platform::TcpStream& streamOf(platform::TcpStream& stream) noexcept
     return stream;
 }
 
+inline const platform::TcpStream& streamOf(const platform::TcpStream& stream) noexcept
+{
+    return stream;
+}
+
 inline ByteStream& streamOf(const std::unique_ptr<ByteStream>& stream) noexcept
 {
     return *stream;
@@ -28,7 +33,7 @@ inline ByteStream& streamOf(const std::unique_ptr<ByteStream>& stream) noexcept
 
 inline ChannelFailure lostFailure(const platform::TcpStream& stream)
 {
-    if (stream.lastRead() == IoStatus::Interrupted) {
+    if (stream.lastRead() == platform::IoStatus::Interrupted) {
         return {ChannelError::Interrupted};
     }
     return {stream.readTimedOut() ? ChannelError::TimedOut : ChannelError::Closed};

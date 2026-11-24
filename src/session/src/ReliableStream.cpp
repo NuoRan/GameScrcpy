@@ -30,9 +30,9 @@ ReliableStream::ReliableStream(Kind kind, std::uint32_t connection, const Token&
     : m_kind(kind), m_connection(connection), m_token(token), m_receiveLimit(receiveLimit), m_maxSegment(0)
 {
     std::array<std::uint8_t, protocol::kReliableDatagramLimit> probe{};
-    const ReliableWriter writer = kind == Kind::Control
-                                      ? ReliableWriter::control(probe, connection, 1, 0, 0)
-                                      : ReliableWriter::bulk(probe, connection, 0, 0);
+    const protocol::ReliableWriter writer = kind == Kind::Control
+                                                ? protocol::ReliableWriter::control(probe, connection, 1, 0, 0)
+                                                : protocol::ReliableWriter::bulk(probe, connection, 0, 0);
     m_maxSegment = writer.room();
 }
 
