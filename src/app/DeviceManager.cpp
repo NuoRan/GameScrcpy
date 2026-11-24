@@ -9124,20 +9124,23 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
     };
     connect(controller, &SessionController::stateChanged, this, changed);
     connect(controller, &SessionController::bulkChanged, this, changed);
-    connect(controller, &SessionController::bulkChanged, this, [this, controller](bool ready) {
-        if (ready) {
+    connect(controller, &SessionController::bulkChanged, this, [this, guard = QPointer<SessionController>(controller)](bool ready) {
+        if (ready || guard == nullptr) {
             return;
         }
-        dropScreenshots(controller,
+        dropScreenshots(guard.data(),
                         tr("the connection to the phone ended before this screenshot arrived"));
     });
     connect(controller, &SessionController::stateChanged, this,
-            [this, controller](const session::SessionState& state) {
+            [this, guard = QPointer<SessionController>(controller)](const session::SessionState& state) {
                 if (state.phase != session::SessionPhase::Idle && state.phase != session::SessionPhase::Stopped &&
                     state.phase != session::SessionPhase::Failed) {
                     return;
                 }
-                dropScreenshots(controller, tr("the session ended before this screenshot arrived"));
+                if (guard == nullptr) {
+                    return;
+                }
+                dropScreenshots(guard.data(), tr("the session ended before this screenshot arrived"));
             });
     connect(controller, &SessionController::appsListed, this,
             [this, serial](std::uint32_t requestId, const std::vector<protocol::AppEntry>& apps) {
