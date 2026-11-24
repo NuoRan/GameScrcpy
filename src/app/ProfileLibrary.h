@@ -104,6 +104,9 @@ public:
     Q_INVOKABLE void reveal(const QString& id) const;
     Q_INVOKABLE void openFolder() const;
     Q_INVOKABLE bool lastWriteBusy() const { return m_busy; }
+    Q_INVOKABLE QVariantMap migrationState(const QString& id) const;
+    Q_INVOKABLE QVariantMap migrate(const QString& id);
+    Q_INVOKABLE QVariantMap undoMigration(const QString& id);
     void setExtensionProfiles(std::vector<ExtensionProfile> profiles);
     void reload();
     [[nodiscard]] QByteArray contents(const QString& id) const;

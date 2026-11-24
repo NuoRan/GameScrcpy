@@ -6,6 +6,7 @@
 #include "TranslateNoop.h"
 
 #include <gs/bp/Asset.h>
+#include <gs/bp/Migrate.h>
 #include <gs/ext/Archive.h>
 #include <gs/input/KeyHints.h>
 #include <gs/input/ProfileDiff.h>
@@ -1110,6 +1111,72 @@ void ProfileLibrary::reveal(const QString& id) const
 void ProfileLibrary::openFolder() const
 {
     QDesktopServices::openUrl(QUrl::fromLocalFile(folder()));
+}
+
+namespace {
+
+QVariantMap migrationResultOf(const bp::MigrationState& state)
+{
+    QVariantMap made;
+    made.insert(QStringLiteral("needed"), state.needed);
+    made.insert(QStringLiteral("done"), state.done);
+    made.insert(QStringLiteral("backup"), toQString(state.backup));
+    made.insert(QStringLiteral("problem"), toQString(state.problem));
+    QStringList written;
+    for (const std::string& file : state.written) {
+        written.append(toQString(file));
+    }
+    QStringList problems;
+    for (const std::string& text : state.problems) {
+        problems.append(toQString(text));
+    }
+    QStringList skipped;
+    for (const std::string& text : state.skipped) {
+        skipped.append(toQString(text));
+    }
+    made.insert(QStringLiteral("written"), written);
+    made.insert(QStringLiteral("problems"), problems);
+    made.insert(QStringLiteral("skipped"), skipped);
+    return made;
+}
+
+}
+
+QVariantMap ProfileLibrary::migrationState(const QString& id) const
+{
+    m_busy = false;
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->readOnly() || entry->folder.empty()) {
+        return {};
+    }
+    return migrationResultOf(bp::migrationState(entry->folder));
+}
+
+QVariantMap ProfileLibrary::migrate(const QString& id)
+{
+    m_busy = false;
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->readOnly() || entry->folder.empty()) {
+        return {};
+    }
+    const QVariantMap made = migrationResultOf(bp::migrateProfile(entry->folder));
+    reload();
+    return made;
+}
+
+QVariantMap ProfileLibrary::undoMigration(const QString& id)
+{
+    m_busy = false;
+    const ProfileEntry* entry = find(id);
+    if (entry == nullptr || entry->readOnly() || entry->folder.empty()) {
+        return {};
+    }
+    std::string problem;
+    const bool undone = bp::restoreMigration(entry->folder, problem);
+    QVariantMap made = migrationResultOf(bp::migrationState(entry->folder));
+    made.insert(QStringLiteral("problem"), undone ? QString() : toQString(problem));
+    reload();
+    return made;
 }
 
 void ProfileLibrary::setExtensionProfiles(std::vector<ExtensionProfile> profiles)
