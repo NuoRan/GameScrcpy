@@ -310,6 +310,18 @@ add_test(NAME gs_cli_check_blueprint_import_wrong_exit
     COMMAND gs_cli check "${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-imports-wrong" --json)
 set_tests_properties(gs_cli_check_blueprint_import_wrong_exit PROPERTIES WILL_FAIL TRUE)
 
+add_test(NAME gs_cli_test_broken_blueprint_exit
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=\"blueprints\""
+            -DARG1=test "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-broken-blueprint" -DARG3=--json
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
+
+add_test(NAME gs_cli_run_broken_blueprint_exit
+    COMMAND "${CMAKE_COMMAND}" "-DGS=$<TARGET_FILE:gs_cli>" -DEXPECTED=1 "-DREGEX=\"blueprints\""
+            -DARG1=run "-DARG2=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-broken-blueprint"
+            -DARG3=--replay "-DARG4=${CMAKE_CURRENT_SOURCE_DIR}/data/scripts/profile-broken-blueprint/sessions/basic.json"
+            -DARG5=--json
+            -P "${PROJECT_SOURCE_DIR}/cmake/ExpectExit.cmake")
+
 gs_add_unit_test(gs_tsstrip_tests
     SOURCES
         unit/tsstrip/StripTests.cpp

@@ -1,0 +1,6 @@
+{
+  "session": "../sessions/basic.json",
+  "until": 500,
+  "seed": 1,
+  "expect": []
+}
