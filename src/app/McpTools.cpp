@@ -1120,7 +1120,7 @@ McpOutcome replayed(const ReplayPlan& plan)
     const script::ScriptHost::Sink sink = [&services, &failed, &trace, &plan, epochMs](const script::Report& report) {
         switch (report.kind) {
         case script::ReportKind::Log:
-            services.note(std::format("log {} {}", levelName(report.level), report.message));
+            services.note(report.level, report.message);
             break;
         case script::ReportKind::ScriptFailed:
         case script::ReportKind::TaskFailed:
@@ -1128,7 +1128,7 @@ McpOutcome replayed(const ReplayPlan& plan)
         case script::ReportKind::UnhandledRejection:
         case script::ReportKind::MemoryLimit:
             failed = true;
-            services.note("error " + script::describe(report));
+            services.fail(script::describe(report));
             break;
         case script::ReportKind::DebugHits:
             if (plan.trace) {
@@ -1152,7 +1152,7 @@ McpOutcome replayed(const ReplayPlan& plan)
     options.source.compiled = compileBlueprints(plan.folder, plan.components, plan.trace, blueprintProblems);
     keepCompiledModules(options.source);
     for (const BlueprintProblem& problem : blueprintProblems) {
-        services.note("error blueprint " + problem.module +
+        services.fail("blueprint " + problem.module +
                       (problem.node.empty() ? std::string() : " node " + problem.node) + ": " + problem.text);
     }
     if (plan.trace) {

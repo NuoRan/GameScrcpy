@@ -183,10 +183,10 @@ ReplayRun replaySession(const ReplayRequest& request, const ReplayKit& kit)
     bool failed = false;
     const ScriptHost::Sink sink = [&services, &failed](const Report& report) {
         if (report.kind == ReportKind::Log) {
-            services.note(std::format("log {} {}", levelName(report.level), report.message));
+            services.note(report.level, report.message);
         } else if (failing(report.kind)) {
             failed = true;
-            services.note("error " + describe(report));
+            services.note(log::Level::Error, describe(report));
         }
     };
     ReplayOptions options;
@@ -209,7 +209,7 @@ std::vector<std::string> outputLines(const std::vector<ReplayLine>& lines)
 {
     std::vector<std::string> shown;
     for (const ReplayLine& line : lines) {
-        if (line.output) {
+        if (line.output()) {
             shown.push_back(formatLine(line));
         }
     }

@@ -27,9 +27,49 @@ std::string millisecondsText(Microseconds at)
 
 }
 
+std::string_view levelName(log::Level level) noexcept
+{
+    switch (level) {
+    case log::Level::Trace:
+        return "trace";
+    case log::Level::Debug:
+        return "debug";
+    case log::Level::Info:
+        return "info";
+    case log::Level::Warning:
+        return "warn";
+    case log::Level::Error:
+        return "error";
+    }
+    return "info";
+}
+
 std::string formatLine(const ReplayLine& line)
 {
-    return millisecondsText(line.at) + (line.output ? " " : " # ") + line.text;
+    const std::string_view marker =
+        line.kind == ReplayLineKind::Action ? std::string_view(" ") : std::string_view(" # ");
+    std::string body = line.text;
+    if (line.kind == ReplayLineKind::Log) {
+        body = std::format("log {} {}", levelName(line.level), line.text);
+    } else if (line.kind == ReplayLineKind::Failure) {
+        body = "error " + line.text;
+    }
+    return millisecondsText(line.at) + std::string(marker) + body;
+}
+
+std::string_view replayKindName(ReplayLineKind kind) noexcept
+{
+    switch (kind) {
+    case ReplayLineKind::Action:
+        return "action";
+    case ReplayLineKind::Note:
+        return "note";
+    case ReplayLineKind::Log:
+        return "log";
+    case ReplayLineKind::Failure:
+        return "error";
+    }
+    return "note";
 }
 
 RecordingServices::RecordingServices(const Clock& clock, DeviceInfo device, std::vector<ControlInfo> controls,
@@ -152,7 +192,21 @@ void RecordingServices::saveStore(std::string_view owner, std::string_view conte
 
 void RecordingServices::note(std::string text)
 {
-    m_lines.push_back(ReplayLine{.at = m_clock.now(), .text = std::move(text), .output = false});
+    m_lines.push_back(ReplayLine{.at = m_clock.now(), .text = std::move(text), .kind = ReplayLineKind::Note});
+}
+
+void RecordingServices::note(log::Level level, std::string text)
+{
+    m_lines.push_back(ReplayLine{
+        .at = m_clock.now(), .text = std::move(text), .kind = ReplayLineKind::Log, .level = level});
+}
+
+void RecordingServices::fail(std::string text)
+{
+    m_lines.push_back(ReplayLine{.at = m_clock.now(),
+                                 .text = std::move(text),
+                                 .kind = ReplayLineKind::Failure,
+                                 .level = log::Level::Error});
 }
 
 std::string RecordingServices::app(std::string_view request, std::string_view json)
@@ -470,13 +524,14 @@ std::vector<std::pair<std::string, VarValue>> RecordingServices::takeStateChange
 std::vector<ReplayLine> RecordingServices::outputs() const
 {
     std::vector<ReplayLine> result;
-    std::ranges::copy_if(m_lines, std::back_inserter(result), &ReplayLine::output);
+    std::ranges::copy_if(m_lines, std::back_inserter(result),
+                         [](const ReplayLine& line) { return line.output(); });
     return result;
 }
 
 void RecordingServices::record(std::string text)
 {
-    m_lines.push_back(ReplayLine{.at = m_clock.now(), .text = std::move(text), .output = true});
+    m_lines.push_back(ReplayLine{.at = m_clock.now(), .text = std::move(text), .kind = ReplayLineKind::Action});
 }
 
 ReplayResult replay(const ReplayOptions& options, RecordingServices& services, ManualClock& clock,

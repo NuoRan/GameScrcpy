@@ -212,6 +212,55 @@ TEST_CASE("R10: a test file that cannot be read names the path and the reason, a
     CHECK(broken.detail.find("line 4") != std::string::npos);
 }
 
+TEST_CASE("R11: a log line carries its level as a field, so text that says error is not coloured as one")
+{
+    ScriptFolder folder;
+    folder.write("profile.json", "{}");
+    folder.write("sessions/basic.json", kSession);
+    folder.write("logic.js", R"js(export async function start() {
+    log.info("error rate 3%");
+    log.warn("careful");
+}
+)js");
+    const ReplayRun run = gs::script::replaySession(
+        ReplayRequest{.folder = folder.path(), .entry = "logic.js", .session = folder.path() / "sessions" / "basic.json"},
+        demoKit());
+    REQUIRE(run.problem.empty());
+    const std::vector<gs::script::ReplayLine> logs = [&run] {
+        std::vector<gs::script::ReplayLine> found;
+        for (const gs::script::ReplayLine& line : run.lines) {
+            if (line.kind == gs::script::ReplayLineKind::Log) {
+                found.push_back(line);
+            }
+        }
+        return found;
+    }();
+    REQUIRE(logs.size() == 2);
+    CHECK(logs[0].text == "error rate 3%");
+    CHECK(logs[0].level == gs::log::Level::Info);
+    CHECK(logs[1].level == gs::log::Level::Warning);
+    CHECK(gs::script::formatLine(logs[0]).ends_with("# log info error rate 3%"));
+    CHECK(gs::script::formatLine(logs[1]).ends_with("# log warn careful"));
+}
+
+TEST_CASE("R11: a failed task is marked as a failure rather than a note whose text begins with error")
+{
+    ScriptFolder folder;
+    folder.write("profile.json", "{}");
+    folder.write("sessions/basic.json", kSession);
+    folder.write("logic.js", "export async function start() {\n    throw new Error(\"broken\");\n}\n");
+    const ReplayRun run = gs::script::replaySession(
+        ReplayRequest{.folder = folder.path(), .entry = "logic.js", .session = folder.path() / "sessions" / "basic.json"},
+        demoKit());
+    REQUIRE_FALSE(run.ok);
+    const auto failure = std::ranges::find_if(
+        run.lines, [](const gs::script::ReplayLine& line) { return line.kind == gs::script::ReplayLineKind::Failure; });
+    REQUIRE(failure != run.lines.end());
+    CHECK(failure->level == gs::log::Level::Error);
+    CHECK(failure->text.find("broken") != std::string::npos);
+    CHECK(gs::script::formatLine(*failure).find("# error ") != std::string::npos);
+}
+
 TEST_CASE("R10: a tests folder that cannot be listed is an error rather than no tests")
 {
     ScriptFolder folder;

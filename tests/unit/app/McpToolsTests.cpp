@@ -639,6 +639,7 @@ TEST_CASE("run_replay with draft runs this client's draft, and trace returns eve
         code = code || (step.value(QStringLiteral("kind")).toString() == u"code" &&
                         step.value(QStringLiteral("file")).toString() == u"logic.ts");
         logged = logged || (step.value(QStringLiteral("kind")).toString() == u"log" &&
+                            step.value(QStringLiteral("level")).toString() == u"info" &&
                             step.value(QStringLiteral("text")).toString().contains(QStringLiteral("drafted jump")));
     }
     CHECK(code);

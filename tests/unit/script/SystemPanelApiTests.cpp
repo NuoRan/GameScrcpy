@@ -181,7 +181,7 @@ export function run() {
     gs::script::RecordingServices services(clock, DeviceInfo{"Pixel", 15, 1080, 2400, 0}, {}, {});
     const ScriptHost::Sink sink = [&services](const Report& report) {
         if (report.kind == ReportKind::Log) {
-            services.note("log " + report.message);
+            services.note(report.level, report.message);
         }
     };
     gs::script::ReplayOptions options;

@@ -103,6 +103,23 @@ QString levelName(log::Level level)
     return QStringLiteral("info");
 }
 
+log::Level consoleLevel(const QString& level)
+{
+    if (level == u"error") {
+        return log::Level::Error;
+    }
+    if (level == u"warn") {
+        return log::Level::Warning;
+    }
+    if (level == u"debug") {
+        return log::Level::Debug;
+    }
+    if (level == u"trace") {
+        return log::Level::Trace;
+    }
+    return log::Level::Info;
+}
+
 QString placeOf(const QString& file, int line, int column)
 {
     if (file.isEmpty() || line <= 0) {
@@ -1917,8 +1934,8 @@ void ScriptWorkbench::replayFinished()
         const QString text = line.value(QStringLiteral("text")).toString();
         const QString at = QString::number(line.value(QStringLiteral("at")).toDouble());
         addConsoleLine(line.value(QStringLiteral("output")).toBool() ? QStringLiteral("%1 ms · %2").arg(at, text)
-                                                                      : QStringLiteral("%1 ms # %2").arg(at, text),
-                       text.startsWith(u"error ") ? log::Level::Error : log::Level::Info);
+                                                                     : QStringLiteral("%1 ms # %2").arg(at, text),
+                       consoleLevel(line.value(QStringLiteral("level")).toString()));
     }
     const double endedAt = result.value(QStringLiteral("ended")).toDouble();
     QVariantList machines;
