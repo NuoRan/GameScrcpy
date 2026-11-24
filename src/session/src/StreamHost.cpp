@@ -336,10 +336,10 @@ std::unique_ptr<Transport> StreamServerHost::transport(std::chrono::milliseconds
     return std::make_unique<detail::StreamTransport>(m_streams, m_params, handshakeTimeout);
 }
 
-Expected<void, SessionFailure> StreamServerHost::restore(bool afterFailure, SteadyClock::time_point deadline,
+Expected<void, SessionFailure> StreamServerHost::restore(RestoreCause cause, SteadyClock::time_point deadline,
                                                          std::stop_token stop)
 {
-    if (!afterFailure) {
+    if (cause != RestoreCause::TransportLost) {
         return {};
     }
     return m_streams->awaitChange(deadline, std::move(stop));

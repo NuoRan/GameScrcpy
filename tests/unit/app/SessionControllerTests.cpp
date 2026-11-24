@@ -499,10 +499,10 @@ public:
         return std::move(*stream);
     }
 
-    Expected<void, session::SessionFailure> restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+    Expected<void, session::SessionFailure> restore(session::RestoreCause cause, std::chrono::steady_clock::time_point deadline,
                                                     std::stop_token stop) override
     {
-        if (!afterFailure) {
+        if (cause != session::RestoreCause::TransportLost) {
             return {};
         }
         std::unique_lock lock(m_mutex);

@@ -57,6 +57,31 @@ bool isFinal(const SessionFailure& failure) noexcept
            failure.kind == FailureKind::ServerEnded;
 }
 
+bool transportKindOf(const SessionFailure& failure) noexcept
+{
+    switch (failure.kind) {
+    case FailureKind::AdbUnavailable:
+    case FailureKind::DeviceNotFound:
+    case FailureKind::DeviceUnauthorized:
+    case FailureKind::DeviceOffline:
+    case FailureKind::ConnectionLost:
+    case FailureKind::TunnelFailed:
+    case FailureKind::DirectNoAddress:
+    case FailureKind::DirectUnreachable:
+        return true;
+    case FailureKind::UnsupportedAndroid:
+    case FailureKind::DeployFailed:
+    case FailureKind::LaunchFailed:
+    case FailureKind::ConnectFailed:
+    case FailureKind::HandshakeRejected:
+    case FailureKind::ProtocolError:
+    case FailureKind::Timeout:
+    case FailureKind::ServerEnded:
+        break;
+    }
+    return false;
+}
+
 template <typename T>
 T take(std::optional<T>& slot)
 {
@@ -378,8 +403,9 @@ private:
         closeChannels();
         setPhase(SessionPhase::Reconnecting, lost);
         const auto deadline = SteadyClock::now() + m_options.linger;
+        const SessionFailure first = lost;
         SessionFailure last = std::move(lost);
-        bool afterFailure = false;
+        RestoreCause cause = RestoreCause::TransportLost;
         while (!stop.stop_requested()) {
             if (std::optional<SessionFailure> ended = takeFatal()) {
                 return ended;
@@ -387,7 +413,7 @@ private:
             if (SteadyClock::now() >= deadline) {
                 break;
             }
-            Expected<void, SessionFailure> attempt = m_host->restore(afterFailure, deadline, stop);
+            Expected<void, SessionFailure> attempt = m_host->restore(cause, deadline, stop);
             if (attempt) {
                 attempt = openChannels(true, stop);
             }
@@ -399,13 +425,18 @@ private:
             if (isFinal(last)) {
                 return last;
             }
-            afterFailure = true;
+            if (!transportKindOf(last)) {
+                cause = RestoreCause::ChannelOrHandshake;
+            } else {
+                cause = RestoreCause::TransportLost;
+            }
         }
         if (stop.stop_requested()) {
             return std::nullopt;
         }
         return failure(FailureKind::ConnectionLost,
-                       std::format("not resumed within {} ms; last attempt: {}", m_options.linger.count(), last.detail));
+                       std::format("not resumed within {} ms; first: {}; last: {}", m_options.linger.count(),
+                                   first.detail, last.detail));
     }
 
     void shutDown(const std::stop_token& stop, std::optional<SessionFailure> ended)

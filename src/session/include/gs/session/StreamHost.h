@@ -126,7 +126,8 @@ public:
                                                        std::stop_token stop) override;
     [[nodiscard]] Expected<platform::TcpStream, SessionFailure> connect() override;
     [[nodiscard]] std::unique_ptr<Transport> transport(std::chrono::milliseconds handshakeTimeout) override;
-    [[nodiscard]] Expected<void, SessionFailure> restore(bool afterFailure, std::chrono::steady_clock::time_point deadline,
+    [[nodiscard]] Expected<void, SessionFailure> restore(RestoreCause cause,
+                                                         std::chrono::steady_clock::time_point deadline,
                                                          std::stop_token stop) override;
     void stop(std::chrono::milliseconds grace) override;
 
