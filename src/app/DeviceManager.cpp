@@ -9461,11 +9461,14 @@ void DeviceManager::captureDevicesChanged()
             continue;
         }
         if (!row.capture->drivenBy.isEmpty()) {
+            const QString serial = row.serial;
             if (was) {
                 qInfo("capture card unplugged while a phone showed its picture: %s", qUtf8Printable(row.name()));
                 lentCaptureLeft(row);
             }
-            rowChanged(i);
+            if (const int at = indexOf(serial); at >= 0) {
+                rowChanged(at);
+            }
             continue;
         }
         if (!active(row.session().phase) && row.mirror == nullptr) {
@@ -9485,7 +9488,9 @@ void DeviceManager::captureDevicesChanged()
             detachCaptureTouch(row);
             setSession(row.serial, {session::SessionPhase::Reconnecting, std::nullopt});
         }
-        rowChanged(i);
+        if (const int at = indexOf(row.serial); at >= 0) {
+            rowChanged(at);
+        }
     }
     if (othersChanged) {
         emit capturesChanged();
@@ -11248,11 +11253,14 @@ void DeviceManager::syncSources()
             continue;
         }
         if (!row.capture->drivenBy.isEmpty()) {
+            const QString serial = row.serial;
             if (was) {
                 qInfo("the picture source %s is gone while a phone showed it", qUtf8Printable(row.name()));
                 lentCaptureLeft(row);
             }
-            rowChanged(i);
+            if (const int at = indexOf(serial); at >= 0) {
+                rowChanged(at);
+            }
             continue;
         }
         if (!active(row.session().phase) && row.mirror == nullptr) {
@@ -11273,7 +11281,9 @@ void DeviceManager::syncSources()
             detachCaptureTouch(row);
             setSession(row.serial, {session::SessionPhase::Reconnecting, std::nullopt});
         }
-        rowChanged(i);
+        if (const int at = indexOf(row.serial); at >= 0) {
+            rowChanged(at);
+        }
     }
     updateStatsTimer();
     usbChanged();
