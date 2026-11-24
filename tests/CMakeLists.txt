@@ -1284,7 +1284,7 @@ if(GS_BUILD_APP)
     add_test(NAME gs_endurance
         COMMAND gs_endurance --out "${CMAKE_CURRENT_BINARY_DIR}/endurance")
     set_tests_properties(gs_endurance PROPERTIES
-        LABELS endurance
+        LABELS "endurance;weekly"
         TIMEOUT 14400
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}"
     )

@@ -173,7 +173,7 @@ jobs:
       - name: Full endurance run, memory judged
         shell: pwsh
         run: |
-          ctest --preset msvc-release --output-on-failure -R "^gs_endurance$"
+          ctest --preset endurance
 
   android:
     name: Android (protocol, server, companion)

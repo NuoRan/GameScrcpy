@@ -69,10 +69,16 @@
     { "name": "ci", "configurePreset": "ci" }
   ],
   "testPresets": [
-    { "name": "msvc-debug", "configurePreset": "msvc-debug", "output": { "outputOnFailure": true } },
-    { "name": "msvc-release", "configurePreset": "msvc-release", "output": { "outputOnFailure": true } },
-    { "name": "msvc-asan", "configurePreset": "msvc-asan", "output": { "outputOnFailure": true } },
-    { "name": "core-only", "configurePreset": "core-only", "output": { "outputOnFailure": true } },
+    { "name": "msvc-debug", "configurePreset": "msvc-debug", "output": { "outputOnFailure": true }, "filter": { "exclude": { "label": "^weekly$" } } },
+    { "name": "msvc-release", "configurePreset": "msvc-release", "output": { "outputOnFailure": true }, "filter": { "exclude": { "label": "^weekly$" } } },
+    { "name": "msvc-asan", "configurePreset": "msvc-asan", "output": { "outputOnFailure": true }, "filter": { "exclude": { "label": "^weekly$" } } },
+    { "name": "core-only", "configurePreset": "core-only", "output": { "outputOnFailure": true }, "filter": { "exclude": { "label": "^weekly$" } } },
+    {
+      "name": "endurance",
+      "configurePreset": "msvc-release",
+      "output": { "outputOnFailure": true },
+      "filter": { "include": { "label": "^weekly$" } }
+    },
     {
       "name": "ci",
       "configurePreset": "ci",
