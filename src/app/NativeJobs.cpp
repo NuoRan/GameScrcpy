@@ -490,6 +490,24 @@ void NativeJobs::logged(std::uint64_t id, int level, const std::string& text)
 void NativeJobs::outputted(std::uint64_t id, const std::string& json)
 {
     if (!jsonNestingWithin(json, kMostJsonNesting) || !nlohmann::json::accept(json)) {
+        std::uint64_t logic = 0;
+        {
+            const std::scoped_lock lock(m_shared->mutex);
+            const auto found = m_shared->jobs.find(id);
+            if (found == m_shared->jobs.end() || found->second.ended) {
+                return;
+            }
+            logic = found->second.logic;
+        }
+        qWarning("[extensions] job %llu: its output is not JSON and was left out", static_cast<unsigned long long>(id));
+        if (m_replies.tell) {
+            m_replies.tell(logic, QStringLiteral("job"), QString::number(id),
+                           QString::fromStdString(nlohmann::json{{"kind", "log"},
+                                                                 {"level", "warning"},
+                                                                 {"text", "a value the job wrote is not JSON, so it "
+                                                                          "was left out"}}
+                                                      .dump()));
+        }
         return;
     }
     std::uint64_t logic = 0;
