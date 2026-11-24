@@ -1164,6 +1164,12 @@ void ProfileLibrary::reload()
         contents.emplace(entry.id, std::move(bytes));
         entries.push_back(std::move(entry));
     }
+    if (error) {
+        setScanProblem(tr("The folder of profiles cannot be read: %1")
+                           .arg(QString::fromStdString(error.message())));
+        return;
+    }
+    setScanProblem({});
     std::vector<ProfileEntry> contributed;
     for (const ExtensionProfile& source : m_extensionProfiles) {
         ProfileEntry entry;
@@ -1250,6 +1256,15 @@ void ProfileLibrary::reload()
     for (const QString& id : changed) {
         emit profileChanged(id);
     }
+}
+
+void ProfileLibrary::setScanProblem(QString text)
+{
+    if (m_scanProblem == text) {
+        return;
+    }
+    m_scanProblem = std::move(text);
+    emit scanProblemChanged();
 }
 
 ProfileEntry ProfileLibrary::read(const std::filesystem::path& path, const QString& id, QByteArray& contents) const

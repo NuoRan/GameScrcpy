@@ -20,6 +20,7 @@
 #include <QVariantMap>
 
 #include <filesystem>
+#include <fstream>
 #include <utility>
 #include <vector>
 
@@ -93,6 +94,25 @@ export default class Farm extends Task {
     CHECK(params[2].kind == QStringLiteral("toggle"));
     CHECK(params[2].value == QVariant(false));
     CHECK(taskParamsIn(QStringLiteral("export default class A extends Task { async run() {} }")).empty());
+}
+
+TEST_CASE("R11: a tasks folder that cannot be listed keeps the tasks it had, and says why")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const std::filesystem::path folder = pathOf(root) / "tasks";
+    TaskLibrary library(folder);
+    const QString id = library.add(QStringLiteral("Nightly"));
+    REQUIRE_FALSE(id.isEmpty());
+    REQUIRE(library.tasks().size() == 1);
+    CHECK(library.scanProblem().isEmpty());
+
+    std::filesystem::remove_all(folder);
+    std::ofstream(folder) << "not a folder";
+    library.reload();
+    CHECK(library.tasks().size() == 1);
+    CHECK(library.find(id) != nullptr);
+    CHECK(library.scanProblem().contains(QStringLiteral("cannot be read")));
 }
 
 TEST_CASE("ADR-0091: a new task can run at once, and its settings are kept in task.json")

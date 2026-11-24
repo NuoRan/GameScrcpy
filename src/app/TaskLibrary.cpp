@@ -936,9 +936,23 @@ void TaskLibrary::reload()
         return QString::localeAwareCompare(left.name, right.name) < 0;
     });
     std::ranges::move(contributed, std::back_inserter(entries));
+    if (error) {
+        setScanProblem(tr("The folder of tasks cannot be read: %1").arg(QString::fromStdString(error.message())));
+        return;
+    }
+    setScanProblem({});
     m_entries = std::move(entries);
     refreshList();
     watch();
+}
+
+void TaskLibrary::setScanProblem(QString text)
+{
+    if (m_scanProblem == text) {
+        return;
+    }
+    m_scanProblem = std::move(text);
+    emit scanProblemChanged();
 }
 
 void TaskLibrary::refreshList()

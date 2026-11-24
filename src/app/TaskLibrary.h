@@ -99,6 +99,7 @@ class TaskLibrary final : public QObject
     QML_SINGLETON
     Q_PROPERTY(QVariantList tasks READ tasks NOTIFY tasksChanged FINAL)
     Q_PROPERTY(QVariantList examples READ examples NOTIFY examplesChanged FINAL)
+    Q_PROPERTY(QString scanProblem READ scanProblem NOTIFY scanProblemChanged FINAL)
 
 public:
     explicit TaskLibrary(std::filesystem::path directory, QObject* parent = nullptr);
@@ -110,6 +111,7 @@ public:
     [[nodiscard]] static TaskLibrary* instance() noexcept;
 
     [[nodiscard]] QVariantList tasks() const { return m_list; }
+    [[nodiscard]] QString scanProblem() const { return m_scanProblem; }
     [[nodiscard]] const std::vector<TaskEntry>& entries() const noexcept { return m_entries; }
     [[nodiscard]] const TaskEntry* find(const QString& id) const;
     [[nodiscard]] QString paramsJson(const QString& id) const;
@@ -149,6 +151,7 @@ public:
 signals:
     void tasksChanged();
     void examplesChanged();
+    void scanProblemChanged();
     void taskCreated(const QString& id);
     void taskRemoved(const QString& id);
 
@@ -157,6 +160,7 @@ private:
     bool write(const TaskEntry& entry);
     void refreshList();
     void watch();
+    void setScanProblem(QString text);
 
     std::filesystem::path m_directory;
     std::vector<ExtensionTask> m_extensionTasks;
@@ -167,6 +171,7 @@ private:
     std::filesystem::path m_examplesDirectory;
     std::vector<TaskExample> m_examples;
     QVariantList m_exampleList;
+    QString m_scanProblem;
 };
 
 }

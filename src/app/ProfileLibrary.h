@@ -63,6 +63,7 @@ class ProfileLibrary : public QObject
     Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QVariantMap usage READ usage NOTIFY entriesChanged FINAL)
     Q_PROPERTY(QString folder READ folder CONSTANT FINAL)
+    Q_PROPERTY(QString scanProblem READ scanProblem NOTIFY scanProblemChanged FINAL)
 
 public:
     using Discard = std::function<bool(const QString& path)>;
@@ -76,6 +77,7 @@ public:
     [[nodiscard]] QVariantList entries() const;
     [[nodiscard]] QVariantMap usage() const;
     [[nodiscard]] QString folder() const;
+    [[nodiscard]] QString scanProblem() const { return m_scanProblem; }
     [[nodiscard]] const std::vector<ProfileEntry>& all() const noexcept { return m_entries; }
     [[nodiscard]] const ProfileEntry* find(const QString& id) const;
     [[nodiscard]] std::shared_ptr<const input::Profile> profile(const QString& id) const;
@@ -112,6 +114,7 @@ public:
 signals:
     void entriesChanged();
     void profileChanged(const QString& id);
+    void scanProblemChanged();
     void logicConfirmed(const QStringList& ids);
     void profileDuplicated(const QString& from, const QString& to);
     void profileRemoved(const QString& id);
@@ -131,6 +134,7 @@ private:
     [[nodiscard]] QString freeId(const QString& base, const QStringList& reserved = {}) const;
     [[nodiscard]] QString uniqueName(const QString& name, const QStringList& reserved = {}) const;
     [[nodiscard]] QString problemText(const input::LoadResult& loaded) const;
+    void setScanProblem(QString text);
 
     static inline ProfileLibrary* s_instance = nullptr;
 
@@ -142,6 +146,7 @@ private:
     std::map<QString, QByteArray> m_contents;
     QFileSystemWatcher m_watcher;
     mutable bool m_busy = false;
+    QString m_scanProblem;
 };
 
 struct ProfileChoice {

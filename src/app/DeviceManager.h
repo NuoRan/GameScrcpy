@@ -628,6 +628,7 @@ private:
     [[nodiscard]] bool keymapOf(const Row& row) const;
     [[nodiscard]] QString rememberedProfile(const Row& row) const;
     [[nodiscard]] QString profileName(const QString& id) const;
+    void libraryProblem(const QString& title, const QString& text);
     void restoreProfile(Row& row);
     void applyProfile(Row& row);
     [[nodiscard]] std::pair<QString, QString> profileInfoOf(const Row& row) const;
@@ -951,6 +952,7 @@ private:
     std::map<QString, DropFeedback> m_drops;
     std::map<QString, std::jthread> m_wirelessCalls;
     std::map<std::string, QString, std::less<>> m_moduleTroubles;
+    std::map<QString, QString> m_libraryProblems;
     bool m_adbRestarted = false;
     QStringList m_wirelessBeforeOutage;
     CaptureMatcher* m_matcher = nullptr;

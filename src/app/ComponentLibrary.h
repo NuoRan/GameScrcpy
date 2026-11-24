@@ -62,6 +62,7 @@ class ComponentLibrary final : public QObject
     Q_PROPERTY(QVariantMap details READ details NOTIFY componentsChanged FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY componentsChanged FINAL)
     Q_PROPERTY(QStringList icons READ icons CONSTANT FINAL)
+    Q_PROPERTY(QString scanProblem READ scanProblem NOTIFY scanProblemChanged FINAL)
 
 public:
     ComponentLibrary(std::filesystem::path examples, std::filesystem::path mine, QObject* parent = nullptr);
@@ -76,6 +77,7 @@ public:
     [[nodiscard]] QVariantList mine() const { return m_mine; }
     [[nodiscard]] QVariantMap details() const;
     [[nodiscard]] int revision() const noexcept { return m_revision; }
+    [[nodiscard]] QString scanProblem() const { return m_scanProblem; }
     [[nodiscard]] static QStringList icons();
     [[nodiscard]] const std::vector<ComponentEntry>& entries() const noexcept { return m_entries; }
     [[nodiscard]] const ComponentEntry* find(const QString& ref) const;
@@ -101,9 +103,12 @@ public:
 signals:
     void componentsChanged();
     void componentSaved(const QString& ref);
+    void scanProblemChanged();
 
 private:
-    void scan(const std::filesystem::path& directory, bool example, std::vector<ComponentEntry>& into) const;
+    void scan(const std::filesystem::path& directory, bool example, std::vector<ComponentEntry>& into,
+              std::error_code& error) const;
+    void setScanProblem(QString text);
     bool writeInfo(const std::filesystem::path& folder, const ComponentEntry& entry) const;
     bool writeBlueprintInfo(const std::filesystem::path& folder, const ComponentEntry& entry) const;
     QString freeFolder(const QString& wanted) const;
@@ -120,6 +125,7 @@ private:
     int m_revision = 0;
     std::map<QString, QByteArray> m_stamps;
     bool m_loaded = false;
+    QString m_scanProblem;
     QFileSystemWatcher m_watcher;
     QTimer m_settle;
 };

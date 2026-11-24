@@ -4336,8 +4336,24 @@ void DeviceManager::setProfileLibrary(ProfileLibrary* library)
         connect(m_library, &ProfileLibrary::entriesChanged, this, [this] { refreshProfiles({}); });
         connect(m_library, &ProfileLibrary::profileChanged, this, &DeviceManager::refreshProfiles);
         connect(m_library, &ProfileLibrary::profileRemoved, this, &DeviceManager::forgetProfile);
+        connect(m_library, &ProfileLibrary::scanProblemChanged, this,
+                [this] { libraryProblem(tr("The profiles could not be read"), m_library->scanProblem()); });
     }
     refreshProfiles({});
+}
+
+void DeviceManager::libraryProblem(const QString& title, const QString& text)
+{
+    QString& known = m_libraryProblems[title];
+    if (known == text) {
+        return;
+    }
+    const bool had = !known.isEmpty();
+    known = text;
+    if (text.isEmpty() || had) {
+        return;
+    }
+    notifyMain(title, text);
 }
 
 QVariantList DeviceManager::mirrors() const
@@ -6010,6 +6026,8 @@ void DeviceManager::setComponentLibrary(ComponentLibrary* components)
     if (m_components == nullptr) {
         return;
     }
+    connect(m_components, &ComponentLibrary::scanProblemChanged, this,
+            [this] { libraryProblem(tr("The components could not be read"), m_components->scanProblem()); });
     connect(m_components, &ComponentLibrary::componentSaved, this, [this](const QString& ref) {
         for (Row& row : m_rows) {
             if (row.logic == nullptr || row.logic->source().profile == nullptr) {
@@ -6029,6 +6047,8 @@ void DeviceManager::setTaskLibrary(TaskLibrary* tasks)
 {
     m_tasks = tasks;
     if (m_tasks != nullptr) {
+        connect(m_tasks, &TaskLibrary::scanProblemChanged, this,
+                [this] { libraryProblem(tr("The tasks could not be read"), m_tasks->scanProblem()); });
         m_taskHistory = m_tasks->history();
         while (m_taskHistory.size() > kMostTaskHistory) {
             m_taskHistory.removeLast();
@@ -7399,12 +7419,14 @@ void DeviceManager::refreshProfiles(const QString& changed)
     for (std::size_t i = 0; i < m_rows.size(); ++i) {
         Row& row = m_rows[i];
         if (!row.profileId.isEmpty() && m_library != nullptr && (changed.isEmpty() || row.profileId == changed)) {
-            std::shared_ptr<const input::Profile> profile = m_library->profile(row.profileId);
-            if (profile != row.profile) {
-                if (profile == nullptr) {
-                    row.profileId.clear();
-                }
-                row.profile = std::move(profile);
+            const ProfileEntry* entry = m_library->find(row.profileId);
+            if (entry == nullptr) {
+                row.profileId.clear();
+                row.profile.reset();
+                applyProfile(row);
+            } else if (const std::shared_ptr<const input::Profile> profile = m_library->profile(row.profileId);
+                       profile != nullptr && profile != row.profile) {
+                row.profile = profile;
                 applyProfile(row);
             }
         }
