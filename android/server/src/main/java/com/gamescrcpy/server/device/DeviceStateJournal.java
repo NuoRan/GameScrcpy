@@ -33,6 +33,14 @@ public final class DeviceStateJournal {
     }
 
     public void write(List<String> lines) {
+        writeAll(lines);
+    }
+
+    public void write(String line) {
+        writeAll(List.of(line));
+    }
+
+    private void writeAll(List<String> lines) {
         if (unwritable) {
             return;
         }
