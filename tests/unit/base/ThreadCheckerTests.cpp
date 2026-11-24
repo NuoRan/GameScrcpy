@@ -40,8 +40,7 @@ TEST_CASE("a detached ThreadChecker is adopted by the next thread that uses it")
     CHECK_FALSE(checker.isCurrent());
 }
 
-#if !defined(NDEBUG)
-TEST_CASE("GS_ASSERT_ON_THREAD reports calls from a thread that does not own the object")
+TEST_CASE("R11: GS_ASSERT_ON_THREAD reports calls from a thread that does not own the object in every build")
 {
     const auto previous = gs::detail::setThreadCheckFailureHandler(&countFailure);
     g_failures = 0;
@@ -54,4 +53,3 @@ TEST_CASE("GS_ASSERT_ON_THREAD reports calls from a thread that does not own the
 
     gs::detail::setThreadCheckFailureHandler(previous);
 }
-#endif
