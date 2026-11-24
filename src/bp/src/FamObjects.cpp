@@ -858,7 +858,13 @@ void objectsCheck(const Asset& asset, const Graph& graph, const Node& node, cons
         }
         return;
     }
-    if ((!call && !get && !set && !bind) || api == nullptr) {
+    if (!call && !get && !set && !bind) {
+        return;
+    }
+    if (api == nullptr) {
+        out.push_back(Diagnostic{Severity::Error, "bp.noApi", graph.id, node.id, {},
+                                 nodeText(context, "diag:noApi",
+                                          "This blueprint cannot be compiled without the script API")});
         return;
     }
     const std::string ownerName = textData(node, "owner");

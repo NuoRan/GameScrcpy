@@ -262,6 +262,34 @@ FamilyEdit flowEdit(Asset& asset, Graph& graph, Node& node, const std::string& f
 void flowCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                std::vector<Diagnostic>& out)
 {
+    const auto report = [&out, &graph, &node, &context](std::string code, std::string_view key,
+                                                        std::string_view english, std::string_view first,
+                                                        std::string_view second) {
+        Diagnostic made;
+        made.severity = Severity::Error;
+        made.code = std::move(code);
+        made.graph = graph.id;
+        made.node = node.id;
+        made.text = fillTemplate(fillTemplate(nodeText(context, key, english), first), second);
+        out.push_back(std::move(made));
+    };
+    if (node.type == "flow.sequence" || node.type == "flow.multiGate") {
+        if (node.data.is_object() && node.data.contains("count")) {
+            const int count = intData(node, "count", 2);
+            if (count < 2 || count > 16) {
+                report("bp.countRange", "diag:countRange", "The count must be from %1 to %2", "2", "16");
+            }
+        }
+    }
+    if (node.type == "flow.multiGate") {
+        if (node.data.is_object() && node.data.contains("startIndex")) {
+            const int index = intData(node, "startIndex", 0);
+            if (index < 0 || index > 15) {
+                report("bp.startIndexRange", "diag:startIndexRange", "The start index must be from %1 to %2", "0",
+                       "15");
+            }
+        }
+    }
     if (node.type != "flow.forEachEnum") {
         return;
     }

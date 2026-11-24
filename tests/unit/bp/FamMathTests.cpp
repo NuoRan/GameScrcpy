@@ -331,7 +331,9 @@ TEST_CASE("R10: min and max take their input count from the details")
 {
     CHECK(joinIds(specOfNode("math.min").inputs) == "a,b");
     CHECK(joinIds(specOfNode("math.min", Json{{"count", 4}}).inputs) == "a,b,c,d");
-    CHECK(joinIds(specOfNode("math.max", Json{{"count", 99}}).inputs) == "a,b,c,d,e,f,g,h");
+    const NodeSpec tooMany = specOfNode("math.max", Json{{"count", 99}});
+    CHECK(joinIds(tooMany.inputs) == "a,b");
+    CHECK(tooMany.problem.find("8") != std::string::npos);
     CHECK(joinIds(specOfNode("math.max", Json{{"count", 1}}).inputs) == "a,b");
     const NodeSpec spec = specOfNode("math.min", Json{{"count", 3}});
     REQUIRE(spec.inputs.size() == 3);
@@ -351,7 +353,9 @@ TEST_CASE("R10: add and multiply take their input count too and drop the wires o
     CHECK(add.title == "Add");
     CHECK(joinIds(add.inputs) == "a,b");
     CHECK(joinIds(specOfNode("math.add", Json{{"count", 4}}).inputs) == "a,b,c,d");
-    CHECK(joinIds(specOfNode("math.multiply", Json{{"count", 99}}).inputs) == "a,b,c,d,e,f,g,h");
+    const NodeSpec manyMultipliers = specOfNode("math.multiply", Json{{"count", 99}});
+    CHECK(joinIds(manyMultipliers.inputs) == "a,b");
+    CHECK(manyMultipliers.problem.find("8") != std::string::npos);
     CHECK(joinIds(specOfNode("math.multiply", Json{{"count", 1}}).inputs) == "a,b");
     REQUIRE(add.outputs.size() == 1);
     CHECK(add.outputs[0].type == "any");
@@ -526,9 +530,9 @@ TEST_CASE("R10: map range shows its Clamped toggle and min shows its count")
     CHECK(shrunk.asset->graphs.front().wires.empty());
     const Blueprint afterShrink = Blueprint(shrunk.asset, makeContext());
     const Outcome grown = afterShrink.editDetail("g1", "n2", "count", 99);
-    REQUIRE_MESSAGE(grown.ok(), grown.reason);
-    CHECK(grown.asset->graphs.front().nodes[1].data["count"] == 8);
-    CHECK(joinIds(specIn(*grown.asset, "n2").inputs) == "a,b,c,d,e,f,g,h");
+    CHECK_FALSE(grown.ok());
+    CHECK(grown.asset == nullptr);
+    CHECK(grown.reason.find("8") != std::string::npos);
 }
 
 TEST_CASE("R10: the compiled math blocks call the runtime helpers")

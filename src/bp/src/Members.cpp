@@ -1505,7 +1505,10 @@ FieldResult editEventField(Asset& asset, Graph& graph, std::string_view nodeId, 
             if (!value.is_number()) {
                 return failed(reasonNotFound(context));
             }
-            const double ms = std::clamp(value.get<double>(), 100.0, 10000.0);
+            const double ms = value.get<double>();
+            if (!(ms >= 100.0 && ms <= 10000.0)) {
+                return failed(fill(say(context, "reason:range"), {"100", "10000"}));
+            }
             const auto options = node->data.find("triggerOptions");
             if (options != node->data.end() && options->is_object()) {
                 (*options)["holdMs"] = ms;
@@ -1741,7 +1744,11 @@ FieldResult editFlowField(Asset& asset, Graph& graph, std::string_view nodeId, c
             if (!value.is_number()) {
                 return failed(reasonNotFound(context));
             }
-            node->data["startIndex"] = static_cast<int>(std::clamp(value.get<double>(), 0.0, 15.0));
+            const double index = value.get<double>();
+            if (!(index >= 0.0 && index <= 15.0)) {
+                return failed(fill(say(context, "reason:range"), {"0", "15"}));
+            }
+            node->data["startIndex"] = static_cast<int>(index);
             return handled();
         }
     }
