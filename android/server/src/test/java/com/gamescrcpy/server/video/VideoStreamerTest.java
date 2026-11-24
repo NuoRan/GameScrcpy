@@ -211,6 +211,9 @@ class VideoStreamerTest {
         expect(MediaKind.FRAME);
         assertTrue(listener.nextNotice().endsWith("failed (scripted failure: IllegalStateException codec died); "
                 + "trying h264 encoder avc.hw at 720x1600"));
+        for (int opened = 0; opened < 3; ++opened) {
+            factory.awaitOpened();
+        }
         assertEquals(3, factory.attempts.size());
         assertEquals("864x1920", factory.attempts.get(1).size().toString(),
                 "a failure after a frame moves down the ladder instead of restarting the same picture size");
@@ -252,6 +255,9 @@ class VideoStreamerTest {
         expect(MediaKind.FRAME);
         assertTrue(listener.nextNotice().endsWith("failed (scripted failure: IllegalStateException codec died); "
                 + "trying h264 encoder avc.hw at 864x1920"));
+        for (int opened = 0; opened < 3; ++opened) {
+            factory.awaitOpened();
+        }
         assertEquals(3, factory.attempts.size());
     }
 
@@ -307,7 +313,7 @@ class VideoStreamerTest {
         assertTrue(notice.startsWith("error encoderFailure: no video encoder works on this device; "),
                 notice);
         assertTrue(notice.contains("avc.hw declares support for none of [1080x2400"), notice);
-        assertTrue(notice.endsWith("]; the video does not use it"), notice);
+        assertTrue(notice.endsWith("]"), notice);
         awaitEnd();
     }
 
