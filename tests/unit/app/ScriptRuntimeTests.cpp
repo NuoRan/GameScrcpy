@@ -1027,9 +1027,9 @@ TEST_CASE("a broken store file another program holds for a moment is still kept 
     Logic logic(rig, setup.phone, folder, setup.profile, id, store);
     REQUIRE(rig.until([&] { return logic.loads == 1; }));
     {
-        QFile file(path);
-        REQUIRE(file.open(QIODevice::ReadOnly));
-        CHECK(file.readAll() == broken);
+        std::string stillBroken;
+        CHECK_FALSE(platform::readFile(std::filesystem::path(native), 4096, stillBroken, platform::WhenBusy::GiveUp));
+        CHECK(stillBroken == broken.toStdString());
     }
     CHECK_FALSE(QFile::exists(path + QStringLiteral(".bad")));
     ::CloseHandle(scanner);
