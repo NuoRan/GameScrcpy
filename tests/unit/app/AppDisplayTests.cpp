@@ -2,7 +2,11 @@
 
 #include <doctest/doctest.h>
 
+using gs::app::AppDisplayPlan;
+using gs::app::AppDisplayProblem;
 using gs::app::AppDisplaySize;
+using gs::app::appDisplayProblemText;
+using gs::app::independentDisplayPlan;
 using gs::app::independentDisplaySize;
 using gs::app::settings::AppDisplayPreset;
 using gs::app::settings::IndependentDisplay;
@@ -74,6 +78,28 @@ TEST_CASE("R10: without the computer screen's size the same preset gives the pho
     CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 0, 1080) == own);
     CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 1080, 2340, 1920, -1) == own);
     CHECK(independentDisplaySize(preset(AppDisplayPreset::Screen), 0, 0, 1920, 1080) == own);
+}
+
+TEST_CASE("R11: an independent display whose size cannot be worked out says which size is missing instead of being sent "
+          "as zero")
+{
+    CHECK(independentDisplayPlan(preset(AppDisplayPreset::P1080), kTallWidth, kTallHeight).ok());
+    CHECK(independentDisplayPlan(preset(AppDisplayPreset::Same), 0, 0).ok());
+    CHECK(independentDisplayPlan(preset(AppDisplayPreset::Custom), 0, 0).ok());
+
+    const AppDisplayPlan unknownPhone = independentDisplayPlan(preset(AppDisplayPreset::P1080), 0, 0);
+    CHECK_FALSE(unknownPhone.ok());
+    CHECK(unknownPhone.problem == AppDisplayProblem::PhoneSizeUnknown);
+    CHECK(appDisplayProblemText(unknownPhone.problem).contains(QStringLiteral("mirror")));
+
+    const AppDisplayPlan unknownScreen =
+        independentDisplayPlan(preset(AppDisplayPreset::Screen), kTallWidth, kTallHeight);
+    CHECK_FALSE(unknownScreen.ok());
+    CHECK(unknownScreen.problem == AppDisplayProblem::ScreenSizeUnknown);
+
+    const AppDisplayPlan zero = independentDisplayPlan(preset(AppDisplayPreset::P1080), -1, kTallHeight);
+    CHECK(zero.problem == AppDisplayProblem::PhoneSizeUnknown);
+    CHECK(appDisplayProblemText(AppDisplayProblem::NoUsableSize).contains(QStringLiteral("no usable size")));
 }
 
 TEST_CASE("R10: an extreme screen shape keeps the largest side and the phone's short side")
