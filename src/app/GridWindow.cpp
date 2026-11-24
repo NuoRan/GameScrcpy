@@ -38,7 +38,6 @@ constexpr qreal kHintsZ = 0.5;
 constexpr qreal kPointerZ = 1;
 constexpr qreal kScreenShare = 0.85;
 constexpr double kFitShare = 0.8;
-constexpr int kSizeSlack = 2;
 constexpr int kLeastWidth = 480;
 constexpr int kLeastHeight = 320;
 
@@ -113,7 +112,7 @@ void GridWindow::attachOverlay(QQmlEngine& engine)
         qWarning("grid hint layer not created: %s", qUtf8Printable(hintComponent.errorString()));
     }
     m_published.clear();
-    layoutCells();
+    relayout();
 }
 
 bool GridWindow::addCell(const QString& serial, const QString& name, double aspect)
@@ -161,7 +160,7 @@ bool GridWindow::removeCell(const QString& serial)
     if (!m_cells.remove(serial)) {
         return false;
     }
-    layoutCells();
+    relayout();
     return true;
 }
 
@@ -186,7 +185,7 @@ void GridWindow::setFrames(const QString& serial, std::shared_ptr<render::FrameS
         video->setSource(std::move(frames));
         m_cells.setSeparate(serial, false);
     }
-    layoutCells();
+    relayout();
 }
 
 void GridWindow::setLabel(const QString& serial, const QString& name, const QString& tone, const QString& status)
@@ -390,9 +389,9 @@ bool GridWindow::event(QEvent* event)
     if (type == QEvent::Close) {
         emit closedByUser();
     } else if (type == QEvent::Show) {
-        fitToCells();
+        relayout();
     } else if (type == QEvent::WindowStateChange) {
-        scheduleFit();
+        fitToCells();
     } else if (type == QEvent::Move) {
         applyPointer();
     } else if (type == QEvent::WindowActivate || type == QEvent::WindowDeactivate || type == QEvent::FocusIn ||
@@ -425,8 +424,12 @@ bool GridWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 {
     if (eventType == "windows_generic_MSG" && message != nullptr) {
         const auto* msg = static_cast<const MSG*>(message);
-        if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
-            msg->message == WM_KILLFOCUS) {
+        if (msg->message == WM_ENTERSIZEMOVE) {
+            m_userSizing = true;
+        } else if (msg->message == WM_EXITSIZEMOVE) {
+            m_userSizing = false;
+        } else if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
+                   msg->message == WM_KILLFOCUS) {
             restoreClip();
         }
     }
@@ -505,12 +508,14 @@ void GridWindow::resizeEvent(QResizeEvent* event)
     if (m_hints != nullptr) {
         m_hints->setSize(size());
     }
-    layoutCells();
+    if (m_userSizing && event->oldSize().isValid() && event->oldSize() != event->size()) {
+        m_userSized = true;
+    }
+    relayout();
 }
 
 void GridWindow::layoutCells()
 {
-    m_layoutQueued = false;
     m_cells.layout(QRectF(0.0, m_top, width(), std::max(0, height() - m_top)), m_metrics);
     for (const GridCells::Cell& cell : m_cells.cells()) {
         const auto pane = m_panes.find(cell.serial);
@@ -533,15 +538,12 @@ void GridWindow::layoutCells()
     publishCells();
     updateHints();
     emit picturesChanged();
-    scheduleFit();
 }
 
-void GridWindow::scheduleLayout()
+void GridWindow::relayout()
 {
-    if (std::exchange(m_layoutQueued, true)) {
-        return;
-    }
-    QMetaObject::invokeMethod(this, &GridWindow::layoutCells, Qt::QueuedConnection);
+    layoutCells();
+    fitToCells();
 }
 
 GridWindow::Fit GridWindow::fitWanted() const
@@ -549,26 +551,11 @@ GridWindow::Fit GridWindow::fitWanted() const
     return {.cells = m_cells.cells().size(), .known = m_cells.knownAspects()};
 }
 
-void GridWindow::scheduleFit()
-{
-    if (m_userSized || m_fitQueued || !isVisible() || fitWanted() == m_fitted) {
-        return;
-    }
-    m_fitQueued = true;
-    QMetaObject::invokeMethod(this, &GridWindow::fitToCells, Qt::QueuedConnection);
-}
-
 void GridWindow::fitToCells()
 {
-    m_fitQueued = false;
     const Fit key = fitWanted();
     if (m_userSized || key == m_fitted ||
         windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen)) {
-        return;
-    }
-    if (!m_fitSize.isEmpty() && (std::abs(width() - m_fitSize.width()) > kSizeSlack ||
-                                 std::abs(height() - m_fitSize.height()) > kSizeSlack)) {
-        m_userSized = true;
         return;
     }
     const QScreen* where = screen();
@@ -586,9 +573,11 @@ void GridWindow::fitToCells()
     placed.moveCenter(m_placed ? geometry().center() : area.center());
     placed.moveLeft(std::clamp(placed.left(), area.left(), std::max(area.left(), area.right() + 1 - placed.width())));
     placed.moveTop(std::clamp(placed.top(), area.top(), std::max(area.top(), area.bottom() + 1 - placed.height())));
+    if (chosen == size() && placed.topLeft() == position()) {
+        return;
+    }
     m_placed = true;
     setGeometry(placed);
-    m_fitSize = size();
 }
 
 void GridWindow::followFrame(const QString& serial)
@@ -600,7 +589,7 @@ void GridWindow::followFrame(const QString& serial)
     const render::VideoItem* video = pane->second.video;
     const QSize frame = video->frameSize();
     if (!frame.isEmpty() && m_cells.setAspect(serial, static_cast<double>(frame.width()) / frame.height())) {
-        scheduleLayout();
+        relayout();
         return;
     }
     if (MirrorInputItem* pointer = pane->second.pointer; pointer != nullptr) {

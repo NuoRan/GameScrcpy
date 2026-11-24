@@ -119,9 +119,8 @@ private:
     [[nodiscard]] bool popupOpen() const;
     [[nodiscard]] bool overlayTakes(QPointF at) const;
     void layoutCells();
-    void scheduleLayout();
+    void relayout();
     [[nodiscard]] Fit fitWanted() const;
-    void scheduleFit();
     void fitToCells();
     void followFrame(const QString& serial);
     void targetChanged();
@@ -148,10 +147,8 @@ private:
     QVariantMap m_wheel;
     GridCells::Metrics m_metrics;
     int m_top = 40;
-    bool m_layoutQueued = false;
+    bool m_userSizing = false;
     Fit m_fitted;
-    QSize m_fitSize;
-    bool m_fitQueued = false;
     bool m_userSized = false;
     bool m_placed = false;
     bool m_forwarded = true;
