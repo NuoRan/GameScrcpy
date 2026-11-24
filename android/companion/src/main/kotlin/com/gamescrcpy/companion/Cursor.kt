@@ -1,5 +1,6 @@
 package com.gamescrcpy.companion
 
+import com.gamescrcpy.protocol.Enums.OverlayStatus
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -63,7 +64,13 @@ object CursorMapper {
         place(sample.y, geometry.displayHeight, geometry.top, geometry.height)
 }
 
-data class OverlayInfo(val granted: Boolean, val width: Int, val height: Int, val rotation: Int) {
+data class OverlayInfo(
+    val granted: Boolean,
+    val width: Int,
+    val height: Int,
+    val rotation: Int,
+    val failure: OverlayFailure? = null,
+) {
     companion object {
         val NONE = OverlayInfo(granted = false, width = 0, height = 0, rotation = 0)
     }
@@ -80,6 +87,18 @@ object OverlayFailures {
         if (!granted || error is SecurityException) OverlayFailure.PermissionDenied
         else OverlayFailure.Failed(describe(error))
 
+    fun statusOf(failure: OverlayFailure?): OverlayStatus = when (failure) {
+        null, OverlayFailure.PermissionDenied -> OverlayStatus.NO_PERMISSION
+        is OverlayFailure.Failed -> OverlayStatus.FAILED
+    }
+
+    fun problemOf(failure: OverlayFailure?): String = when (failure) {
+        null, OverlayFailure.PermissionDenied -> ""
+        is OverlayFailure.Failed -> failure.error.take(MAX_PROBLEM)
+    }
+
     fun describe(error: Throwable): String =
         error.javaClass.simpleName + (error.message?.let { ": $it" } ?: "")
+
+    const val MAX_PROBLEM = 128
 }

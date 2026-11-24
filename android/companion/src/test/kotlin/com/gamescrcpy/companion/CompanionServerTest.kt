@@ -70,16 +70,27 @@ class CompanionServerTest {
 
                 server.overlayChanged(OverlayInfo(granted = true, width = 2400, height = 1080, rotation = 1))
                 server.overlayChanged(OverlayInfo(granted = true, width = 2400, height = 1080, rotation = 1))
-                server.overlayChanged(OverlayInfo(granted = false, width = 5, height = 5, rotation = 1))
+                server.overlayChanged(OverlayInfo(granted = false, width = 5, height = 5, rotation = 1,
+                    failure = OverlayFailure.PermissionDenied))
                 val rotated = assertInstanceOf(Messages.OverlayChanged::class.java, client.read())
                 assertEquals(OverlayStatus.GRANTED, rotated.overlay)
+                assertEquals("", rotated.problem)
                 assertEquals(2400, rotated.width)
                 assertEquals(1080, rotated.height)
                 assertEquals(1, rotated.rotation)
                 val revoked = assertInstanceOf(Messages.OverlayChanged::class.java, client.read())
                 assertEquals(OverlayStatus.NO_PERMISSION, revoked.overlay)
+                assertEquals("", revoked.problem)
                 assertEquals(0, revoked.width)
                 assertEquals(0, revoked.height)
+
+                server.overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = 1,
+                    failure = OverlayFailure.Failed("WindowManager\$BadTokenException: Unable to add window")))
+                val broken = assertInstanceOf(Messages.OverlayChanged::class.java, client.read())
+                assertEquals(OverlayStatus.FAILED, broken.overlay)
+                assertEquals("WindowManager\$BadTokenException: Unable to add window", broken.problem)
+                assertEquals(0, broken.width)
+                assertEquals(0, broken.height)
 
                 client.send(Messages.Goodbye())
                 assertNull(client.read())

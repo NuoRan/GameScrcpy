@@ -271,7 +271,8 @@ class CompanionService : Service(), ProjectionHost {
         if (!Settings.canDrawOverlays(this)) {
             overlay?.detach()
             overlay = null
-            overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = rotation()))
+            overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = rotation(),
+                failure = OverlayFailure.PermissionDenied))
             refreshTopHint()
             return
         }
@@ -279,17 +280,17 @@ class CompanionService : Service(), ProjectionHost {
             return
         }
         var created: CursorOverlay? = null
-        val attached = try {
+        val failure = try {
             val attempt = CursorOverlay(this, ::overlayChanged)
             created = attempt
             attempt.attach()
-            true
+            null
         } catch (e: RuntimeException) {
             reportOverlayFailure(e)
             runCatching { created?.detach() }
-            false
+            OverlayFailures.of(PhonePermissions.overlay(this), e)
         }
-        val shown = if (attached) created else null
+        val shown = if (failure == null) created else null
         if (shown != null) {
             shown.showHints(hintItems)
             shown.hintState(hintState)
@@ -297,7 +298,8 @@ class CompanionService : Service(), ProjectionHost {
             overlay = shown
             overlayChanged(OverlayInfo(granted = true, width = 0, height = 0, rotation = rotation()))
         } else {
-            overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = rotation()))
+            overlayChanged(OverlayInfo(granted = false, width = 0, height = 0, rotation = rotation(),
+                failure = failure))
         }
         refreshTopHint()
     }

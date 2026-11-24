@@ -523,6 +523,7 @@ class CompanionServer(
         val message = Messages.CompanionWelcome()
         message.version = version
         message.overlay = statusOf(info)
+        message.problem = problemOf(info)
         message.width = dimension(info, info.width)
         message.height = dimension(info, info.height)
         message.rotation = info.rotation.coerceIn(0, 3)
@@ -532,6 +533,7 @@ class CompanionServer(
     private fun overlayChangedMessage(info: OverlayInfo): Messages.OverlayChanged {
         val message = Messages.OverlayChanged()
         message.overlay = statusOf(info)
+        message.problem = problemOf(info)
         message.width = dimension(info, info.width)
         message.height = dimension(info, info.height)
         message.rotation = info.rotation.coerceIn(0, 3)
@@ -548,7 +550,10 @@ class CompanionServer(
     }
 
     private fun statusOf(info: OverlayInfo): OverlayStatus =
-        if (info.granted) OverlayStatus.GRANTED else OverlayStatus.NO_PERMISSION
+        if (info.granted) OverlayStatus.GRANTED else OverlayFailures.statusOf(info.failure)
+
+    private fun problemOf(info: OverlayInfo): String =
+        if (info.granted) "" else OverlayFailures.problemOf(info.failure)
 
     private fun dimension(info: OverlayInfo, value: Int): Int =
         if (info.granted) value.coerceIn(0, MAX_U16) else 0
