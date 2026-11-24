@@ -382,7 +382,7 @@ TEST_CASE("ADR-0112: jobs of someone else's DLL run through gs-exthost.exe the s
     std::string problem;
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     checkJobs(*module);
 
     JobWatch stranded;
@@ -399,7 +399,7 @@ TEST_CASE("ADR-0112: a text a DLL writes into the ring itself as a job's progres
     const std::unique_ptr<exthost::HostedModule> module =
         exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     JobWatch watched;
     const std::uint64_t running = module->startJob(jobIndex(*module, "count"), R"({"steps":200,"pause":20})",
                                                    watched.events());
@@ -454,7 +454,7 @@ TEST_CASE("ADR-0112: a transport or a source a DLL never declared is left out wh
     };
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     CHECK(callNode(*module, "forge", {textValue(exthost::ValueType::String, "transport"), numberValue(0.0),
                                       numberValue(1)})
               .value.number == 1);
@@ -532,7 +532,7 @@ TEST_CASE("ADR-0112: a job's end still reaches GameScrcpy when its output filled
     const std::unique_ptr<exthost::HostedModule> module =
         exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     Blocking blocking;
     REQUIRE(module->startJob(jobIndex(*module, "count"), R"({"steps":20,"output":1,"big":1})", blocking.events()) != 0);
     blocking.open();
@@ -547,7 +547,7 @@ TEST_CASE("ADR-0112: turning off an extension whose child keeps filling the chan
     std::string problem;
     std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     CHECK(callNodeRaw(*module, "forge", {textValue(exthost::ValueType::String, "overlay"), numberValue(0.0),
                                          numberValue(1000000.0)})
               .status != exthost::CallStatus::Ok);
@@ -721,7 +721,7 @@ TEST_CASE("ADR-0112: a frame tap in gs-exthost.exe gets its frames through a sha
     std::string problem;
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     checkTaps(*module);
 
     TapWatch watch;
@@ -738,7 +738,7 @@ TEST_CASE("ADR-0112: a frame tap in gs-exthost.exe gets its frames through a sha
         const std::scoped_lock lock(watch.mutex);
         CHECK(watch.overlays[1].empty());
     }
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     REQUIRE(callNode(*module, "tapReset").ok());
     CHECK(module->offerFrame(tap, frame));
     REQUIRE(eventually([&module] { return tapStats(*module)["frames"].get<int>() >= 1; }));
@@ -3002,7 +3002,7 @@ TEST_CASE("R9: when Windows ends gs-exthost.exe as the session ends, it is not a
     REQUIRE_MESSAGE(module != nullptr, problem);
     CHECK(callNodeRaw(*module, "exitWith", {numberValue(3)}).status != exthost::CallStatus::Ok);
     REQUIRE(eventually([&module] { return module->crashes() == 1; }));
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     CHECK(crashes == 1);
     CHECK(restarts == 1);
 }
@@ -3023,29 +3023,29 @@ TEST_CASE("gs-exthost.exe starts again after a crash, and three crashes within a
     REQUIRE_MESSAGE(module != nullptr, problem);
 
     crashOnce(*module, 1);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     CHECK(restarts == 1);
     CHECK(callNode(*module, "add", {numberValue(1), numberValue(1)}).value.number == 2.0);
 
     clock.advance(30s);
     crashOnce(*module, 2);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
 
     clock.advance(31s);
     crashOnce(*module, 3);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     CHECK(module->working());
     CHECK(restarts == 3);
     CHECK(stops == 0);
 
     clock.advance(1s);
     crashOnce(*module, 4);
-    CHECK_FALSE(module->waitReady(20s));
+    CHECK_FALSE(module->waitReady());
     CHECK_FALSE(module->working());
     REQUIRE(eventually([&stops] { return stops != 0; }));
     CHECK(stops == 1);
     CHECK(restarts == 3);
-    const exthost::CallResult after = callNode(*module, "add", {numberValue(1), numberValue(1)});
+    const exthost::CallResult after = callNodeRaw(*module, "add", {numberValue(1), numberValue(1)});
     CHECK(after.status == exthost::CallStatus::Unavailable);
     CHECK(module->openTouch(0, "phone") == 0);
 }
@@ -3327,7 +3327,7 @@ TEST_CASE("a hosted DLL that is not ready yet still starts, and says when it get
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
     const bool waiting = !module->ready();
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     CHECK(module->ready());
     if (waiting) {
         REQUIRE(eventually([&readies] { return readies.load() == 1; }));
@@ -3481,7 +3481,7 @@ TEST_CASE("R11: a step that outlives its frame budget is late, the instance keep
     };
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     CHECK(module->lateSteps() == 0);
 
     const std::uint64_t first =
@@ -3551,7 +3551,7 @@ TEST_CASE("R11: a step that never answers is a hang: its process is stopped and 
     };
     const std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    REQUIRE(module->waitReady(20s));
+    REQUIRE(module->waitReady());
     const std::uint64_t stuck =
         module->openInstance(exthost::InstanceKind::Attachment, 0, R"({"dx":0.1,"sleepMs":5000})", 1);
     REQUIRE(stuck != 0);
@@ -4047,7 +4047,7 @@ TEST_CASE("ADR-0112: a DLL's device functions reach GameScrcpy as requests with 
     };
     const std::unique_ptr<exthost::HostedModule> hosted = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(hosted != nullptr, problem);
-    REQUIRE(hosted->waitReady(30s));
+    REQUIRE(hosted->waitReady());
     const std::array<std::pair<exthost::Module*, DeviceCalls*>, 2> modules{
         {{loaded.get(), &insideCalls}, {hosted.get(), &outsideCalls}}};
     for (const auto& [module, calls] : modules) {
@@ -4169,7 +4169,7 @@ TEST_CASE("ADR-0112: a restricted DLL runs in gs-exthost.exe inside an AppContai
     std::string problem;
     std::unique_ptr<exthost::HostedModule> hosted = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(hosted != nullptr, problem);
-    REQUIRE(hosted->waitReady(30s));
+    REQUIRE(hosted->waitReady());
 
     const exthost::CallResult added = callNode(*hosted, "add", {numberValue(2), numberValue(3)});
     REQUIRE_MESSAGE(added.ok(), added.problem);
@@ -4196,7 +4196,7 @@ TEST_CASE("ADR-0112: a restricted DLL runs in gs-exthost.exe inside an AppContai
     exthost::HostedOptions trusted = hostedOptions(scratch);
     const std::unique_ptr<exthost::HostedModule> full = exthost::HostedModule::start(std::move(trusted), problem);
     REQUIRE_MESSAGE(full != nullptr, problem);
-    REQUIRE(full->waitReady(30s));
+    REQUIRE(full->waitReady());
     CHECK(callNode(*full, "openFile", {stringValue(utf8Of(scratch / "private/notes.txt"))}).value.number == 0.0);
 
     hosted.reset();
@@ -4254,7 +4254,7 @@ TEST_CASE("ADR-0112: a restricted DLL gets an AppContainer named after a SHA-256
     std::string problem;
     std::unique_ptr<exthost::HostedModule> hosted = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(hosted != nullptr, problem);
-    REQUIRE(hosted->waitReady(30s));
+    REQUIRE(hosted->waitReady());
 
     const std::string_view id = "gstest.paced";
     const gs::platform::Sha256Digest digest =
@@ -4303,7 +4303,7 @@ TEST_CASE("ADR-0112: a restricted DLL gets an AppContainer named after a SHA-256
     listen(trusted, full);
     const std::unique_ptr<exthost::HostedModule> fullRights = exthost::HostedModule::start(std::move(full), problem);
     REQUIRE_MESSAGE(fullRights != nullptr, problem);
-    REQUIRE(fullRights->waitReady(30s));
+    REQUIRE(fullRights->waitReady());
     CHECK(callNode(*fullRights, "environment", {stringValue("GS_TEST_SECRET")}).value.text == "leak");
     flood(*fullRights);
     {

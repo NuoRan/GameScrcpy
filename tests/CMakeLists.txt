@@ -25,8 +25,12 @@ if(GS_POWERSHELL)
 endif()
 
 function(gs_add_unit_test name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBRARIES")
-    add_executable(${name} unit/main.cpp ${arg_SOURCES})
+    cmake_parse_arguments(PARSE_ARGV 1 arg "OWNS_MAIN" "" "SOURCES;LIBRARIES")
+    if(arg_OWNS_MAIN)
+        add_executable(${name} ${arg_SOURCES})
+    else()
+        add_executable(${name} unit/main.cpp ${arg_SOURCES})
+    endif()
     target_link_libraries(${name} PRIVATE gs::doctest ${arg_LIBRARIES})
     gs_apply_compiler_policy(${name})
     add_test(NAME ${name} COMMAND ${name})
@@ -470,7 +474,9 @@ add_test(NAME gs_vision_fixtures_current
 
 if(GS_BUILD_APP)
     gs_add_unit_test(gs_app_tests
+        OWNS_MAIN
         SOURCES
+            unit/app/main.cpp
             unit/adb/FakeAdbServer.h
             unit/app/AiAssistantTests.cpp
             unit/app/AiChatsTests.cpp
@@ -994,13 +1000,6 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/UiStallProbe.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/UiStallProbe.h"
     )
-    set(GS_APP_TESTS_DATA_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-data/gs_app_tests")
-    add_test(NAME gs_app_tests_clean_data COMMAND "${CMAKE_COMMAND}" -E rm -rf "${GS_APP_TESTS_DATA_DIR}")
-    set_tests_properties(gs_app_tests_clean_data PROPERTIES FIXTURES_SETUP gs_app_tests_data)
-    set_tests_properties(gs_app_tests PROPERTIES
-        FIXTURES_REQUIRED gs_app_tests_data
-        ENVIRONMENT_MODIFICATION "GS_DATA_DIR=set:${GS_APP_TESTS_DATA_DIR}")
-
     find_package(Qt6 6.10 REQUIRED COMPONENTS QuickTest)
     file(TO_CMAKE_PATH "$ENV{SystemRoot}/Fonts" GS_SYSTEM_FONTS)
     set(GS_QT_TEST_ENVIRONMENT

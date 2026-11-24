@@ -2072,13 +2072,13 @@ int HostedModule::crashes() const
     return m_impl->crashCount;
 }
 
-bool HostedModule::waitReady(std::chrono::milliseconds limit) const
+bool HostedModule::waitReady(std::optional<std::chrono::milliseconds> limit) const
 {
     std::unique_lock lock(m_impl->mutex);
     const auto announcedReady = [this] {
         return m_impl->state == Impl::State::Ready && m_impl->announced == m_impl->generation;
     };
-    m_impl->changed.wait_for(lock, limit,
+    m_impl->changed.wait_for(lock, limit.value_or(m_impl->options.startLimit),
                              [this, &announcedReady] { return announcedReady() || m_impl->state == Impl::State::Stopped; });
     return announcedReady();
 }
