@@ -160,6 +160,14 @@ std::optional<Advice> FailureAdvice::forRefusal(protocol::ErrorCode code, std::s
         return Advice{tr("The network is too slow for the full picture"),
                       tr("To keep the delay low, the resolution or the frame rate was lowered. It comes back by "
                          "itself once the network recovers.")};
+    case protocol::ErrorCode::ChannelUnavailable:
+        return Advice{tr("Part of the phone cannot be used"),
+                      tr("Something on the phone could not be reached or opened, so that part is left out. It works "
+                         "again once the phone allows it and you connect again; the log tells what it was.")};
+    case protocol::ErrorCode::PermissionDenied:
+        return Advice{tr("The phone did not allow a setting"),
+                      tr("A setting on the phone was refused, so it stays as it is. Allow it on the phone and connect "
+                         "again.")};
     default:
         return std::nullopt;
     }

@@ -200,7 +200,6 @@ TEST_CASE("refused clipboard access and failed audio capture are explained, othe
     const auto failed = FailureAdvice::forAudioStatus(protocol::AudioStatus::CaptureFailed);
     REQUIRE(failed);
     CHECK(failed->problem == audio->problem);
-    CHECK_FALSE(FailureAdvice::forRefusal(protocol::ErrorCode::PermissionDenied, "Xiaomi"));
     CHECK_FALSE(FailureAdvice::forRefusal(protocol::ErrorCode::EncoderFailure, "Xiaomi"));
 }
 
@@ -211,4 +210,17 @@ TEST_CASE("quality given up for a slow network is explained, and its return need
     CHECK(reduced->problem.contains(QStringLiteral("network")));
     CHECK(reduced->action.contains(QStringLiteral("comes back by itself")));
     CHECK_FALSE(FailureAdvice::forRefusal(protocol::ErrorCode::VideoRestored, "Google"));
+}
+
+TEST_CASE("R11: a part of the phone that cannot be reached, or a setting it refused, is explained")
+{
+    const auto missing = FailureAdvice::forRefusal(protocol::ErrorCode::ChannelUnavailable, "Google");
+    REQUIRE(missing);
+    CHECK_FALSE(missing->problem.isEmpty());
+    CHECK_FALSE(missing->action.isEmpty());
+    const auto refused = FailureAdvice::forRefusal(protocol::ErrorCode::PermissionDenied, "Xiaomi");
+    REQUIRE(refused);
+    CHECK_FALSE(refused->problem.isEmpty());
+    CHECK_FALSE(refused->action.isEmpty());
+    CHECK(missing->problem != refused->problem);
 }
