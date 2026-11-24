@@ -9,7 +9,7 @@ T.Control {
 
     property var model: []
     property int currentIndex: 0
-    default property alias footer: bottom.data
+    default property alias footer: bottomItems.data
 
     signal activated(int index)
 
@@ -21,7 +21,7 @@ T.Control {
     }
 
     implicitWidth: Theme.size.navRail
-    implicitHeight: top.implicitHeight + bottom.implicitHeight + topPadding + bottomPadding
+    implicitHeight: topItems.implicitHeight + bottomItems.implicitHeight + topPadding + bottomPadding
     topPadding: Theme.space.sm
     bottomPadding: Theme.space.md
     focusPolicy: Qt.StrongFocus
@@ -33,7 +33,7 @@ T.Control {
 
     contentItem: Item {
         Column {
-            id: top
+            id: topItems
 
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: Theme.space.xs
@@ -66,7 +66,7 @@ T.Control {
 
             visible: target !== null
             x: -control.leftPadding
-            y: target ? top.y + target.y + (target.height - height) / 2 : 0
+            y: target ? topItems.y + target.y + (target.height - height) / 2 : 0
             width: Theme.size.navIndicatorWidth
             height: Theme.size.navIndicatorHeight
             radius: width / 2
@@ -82,7 +82,7 @@ T.Control {
         }
 
         Column {
-            id: bottom
+            id: bottomItems
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom

@@ -277,12 +277,12 @@ SettingCard {
         property string placeholder
         property bool wide: false
 
-        function shown(stored: var): string {
+        function textOf(stored: var): string {
             return stored === undefined ? "" : String(stored)
         }
 
         function submit(entered: string) {
-            if (entered === row.shown(row.value))
+            if (entered === row.textOf(row.value))
                 return
             if (!row.commit(entered.trim()))
                 field.errorText = qsTr("Could not save this text")
@@ -297,7 +297,7 @@ SettingCard {
             implicitWidth: row.wide ? Theme.size.captureField : Theme.size.fieldWidth
             maximumLength: row.entry && row.entry.maxLength > 0 ? row.entry.maxLength : 2048
             placeholderText: row.placeholder
-            value: row.shown(row.value)
+            value: row.textOf(row.value)
             Accessible.name: row.title
             onEdited: entered => row.submit(entered)
             Keys.onEscapePressed: field.revert()
@@ -309,12 +309,12 @@ SettingCard {
 
         property bool asked: false
 
-        function shown(stored: var): string {
+        function textOf(stored: var): string {
             return stored === undefined ? "" : String(stored)
         }
 
         function submit(entered: string) {
-            if (entered === chooser.shown(chooser.value))
+            if (entered === chooser.textOf(chooser.value))
                 return
             if (!chooser.commit(entered.trim()))
                 modelField.errorText = qsTr("Could not save this text")
@@ -358,7 +358,7 @@ SettingCard {
             placeholderText: card.external ? qsTr("One of the models the extension lists")
                              : card.service === "anthropic" ? qsTr("For example claude-sonnet-4-5")
                                                             : qsTr("For example gpt-4.1 or deepseek-chat")
-            value: chooser.shown(chooser.value)
+            value: chooser.textOf(chooser.value)
             Accessible.name: chooser.title
             onEdited: entered => chooser.submit(entered)
             Keys.onEscapePressed: modelField.revert()

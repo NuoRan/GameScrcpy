@@ -13,7 +13,7 @@ FocusScope {
     property string valueRole: ""
     property int currentIndex: 0
     property string shownText
-    property int focusPolicy: Qt.StrongFocus
+    focusPolicy: Qt.StrongFocus
     property real leftPadding: Theme.space.md
     property real rightPadding: Theme.space.md + Theme.size.iconSmall + Theme.space.sm
     property int highlighted: 0
@@ -95,7 +95,6 @@ FocusScope {
     width: implicitWidth
     height: implicitHeight
     opacity: enabled ? 1 : Theme.disabledOpacity
-    activeFocusOnTab: focusPolicy === Qt.StrongFocus || focusPolicy === Qt.TabFocus
     onActiveFocusChanged: {
         if (!activeFocus)
             control.focusedByPointer = false

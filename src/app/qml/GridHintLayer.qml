@@ -5,7 +5,7 @@ import GameScrcpy.Theme
 import GameScrcpy.App
 
 Item {
-    id: layer
+    id: hintLayer
 
     property var keyHints: []
     property var liveControls: []
@@ -23,19 +23,19 @@ Item {
     KeyHintLayer {
         objectName: "gridKeyHints"
         anchors.fill: parent
-        hints: layer.keyHints
-        live: layer.liveControls
-        aiming: layer.aimingControls
-        picture: layer.pictureRect
-        shown: layer.hintsShown
+        hints: hintLayer.keyHints
+        live: hintLayer.liveControls
+        aiming: hintLayer.aimingControls
+        picture: hintLayer.pictureRect
+        shown: hintLayer.hintsShown
         restingOpacity: AppSettings.values["keymap.hintOpacity"] / 100
         intro: AppSettings.values["keymap.hintIntro"] !== false
         introDuration: AppSettings.values["keymap.hintIntroMs"]
-        introKey: layer.profileKey
+        introKey: hintLayer.profileKey
     }
 
     ActionWheelView {
-        wheel: layer.actionWheel
-        picture: layer.pictureRect
+        wheel: hintLayer.actionWheel
+        picture: hintLayer.pictureRect
     }
 }

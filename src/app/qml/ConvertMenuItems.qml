@@ -19,21 +19,21 @@ Instantiator {
     model: items.choices.length
 
     delegate: MenuItem {
-        id: choice
+        id: converterChoice
 
         required property int index
-        readonly property var converter: items.choices[choice.index] ?? null
+        readonly property var converter: items.choices[converterChoice.index] ?? null
 
         objectName: "convertExport"
         visible: items.shown
         enabled: items.usable
         height: visible ? implicitHeight : 0
         iconName: "share"
-        text: choice.converter !== null ? qsTr("Export as %1…").arg(choice.converter.title) : ""
-        shortcut: choice.converter !== null ? choice.converter.extensionName : ""
+        text: converterChoice.converter !== null ? qsTr("Export as %1…").arg(converterChoice.converter.title) : ""
+        shortcut: converterChoice.converter !== null ? converterChoice.converter.extensionName : ""
         onTriggered: {
-            if (choice.converter !== null)
-                items.picked(choice.converter)
+            if (converterChoice.converter !== null)
+                items.picked(converterChoice.converter)
         }
     }
 

@@ -70,15 +70,15 @@ Window {
         id: chrome
 
         window: root
-        titleBar: titleBar
-        minimizeButton: titleBar.minimizeButton
-        maximizeButton: titleBar.maximizeButton
-        closeButton: titleBar.closeButton
+        titleBar: titleBarItem
+        minimizeButton: titleBarItem.minimizeButton
+        maximizeButton: titleBarItem.maximizeButton
+        closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
     }
 
     TitleBar {
-        id: titleBar
+        id: titleBarItem
 
         window: root
         anchors.left: parent.left
@@ -91,7 +91,7 @@ Window {
 
         objectName: "aiWindowSidebar"
         anchors.left: parent.left
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
         width: Theme.size.aiWindowSidebar
         color: Theme.colors.bgRaised
@@ -238,7 +238,7 @@ Window {
 
         anchors.left: sidebar.right
         anchors.right: parent.right
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
 
         Item {

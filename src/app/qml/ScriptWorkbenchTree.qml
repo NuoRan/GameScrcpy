@@ -191,7 +191,7 @@ Item {
         anchors.right: parent.right
         anchors.top: tree.adding ? nameField.bottom : heading.bottom
         anchors.topMargin: tree.adding ? Theme.space.xs : 0
-        anchors.bottom: footer.top
+        anchors.bottom: treeFooter.top
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: tree.bench.files
@@ -340,7 +340,7 @@ Item {
     }
 
     Item {
-        id: footer
+        id: treeFooter
 
         anchors.bottom: parent.bottom
         width: parent.width

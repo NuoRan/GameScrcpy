@@ -706,15 +706,15 @@ Window {
     WindowChrome {
         id: chrome
         window: root
-        titleBar: titleBar
-        minimizeButton: titleBar.minimizeButton
-        maximizeButton: titleBar.maximizeButton
-        closeButton: titleBar.closeButton
+        titleBar: titleBarItem
+        minimizeButton: titleBarItem.minimizeButton
+        maximizeButton: titleBarItem.maximizeButton
+        closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
     }
 
     TitleBar {
-        id: titleBar
+        id: titleBarItem
         window: root
         anchors.left: parent.left
         anchors.right: parent.right
@@ -725,7 +725,7 @@ Window {
         id: rail
 
         anchors.left: parent.left
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
         model: [
             { text: qsTr("Devices"), icon: "smartphone" },
@@ -810,7 +810,7 @@ Window {
         id: panel
 
         anchors.left: rail.right
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
@@ -1278,7 +1278,7 @@ Window {
 
         anchors.left: rail.left
         anchors.right: parent.right
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         anchors.bottom: parent.bottom
         objectName: "extensionTour"
         tourKey: extensionTour.entry !== null ? extensionTour.entry.key : ""

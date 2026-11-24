@@ -21,7 +21,7 @@ Item {
     property real startValue: 0
     property bool dragged: false
     property bool focusedByPointer: false
-    property int focusPolicy: Qt.StrongFocus
+    focusPolicy: Qt.StrongFocus
 
     readonly property real ratio: to === from ? 0 : Math.max(0, Math.min(1, (value - from) / (to - from)))
     readonly property real position: control.pressed ? control.draft : ratio
@@ -45,7 +45,6 @@ Item {
     implicitHeight: ticks.length > 0 ? Theme.size.sliderTicked : Theme.size.control
     width: implicitWidth
     height: implicitHeight
-    activeFocusOnTab: (control.focusPolicy & Qt.TabFocus) === Qt.TabFocus
     opacity: enabled ? 1 : Theme.disabledOpacity
     onActiveFocusChanged: {
         if (!activeFocus)

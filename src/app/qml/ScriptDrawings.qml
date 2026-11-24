@@ -4,13 +4,13 @@ import QtQuick
 import GameScrcpy.Theme
 
 Item {
-    id: layer
+    id: drawingLayer
 
     property rect picture
     property var progress: []
 
     function draw(id: string, shown: var) {
-        layer.erase(id)
+        drawingLayer.erase(id)
         drawings.append({
             drawingId: id,
             group: "",
@@ -54,12 +54,12 @@ Item {
             if (next === undefined) {
                 drawings.remove(i)
             } else {
-                drawings.set(i, layer.rowOf(entry.drawingId, group, next))
+                drawings.set(i, drawingLayer.rowOf(entry.drawingId, group, next))
                 wanted.delete(entry.drawingId)
             }
         }
         for (const [id, shape] of wanted)
-            drawings.append(layer.rowOf(id, group, shape))
+            drawings.append(drawingLayer.rowOf(id, group, shape))
     }
 
     function rowOf(id: string, group: string, shown: var): var {
@@ -79,13 +79,13 @@ Item {
     }
 
     function setProgress(source: string, title: string, value: real) {
-        const next = layer.progress.filter(card => card.source !== source)
+        const next = drawingLayer.progress.filter(card => card.source !== source)
         next.push({ source: source, title: title, value: Math.max(0, Math.min(1, value)) })
-        layer.progress = next
+        drawingLayer.progress = next
     }
 
     function clearProgress(source: string) {
-        layer.progress = layer.progress.filter(card => card.source !== source)
+        drawingLayer.progress = drawingLayer.progress.filter(card => card.source !== source)
     }
 
     function colorOf(tone: string): color {
@@ -130,10 +130,10 @@ Item {
             readonly property bool area: shape.kind === "box" || shape.kind === "image"
             readonly property bool line: shape.kind === "line"
 
-            x: layer.picture.x + shape.fx * layer.picture.width - (shape.mark ? ring.width / 2 : 0)
-            y: layer.picture.y + shape.fy * layer.picture.height - (shape.mark ? ring.height / 2 : 0)
-            width: shape.area ? shape.fw * layer.picture.width : shape.mark ? ring.width : tag.width
-            height: shape.area ? shape.fh * layer.picture.height : shape.mark ? ring.height : tag.height
+            x: drawingLayer.picture.x + shape.fx * drawingLayer.picture.width - (shape.mark ? ring.width / 2 : 0)
+            y: drawingLayer.picture.y + shape.fy * drawingLayer.picture.height - (shape.mark ? ring.height / 2 : 0)
+            width: shape.area ? shape.fw * drawingLayer.picture.width : shape.mark ? ring.width : tag.width
+            height: shape.area ? shape.fh * drawingLayer.picture.height : shape.mark ? ring.height : tag.height
 
             Image {
                 anchors.fill: parent
@@ -150,14 +150,14 @@ Item {
                 visible: shape.area
                 color: "transparent"
                 border.width: shape.kind === "image" ? Theme.size.stroke : 2
-                border.color: layer.colorOf(shape.tone)
+                border.color: drawingLayer.colorOf(shape.tone)
             }
 
             Rectangle {
                 id: stroke
 
-                readonly property real dx: shape.fw * layer.picture.width
-                readonly property real dy: shape.fh * layer.picture.height
+                readonly property real dx: shape.fw * drawingLayer.picture.width
+                readonly property real dy: shape.fh * drawingLayer.picture.height
 
                 objectName: "scriptDrawingLine"
                 visible: shape.line
@@ -167,7 +167,7 @@ Item {
                 transformOrigin: Item.Left
                 rotation: Math.atan2(stroke.dy, stroke.dx) * 180 / Math.PI
                 antialiasing: true
-                color: layer.colorOf(shape.tone)
+                color: drawingLayer.colorOf(shape.tone)
             }
 
             Rectangle {
@@ -179,14 +179,14 @@ Item {
                 radius: width / 2
                 color: "transparent"
                 border.width: Theme.space.xxs
-                border.color: layer.colorOf(shape.tone)
+                border.color: drawingLayer.colorOf(shape.tone)
 
                 Rectangle {
                     anchors.centerIn: parent
                     width: Theme.space.xs
                     height: Theme.space.xs
                     radius: width / 2
-                    color: layer.colorOf(shape.tone)
+                    color: drawingLayer.colorOf(shape.tone)
                 }
             }
 
@@ -208,7 +208,7 @@ Item {
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: shape.tagText
-                    color: layer.colorOf(shape.tone)
+                    color: drawingLayer.colorOf(shape.tone)
                     font.pixelSize: Theme.type.caption.size
                 }
             }
@@ -217,14 +217,14 @@ Item {
 
     Column {
         objectName: "scriptProgress"
-        x: layer.picture.x + (layer.picture.width - width) / 2
-        y: layer.picture.y + Theme.space.md
-        width: Math.min(layer.picture.width - 2 * Theme.space.lg, Theme.size.infoBubble)
+        x: drawingLayer.picture.x + (drawingLayer.picture.width - width) / 2
+        y: drawingLayer.picture.y + Theme.space.md
+        width: Math.min(drawingLayer.picture.width - 2 * Theme.space.lg, Theme.size.infoBubble)
         spacing: Theme.space.xs
-        visible: layer.progress.length > 0
+        visible: drawingLayer.progress.length > 0
 
         Repeater {
-            model: layer.progress
+            model: drawingLayer.progress
 
             delegate: Rectangle {
                 id: card

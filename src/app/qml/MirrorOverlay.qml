@@ -29,7 +29,7 @@ Item {
     property rect cropBox: Qt.rect(0, 0, 1, 1)
     property bool toolbarPinned: false
     property bool titleFixed: true
-    readonly property int fixedTitleHeight: titleBar.titleHeight
+    readonly property int fixedTitleHeight: titleBarItem.titleHeight
     property int reservedTop: 0
     readonly property string toolbarMode: AppSettings.values["display.toolbar"]
     readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"]
@@ -37,9 +37,9 @@ Item {
     readonly property real captionsWidth: fullScreen ? 0 : captions.width
     readonly property real titleStatusWidth: (titleStatus.visible ? titleStatus.width + Theme.space.xs : 0)
                                              + (titleWidgets.visible ? titleWidgets.width + Theme.space.xs : 0)
-    readonly property bool pinnedTwoRows: width < toolbar.implicitWidth + captionsWidth + titleStatusWidth
+    readonly property bool pinnedTwoRows: width < floatingToolbar.implicitWidth + captionsWidth + titleStatusWidth
                                                   + Theme.space.x6l + 2 * Theme.space.lg
-    readonly property int pinnedBarHeight: pinnedTwoRows ? titleBar.titleHeight + Theme.size.toolbar
+    readonly property int pinnedBarHeight: pinnedTwoRows ? titleBarItem.titleHeight + Theme.size.toolbar
                                                          : Theme.size.toolbar
     property bool keymap: true
     property bool cameraLocked: false
@@ -71,7 +71,7 @@ Item {
     readonly property bool editing: editor !== null
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool playing: !editing || trying
-    readonly property int editingTop: titleBar.titleHeight + Theme.size.workbenchBar
+    readonly property int editingTop: titleBarItem.titleHeight + Theme.size.workbenchBar
     readonly property int editingRight: Theme.size.workbenchSidebar
     readonly property KeymapEditor keymapItem: keymapEditorLoader.item as KeymapEditor
     readonly property int editingBottom: keymapItem !== null ? keymapItem.toolsRoom
@@ -255,12 +255,12 @@ Item {
 
     function revealToolbar() {
         if (!editing)
-            toolbar.reveal()
+            floatingToolbar.reveal()
     }
 
     function revealFromTitle() {
         if (!editing && !mini && !cameraLocked && !toolbarPinned && toolbarMode === "dwell")
-            toolbar.reveal()
+            floatingToolbar.reveal()
     }
 
     function confirmClose() {
@@ -294,15 +294,15 @@ Item {
     }
 
     function toggleToolbar() {
-        if (toolbar.shown)
-            toolbar.conceal()
+        if (floatingToolbar.shown)
+            floatingToolbar.conceal()
         else
-            toolbar.reveal()
+            floatingToolbar.reveal()
     }
 
     onToolbarPinnedChanged: {
         if (toolbarPinned)
-            toolbar.reveal()
+            floatingToolbar.reveal()
     }
 
     onEditingChanged: {
@@ -334,7 +334,7 @@ Item {
         internal.attachChrome()
         internal.hintFirstRun()
         if (toolbarPinned)
-            toolbar.reveal()
+            floatingToolbar.reveal()
     }
 
     QtObject {
@@ -370,7 +370,7 @@ Item {
             chrome.window = overlay.Window.window
             chromeAttached = chrome.attach()
             if (chromeAttached) {
-                chrome.setHitTestVisible(toolbar, true)
+                chrome.setHitTestVisible(floatingToolbar, true)
                 chrome.setHitTestVisible(titleStatus, true)
             }
         }
@@ -379,10 +379,10 @@ Item {
     WindowChrome {
         id: chrome
 
-        titleBar: titleBar
-        minimizeButton: minimizeButton
-        maximizeButton: maximizeButton
-        closeButton: closeButton
+        titleBar: titleBarItem
+        minimizeButton: minimizeCaption
+        maximizeButton: maximizeCaption
+        closeButton: closeCaption
         darkMode: Theme.dark
     }
 
@@ -766,8 +766,8 @@ Item {
 
     ToolbarRevealArea {
         anchors.fill: parent
-        toolbar: toolbar
-        zoneTop: titleBar.fixedRow ? titleBar.height : 0
+        toolbar: floatingToolbar
+        zoneTop: titleBarItem.fixedRow ? titleBarItem.height : 0
         active: !overlay.cameraLocked && !overlay.toolbarPinned && overlay.toolbarMode === "dwell" && !overlay.mini
                 && !overlay.editing
     }
@@ -790,10 +790,10 @@ Item {
     }
 
     Item {
-        id: titleBar
+        id: titleBarItem
 
         readonly property bool shown: !overlay.mini && (overlay.editing || overlay.toolbarPinned
-                                                        || ((toolbar.shown || overlay.titleFixed) && !overlay.fullScreen))
+                                                        || ((floatingToolbar.shown || overlay.titleFixed) && !overlay.fullScreen))
         readonly property bool fixedRow: overlay.titleFixed && !overlay.toolbarPinned && !overlay.editing
                                          && !overlay.fullScreen
         readonly property bool pinnedRow: overlay.toolbarPinned && !overlay.pinnedTwoRows && !overlay.editing
@@ -818,7 +818,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             visible: !overlay.toolbarPinned || overlay.editing
-            color: overlay.editing || titleBar.fixedRow ? Theme.colors.bgBase
+            color: overlay.editing || titleBarItem.fixedRow ? Theme.colors.bgBase
                  : Theme.reducedTransparency ? Theme.colors.bgElevated : Theme.colors.bgFrosted
 
             Rectangle {
@@ -826,7 +826,7 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: Theme.size.stroke
-                visible: titleBar.fixedRow
+                visible: titleBarItem.fixedRow
                 color: Theme.colors.strokeSubtle
             }
         }
@@ -834,7 +834,7 @@ Item {
         Text {
             anchors.left: parent.left
             anchors.leftMargin: Theme.space.lg
-            width: Math.max(0, (titleBar.pinnedRow ? toolbar.x : titleWidgets.visible ? titleWidgets.x
+            width: Math.max(0, (titleBarItem.pinnedRow ? floatingToolbar.x : titleWidgets.visible ? titleWidgets.x
                                   : titleStatus.visible ? titleStatus.x : captions.x) - x - Theme.space.md)
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
@@ -858,7 +858,7 @@ Item {
             anchors.rightMargin: Theme.space.xs
             anchors.verticalCenter: parent.verticalCenter
             flat: true
-            visible: titleBar.statusRow && !overlay.mini && overlay.capsuleMode !== "hidden" && hasContent
+            visible: titleBarItem.statusRow && !overlay.mini && overlay.capsuleMode !== "hidden" && hasContent
             framesPerSecond: overlay.framesPerSecond
             latencyMs: overlay.latencyMs
             transport: overlay.transport
@@ -901,7 +901,7 @@ Item {
             anchors.right: titleStatus.visible ? titleStatus.left : captions.left
             anchors.rightMargin: Theme.space.xs
             anchors.verticalCenter: parent.verticalCenter
-            visible: titleBar.statusRow && !overlay.mini && overlay.capsuleMode !== "hidden"
+            visible: titleBarItem.statusRow && !overlay.mini && overlay.capsuleMode !== "hidden"
                      && overlay.statusWidgets.length > 0
             flat: true
             widgets: overlay.statusWidgets
@@ -916,7 +916,7 @@ Item {
             visible: !overlay.fullScreen
 
             CaptionButton {
-                id: minimizeButton
+                id: minimizeCaption
 
                 glyph: "\uE921"
                 description: qsTr("Minimize")
@@ -924,7 +924,7 @@ Item {
             }
 
             CaptionButton {
-                id: maximizeButton
+                id: maximizeCaption
 
                 glyph: overlay.Window.visibility === Window.Maximized ? "\uE923" : "\uE922"
                 description: overlay.Window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
@@ -937,7 +937,7 @@ Item {
             }
 
             CaptionButton {
-                id: closeButton
+                id: closeCaption
 
                 glyph: "\uE8BB"
                 destructive: true
@@ -948,7 +948,7 @@ Item {
     }
 
     FloatingToolbar {
-        id: toolbar
+        id: floatingToolbar
 
         readonly property int buttons: overlay.toolbarButtons.length
         readonly property bool compact: overlay.width < internal.fullToolbarWidth + 2 * Theme.space.sm
@@ -974,8 +974,8 @@ Item {
         }
         y: {
             if (overlay.toolbarPinned)
-                return overlay.pinnedTwoRows ? titleBar.titleHeight : (Theme.size.toolbar - height) / 2
-            return overlay.fullScreen ? Theme.space.md : titleBar.height + Theme.space.xs
+                return overlay.pinnedTwoRows ? titleBarItem.titleHeight : (Theme.size.toolbar - height) / 2
+            return overlay.fullScreen ? Theme.space.md : titleBarItem.height + Theme.space.xs
         }
         flat: overlay.toolbarPinned
         pinned: overlay.toolbarPinned || keymapMenu.visible || rotateMenu.visible || turnMenu.visible
@@ -1212,13 +1212,13 @@ Item {
         CommandButton { id: homeButton; commandState: homeCommand; fallbackIcon: "house" }
         CommandButton { id: appSwitchButton; commandState: appSwitchCommand; fallbackIcon: "square" }
 
-        ToolbarSeparator { visible: !toolbar.tight }
+        ToolbarSeparator { visible: !floatingToolbar.tight }
 
         ToolbarButton {
             id: rotateButton
 
             objectName: "rotateButton"
-            visible: !toolbar.tight
+            visible: !floatingToolbar.tight
             iconName: "rotate-cw"
             text: overlay.noPicture ? qsTr("How the phone is held")
                                     : overlay.captureCard ? qsTr("Which way the phone turns") : qsTr("Orientation")
@@ -1270,12 +1270,12 @@ Item {
             }
         }
 
-        CommandButton { id: screenButton; commandState: screenCommand; fallbackIcon: "power"; visible: !toolbar.compact }
+        CommandButton { id: screenButton; commandState: screenCommand; fallbackIcon: "power"; visible: !floatingToolbar.compact }
 
         ToolbarButton {
             id: volumeButton
 
-            visible: !toolbar.tight
+            visible: !floatingToolbar.tight
             iconName: muteCommand.checked ? "volume-x" : "volume-2"
             text: qsTr("Volume")
             enabled: muteCommand.enabled
@@ -1331,7 +1331,7 @@ Item {
             id: tasksButton
 
             objectName: "tasksButton"
-            visible: !toolbar.tight
+            visible: !floatingToolbar.tight
             iconName: "bot"
             text: overlay.taskRuns.length > 0 ? qsTr("Tasks: %n running", "", overlay.taskRuns.length) : qsTr("Tasks")
             selected: tasksMenu.visible || overlay.taskRuns.length > 0
@@ -1397,7 +1397,7 @@ Item {
             id: recordButton
 
             objectName: "recordButton"
-            visible: !toolbar.tight
+            visible: !floatingToolbar.tight
             text: recordCommand.title
             shortcut: recordCommand.shortcut
             enabled: recordCommand.enabled
@@ -1418,7 +1418,7 @@ Item {
             id: extensionPanelsButton
 
             objectName: "extensionPanelsButton"
-            visible: !toolbar.tight && overlay.sidePanels.length > 0
+            visible: !floatingToolbar.tight && overlay.sidePanels.length > 0
             iconName: "puzzle"
             text: qsTr("Extension panels")
             selected: extensionSide.shown || panelsMenu.visible
@@ -1464,7 +1464,7 @@ Item {
         }
 
         Repeater {
-            model: toolbar.tight ? 0 : overlay.toolbarButtons.length
+            model: floatingToolbar.tight ? 0 : overlay.toolbarButtons.length
 
             delegate: UiToolbarButton {
                 id: extensionButton
@@ -1477,11 +1477,11 @@ Item {
 
         ToolbarSeparator {}
 
-        CommandButton { id: diagnosticsButton; commandState: diagnosticsCommand; fallbackIcon: "activity"; visible: !toolbar.compact }
+        CommandButton { id: diagnosticsButton; commandState: diagnosticsCommand; fallbackIcon: "activity"; visible: !floatingToolbar.compact }
         CommandButton {
             id: fullScreenButton
 
-            visible: !toolbar.tight
+            visible: !floatingToolbar.tight
             commandState: fullScreenCommand
             fallbackIcon: "maximize-2"
             checkedIcon: "minimize-2"
@@ -1507,54 +1507,54 @@ Item {
                 x: moreButton.width - width
                 y: moreButton.height + Theme.space.xs
 
-                CommandMenuItem { commandState: screenCommand; visible: toolbar.compact && commandState.enabled }
-                CommandMenuItem { commandState: diagnosticsCommand; visible: toolbar.compact && commandState.enabled }
-                CommandMenuItem { commandState: fullScreenCommand; visible: toolbar.tight && commandState.enabled }
-                CommandMenuItem { commandState: muteCommand; visible: toolbar.tight && commandState.enabled }
+                CommandMenuItem { commandState: screenCommand; visible: floatingToolbar.compact && commandState.enabled }
+                CommandMenuItem { commandState: diagnosticsCommand; visible: floatingToolbar.compact && commandState.enabled }
+                CommandMenuItem { commandState: fullScreenCommand; visible: floatingToolbar.tight && commandState.enabled }
+                CommandMenuItem { commandState: muteCommand; visible: floatingToolbar.tight && commandState.enabled }
                 MenuItem {
-                    visible: toolbar.tight
+                    visible: floatingToolbar.tight
                     height: visible ? implicitHeight : 0
                     iconName: "pin"
                     text: overlay.toolbarPinned ? qsTr("Unpin the toolbar") : qsTr("Pin the toolbar above the picture")
                     onTriggered: AppSettings.setValue("display.toolbar", overlay.toolbarPinned ? "dwell" : "pinned")
                 }
-                MenuLabel { text: qsTr("Orientation"); visible: toolbar.tight && rotateButton.enabled && !overlay.noPicture }
-                CommandMenuItem { commandState: followCommand; choice: true; visible: toolbar.tight && commandState.enabled }
+                MenuLabel { text: qsTr("Orientation"); visible: floatingToolbar.tight && rotateButton.enabled && !overlay.noPicture }
+                CommandMenuItem { commandState: followCommand; choice: true; visible: floatingToolbar.tight && commandState.enabled }
                 CommandMenuItem {
                     commandState: portraitCommand
                     choice: true
-                    visible: toolbar.tight && commandState.enabled
+                    visible: floatingToolbar.tight && commandState.enabled
                 }
                 CommandMenuItem {
                     commandState: landscapeCommand
                     choice: true
-                    visible: toolbar.tight && commandState.enabled
+                    visible: floatingToolbar.tight && commandState.enabled
                 }
-                MenuLabel { text: qsTr("How the phone is held"); visible: toolbar.tight && overlay.noPicture }
-                TurnChoice { turn: 0; text: qsTr("Portrait"); visible: toolbar.tight && overlay.noPicture }
+                MenuLabel { text: qsTr("How the phone is held"); visible: floatingToolbar.tight && overlay.noPicture }
+                TurnChoice { turn: 0; text: qsTr("Portrait"); visible: floatingToolbar.tight && overlay.noPicture }
                 TurnChoice {
                     turn: 1
                     text: qsTr("Landscape (turned left)")
-                    visible: toolbar.tight && overlay.noPicture
+                    visible: floatingToolbar.tight && overlay.noPicture
                 }
                 TurnChoice {
                     turn: 2
                     text: qsTr("Landscape (turned right)")
-                    visible: toolbar.tight && overlay.noPicture
+                    visible: floatingToolbar.tight && overlay.noPicture
                 }
                 MenuLabel {
                     text: qsTr("When the picture is landscape, the phone is")
-                    visible: toolbar.tight && overlay.captureCard
+                    visible: floatingToolbar.tight && overlay.captureCard
                 }
                 TurnChoice {
                     turn: 1
                     text: qsTr("Landscape (turned left)")
-                    visible: toolbar.tight && overlay.captureCard
+                    visible: floatingToolbar.tight && overlay.captureCard
                 }
                 TurnChoice {
                     turn: 2
                     text: qsTr("Landscape (turned right)")
-                    visible: toolbar.tight && overlay.captureCard
+                    visible: floatingToolbar.tight && overlay.captureCard
                 }
                 MenuLabel { text: qsTr("Status capsule") }
                 CapsuleChoice { mode: "auto"; text: qsTr("Automatic") }
@@ -1578,7 +1578,7 @@ Item {
                 }
                 MenuItem {
                     objectName: "tasksInMore"
-                    visible: toolbar.tight
+                    visible: floatingToolbar.tight
                     height: visible ? implicitHeight : 0
                     iconName: "bot"
                     text: qsTr("Tasks…")
@@ -1587,7 +1587,7 @@ Item {
                 CommandMenuItem {
                     objectName: "recordInMore"
                     commandState: recordCommand
-                    visible: toolbar.tight && commandState.enabled
+                    visible: floatingToolbar.tight && commandState.enabled
                 }
                 CommandMenuItem {
                     objectName: "screenshotInMore"
@@ -1609,7 +1609,7 @@ Item {
                     id: panelsInMore
 
                     objectName: "extensionPanelsInMore"
-                    visible: toolbar.tight && overlay.sidePanels.length > 0
+                    visible: floatingToolbar.tight && overlay.sidePanels.length > 0
                     height: visible ? implicitHeight : 0
                     iconName: "puzzle"
                     text: extensionSide.shown ? qsTr("Close the extension panel") : qsTr("Extension panel")
@@ -1621,7 +1621,7 @@ Item {
                     }
                 }
                 Instantiator {
-                    model: toolbar.tight ? overlay.toolbarButtons.length : 0
+                    model: floatingToolbar.tight ? overlay.toolbarButtons.length : 0
 
                     delegate: MenuItem {
                         id: toolbarItem
@@ -1807,12 +1807,12 @@ Item {
             }
         }
 
-        ToolbarSeparator { visible: !toolbar.tight }
+        ToolbarSeparator { visible: !floatingToolbar.tight }
 
         ToolbarButton {
             id: pinButton
 
-            visible: !toolbar.tight
+            visible: !floatingToolbar.tight
             iconName: "pin"
             text: overlay.toolbarPinned ? qsTr("Unpin the toolbar") : qsTr("Pin the toolbar above the picture")
             selected: overlay.toolbarPinned
@@ -1822,7 +1822,7 @@ Item {
 
     Item {
         anchors.fill: parent
-        opacity: overlay.capsuleShown && !overlay.mini && !overlay.editing && !titleBar.statusRow ? 1 : 0
+        opacity: overlay.capsuleShown && !overlay.mini && !overlay.editing && !titleBarItem.statusRow ? 1 : 0
         visible: opacity > 0
 
         Behavior on opacity {
@@ -1893,7 +1893,7 @@ Item {
         objectName: "startPanel"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: overlay.capsuleMode !== "hidden" && !titleBar.statusRow
+        anchors.bottomMargin: overlay.capsuleMode !== "hidden" && !titleBarItem.statusRow
                               ? Theme.space.lg + Theme.size.capsule + Theme.space.sm : Theme.space.x3l
         width: Math.min(implicitWidth, overlay.width - 2 * Theme.space.lg)
         visible: overlay.startShown
@@ -1958,7 +1958,7 @@ Item {
 
         objectName: "scriptPrompt"
         anchors.horizontalCenter: parent.horizontalCenter
-        y: toolbar.y + toolbar.height + Theme.space.sm
+        y: floatingToolbar.y + floatingToolbar.height + Theme.space.sm
         onAnswered: (request, json) => {
             DeviceManager.answerPrompt(overlay.serial, Number(request), json)
             overlay.nextPrompt()
@@ -1970,7 +1970,7 @@ Item {
 
         objectName: "latencyCard"
         anchors.horizontalCenter: parent.horizontalCenter
-        y: toolbar.y + toolbar.height + Theme.space.sm
+        y: floatingToolbar.y + floatingToolbar.height + Theme.space.sm
         progress: overlay.latencyTest
         visible: shown && !overlay.mini && !overlay.editing
         onStopRequested: latencyCommand.trigger()
@@ -1997,7 +1997,7 @@ Item {
             editor: overlay.editor
             picture: overlay.pictureRect
             noPicture: overlay.noPicture
-            barTop: titleBar.titleHeight
+            barTop: titleBarItem.titleHeight
             onNotify: (message, icon) => overlay.toast(message, icon)
         }
     }
@@ -2284,7 +2284,7 @@ Item {
         parent: toastArea
         capsule: true
         y: overlay.editing ? Theme.space.sm
-                           : toolbar.y + toolbar.height + Theme.space.sm
+                           : floatingToolbar.y + floatingToolbar.height + Theme.space.sm
                              + (latencyCard.visible ? latencyCard.height + Theme.space.sm : 0)
         onActionTriggered: DeviceManager.toastAction(overlay.serial, 0)
         onSecondActionTriggered: DeviceManager.toastAction(overlay.serial, 1)
@@ -2340,7 +2340,7 @@ Item {
         tourKey: "mirror"
         settings: AppSettings
         startWhen: overlay.Window.visibility !== Window.Hidden && overlay.Window.visibility !== Window.Minimized
-                   && !overlay.mini && !overlay.editing && !overlay.startShown && toolbar.visible
+                   && !overlay.mini && !overlay.editing && !overlay.startShown && floatingToolbar.visible
                    && !AppSettings.toursQuiet
         property int keymapFlips: 0
         onStarted: tour.keymapFlips = 0

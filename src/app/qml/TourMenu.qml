@@ -5,7 +5,7 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 
 Menu {
-    id: menu
+    id: tourMenu
 
     objectName: "tourMenu"
 
@@ -27,10 +27,10 @@ Menu {
 
     readonly property var entries: {
         const list = [{ key: "setup", name: qsTr("Getting started") }]
-        for (let i = 0; i < menu.builtIn.length; ++i)
-            list.push(menu.builtIn[i])
-        for (let i = 0; i < menu.extensionTours.length; ++i) {
-            const tour = menu.extensionTours[i]
+        for (let i = 0; i < tourMenu.builtIn.length; ++i)
+            list.push(tourMenu.builtIn[i])
+        for (let i = 0; i < tourMenu.extensionTours.length; ++i) {
+            const tour = tourMenu.extensionTours[i]
             list.push({ key: tour.key, name: tour.title, note: tour.extensionName })
         }
         return list
@@ -38,14 +38,14 @@ Menu {
 
     function openAt(parentItem: Item) {
         if (parentItem !== null) {
-            menu.x = parentItem.width + Theme.space.xs
-            menu.y = parentItem.height - menu.height
+            tourMenu.x = parentItem.width + Theme.space.xs
+            tourMenu.y = parentItem.height - tourMenu.height
         }
-        menu.open()
+        tourMenu.open()
     }
 
     Instantiator {
-        model: menu.entries
+        model: tourMenu.entries
 
         delegate: MenuItem {
             required property var modelData
@@ -55,12 +55,12 @@ Menu {
             description: modelData.note ?? ""
 
             onTriggered: {
-                menu.close()
-                menu.chosen(modelData.key)
+                tourMenu.close()
+                tourMenu.chosen(modelData.key)
             }
         }
 
-        onObjectAdded: (index, object) => menu.insertItem(index, object as Item)
-        onObjectRemoved: (index, object) => menu.removeItem(object as Item)
+        onObjectAdded: (index, object) => tourMenu.insertItem(index, object as Item)
+        onObjectRemoved: (index, object) => tourMenu.removeItem(object as Item)
     }
 }

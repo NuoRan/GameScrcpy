@@ -23,7 +23,7 @@ Rectangle {
 
     signal linkActivated(string link)
 
-    implicitHeight: Math.max(left.implicitHeight, art.implicitHeight)
+    implicitHeight: Math.max(textColumn.implicitHeight, art.implicitHeight)
     radius: Theme.radius.xl
     color: Theme.colors.bgOverlay
     border.width: Theme.size.stroke
@@ -38,7 +38,7 @@ Rectangle {
     }
 
     Column {
-        id: left
+        id: textColumn
 
         x: Theme.space.xl
         width: card.width - Theme.size.helpStepsArt - 2 * Theme.space.xl

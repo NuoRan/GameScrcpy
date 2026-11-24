@@ -351,15 +351,15 @@ Window {
         id: chrome
 
         window: root
-        titleBar: titleBar
-        minimizeButton: titleBar.minimizeButton
-        maximizeButton: titleBar.maximizeButton
-        closeButton: titleBar.closeButton
+        titleBar: titleBarItem
+        minimizeButton: titleBarItem.minimizeButton
+        maximizeButton: titleBarItem.maximizeButton
+        closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
     }
 
     TitleBar {
-        id: titleBar
+        id: titleBarItem
 
         window: root
         anchors.left: parent.left
@@ -380,7 +380,7 @@ Window {
         objectName: "saveProblemAlert"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         anchors.leftMargin: Theme.space.md
         anchors.rightMargin: Theme.space.md
         anchors.topMargin: Theme.space.xs
@@ -399,7 +399,7 @@ Window {
                                     ? Math.min(Math.max(1, canvas.width - 2 * canvas.margin) / root.picture.width,
                                                Math.max(1, canvas.height - 2 * canvas.margin) / root.picture.height)
                                     : 1
-        readonly property real scale: canvas.fit * root.zoom
+        readonly property real pictureScale: canvas.fit * root.zoom
 
         objectName: "canvas"
         x: workbench.x + workbench.canvasRect.x
@@ -437,8 +437,8 @@ Window {
             id: view
 
             objectName: "picture"
-            width: root.hasPicture ? root.picture.width * canvas.scale : Math.max(1, canvas.width - 2 * canvas.margin)
-            height: root.hasPicture ? root.picture.height * canvas.scale : Math.max(1, canvas.height - 2 * canvas.margin)
+            width: root.hasPicture ? root.picture.width * canvas.pictureScale : Math.max(1, canvas.width - 2 * canvas.margin)
+            height: root.hasPicture ? root.picture.height * canvas.pictureScale : Math.max(1, canvas.height - 2 * canvas.margin)
             x: (canvas.width - width) / 2 + root.panX
             y: (canvas.height - height) / 2 + root.panY
 
@@ -457,7 +457,7 @@ Window {
                 visible: root.bench.frozen
                 source: root.bench.frozen && root.bench.frozenKey !== "" ? "image://vision/" + root.bench.frozenKey : ""
                 cache: false
-                smooth: canvas.scale < 1
+                smooth: canvas.pictureScale < 1
                 fillMode: Image.Stretch
             }
 
@@ -952,7 +952,7 @@ Window {
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: saveAlert.visible ? saveAlert.bottom : titleBar.bottom
+        anchors.top: saveAlert.visible ? saveAlert.bottom : titleBarItem.bottom
         anchors.bottom: parent.bottom
         bottomOpen: root.resultsOpen
 

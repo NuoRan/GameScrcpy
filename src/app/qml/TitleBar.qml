@@ -6,9 +6,9 @@ Item {
 
     required property Window window
 
-    readonly property Item minimizeButton: minimizeButton
-    readonly property Item maximizeButton: maximizeButton
-    readonly property Item closeButton: closeButton
+    readonly property Item minimizeButton: minimizeCaption
+    readonly property Item maximizeButton: maximizeCaption
+    readonly property Item closeButton: closeCaption
 
     implicitHeight: 40
 
@@ -29,14 +29,14 @@ Item {
         height: parent.height
 
         CaptionButton {
-            id: minimizeButton
+            id: minimizeCaption
             glyph: "\uE921"
             description: qsTr("Minimize")
             onClicked: titleBar.window.showMinimized()
         }
 
         CaptionButton {
-            id: maximizeButton
+            id: maximizeCaption
             glyph: titleBar.window.visibility === Window.Maximized ? "\uE923" : "\uE922"
             description: titleBar.window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
             onClicked: {
@@ -48,7 +48,7 @@ Item {
         }
 
         CaptionButton {
-            id: closeButton
+            id: closeCaption
             glyph: "\uE8BB"
             destructive: true
             description: qsTr("Close")

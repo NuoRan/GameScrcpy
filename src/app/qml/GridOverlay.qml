@@ -12,7 +12,7 @@ Item {
 
     property var cells: []
     readonly property var chosen: overlay.cells.find(entry => entry.target === true) ?? null
-    readonly property real topInset: titleBar.height + toolbar.height
+    readonly property real topInset: titleBarItem.height + toolbar.height
     readonly property int headerHeight: Theme.size.control
     readonly property int menuWidth: Theme.size.controlSmall + Theme.space.xs
     readonly property int gap: Theme.space.sm
@@ -83,10 +83,10 @@ Item {
     WindowChrome {
         id: chrome
 
-        titleBar: titleBar
-        minimizeButton: minimizeButton
-        maximizeButton: maximizeButton
-        closeButton: closeButton
+        titleBar: titleBarItem
+        minimizeButton: minimizeCaption
+        maximizeButton: maximizeCaption
+        closeButton: closeCaption
         darkMode: Theme.dark
     }
 
@@ -105,12 +105,12 @@ Item {
     }
 
     Item {
-        id: titleBar
+        id: titleBarItem
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: minimizeButton.implicitHeight
+        height: minimizeCaption.implicitHeight
 
         Icon {
             id: titleIcon
@@ -145,7 +145,7 @@ Item {
             height: parent.height
 
             CaptionButton {
-                id: minimizeButton
+                id: minimizeCaption
 
                 glyph: "\uE921"
                 description: qsTr("Minimize")
@@ -153,7 +153,7 @@ Item {
             }
 
             CaptionButton {
-                id: maximizeButton
+                id: maximizeCaption
 
                 glyph: overlay.Window.visibility === Window.Maximized ? "\uE923" : "\uE922"
                 description: overlay.Window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximize")
@@ -166,7 +166,7 @@ Item {
             }
 
             CaptionButton {
-                id: closeButton
+                id: closeCaption
 
                 glyph: "\uE8BB"
                 destructive: true
@@ -185,7 +185,7 @@ Item {
         objectName: "gridToolbar"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         height: Theme.size.toolbar
 
         Rectangle {

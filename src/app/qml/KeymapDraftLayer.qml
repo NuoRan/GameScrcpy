@@ -7,7 +7,7 @@ import GameScrcpy.Controls
 import GameScrcpy.App
 
 Item {
-    id: layer
+    id: draftLayer
 
     property ProfileEditor editor
     property rect stage
@@ -26,7 +26,7 @@ Item {
     visible: active && drafts.length > 0
 
     Repeater {
-        model: layer.drafts
+        model: draftLayer.drafts
 
         delegate: Item {
             id: draft
@@ -39,8 +39,8 @@ Item {
             readonly property real ring: Math.max(Theme.size.keyHintRound, 2 * Math.max(modelData.rx, modelData.ry))
 
             objectName: "keymapDraft"
-            x: layer.stage.x + modelData.x + moved.x - ring / 2
-            y: layer.stage.y + modelData.y + moved.y - ring / 2
+            x: draftLayer.stage.x + modelData.x + moved.x - ring / 2
+            y: draftLayer.stage.y + modelData.y + moved.y - ring / 2
             width: ring
             height: ring
 
@@ -79,25 +79,25 @@ Item {
             MouseArea {
                 objectName: "keymapDraftHandle"
                 anchors.fill: parent
-                enabled: layer.active
+                enabled: draftLayer.active
                 preventStealing: true
                 cursorShape: draft.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onPressed: mouse => {
-                    draft.pressAt = mapToItem(layer, mouse.x, mouse.y)
+                    draft.pressAt = mapToItem(draftLayer, mouse.x, mouse.y)
                     draft.dragging = false
                 }
                 onPositionChanged: mouse => {
                     if (!pressed)
                         return
-                    const at = mapToItem(layer, mouse.x, mouse.y)
+                    const at = mapToItem(draftLayer, mouse.x, mouse.y)
                     draft.dragging = true
                     draft.moved = Qt.point(at.x - draft.pressAt.x, at.y - draft.pressAt.y)
                 }
                 onReleased: {
-                    if (draft.dragging && layer.stage.width > 0 && layer.stage.height > 0)
-                        layer.editor.placeSuggestion(draft.modelData.id,
-                                                     (draft.modelData.x + draft.moved.x) / layer.stage.width,
-                                                     (draft.modelData.y + draft.moved.y) / layer.stage.height)
+                    if (draft.dragging && draftLayer.stage.width > 0 && draftLayer.stage.height > 0)
+                        draftLayer.editor.placeSuggestion(draft.modelData.id,
+                                                     (draft.modelData.x + draft.moved.x) / draftLayer.stage.width,
+                                                     (draft.modelData.y + draft.moved.y) / draftLayer.stage.height)
                     draft.dragging = false
                     draft.moved = Qt.point(0, 0)
                 }
@@ -144,7 +144,7 @@ Item {
                             tone: "primary"
                             iconName: "check"
                             text: qsTr("Accept")
-                            onClicked: layer.editor.acceptSuggestion(draft.modelData.id)
+                            onClicked: draftLayer.editor.acceptSuggestion(draft.modelData.id)
                         }
 
                         Button {
@@ -152,7 +152,7 @@ Item {
                             small: true
                             iconName: "x"
                             text: qsTr("Reject")
-                            onClicked: layer.editor.rejectSuggestion(draft.modelData.id)
+                            onClicked: draftLayer.editor.rejectSuggestion(draft.modelData.id)
                         }
                     }
                 }

@@ -67,15 +67,15 @@ Window {
         id: chrome
 
         window: root
-        titleBar: titleBar
-        minimizeButton: titleBar.minimizeButton
-        maximizeButton: titleBar.maximizeButton
-        closeButton: titleBar.closeButton
+        titleBar: titleBarItem
+        minimizeButton: titleBarItem.minimizeButton
+        maximizeButton: titleBarItem.maximizeButton
+        closeButton: titleBarItem.closeButton
         darkMode: Theme.dark
     }
 
     TitleBar {
-        id: titleBar
+        id: titleBarItem
 
         window: root
         anchors.left: parent.left
@@ -89,7 +89,7 @@ Window {
         objectName: "logicWindowBar"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: titleBar.bottom
+        anchors.top: titleBarItem.bottom
         height: Theme.size.workbenchBar
         bodyShown: false
 

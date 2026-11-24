@@ -11,12 +11,12 @@ SettingRow {
     onValueChanged: field.errorText = ""
     onDeviceChanged: field.errorText = ""
 
-    function shown(stored: var): string {
+    function textOf(stored: var): string {
         return stored === undefined ? "" : String(stored)
     }
 
     function submit(entered: string) {
-        if (entered === shown(value))
+        if (entered === textOf(value))
             return
         if (!commit(entered))
             field.errorText = qsTr("Could not save this text")
@@ -27,7 +27,7 @@ SettingRow {
 
         implicitWidth: Theme.size.fieldWidth
         maximumLength: row.maxLength
-        value: row.shown(row.value)
+        value: row.textOf(row.value)
         Accessible.name: row.title
         onEdited: entered => row.submit(entered)
         Keys.onEscapePressed: field.revert()
