@@ -551,6 +551,7 @@ private:
         bool companionHeld = false;
         bool companionRetried = false;
         bool companionOverlay = true;
+        std::string companionOverlayProblem;
         std::optional<protocol::CursorState> loggedCursor;
         bool unsavedPhoneStatus = false;
         QString phoneStatusText;
@@ -713,6 +714,7 @@ private:
     void lanArrived(LanArrival arrival);
     void companionInputBox(Row& row, const protocol::InputBoxChanged& box);
     void followCompanionTurn(Row& row, const CompanionNotice& notice);
+    void companionOverlayFailed(Row& row, const CompanionNotice& notice);
     void dropInputBox(Row& row);
     void pushPhoneHints(Row& row);
     void pushCompanionSettings(Row& row);

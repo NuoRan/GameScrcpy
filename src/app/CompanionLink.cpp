@@ -263,9 +263,29 @@ std::optional<std::int64_t> installedVersionCode(std::string_view packages)
     return std::nullopt;
 }
 
-bool overlayAllowed(std::string_view appops) noexcept
+std::optional<bool> overlayAllowed(std::string_view appops) noexcept
 {
-    return appops.find("SYSTEM_ALERT_WINDOW: allow") != std::string_view::npos;
+    constexpr std::string_view key = "SYSTEM_ALERT_WINDOW";
+    std::optional<bool> answer;
+    while (!appops.empty()) {
+        const std::size_t end = appops.find('\n');
+        const std::string_view line = trimmed(appops.substr(0, end));
+        appops = end == std::string_view::npos ? std::string_view() : appops.substr(end + 1);
+        const std::size_t colon = line.find(':');
+        if (colon == std::string_view::npos) {
+            continue;
+        }
+        const std::string_view name = trimmed(line.substr(0, colon));
+        if (name != key) {
+            continue;
+        }
+        std::string_view value = trimmed(line.substr(colon + 1));
+        if (const std::size_t semicolon = value.find(';'); semicolon != std::string_view::npos) {
+            value = trimmed(value.substr(0, semicolon));
+        }
+        answer = value == "allow";
+    }
+    return answer;
 }
 
 std::optional<int> broadcastResult(std::string_view output) noexcept
@@ -701,14 +721,24 @@ adb::AdbResult<adb::ShellResult> CompanionLink::runLong(std::string_view command
 
 void CompanionLink::grantOverlay(const std::stop_token& stop)
 {
-    static_cast<void>(m_client.shell(
-        m_serial, std::format("appops set {} SYSTEM_ALERT_WINDOW allow", kCompanionPackage), stop));
-    const auto checked =
-        m_client.shell(m_serial, std::format("appops get {} SYSTEM_ALERT_WINDOW", kCompanionPackage), stop);
-    if (checked && overlayAllowed(checked->out)) {
+    const auto set = m_client.shell(
+        m_serial, std::format("appops set {} SYSTEM_ALERT_WINDOW allow", kCompanionPackage), stop);
+    if (!set || set->exitCode != 0) {
+        log::info(kLog, "[{}] adb could not grant the overlay permission: {}", m_serial,
+                  set ? std::format("appops exited with {}: {}", set->exitCode, outputOf(*set))
+                      : set.error().message);
+        openPermissionPage(stop);
         return;
     }
-    log::info(kLog, "[{}] the overlay permission could not be granted over adb", m_serial);
+    const auto checked =
+        m_client.shell(m_serial, std::format("appops get {} SYSTEM_ALERT_WINDOW", kCompanionPackage), stop);
+    const std::optional<bool> allowed =
+        checked && checked->exitCode == 0 ? overlayAllowed(checked->out) : std::optional<bool>();
+    if (allowed == true) {
+        return;
+    }
+    log::info(kLog, "[{}] the overlay permission could not be granted over adb: {}", m_serial,
+              allowed ? std::string("the phone still reports it as not allowed") : std::string("appops could not be read"));
     openPermissionPage(stop);
 }
 
@@ -837,19 +867,24 @@ Expected<std::unique_ptr<CompanionChannel>, CompanionNotice> CompanionLink::admi
     m_version = welcome->version;
     const bool granted = welcome->overlay == protocol::OverlayStatus::Granted;
     log::info(kLog, "[{}] the companion is connected with protocol version {}{}{}", m_serial, m_version,
-              m_lan ? " over the local network" : "", granted ? "" : ", without the overlay permission");
+              m_lan ? " over the local network" : "",
+              granted ? "" : (welcome->overlay == protocol::OverlayStatus::Failed
+                                      ? ", without a window it could add"
+                                      : ", without the overlay permission"));
     {
         const std::lock_guard lock(m_mutex);
         m_connected = true;
     }
     CompanionNotice connected = noticeOf(CompanionEvent::Connected);
     connected.overlay = granted;
+    connected.overlayState = welcome->overlay;
+    connected.overlayProblem = welcome->problem;
     connected.version = m_version;
     connected.width = welcome->width;
     connected.height = welcome->height;
     connected.rotation = welcome->rotation;
     notify(connected);
-    if (!granted) {
+    if (!granted && welcome->overlay == protocol::OverlayStatus::NoPermission) {
         openPermissionPage(stop);
     }
     return std::move(channel);
@@ -1027,11 +1062,13 @@ void CompanionLink::listen(CompanionChannel& channel)
         if (const auto* changed = std::get_if<protocol::OverlayChanged>(&*message)) {
             CompanionNotice overlay = noticeOf(CompanionEvent::OverlayChanged);
             overlay.overlay = changed->overlay == protocol::OverlayStatus::Granted;
+            overlay.overlayState = changed->overlay;
+            overlay.overlayProblem = changed->problem;
             overlay.width = changed->width;
             overlay.height = changed->height;
             overlay.rotation = changed->rotation;
             notify(overlay);
-            if (!overlay.overlay) {
+            if (changed->overlay == protocol::OverlayStatus::NoPermission) {
                 {
                     const std::lock_guard lock(m_mutex);
                     m_permissionWanted = true;

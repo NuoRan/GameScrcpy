@@ -7873,6 +7873,22 @@ void DeviceManager::dropInputBox(Row& row)
     static_cast<void>(row.inputBox.lost());
 }
 
+void DeviceManager::companionOverlayFailed(Row& row, const CompanionNotice& notice)
+{
+    const QString problem = QString::fromStdString(notice.overlayProblem);
+    if (problem.isEmpty() || problem == QString::fromStdString(row.companionOverlayProblem)) {
+        return;
+    }
+    row.companionOverlayProblem = notice.overlayProblem;
+    qWarning("companion on %s: the overlay window cannot be shown although the permission is granted: %s",
+             qUtf8Printable(row.name()), notice.overlayProblem.c_str());
+    if (MirrorWindow* mirror = mirrorOf(row.serial)) {
+        mirror->showToast(tr("The phone has the overlay permission but will not show the cursor or key hints: %1")
+                              .arg(problem),
+                          QStringLiteral("triangle-alert"));
+    }
+}
+
 void DeviceManager::followCompanionTurn(Row& row, const CompanionNotice& notice)
 {
     if (!noPictureOf(row) || (row.touchBox == nullptr && row.aoa == nullptr) || !active(row.session.phase)) {
@@ -8057,7 +8073,12 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
     case CompanionEvent::Connected:
         row.companionOverlay = notice.overlay;
         qInfo("companion on %s: the app is connected%s", qUtf8Printable(row.name()),
-              notice.overlay ? "" : ", waiting for the overlay permission");
+              notice.overlay ? "" : (notice.overlayState == protocol::OverlayStatus::Failed
+                                             ? ", but its overlay window cannot be added"
+                                             : ", waiting for the overlay permission"));
+        if (notice.overlayState == protocol::OverlayStatus::Failed) {
+            companionOverlayFailed(row, notice);
+        }
         row.shotTicket = ticket;
         row.shotPending = 0;
         bumpBackgrounds();
@@ -8089,7 +8110,9 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         }
         return;
     case CompanionEvent::OverlayChanged:
-        if (notice.overlay && !row.companionOverlay && mirror != nullptr && row.companionCursor) {
+        if (notice.overlayState == protocol::OverlayStatus::Failed) {
+            companionOverlayFailed(row, notice);
+        } else if (notice.overlay && !row.companionOverlay && mirror != nullptr && row.companionCursor) {
             mirror->showToast(tr("The cursor now shows on the phone"), QStringLiteral("mouse-pointer-click"));
         }
         row.companionOverlay = notice.overlay;
