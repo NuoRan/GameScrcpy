@@ -1780,9 +1780,14 @@ TEST_CASE("R11: a lift the phone never takes is given up on and its pointer come
     CHECK(problems[0].find("1000 ms") != std::string::npos);
 
     sink.refusals = 0;
-    host.tap(channel.get(), 52, {0.5, 0.5}, 10ms, 2000000us);
-    REQUIRE(sink.frames.size() == 2);
-    CHECK(sink.frames[1].points[0].pointerId == InputHost::kEnginePointers);
+    std::set<std::uint8_t> pointers;
+    for (std::uint64_t gesture = 52; gesture < 52 + InputHost::kScriptPointers; ++gesture) {
+        REQUIRE(host.tap(channel.get(), gesture, {0.5, 0.5}, 10s, 2000000us));
+        pointers.insert(sink.frames.back().points[0].pointerId);
+    }
+    REQUIRE(sink.frames.size() == 1 + InputHost::kScriptPointers);
+    CHECK(pointers.size() == InputHost::kScriptPointers);
+    CHECK(pointers.contains(InputHost::kEnginePointers));
 }
 
 TEST_CASE("R11: a script gesture the phone refuses says so on the window instead of returning quietly")

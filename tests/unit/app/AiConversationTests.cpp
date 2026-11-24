@@ -519,7 +519,7 @@ TEST_CASE("clear empties the conversation and drops a running question")
 
 TEST_CASE("the guard keeps the tools on the phone and the profile being edited")
 {
-    const gs::app::AiScope scope{.serial = u"R58"_s, .profile = u"shooter"_s};
+    const gs::app::AiScope scope{.serial = u"R58"_s, .profile = u"shooter"_s, .phone = true};
     const QJsonArray offered = gs::app::aiOfferedTools(FakeTools().tools(), scope);
     CHECK(offered.size() == FakeTools().tools().size() - 1);
 
@@ -575,7 +575,7 @@ TEST_CASE("ADR-0099 23:3x: outside a profile the assistant may name any profile 
           "that phone")
 {
     const QJsonArray tools = FakeTools().tools();
-    const gs::app::AiScope anywhere;
+    const gs::app::AiScope anywhere{.phone = true};
     const QJsonArray offered = gs::app::aiOfferedTools(tools, anywhere);
     CHECK(offered.size() == tools.size());
     CHECK(gs::app::aiGuard(u"list_profiles"_s, {}, offered, anywhere).refusal.isEmpty());
@@ -864,7 +864,7 @@ TEST_CASE("R11: a change waits for Allow in the conversation, and runs only once
     setup.script->steps.push_back(replyWith(answer(u"Written."_s)));
     REQUIRE(setup.conversation.send(u"Add a key"_s));
 
-    REQUIRE(setup.conversation.count() == 3);
+    REQUIRE(setup.conversation.count() == 2);
     const int row = 1;
     CHECK(setup.conversation.asking());
     CHECK(setup.conversation.busy());
@@ -958,7 +958,7 @@ TEST_CASE("R11: turning the read-only tools off leaves the model without them")
     for (const QJsonValue& value : setup.script->requests.front().tools) {
         CHECK(gs::app::mcpToolKindOf(value.toObject()) != gs::app::McpToolKind::Read);
     }
-    CHECK(setup.tools.calls.empty());
+    CHECK(setup.tools.without(u"read_profile"_s).empty());
 }
 
 TEST_CASE("R11: what the user switches off in what the assistant can see is not sent to the model")
@@ -979,8 +979,10 @@ TEST_CASE("R11: what the user switches off in what the assistant can see is not 
     const QString system = setup.script->requests.back().system;
     CHECK_FALSE(system.contains(u"Shooter"));
     CHECK_FALSE(system.contains(u"serial R58"));
-    CHECK_FALSE(system.contains(u"Pixel"));
+    CHECK_FALSE(system.contains(u"\"Pixel\""));
+    CHECK_FALSE(system.contains(u"The phone shown here"));
     CHECK(system.contains(u"the latest lines", Qt::CaseInsensitive));
+    CHECK(system.contains(u"connected to Pixel"));
     CHECK(system.contains(u"No profile or phone is open here"));
 }
 

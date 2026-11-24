@@ -290,7 +290,7 @@ TEST_CASE("R10: the text blocks have the pins of the contract")
     CHECK(ids(right.inputs) == "text,count");
 
     const gs::bp::NodeSpec mid = specOf("text.mid");
-    CHECK(mid.title == "Mid");
+    CHECK(mid.title == "Middle Part");
     CHECK(ids(mid.inputs) == "text,start,count");
     CHECK(ids(mid.outputs) == "result");
 

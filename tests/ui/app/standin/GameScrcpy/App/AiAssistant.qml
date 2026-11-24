@@ -28,6 +28,10 @@ QtObject {
     property string missing: ""
     property var defaultChoice: ({ model: "", think: false, effort: "", longContext: false })
 
+    signal setupChanged()
+
+    onWindowOnTopChanged: setupChanged()
+
     function traits(model) {
         return ({})
     }

@@ -1,9 +1,60 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 
 Item {
     id: control
+
+    component Body: Column {
+        id: body
+
+        property string text
+        property string shortcut
+        property string detail
+        readonly property real lineWidth: line.implicitWidth
+        readonly property real lineHeight: line.implicitHeight
+        readonly property real detailWidth: detailText.implicitWidth
+        readonly property real detailHeight: detailText.implicitHeight
+
+        spacing: Theme.space.xxs
+
+        Row {
+            id: line
+
+            spacing: Theme.space.sm
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: body.text
+                font.pixelSize: Theme.type.caption.size
+                font.weight: body.detail === "" ? Font.Normal : Theme.type.label.weight
+                color: Theme.colors.textPrimary
+            }
+
+            Keycap {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: body.shortcut !== ""
+                text: body.shortcut
+            }
+        }
+
+        Text {
+            id: detailText
+
+            objectName: "tooltipDetail"
+            visible: body.detail !== ""
+            width: body.width
+            textFormat: Text.PlainText
+            text: body.detail
+            wrapMode: Text.Wrap
+            lineHeight: 1.15
+            font.pixelSize: Theme.type.caption.size
+            color: Theme.colors.textSecondary
+        }
+    }
 
     property string text
     property string shortcut
@@ -15,6 +66,11 @@ Item {
     readonly property alias contentItem: surface
     readonly property Item overlayItem: T.Overlay.overlay
     readonly property real padding: Theme.space.sm + Theme.space.xxs
+    readonly property Body body: bodyLoader.item as Body
+    readonly property real lineWidth: body !== null ? body.lineWidth : 0
+    readonly property real lineHeight: body !== null ? body.lineHeight : 0
+    readonly property real detailWidth: body !== null ? body.detailWidth : 0
+    readonly property real detailHeight: body !== null ? body.detailHeight : 0
 
     function place() {
         const host = surface.parent
@@ -52,12 +108,12 @@ Item {
     x: parent ? (parent.width - width) / 2 : 0
     y: -height - Theme.space.xs
     implicitWidth: control.detail === ""
-                   ? line.implicitWidth + 2 * control.padding
-                   : Math.min(Theme.size.tooltipWide, Math.max(line.implicitWidth, detailText.implicitWidth)
+                   ? control.lineWidth + 2 * control.padding
+                   : Math.min(Theme.size.tooltipWide, Math.max(control.lineWidth, control.detailWidth)
                                                       + 2 * control.padding)
     implicitHeight: control.detail === ""
                     ? Theme.size.tooltip
-                    : line.implicitHeight + Theme.space.xxs + detailText.implicitHeight + 2 * Theme.space.sm
+                    : control.lineHeight + Theme.space.xxs + control.detailHeight + 2 * Theme.space.sm
     visible: opacity > 0
     opacity: shown ? 1 : 0
     enabled: false
@@ -90,47 +146,20 @@ Item {
         deep: false
         onParentChanged: control.place()
 
-        Column {
+        Loader {
+            id: bodyLoader
+
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: control.padding
             anchors.rightMargin: control.padding
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space.xxs
+            active: control.visible
 
-            Row {
-                id: line
-
-                spacing: Theme.space.sm
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: control.text
-                    font.pixelSize: Theme.type.caption.size
-                    font.weight: control.detail === "" ? Font.Normal : Theme.type.label.weight
-                    color: Theme.colors.textPrimary
-                }
-
-                Keycap {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: control.shortcut !== ""
-                    text: control.shortcut
-                }
-            }
-
-            Text {
-                id: detailText
-
-                objectName: "tooltipDetail"
-                visible: control.detail !== ""
-                width: parent.width
-                textFormat: Text.PlainText
-                text: control.detail
-                wrapMode: Text.Wrap
-                lineHeight: 1.15
-                font.pixelSize: Theme.type.caption.size
-                color: Theme.colors.textSecondary
+            sourceComponent: Body {
+                text: control.text
+                shortcut: control.shortcut
+                detail: control.detail
             }
         }
     }

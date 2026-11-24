@@ -20,9 +20,9 @@ std::string profileJson()
   "version": 3,
   "meta": { "name": "Test" },
   "controls": [
-    { "id": "fire", "name": "开火", "type": "hold", "inputs": { "press": "F" } },
+    { "id": "fire", "name": "开火", "type": "hold", "inputs": { "press": "KeyF" } },
     { "id": "move", "name": "移动", "type": "wasd",
-      "inputs": { "up": "W", "down": "S", "left": "A", "right": "D" } },
+      "inputs": { "up": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD" } },
     { "id": "jump", "name": "Jump", "type": "tap", "inputs": { "press": "Space" } }
   ]
 })";
@@ -186,7 +186,7 @@ TEST_CASE("R11: renaming a component or its keys renames its file, keeping the t
     CHECK(renamed.remove == "按键/F 开火.gsbp");
 
     profile.controls[0].kind = gs::input::HoldControl{
-        .press = gs::input::Binding{.input = gs::input::parseChord("G"), .claim = gs::input::Claim::Lock}};
+        .press = gs::input::Binding{.input = gs::input::parseChord("KeyG"), .claim = gs::input::Claim::Lock}};
     const gs::bp::FolderPlan rebound =
         gs::bp::planKeyRename(scratch.path(), profile, "按键/F 射击.gsbp", "fire");
     CHECK(rebound.file == "按键/G 射击.gsbp");

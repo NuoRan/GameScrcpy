@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <fstream>
 #include <map>
+#include <set>
 #include <memory>
 #include <optional>
 #include <string>
@@ -542,13 +543,20 @@ McpOutcome AiChatTools::readBlocks(const QJsonObject& arguments)
     bp::Context english = *context;
     english.labels = &englishLabels;
     const bp::Asset asset = bp::Blueprint::starter(bp::AssetKind::Profile, *context);
+    const QString query = arguments.value(u"query"_s).toString().simplified();
     std::vector<bp::CatalogEntry> entries;
     std::map<std::string, QString, std::less<>> englishTitles;
+    std::set<std::string, std::less<>> aliased;
     if (!asset.graphs.empty()) {
         const bp::Graph& graph = asset.graphs.front();
         entries = bp::catalog(asset, graph, *context, {}, {}, {});
         for (const bp::CatalogEntry& entry : bp::catalog(asset, graph, english, {}, {}, {})) {
             englishTitles.emplace(entry.id, QString::fromStdString(entry.title));
+        }
+        if (!query.isEmpty()) {
+            for (const bp::CatalogEntry& entry : bp::catalog(asset, graph, *context, {}, {}, query.toStdString())) {
+                aliased.insert(entry.id);
+            }
         }
     }
     const auto groupOf = [&typeTitles](const bp::CatalogEntry& entry) {
@@ -563,7 +571,6 @@ McpOutcome AiChatTools::readBlocks(const QJsonObject& arguments)
         }
         return QString::fromStdString(entry.groupTitle);
     };
-    const QString query = arguments.value(u"query"_s).toString().simplified();
     if (query.isEmpty()) {
         std::vector<std::pair<QString, QStringList>> groups;
         for (const bp::CatalogEntry& entry : entries) {
@@ -589,7 +596,7 @@ McpOutcome AiChatTools::readBlocks(const QJsonObject& arguments)
         const auto known = englishTitles.find(entry.id);
         const QString englishTitle = known != englishTitles.end() ? known->second : QString();
         const QString called = QString::fromStdString(entry.api);
-        if (!mentions(query, {title, englishTitle, called}) || ++found > kMostBlocks) {
+        if ((!aliased.contains(entry.id) && !mentions(query, {title, englishTitle, called})) || ++found > kMostBlocks) {
             continue;
         }
         QString line = u"- "_s + title;

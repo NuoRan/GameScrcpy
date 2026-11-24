@@ -255,7 +255,7 @@ public:
         {
             const std::lock_guard lock(m_sendMutex);
             if (!m_sendable) {
-                if (keep.kind == SendKeep::Kind::None) {
+                if (!m_keeping || keep.kind == SendKeep::Kind::None) {
                     return false;
                 }
                 keepLocked(keep, frame);
@@ -264,6 +264,7 @@ public:
             if (!appendLocked(frame, input, moveOnly)) {
                 return false;
             }
+            holdLocked(keep, frame);
         }
         m_sendReady.notify_one();
         return true;
@@ -300,34 +301,32 @@ public:
         return true;
     }
 
-    void keepLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    void holdLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
     {
-        switch (keep.kind) {
-        case SendKeep::Kind::None:
-            return;
-        case SendKeep::Kind::Key: {
-            const auto found = std::ranges::find(m_keptKeys, keep.keycode, &Kept::keycode);
-            if (found != m_keptKeys.end()) {
-                m_keptKeys.erase(found);
-            }
-            if (keep.keyDown) {
-                m_keptKeys.push_back({keep.keycode, {frame.begin(), frame.end()}});
-            }
+        if (keep.kind != SendKeep::Kind::Key) {
             return;
         }
-        case SendKeep::Kind::Text:
+        std::erase_if(m_heldKeys, [&keep](const Held& held) { return held.keycode == keep.keycode; });
+        if (keep.keyDown) {
+            m_heldKeys.push_back({keep.keycode, {frame.begin(), frame.end()}});
+        }
+    }
+
+    void keepLocked(const SendKeep& keep, std::span<const std::uint8_t> frame)
+    {
+        if (keep.kind == SendKeep::Kind::Text) {
             m_keptText.assign(frame.begin(), frame.end());
             return;
         }
+        holdLocked(keep, frame);
     }
 
     void replayKeptLocked()
     {
         const bool wasEmpty = m_outgoing.empty();
-        for (const Kept& kept : m_keptKeys) {
-            m_outgoing.insert(m_outgoing.end(), kept.frame.begin(), kept.frame.end());
+        for (const Held& held : m_heldKeys) {
+            m_outgoing.insert(m_outgoing.end(), held.frame.begin(), held.frame.end());
         }
-        m_keptKeys.clear();
         if (!m_keptText.empty()) {
             m_outgoing.insert(m_outgoing.end(), m_keptText.begin(), m_keptText.end());
             m_keptText.clear();
@@ -353,33 +352,17 @@ public:
             if (total > rest.size()) {
                 return;
             }
-            const auto type = static_cast<protocol::MessageType>(header->type);
-            if (type == protocol::MessageType::Key || type == protocol::MessageType::Text) {
-                const auto decoded = protocol::decodeToServerPayload(header->type,
-                                                                    rest.subspan(protocol::kFrameHeaderSize,
-                                                                                 header->length));
-                if (decoded) {
-                    keepLocked(keepOfMessage(*decoded), rest.first(total));
-                }
+            if (static_cast<protocol::MessageType>(header->type) == protocol::MessageType::Text) {
+                const std::span<const std::uint8_t> unsent = rest.first(total);
+                m_keptText.assign(unsent.begin(), unsent.end());
             }
             at += total;
         }
     }
 
-    [[nodiscard]] static SendKeep keepOfMessage(const protocol::ToServerMessage& message) noexcept
-    {
-        if (const auto* key = std::get_if<protocol::Key>(&message)) {
-            return Session::keepOf(*key);
-        }
-        if (const auto* text = std::get_if<protocol::Text>(&message)) {
-            return Session::keepOf(*text);
-        }
-        return {};
-    }
-
     void dropKeptLocked()
     {
-        m_keptKeys.clear();
+        m_heldKeys.clear();
         m_keptText.clear();
     }
 
@@ -531,7 +514,7 @@ private:
     std::optional<SessionFailure> resume(const std::stop_token& stop, SessionFailure lost)
     {
         GS_ASSERT_ON_THREAD(m_onSessionThread);
-        closeChannels();
+        closeChannels(true);
         setPhase(SessionPhase::Reconnecting, lost);
         const auto deadline = SteadyClock::now() + m_options.linger;
         const SessionFailure first = lost;
@@ -587,7 +570,7 @@ private:
             flush(deadline);
             finishControl(deadline);
         }
-        closeChannels();
+        closeChannels(false);
         m_host->stop(m_options.stopGrace);
         if (requested || !ended) {
             setPhase(SessionPhase::Stopped);
@@ -653,6 +636,7 @@ private:
             m_outgoing.clear();
             m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
+            m_keeping = false;
             replayKeptLocked();
             m_sendable = true;
             m_writerRunning = true;
@@ -717,13 +701,18 @@ private:
         return std::move(*opened);
     }
 
-    void closeChannels()
+    void closeChannels(bool keepInput)
     {
         GS_ASSERT_ON_THREAD(m_onSessionThread);
         {
             const std::lock_guard lock(m_sendMutex);
             m_sendable = false;
-            keepUnsentLocked();
+            m_keeping = keepInput;
+            if (keepInput) {
+                keepUnsentLocked();
+            } else {
+                dropKeptLocked();
+            }
             m_outgoing.clear();
             m_backlogBytes.store(0, std::memory_order_relaxed);
             m_moveQueuedUs = 0;
@@ -1096,13 +1085,14 @@ private:
     std::atomic<std::int64_t> m_touchWaitLimitUs{kTouchWaitLimitUs};
     std::int64_t m_lastProbeUs = 0;
     std::atomic<std::size_t> m_backlogBytes{0};
-    struct Kept {
+    struct Held {
         std::uint32_t keycode = 0;
         std::vector<std::uint8_t> frame;
     };
-    std::vector<Kept> m_keptKeys;
+    std::vector<Held> m_heldKeys;
     std::vector<std::uint8_t> m_keptText;
     bool m_sendable = false;
+    bool m_keeping = false;
     bool m_writing = false;
     bool m_writerRunning = false;
     detail::SendDelayStats m_sendDelay;

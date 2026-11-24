@@ -102,7 +102,9 @@ struct AoaTransfer {
 struct AoaBench {
     std::mutex mutex;
     std::condition_variable resumed;
+    std::condition_variable holding;
     std::vector<AoaTransfer> transfers;
+    std::size_t held = 0;
     std::optional<std::uint16_t> version = std::uint16_t{2};
     std::size_t packetSize = 64;
     bool gone = false;
@@ -134,6 +136,12 @@ struct AoaBench {
         resumed.notify_all();
     }
 
+    void waitHeld()
+    {
+        std::unique_lock lock(mutex);
+        holding.wait(lock, [this] { return held > 0; });
+    }
+
     void unplug()
     {
         {
@@ -163,7 +171,10 @@ public:
                             std::span<const std::uint8_t> data) override
     {
         std::unique_lock lock(m_bench->mutex);
+        ++m_bench->held;
+        m_bench->holding.notify_all();
         m_bench->resumed.wait(lock, [this] { return !m_bench->paused || m_bench->gone; });
+        --m_bench->held;
         if (m_bench->gone) {
             return false;
         }

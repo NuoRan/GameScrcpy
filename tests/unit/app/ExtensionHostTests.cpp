@@ -16,6 +16,8 @@
 
 #include <windows.h>
 
+#include <aclapi.h>
+
 #include <QImage>
 #include <QObject>
 #include <QSize>
@@ -43,6 +45,52 @@ namespace fs = std::filesystem;
 namespace settings = gs::app::settings;
 
 namespace {
+
+class ListingDenied
+{
+public:
+    explicit ListingDenied(const std::filesystem::path& folder)
+        : m_folder(folder.wstring())
+    {
+        if (::GetNamedSecurityInfoW(m_folder.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                                    &m_original, nullptr, &m_descriptor) != ERROR_SUCCESS) {
+            return;
+        }
+        EXPLICIT_ACCESS_W deny{};
+        ::BuildExplicitAccessWithNameW(&deny, const_cast<wchar_t*>(L"CURRENT_USER"), FILE_LIST_DIRECTORY, DENY_ACCESS,
+                                       NO_INHERITANCE);
+        PACL denied = nullptr;
+        if (::SetEntriesInAclW(1, &deny, m_original, &denied) != ERROR_SUCCESS) {
+            return;
+        }
+        m_applied = ::SetNamedSecurityInfoW(m_folder.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr,
+                                            nullptr, denied, nullptr) == ERROR_SUCCESS;
+        ::LocalFree(denied);
+    }
+
+    ~ListingDenied()
+    {
+        if (m_applied) {
+            static_cast<void>(::SetNamedSecurityInfoW(m_folder.data(), SE_FILE_OBJECT,
+                                                      DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                                                      nullptr, nullptr, m_original, nullptr));
+        }
+        if (m_descriptor != nullptr) {
+            ::LocalFree(m_descriptor);
+        }
+    }
+
+    ListingDenied(const ListingDenied&) = delete;
+    ListingDenied& operator=(const ListingDenied&) = delete;
+
+    [[nodiscard]] bool applied() const noexcept { return m_applied; }
+
+private:
+    std::wstring m_folder;
+    PSECURITY_DESCRIPTOR m_descriptor = nullptr;
+    PACL m_original = nullptr;
+    bool m_applied = false;
+};
 
 constexpr std::string_view kShader = R"(//! PARAM strength float 0.5 0 1 0.05
 //! PARAM lines float 3 1 8
@@ -221,13 +269,11 @@ TEST_CASE("R11: a folder that cannot be read now keeps its entry and says why")
     CHECK(rowOf().value(QStringLiteral("problems")).toList().isEmpty());
     CHECK(rowOf().value(QStringLiteral("usable")).toBool());
 
-    const fs::path idFolder = fixture.user / "alice.glow";
-    const std::wstring native = idFolder.wstring();
-    HANDLE holder = ::CreateFileW(native.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                                  FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-    REQUIRE(holder != INVALID_HANDLE_VALUE);
-    host.start(false);
-    ::CloseHandle(holder);
+    {
+        const ListingDenied denied(fixture.user / "alice.glow");
+        REQUIRE(denied.applied());
+        host.start(false);
+    }
     INFO(listed(host.problems()));
     CHECK(rowOf().value(QStringLiteral("id")).toString() == QStringLiteral("alice.glow"));
     CHECK_FALSE(rowOf().value(QStringLiteral("problems")).toList().isEmpty());

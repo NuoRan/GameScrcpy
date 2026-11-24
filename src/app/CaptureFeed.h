@@ -106,6 +106,7 @@ private:
     void publish(media::VideoFrame frame);
     void measure(Clock::time_point now);
     void cropFound(const capture::CropBox& box);
+    void cropSettled();
     void applyCrop();
     void startSound();
     void notify(CaptureEvent event);

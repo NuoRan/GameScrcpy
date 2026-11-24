@@ -256,11 +256,13 @@ TEST_CASE("every help: link in the articles and the script API reference opens a
                         CHECK(hasAnchor(slug, anchor));
                     }
                 } else if (target.startsWith(QStringLiteral("action:tour:"))) {
-                    CHECK(QStringList{QStringLiteral("devices"), QStringLiteral("mirror"), QStringLiteral("keymap"),
-                                      QStringLiteral("logic"), QStringLiteral("profiles"), QStringLiteral("tasks"),
-                                      QStringLiteral("extensions"), QStringLiteral("settings"),
-                                      QStringLiteral("assistant"), QStringLiteral("all")}
-                              .contains(target.mid(12)));
+                    static const QRegularExpression chapter(QStringLiteral(R"(^welcome:[0-4]$)"));
+                    CHECK((QStringList{QStringLiteral("devices"), QStringLiteral("mirror"), QStringLiteral("keymap"),
+                                       QStringLiteral("logic"), QStringLiteral("profiles"), QStringLiteral("tasks"),
+                                       QStringLiteral("extensions"), QStringLiteral("settings"),
+                                       QStringLiteral("assistant"), QStringLiteral("all")}
+                               .contains(target.mid(12)) ||
+                           chapter.match(target.mid(12)).hasMatch()));
                 } else if (target.startsWith(QStringLiteral("action:"))) {
                     CHECK(target == QStringLiteral("action:guide"));
                 } else {

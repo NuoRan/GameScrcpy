@@ -160,6 +160,14 @@ std::optional<std::pair<std::string, std::string>> overrideOf(const std::string&
                      path.substr(middle + kMiddle.size(), tail - middle - kMiddle.size())};
 }
 
+bool forgetLoadProblems(JsonFile<settings::Devices>& devices, const std::string& id, const QStringList& paths)
+{
+    return devices.forgetDiagnostics([&id, &paths](const settings::Diagnostic& diagnostic) {
+        const std::optional<std::pair<std::string, std::string>> where = overrideOf(diagnostic.path);
+        return where && where->first == id && paths.contains(QString::fromStdString(where->second));
+    });
+}
+
 }
 
 std::filesystem::path dataDirectory()
@@ -492,6 +500,9 @@ bool AppSettings::setDeviceValues(const QString& id, const QVariantMap& values)
     if (!setDevice(id.toStdString(), next)) {
         return false;
     }
+    if (forgetLoadProblems(m_devices, id.toStdString(), paths) && !changed) {
+        emit devicesChanged();
+    }
     if (changed) {
         publishSettingsChanged(paths, {}, {}, id);
     }
@@ -501,9 +512,14 @@ bool AppSettings::setDeviceValues(const QString& id, const QVariantMap& values)
 void AppSettings::resetDeviceValue(const QString& id, const QString& path)
 {
     settings::DeviceSettings next = device(id.toStdString());
+    const bool forgotten = forgetLoadProblems(m_devices, id.toStdString(), {path});
     if (settings::clearOverride(next, path.toStdString())) {
         setDevice(id.toStdString(), next);
         publishSettingsChanged({path}, {}, {}, id);
+        return;
+    }
+    if (forgotten) {
+        emit devicesChanged();
     }
 }
 

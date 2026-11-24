@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    id: manager
+
     property var calls: []
     property var taskRuns: []
     property var taskHistory: []
@@ -32,7 +34,7 @@ QtObject {
 
     component Links: QtObject {
         property string deviceId
-        readonly property var facts: {
+        property var facts: {
             const found = DeviceManager.pictures[deviceId]
             return found !== undefined ? found : ({})
         }
@@ -57,10 +59,8 @@ QtObject {
             return null
         let found = linkFacts[device]
         if (found === undefined) {
-            found = linksComponent.createObject(DeviceManager, { deviceId: device })
-            const next = Object.assign({}, linkFacts)
-            next[device] = found
-            linkFacts = next
+            found = linksComponent.createObject(manager, { deviceId: device })
+            linkFacts[device] = found
         }
         return found
     }
@@ -70,23 +70,17 @@ QtObject {
             return null
         let found = backdrops[serial]
         if (found === undefined) {
-            found = backdropComponent.createObject(DeviceManager, { serial: serial })
-            const next = Object.assign({}, backdrops)
-            next[serial] = found
-            backdrops = next
+            found = backdropComponent.createObject(manager, { serial: serial })
+            backdrops[serial] = found
         }
         return found
     }
 
-    Component {
-        id: linksComponent
-
+    readonly property Component linksComponent: Component {
         Links {}
     }
 
-    Component {
-        id: backdropComponent
-
+    readonly property Component backdropComponent: Component {
         Backdrop {}
     }
 

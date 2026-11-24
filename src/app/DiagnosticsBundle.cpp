@@ -650,9 +650,12 @@ ReadResult readWhole(const std::filesystem::path& file, bool tail)
 }
 
 std::vector<std::filesystem::path> filesIn(const std::filesystem::path& directory, std::string_view extension,
-                                           std::vector<std::string>* missing)
+                                           std::string_view name, std::vector<std::string>* missing)
 {
     std::vector<std::filesystem::path> files;
+    if (directory.empty()) {
+        return files;
+    }
     std::error_code error;
     for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
         std::error_code kind;
@@ -661,8 +664,13 @@ std::vector<std::filesystem::path> filesIn(const std::filesystem::path& director
         }
     }
     if (error && missing != nullptr) {
-        missing->push_back(std::format("{}: the folder cannot be read ({}), so its files are not in the bundle",
-                                       utf8(directory), error.message()));
+        std::error_code looked;
+        if (!std::filesystem::exists(directory, looked) && !looked) {
+            missing->push_back(std::format("{}: missing", name));
+        } else {
+            missing->push_back(std::format("{}: the folder cannot be read ({}), so its files are not in the bundle",
+                                           name, error.message()));
+        }
     }
     std::ranges::sort(files);
     return files;
@@ -906,11 +914,12 @@ std::vector<Entry> entries(const Sources& sources, Secrets secrets)
     for (const std::filesystem::path& file : sources.settings) {
         add(file, false, "settings/" + utf8(file.filename()), false);
     }
-    for (const std::filesystem::path& file : filesIn(sources.logs, ".log", &collected.missing)) {
+    for (const std::filesystem::path& file : filesIn(sources.logs, ".log", "logs", &collected.missing)) {
         add(file, true, "logs/" + utf8(file.filename()), false);
     }
     const auto addCrash = [&collected, &add](const std::filesystem::path& crash, const std::string& folder) {
-        for (const std::filesystem::path& file : filesIn(crash, {}, &collected.missing)) {
+        for (const std::filesystem::path& file :
+             filesIn(crash, {}, std::string_view(folder).substr(0, folder.size() - 1), &collected.missing)) {
             const bool dump = utf8(file.extension()) == ".dmp";
             add(file, !dump, folder + utf8(file.filename()), dump);
         }

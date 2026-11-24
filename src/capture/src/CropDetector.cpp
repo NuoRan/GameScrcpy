@@ -39,6 +39,7 @@ void CropDetector::reset()
     m_pending.reset();
     m_pendingTurned = false;
     m_accepted.reset();
+    m_settled = false;
 }
 
 bool CropDetector::phoneLike(const CropBox& box) const noexcept
@@ -135,8 +136,12 @@ bool CropDetector::feed(const LumaPlane& plane, Clock::time_point at)
     const std::optional<CropBox> candidate = candidateOf(instant, held, turned);
     if (!candidate) {
         m_pending.reset();
+        if (m_accepted && !m_settled && at - m_quietSince >= m_options.stable) {
+            m_settled = true;
+        }
         return changed;
     }
+    m_quietSince = at;
     if (!m_pending || !m_pending->closeTo(*candidate, m_options.slack)) {
         m_pending = candidate;
         m_pendingSince = at;
@@ -147,6 +152,7 @@ bool CropDetector::feed(const LumaPlane& plane, Clock::time_point at)
         return changed;
     }
     m_accepted = candidate;
+    m_settled = false;
     if (m_pendingTurned) {
         Peaks latest = std::move(m_history.back());
         m_history.clear();

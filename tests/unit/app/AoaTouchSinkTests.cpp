@@ -376,24 +376,30 @@ TEST_CASE("R11: a button change the full AOA queue refused is not taken as sent,
     CHECK(events[0].data[0] == 0x01);
 }
 
-TEST_CASE("R11: a lift is never dropped when the AOA queue is full, an old move makes way for it and is counted")
+TEST_CASE("R11: a lift is never dropped when the AOA queue is full; the oldest report that is not a lift makes way for it")
 {
-    Rig rig;
+    Rig rig(false);
+    const std::size_t touchesBefore = rig.events(aoa::kTouchscreen).size();
+    const std::size_t mouseBefore = rig.events(aoa::kMouse).size();
     rig.bench->pause(true);
     REQUIRE(rig.frame({pressAt(0, 0.1, 0.1)}));
-    for (int step = 1; step <= static_cast<int>(aoa::kMostQueued) + 8; ++step) {
-        REQUIRE(rig.frame({moveTo(0, 0.1, 0.1)}));
+    rig.bench->waitHeld();
+    for (std::size_t queued = 0; queued < aoa::kMostQueued; ++queued) {
+        REQUIRE(rig.sink.setMouseButtons(queued % 2 == 0 ? 0x01 : 0x00));
     }
-    CHECK(rig.frame({liftAt(0, 0.6, 0.1)}));
+    CHECK(rig.frame({liftAt(0, 0.1, 0.1)}));
     rig.bench->pause(false);
-    const std::vector<AoaTransfer> events = rig.events(aoa::kTouchscreen);
-    REQUIRE(events.size() == 2);
-    const std::vector<Contact> pressed = contactsOf(events[0].data);
+    const std::vector<AoaTransfer> touches = rig.events(aoa::kTouchscreen);
+    REQUIRE(touches.size() == touchesBefore + 2);
+    const std::vector<Contact> pressed = contactsOf(touches[touchesBefore].data);
     REQUIRE(pressed.size() == 1);
     CHECK(pressed[0].tip);
-    const std::vector<Contact> lifted = contactsOf(events[1].data);
+    const std::vector<Contact> lifted = contactsOf(touches.back().data);
     REQUIRE(lifted.size() == 1);
     CHECK_FALSE(lifted[0].tip);
+    const std::vector<AoaTransfer> mouse = rig.events(aoa::kMouse);
+    REQUIRE(mouse.size() == mouseBefore + aoa::kMostQueued - 1);
+    CHECK(mouse[mouseBefore].data[0] == 0x00);
 }
 
 TEST_CASE("a phone without HID over AOA takes nothing, and an unplugged cable ends the port (HID-003)")

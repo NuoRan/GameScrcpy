@@ -626,6 +626,8 @@ int32_t logMany(void*, const gs_ext_value* args, uint32_t, gs_ext_result* result
 }
 
 std::atomic<int> g_deviceCalls{0};
+std::atomic<int> g_livePlugins{0};
+std::atomic<int> g_mostLivePlugins{0};
 std::string g_deviceResults;
 std::string g_deviceEvents;
 uint64_t g_lastDevice = 0;
@@ -769,6 +771,13 @@ int32_t deviceCalls(void*, const gs_ext_value*, uint32_t, gs_ext_result* result)
 {
     result->value.type = GS_EXT_TYPE_NUMBER;
     result->value.number = g_deviceCalls.load();
+    return GS_EXT_OK;
+}
+
+int32_t mostLive(void*, const gs_ext_value*, uint32_t, gs_ext_result* result)
+{
+    result->value.type = GS_EXT_TYPE_NUMBER;
+    result->value.number = g_mostLivePlugins.load();
     return GS_EXT_OK;
 }
 
@@ -1329,6 +1338,7 @@ const gs_ext_node kNodes[] = {
     {sizeof(gs_ext_node), "deviceCalls", nullptr, 0, GS_EXT_TYPE_NUMBER, nullptr, &deviceCalls},
     {sizeof(gs_ext_node), "forge", kForgeArgs, 3, GS_EXT_TYPE_NUMBER, nullptr, &forgeNode},
     {sizeof(gs_ext_node), "exitWith", kOneNumber, 1, GS_EXT_TYPE_NONE, nullptr, &exitWith},
+    {sizeof(gs_ext_node), "mostLive", nullptr, 0, GS_EXT_TYPE_NUMBER, nullptr, &mostLive},
 };
 
 const gs_ext_transport kLoop = {sizeof(gs_ext_transport), "loop",    nullptr,   &loopDiscover,
@@ -2099,6 +2109,7 @@ void unloadAll(void*)
     joinServiceCalls();
     stopLoop();
     stopDeviceWorker();
+    --g_livePlugins;
 }
 
 int32_t probeRun(void*, uint32_t kind, const gs_ext_image* image, const char* params, size_t size, gs_ext_result* out)
@@ -2319,6 +2330,7 @@ const gs_ext_contribution kContributions[] = {
     {sizeof(gs_ext_contribution), GS_EXT_KIND_NODE, "deviceCalls", &kNodes[52]},
     {sizeof(gs_ext_contribution), GS_EXT_KIND_NODE, "forge", &kNodes[53]},
     {sizeof(gs_ext_contribution), GS_EXT_KIND_NODE, "exitWith", &kNodes[54]},
+    {sizeof(gs_ext_contribution), GS_EXT_KIND_NODE, "mostLive", &kNodes[55]},
 };
 
 const gs_ext_plugin kPlugin = {
@@ -2340,6 +2352,10 @@ GS_EXT_EXPORT int32_t gs_ext_main(const gs_ext_host* host, const gs_ext_plugin**
 {
     if (host == nullptr || plugin == nullptr || host->abi_version != GS_EXT_ABI_VERSION) {
         return GS_EXT_UNSUPPORTED;
+    }
+    const int live = ++g_livePlugins;
+    int most = g_mostLivePlugins.load();
+    while (live > most && !g_mostLivePlugins.compare_exchange_weak(most, live)) {
     }
     g_host = host;
     *plugin = &kPlugin;

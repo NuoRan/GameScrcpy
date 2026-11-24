@@ -27,8 +27,11 @@ TEST_CASE("R11: a notice keeps the repeats it held back and says how many came w
     }
     CHECK(gate.due(start + NoticeGate::kWindow, held));
     CHECK(held == 4);
-    CHECK(gate.due(start + NoticeGate::kWindow + 1s, held));
-    CHECK(held == 0);
+    held = -1;
+    CHECK_FALSE(gate.due(start + NoticeGate::kWindow + 1s, held));
+    CHECK(held == -1);
+    CHECK(gate.due(start + 2 * NoticeGate::kWindow + 1s, held));
+    CHECK(held == 1);
 }
 
 TEST_CASE("R11: a notice gate that is reset speaks at once and forgets what it held")

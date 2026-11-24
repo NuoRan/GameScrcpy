@@ -397,8 +397,10 @@ Item {
             return found
         }
 
+        property var chained: []
+
         function relink() {
-            TabOrder.chain(page.headerLast, list.liveCards(), list.footerItem)
+            list.chained = TabOrder.chain(page.headerLast, list.liveCards(), list.footerItem, list.chained)
         }
 
         anchors.left: parent.left

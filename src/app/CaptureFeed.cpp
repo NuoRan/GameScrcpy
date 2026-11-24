@@ -44,6 +44,9 @@ CaptureFeed::CaptureFeed(ID3D11Device* device, std::unique_ptr<capture::CaptureS
         if (m_detector.feed(plane, Clock::now()) && m_detector.box()) {
             cropFound(*m_detector.box());
         }
+        if (m_detector.settled()) {
+            cropSettled();
+        }
     });
 }
 
@@ -485,7 +488,6 @@ void CaptureFeed::measure(Clock::time_point now)
 void CaptureFeed::cropFound(const capture::CropBox& box)
 {
     bool changed = false;
-    bool settledNow = false;
     {
         const std::scoped_lock lock(m_mutex);
         if (m_autoCrop != box) {
@@ -494,9 +496,6 @@ void CaptureFeed::cropFound(const capture::CropBox& box)
                 m_touchSession = nextSession(m_touchSession);
                 changed = true;
             }
-        } else if (!m_settled && !m_manualCrop) {
-            m_settled = true;
-            settledNow = true;
         }
     }
     if (changed) {
@@ -505,9 +504,18 @@ void CaptureFeed::cropFound(const capture::CropBox& box)
         applyCrop();
         notify(CaptureEvent::Cropped);
     }
-    if (settledNow) {
-        notify(CaptureEvent::Settled);
+}
+
+void CaptureFeed::cropSettled()
+{
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (m_settled || m_manualCrop) {
+            return;
+        }
+        m_settled = true;
     }
+    notify(CaptureEvent::Settled);
 }
 
 void CaptureFeed::applyCrop()

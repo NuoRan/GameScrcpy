@@ -527,10 +527,7 @@ QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const 
         "- open_page takes the user to a page, a settings section or a help article; it never changes a setting.\n"
         "- Use only the tools you are given.\n"
         "- Answer in the language the user writes in, briefly. Put code in fenced code blocks.\n");
-    if (context.profile.isEmpty()) {
-        return text;
-    }
-    if (!snapshot.isEmpty()) {
+    if (!context.profile.isEmpty() && !snapshot.isEmpty()) {
         text += QStringLiteral("\nThe profile as it is saved now, as read_profile returns it (read_profile with draft: "
                                "true reads your draft):\n");
         if (snapshot.size() > kMostSnapshotChars) {
@@ -540,7 +537,7 @@ QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const 
             text += snapshot;
         }
         text += u'\n';
-    } else if (!problem.isEmpty()) {
+    } else if (!context.profile.isEmpty() && !problem.isEmpty()) {
         text += u"\nThe profile could not be read: %1\n"_s.arg(problem);
     }
     if (!logs.isEmpty()) {

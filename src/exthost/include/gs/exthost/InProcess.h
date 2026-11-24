@@ -46,6 +46,7 @@ class InProcessModule final : public Module
 {
 public:
     [[nodiscard]] static std::unique_ptr<InProcessModule> load(InProcessOptions options, std::string& problem);
+    [[nodiscard]] static bool stillLoaded(const std::filesystem::path& dll);
 
     ~InProcessModule() override;
     InProcessModule(const InProcessModule&) = delete;

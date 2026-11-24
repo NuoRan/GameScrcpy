@@ -1,6 +1,6 @@
 {
   "format": "gamescrcpy.blueprint",
-  "version": 1,
+  "version": 2,
   "kind": "task",
   "variables": [
     {

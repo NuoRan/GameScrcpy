@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import GameScrcpy.App
+import "../../../src/app/qml" as Source
 
 Item {
     id: root
@@ -34,7 +34,7 @@ Item {
         }
     }
 
-    ScrollReveal {
+    Source.ScrollReveal {
         id: revealer
 
         view: view
@@ -101,12 +101,29 @@ Item {
             verify(top + late.height <= view.contentY + view.height)
         }
 
+        function test_R11_aRowJustAddedIsScrolledToOnceItHasItsPlace() {
+            for (let index = 0; index < 6; ++index)
+                addRow()
+            tryVerify(() => view.contentHeight > view.height)
+            const fresh = addRow()
+            revealer.request(fresh)
+            compare(finished.count, 0)
+            tryVerify(() => finished.count === 1)
+            compare(finished.signalArguments[0][0], true)
+            const top = slotOf(fresh)
+            verify(top > 0)
+            verify(top >= view.contentY)
+            verify(top + fresh.height <= view.contentY + view.height)
+        }
+
         function test_R11_aHiddenRowDropsTheRequest() {
             for (let index = 0; index < 6; ++index)
                 addRow()
             tryVerify(() => view.contentHeight > view.height)
             const hidden = rows[4]
+            hidden.height = 0
             revealer.request(hidden)
+            compare(finished.count, 0)
             hidden.visible = false
             tryVerify(() => finished.count === 1)
             compare(finished.signalArguments[0][0], false)
@@ -126,7 +143,9 @@ Item {
             for (let index = 0; index < 6; ++index)
                 addRow()
             tryVerify(() => view.contentHeight > view.height)
+            rows[3].height = 0
             revealer.request(rows[3])
+            compare(finished.count, 0)
             revealer.cancel()
             compare(finished.count, 1)
             compare(finished.signalArguments[0][0], false)

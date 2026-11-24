@@ -500,8 +500,11 @@ void InputHost::detach(const ControlChannel* channel, const LaneObserver* observ
         return;
     }
     lane->attached.erase(found);
-    if (lane->attached.empty() && !lane->target() && lane->watchers.empty()) {
-        endTouches(*lane, now);
+    if (!lane->attached.empty()) {
+        return;
+    }
+    endTouches(*lane, now);
+    if (!lane->target() && lane->watchers.empty()) {
         release(*lane, now);
     }
 }

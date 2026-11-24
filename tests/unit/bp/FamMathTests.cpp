@@ -66,6 +66,8 @@ KeyLabels& labelsWithTexts()
         labels.texts["node:math.max"] = "Max";
         labels.texts["node:math.add"] = "Add";
         labels.texts["node:math.subtract"] = "Subtract";
+        labels.texts["diag:countRange"] = "The count must be from %1 to %2";
+        labels.texts["reason:count"] = "The count must be from %1 to %2";
         labels.texts["node:math.multiply"] = "Multiply";
         labels.texts["node:math.divide"] = "Divide";
         labels.texts["node:math.abs"] = "Absolute Value";

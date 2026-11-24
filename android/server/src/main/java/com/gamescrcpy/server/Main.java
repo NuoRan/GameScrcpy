@@ -1,5 +1,6 @@
 package com.gamescrcpy.server;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
@@ -178,6 +179,7 @@ public final class Main {
         return String.join(",", ordered);
     }
 
+    @SuppressLint("MissingPermission")
     private static List<String> wifiAddresses() {
         final List<String> found = new ArrayList<>();
         try {

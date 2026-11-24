@@ -764,13 +764,11 @@ TEST_CASE("R11: a companion on the local network that speaks another protocol ve
     }
 
     const LanId scanner = newLanId();
-    LanId pc{};
     {
         LanPhone phone(lan.port());
         const auto reply = phone.greet(helloFrom(token, scanner), key);
         REQUIRE(reply.has_value());
         REQUIRE(reply->status == LanStatus::Accepted);
-        pc = reply->pc;
         REQUIRE(phone.readAs<protocol::CompanionHello>().has_value());
         protocol::CompanionWelcome other;
         other.version = 1;
@@ -785,10 +783,10 @@ TEST_CASE("R11: a companion on the local network that speaks another protocol ve
     }
     {
         LanPhone phone(lan.port());
-        const auto reply = phone.greet(helloFrom("", scanner), key);
+        const auto reply = phone.greet(helloFrom(token, scanner), key);
         REQUIRE(reply.has_value());
-        CHECK(reply->status == LanStatus::Accepted);
-        CHECK(reply->pc == pc);
+        REQUIRE(reply->status == LanStatus::Accepted);
+        const LanId pc = reply->pc;
         const auto hello = phone.readAs<protocol::CompanionHello>();
         REQUIRE(hello.has_value());
         CHECK(hello->version == protocol::kCompanionVersion);

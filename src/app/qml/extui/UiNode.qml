@@ -384,8 +384,10 @@ Item {
                     target: root.host
 
                     function onCommitting() {
-                        if (field.activeFocus && field.text !== (root.node?.value ?? ""))
-                            root.send("change", field.text)
+                        if (!field.activeFocus || !field.typed)
+                            return
+                        field.typed = false
+                        root.send("change", field.text)
                     }
                 }
             }

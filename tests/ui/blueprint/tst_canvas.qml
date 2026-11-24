@@ -941,6 +941,10 @@ Item {
             verify(findChild(canvas, "bpPaused_find").visible)
             const bubble = findChild(canvas, "bpBubble")
             verify(bubble.visible)
+            const lines = findChild(bubble, "bpBubbleText")
+            verify(lines !== null)
+            verify(lines.text.indexOf("(1712, 880)") >= 0)
+            verify(bubble.width > lines.implicitWidth)
             verify(findChild(canvas, "bpValue_find_pos").visible)
             canvas.pulse("find", "w12")
             verify(canvas.animating || Theme.reducedMotion)
@@ -950,6 +954,8 @@ Item {
             canvas.pinValues = {}
             canvas.reached = []
             compare(findChild(canvas, "bpNode_fTap").opacity, 1)
+            verify(!bubble.visible)
+            tryVerify(() => findChild(bubble, "bpBubbleText") === null)
         }
 
         function test_keysAskForTheirCommands() {

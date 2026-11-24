@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    id: manager
+
     property int notificationSerial: 0
     property var backdropValues: ({ url: "", landscape: false, canShoot: false, shooting: false })
 
@@ -31,10 +33,8 @@ QtObject {
             return null
         let found = links[device]
         if (found === undefined) {
-            found = linksComponent.createObject(DeviceManager, { deviceId: device })
-            const next = Object.assign({}, links)
-            next[device] = found
-            links = next
+            found = linksComponent.createObject(manager, { deviceId: device })
+            links[device] = found
         }
         return found
     }
@@ -44,23 +44,17 @@ QtObject {
             return null
         let found = backdrops[serial]
         if (found === undefined) {
-            found = backdropComponent.createObject(DeviceManager, { serial: serial })
-            const next = Object.assign({}, backdrops)
-            next[serial] = found
-            backdrops = next
+            found = backdropComponent.createObject(manager, { serial: serial })
+            backdrops[serial] = found
         }
         return found
     }
 
-    Component {
-        id: linksComponent
-
+    readonly property Component linksComponent: Component {
         Links {}
     }
 
-    Component {
-        id: backdropComponent
-
+    readonly property Component backdropComponent: Component {
         Backdrop {}
     }
 

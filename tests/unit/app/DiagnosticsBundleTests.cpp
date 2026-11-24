@@ -339,7 +339,9 @@ TEST_CASE("the bundle holds the system, the devices, the settings, every log and
                                             "logs/gamescrcpy.log",
                                             folder + std::string(kCrash) + ".dmp",
                                             folder + "crash.txt",
-                                            folder + "gamescrcpy.log"});
+                                            folder + "gamescrcpy.log",
+                                            "missing.txt"});
+    CHECK(found.back().data.find("settings/missing.json: missing") != std::string::npos);
     for (const Entry& entry : found) {
         CAPTURE(entry.name);
         for (const std::string_view leak : leaks()) {
@@ -372,6 +374,7 @@ TEST_CASE("ADR-0112: the bundle holds the list of extensions and the newest cras
     write(crash / "crash.txt", "version 2.1.0 (abc)\nexception 0xC0000005 access violation\n"
                                "address 0x0000000000001010 native.dll+0x10\nmodule C:\\Users\\Alice\\board\\native.dll\n");
     write(crash / "gamescrcpy.log", "2026-11-11 07:44:13.373 info     board of R58M12345AB: last words\n");
+    std::filesystem::create_directories(directory.path() / "logs");
     const Sources sources{.system = "GameScrcpy 2.1.0\n",
                           .devices = "Pixel 7\n",
                           .settings = {},
@@ -406,27 +409,34 @@ TEST_CASE("R11: a file the bundle could not read, or left out for its size, is n
     write(data / "logs" / "gamescrcpy.log", "one line\n");
     write(data / "settings.json", "{}\n");
     {
-        std::ofstream big(data / "huge.log", std::ios::binary);
+        std::ofstream big(data / "huge.json", std::ios::binary);
         big << std::string(kLargestFile + 16, 'x');
     }
     const Sources sources{.system = "GameScrcpy 2.1.0\n",
                           .devices = "Pixel 7\n",
-                          .settings = {data / "settings.json", data / "absent.json"},
+                          .settings = {data / "settings.json", data / "absent.json", data / "huge.json"},
                           .logs = data / "logs",
                           .crash = std::nullopt};
     const std::vector<Entry> found = entries(sources, secretsForTests());
     const auto missing = std::ranges::find(found, std::string("missing.txt"), &Entry::name);
     REQUIRE(missing != found.end());
     CHECK(missing->data.find("settings/absent.json: missing") != std::string::npos);
-    CHECK(missing->data.find("logs/huge.log: too large, left out") != std::string::npos);
+    CHECK(missing->data.find("settings/huge.json: too large, left out") != std::string::npos);
     CHECK(missing->data.find("logs/gamescrcpy.log") == std::string::npos);
 
     Sources unreadable = sources;
-    unreadable.logs = data / "logs" / "gone";
+    unreadable.logs = data / "settings.json";
     const std::vector<Entry> second = entries(unreadable, secretsForTests());
     const auto listed = std::ranges::find(second, std::string("missing.txt"), &Entry::name);
     REQUIRE(listed != second.end());
     CHECK(listed->data.find("logs: the folder cannot be read") != std::string::npos);
+
+    Sources gone = sources;
+    gone.logs = data / "logs" / "gone";
+    const std::vector<Entry> absent = entries(gone, secretsForTests());
+    const auto noted = std::ranges::find(absent, std::string("missing.txt"), &Entry::name);
+    REQUIRE(noted != absent.end());
+    CHECK(noted->data.find("logs: missing") != std::string::npos);
 
     Sources clean{.system = "GameScrcpy 2.1.0\n", .devices = "Pixel 7\n", .settings = {}, .logs = data / "logs"};
     const std::vector<Entry> third = entries(clean, secretsForTests());

@@ -74,6 +74,20 @@ Item {
             test.reset()
         }
 
+        function childrenNamed(item, name) {
+            const found = []
+            const visit = node => {
+                if (node === null || node === undefined)
+                    return
+                if (node.objectName === name)
+                    found.push(node)
+                for (const child of node.children ?? [])
+                    visit(child)
+            }
+            visit(item)
+            return found
+        }
+
         function makeWindow(): var {
             test.window = windowMaker.createObject(null)
             verify(test.window !== null)
@@ -94,9 +108,9 @@ Item {
                 { id: "b", title: "An older question", updated: new Date(2026, 0, 2, 9, 15), today: false }
             ]
             const window = makeWindow()
-            const rows = findChildren(window.contentItem, "aiWindowRecentRow")
+            const rows = test.childrenNamed(window.contentItem, "aiWindowRecentRow")
             compare(rows.length, 2)
-            const headings = findChildren(window.contentItem, "aiWindowGroupTitle")
+            const headings = test.childrenNamed(window.contentItem, "aiWindowGroupTitle")
             compare(headings.length, 2)
             compare(headings[0].text, "Today")
             compare(headings[1].text, "Earlier")
@@ -108,7 +122,7 @@ Item {
             AiChats.recent = [{ id: "b", title: "An older question", updated: new Date(2026, 0, 2, 9, 15),
                                 today: false }]
             const window = makeWindow()
-            const headings = findChildren(window.contentItem, "aiWindowGroupTitle")
+            const headings = test.childrenNamed(window.contentItem, "aiWindowGroupTitle")
             compare(headings.length, 2)
             compare(headings[0].visible, false)
             compare(headings[1].visible, true)

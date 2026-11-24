@@ -497,7 +497,7 @@ TEST_CASE("R11: the words adb answers with become a reason at the one place that
     const auto replyOf = [](std::string reply) {
         FakeAdbServer server([reply = std::move(reply)](FakeConnection& c) {
             (void)c.readRequest();
-            c.write("FAIL" + FakeConnection::prefixed(reply));
+            c.write("OKAY" + FakeConnection::prefixed(reply));
         });
         return AdbClient(server.port()).connect("192.168.1.5:5555");
     };
@@ -876,7 +876,7 @@ TEST_CASE("adb client: a file is pushed in 64 KiB chunks with its own mode and m
 
     const auto gone = client.pushFile("emulator-5556", temp.path() / "gone.txt", "/sdcard/gone.txt");
     REQUIRE_FALSE(gone);
-    CHECK(gone.error().kind == AdbErrorKind::Io);
+    CHECK(gone.error().kind == AdbErrorKind::LocalFile);
 }
 
 TEST_CASE("adb client: a stop request ends a pull at once and leaves no partial file")

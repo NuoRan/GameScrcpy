@@ -314,6 +314,11 @@ struct NativeExtensions::Shared {
         post([id](NativeExtensions& owner) { owner.refreshProviders(id); });
     }
 
+    void loadDeferred()
+    {
+        post([](NativeExtensions& owner) { owner.loadDeferred(); });
+    }
+
     void input(const std::string& id, std::uint64_t loadNumber, std::string_view source, std::string_view slot,
                double x, double y)
     {
@@ -402,17 +407,52 @@ void releaseClaims(const std::string& holder)
     }
 }
 
+std::filesystem::path dllKey(const std::filesystem::path& dll)
+{
+    std::error_code error;
+    const std::filesystem::path full = std::filesystem::absolute(dll, error);
+    return (error ? dll : full).lexically_normal();
+}
+
+void countUp(std::map<std::filesystem::path, std::size_t>& counts, const std::filesystem::path& dll)
+{
+    ++counts[dll];
+}
+
+void countDown(std::map<std::filesystem::path, std::size_t>& counts, const std::filesystem::path& dll)
+{
+    const auto found = counts.find(dll);
+    if (found != counts.end() && --found->second == 0) {
+        counts.erase(found);
+    }
+}
+
 template <typename Retiring>
 void retireModule(const std::shared_ptr<Retiring>& retiring, exthost::Module* done, const std::string& holder,
-                  std::uint64_t loadKey, std::string name)
+                  std::uint64_t loadKey, std::string name, std::filesystem::path dll = {},
+                  std::weak_ptr<NativeExtensions::Shared> shared = {})
 {
     {
         const std::scoped_lock lock(retiring->mutex);
         ++retiring->pending;
+        if (!dll.empty()) {
+            countDown(retiring->alive, dll);
+            countUp(retiring->leaving, dll);
+        }
     }
     base::Reaper::shared().retire(
-        [retiring, done, holder, loadKey] {
+        [retiring, done, holder, loadKey, dll = std::move(dll), shared = std::move(shared)] {
             delete done;
+            if (!dll.empty()) {
+                {
+                    const std::scoped_lock lock(retiring->mutex);
+                    countDown(retiring->leaving, dll);
+                }
+                retiring->done.notify_all();
+                if (const std::shared_ptr<NativeExtensions::Shared> owner = shared.lock()) {
+                    owner->loadDeferred();
+                }
+            }
             releaseClaims(holder);
             HardwareAccess::endNative(loadKey);
             {
@@ -786,6 +826,20 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
                                      slot->deliver(device, json);
                                  }};
     if (wanted.official && !restricted) {
+        const std::filesystem::path key = dllKey(dll);
+        const EarlierLoad earlier = earlierLoad(key);
+        if (earlier == EarlierLoad::Running) {
+            entry->pending = true;
+            log::info(kCategory, "{}: the DLL loads once its earlier load has stopped", wanted.id);
+            return entry;
+        }
+        if (earlier == EarlierLoad::Stuck) {
+            problem = "an earlier load of the DLL did not stop and is still in GameScrcpy; restart GameScrcpy to "
+                      "load it again";
+            entry->problems.push_back({ext::Severity::Error, ext::Code::NativeLoadFailed, where + ".dll", problem});
+            log::warning(kCategory, "{}: the DLL was not loaded: {}", wanted.id, problem);
+            return entry;
+        }
         auto services =
             std::make_shared<EntryServices>(wanted.id, wanted.name, m_shared, claimer, entry->loadNumber, devices);
         std::unique_ptr<exthost::InProcessModule> module =
@@ -797,11 +851,15 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
                                             .inputs = declaredInputs(wanted.native)},
                                            problem);
         if (module != nullptr) {
+            {
+                const std::scoped_lock lock(m_retiring->mutex);
+                countUp(m_retiring->alive, key);
+            }
             entry->module = std::shared_ptr<exthost::Module>(
-                module.release(),
-                [services, holder, loadKey, id = wanted.id, retiring = m_retiring](exthost::Module* done) {
+                module.release(), [services, holder, loadKey, id = wanted.id, retiring = m_retiring, key,
+                                   shared = std::weak_ptr<Shared>(m_shared)](exthost::Module* done) {
                     services->stop();
-                    retireModule(retiring, done, holder, loadKey, "the DLL of " + id);
+                    retireModule(retiring, done, holder, loadKey, "the DLL of " + id, key, shared);
                 });
             slot->set(entry->module);
         }
@@ -962,6 +1020,90 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
     return entry;
 }
 
+NativeExtensions::EarlierLoad NativeExtensions::earlierLoad(const std::filesystem::path& dll) const
+{
+    {
+        std::unique_lock lock(m_retiring->mutex);
+        if (m_retiring->alive.contains(dll)) {
+            return EarlierLoad::Running;
+        }
+        if (!m_retiring->done.wait_for(lock, kRetiringLimit,
+                                       [this, &dll] { return !m_retiring->leaving.contains(dll); })) {
+            return EarlierLoad::Running;
+        }
+    }
+    return exthost::InProcessModule::stillLoaded(dll) ? EarlierLoad::Stuck : EarlierLoad::Gone;
+}
+
+bool NativeExtensions::letGo(std::vector<std::shared_ptr<Entry>>& previous,
+                             const std::vector<std::shared_ptr<Entry>>& next)
+{
+    const auto stays = [&next](const std::shared_ptr<exthost::Module>& module) {
+        return std::ranges::any_of(next, [&module](const std::shared_ptr<Entry>& now) {
+            return now != nullptr && now->module == module;
+        });
+    };
+    bool going = false;
+    for (std::shared_ptr<Entry>& was : previous) {
+        if (was->module == nullptr || stays(was->module)) {
+            continue;
+        }
+        auto gone = std::make_shared<Entry>(*was);
+        gone->module.reset();
+        was = std::move(gone);
+        going = true;
+    }
+    if (!going) {
+        return false;
+    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        std::erase_if(m_entries, [&stays](const std::shared_ptr<Entry>& entry) {
+            return entry->module != nullptr && !stays(entry->module);
+        });
+    }
+    std::shared_ptr<ExtensionModules> modules = makeModules();
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_modules.swap(modules);
+    }
+    return true;
+}
+
+void NativeExtensions::loadDeferred()
+{
+    bool loaded = false;
+    for (const std::shared_ptr<Entry>& waiting : entries()) {
+        if (!waiting->pending || waiting->module != nullptr) {
+            continue;
+        }
+        std::shared_ptr<Entry> fresh = load(waiting->wanted);
+        if (fresh->pending && fresh->module == nullptr) {
+            continue;
+        }
+        const std::scoped_lock lock(m_mutex);
+        const auto found = std::ranges::find(m_entries, waiting);
+        if (found != m_entries.end()) {
+            *found = std::move(fresh);
+            loaded = true;
+        }
+    }
+    if (!loaded) {
+        return;
+    }
+    std::shared_ptr<ExtensionModules> modules = makeModules();
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_modules.swap(modules);
+    }
+    setExtensionInputTitles(inputTitles());
+    emit changed();
+    refreshProviders();
+    refreshTransports();
+    refreshSources();
+    emit mediaChanged();
+}
+
 void NativeExtensions::matchLate(const exthost::Module* module)
 {
     {
@@ -1031,15 +1173,15 @@ std::vector<std::string> NativeExtensions::departing(const std::vector<NativeWan
 
 void NativeExtensions::apply(std::vector<NativeWanted> wanted)
 {
-    const std::vector<std::shared_ptr<Entry>> previous = entries();
+    std::vector<std::shared_ptr<Entry>> previous = entries();
     const std::vector<script::NodeInfo> nodesBefore = nodes();
     const QVariantList methodsBefore = touchMethods();
     const QVariantList attachmentsBefore = attachmentList();
     const QVariantList behaviorsBefore = behaviorList();
     const std::vector<std::pair<std::string, const exthost::Module*>> modulesBefore = moduleKeys();
-    std::vector<std::shared_ptr<Entry>> next;
-    next.reserve(wanted.size());
-    for (NativeWanted& item : wanted) {
+    std::vector<std::shared_ptr<Entry>> next(wanted.size());
+    for (std::size_t at = 0; at < wanted.size(); ++at) {
+        NativeWanted& item = wanted[at];
         const auto same = std::ranges::find_if(previous, [&item](const std::shared_ptr<Entry>& entry) {
             const NativeWanted& was = entry->wanted;
             return was.id == item.id && was.version == item.version && was.directory == item.directory &&
@@ -1052,10 +1194,14 @@ void NativeExtensions::apply(std::vector<NativeWanted> wanted)
             if (resettle) {
                 kept->module->setSettings(kept->wanted.settings);
             }
-            next.push_back(std::move(kept));
-            continue;
+            next[at] = std::move(kept);
         }
-        next.push_back(load(item));
+    }
+    const bool replaced = letGo(previous, next);
+    for (std::size_t at = 0; at < wanted.size(); ++at) {
+        if (next[at] == nullptr) {
+            next[at] = load(wanted[at]);
+        }
     }
     {
         const std::scoped_lock lock(m_mutex);
@@ -1076,8 +1222,8 @@ void NativeExtensions::apply(std::vector<NativeWanted> wanted)
         }
     }
     setExtensionInputTitles(inputTitles());
-    if (nodes() != nodesBefore || touchMethods() != methodsBefore || attachmentList() != attachmentsBefore ||
-        behaviorList() != behaviorsBefore || moduleKeys() != modulesBefore) {
+    if (replaced || nodes() != nodesBefore || touchMethods() != methodsBefore ||
+        attachmentList() != attachmentsBefore || behaviorList() != behaviorsBefore || moduleKeys() != modulesBefore) {
         emit changed();
     }
     refreshProviders();
@@ -1417,14 +1563,15 @@ NativeJobTarget NativeExtensions::jobTarget(std::string_view extension, std::str
             break;
         }
     }
+    if (entry != nullptr && entry->pending) {
+        return {.code = "GS-API-060",
+                .problem = entry->wanted.name.toStdString() + " is still starting; try again in a moment"};
+    }
     if (entry == nullptr || entry->module == nullptr || !entry->module->working()) {
         return {.code = "GS-API-060",
                 .problem = "the extension that adds it is off or did not load; turn it on on the Extensions page"};
     }
     const NativeWanted& wanted = entry->wanted;
-    if (entry->pending) {
-        return {.code = "GS-API-060", .problem = wanted.name.toStdString() + " is still starting; try again in a moment"};
-    }
     const auto found = std::ranges::find(wanted.native.jobs, job, &ext::NativeJob::name);
     const auto index = static_cast<std::size_t>(found - wanted.native.jobs.begin());
     if (found == wanted.native.jobs.end() || index >= entry->jobIndex.size() || !entry->jobIndex[index]) {
@@ -1454,12 +1601,12 @@ script::NodeAnswer NativeExtensions::call(std::string_view extension, std::strin
             break;
         }
     }
-    if (entry == nullptr || entry->module == nullptr || !entry->module->working()) {
-        return {{}, "GS-API-060", "the extension that adds it is off or did not load; turn it on on the Extensions page"};
-    }
-    if (entry->pending) {
+    if (entry != nullptr && entry->pending) {
         return {{}, "GS-API-060",
                 entry->wanted.name.toStdString() + " is still starting; try again in a moment"};
+    }
+    if (entry == nullptr || entry->module == nullptr || !entry->module->working()) {
+        return {{}, "GS-API-060", "the extension that adds it is off or did not load; turn it on on the Extensions page"};
     }
     const NativeWanted& wanted = entry->wanted;
     const auto found = std::ranges::find(wanted.native.nodes, node, &ext::NativeNode::name);

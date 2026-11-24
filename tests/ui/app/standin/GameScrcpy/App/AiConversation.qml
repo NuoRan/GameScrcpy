@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 ListModel {
+    dynamicRoles: true
+
     property bool busy: false
     property bool waiting: false
     property bool asking: false

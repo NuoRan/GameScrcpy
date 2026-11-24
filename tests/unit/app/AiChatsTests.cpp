@@ -639,7 +639,7 @@ TEST_CASE("R11: a conversation that cannot be opened says why, instead of doing 
 
     CHECK_FALSE(rig.chats.open(id));
     CHECK(rig.chats.problem().contains(QStringLiteral("could not be read")));
-    CHECK(rig.chats.current().isEmpty());
+    CHECK(rig.chats.current() == id);
 }
 
 TEST_CASE("ADR-0099 2026-11-10: the list of conversations comes from a small index that mends itself")

@@ -444,7 +444,7 @@ void Builder::flows()
         "MultiGate", "multi gate order");
     add("flow.switch", "flow", made("flow.switch", {{"on", "int"}, {"cases", nlohmann::json::array({1, 2})}}),
         "Switch on Value", "switch case");
-    add("flow.delay", "wait", made("flow.delay"), "Wait", "wait sleep timer");
+    add("flow.delay", "wait", made("flow.delay"), "Wait", "wait sleep timer delay");
     if (g.kind == GraphKind::Event) {
         nlohmann::json keys = nlohmann::json::array();
         keys.push_back(nlohmann::json{{"t", 0}, {"v", 0}, {"interp", "linear"}});

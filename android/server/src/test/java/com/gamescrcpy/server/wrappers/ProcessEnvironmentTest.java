@@ -74,7 +74,7 @@ class ProcessEnvironmentTest {
             System.setErr(original);
         }
         final String warning = captured.toString(StandardCharsets.UTF_8);
-        assertTrue(warning.contains("WARNING"), warning);
+        assertTrue(warning.startsWith("GSLOG W "), warning);
         assertTrue(warning.contains("the bound application info"), warning);
         assertTrue(warning.contains("ONYX Boox Palma"), warning);
         assertTrue(warning.contains("NoSuchFieldException"), warning);

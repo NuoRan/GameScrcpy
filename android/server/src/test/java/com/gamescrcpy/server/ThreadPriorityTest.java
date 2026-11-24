@@ -66,8 +66,8 @@ class ThreadPriorityTest {
         final String text = log();
         assertEquals(1, count(text, "thread priority -10 applied"));
         assertEquals(1, count(text, "thread priority -16 applied"));
-        assertTrue(text.contains("DEBUG: thread priority -10 applied"));
-        assertTrue(text.contains("DEBUG: thread priority -16 applied"));
+        assertTrue(text.contains("GSLOG D thread priority -10 applied"));
+        assertTrue(text.contains("GSLOG D thread priority -16 applied"));
     }
 
     @Test
@@ -80,7 +80,7 @@ class ThreadPriorityTest {
         ThreadPriority.raise(ThreadPriority.VIDEO, refused);
         final String text = log();
         assertEquals(1, count(text, "java.lang.SecurityException: no permission to set the priority"));
-        assertTrue(text.contains("DEBUG: could not raise the thread priority to -10: java.lang.SecurityException"));
+        assertTrue(text.contains("GSLOG D could not raise the thread priority to -10: java.lang.SecurityException"));
     }
 
     @Test
@@ -96,7 +96,7 @@ class ThreadPriorityTest {
             throw new RuntimeException("Stub!");
         };
         assertDoesNotThrow(() -> ThreadPriority.raise(ThreadPriority.VIDEO, stub));
-        assertTrue(log().contains("DEBUG: could not raise the thread priority to -10: java.lang.RuntimeException"));
+        assertTrue(log().contains("GSLOG D could not raise the thread priority to -10: java.lang.RuntimeException"));
     }
 
     @Test

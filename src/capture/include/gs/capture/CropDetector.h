@@ -60,6 +60,7 @@ public:
     bool feed(const LumaPlane& plane, Clock::time_point at);
     void reset();
     [[nodiscard]] const std::optional<CropBox>& box() const noexcept { return m_accepted; }
+    [[nodiscard]] bool settled() const noexcept { return m_settled; }
 
 private:
     struct Peaks {
@@ -82,6 +83,8 @@ private:
     Clock::time_point m_pendingSince;
     bool m_pendingTurned = false;
     std::optional<CropBox> m_accepted;
+    Clock::time_point m_quietSince;
+    bool m_settled = false;
 };
 
 void peaksOf(const LumaPlane& plane, std::span<std::uint8_t> rows, std::span<std::uint8_t> columns);

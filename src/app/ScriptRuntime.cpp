@@ -895,6 +895,9 @@ private:
                 }
                 return false;
             });
+            if (fresh != nullptr && !waiting.empty()) {
+                m_snapshots->request(std::ranges::any_of(waiting, &Request::color));
+            }
         }
     }
 

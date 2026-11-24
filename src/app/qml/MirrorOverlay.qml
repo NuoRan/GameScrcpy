@@ -968,10 +968,6 @@ Item {
         readonly property bool compact: widthOf("full") > overlay.width - 2 * Theme.space.sm
         readonly property bool tight: compact && widthOf("compact") > overlay.width - 2 * Theme.space.sm
 
-        extensionWidth: overlay.toolbarButtons.length > 0
-                        ? overlay.toolbarButtons.length * Theme.size.toolbarButton
-                          + (overlay.toolbarButtons.length - 1) * Theme.space.xxs + Theme.space.xxs : 0
-
         visible: !overlay.mini && !overlay.editing && opacity > 0
 
 
@@ -1241,8 +1237,7 @@ Item {
         ToolbarSeparator {
             objectName: "orientationSeparator"
             tier: "tight"
-            available: overlay.shownAt("rotate", floatingToolbar.compact, floatingToolbar.tight)
-            visible: available
+            visible: overlay.shownAt("rotate", floatingToolbar.compact, floatingToolbar.tight)
         }
 
         ToolbarButton {
@@ -1507,13 +1502,15 @@ Item {
         }
 
         Repeater {
-            model: overlay.shownAt("panels", floatingToolbar.compact, floatingToolbar.tight) ? overlay.toolbarButtons.length : 0
+            model: overlay.toolbarButtons.length
 
             delegate: UiToolbarButton {
                 id: extensionButton
 
                 required property int index
 
+                tier: "tight"
+                visible: overlay.shownAt("panels", floatingToolbar.compact, floatingToolbar.tight)
                 entry: overlay.toolbarButtons[extensionButton.index] ?? null
             }
         }
@@ -1890,8 +1887,7 @@ Item {
         ToolbarSeparator {
             objectName: "pinSeparator"
             tier: "tight"
-            available: overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
-            visible: available
+            visible: overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
         }
 
         ToolbarButton {

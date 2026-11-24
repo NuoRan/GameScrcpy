@@ -90,7 +90,25 @@ std::string booleanTitle(const Context& context, std::string_view type)
 
 int countOf(const Node& node, int fallback)
 {
-    return std::clamp(static_cast<int>(numberData(node, "count", fallback)), 2, 8);
+    const int count = static_cast<int>(numberData(node, "count", fallback));
+    return count >= 2 && count <= 8 ? count : fallback;
+}
+
+bool countOutOfRange(const Node& node)
+{
+    const bool counted =
+        isArity(node.type) || (node.type == "compare.select" && textData(node, "on", "int") == "int");
+    if (!counted || !node.data.is_object() || !node.data.contains("count")) {
+        return false;
+    }
+    const nlohmann::json& given = node.data.at("count");
+    const int count = given.is_number() ? static_cast<int>(given.get<double>()) : 0;
+    return !given.is_number() || count < 2 || count > 8;
+}
+
+std::string countRangeText(const Context& context)
+{
+    return fillTemplate(nodeText(context, "diag:countRange", "The count must be from %1 to %2"), "2", "8");
 }
 
 std::string letterOf(int index)
@@ -189,7 +207,10 @@ std::vector<std::string> optionKeys(const Context& context, const Asset& asset, 
     if (data.is_object()) {
         const auto found = data.find("count");
         if (found != data.end() && found->is_number()) {
-            count = std::clamp(static_cast<int>(found->get<double>()), 2, 8);
+            const int given = static_cast<int>(found->get<double>());
+            if (given >= 2 && given <= 8) {
+                count = given;
+            }
         }
     }
     for (int index = 0; index < count; ++index) {
@@ -296,6 +317,9 @@ bool compareSpec(const Asset& asset, const Graph&, const Node& node, const Conte
         int count = 2;
         if (isArity(type)) {
             count = countOf(node, 2);
+            if (countOutOfRange(node)) {
+                spec.problem = countRangeText(context);
+            }
         } else if (type == "bool.not") {
             count = 1;
         }
@@ -318,6 +342,9 @@ bool compareSpec(const Asset& asset, const Graph&, const Node& node, const Conte
     std::string indexType = "int";
     std::string mode = nodeText(context, "mode:int", "Int");
     std::vector<std::string> keys = optionKeys(context, asset, node.data);
+    if (countOutOfRange(node)) {
+        spec.problem = countRangeText(context);
+    }
     if (on.starts_with("enum:")) {
         const EnumDef* def = findEnum(context, asset, on.substr(5));
         if (def == nullptr) {
@@ -671,6 +698,16 @@ bool comparePure(Build& b, const Graph& graph, const Node& node)
 void compareCheck(const Asset& asset, const Graph& graph, const Node& node, const Context& context,
                   std::vector<Diagnostic>& out)
 {
+    if (countOutOfRange(node)) {
+        Diagnostic range;
+        range.severity = Severity::Error;
+        range.code = "bp.countRange";
+        range.graph = graph.id;
+        range.node = node.id;
+        range.text = countRangeText(context);
+        out.push_back(std::move(range));
+        return;
+    }
     if (!isOrdering(node.type)) {
         return;
     }

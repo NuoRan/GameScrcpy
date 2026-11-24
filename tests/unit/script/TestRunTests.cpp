@@ -217,10 +217,10 @@ TEST_CASE("R11: a log line carries its level as a field, so text that says error
     ScriptFolder folder;
     folder.write("profile.json", "{}");
     folder.write("sessions/basic.json", kSession);
-    folder.write("logic.js", R"js(export async function start() {
+    folder.write("logic.js", R"js(controls.jump.onPress(() => {
     log.info("error rate 3%");
     log.warn("careful");
-}
+});
 )js");
     const ReplayRun run = gs::script::replaySession(
         ReplayRequest{.folder = folder.path(), .entry = "logic.js", .session = folder.path() / "sessions" / "basic.json"},
@@ -248,7 +248,7 @@ TEST_CASE("R11: a failed task is marked as a failure rather than a note whose te
     ScriptFolder folder;
     folder.write("profile.json", "{}");
     folder.write("sessions/basic.json", kSession);
-    folder.write("logic.js", "export async function start() {\n    throw new Error(\"broken\");\n}\n");
+    folder.write("logic.js", "controls.jump.onPress(() => { throw new Error(\"broken\"); });\n");
     const ReplayRun run = gs::script::replaySession(
         ReplayRequest{.folder = folder.path(), .entry = "logic.js", .session = folder.path() / "sessions" / "basic.json"},
         demoKit());

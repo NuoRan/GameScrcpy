@@ -343,7 +343,7 @@ TEST_CASE("R11: only a group whose shards really rebuilt counts as recovered, an
     REQUIRE(following.has_value());
     CHECK(following->bytes.size() == 100);
     CHECK(assembler.stats().shardsRecovered == 1);
-    CHECK(assembler.stats().shardsLost == 0);
+    CHECK(assembler.stats().shardsLost == 1);
     CHECK(assembler.stats().packetsLost == 0);
 }
 

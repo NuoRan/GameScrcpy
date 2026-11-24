@@ -488,6 +488,13 @@ TEST_CASE("vision search: a template cut at another video size is scaled by the 
     CHECK(scaledPicture(picture, {1080, 2400}, 1080, 2400).size() == QSize(100, 50));
     CHECK(scaledPicture(picture, {1080, 2400}, 1081, 2401).size() == QSize(100, 50));
     CHECK(scaledPicture(picture, {}, 540, 1200).size() == QSize(100, 50));
+    REQUIRE(scaledPictureTo(picture, {1080, 2400}, 540, 1200).has_value());
+    CHECK(scaledPictureTo(picture, {1080, 2400}, 540, 1200)->size() == QSize(50, 25));
+    REQUIRE(scaledPictureTo(picture, {}, 540, 1200).has_value());
+    CHECK(scaledPictureTo(picture, {}, 540, 1200)->size() == QSize(100, 50));
+    REQUIRE(scaledPictureTo(picture, {1080, 2400}, 0, 0).has_value());
+    CHECK(scaledPictureTo(picture, {1080, 2400}, 0, 0)->size() == QSize(100, 50));
+    CHECK_FALSE(scaledPictureTo(QImage(), {1080, 2400}, 540, 1200).has_value());
     CHECK(pixelArea({0.25, 0.5, 0.5, 0.5}, 240, 160) == vision::Rect{60, 80, 120, 80});
     CHECK(foundJson({60, 80, 120, 80}, 1.5, 240, 160) == R"({"x":0.5,"y":0.75,"width":0.5,"height":0.5,"score":1})");
 }

@@ -4,6 +4,7 @@ singleton AppSettings 1.0 AppSettings.qml
 singleton AiAssistant 1.0 AiAssistant.qml
 singleton AiChats 1.0 AiChats.qml
 singleton AiConversation 1.0 AiConversation.qml
+AiDrafts 1.0 AiDrafts.qml
 WindowChrome 1.0 WindowChrome.qml
 TitleBar 1.0 TitleBar.qml
 singleton Commands 1.0 Commands.qml
@@ -30,6 +31,7 @@ ScriptWorkbench 1.0 ScriptWorkbench.qml
 KeyCapture 1.0 KeyCapture.qml
 CommandState 1.0 CommandState.qml
 ThumbnailView 1.0 ThumbnailView.qml
+QrCodeView 1.0 QrCodeView.qml
 UiCardMenuItems 1.0 UiCardMenuItems.qml
 ExportPackageDialog 1.0 ExportPackageDialog.qml
 ConvertExportDialog 1.0 ConvertExportDialog.qml

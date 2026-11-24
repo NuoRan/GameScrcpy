@@ -42,6 +42,8 @@ public:
         }
     }
 
+    [[nodiscard]] gs::app::SinkCapabilities capabilities() const override { return m_capabilities; }
+
     bool padCreate(const gs::protocol::UhidCreate&) override
     {
         if (m_nested) {
@@ -64,6 +66,7 @@ public:
     }
 
     std::function<void()> m_nested;
+    gs::app::SinkCapabilities m_capabilities;
     int detaches = 0;
 
 private:
@@ -103,12 +106,16 @@ TEST_CASE("R11: a sink's detached() sees a channel that no longer points at it")
     channel.attach(sink);
     channel.setVideo(1, 1080, 2400);
 
-    std::optional<gs::app::InputScreen> seen;
-    sink.m_nested = [&channel, &seen] { seen = channel.screen(); };
+    std::optional<gs::app::SinkCapabilities> seen;
+    sink.m_nested = [&channel, &seen] { seen = channel.capabilities(); };
     BlockingSink next;
+    next.m_capabilities.maxContacts = 2;
+    next.m_capabilities.keys = false;
     channel.attach(next);
     CHECK(sink.detaches == 1);
-    CHECK_FALSE(seen.has_value());
+    REQUIRE(seen.has_value());
+    CHECK(*seen == next.m_capabilities);
+    CHECK(channel.screen().has_value());
     channel.detach();
     CHECK(next.detaches == 1);
 }

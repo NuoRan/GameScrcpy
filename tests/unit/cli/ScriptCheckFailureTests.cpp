@@ -14,7 +14,7 @@ TEST_CASE("R11: gs check blames the TypeScript compiler when it exits non-zero w
     const CompilerRun run{.exitCode = 2, .output = "tsc: unknown option --nonsense\n", .timedOut = false};
     const std::optional<CheckProblem> failure = compilerFailureOf(run, 0);
     REQUIRE(failure.has_value());
-    CHECK(failure->code == "GS-CHECK-001");
+    CHECK(failure->code == "GS-CHECK-012");
     CHECK(failure->message == "the TypeScript compiler failed (exit code 2): tsc: unknown option --nonsense");
 }
 
@@ -30,7 +30,7 @@ TEST_CASE("R11: gs check reports a compiler that ran out of time")
     const CompilerRun run{.exitCode = 0, .output = "", .timedOut = true};
     const std::optional<CheckProblem> failure = compilerFailureOf(run, 0);
     REQUIRE(failure.has_value());
-    CHECK(failure->code == "GS-CHECK-001");
+    CHECK(failure->code == "GS-CHECK-013");
     CHECK(failure->message == "the TypeScript compiler did not finish within 180 seconds");
 }
 

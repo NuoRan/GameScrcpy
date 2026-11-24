@@ -863,6 +863,7 @@ struct HostedModule::Impl {
             std::string text;
             const bool readable = in.u32(worked) && in.text(text, kMostJobResultBytes);
             JobEvents events;
+            bool stopped = false;
             {
                 const std::scoped_lock lock(mutex);
                 const auto found = jobs.find(message.id);
@@ -871,9 +872,15 @@ struct HostedModule::Impl {
                 }
                 events = std::move(found->second);
                 jobs.erase(found);
+                stopped = closing;
             }
             if (events.done) {
-                events.done(readable && worked != 0, readable ? std::move(text) : std::string("the job's end was damaged"));
+                const bool succeeded = readable && worked != 0;
+                if (!succeeded && stopped) {
+                    events.done(false, "the extension stopped before the job ended");
+                } else {
+                    events.done(succeeded, readable ? std::move(text) : std::string("the job's end was damaged"));
+                }
             }
             return;
         }

@@ -357,7 +357,7 @@ export async function look() {
     for (const gs::script::ReplayLine& line : services.lines()) {
         lines.push_back(gs::script::formatLine(line));
     }
-    CHECK(lines == std::vector<std::string>{"1 ai ask (17 characters, picture)", "1 # log seen null",
-                                            "1 ai ask (6 characters, no picture)", "1 # log said null"});
+    CHECK(lines == std::vector<std::string>{"1 ai ask (17 characters, picture)", "1 # log info seen null",
+                                            "1 ai ask (6 characters, no picture)", "1 # log info said null"});
     CHECK(services.outputs().size() == 2);
 }

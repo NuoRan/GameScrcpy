@@ -146,7 +146,7 @@ class StatusBarTest {
         final byte[] frame = {0x03, 0x06, 0, 0, 0, 1, 1};
         panels.handle((SystemPanel) Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, frame, 0,
                 frame.length));
-        assertEquals(1, notices.size());
-        assertTrue(notices.get(0).startsWith("UNSUPPORTED_ANDROID the status bar service cannot be reached to "));
+        assertEquals(List.of("UNSUPPORTED_ANDROID this Android version has no way to expand the quick settings"),
+                notices);
     }
 }

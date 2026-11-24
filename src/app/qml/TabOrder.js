@@ -9,6 +9,17 @@ function stopsIn(item, found) {
     return found
 }
 
+function everyStopIn(item, found) {
+    if (item === null || item === undefined)
+        return found
+    if (item.activeFocusOnTab === true)
+        found.push(item)
+    const kids = item.children ?? []
+    for (let index = 0; index < kids.length; ++index)
+        everyStopIn(kids[index], found)
+    return found
+}
+
 function firstStop(item) {
     const all = stopsIn(item, [])
     return all.length > 0 ? all[0] : null
@@ -26,13 +37,15 @@ function link(before, after) {
         after.KeyNavigation.backtab = before
 }
 
-function chain(header, cards, footer) {
+function chain(header, cards, footer, previous) {
     const stops = []
     for (const card of cards)
-        stopsIn(card, stops)
+        everyStopIn(card, stops)
     if (footer !== null)
-        stopsIn(footer, stops)
-    for (const stop of stops) {
+        everyStopIn(footer, stops)
+    for (const stop of (previous ?? []).concat(stops)) {
+        if (stop === null || stop === undefined || stop.KeyNavigation === undefined || stop.KeyNavigation === null)
+            continue
         stop.KeyNavigation.tab = null
         stop.KeyNavigation.backtab = null
     }
@@ -46,4 +59,5 @@ function chain(header, cards, footer) {
     link(header, firsts.length > 0 ? firsts[0] : footerFirst)
     for (let at = 0; at < cards.length; ++at)
         link(lasts[at], at + 1 < cards.length ? firsts[at + 1] : footerFirst)
+    return stops
 }

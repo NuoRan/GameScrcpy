@@ -270,7 +270,8 @@ Item {
             const line = findChild(bar, "line")
             verify(one !== null && two !== null && three !== null && line !== null)
             fuzzyCompare(bar.widthOf("tight"), one.implicitWidth, 0.5)
-            fuzzyCompare(bar.widthOf("compact"), one.implicitWidth + two.implicitWidth + Theme.space.xxs, 0.5)
+            fuzzyCompare(bar.widthOf("compact"),
+                         one.implicitWidth + line.implicitWidth + three.implicitWidth + 2 * Theme.space.xxs, 0.5)
             fuzzyCompare(bar.widthOf("full"),
                          one.implicitWidth + two.implicitWidth + three.implicitWidth + line.implicitWidth
                          + 3 * Theme.space.xxs, 0.5)
@@ -278,15 +279,17 @@ Item {
             bar.destroy()
         }
 
-        function test_R11_theToolbarCountsTheButtonsItCannotDrawItself() {
+        function test_R11_theToolbarCountsAHiddenButtonAtTheTiersThatShowIt() {
             const bar = createTemporaryQmlObject(
-                'import GameScrcpy.Controls\nFloatingToolbar { ToolbarButton { objectName: "one"; iconName: "house"; text: "One" } }',
-                root)
+                'import GameScrcpy.Controls\nFloatingToolbar { ToolbarButton { objectName: "one"; iconName: "house"; text: "One" } '
+                + 'ToolbarButton { objectName: "two"; iconName: "monitor"; text: "Two"; tier: "tight"; visible: false } '
+                + 'ToolbarButton { objectName: "three"; iconName: "camera"; text: "Three"; available: false } }', root)
             const one = findChild(bar, "one")
-            const plain = bar.widthOf("full")
-            bar.extensionWidth = 2 * Theme.size.toolbarButton + Theme.space.xxs
-            tryVerify(() => bar.widthOf("full") > plain + Theme.size.toolbarButton)
-            compare(bar.widthOf("compact"), plain)
+            const two = findChild(bar, "two")
+            verify(one !== null && two !== null)
+            fuzzyCompare(bar.widthOf("full"), one.implicitWidth + two.implicitWidth + Theme.space.xxs, 0.5)
+            fuzzyCompare(bar.widthOf("compact"), bar.widthOf("full"), 0.5)
+            fuzzyCompare(bar.widthOf("tight"), one.implicitWidth, 0.5)
             bar.destroy()
         }
 

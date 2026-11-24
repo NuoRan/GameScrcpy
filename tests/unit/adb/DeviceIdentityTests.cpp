@@ -163,13 +163,14 @@ TEST_CASE("device info read from a device: a missing value leaves the others in 
     CHECK(*info == DeviceInfo{"R58M123ABC", "14", "samsung", "SM-S921B", ""});
 }
 
-TEST_CASE("device info read from a device: a booted device with nothing better keeps its generic serial")
+TEST_CASE("R11: a booted device whose only serial is a factory placeholder is not given the placeholder as its "
+          "identity, so two such phones are not taken for one (S-350)")
 {
     const FakeAdbServer server = deviceAnswering("serialno=0123456789ABCDEF\nbootserialno=\nandroidid=null\n"
                                                  "release=\nmanufacturer=\nmodel=\nmarketname=\nbooted=1\n");
     const auto info = readDeviceInfo(AdbClient(server.port()), "emulator-5556");
     REQUIRE(info);
-    CHECK(*info == DeviceInfo{"0123456789ABCDEF", "", "", "", ""});
+    CHECK(*info == DeviceInfo{"", "", "", "", ""});
 }
 
 TEST_CASE("device info read from a device: an unauthorized device fails")

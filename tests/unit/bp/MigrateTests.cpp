@@ -44,9 +44,9 @@ std::string oldProfileJson()
   "version": 3,
   "meta": { "name": "Old" },
   "controls": [
-    { "id": "fire", "name": "开火", "type": "hold", "inputs": { "press": "F" } },
+    { "id": "fire", "name": "开火", "type": "hold", "inputs": { "press": "KeyF" } },
     { "id": "jump", "name": "Jump", "type": "tap", "inputs": { "press": "Space" } },
-    { "id": "idle", "name": "Idle", "type": "tap", "inputs": { "press": "I" } }
+    { "id": "idle", "name": "Idle", "type": "tap", "inputs": { "press": "KeyI" } }
   ],
   "vars": [ { "id": "aiming", "name": "aiming", "initial": false } ]
 })";

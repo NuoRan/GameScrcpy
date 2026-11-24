@@ -45,14 +45,15 @@ Item {
             SettingsCatalog.enterGlobal()
             SettingsCatalog.scopeDevice = ""
             SettingsCatalog.scopeDeviceName = ""
-            DeviceManager.links = ({})
+            DeviceManager.linkFacts = ({})
             DeviceManager.backdrops = ({})
         }
 
         function test_R11_thePictureChoicesFollowTheLinkFactsWithoutAVersionCount() {
             const row = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.App\nimport "../../../src/app/qml" as Source\n'
-                + 'Source.PictureSourceSetting { width: 600; path: "picture.source"; labels: ({ phone: "Phone" }) }', root)
+                + 'Source.PictureSourceSetting { width: 600; path: "picture.source"; labels: ({ phone: "Phone" }) }', root,
+                Qt.resolvedUrl("tst_device_facts.qml").toString())
             SettingsCatalog.enterDevice("aid:1", "Pixel 8")
             const facts = DeviceManager.linkFactsOf("aid:1")
             verify(facts !== null)
@@ -69,7 +70,8 @@ Item {
         function test_R11_theTouchChoicesFollowTheLinkFactsWithoutAVersionCount() {
             const row = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.App\nimport "../../../src/app/qml" as Source\n'
-                + 'Source.TouchMethodSetting { width: 600; path: "touch.method" }', root)
+                + 'Source.TouchMethodSetting { width: 600; path: "touch.method" }', root,
+                Qt.resolvedUrl("tst_device_facts.qml").toString())
             SettingsCatalog.enterDevice("aid:2", "Pixel 8")
             const facts = DeviceManager.linkFactsOf("aid:2")
             verify(facts !== null)

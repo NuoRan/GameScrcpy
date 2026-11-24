@@ -1037,7 +1037,7 @@ TEST_CASE("read_blueprint reads a component's own controls/<id>.gsbp and edit_bl
     const QString page = pages.first().toObject().value(QStringLiteral("page")).toString();
     const QJsonObject graph = starter.value(QStringLiteral("graphs")).toArray().first().toObject();
     const QJsonArray nodes = graph.value(QStringLiteral("nodes")).toArray();
-    REQUIRE(nodes.size() == 4);
+    REQUIRE(nodes.size() == 5);
     CHECK(nodes.first().toObject().value(QStringLiteral("type")).toString() == u"event.control");
     CHECK(nodes.first().toObject().value(QStringLiteral("data")).toObject().value(QStringLiteral("event")).toString() ==
           u"onPress");

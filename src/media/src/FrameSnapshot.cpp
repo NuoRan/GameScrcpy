@@ -165,7 +165,7 @@ bool makeStaging(ID3D11Device& device, const D3D11_TEXTURE2D_DESC& source, ComPt
     layout.Usage = D3D11_USAGE_STAGING;
     layout.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     staging.Reset();
-    return device.CreateTexture2D(&layout, nullptr, &staging);
+    return SUCCEEDED(device.CreateTexture2D(&layout, nullptr, &staging));
 }
 
 }

@@ -5,7 +5,7 @@ import GameScrcpy.Theme
 T.MenuSeparator {
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
-    height: visible ? implicitHeight : 0
+    height: visible || parent === null || !parent.visible ? implicitHeight : 0
     horizontalPadding: Theme.space.xs
     verticalPadding: Theme.space.xs
 

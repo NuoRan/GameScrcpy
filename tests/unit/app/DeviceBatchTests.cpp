@@ -290,8 +290,8 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
     REQUIRE(recorder.pushes.size() == 4);
     CHECK(recorder.pushes[0] == std::pair<QString, QString>{kA, QStringLiteral("C:/a.png")});
     CHECK(recorder.pushes[1] == std::pair<QString, QString>{kA, QStringLiteral("C:/b.txt")});
-    const qint64 matePng = recorder.lastId - 3;
-    const qint64 mateTxt = recorder.lastId - 2;
+    const qint64 firstPng = recorder.lastId - 3;
+    const qint64 mateTxt = recorder.lastId;
     REQUIRE(batch.jobs().size() == 5);
     CHECK(text(batch, 0, "kind") == QStringLiteral("file"));
     CHECK(text(batch, 3, "phone") == QStringLiteral("Mate"));
@@ -317,7 +317,7 @@ TEST_CASE("installs and sends go to the phones on adb, and each row follows the 
                            {QStringLiteral("direction"), QStringLiteral("push")},
                            {QStringLiteral("state"), QStringLiteral("done")}});
     CHECK(text(batch, 3, "status") == QStringLiteral("In Download"));
-    batch.transferUpdated({{QStringLiteral("id"), matePng},
+    batch.transferUpdated({{QStringLiteral("id"), firstPng},
                            {QStringLiteral("serial"), kA},
                            {QStringLiteral("direction"), QStringLiteral("push")},
                            {QStringLiteral("name"), QStringLiteral("a.png")},

@@ -68,7 +68,7 @@ Item {
             const footer = holderMaker.createObject(root)
             const footerName = leafMaker.createObject(footer)
 
-            TabOrder.chain(header, [first, second], footer)
+            let chained = TabOrder.chain(header, [first, second], footer, [])
             compare(header.KeyNavigation.tab, firstName)
             compare(firstLast.KeyNavigation.tab, secondName)
             compare(secondName.KeyNavigation.backtab, firstLast)
@@ -77,13 +77,13 @@ Item {
 
             secondLast.visible = false
             const shownLast = leafMaker.createObject(second)
-            TabOrder.chain(header, [first, second], footer)
+            chained = TabOrder.chain(header, [first, second], footer, chained)
             compare(header.KeyNavigation.tab, firstName)
             compare(firstLast.KeyNavigation.tab, secondName)
             compare(shownLast.KeyNavigation.tab, footerName)
             verify(secondLast.KeyNavigation.tab === null || secondLast.KeyNavigation.tab === undefined)
 
-            TabOrder.chain(header, [second], footer)
+            chained = TabOrder.chain(header, [second], footer, chained)
             compare(header.KeyNavigation.tab, secondName)
             compare(shownLast.KeyNavigation.tab, footerName)
             verify(firstLast.KeyNavigation.tab === null || firstLast.KeyNavigation.tab === undefined)

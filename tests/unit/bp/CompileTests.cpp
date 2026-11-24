@@ -850,8 +850,10 @@ TEST_CASE("R11: the starter of a camera control registers its own turn events, n
     CHECK(quiet.javascript.find(", { again: \"parallel\", consume: false }") != std::string::npos);
 
     gs::bp::Blueprint blueprint(std::make_shared<const gs::bp::Asset>(starter), camera);
-    const std::string first = starter.graphs.front().nodes.front().id;
-    const gs::bp::Outcome wired = blueprint.add("g1", "call.api:ui.toast", 640, 60, first, "then");
+    const auto action = std::ranges::find(starter.graphs.front().nodes, std::string("default.action"),
+                                          &gs::bp::Node::type);
+    REQUIRE(action != starter.graphs.front().nodes.end());
+    const gs::bp::Outcome wired = blueprint.add("g1", "call.api:ui.toast", 640, 60, action->id, "then");
     REQUIRE_MESSAGE(wired.ok(), wired.reason);
     REQUIRE(wired.asset != nullptr);
     const gs::bp::Blueprint toasted(wired.asset, camera);
@@ -859,7 +861,11 @@ TEST_CASE("R11: the starter of a camera control registers its own turn events, n
     REQUIRE_MESSAGE(filled.ok(), filled.reason);
     REQUIRE(filled.asset != nullptr);
     const gs::bp::CompileResult loud = gs::bp::compile(*filled.asset, *camera, options);
-    INFO((loud.diagnostics.empty() ? std::string() : loud.diagnostics.front().text));
+    std::string said;
+    for (const gs::bp::Diagnostic& each : loud.diagnostics) {
+        said += each.code + " " + each.node + ": " + each.text + "; ";
+    }
+    INFO(said);
     REQUIRE(loud.ok);
     CHECK(loud.javascript.find("globalThis.controls[\"camera\"].onTurnStart(") != std::string::npos);
     CHECK(loud.javascript.find("\"seen\"") != std::string::npos);
@@ -888,7 +894,11 @@ TEST_CASE("R10: a ghost event block compiles to nothing until a wire reaches it"
     REQUIRE_MESSAGE(filled.ok(), filled.reason);
     REQUIRE(filled.asset != nullptr);
     const gs::bp::CompileResult loud = gs::bp::compile(*filled.asset, *camera, options);
-    INFO((loud.diagnostics.empty() ? std::string() : loud.diagnostics.front().text));
+    std::string said;
+    for (const gs::bp::Diagnostic& each : loud.diagnostics) {
+        said += each.code + " " + each.node + ": " + each.text + "; ";
+    }
+    INFO(said);
     REQUIRE(loud.ok);
     CHECK(loud.javascript.find("globalThis.controls[\"camera\"].onEnabled(") != std::string::npos);
 }

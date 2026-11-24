@@ -125,6 +125,27 @@ TEST_CASE("a phone held upright shows with black bars left and right, and its sc
     CHECK(gs::capture::rotationOf(*feeder.detector.box(), kWidth, kHeight, true) == 0);
 }
 
+TEST_CASE("R11: a box is settled once nothing has competed with it for a second after it was found, and a new box "
+          "starts over")
+{
+    Feeder feeder;
+    CHECK(feeder.feedFor(portrait(), 1500ms) == 1);
+    CHECK_FALSE(feeder.detector.settled());
+    CHECK_FALSE(feeder.feed(portrait()));
+    CHECK_FALSE(feeder.detector.settled());
+    CHECK_FALSE(feeder.feed(portrait()));
+    CHECK(feeder.detector.settled());
+
+    CHECK(feeder.feedFor(landscape(), 1500ms) == 1);
+    CHECK(sameBox(feeder.detector.box(), boxOf(0, kLandscapeTop, kWidth, kLandscapeHeight)));
+    CHECK_FALSE(feeder.detector.settled());
+    CHECK(feeder.feedFor(landscape(), 1s) == 0);
+    CHECK(feeder.detector.settled());
+
+    feeder.detector.reset();
+    CHECK_FALSE(feeder.detector.settled());
+}
+
 TEST_CASE("a phone held sideways in a wider frame shows with bars above and below, and is found too (MED-014)")
 {
     Feeder feeder;

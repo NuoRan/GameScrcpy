@@ -21,7 +21,21 @@ QtObject {
         reveal.finished(false)
     }
 
+    function placed(item: Item): bool {
+        if (item.x !== 0 || item.y !== 0 || item.parent === null)
+            return true
+        for (const sibling of item.parent.children) {
+            if (sibling === item)
+                return true
+            if (sibling.visible && sibling.width > 0 && sibling.height > 0)
+                return false
+        }
+        return true
+    }
+
     function laidOut(item: Item): bool {
+        if (!reveal.placed(item))
+            return false
         const spot = item.mapToItem(reveal.view.contentItem, 0, 0)
         return reveal.view.contentHeight <= reveal.view.height
                || reveal.view.contentHeight >= spot.y + item.height
@@ -49,6 +63,10 @@ QtObject {
 
     readonly property Connections targetWatch: Connections {
         target: reveal.target
+
+        function onXChanged() {
+            reveal.tryScroll()
+        }
 
         function onYChanged() {
             reveal.tryScroll()

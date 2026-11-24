@@ -905,7 +905,10 @@ TEST_CASE("ADR-0106: an app script that stops three times within a minute turns 
         REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == ups; }));
         REQUIRE(logic.appRuntimes().size() == 1);
         emit logic.appRuntimes().front()->reported(LogicReport{
-            .kind = gs::script::ReportKind::ScriptFailed, .level = gs::log::Level::Error, .text = stoppedText()});
+            .kind = gs::script::ReportKind::ScriptFailed,
+            .level = gs::log::Level::Error,
+            .stop = gs::script::StopReason::SandboxStopped,
+            .text = stoppedText()});
     };
     stopAfter(1);
     clock.advance(61s);
@@ -965,7 +968,10 @@ TEST_CASE("R10: every app script crash is reported with its reason, and the one 
         REQUIRE(setup.rig.until([&] { return reports.count(QStringLiteral("|up")) == ups; }));
         REQUIRE(logic.appRuntimes().size() == 1);
         emit logic.appRuntimes().front()->reported(LogicReport{
-            .kind = gs::script::ReportKind::ScriptFailed, .level = gs::log::Level::Error, .text = stoppedText()});
+            .kind = gs::script::ReportKind::ScriptFailed,
+            .level = gs::log::Level::Error,
+            .stop = gs::script::StopReason::SandboxStopped,
+            .text = stoppedText()});
     };
 
     stopAfter(1);

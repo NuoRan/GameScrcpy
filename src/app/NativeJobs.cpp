@@ -489,7 +489,8 @@ void NativeJobs::logged(std::uint64_t id, int level, const std::string& text)
 
 void NativeJobs::outputted(std::uint64_t id, const std::string& json)
 {
-    if (!jsonNestingWithin(json, kMostJsonNesting) || !nlohmann::json::accept(json)) {
+    const bool deep = !jsonNestingWithin(json, kMostJsonNesting);
+    if (deep || !nlohmann::json::accept(json)) {
         std::uint64_t logic = 0;
         {
             const std::scoped_lock lock(m_shared->mutex);
@@ -499,14 +500,14 @@ void NativeJobs::outputted(std::uint64_t id, const std::string& json)
             }
             logic = found->second.logic;
         }
-        qWarning("[extensions] job %llu: its output is not JSON and was left out", static_cast<unsigned long long>(id));
+        qWarning("[extensions] job %llu: its output is %s and was left out", static_cast<unsigned long long>(id),
+                 deep ? "nested more than 64 levels deep" : "not JSON");
         if (m_replies.tell) {
+            const char* why = deep ? "a value the job wrote is nested more than 64 levels deep, so it was left out"
+                                   : "a value the job wrote is not JSON, so it was left out";
             m_replies.tell(logic, QStringLiteral("job"), QString::number(id),
-                           QString::fromStdString(nlohmann::json{{"kind", "log"},
-                                                                 {"level", "warning"},
-                                                                 {"text", "a value the job wrote is not JSON, so it "
-                                                                          "was left out"}}
-                                                      .dump()));
+                           QString::fromStdString(
+                               nlohmann::json{{"kind", "log"}, {"level", "warning"}, {"text", why}}.dump()));
         }
         return;
     }

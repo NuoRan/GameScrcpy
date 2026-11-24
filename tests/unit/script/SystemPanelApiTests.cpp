@@ -194,5 +194,5 @@ export function run() {
         lines.push_back(gs::script::formatLine(line));
     }
     CHECK(lines == std::vector<std::string>{"0 panel notifications", "0 panel settings", "0 panel collapse",
-                                            "0 # log true true true"});
+                                            "0 # log info true true true"});
 }

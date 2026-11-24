@@ -277,20 +277,22 @@ TEST_CASE("R10: the starter writes the default graph of each kind")
     CHECK(control.kind == AssetKind::Control);
     CHECK(control.control == "holdF");
     REQUIRE(control.graphs.size() == 1);
-    REQUIRE(control.graphs.front().nodes.size() == 4);
+    REQUIRE(control.graphs.front().nodes.size() == 5);
     CHECK(control.graphs.front().nodes[0].type == "event.control");
     CHECK(control.graphs.front().nodes[0].data["event"] == "onPress");
     CHECK(control.graphs.front().nodes[1].type == "default.action");
     CHECK(control.graphs.front().nodes[2].data["event"] == "onRelease");
     CHECK(control.graphs.front().nodes[3].type == "default.action");
+    CHECK(control.graphs.front().nodes[4].type == "get.control");
     REQUIRE(control.graphs.front().wires.size() == 2);
     CHECK(control.graphs.front().wires[0].from.node == control.graphs.front().nodes[0].id);
 
     std::shared_ptr<Context> tap = context("controls/tapG.gsbp");
     const Asset pressed = Blueprint::starter(AssetKind::Control, *tap);
     REQUIRE(pressed.graphs.size() == 1);
-    CHECK(pressed.graphs.front().nodes.size() == 2);
+    REQUIRE(pressed.graphs.front().nodes.size() == 3);
     CHECK(pressed.graphs.front().nodes[0].data["event"] == "onPress");
+    CHECK(pressed.graphs.front().nodes[2].type == "get.control");
 }
 
 TEST_CASE("R11: the starter of each control shape is the same thing the profile does without a blueprint")
@@ -964,7 +966,7 @@ TEST_CASE("R10: removing a default action leaves the event running only its logi
     REQUIRE_MESSAGE(removed.ok(), removed.reason);
     const Graph* after = findGraph(*removed.asset, "g1");
     REQUIRE(after != nullptr);
-    CHECK(after->nodes.size() == 3);
+    CHECK(after->nodes.size() == 4);
     CHECK(after->wires.size() == 1);
     CHECK_FALSE(hasWire(*removed.asset, "g1", "n1", "then", action, "exec"));
 }

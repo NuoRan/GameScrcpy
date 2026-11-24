@@ -112,16 +112,15 @@ Item {
     }
 
     readonly property var pieces: row.children
-    property real extensionWidth: 0
 
     function widthOf(mode: string): real {
-        const limit = mode === "full" ? 2 : mode === "compact" ? 1 : 0
+        const level = mode === "tight" ? 2 : mode === "compact" ? 1 : 0
         let total = 0
         let shown = 0
         for (const piece of pieces) {
             const need = piece.tier ?? "always"
-            const rank = need === "compact" ? 1 : need === "tight" ? 2 : 0
-            if (rank > limit)
+            const hiddenFrom = need === "compact" ? 1 : need === "tight" ? 2 : 3
+            if (level >= hiddenFrom)
                 continue
             if (piece.available === false)
                 continue
@@ -131,7 +130,6 @@ Item {
             total += width
             ++shown
         }
-        const extra = mode === "full" && extensionWidth > 0 ? extensionWidth + row.spacing : 0
-        return total + Math.max(0, shown - 1) * row.spacing + extra
+        return total + Math.max(0, shown - 1) * row.spacing
     }
 }

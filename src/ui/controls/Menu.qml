@@ -30,7 +30,7 @@ T.Menu {
             let widest = 0
             for (let i = 0; i < control.count; ++i) {
                 const item = control.itemAt(i)
-                if (item !== null && item.visible)
+                if (item !== null && (item.visible || item.parent === null || !item.parent.visible))
                     widest = Math.max(widest, item.implicitWidth)
             }
             return widest

@@ -117,7 +117,8 @@ Item {
         }
 
         function test_R11_aValueThatNoLongerAppliesShowsItsReasonAndCanBeRemoved() {
-            SettingsCatalog.entries = ({ "video.maxFps": { title: "Frame rate", page: "video" } })
+            SettingsCatalog.entries = ({ "video.maxFps": { title: "Frame rate", description: "", page: "video",
+                                                           kind: "integer", minimum: 1, maximum: 240 } })
             SettingsCatalog.enterDevice("aid:1", "Pixel 8")
             SettingsCatalog.invalidOverrides = ({
                 "aid:1": [{ path: "video.maxFps", reason: "Not for this device" }]

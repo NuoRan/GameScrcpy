@@ -1287,6 +1287,7 @@ void ProfileLibrary::reload()
             changed.append(id);
         }
     }
+    const QStringList rewritten = changed;
     QStringList listed;
     QVariantList next;
     next.reserve(static_cast<qsizetype>(entries.size()));
@@ -1366,7 +1367,7 @@ void ProfileLibrary::reload()
         }
     }
     emit entriesChanged(changed);
-    for (const QString& id : changed) {
+    for (const QString& id : rewritten) {
         emit profileChanged(id);
     }
 }

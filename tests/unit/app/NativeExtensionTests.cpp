@@ -917,6 +917,54 @@ TEST_CASE("ADR-0112: a script starts a job by name with checked arguments, hears
     CHECK(jobs.running() == 0);
 }
 
+TEST_CASE("ADR-0112: a DLL loaded again starts only after its earlier load has stopped, so one loaded DLL never runs "
+          "two starts at once; while something still holds the earlier load, the extension says it is starting")
+{
+    ApplicationScope application;
+    Scratch scratch;
+    const fs::path folder = scratch / "gstest.native/1.0.0";
+    fs::create_directories(folder);
+    fs::copy_file(kTestDll, folder / "native.dll");
+    app::NativeExtensions registry({.program = kProgram, .storeRoot = scratch / ".store", .clock = nullptr});
+    app::NativeWanted wanted = testWanted(folder);
+    wanted.native.nodes = {{"mostLive", {}, "number", "", {}}};
+    wanted.native.jobs = {{.name = "count",
+                           .title = "Count",
+                           .params = {{"steps", "number"}, {"pause", "number"}, {"fail", "number"}},
+                           .returns = "json",
+                           .description = "Counts.",
+                           .permissions = {},
+                           .most = 2}};
+    registry.apply({wanted});
+    REQUIRE(registry.problems().empty());
+    const auto mostLive = [&registry] { return registry.call("gstest.native", "mostLive", {}); };
+    REQUIRE(mostLive().code.empty());
+
+    wanted.granted = {"notify"};
+    registry.apply({wanted});
+    REQUIRE(registry.problems().empty());
+    const script::NodeAnswer reloaded = mostLive();
+    REQUIRE_MESSAGE(reloaded.code.empty(), reloaded.problem);
+    CHECK(reloaded.value.number == 1);
+
+    app::NativeJobTarget holding = registry.jobTarget("gstest.native", "count");
+    REQUIRE(holding.module != nullptr);
+    wanted.granted.clear();
+    registry.apply({wanted});
+    REQUIRE(registry.problems().empty());
+    const script::NodeAnswer waiting = mostLive();
+    CHECK(waiting.code == "GS-API-060");
+    CHECK(waiting.problem.find("still starting") != std::string::npos);
+    holding.module.reset();
+    const auto deadline = std::chrono::steady_clock::now() + 20s;
+    while (!mostLive().code.empty() && std::chrono::steady_clock::now() < deadline) {
+        QCoreApplication::processEvents();
+    }
+    const script::NodeAnswer started = mostLive();
+    REQUIRE_MESSAGE(started.code.empty(), started.problem);
+    CHECK(started.value.number == 1);
+}
+
 TEST_CASE("ADR-0112: an extension's speech engine reads and listens through its jobs, and a job hands over parts of "
           "its result to the script that started it")
 {
@@ -2149,14 +2197,16 @@ TEST_CASE("ADR-0112: a device list, a job result or a job output of a DLL nested
     REQUIRE(heard.refusals.size() == 1);
     CHECK(heard.refusals[0] ==
           std::pair<quint64, QString>{21, QStringLiteral("GS-API-065 the job gave a result nested more than 64 levels deep")});
-    CHECK(heard.told.empty());
+    REQUIRE(heard.told.size() == 1);
+    CHECK(heard.told[0] == QStringLiteral(R"(job {"kind":"log","level":"warning","text":"a value the job wrote is )"
+                                          R"(nested more than 64 levels deep, so it was left out"})"));
 
     const QString fits = QString(64, u'[') + QString(64, u']');
     runNested(22, 64);
     REQUIRE(heard.answers.size() == 1);
     CHECK(heard.answers[0] == std::pair<quint64, QString>{22, fits});
-    REQUIRE(heard.told.size() == 1);
-    CHECK(heard.told[0] == QStringLiteral("job {\"kind\":\"output\",\"value\":") + fits + u'}');
+    REQUIRE(heard.told.size() == 2);
+    CHECK(heard.told[1] == QStringLiteral("job {\"kind\":\"output\",\"value\":") + fits + u'}');
 }
 
 TEST_CASE("ADR-0112: a DLL claims hardware, lets it go and is asked for it, in GameScrcpy and in gs-exthost.exe")
@@ -2394,10 +2444,10 @@ TEST_CASE("ADR-0112: two extensions share hardware through GameScrcpy: one waits
     CHECK(claim("gstest.outside", "serial:COM9", false) == GS_EXT_BUSY);
 
     registry.apply({outside});
-    CHECK(claims.holderName("serial:COM9").isEmpty());
+    REQUIRE(eventually([&] { return claims.holderName("serial:COM9").isEmpty(); }));
     CHECK(claim("gstest.outside", "serial:COM9", false) == GS_EXT_OK);
     registry.apply({});
-    CHECK(claims.holderName("serial:COM9").isEmpty());
+    REQUIRE(eventually([&] { return claims.holderName("serial:COM9").isEmpty(); }));
 }
 
 TEST_CASE("ADR-0112: an extension's events reach that extension's own logic and no other")
@@ -3743,7 +3793,7 @@ TEST_CASE("the registry lists the attachments and behaviors a DLL offers, names 
     CHECK(catalog.behaviors[0].shape.slotList ==
           std::vector<input::BehaviorSlot>{{"press", input::BehaviorSlotKind::Key}});
 
-    const std::shared_ptr<app::ExtensionModules> factory = registry.moduleFactory();
+    std::shared_ptr<app::ExtensionModules> factory = registry.moduleFactory();
     REQUIRE(factory != nullptr);
     input::ModuleRequest request{.module = "gstest.feel/shift",
                                  .control = "fire",
@@ -3813,11 +3863,13 @@ TEST_CASE("the registry lists the attachments and behaviors a DLL offers, names 
     CHECK(troubles[2] == std::pair<QString, int>(QStringLiteral("gstest.feel/tap"),
                                                  static_cast<int>(input::ModuleTroubleKind::Stopped)));
 
+    const std::weak_ptr<app::ExtensionModules> before = factory;
+    factory.reset();
     registry.apply({feelWanted(folder, ext::NativeSlotKind::Axis2)});
     CHECK(reports(registry.problems(), ext::Code::NativeMismatch, R"($["gstest.feel"].contributes.native.behaviors[0])"));
     CHECK(registry.behaviorList().isEmpty());
     CHECK(registry.moduleCatalog().behaviors.empty());
-    CHECK(registry.moduleFactory() != factory);
+    CHECK(before.expired());
 }
 
 TEST_CASE("the profile editor adds the add-ons that fit, edits their parameters, switches and order, and places "
@@ -3889,9 +3941,9 @@ TEST_CASE("the profile editor adds the add-ons that fit, edits their parameters,
         nested = R"({"deep":)" + nested + "}";
     }
     input::LoadResult deepAttachment = input::loadProfile(
-        R"({"format":"gamescrcpy.profile","version":3,"controls":[{"id":"held","type":"tap","inputs":{"press":"KeyF"},"attachments":[{"module":"gstest.feel/shift","enabled":true,"params":)"
-        + nested + R"(}]}]})");
+        R"({"format":"gamescrcpy.profile","version":3,"controls":[{"id":"held","type":"tap","inputs":{"press":"KeyF"},"attachments":[{"module":"gstest.feel/shift","enabled":true,"params":{}}]}]})");
     REQUIRE(deepAttachment.ok());
+    deepAttachment.profile.controls.at(0).attachments.at(0).params = nested;
     app::ProfileEditor deepEditor(deepAttachment.profile, {.width = 2400, .height = 1080});
     const QString held = QStringLiteral("held");
     const QVariantMap deepShown = deepEditor.attachmentsOf(held)[0].toMap();

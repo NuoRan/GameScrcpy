@@ -462,7 +462,8 @@ class VideoStreamerTest {
 
     @Test
     void r11AKeyFrameFailureStaysInsideTheSettingsItWasFoundWith() throws Exception {
-        factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(9_000, true, 0x65));
+        factory.then(new Script().frame(1_000, true, 0x65)).then(new Script().frame(9_000, true, 0x65))
+                .then(new Script().frame(17_000, true, 0x65));
         start(VideoCodec.H264);
 
         expectSession(1);
@@ -478,12 +479,17 @@ class VideoStreamerTest {
         }
         assertTrue(listener.nextNotice().contains("did not answer 2 key-frame requests"));
 
-        streamer.displayChanged(displays.current.get());
-        displays.current.set(FakeEncoding.display(2400, 1080, 1, true));
-        streamer.displayChanged(displays.current.get());
         expectSession(2);
         assertFalse(factory.awaitOpened().keyFramesOnRequest,
                 "the same settings keep the same decision instead of asking again every session");
+        expect(MediaKind.FRAME);
+
+        streamer.displayChanged(displays.current.get());
+        displays.current.set(FakeEncoding.display(2400, 1080, 1, true));
+        streamer.displayChanged(displays.current.get());
+        expectSession(3);
+        assertTrue(factory.awaitOpened().keyFramesOnRequest,
+                "a picture of another size is encoded with other settings, so its encoder is asked again");
     }
 
     @Test

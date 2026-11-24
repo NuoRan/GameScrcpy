@@ -1402,7 +1402,7 @@ TEST_CASE("R11: a new geometry moves every control without losing the state or t
     MappingEngine engine(Harness::load(R"("controls":[
         {"id":"jump","type":"hold","anchor":"bottomRight","offset":[-0.2,-0.2],"inputs":{"press":"Space"}},
         {"id":"look","type":"camera","lockKey":"Backquote","inputs":{"look":"Mouse.Move"}}],
-        "vars":[{"id":"bag"}]})"),
+        "vars":[{"id":"bag"}])"),
                          EngineConfig{.screen = {.width = 2400, .height = 1080},
                                       .refreshHz = 60.0,
                                       .pacingTick = Microseconds{0}},

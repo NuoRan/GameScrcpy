@@ -1267,7 +1267,7 @@ script::ServiceAnswer panelServiceFailure(std::exception_ptr failure)
         return refused(kInternalCode, std::string("GameScrcpy failed while drawing this panel: ") + e.what());
     } catch (...) {
         qWarning("a panel service failed inside GameScrcpy with an unknown error");
-        return refused(kInternalCode, "GameScrcpy failed while drawing this panel");
+        return refused(kInternalCode, "GameScrcpy failed while drawing this panel: unknown error");
     }
 }
 

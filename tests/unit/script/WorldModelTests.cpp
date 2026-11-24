@@ -134,21 +134,21 @@ export function start() {
     REQUIRE(first.lines.size() == 1);
     CHECK(first.lines == again.lines);
     CHECK(first.lines != other.lines);
-    CHECK(first.lines[0].starts_with("250 # log 0."));
+    CHECK(first.lines[0].starts_with("250 # log info 0."));
     CHECK(first.lines[0].ends_with(" 1767225600250 2026-01-01T00:00:00.250Z 250 string 0"));
     CHECK(first.result.ended == Microseconds{250'000});
 }
 
 TEST_CASE("replay: the again rule decides what a second press does while the first task still runs")
 {
-    CHECK(againLines("ignore") == std::vector<std::string>{"0 # log ignore start", "100 # log ignore end"});
+    CHECK(againLines("ignore") == std::vector<std::string>{"0 # log info ignore start", "100 # log info ignore end"});
     CHECK(againLines("restart")
-          == std::vector<std::string>{"0 # log restart start", "50 # log restart start", "150 # log restart end"});
-    CHECK(againLines("stop") == std::vector<std::string>{"0 # log stop start"});
-    CHECK(againLines("queue") == std::vector<std::string>{"0 # log queue start", "100 # log queue end",
-                                                         "100 # log queue start", "200 # log queue end"});
-    CHECK(againLines("parallel") == std::vector<std::string>{"0 # log parallel start", "50 # log parallel start",
-                                                            "100 # log parallel end", "150 # log parallel end"});
+          == std::vector<std::string>{"0 # log info restart start", "50 # log info restart start", "150 # log info restart end"});
+    CHECK(againLines("stop") == std::vector<std::string>{"0 # log info stop start"});
+    CHECK(againLines("queue") == std::vector<std::string>{"0 # log info queue start", "100 # log info queue end",
+                                                         "100 # log info queue start", "200 # log info queue end"});
+    CHECK(againLines("parallel") == std::vector<std::string>{"0 # log info parallel start", "50 # log info parallel start",
+                                                            "100 # log info parallel end", "150 # log info parallel end"});
 }
 
 TEST_CASE("replay: holding cancels on release, listeners made in a task end with it, releases have their own event")
@@ -169,7 +169,7 @@ export async function listen() {
                                        {press(0, "dash"), release(250, "dash"), run(0, "listen"), press(50, "jump"),
                                         release(60, "jump"), press(150, "jump")},
                                        controlsNamed({"dash", "jump"}));
-    CHECK(held.lines == std::vector<std::string>{"0 tap 0.5 0.5 30", "50 # log pressed inside", "60 # log released jump",
+    CHECK(held.lines == std::vector<std::string>{"0 tap 0.5 0.5 30", "50 # log info pressed inside", "60 # log info released jump",
                                                  "100 tap 0.5 0.5 30", "200 tap 0.5 0.5 30"});
 }
 
@@ -187,9 +187,9 @@ export function same() {
                                           {run(0, "toggle"), stateChange(100, "aiming", false), run(200, "same"),
                                            run(300, "toggle")},
                                           {}, {{"aiming", "Aiming", false}});
-    CHECK(changes.lines == std::vector<std::string>{"0 state aiming on", "0 # log changed aiming true true",
-                                                    "100 # log changed aiming false false", "200 state aiming off",
-                                                    "300 state aiming on", "300 # log changed aiming true true"});
+    CHECK(changes.lines == std::vector<std::string>{"0 state aiming on", "0 # log info changed aiming true true",
+                                                    "100 # log info changed aiming false false", "200 state aiming off",
+                                                    "300 state aiming on", "300 # log info changed aiming true true"});
 }
 
 TEST_CASE("replay: wrong listeners are refused with stable error codes")
@@ -207,7 +207,7 @@ log.info(codeOf(() => controls.jump.onPress(42)), codeOf(() => controls.jump.onP
          Object.isFrozen(controls), Object.isFrozen(controls.jump), String(controls.jump), controls.missing === undefined);
 )js",
                                         {}, controlsNamed({"jump"}));
-    CHECK(wrong.lines == std::vector<std::string>{"0 # log GS-API-008 GS-API-009 true true [object Tap] true"});
+    CHECK(wrong.lines == std::vector<std::string>{"0 # log info GS-API-008 GS-API-009 true true [object Tap] true"});
 }
 
 SessionEvent answer(double ms, std::string json)
@@ -215,7 +215,7 @@ SessionEvent answer(double ms, std::string json)
     return {Microseconds{static_cast<std::int64_t>(ms * 1000)}, SessionEventKind::Answer, std::move(json), false};
 }
 
-TEST_CASE("ui: questions are answered from the session in order, then by default, and a cancelled one is withdrawn (ADR-0082)")
+TEST_CASE("ui: questions are answered from the session in order, a question the session never answered stops the replay, and a cancelled one is withdrawn (ADR-0082, S-168)")
 {
     const Replayed answered = replayScript(R"js(
 ui.toast("hello");
@@ -240,7 +240,9 @@ controls.fire.onPress(async () => {
     CHECK(answered.lines == std::vector<std::string>{
                                 "0 toast hello", "0 ask confirm Sell?", "10 answer true", "10 ask choose Mode | Easy | Hard",
                                 "20 answer 1", "20 ask ask Team", "30 answer \"blue\"", "30 ask confirm Again?",
-                                "30 answer false", "30 # log true 1 blue false null false"});
+                                "30 # the recording has no answer to this question, so the replay stops at this point",
+                                "30 ask withdrawn"});
+    CHECK(answered.result.diverged);
 
     const Replayed cancelled = replayScript(R"js(
 controls.fire.whileHeld(async () => {
@@ -254,7 +256,7 @@ controls.fire.whileHeld(async () => {
                                             {press(0, "fire"), release(5, "fire"), answer(50, "\"late\"")},
                                             controlsNamed({"fire"}));
     CHECK(cancelled.lines ==
-          std::vector<std::string>{"0 ask ask Name?", "5 ask withdrawn", "5 # log AbortError"});
+          std::vector<std::string>{"0 ask ask Name?", "5 ask withdrawn", "5 # log info AbortError"});
 
     const Replayed wrong = replayScript(R"js(
 const codeOf = (action) => {
@@ -268,7 +270,7 @@ const codeOf = (action) => {
 log.info(codeOf(() => ui.toast(1)), codeOf(() => ui.choose("Pick", ["only"])), codeOf(() => input.isDown(3)));
 )js",
                                         {}, controlsNamed({"jump"}));
-    CHECK(wrong.lines == std::vector<std::string>{"0 # log GS-API-011 GS-API-012 GS-API-013"});
+    CHECK(wrong.lines == std::vector<std::string>{"0 # log info GS-API-011 GS-API-012 GS-API-013"});
 }
 
 TEST_CASE("ui: drawings last until disposed, their duration ends or the task that drew them ends (ADR-0082)")
@@ -314,7 +316,7 @@ log.info(codeOf(() => ui.text(0, 0, "y")), codeOf(() => ui.box(0.9, 0.9, 0.2, 0.
     REQUIRE_FALSE(limited.lines.empty());
     CHECK(std::ranges::count_if(limited.lines, [](const std::string& line) { return line.starts_with("0 draw "); }) ==
           64);
-    const auto logged = std::ranges::find(limited.lines, std::string("0 # log GS-API-010 GS-API-002 GS-API-014 GS-API-003"));
+    const auto logged = std::ranges::find(limited.lines, std::string("0 # log info GS-API-010 GS-API-002 GS-API-014 GS-API-003"));
     REQUIRE(logged != limited.lines.end());
     CHECK(std::all_of(std::next(logged), limited.lines.end(),
                       [](const std::string& line) { return line.starts_with("0 erase "); }));
@@ -335,7 +337,7 @@ controls.jump.onPress(async () => {
 )js",
                                         {press(10, "jump")}, controlsNamed({"jump"}));
     CHECK(found.lines == std::vector<std::string>{"10 vision find res/chest.png", "10 vision findAll res/coin.png",
-                                                  "10 # log null 0"});
+                                                  "10 # log info null 0"});
 
     const Replayed wrong = replayScript(R"js(
 const codeOf = (action) => {
@@ -354,7 +356,7 @@ log.info(codeOf(() => vision.find("/top.png")), codeOf(() => vision.find("res/..
          codeOf(() => vision.find("res/x.png", { region: { x: 0.5, y: 0 } })), codeOf(() => vision.find("res/x.png", 3)));
 )js",
                                         {}, controlsNamed({"jump"}));
-    CHECK(wrong.lines == std::vector<std::string>{"0 # log GS-API-015 GS-API-015 GS-API-015 GS-API-015 GS-API-017 "
+    CHECK(wrong.lines == std::vector<std::string>{"0 # log info GS-API-015 GS-API-015 GS-API-015 GS-API-015 GS-API-017 "
                                                   "GS-API-017 GS-API-017 GS-API-003 GS-API-002 GS-API-002 GS-API-011"});
 }
 
@@ -370,7 +372,7 @@ controls.jump.onPress(async () => {
 )js",
                                           {press(10, "jump")}, controlsNamed({"jump"}));
     CHECK(clipped.lines == std::vector<std::string>{"10 clipboard read", "10 clipboard write hello 你好",
-                                                    "10 # log null false"});
+                                                    "10 # log info null false"});
 }
 
 TEST_CASE("vision: waitFor keeps looking until its time is up, waitGone and findAndTap look once, watch looks until "
@@ -397,12 +399,12 @@ after(5000, () => watching.dispose());
     };
     CHECK(at(" vision find res/chest.png") ==
           std::vector<std::string>{"10", "260", "510", "760", "1010", "1010", "1010"});
-    CHECK(at(" # log for null") == std::vector<std::string>{"1010"});
-    CHECK(at(" # log gone true") == std::vector<std::string>{"1010"});
-    CHECK(at(" # log tap null") == std::vector<std::string>{"1010"});
+    CHECK(at(" # log info for null") == std::vector<std::string>{"1010"});
+    CHECK(at(" # log info gone true") == std::vector<std::string>{"1010"});
+    CHECK(at(" # log info tap null") == std::vector<std::string>{"1010"});
     CHECK(at(" vision find res/boss.png") == std::vector<std::string>{"0", "2000", "4000"});
-    CHECK(at(" # log appeared").empty());
-    CHECK(at(" # log left").empty());
+    CHECK(at(" # log info appeared").empty());
+    CHECK(at(" # log info left").empty());
 
     const Replayed wrong = replayScript(R"js(
 const codeOf = (action) => {
@@ -419,7 +421,7 @@ log.info(codeOf(() => vision.waitFor("res/x.gif")), codeOf(() => vision.waitFor(
          codeOf(() => vision.watch("res/x.png", () => {}, undefined, { intervalMs: 70000 })));
 )js",
                                         {}, controlsNamed({"jump"}));
-    CHECK(wrong.lines == std::vector<std::string>{"0 # log GS-API-015 GS-API-003 GS-API-003 GS-API-015 GS-API-008 "
+    CHECK(wrong.lines == std::vector<std::string>{"0 # log info GS-API-015 GS-API-003 GS-API-003 GS-API-015 GS-API-008 "
                                                   "GS-API-009 GS-API-003"});
 }
 
@@ -439,7 +441,7 @@ controls.jump.onPress(async () => {
     CHECK(seen.lines == std::vector<std::string>{"0 draw 1 mark 0.5 0.5 accent", "100 erase 1",
                                                  "200 vision pickColor 0.25 0.5",
                                                  "200 vision matchColor 0.5 0.75 #F5C542",
-                                                 "200 draw 2 mark 0.25 0.5 good probe", "200 # log pixel null false",
+                                                 "200 draw 2 mark 0.25 0.5 good probe", "200 # log info pixel null false",
                                                  "200 erase 2"});
 }
 
@@ -548,7 +550,7 @@ controls.go.onPress(async () => {
 )js",
                                        {press(0, "go"), stateChange(130, "ready", true)}, controlsNamed({"go"}),
                                        statesNamed({"ready"}), 1, kEvenFrames);
-    CHECK(seen.lines == std::vector<std::string>{"0 tap 0.5 0.5 60", "140 # log seen ready 6"});
+    CHECK(seen.lines == std::vector<std::string>{"0 tap 0.5 0.5 60", "140 # log info seen ready 6"});
 }
 
 TEST_CASE("SCR-013: an async condition is awaited, such as vision.find, and a hold or key press waits the same way")
@@ -564,7 +566,7 @@ controls.go.onPress(async () => {
 )js",
                                         {press(0, "go"), stateChange(100, "ready", true)}, controlsNamed({"go"}),
                                         statesNamed({"ready"}), 1, kEvenFrames);
-    CHECK(later.lines == std::vector<std::string>{"0 key back down", "60 key back up", "110 # log seen at 110"});
+    CHECK(later.lines == std::vector<std::string>{"0 key back down", "60 key back up", "110 # log info seen at 110"});
 
     const Replayed looked = replayScript(R"js(
 controls.fire.onPress(async () => {
@@ -579,7 +581,7 @@ controls.fire.onPress(async () => {
     CHECK(looked.lines == std::vector<std::string>{
                               "0 control fire down", "30 control fire up", "30 vision find res/next.png",
                               "30 vision find res/next.png", "50 vision find res/next.png",
-                              "50 # log TimeoutError GS-API-030 the condition did not come true within 20 ms of the "
+                              "50 # log info TimeoutError GS-API-030 the condition did not come true within 20 ms of the "
                               "action (tried once)"});
 }
 
@@ -596,7 +598,7 @@ controls.go.onPress(async () => {
 )js",
                                           {press(0, "go")}, controlsNamed({"go"}), {}, 1, kEvenFrames);
     CHECK(retried.lines == std::vector<std::string>{"0 tap 0.5 0.5 60", "160 tap 0.5 0.5 60", "320 tap 0.5 0.5 60",
-                                                    "480 # log TimeoutError GS-API-030 the condition did not come "
+                                                    "480 # log info TimeoutError GS-API-030 the condition did not come "
                                                     "true within 100 ms of the action (tried 3 times)"});
 
     const Replayed failed = replayScript(R"js(
@@ -651,9 +653,9 @@ controls.dash.whileHeld(async () => {
                                             {press(0, "go"), release(100, "go"), press(200, "dash"),
                                              release(230, "dash")},
                                             controlsNamed({"go", "dash"}), {}, 1, kEvenFrames);
-    CHECK(cancelled.lines == std::vector<std::string>{"0 tap 0.5 0.5 60", "100 # log go AbortError",
+    CHECK(cancelled.lines == std::vector<std::string>{"0 tap 0.5 0.5 60", "100 # log info go AbortError",
                                                       "200 tap 0.2 0.2 60", "230 lift tap 0.2 0.2 60",
-                                                      "230 # log dash AbortError"});
+                                                      "230 # log info dash AbortError"});
 }
 
 TEST_CASE("SCR-005: a cancelled task lifts the finger of its tap or swipe at once, a finished one is not lifted again")
@@ -704,9 +706,9 @@ controls.go.onPress(() => {
                                         {press(0, "go")}, controlsNamed({"go"}));
     CHECK(wrong.lines == std::vector<std::string>{
                              "0 tap 0.5 0.5 60",
-                             "0 # log GS-API-008 GS-API-011 GS-API-003 GS-API-003 GS-API-017 GS-API-017 GS-API-017 none",
+                             "0 # log info GS-API-008 GS-API-011 GS-API-003 GS-API-003 GS-API-017 GS-API-017 GS-API-017 none",
                              "0 swipe 0 0 1 1 300", "0 key back down", "0 control go down", "0 control go down",
-                             "0 control go down", "0 control go down", "0 # log true 0 true tap 1 2 true",
+                             "0 control go down", "0 control go down", "0 # log info true 0 true tap 1 2 true",
                              "10 control go up", "10 control go up", "60 key back up", "60 control go up",
                              "60 control go up"});
 }
@@ -753,7 +755,7 @@ export function report() {
                                             run(300, "aim"), stateChange(350, "boat", true), run(400, "report")},
                                            controlsNamed({"fire"}), statesNamed({"aiming", "boat"}));
     CHECK(followed.lines == std::vector<std::string>{"200 enable fire off", "300 state aiming off",
-                                                     "300 enable fire on", "400 # log runs 3 true"});
+                                                     "300 enable fire on", "400 # log info runs 3 true"});
 }
 
 TEST_CASE("SCR-012: disposing a binding stops it and puts back the value from before it")
@@ -770,7 +772,7 @@ export function stop() {
                                             stateChange(300, "aiming", false), stateChange(400, "aiming", true)},
                                            controlsNamed({"fire"}), statesNamed({"aiming"}));
     CHECK(disposed.lines
-          == std::vector<std::string>{"100 enable fire off", "200 enable fire on", "200 # log true"});
+          == std::vector<std::string>{"100 enable fire off", "200 enable fire on", "200 # log info true"});
 }
 
 TEST_CASE("SCR-012: a binding made in a task ends with it, so one made in whileHeld puts the value back on release")
@@ -824,7 +826,7 @@ export function report() {
                                             stateChange(500, "aiming", false), run(600, "report")},
                                            controlsNamed({"fire"}), statesNamed({"aiming"}));
     CHECK(assigned.lines == std::vector<std::string>{"100 enable fire off", "200 enable fire on", "300 enable fire off",
-                                                     "600 # log false"});
+                                                     "600 # log info false"});
 
     const Replayed mapped = replayScript(R"js(
 controls.fire.bind("enabled", () => !vars.aiming.value);
@@ -840,7 +842,7 @@ export function report() {
                                           stateChange(500, "aiming", false), run(600, "report")},
                                          controlsNamed({"fire"}), statesNamed({"aiming"}));
     CHECK(mapped.lines == std::vector<std::string>{"100 enable fire off", "200 enable fire on", "300 enable fire off",
-                                                   "600 # log false"});
+                                                   "600 # log info false"});
 }
 
 TEST_CASE("SCR-012: a compute that throws is reported and keeps the last value until it works again")
@@ -870,7 +872,7 @@ controls.fire.bind("enabled", () => (vars.boat.value ? Promise.resolve(false) : 
                                             stateChange(300, "boat", false), stateChange(400, "aiming", false)},
                                            controlsNamed({"fire"}), statesNamed({"aiming", "boat"}));
     CHECK(promised.lines == std::vector<std::string>{
-                                "0 # log GS-API-032 true", "100 enable fire off", "200 enable fire on",
+                                "0 # log info GS-API-032 true", "100 enable fire off", "200 enable fire on",
                                 "200 # error TypeError: GS-API-032 a binding's compute must return its value at once, "
                                 "not a Promise"});
 }
@@ -882,7 +884,7 @@ log.info(codeOf(() => controls.fire.bind("visible", () => true)), codeOf(() => c
          codeOf(() => controls.fire.bind()), codeOf(() => controls.fire.bind("enabled")), controls.fire.enabled);
 )js",
                                           {}, controlsNamed({"fire"}));
-    CHECK(refused.lines == std::vector<std::string>{"0 # log GS-API-031 GS-API-008 GS-API-031 GS-API-008 true"});
+    CHECK(refused.lines == std::vector<std::string>{"0 # log info GS-API-031 GS-API-008 GS-API-031 GS-API-008 true"});
 }
 
 TEST_CASE("resources: scripts use the names of res/resources.json, and unknown names are refused with GS-API-018 (VIS-004)")
@@ -911,16 +913,16 @@ try {
     const Replayed found = replayIn(folder, {press(10, "jump")}, controlsNamed({"jump"}));
     CHECK(found.lines
           == std::vector<std::string>{
-              "0 # log {\"x\":0.12,\"y\":0.08} {\"x\":0.5,\"y\":0.6,\"width\":0.5,\"height\":0.4} "
+              "0 # log info {\"x\":0.12,\"y\":0.08} {\"x\":0.5,\"y\":0.6,\"width\":0.5,\"height\":0.4} "
               "{\"points\":[{\"x\":0.1,\"y\":0.8},{\"x\":0.3,\"y\":0.75}],\"durationMs\":400}",
-              "0 # log GS-API-018 GS-API-018 GS-API-018 GS-API-019 GS-API-019 GS-API-017 GS-API-019 GS-API-018 "
+              "0 # log info GS-API-018 GS-API-018 GS-API-018 GS-API-019 GS-API-019 GS-API-017 GS-API-019 GS-API-018 "
               "GS-API-018 GS-API-015",
-              "0 # log GS-API-018 there is no region named \"没有\"",
+              "0 # log info GS-API-018 there is no region named \"没有\"",
               "10 vision find 开始按钮",
               "10 vision findAll 开始按钮",
               "10 vision findColor 活动横幅",
               "10 vision findColor #F5C542",
-              "10 # log null 0 null null"});
+              "10 # log info null 0 null null"});
 }
 
 TEST_CASE("resources: a broken res/resources.json refuses names with GS-API-020 while paths keep working (VIS-004)")
@@ -942,10 +944,10 @@ controls.jump.onPress(async () => {
     const Replayed found = replayIn(folder, {press(10, "jump")}, controlsNamed({"jump"}));
     CHECK(found.lines
           == std::vector<std::string>{"0 vision findColor #000000",
-                                      "0 # log GS-API-020 GS-API-020 GS-API-020 GS-API-020 none",
-                                      "0 # log GS-API-020 res/resources.json cannot be used: $.points[0].x: is missing",
+                                      "0 # log info GS-API-020 GS-API-020 GS-API-020 GS-API-020 none",
+                                      "0 # log info GS-API-020 res/resources.json cannot be used: $.points[0].x: is missing",
                                       "10 vision find res/chest.png",
-                                      "10 # log null"});
+                                      "10 # log info null"});
 }
 
 TEST_CASE("SCR-011: the resource names of the profile are typed, so a misspelt name fails the type check (VIS-004)")

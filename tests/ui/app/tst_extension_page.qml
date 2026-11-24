@@ -43,7 +43,7 @@ Item {
 
         function panel(): var {
             return ({ where: "page", id: "alice.tools/tools", key: "p1", logic: 1, name: "tools",
-                      title: "Tools", extensionName: "Alice's tools", icon: "wrench" })
+                      title: "Tools", extensionName: "Alice's tools", icon: "puzzle" })
         }
 
         function installed(): var {

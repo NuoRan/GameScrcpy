@@ -1960,17 +1960,22 @@ FocusScope {
                 border.width: Theme.size.stroke
                 border.color: Theme.colors.bpBubbleStroke
 
-                Text {
+                Loader {
                     id: bubbleText
 
                     anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: bubble.lines.join("\n")
-                    color: Theme.colors.textPrimary
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.caption.size
-                    lineHeight: Theme.type.mono.lineHeight - Theme.space.xxs / 2
-                    lineHeightMode: Text.FixedHeight
+                    active: bubble.visible
+
+                    sourceComponent: Text {
+                        objectName: "bpBubbleText"
+                        textFormat: Text.PlainText
+                        text: bubble.lines.join("\n")
+                        color: Theme.colors.textPrimary
+                        font.family: Theme.type.monoFamily
+                        font.pixelSize: Theme.type.caption.size
+                        lineHeight: Theme.type.mono.lineHeight - Theme.space.xxs / 2
+                        lineHeightMode: Text.FixedHeight
+                    }
                 }
             }
         }

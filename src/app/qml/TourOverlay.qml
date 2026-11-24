@@ -369,8 +369,10 @@ Item {
     onStepChanged: {
         if (tour.running && tour.step >= 0)
             tour.visit(tour.step)
-        if (tour.running && tour.current !== null && tour.current.page !== undefined)
-            tour.pageWanted(tour.current.page)
+        const entry = tour.running && tour.step >= 0 && tour.step < (tour.steps ?? []).length
+                      ? tour.steps[tour.step] : null
+        if (entry !== null && entry !== undefined && entry.page !== undefined)
+            tour.pageWanted(entry.page)
         tour.held = tour.manualArrival
         if (tour.held)
             Qt.callLater(tour.settleHeld)

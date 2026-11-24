@@ -240,7 +240,9 @@ TEST_CASE("R10: boolean blocks grow from two to eight inputs")
     CHECK(labelOf(both.inputs, "c") == "C");
     CHECK(typeOf(both.inputs, "a") == "bool");
     CHECK(optionalOf(both.inputs, "a"));
-    CHECK(joinIds(specOfNode(context, "bool.or", {{"count", 9}}).inputs) == "a,b");
+    const gs::bp::NodeSpec tooMany = specOfNode(context, "bool.or", {{"count", 9}});
+    CHECK(joinIds(tooMany.inputs) == "a,b");
+    CHECK(tooMany.problem == "The count must be from 2 to 8");
     CHECK(joinIds(specOfNode(context, "bool.not").inputs) == "a");
     CHECK(joinIds(specOfNode(context, "bool.xor").inputs) == "a,b");
     CHECK(specOfNode(context, "bool.nor").title == "NOR");

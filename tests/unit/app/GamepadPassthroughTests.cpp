@@ -48,10 +48,8 @@ public:
     bool padFeature(const protocol::UhidFeature& feature) override { return keep(feature); }
     bool padCreate(const protocol::UhidCreate& create) override
     {
-        if (failCreate) {
-            return false;
-        }
-        return keep(create);
+        static_cast<void>(keep(create));
+        return !failCreate;
     }
     bool padInput(const protocol::UhidInput& input) override
     {

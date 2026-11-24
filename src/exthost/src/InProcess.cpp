@@ -2658,6 +2658,17 @@ InProcessModule::~InProcessModule()
     }
 }
 
+bool InProcessModule::stillLoaded(const std::filesystem::path& dll)
+{
+    std::error_code error;
+    const std::filesystem::path full = std::filesystem::absolute(dll, error);
+    if (error) {
+        return false;
+    }
+    HMODULE loaded = nullptr;
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, full.c_str(), &loaded) != 0;
+}
+
 std::unique_ptr<InProcessModule> InProcessModule::load(InProcessOptions options, std::string& problem)
 {
     std::error_code error;

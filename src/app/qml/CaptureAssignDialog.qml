@@ -126,7 +126,19 @@ Dialog {
         target: DeviceManager
         enabled: dialog.visible
 
-        function onLinkRevisionChanged() {
+        function onDataChanged() {
+            dialog.refresh()
+        }
+
+        function onRowsInserted() {
+            dialog.refresh()
+        }
+
+        function onRowsRemoved() {
+            dialog.refresh()
+        }
+
+        function onModelReset() {
             dialog.refresh()
         }
 

@@ -7,6 +7,7 @@ QtObject {
     property var calls: []
     property string current: ""
     property bool windowOpen: false
+    property string problem: ""
     property var lastContext: ({})
     property int menuShown: 20
     readonly property var conversation: AiConversation

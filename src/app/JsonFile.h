@@ -156,6 +156,18 @@ public:
         return true;
     }
 
+    template <typename Match>
+    bool forgetDiagnostics(Match matches)
+    {
+        if (std::erase_if(m_diagnostics, matches) == 0) {
+            return false;
+        }
+        if (!m_path.empty() && !readOnly() && !unreadable()) {
+            enqueue(m_codec.write(m_document));
+        }
+        return true;
+    }
+
     bool retry()
     {
         if (m_path.empty() || saveProblem() == SaveProblem::None) {

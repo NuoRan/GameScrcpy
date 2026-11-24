@@ -281,7 +281,9 @@ std::string relativeModule(std::string_view from, std::string_view to)
     for (std::size_t i = same; i < fromParts.size(); ++i) {
         path += "../";
     }
-    path += "./";
+    if (path.empty()) {
+        path = "./";
+    }
     for (std::size_t i = same; i < toParts.size(); ++i) {
         if (i > same) {
             path += '/';

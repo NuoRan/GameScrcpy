@@ -49,8 +49,11 @@ QImage scaledPicture(const QImage& picture, script::PictureSize source, int widt
 
 std::optional<QImage> scaledPictureTo(const QImage& picture, script::PictureSize source, int width, int height)
 {
-    if (picture.isNull() || source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) {
+    if (picture.isNull()) {
         return std::nullopt;
+    }
+    if (source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) {
+        return picture;
     }
     const double factor = static_cast<double>(std::max(width, height)) / std::max(source.width, source.height);
     const QSize target(std::max(1, static_cast<int>(std::lround(picture.width() * factor))),

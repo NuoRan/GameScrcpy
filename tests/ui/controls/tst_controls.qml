@@ -676,6 +676,8 @@ Item {
                 'import GameScrcpy.Controls\nMenu { MenuItem { objectName: "shown"; text: "One" } '
                 + 'MenuItem { objectName: "hidden"; text: "A hidden item with a much longer text"; visible: false } '
                 + 'MenuSeparator { objectName: "goneLine"; visible: false } }', root)
+            menu.open()
+            tryVerify(() => menu.opened)
             compare(findChild(menu, "shown").height, Theme.size.menuItem)
             compare(findChild(menu, "hidden").height, 0)
             compare(findChild(menu, "goneLine").height, 0)
@@ -683,6 +685,8 @@ Item {
             findChild(menu, "hidden").visible = true
             compare(findChild(menu, "hidden").height, Theme.size.menuItem)
             verify(menu.implicitWidth >= findChild(menu, "hidden").implicitWidth + menu.leftPadding + menu.rightPadding)
+            menu.close()
+            tryVerify(() => !menu.visible)
             menu.destroy()
         }
 
@@ -1420,14 +1424,16 @@ Item {
             waitForItemPolished(bar)
             const first = bar.currentItem
             verify(first !== null)
-            compare(first.x, bar.contentItem.children[1].x)
+            compare(first.index, 1)
+            tryCompare(findChild(bar, "segmentedIndicator"), "x", first.x)
             bar.model = ["C", "D"]
             waitForItemPolished(bar)
             const replaced = bar.currentItem
             verify(replaced !== null)
             verify(replaced !== first)
             compare(replaced.text, "D")
-            compare(replaced.x, first.x)
+            const indicator = findChild(bar, "segmentedIndicator")
+            tryVerify(() => replaced.x > 0 && indicator.x === replaced.x && indicator.width === replaced.width)
             bar.destroy()
 
             const row = createTemporaryQmlObject(
@@ -1543,6 +1549,25 @@ Item {
             box.enabled = false
             compare(box.opacity, Theme.disabledOpacity)
             box.destroy()
+        }
+
+        function test_R11_aHiddenTooltipHoldsNoTextUntilItIsShown() {
+            const tip = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nTooltip { x: 20; y: 700; delay: 0; text: "Later"; shortcut: "Ctrl K"; detail: "More" }',
+                root)
+            compare(findChild(tip, "tooltipDetail"), null)
+            verify(tip.implicitWidth > 0)
+            verify(tip.implicitHeight > 0)
+            tip.wanted = true
+            tryVerify(() => tip.opened)
+            const detail = findChild(tip, "tooltipDetail")
+            verify(detail !== null)
+            compare(detail.text, "More")
+            verify(tip.implicitWidth > 2 * tip.padding)
+            tip.wanted = false
+            tryVerify(() => !tip.visible)
+            tryVerify(() => findChild(tip, "tooltipDetail") === null)
+            tip.destroy()
         }
 
         function test_R11_aTooltipIsDrawnAboveAClippingParent() {

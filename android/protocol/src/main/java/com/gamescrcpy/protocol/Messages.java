@@ -11,6 +11,7 @@ import com.gamescrcpy.protocol.Enums.ImeAction;
 import com.gamescrcpy.protocol.Enums.KeyAction;
 import com.gamescrcpy.protocol.Enums.KeyHintShape;
 import com.gamescrcpy.protocol.Enums.NoticeLevel;
+import com.gamescrcpy.protocol.Enums.NoticeTopic;
 import com.gamescrcpy.protocol.Enums.OrientationMode;
 import com.gamescrcpy.protocol.Enums.OverlayStatus;
 import com.gamescrcpy.protocol.Enums.ScreenshotFormat;

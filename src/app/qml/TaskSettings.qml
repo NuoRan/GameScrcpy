@@ -339,16 +339,13 @@ Item {
                     dense: true
                     mono: true
                     value: settings.task !== null ? settings.task.time : ""
-                    validator: RegularExpressionValidator {
-                        regularExpression: /^([01][0-9]|2[0-3]):[0-5][0-9]$/
-                    }
                     Accessible.name: qsTr("Start time")
                     onTextEdited: errorText = ""
                     onValueChanged: errorText = ""
                     onEdited: entered => {
                         if (settings.task === null)
                             return
-                        if (acceptableInput) {
+                        if (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(entered)) {
                             timeField.errorText = ""
                             TaskLibrary.setSchedule(settings.task.id, settings.task.schedule, entered)
                         } else {

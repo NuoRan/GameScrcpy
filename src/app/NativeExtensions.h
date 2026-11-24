@@ -209,7 +209,12 @@ signals:
     void mediaChanged();
 
 private:
+    enum class EarlierLoad { Gone, Running, Stuck };
+
     [[nodiscard]] std::shared_ptr<Entry> load(const NativeWanted& wanted) const;
+    [[nodiscard]] EarlierLoad earlierLoad(const std::filesystem::path& dll) const;
+    bool letGo(std::vector<std::shared_ptr<Entry>>& previous, const std::vector<std::shared_ptr<Entry>>& next);
+    void loadDeferred();
     void matchLate(const exthost::Module* module);
     void failLate(const exthost::Module* module, const std::string& why);
     [[nodiscard]] std::vector<std::shared_ptr<Entry>> entries() const;
@@ -226,6 +231,8 @@ private:
         std::mutex mutex;
         std::condition_variable done;
         std::size_t pending = 0;
+        std::map<std::filesystem::path, std::size_t> alive;
+        std::map<std::filesystem::path, std::size_t> leaving;
     };
 
     NativeOptions m_options;

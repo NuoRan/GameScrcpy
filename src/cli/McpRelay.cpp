@@ -1,7 +1,6 @@
 #include "McpRelay.h"
 
 #include <gs/base/JsonNesting.h>
-#include <gs/base/Reaper.h>
 #include <gs/platform/PipeName.h>
 
 #include <nlohmann/json.hpp>
@@ -335,7 +334,7 @@ int relay(HANDLE pipe)
                 return;
             }
             CancelSynchronousIo(thread.native_handle());
-            gs::base::Reaper::shared().retireThread(thread, "the stdin reader of gs mcp");
+            thread.detach();
         }
     } joins{reader, shared};
     const Event event;

@@ -123,17 +123,9 @@ TEST_CASE("ADR-0112: a claim that waits asks the holder, takes the hardware when
         const std::scoped_lock lock(mutex);
         yields = false;
     }
-    std::promise<exthost::ClaimResult> waited;
-    std::future<exthost::ClaimResult> answer = waited.get_future();
-    std::thread([&claims, &waited, session] {
-        waited.set_value(claims.claim("ble:AA:BB:CC:DD:EE:FF", session, true));
-    }).detach();
-    CHECK(answer.wait_for(200ms) != std::future_status::ready);
+    CHECK(claimElsewhere(claims, "ble:AA:BB:CC:DD:EE:FF", session, true) == exthost::ClaimResult::Busy);
     CHECK(claims.holderName("ble:AA:BB:CC:DD:EE:FF") == "Board");
-    claims.release("ble:AA:BB:CC:DD:EE:FF", "native:board#1");
-    REQUIRE(answer.wait_for(10s) == std::future_status::ready);
-    CHECK(answer.get() == exthost::ClaimResult::Claimed);
-    CHECK(claims.holderName("ble:AA:BB:CC:DD:EE:FF") == "GameScrcpy");
+    CHECK(heard().back() == "ble:AA:BB:CC:DD:EE:FF by GameScrcpy");
 }
 
 TEST_CASE("R11: a claim that waits takes the hardware only once its holder has actually let go")
@@ -247,7 +239,8 @@ TEST_CASE("ADR-0112: one extension has at most eight claims waiting at a time, a
     CHECK(other.get() == exthost::ClaimResult::Claimed);
 }
 
-TEST_CASE("ADR-0112: claims still waiting give up at once when GameScrcpy closes")
+TEST_CASE("ADR-0112: claims still waiting end at once when GameScrcpy closes, and no answer reaches a caller that may "
+          "be gone (S-306)")
 {
     std::promise<exthost::ClaimResult> waited;
     std::future<exthost::ClaimResult> answer = waited.get_future();
@@ -261,7 +254,6 @@ TEST_CASE("ADR-0112: claims still waiting give up at once when GameScrcpy closes
                           [&waited](exthost::ClaimResult result) { waited.set_value(result); });
     }
     CHECK(std::chrono::steady_clock::now() - started < 2s);
-    REQUIRE(answer.wait_for(0s) == std::future_status::ready);
-    CHECK(answer.get() == exthost::ClaimResult::Busy);
+    CHECK(answer.wait_for(0s) != std::future_status::ready);
     CHECK(app::HardwareClaims::instance() == nullptr);
 }

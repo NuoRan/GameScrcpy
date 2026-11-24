@@ -151,7 +151,7 @@ TEST_CASE("R11: a ten-bit picture gives the same thumbnail as the eight-bit one 
     for (int row = 0; row < 64; ++row) {
         auto* line = reinterpret_cast<std::uint16_t*>(wide->data[1] + row * wide->linesize[1]);
         for (int column = 0; column < 64; ++column) {
-            line[column] = static_cast<std::uint16_t>(90U << 8U);
+            line[column] = static_cast<std::uint16_t>((column % 2 == 0 ? 90U : 240U) << 8U);
         }
     }
     const auto fromNarrow = thumbnailer.make(*narrow, 32);
