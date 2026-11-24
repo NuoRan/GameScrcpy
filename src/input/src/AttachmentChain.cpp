@@ -18,14 +18,15 @@ Vec2 onPicture(Vec2 position) noexcept
 }
 
 AttachmentChain::AttachmentChain(PointerAllocator& pointers, TouchFrameBuilder& frames, const Microseconds& clock,
-                                 ModuleFactory& factory, std::string control, std::size_t inputs)
+                                 ModuleFactory& factory, std::string control, std::size_t inputs,
+                                 TouchOutput::Callback starved)
     : m_pointers(pointers)
     , m_frames(frames)
     , m_clock(clock)
     , m_factory(factory)
     , m_control(std::move(control))
     , m_inputs(inputs)
-    , m_out(pointers, frames, this)
+    , m_out(pointers, frames, this, std::move(starved))
 {
 }
 

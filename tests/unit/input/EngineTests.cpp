@@ -1443,6 +1443,54 @@ TEST_CASE("a temporary cursor frees the mouse while held, keeps the lock and onl
     CHECK(h.recorder.peeks == std::vector<bool>{true, false, true, false});
 }
 
+TEST_CASE("R11: a control that finds no free touch point tells the host instead of doing nothing")
+{
+    class Starving final : public TouchFrameSink, public EngineListener
+    {
+    public:
+        bool trySend(const TouchFrame& frame) override
+        {
+            frames.push_back(frame);
+            return true;
+        }
+        void pointerState(PointerState) override {}
+        void notice(EngineNotice notice) override { notices.push_back(notice); }
+        void liveChanged(const std::vector<bool>&) override {}
+
+        std::vector<TouchFrame> frames;
+        std::vector<EngineNotice> notices;
+    };
+
+    Starving sink;
+    MappingEngine engine(Harness::load(R"("controls":[
+        {"id":"one","type":"hold","inputs":{"press":"KeyF"}},
+        {"id":"two","type":"hold","inputs":{"press":"KeyG"}}])"),
+                         EngineConfig{.screen = {.width = 2400, .height = 1080},
+                                      .refreshHz = 60.0,
+                                      .pacingTick = Microseconds{0},
+                                      .maxPointers = 1},
+                         sink, sink);
+
+    engine.buttonDown(source("KeyF"), ms(0));
+    CHECK(engine.activeTouches() == 1);
+    CHECK(sink.notices.empty());
+
+    engine.buttonDown(source("KeyG"), ms(10));
+    CHECK(engine.activeTouches() == 1);
+    REQUIRE(sink.notices.size() == 1);
+    CHECK(sink.notices.front() == EngineNotice::NoPointer);
+
+    engine.buttonDown(source("KeyG"), ms(20));
+    CHECK(sink.notices.size() == 1);
+
+    engine.buttonUp(source("KeyF"), ms(30));
+    CHECK(engine.activeTouches() == 0);
+    engine.buttonDown(source("KeyG"), ms(40));
+    CHECK(engine.activeTouches() == 0);
+    engine.buttonUp(source("KeyG"), ms(50));
+    CHECK(sink.notices.size() == 1);
+}
+
 TEST_CASE("2026-11-14: a touch rate the user picks replaces twice the refresh rate, takes effect at once and stays "
           "within 60 to 1000 a second")
 {

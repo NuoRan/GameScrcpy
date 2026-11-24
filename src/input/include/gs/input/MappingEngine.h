@@ -25,7 +25,7 @@ namespace detail {
 class AttachmentChain;
 }
 
-enum class EngineNotice : std::uint8_t { NoCamera };
+enum class EngineNotice : std::uint8_t { NoCamera, NoPointer };
 
 struct ControlStatus {
     bool touching = false;

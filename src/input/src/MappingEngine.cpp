@@ -160,7 +160,7 @@ MappingEngine::MappingEngine(const Profile& profile, const EngineConfig& config,
     , m_sink(touches)
     , m_pointers(config.maxPointers)
     , m_builder(config.pacingTick.value_or(pacingTickFor(config.refreshHz, config.touchRateHz)))
-    , m_out(m_pointers, m_builder)
+    , m_out(m_pointers, m_builder, nullptr, [this] { m_listener.notice(EngineNotice::NoPointer); })
     , m_frame(Microseconds{static_cast<long long>(1'000'000.0 / std::max(config.refreshHz, 1.0))})
 {
     compile(profile);
@@ -523,7 +523,8 @@ void MappingEngine::addChain(std::size_t index, const Control& control, const Co
     }
     ControlState& state = m_controls[index];
     auto chain = std::make_unique<detail::AttachmentChain>(m_pointers, m_builder, m_now, *m_config.modules,
-                                                           control.id, state.lanes.size());
+                                                           control.id, state.lanes.size(),
+                                                           [this] { m_listener.notice(EngineNotice::NoPointer); });
     const Vec2 position = mapper.position(control.anchor, control.offset);
     const Vec2 unit = mapper.extent({1.0, 1.0});
     const auto add = [&](const std::string& module, const std::string& params, std::size_t place) {

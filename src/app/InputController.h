@@ -89,6 +89,7 @@ signals:
     void actionWheelChanged(const QString& control, bool open, int cell);
     void textInputChanged(bool on);
     void noCamera();
+    void noPointer();
     void controlsLiveChanged(const QString& serial, const QList<bool>& live, quintptr profile);
     void controlsAimingChanged(const QString& serial, const QList<bool>& aiming, quintptr profile);
     void gamepadNotice(const QString& serial, const QString& text);

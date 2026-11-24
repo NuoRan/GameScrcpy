@@ -450,6 +450,17 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
                                                                      QStringLiteral("info"));
         }
     });
+    connect(m_input, &InputController::noPointer, this, [this] {
+        const int index = indexOf(m_input->target());
+        if (m_grid != nullptr && m_grid->holds(m_input->target())) {
+            m_grid->showToast(tr("Every touch point is already in use, so this press did not reach the phone"),
+                              QStringLiteral("triangle-alert"));
+        } else if (index >= 0 && m_rows[static_cast<std::size_t>(index)].mirror != nullptr) {
+            m_rows[static_cast<std::size_t>(index)].mirror->showToast(
+                tr("Every touch point is already in use, so this press did not reach the phone"),
+                QStringLiteral("triangle-alert"));
+        }
+    });
     connect(m_input, &InputController::textInputChanged, this, [this](bool on) {
         const int index = indexOf(m_input->target());
         if (index >= 0 && m_rows[static_cast<std::size_t>(index)].mirror != nullptr) {

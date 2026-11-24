@@ -23,6 +23,8 @@ InputController::InputController(QObject* parent)
                   [this](input::EngineNotice notice) {
                       if (notice == input::EngineNotice::NoCamera) {
                           QMetaObject::invokeMethod(this, [this] { emit noCamera(); }, Qt::QueuedConnection);
+                      } else if (notice == input::EngineNotice::NoPointer) {
+                          QMetaObject::invokeMethod(this, [this] { emit noPointer(); }, Qt::QueuedConnection);
                       }
                   },
               .live =

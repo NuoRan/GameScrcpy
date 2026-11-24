@@ -29,13 +29,33 @@ Vec2 clampToUnitCircle(Vec2 v) noexcept
 std::optional<std::uint8_t> TouchOutput::down(Vec2 position)
 {
     if (m_route != nullptr) {
-        return m_route->down(position);
+        const std::optional<std::uint8_t> pointer = m_route->down(position);
+        if (pointer) {
+            m_starving = false;
+        } else {
+            reportStarved();
+        }
+        return pointer;
     }
     const auto pointer = m_pointers.acquire();
-    if (pointer) {
-        m_frames.down(*pointer, position);
+    if (!pointer) {
+        reportStarved();
+        return std::nullopt;
     }
+    m_starving = false;
+    m_frames.down(*pointer, position);
     return pointer;
+}
+
+void TouchOutput::reportStarved()
+{
+    if (m_starving) {
+        return;
+    }
+    m_starving = true;
+    if (m_starved) {
+        m_starved();
+    }
 }
 
 void TouchOutput::move(std::uint8_t pointer, Vec2 position)

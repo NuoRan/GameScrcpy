@@ -54,10 +54,14 @@ public:
 class TouchOutput
 {
 public:
-    TouchOutput(PointerAllocator& pointers, TouchFrameBuilder& frames, TouchRoute* route = nullptr) noexcept
+    using Callback = std::function<void()>;
+
+    TouchOutput(PointerAllocator& pointers, TouchFrameBuilder& frames, TouchRoute* route = nullptr,
+                Callback starved = {})
         : m_pointers(pointers)
         , m_frames(frames)
         , m_route(route)
+        , m_starved(std::move(starved))
     {
     }
 
@@ -67,9 +71,13 @@ public:
     void cancel(std::uint8_t pointer, Vec2 position);
 
 private:
+    void reportStarved();
+
     PointerAllocator& m_pointers;
     TouchFrameBuilder& m_frames;
     TouchRoute* m_route = nullptr;
+    Callback m_starved;
+    bool m_starving = false;
 };
 
 struct ButtonConfig {
