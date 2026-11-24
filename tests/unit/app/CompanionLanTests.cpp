@@ -489,6 +489,31 @@ TEST_CASE("companion LAN: the HTTP responder serves the page in the phone's lang
     CHECK(mdnsInstanceName(LanId{0xAB}) == "gs-ab000000000000000000000000000000");
 }
 
+TEST_CASE("R11: the local address is the one the default route goes through, not one picked by the card's name")
+{
+    const std::vector<LanCandidate> mixed{
+        {.address = QStringLiteral("10.0.0.2"), .index = 7, .privateRange = true},
+        {.address = QStringLiteral("192.168.1.5"), .index = 12, .privateRange = true},
+    };
+    CHECK(lanAddressAmong(mixed, 12) == "192.168.1.5");
+    CHECK(lanAddressAmong(mixed, 7) == "10.0.0.2");
+    CHECK(lanAddressAmong(mixed, 0) == "10.0.0.2");
+
+    const std::vector<LanCandidate> publicOnly{
+        {.address = QStringLiteral("203.0.113.9"), .index = 3, .privateRange = false},
+        {.address = QStringLiteral("198.51.100.4"), .index = 3, .privateRange = false},
+    };
+    CHECK(lanAddressAmong(publicOnly, 3) == "203.0.113.9");
+    CHECK(lanAddressAmong(publicOnly, 0) == "203.0.113.9");
+    CHECK(lanAddressAmong({}, 3).empty());
+
+    const std::vector<LanCandidate> routedPublic{
+        {.address = QStringLiteral("192.168.1.5"), .index = 12, .privateRange = true},
+        {.address = QStringLiteral("203.0.113.9"), .index = 4, .privateRange = false},
+    };
+    CHECK(lanAddressAmong(routedPublic, 4) == "203.0.113.9");
+}
+
 TEST_CASE("companion LAN: a phone that scans the code pairs and talks to a companion link in encrypted frames")
 {
     Arrivals arrivals;

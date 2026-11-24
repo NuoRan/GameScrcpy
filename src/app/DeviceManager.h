@@ -550,6 +550,7 @@ private:
         bool companionChosen = false;
         bool companionHeld = false;
         bool companionRetried = false;
+        QString companionProblem;
         bool companionOverlay = true;
         std::optional<protocol::CursorState> loggedCursor;
         bool unsavedPhoneStatus = false;
@@ -751,7 +752,7 @@ private:
     void openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop = false);
     void appDisplayChanged(const QString& key, const session::SessionState& state);
     void appDisplayRefused(const QString& key, protocol::ErrorCode code, const QString& message);
-    void endAppDisplay(const QString& key);
+    void endAppDisplay(const QString& key, const QString& reason = {});
     struct Measures;
     [[nodiscard]] Measures measure(Row& row);
     [[nodiscard]] static QStringList describe(const Measures& measures);

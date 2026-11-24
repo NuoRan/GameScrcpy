@@ -908,6 +908,9 @@ std::optional<Advice> DeviceManager::adviceOf(const Row& row)
     if (!row.reconnectProblem.isEmpty()) {
         return Advice{row.reconnectProblem, tr("Choose Mirror to try again")};
     }
+    if (!row.companionProblem.isEmpty() && phase == session::SessionPhase::Streaming) {
+        return Advice{row.companionProblem, tr("Type, the phone cursor and the key hints stay off until it is back")};
+    }
     if (!row.identifyProblem.isEmpty()) {
         return Advice{tr("GameScrcpy could not read this phone's identity (%1)").arg(row.identifyProblem),
                       tr("Its own settings are not in use until it can; choose Mirror to try again")};
@@ -7654,12 +7657,16 @@ void DeviceManager::syncCompanion(Row& row)
         row.companionChosen = chosen;
         row.companionHeld = false;
         row.companionRetried = false;
+        row.companionProblem.clear();
         row.loggedCursor.reset();
     }
     const bool wanted = chosen && !row.companionHeld && row.demo == nullptr && row.host.isEmpty() &&
                         row.capture == nullptr && row.mirror != nullptr && !row.transported &&
                         row.session.phase == session::SessionPhase::Streaming;
     if (!wanted) {
+        if (!chosen) {
+            row.companionProblem.clear();
+        }
         stopCompanion(row);
         return;
     }
@@ -7815,10 +7822,17 @@ QVariantMap DeviceManager::companionQrOf(const Row& row) const
     if (picture.size <= 0) {
         return {{QStringLiteral("problem"), QString::fromStdString(picture.problem)}};
     }
-    return {{QStringLiteral("modules"), picture.size},
-            {QStringLiteral("path"), QString::fromStdString(picture.path)},
-            {QStringLiteral("address"),
-             QStringLiteral("%1:%2").arg(QString::fromStdString(address)).arg(m_companionLan->port())}};
+    QVariantMap shown{{QStringLiteral("modules"), picture.size},
+                      {QStringLiteral("path"), QString::fromStdString(picture.path)},
+                      {QStringLiteral("address"),
+                       QStringLiteral("%1:%2").arg(QString::fromStdString(address)).arg(m_companionLan->port())}};
+    if (const QString problem = m_companionLan->announceProblem(); !problem.isEmpty()) {
+        shown.insert(QStringLiteral("problem"),
+                     tr("This computer cannot be found by itself on the network (%1), so the phone has to scan this "
+                        "code every time.")
+                         .arg(problem));
+    }
+    return shown;
 }
 
 void DeviceManager::lanArrived(LanArrival arrival)
@@ -7884,6 +7898,17 @@ void DeviceManager::followCompanionTurn(Row& row, const CompanionNotice& notice)
 {
     if (!noPictureOf(row) || (row.touchBox == nullptr && row.aoa == nullptr) || !active(row.session.phase)) {
         return;
+    }
+    if (row.screen.isEmpty() && notice.width > 0 && notice.height > 0) {
+        row.screen = naturalScreenOf(QSize(notice.width, notice.height), notice.rotation);
+        qInfo("%s: the companion reports a %dx%d screen, which touches now use", qUtf8Printable(row.name()),
+              row.screen.width(), row.screen.height());
+        rememberScreen(row);
+        showNoPicture(row);
+        const int at = indexOf(row.serial);
+        if (at >= 0) {
+            rowChanged(at);
+        }
     }
     const CompanionTurn next = companionTurn(notice.rotation, notice.width, notice.height, controlTurnOf(row));
     if (!next.apply) {
@@ -8063,6 +8088,7 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         return;
     case CompanionEvent::Connected:
         row.companionOverlay = notice.overlay;
+        row.companionProblem.clear();
         qInfo("companion on %s: the app is connected%s", qUtf8Printable(row.name()),
               notice.overlay ? "" : ", waiting for the overlay permission");
         row.shotTicket = ticket;
@@ -8122,16 +8148,31 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
             mirror->showToast(tr("GameScrcpy Companion disconnected; it connects again by itself on the same Wi-Fi"),
                               QStringLiteral("wifi"));
         }
+        if (notice.event == CompanionEvent::Ended) {
+            row.companionProblem.clear();
+        } else {
+            row.companionProblem =
+                tr("GameScrcpy Companion disconnected from this phone (%1); it connects again by itself on the same "
+                   "Wi-Fi")
+                    .arg(QString::fromStdString(notice.detail));
+        }
         syncCompanionLan(row);
         return;
     }
     switch (notice.event) {
     case CompanionEvent::Lost:
         if (!std::exchange(row.companionRetried, true)) {
+            qInfo("companion on %s: the link was lost (%s); connecting again once", qUtf8Printable(row.name()),
+                  notice.detail.c_str());
             syncCompanion(row);
             return;
         }
         row.companionHeld = true;
+        row.companionProblem =
+            tr("GameScrcpy Companion stopped on this phone and could not be connected again (%1). Typing, the phone "
+               "cursor and the key hints wait until it comes back; set the companion settings again to try once "
+               "more.")
+                .arg(QString::fromStdString(notice.detail));
         break;
     case CompanionEvent::InstallFailed:
         row.companionHeld = true;
@@ -9149,6 +9190,17 @@ void DeviceManager::connectApps(const QString& serial, SessionController* contro
 
 void DeviceManager::openAppDisplay(const Row& phone, const QString& package, const QString& label, bool desktop)
 {
+    const QSize natural = naturalScreenOf(phone.screen, phone.rotation);
+    if (natural.isEmpty()) {
+        if (MirrorWindow* mirror = mirrorOf(phone.serial); mirror != nullptr) {
+            mirror->showToast(tr("This phone's screen size is not known yet, so %1 cannot open on an independent "
+                                 "display; mirror the phone's screen once first.")
+                                  .arg(desktop ? tr("the desktop")
+                                               : (label.isEmpty() ? package : label)),
+                              QStringLiteral("triangle-alert"));
+        }
+        return;
+    }
     Row row;
     row.serial = QStringLiteral("%1#%2").arg(phone.serial).arg(++m_appDisplays);
     row.host = phone.serial;
@@ -9175,7 +9227,7 @@ void DeviceManager::openAppDisplay(const Row& phone, const QString& package, con
     } else {
         controller->showAppDisplay(package);
     }
-    controller->setAppDisplayPhoneSize(naturalScreenOf(phone.screen, phone.rotation));
+    controller->setAppDisplayPhoneSize(natural);
     controller->forceTouchBackend(m_touchBackend);
     if (phone.transported) {
         controller->setHostFactory(transportHost(*phone.transported));
@@ -9224,10 +9276,11 @@ void DeviceManager::appDisplayChanged(const QString& key, const session::Session
 {
     sessionChanged(key, state);
     if (state.phase == session::SessionPhase::Failed) {
+        const QString reason = state.failure ? QString::fromStdString(state.failure->detail) : QString();
         if (state.failure) {
             qWarning("the independent display %s failed: %s", qUtf8Printable(key), state.failure->detail.c_str());
         }
-        endAppDisplay(key);
+        endAppDisplay(key, reason);
     }
 }
 
@@ -9249,7 +9302,7 @@ void DeviceManager::appDisplayRefused(const QString& key, protocol::ErrorCode co
     }
 }
 
-void DeviceManager::endAppDisplay(const QString& key)
+void DeviceManager::endAppDisplay(const QString& key, const QString& reason)
 {
     const int index = indexOf(key);
     if (index < 0) {
@@ -9258,8 +9311,11 @@ void DeviceManager::endAppDisplay(const QString& key)
     Row& row = m_rows[static_cast<std::size_t>(index)];
     const int host = indexOf(row.host);
     if (host >= 0 && m_rows[static_cast<std::size_t>(host)].mirror != nullptr) {
-        m_rows[static_cast<std::size_t>(host)].mirror->showToast(
-            tr("%1 could not open on an independent display").arg(row.appLabel), QStringLiteral("triangle-alert"));
+        MirrorWindow* mirror = m_rows[static_cast<std::size_t>(host)].mirror;
+        mirror->showToast(reason.isEmpty()
+                              ? tr("%1 could not open on an independent display").arg(row.appLabel)
+                              : tr("%1 could not open on an independent display: %2").arg(row.appLabel, reason),
+                          QStringLiteral("triangle-alert"));
     }
     if (row.controller != nullptr && active(row.session.phase)) {
         row.controller->stop();

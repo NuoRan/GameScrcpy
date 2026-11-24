@@ -3,6 +3,8 @@
 #include "CompanionCipher.h"
 #include "CompanionLink.h"
 
+#include <QString>
+
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -36,6 +38,14 @@ enum class HttpRoute : std::uint8_t { Page, Apk, NotFound };
 [[nodiscard]] std::string mdnsInstanceName(const LanId& pc);
 [[nodiscard]] std::string lanAddress();
 
+struct LanCandidate {
+    QString address;
+    quint32 index = 0;
+    bool privateRange = false;
+};
+
+[[nodiscard]] std::string lanAddressAmong(const std::vector<LanCandidate>& candidates, quint32 routeIndex);
+
 struct LanExpectation {
     std::string serial;
     std::string token;
@@ -64,6 +74,7 @@ public:
 
     [[nodiscard]] bool listening() const noexcept { return m_listener.load() != kNoSocket; }
     [[nodiscard]] std::uint16_t port() const noexcept { return m_port; }
+    [[nodiscard]] QString announceProblem() const;
     void expect(std::vector<LanExpectation> expectations);
     void stop();
     void detachHandler();

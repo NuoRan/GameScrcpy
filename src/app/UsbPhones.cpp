@@ -15,8 +15,6 @@ namespace {
 constexpr QStringView kMdnsSuffix = u"._adb-tls-connect._tcp";
 constexpr QStringView kMdnsPrefix = u"adb-";
 constexpr QStringView kAoaPrefix = u"aoa-";
-constexpr int kDefaultShortSide = 1080;
-constexpr int kDefaultLongSide = 2400;
 
 }
 
@@ -129,9 +127,10 @@ QSize naturalScreenOf(QSize shown, int rotation)
 
 QSize controlCanvas(QSize naturalScreen, ControlTurn turn)
 {
-    const QSize natural =
-        naturalScreen.width() > 0 && naturalScreen.height() > 0 ? naturalScreen : QSize(kDefaultShortSide, kDefaultLongSide);
-    return (rotationOf(turn) & 1) != 0 ? natural.transposed() : natural;
+    if (naturalScreen.width() <= 0 || naturalScreen.height() <= 0) {
+        return {};
+    }
+    return (rotationOf(turn) & 1) != 0 ? naturalScreen.transposed() : naturalScreen;
 }
 
 QStringList featuresWithoutPicture(bool adb)

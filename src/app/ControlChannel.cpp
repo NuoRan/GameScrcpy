@@ -164,13 +164,18 @@ void ControlChannel::setVideo(std::uint16_t videoSession, std::uint16_t width, s
         if (m_sink == nullptr) {
             return;
         }
-        InputScreen next;
-        next.videoSession = videoSession;
-        next.geometry.width = width;
-        next.geometry.height = height;
-        next.refreshHz = m_refreshHz;
-        m_screen = next;
-        observer = m_screenObserver;
+        if (width == 0 || height == 0) {
+            m_screen.reset();
+            observer = m_screenObserver;
+        } else {
+            InputScreen next;
+            next.videoSession = videoSession;
+            next.geometry.width = width;
+            next.geometry.height = height;
+            next.refreshHz = m_refreshHz;
+            m_screen = next;
+            observer = m_screenObserver;
+        }
     }
     changed();
     if (observer) {

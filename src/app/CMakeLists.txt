@@ -607,6 +607,7 @@ target_link_libraries(GameScrcpy PRIVATE
     gs::codedebug
     gs::bp
     ws2_32
+    iphlpapi
 )
 target_compile_definitions(GameScrcpy PRIVATE GS_BUILD_CONFIG="$<CONFIG>")
 gs_apply_compiler_policy(GameScrcpy)

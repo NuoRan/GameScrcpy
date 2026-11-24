@@ -932,6 +932,7 @@ if(GS_BUILD_APP)
             ole32
             user32
             userenv
+            iphlpapi
     )
     target_include_directories(gs_app_tests PRIVATE
         "${PROJECT_SOURCE_DIR}/src/app"

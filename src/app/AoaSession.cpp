@@ -69,6 +69,16 @@ void AoaSession::start(const platform::UsbPhone& phone, int rotation, QSize canv
     m_failure = platform::UsbFailure::None;
     m_portState = AoaState::Starting;
     enter(session::SessionPhase::Connecting);
+    if (canvas.isEmpty()) {
+        qWarning("AOA on %s: the phone's screen size is not known, so touches have no positions to use",
+                 qUtf8Printable(m_name));
+        session::SessionFailure failure;
+        failure.kind = session::FailureKind::ConnectFailed;
+        failure.phase = session::SessionPhase::Connecting;
+        failure.detail = "the phone's screen size is not known yet; mirror its screen once first";
+        enter(session::SessionPhase::Failed, failure);
+        return;
+    }
     std::string reason;
     if (HardwareClaims* claims = HardwareClaims::instance()) {
         const std::string resource = usbResourceOf(phone);

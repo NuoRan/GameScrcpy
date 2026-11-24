@@ -14,6 +14,7 @@
 #include <gs/render/GraphicsDevice.h>
 
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QMetaObject>
 #include <QScreen>
@@ -1107,12 +1108,29 @@ void SessionController::start(session::TransportChoice transport, const settings
     if (showsAppDisplay()) {
         video.source = protocol::VideoSource::VirtualDisplay;
         const QSize screen = primaryScreenPixels();
-        const AppDisplaySize display =
-            independentDisplaySize(settings.independentDisplay, m_appDisplayPhone.width(), m_appDisplayPhone.height(),
+        const AppDisplayPlan display =
+            independentDisplayPlan(settings.independentDisplay, m_appDisplayPhone.width(), m_appDisplayPhone.height(),
                                    screen.width(), screen.height());
-        video.virtualWidth = static_cast<std::uint16_t>(display.width);
-        video.virtualHeight = static_cast<std::uint16_t>(display.height);
-        video.virtualDensity = static_cast<std::uint16_t>(display.density);
+        if (!display.ok()) {
+            m_phase = session::SessionPhase::Failed;
+            session::SessionFailure failure;
+            failure.kind = session::FailureKind::HandshakeRejected;
+            failure.phase = session::SessionPhase::Deploying;
+            failure.detail = appDisplayProblemText(display.problem).toStdString();
+            failure.code = protocol::ErrorCode::None;
+            qWarning("%s: an independent display is not opened, %s", qUtf8Printable(m_serial),
+                     qUtf8Printable(appDisplayProblemText(display.problem)));
+            QMetaObject::invokeMethod(this, [this, failure] {
+                session::SessionState state;
+                state.phase = session::SessionPhase::Failed;
+                state.failure = failure;
+                emit stateChanged(state);
+            }, Qt::QueuedConnection);
+            return;
+        }
+        video.virtualWidth = static_cast<std::uint16_t>(display.size.width);
+        video.virtualHeight = static_cast<std::uint16_t>(display.size.height);
+        video.virtualDensity = static_cast<std::uint16_t>(display.size.density);
         qInfo("independent display of %s: %ux%u at %u dpi (asked for setting %d, phone %dx%d, screen %dx%d), video "
               "at most %u px and %u fps",
               qUtf8Printable(m_serial), static_cast<unsigned>(video.virtualWidth),
