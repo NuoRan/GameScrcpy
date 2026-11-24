@@ -116,7 +116,6 @@ object ImeBridge : ImePort {
     fun detach(ime: ImeTarget) {
         if (target === ime) {
             target = null
-            unattachedReported = false
             report(InputBox.HIDDEN)
         }
     }

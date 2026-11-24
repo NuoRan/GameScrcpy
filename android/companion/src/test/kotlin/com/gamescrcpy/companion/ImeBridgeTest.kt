@@ -69,13 +69,15 @@ class ImeBridgeTest {
         val seen = ArrayList<InputBox>()
         val watcher: (InputBox) -> Unit = { seen.add(it) }
         val box = InputBoxes.of(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_SEND)
+        val departing = object : ImeTarget {
+            override fun commit(text: String) = Unit
+
+            override fun perform(action: Int) = Unit
+        }
         ImeBridge.watch(watcher)
         try {
-            ImeBridge.detach(object : ImeTarget {
-                override fun commit(text: String) = Unit
-
-                override fun perform(action: Int) = Unit
-            })
+            ImeBridge.attach(departing)
+            ImeBridge.detach(departing)
             ImeBridge.report(box)
             ImeBridge.commit("lost")
             assertEquals(InputBox.HIDDEN, ImeBridge.box)
