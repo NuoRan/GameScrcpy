@@ -535,8 +535,9 @@ TEST_CASE("F11 is free in the mirror scope, and full screen gives it up and gets
     CHECK_FALSE(conflicted(id));
 
     CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("F11"))
-          == QStringList{QStringLiteral("Full screen")});
+          == QStringList{QStringLiteral("Full screen"), QStringLiteral("Search settings")});
     CHECK(commands.match(f11, CommandScope::Mirror) == QStringLiteral("device.back"));
+    CHECK(commands.match(f11, CommandScope::Hub) == QStringLiteral("device.back"));
     CHECK(commands.shortcutText(id).isEmpty());
 
     commands.resetShortcut(id);
@@ -1058,7 +1059,8 @@ TEST_CASE("a key in use goes to the user's choice over a default, else to the ea
           QStringList{QStringLiteral("Mute"), QStringLiteral("Home")});
     CHECK(commands.conflicts(QStringLiteral("device.back"), QStringLiteral("Ctrl+B")).isEmpty());
 
-    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Ctrl+M")).isEmpty());
+    CHECK(commands.setShortcut(QStringLiteral("device.back"), QStringLiteral("Ctrl+M")) ==
+          QStringList{QStringLiteral("Mute"), QStringLiteral("Home")});
     CHECK(commands.match(ctrlM, CommandScope::Mirror) == QStringLiteral("device.back"));
     CHECK(commands.shortcutText(QStringLiteral("device.mute")).isEmpty());
     CHECK_FALSE(conflicted(QStringLiteral("device.home")));
