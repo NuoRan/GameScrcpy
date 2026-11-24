@@ -8,6 +8,8 @@ QtObject {
     property var clients: []
     property var allowedNow: []
     property var calls: []
+    property string approval: ""
+    property var confirmation: ({})
 
     function revoke(client) {
         clients = clients.filter(name => name !== client)

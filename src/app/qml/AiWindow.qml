@@ -325,10 +325,7 @@ Window {
                     objectName: "aiWindowBack"
                     iconName: "arrow-left"
                     text: qsTr("Back to the main window")
-                    onClicked: {
-                        AiChats.windowOpen = false
-                        root.close()
-                    }
+                    onClicked: root.close()
                 }
             }
 

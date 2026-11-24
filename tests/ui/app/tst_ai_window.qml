@@ -122,8 +122,8 @@ Item {
             test.spy.target = window
             test.spy.signalName = "closing"
             mouseClick(back)
-            compare(AiChats.windowOpen, false)
             compare(test.spy.count, 1)
+            compare(AiChats.windowOpen, false)
             test.spy.destroy()
             test.spy = null
         }
