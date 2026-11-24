@@ -11,7 +11,7 @@ Item {
     property bool wanted: false
     property int delay: Theme.motion.tooltipDelay
     property bool shown: false
-    readonly property bool opened: shown
+    readonly property bool opened: shown && opacity === 1
     readonly property alias contentItem: surface
     readonly property Item overlayItem: T.Overlay.overlay
     readonly property real padding: Theme.space.sm + Theme.space.xxs

@@ -24,6 +24,7 @@ T.MenuItem {
                                                                   : ((control.subMenu as Menu)?.iconName ?? "")
     readonly property string shownIcon: checkable || choice ? (marked ? "check" : "") : namedIcon
 
+    activeFocusOnTab: control.visible || control.activeFocus
     Accessible.name: control.text
     Accessible.description: [control.description, control.hint].filter(part => part !== "").join(" ")
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,

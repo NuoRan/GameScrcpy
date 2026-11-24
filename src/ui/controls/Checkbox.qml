@@ -12,6 +12,7 @@ T.Control {
     property int checkState: Qt.Unchecked
     property bool tristate: false
     readonly property bool checked: control.checkState === Qt.Checked
+    readonly property bool pressed: tap.pressed
 
     signal toggled(bool checked)
 

@@ -98,6 +98,7 @@ Item {
             id: rail
 
             height: 3 * Theme.size.navItemHeight + 4 * Theme.space.lg
+            onActivated: index => currentIndex = index
             model: [
                 { text: "One", icon: "house" },
                 { text: "Two", icon: "monitor" },
@@ -1355,7 +1356,7 @@ Item {
                 spy.target = control
                 mouseClick(control, control.width / 2, control.height / 2)
                 compare(spy.count, 1, name)
-                compare(spy.signalArguments[0][0], false, name)
+                compare(spy.signalArguments[0][0], !control.checked, name)
                 spy.destroy()
             }
             row.destroy()

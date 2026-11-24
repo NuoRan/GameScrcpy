@@ -9,6 +9,7 @@ T.Control {
 
     property string text
     property bool checked: false
+    readonly property bool pressed: tap.pressed
 
     signal toggled(bool checked)
 

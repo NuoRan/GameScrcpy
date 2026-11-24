@@ -10,6 +10,8 @@ T.Control {
     property bool checked: false
     property string text
 
+    readonly property bool pressed: knobArea.pressed
+
     signal toggled(bool checked)
 
     implicitWidth: control.text === "" ? Theme.size.switchWidth : Theme.size.switchWidth + gap + label.implicitWidth
@@ -140,7 +142,7 @@ T.Control {
             if (!pressed)
                 return
             const ratio = ratioAt(mouse.x)
-            if (!dragging && Math.abs((ratio - pressRatio) * travel) < Qt.styleHints.startDragDistance)
+            if (!dragging && Math.abs((ratio - pressRatio) * travel) < Application.styleHints.startDragDistance)
                 return
             dragging = true
             dragRatio = ratio
