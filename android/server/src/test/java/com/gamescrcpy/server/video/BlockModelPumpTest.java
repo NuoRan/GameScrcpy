@@ -454,7 +454,7 @@ class BlockModelPumpTest {
     }
 
     @Test
-    void adr0118FramesWithinTwoMillisecondsOfTheRateLimitAreKept() {
+    void adr0118FramesAtTheRateLimitsIntervalAreKept() {
         final BlockModelPump pump = pump(120);
         pump.slotAvailable(0);
         final long[] offsetsUs = {0, 8_300, 16_700, 24_950, 33_400, 41_600};
