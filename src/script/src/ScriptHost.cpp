@@ -189,19 +189,7 @@ void ScriptHost::Impl::fail(std::string what)
         }
         problems.push_back(what);
     }
-    if (!sink) {
-        return;
-    }
-    try {
-        sink(Report{.kind = ReportKind::ScriptFailed, .level = log::Level::Error, .message = what});
-    } catch (...) {
-        try {
-            sink(Report{.kind = ReportKind::ScriptFailed,
-                        .level = log::Level::Error,
-                        .message = "a script host failure could not be reported"});
-        } catch (...) {
-        }
-    }
+    log::error("script", "{}", what);
 }
 
 ScriptHost::ScriptHost(Sink sink, Limits limits, std::shared_ptr<ScriptServices> services)
@@ -241,14 +229,7 @@ bool ScriptHost::started() const noexcept
 std::string ScriptHost::problem() const
 {
     const std::scoped_lock lock(m_impl->mutex);
-    std::string text;
-    for (const std::string& one : m_impl->problems) {
-        if (!text.empty()) {
-            text += "; ";
-        }
-        text += one;
-    }
-    return text;
+    return m_impl->problems.empty() ? std::string() : m_impl->problems.front();
 }
 
 ScriptId ScriptHost::load(ScriptSource source)

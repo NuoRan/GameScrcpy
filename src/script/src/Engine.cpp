@@ -2608,7 +2608,8 @@ void Engine::taskEndFailed(TaskId id) noexcept
             return;
         }
         ErrorInfo error{.message = "Error: the end of the task could not be reported"};
-        if (Script* script = findScript(task->script); script != nullptr && script->context != nullptr) {
+        Script* script = findScript(task->script);
+        if (script != nullptr && script->context != nullptr) {
             error = describeError(script->context, JS_GetException(script->context));
         }
         task = findTask(id);

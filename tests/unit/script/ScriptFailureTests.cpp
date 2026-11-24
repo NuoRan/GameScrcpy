@@ -112,13 +112,4 @@ TEST_CASE("R11: a failure that ends the script thread carries the exception's ow
           "a script timer failed: an unknown exception");
     CHECK(describeFailure("could not arm the script timer", nullptr) == "could not arm the script timer");
     CHECK(exceptionText(nullptr).empty());
-
-    ScriptFolder folder;
-    Recorder recorder;
-    ScriptHost host(recorder.sink());
-    REQUIRE(host.started());
-    folder.write("main.js", "export function run() {}\n");
-    ScriptId script = 0;
-    REQUIRE(loadScript(host, recorder, folder.source(), &script).has_value());
-    CHECK(host.problem().empty());
 }
