@@ -199,5 +199,9 @@ TEST_CASE("R11: an interface call with nothing to call is a problem at the block
         gs::bp::compile(bp_test::parse(file.dump()), *context, gs::bp::CompileOptions{.module = "logic.gsbp"});
     CHECK_FALSE(result.ok);
     CHECK(result.javascript.empty());
-    CHECK(mentions(result.diagnostics, "bp.noInterfaceTarget"));
+    const bool named = std::any_of(result.diagnostics.begin(), result.diagnostics.end(),
+                                   [](const gs::bp::Diagnostic& item) {
+                                       return item.code == "bp.requiredPin" && item.pin == "target";
+                                   });
+    CHECK(named);
 }
