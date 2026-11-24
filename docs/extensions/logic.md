@@ -48,6 +48,8 @@
   ```
 
   处理函数返回后服务继续开着，直到 `server.close()`、逻辑停止或脚本重载。反过来，用 `scope: "logic"` 打开的资源要自己关：`close()` / `dispose()` 之外没人会替你关。任务在资源回来之前就结束了（例如处理函数没有 `await`），任务级的资源一回来就立刻关掉，调用方得到 `AbortError`；逻辑级的资源照常交给逻辑。
+
+  用户点一下才启动的东西（端口在页面上选、语音开关打开才听、串口点“Open”才开）都按这个写法：处理函数照常 `await` 打开、打开完就返回，把句柄存在模块变量里，`close()` 只在你决定关掉时调。不要用“处理函数永远不返回”来让它活着——那会占住一个任务、锁死 `again` 的 `queue` 语义，重载时也不会按逻辑级清理。示例：[deck-bridge](../../examples/extensions/deck-bridge)、[voice-commands](../../examples/extensions/voice-commands)、[serial-board](../../examples/extensions/serial-board)。
 - 脚本重载（保存了逻辑文件、改了方案、扩展换了版本）等于结束这份逻辑：先用脚本自己的上下文跑完所有任务的任务级清理，再跑逻辑级的清理，然后才释放脚本。所以重载后同一个端口能再听、同一个串口能再开。
 - `store.get` / `store.set` 是这个脚本自己的存储（最多 1 MiB 的 JSON，会话脚本按手机分开），程序重启后还在。脚本读不到清单 `settings` 的值，只会收到 `settings.changed` 事件（只有改了哪些键）；脚本自己的选项放在面板里、存进 `store`。
 - `log.info` 等写进程序日志（`logic <名字> on <手机>: …`）。

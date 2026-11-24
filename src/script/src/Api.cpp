@@ -3986,7 +3986,8 @@ constexpr Function kHardware[] = {
      kHardwareListFailures},
     {"open", kHardwareOpenParams, "Promise<SerialDevice | HidDevice | BleDevice>",
      "Opens an allowed device; a device can be open only once in GameScrcpy. A device opened inside a task closes when "
-     "that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops.",
+     "that task ends, unless options.scope is \"logic\", which keeps it until close() or the logic stops. A device a "
+     "button or a setting handler opens is written with options.scope as \"logic\", or the click closes it again.",
      "const port = await hardware.open(board.id, { baudRate: 9600 }); await port.write(\"ping\\n\");", nullptr, 0,
      kHardwareOpenFailures},
     {"forget", kHardwareForgetParams, "Promise<void>",
@@ -4084,7 +4085,7 @@ constexpr Function kNet[] = {
      "Opens a WebSocket connection over wss and resolves once the server has taken it; the hosts are the same as for "
      "net.fetch. Messages are text or bytes of at most 1 MiB each, and each logic may have 4 sockets open. A socket "
      "opened inside a task closes when that task ends, unless options.scope is \"logic\", which keeps it until "
-     "close() or the logic stops.",
+     "close() or the logic stops. A socket a handler opens writes options.scope as \"logic\".",
      "const live = await net.socket(\"wss://live.example.com/feed\"); live.onMessage(({ data }) => log.info(data)); "
      "live.send(\"hello\");",
      nullptr, 0, kNetSocketFailures},
@@ -4198,7 +4199,8 @@ constexpr Function kSpeech[] = {
      "options pick others. Each command heard with at least the confidence asked for (0.6 by default) runs the "
      "handler as a task, one after another. A listener opened inside a task closes when that task ends, unless "
      "options.scope is \"logic\", which keeps it until close() or the logic stops; it also closes when its engine "
-     "stops, and the log says why.",
+     "stops, and the log says why. A handler that starts the listener again after a setting changes writes "
+     "options.scope as \"logic\".",
      "await speech.listen([\"open map\", \"close bag\"], ({ phrase }) => log.info(\"heard\", phrase));", nullptr, 0,
      kSpeechListenFailures},
 };
@@ -4310,7 +4312,8 @@ constexpr Function kMedia[] = {
      "by default), made smaller so that the long side is at most size pixels (640 by default), and cut to region when "
      "one is given. The image is a CapturedImage as vision.capture() gives; it stays usable while its handler runs "
      "and until two newer frames came. Frames taken inside a task stop when that task ends, unless options.scope is "
-     "\"logic\", which keeps them until dispose() or the logic stops.",
+     "\"logic\", which keeps them until dispose() or the logic stops. A handler that starts them writes "
+     "options.scope as \"logic\".",
      "media.frames(({ image, time }) => log.info(time, image.width, image.height), { fps: 1, size: 320 });", nullptr,
      0, kMediaFramesFailures},
 };
