@@ -123,6 +123,16 @@ exthost::CallResult callNode(exthost::Module& module, std::string_view name, std
 {
     const std::optional<std::size_t> index = nodeIndex(module, name);
     REQUIRE(index.has_value());
+    exthost::CallResult result = module.call(*index, values);
+    REQUIRE_MESSAGE(result.status == exthost::CallStatus::Ok,
+                    "calling " << name << ": " << result.problem);
+    return result;
+}
+
+exthost::CallResult callNodeRaw(exthost::Module& module, std::string_view name, std::vector<exthost::Value> values = {})
+{
+    const std::optional<std::size_t> index = nodeIndex(module, name);
+    REQUIRE(index.has_value());
     return module.call(*index, values);
 }
 
@@ -158,7 +168,7 @@ bool eventually(const std::function<bool()>& done)
 
 void crashOnce(exthost::HostedModule& module, int expected)
 {
-    const exthost::CallResult crashed = callNode(module, "crash");
+    const exthost::CallResult crashed = callNodeRaw(module, "crash");
     CHECK(crashed.status != exthost::CallStatus::Ok);
     REQUIRE(eventually([&] { return module.crashes() == expected; }));
 }
@@ -206,7 +216,7 @@ TEST_CASE("the official sample loads inside GameScrcpy and its node gives the co
     REQUIRE_MESSAGE(result.ok(), result.problem);
     CHECK(result.value.type == exthost::ValueType::String);
     CHECK(std::regex_match(result.value.text, std::regex(R"(\d\d:\d\d:\d\d)")));
-    CHECK(callNode(*module, "now", {numberValue(1)}).status == exthost::CallStatus::BadArgument);
+    CHECK(callNodeRaw(*module, "now", {numberValue(1)}).status == exthost::CallStatus::BadArgument);
 
     CHECK(exthost::InProcessModule::load({.dll = kSampleFolder / "missing.dll"}, problem) == nullptr);
     CHECK(problem.find("could not load") != std::string::npos);
@@ -538,8 +548,8 @@ TEST_CASE("ADR-0112: turning off an extension whose child keeps filling the chan
     std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(hostedOptions(scratch), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
     REQUIRE(module->waitReady(20s));
-    CHECK(callNode(*module, "forge", {textValue(exthost::ValueType::String, "overlay"), numberValue(0.0),
-                                      numberValue(1000000.0)})
+    CHECK(callNodeRaw(*module, "forge", {textValue(exthost::ValueType::String, "overlay"), numberValue(0.0),
+                                         numberValue(1000000.0)})
               .status != exthost::CallStatus::Ok);
     std::this_thread::sleep_for(300ms);
     std::atomic<bool> gone{false};
@@ -2734,22 +2744,22 @@ TEST_CASE("a DLL inside GameScrcpy checks the values going in and out and report
         {.dll = kTestDll, .store = scratch / "store.json", .granted = {}, .services = nullptr}, problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
     CHECK(callNode(*module, "add", {numberValue(2), numberValue(40)}).value.number == 42.0);
-    CHECK(callNode(*module, "add", {numberValue(2), textValue(exthost::ValueType::String, "x")}).status ==
+    CHECK(callNodeRaw(*module, "add", {numberValue(2), textValue(exthost::ValueType::String, "x")}).status ==
           exthost::CallStatus::BadArgument);
-    CHECK(callNode(*module, "echo", {textValue(exthost::ValueType::String, std::string("\xFF\xFE"))}).status ==
+    CHECK(callNodeRaw(*module, "echo", {textValue(exthost::ValueType::String, std::string("\xFF\xFE"))}).status ==
           exthost::CallStatus::BadArgument);
 
-    const exthost::CallResult wrong = callNode(*module, "wrongType");
+    const exthost::CallResult wrong = callNodeRaw(*module, "wrongType");
     CHECK(wrong.status == exthost::CallStatus::Failed);
     CHECK(wrong.problem.find("string") != std::string::npos);
-    const exthost::CallResult failed = callNode(*module, "fail");
+    const exthost::CallResult failed = callNodeRaw(*module, "fail");
     CHECK(failed.status == exthost::CallStatus::Failed);
     CHECK(failed.problem == "the test node fails on purpose");
 
     exthost::Value wait;
     wait.type = exthost::ValueType::Duration;
     wait.number = 150;
-    CHECK(callNode(*module, "slow", {wait}).status == exthost::CallStatus::TooSlow);
+    CHECK(callNodeRaw(*module, "slow", {wait}).status == exthost::CallStatus::TooSlow);
 
     CHECK(callNode(*module, "allowed", {textValue(exthost::ValueType::String, "notify")}).value.flag == false);
     CHECK(callNode(*module, "remember",
@@ -2808,10 +2818,10 @@ TEST_CASE("a node runs through gs-exthost.exe with values of every type going th
     CHECK(echoed["data"] == nlohmann::json{{"a", {1, 2}}});
     CHECK(echoed["on"] == true);
 
-    const exthost::CallResult failed = callNode(*module, "fail");
+    const exthost::CallResult failed = callNodeRaw(*module, "fail");
     CHECK(failed.status == exthost::CallStatus::Failed);
     CHECK(failed.problem == "the test node fails on purpose");
-    CHECK(callNode(*module, "add", {numberValue(1)}).status == exthost::CallStatus::BadArgument);
+    CHECK(callNodeRaw(*module, "add", {numberValue(1)}).status == exthost::CallStatus::BadArgument);
     CHECK(callNode(*module, "allowed", {textValue(exthost::ValueType::String, "notify")}).value.flag);
     CHECK_FALSE(callNode(*module, "allowed", {textValue(exthost::ValueType::String, "network")}).value.flag);
     CHECK(callNode(*module, "remember",
@@ -2971,14 +2981,15 @@ TEST_CASE("R9: when Windows ends gs-exthost.exe as the session ends, it is not a
         std::string problem;
         std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
         REQUIRE_MESSAGE(module != nullptr, problem);
-        CHECK(callNode(*module, "exitWith", {numberValue(static_cast<double>(code))}).status != exthost::CallStatus::Ok);
+        CHECK(callNodeRaw(*module, "exitWith", {numberValue(static_cast<double>(code))}).status !=
+              exthost::CallStatus::Ok);
         REQUIRE(eventually([&module] { return !module->working(); }));
         CHECK_FALSE(module->waitReady(2s));
         CHECK(module->crashes() == 0);
         CHECK(crashes == 0);
         CHECK(restarts == 0);
         CHECK(stops == 0);
-        CHECK(callNode(*module, "add", {numberValue(1), numberValue(1)}).status == exthost::CallStatus::Unavailable);
+        CHECK(callNodeRaw(*module, "add", {numberValue(1), numberValue(1)}).status == exthost::CallStatus::Unavailable);
     }
     Scratch scratch;
     std::atomic<int> restarts{0};
@@ -2989,7 +3000,7 @@ TEST_CASE("R9: when Windows ends gs-exthost.exe as the session ends, it is not a
     std::string problem;
     std::unique_ptr<exthost::HostedModule> module = exthost::HostedModule::start(std::move(options), problem);
     REQUIRE_MESSAGE(module != nullptr, problem);
-    CHECK(callNode(*module, "exitWith", {numberValue(3)}).status != exthost::CallStatus::Ok);
+    CHECK(callNodeRaw(*module, "exitWith", {numberValue(3)}).status != exthost::CallStatus::Ok);
     REQUIRE(eventually([&module] { return module->crashes() == 1; }));
     REQUIRE(module->waitReady(20s));
     CHECK(crashes == 1);
