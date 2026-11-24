@@ -70,7 +70,7 @@ signals:
     void sessionStarted(const QString& serial, gs::app::ScriptRuntime* runtime);
     void toast(const QString& serial, const QString& text);
     void requested(const QString& serial, const QString& source, const QString& request, const QString& json);
-    void failed(const QString& serial, const QString& message);
+    void failed(const QString& serial, const QString& message, const QString& identity);
     void reported(const QString& serial, const gs::app::LogicReport& report);
     void prompted(const QString& serial, quint64 id, const QVariantMap& prompt);
     void promptWithdrawn(const QString& serial, quint64 id);

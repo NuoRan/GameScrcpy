@@ -3274,7 +3274,7 @@ void ScriptRuntime::handle(const script::Report& report)
         if (!report.stack.empty()) {
             qWarning("%s", report.stack.c_str());
         }
-        emit failed(problemOf(report));
+        emit failed(problemOf(report), problemIdentityOf(report));
         if (m_source.task && (report.kind == script::ReportKind::ScriptFailed || report.task == m_task ||
                               report.kind == script::ReportKind::MemoryLimit) &&
             !std::exchange(m_ended, true)) {
@@ -3321,6 +3321,18 @@ QString problemTextOf(const script::Report& report, bool sandboxed)
 QString ScriptRuntime::problemOf(const script::Report& report) const
 {
     return problemTextOf(report, m_sandboxed);
+}
+
+QString problemIdentityOf(const script::Report& report)
+{
+    const bool placed = !report.code.empty() || !report.location.module.empty() || report.location.line > 0
+                        || !report.location.node.empty();
+    if (!placed) {
+        return QString::fromStdString(report.message).simplified();
+    }
+    return QString::fromStdString(report.code) + u'\n' + QString::fromStdString(report.location.module) + u'\n'
+           + QString::number(report.location.line) + u':' + QString::number(report.location.column) + u'\n'
+           + QString::fromStdString(report.location.node);
 }
 
 void ScriptRuntime::announce(const script::Report& report)

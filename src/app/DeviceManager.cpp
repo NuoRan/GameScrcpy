@@ -5022,9 +5022,12 @@ void DeviceManager::syncLogic(Row& row)
     row.logic->setFrameRate(row.refreshHz > 0.0 ? row.refreshHz : 60.0);
     const QString serial = row.serial;
     connect(row.logic.get(), &ScriptRuntime::failed, this,
-            [this, serial](const QString& text) { logicFailed(serial, text); });
+            [this, serial](const QString& text, const QString& identity) {
+                logicFailed(serial, text, identity.isEmpty() ? text : identity);
+            });
     connect(row.logic.get(), &ScriptRuntime::tooFast, this, [this, serial] { logicTooFast(serial); });
-    connect(row.logic.get(), &ScriptRuntime::storeBusy, this, [this, serial] { logicFailed(serial, busyText()); });
+    connect(row.logic.get(), &ScriptRuntime::storeBusy, this,
+            [this, serial] { logicFailed(serial, busyText(), QStringLiteral("store-busy")); });
     connect(row.logic.get(), &ScriptRuntime::toast, this, [this, serial](const QString& text) {
         if (MirrorWindow* mirror = mirrorOf(serial)) {
             mirror->showToast(text, QStringLiteral("info"));
@@ -5685,7 +5688,7 @@ script::DeviceInfo DeviceManager::deviceInfoOf(const Row& row)
     return info;
 }
 
-void DeviceManager::logicFailed(const QString& serial, const QString& text)
+void DeviceManager::logicFailed(const QString& serial, const QString& text, const QString& identity)
 {
     const int index = indexOf(serial);
     if (index < 0) {
@@ -5694,7 +5697,7 @@ void DeviceManager::logicFailed(const QString& serial, const QString& text)
     Row& row = m_rows[static_cast<std::size_t>(index)];
     const auto now = std::chrono::steady_clock::now();
     std::erase_if(m_logicNotices, [now](const auto& notice) { return now - notice.second >= std::chrono::minutes(1); });
-    const QString key = (row.logic != nullptr ? row.logic->source().id : row.profileId) + u'\n' + text;
+    const QString key = (row.logic != nullptr ? row.logic->source().id : row.profileId) + u'\n' + identity;
     if (!m_logicNotices.try_emplace(key, now).second) {
         return;
     }
@@ -8455,7 +8458,9 @@ void DeviceManager::setExtensionLogic(ExtensionLogic* logic)
                 logicRequest(serial, source, request, json);
             });
     connect(logic, &ExtensionLogic::failed, this,
-            [this](const QString& serial, const QString& text) { logicFailed(serial, text); });
+            [this](const QString& serial, const QString& text, const QString& identity) {
+                logicFailed(serial, text, identity);
+            });
     connect(logic, &ExtensionLogic::reported, this, [this](const QString& serial, const LogicReport& report) {
         m_logicConsole.append(serial, report);
         emit logicReported(serial, report);

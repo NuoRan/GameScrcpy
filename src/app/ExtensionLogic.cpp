@@ -302,8 +302,8 @@ std::unique_ptr<ScriptRuntime> ExtensionLogic::startScript(const ExtensionScript
         dropRun(run);
         emit requested(serial, origin, QStringLiteral("progress"), QStringLiteral("null"));
     });
-    connect(made, &ScriptRuntime::failed, this, [this, serial, label](const QString& message) {
-        emit failed(serial, label + QStringLiteral(": ") + message);
+    connect(made, &ScriptRuntime::failed, this, [this, serial, label](const QString& message, const QString& identity) {
+        emit failed(serial, label + QStringLiteral(": ") + message, label + u'\n' + identity);
     });
     connect(made, &ScriptRuntime::reported, this, [this, serial, app, script, made](const LogicReport& report) {
         emit reported(serial, report);
