@@ -284,6 +284,7 @@ def _configure_video(w: Writer, f: dict) -> None:
     w.u16(f["maxFps"])
     w.u32(f["bitrate"])
     w.u16(f["intraRefreshMs"])
+    w.string("u8", f["encoder"], 128)
 
 
 @message("SetVideoBitrate", 0x0202, "control")
@@ -309,6 +310,14 @@ def _set_video_paused(w: Writer, f: dict) -> None:
 @message("SetVideoPriority", 0x0206, "control")
 def _set_video_priority(w: Writer, f: dict) -> None:
     w.u8(enum_value(VIDEO_PRIORITY, f["priority"]))
+
+
+RESTART_VIDEO_REASON_KEY_FRAME_TIMEOUT = 1
+
+
+@message("RestartVideo", 0x0207, "control")
+def _restart_video(w: Writer, f: dict) -> None:
+    w.u8(f["reason"])
 
 
 @message("ConfigureAudio", 0x0211, "control")
@@ -850,16 +859,17 @@ def media_config_vectors() -> list[dict]:
         ok("configure-video-display", "ConfigureVideo", {
             "source": "display", "displayId": 0, "virtualWidth": 0, "virtualHeight": 0,
             "virtualDensity": 0, "codec": "h264", "maxSize": 1920, "maxFps": 60,
-            "bitrate": 8000000, "intraRefreshMs": 0}),
+            "bitrate": 8000000, "intraRefreshMs": 0, "encoder": ""}),
         ok("configure-video-virtual", "ConfigureVideo", {
             "source": "virtualDisplay", "displayId": 0, "virtualWidth": 1920,
             "virtualHeight": 1080, "virtualDensity": 320, "codec": "h265", "maxSize": 0,
-            "maxFps": 0, "bitrate": 20000000, "intraRefreshMs": 2000}),
+            "maxFps": 0, "bitrate": 20000000, "intraRefreshMs": 2000,
+            "encoder": "c2.qti.hevc.encoder"}),
         ok("configure-video-extremes", "ConfigureVideo", {
             "source": "display", "displayId": 0xFFFFFFFF, "virtualWidth": 0xFFFF,
             "virtualHeight": 0xFFFF, "virtualDensity": 0xFFFF, "codec": "av1",
             "maxSize": 0xFFFF, "maxFps": 0xFFFF, "bitrate": 0xFFFFFFFF,
-            "intraRefreshMs": 0xFFFF}),
+            "intraRefreshMs": 0xFFFF, "encoder": "e" * 128}),
         ok("set-video-bitrate-zero", "SetVideoBitrate", {"bitrate": 0}),
         ok("set-video-bitrate-typical", "SetVideoBitrate", {"bitrate": 8000000}),
         ok("set-video-bitrate-max", "SetVideoBitrate", {"bitrate": 0xFFFFFFFF}),
@@ -872,6 +882,8 @@ def media_config_vectors() -> list[dict]:
         ok("set-video-priority-balanced", "SetVideoPriority", {"priority": "balanced"}),
         ok("set-video-priority-quality", "SetVideoPriority", {"priority": "quality"}),
         ok("set-video-priority-latency", "SetVideoPriority", {"priority": "latency"}),
+        ok("restart-video-key-frame-timeout", "RestartVideo", {"reason": RESTART_VIDEO_REASON_KEY_FRAME_TIMEOUT}),
+        ok("restart-video-reserved-reason", "RestartVideo", {"reason": 2}),
         ok("configure-audio-enabled", "ConfigureAudio", {"enabled": True, "bitrate": 128000}),
         ok("configure-audio-disabled", "ConfigureAudio", {"enabled": False, "bitrate": 0}),
         ok("configure-audio-max", "ConfigureAudio", {"enabled": True, "bitrate": 0xFFFFFFFF}),
@@ -1419,6 +1431,8 @@ def malformed_vectors() -> list[dict]:
             raw_frame(0x0206, b"\x03")),
         bad("set-video-priority-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x0206, b"\x01\x00")),
+        bad("restart-video-trailing", "control", "toServer", "TrailingBytes",
+            raw_frame(0x0207, b"\x01\x00")),
         bad("start-home-trailing", "control", "toServer", "TrailingBytes",
             raw_frame(0x030C, b"\x00")),
         bad("channel-open-control-channel", "handshake", "toServer", "InvalidEnum",

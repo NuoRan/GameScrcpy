@@ -431,6 +431,13 @@
       "hex": "0206000000020100"
     },
     {
+      "name": "restart-video-trailing",
+      "channel": "control",
+      "direction": "toServer",
+      "error": "TrailingBytes",
+      "hex": "0207000000020100"
+    },
+    {
       "name": "start-home-trailing",
       "channel": "control",
       "direction": "toServer",
