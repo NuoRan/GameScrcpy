@@ -320,7 +320,7 @@ private:
                     const std::size_t wasReadable = stream.readable().size();
                     const bool wasSettled = stream.settled();
                     const auto wasDue = stream.deadline(now);
-                    if (stream.receive(datagram, SteadyClock::now()).verdict == ReliableStream::Verdict::Broken) {
+                    if (stream.receive(datagram, SteadyClock::now()).verdict == ReliableStream::Verdict::Broken || stream.broken()) {
                         m_broken = true;
                         allWake = true;
                     } else {

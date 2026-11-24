@@ -83,6 +83,9 @@ ReliableStream::Outcome ReliableStream::receive(std::span<const std::uint8_t> da
 
 std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
 {
+    if (m_broken) {
+        return {};
+    }
     if (const auto oldest = oldestUnacked(); oldest != nullptr && now - oldest->lastSent >= rto()) {
         Outgoing& segment = m_outgoing[static_cast<std::size_t>(oldest->seq - m_base)];
         segment.lost = true;
@@ -175,6 +178,9 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
 
 std::optional<ReliableStream::TimePoint> ReliableStream::deadline(TimePoint now) const noexcept
 {
+    if (m_broken) {
+        return std::nullopt;
+    }
     if (sendable()) {
         return now;
     }
