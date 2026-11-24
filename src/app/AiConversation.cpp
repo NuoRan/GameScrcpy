@@ -24,6 +24,7 @@ namespace {
 
 constexpr qsizetype kMostShownChars = 2000;
 constexpr qsizetype kMostSnapshotChars = 60'000;
+constexpr int kAiLogLines = 200;
 constexpr auto kSerialTools = std::to_array<QStringView>(
     {QStringView(u"get_frame"), QStringView(u"find_image"), QStringView(u"run_script"),
      QStringView(u"start_recording"), QStringView(u"stop_recording"), QStringView(u"propose_keymap")});
@@ -159,6 +160,22 @@ QJsonArray aiOfferedTools(const QJsonArray& tools, const AiScope& scope)
         }
     }
     return offered;
+}
+
+bool aiNeedsAsking(const QString& tool, const QJsonArray& offered, const AiScope& scope)
+{
+    if (!scope.ask) {
+        return false;
+    }
+    for (const QJsonValue& value : offered) {
+        const QJsonObject described = value.toObject();
+        if (described.value(u"name"_s).toString() != tool) {
+            continue;
+        }
+        const std::optional<McpToolKind> kind = mcpToolKindOf(described);
+        return kind && *kind == McpToolKind::Write;
+    }
+    return false;
 }
 
 AiGuarded aiGuard(const QString& tool, const QJsonObject& arguments, const QJsonArray& offered, const AiScope& scope)
@@ -458,13 +475,17 @@ QString aiChangeSummary(const QString& result)
     return u"+%1 \u2212%2"_s.arg(added).arg(removed);
 }
 
-QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const QString& problem)
+QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const QString& problem,
+                       const QString& logs = {})
 {
     QString text = QStringLiteral(
         "You are the assistant built into GameScrcpy. GameScrcpy mirrors Android phones to this computer, maps keys "
         "and the mouse to touches on the phone, and runs TypeScript logic and blueprints for each profile; it also has "
         "tasks, components, extensions, a vision workbench and a help library.\n\n");
     text += whereText(context);
+    if (!context.blueprint.isEmpty()) {
+        text += u"Open in the logic editor: %1.\n\n"_s.arg(shortened(context.blueprint, kMostShownChars));
+    }
     if (!context.profile.isEmpty()) {
         text += u"The profile open here is \"%1\" (id %2)"_s.arg(context.profileName, context.profile);
         if (!context.serial.isEmpty()) {
@@ -522,6 +543,11 @@ QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const 
         text += u'\n';
     } else if (!problem.isEmpty()) {
         text += u"\nThe profile could not be read: %1\n"_s.arg(problem);
+    }
+    if (!logs.isEmpty()) {
+        text += QStringLiteral("\nThe latest lines of GameScrcpy's log, oldest first, as read_logs returns them:\n");
+        text += shortened(logs, kMostSnapshotChars);
+        text += u'\n';
     }
     return text;
 }
@@ -585,6 +611,10 @@ QVariant AiConversation::data(const QModelIndex& index, int role) const
         return item.changes;
     case RunRole:
         return runOf(index.row());
+    case DecidedRole:
+        return item.decided;
+    case AwaitingRole:
+        return m_phase == Phase::Deciding && index.row() == m_deciding;
     default:
         return {};
     }
@@ -595,12 +625,14 @@ QHash<int, QByteArray> AiConversation::roleNames() const
     return {{KindRole, "kind"_ba},       {TextRole, "text"_ba},       {BlocksRole, "blocks"_ba},
             {TitleRole, "title"_ba},     {InputRole, "input"_ba},     {OutputRole, "output"_ba},
             {RunningRole, "running"_ba}, {FailedRole, "failed"_ba},   {SecondsRole, "seconds"_ba},
-            {ChangesRole, "changes"_ba}, {RunRole, "run"_ba}};
+            {ChangesRole, "changes"_ba}, {RunRole, "run"_ba},         {DecidedRole, "decided"_ba},
+            {AwaitingRole, "awaiting"_ba}};
 }
 
 void AiConversation::setSerial(const QString& serial)
 {
     if (replaced(m_context.serial, serial)) {
+        m_scope.serial = serial;
         emit contextChanged();
     }
 }
@@ -622,6 +654,7 @@ void AiConversation::setApp(const QString& app)
 void AiConversation::setProfile(const QString& profile)
 {
     if (replaced(m_context.profile, profile)) {
+        m_scope.profile = profile;
         emit contextChanged();
     }
 }
@@ -639,7 +672,81 @@ void AiConversation::setContext(const AiContext& context)
         return;
     }
     m_context = context;
+    m_scope.serial = context.serial;
+    m_scope.profile = context.profile;
     emit contextChanged();
+}
+
+void AiConversation::setScopeRead(bool on)
+{
+    if (m_scope.read == on) {
+        return;
+    }
+    m_scope.read = on;
+    emit scopeChanged();
+}
+
+void AiConversation::setScopeWrite(bool on)
+{
+    if (m_scope.write == on) {
+        return;
+    }
+    m_scope.write = on;
+    emit scopeChanged();
+}
+
+void AiConversation::setScopePhone(bool on)
+{
+    if (m_scope.phone == on) {
+        return;
+    }
+    m_scope.phone = on;
+    emit scopeChanged();
+}
+
+void AiConversation::setScopeAsk(bool on)
+{
+    if (m_scope.ask == on) {
+        return;
+    }
+    m_scope.ask = on;
+    emit scopeChanged();
+}
+
+void AiConversation::setSeesDevice(bool on)
+{
+    if (m_sight.device == on) {
+        return;
+    }
+    m_sight.device = on;
+    emit sightChanged();
+}
+
+void AiConversation::setSeesProfile(bool on)
+{
+    if (m_sight.profile == on) {
+        return;
+    }
+    m_sight.profile = on;
+    emit sightChanged();
+}
+
+void AiConversation::setSeesBlueprint(bool on)
+{
+    if (m_sight.blueprint == on) {
+        return;
+    }
+    m_sight.blueprint = on;
+    emit sightChanged();
+}
+
+void AiConversation::setSeesLogs(bool on)
+{
+    if (m_sight.logs == on) {
+        return;
+    }
+    m_sight.logs = on;
+    emit sightChanged();
 }
 
 void AiConversation::setChoice(const QVariantMap& choice)
@@ -671,6 +778,9 @@ bool AiConversation::send(const QString& text)
     m_rounds = 0;
     m_retried = false;
     m_pictures = true;
+    m_alwaysAllowed = false;
+    m_deciding = -1;
+    m_running = 0;
     ++m_generation;
     setPhase(Phase::Context);
     readContext();
@@ -697,6 +807,9 @@ void AiConversation::stop()
         break;
     }
     case Phase::Tools: {
+        if (m_running != 0 && m_tools != nullptr) {
+            m_tools->cancel(std::exchange(m_running, 0));
+        }
         for (std::size_t index = m_next; index < m_queue.size(); ++index) {
             const AiToolCall& call = m_queue[index];
             const QString why = index == m_next ? u"The user stopped the assistant while this tool was running; its "
@@ -711,6 +824,34 @@ void AiConversation::stop()
             item.failed = true;
             item.output = QCoreApplication::translate("AiConversation", "Stopped before it finished");
             changed(m_toolRow, {RunningRole, FailedRole, OutputRole});
+        }
+        for (std::size_t index = m_next + 1; index < m_callRows.size(); ++index) {
+            Item& item = at(m_callRows[index]);
+            item.running = false;
+            item.failed = true;
+            item.output = QCoreApplication::translate("AiConversation", "Not run: you stopped the assistant");
+            changed(m_callRows[index], {RunningRole, FailedRole, OutputRole});
+        }
+        m_history.push_back(std::exchange(m_round, AiTurn{}));
+        break;
+    }
+    case Phase::Deciding: {
+        const int decided = std::exchange(m_deciding, -1);
+        m_toolRow = -1;
+        if (decided >= 0 && decided < count()) {
+            Item& item = at(decided);
+            item.running = false;
+            item.failed = true;
+            item.output = QCoreApplication::translate("AiConversation", "Not run: you stopped the assistant");
+            changed(decided, {RunningRole, FailedRole, OutputRole, AwaitingRole});
+        }
+        for (std::size_t index = m_next; index < m_queue.size(); ++index) {
+            const AiToolCall& call = m_queue[index];
+            m_round.results.push_back(AiToolResult{.id = call.id,
+                                                   .name = call.name,
+                                                   .content = textContent(
+                                                       u"Not run: the user stopped the assistant."_s),
+                                                   .failed = true});
         }
         for (std::size_t index = m_next + 1; index < m_callRows.size(); ++index) {
             Item& item = at(m_callRows[index]);
@@ -748,6 +889,9 @@ void AiConversation::clear()
     m_streamRow = -1;
     m_thinkRow = -1;
     m_callRows.clear();
+    m_deciding = -1;
+    m_running = 0;
+    m_alwaysAllowed = false;
     m_pictures = true;
     m_retried = false;
     setWaiting(false);
@@ -800,17 +944,46 @@ void AiConversation::readContext()
 {
     m_snapshot.clear();
     m_snapshotProblem.clear();
-    m_offered = m_tools != nullptr
-                    ? aiOfferedTools(m_tools->tools(), AiScope{.serial = m_context.serial, .profile = m_context.profile})
-                    : QJsonArray();
-    if (m_tools == nullptr || m_context.profile.isEmpty()) {
+    m_logs.clear();
+    m_offered = m_tools != nullptr ? aiOfferedTools(m_tools->tools(), m_scope) : QJsonArray();
+    if (m_tools == nullptr) {
         ask();
         return;
     }
     const quint64 generation = m_generation;
     QPointer<AiConversation> self(this);
+    const auto then = [self, generation](std::function<void()> next) {
+        return [self, generation, next = std::move(next)] {
+            if (self != nullptr && self->m_generation == generation) {
+                next();
+            }
+        };
+    };
+    const auto withLogs = then([self, generation] {
+        if (self == nullptr || self->m_generation != generation || !self->m_sight.logs) {
+            return;
+        }
+        QPointer<AiConversation> kept(self);
+        self->m_tools->run(
+            u"read_logs"_s, QJsonObject{{u"lines"_s, kAiLogLines}, {u"source"_s, u"all"_s}},
+            [kept, generation](McpOutcome outcome) {
+                if (kept == nullptr || kept->m_generation != generation) {
+                    return;
+                }
+                kept->m_logs = outcome.failed ? QString() : aiContentText(outcome.content);
+                kept->ask();
+            });
+    });
+    if (m_context.profile.isEmpty() || !m_sight.profile) {
+        if (m_sight.logs) {
+            withLogs();
+        } else {
+            ask();
+        }
+        return;
+    }
     m_tools->run(u"read_profile"_s, QJsonObject{{u"profile"_s, m_context.profile}},
-                 [self, generation](McpOutcome outcome) {
+                 [self, generation, withLogs](McpOutcome outcome) {
                      if (self == nullptr || self->m_generation != generation) {
                          return;
                      }
@@ -820,8 +993,33 @@ void AiConversation::readContext()
                      } else {
                          self->m_snapshot = text;
                      }
-                     self->ask();
+                     if (self->m_sight.logs) {
+                         withLogs();
+                     } else {
+                         self->ask();
+                     }
                  });
+}
+
+AiContext AiConversation::seenContext() const
+{
+    AiContext seen = m_context;
+    if (!m_sight.device) {
+        seen.serial.clear();
+        seen.phone.clear();
+        seen.app.clear();
+    }
+    if (!m_sight.profile) {
+        seen.profile.clear();
+        seen.profileName.clear();
+    }
+    if (!m_sight.blueprint) {
+        seen.blueprint.clear();
+    }
+    if (!m_sight.logs) {
+        seen.selection.clear();
+    }
+    return seen;
 }
 
 void AiConversation::ask()
@@ -830,7 +1028,7 @@ void AiConversation::ask()
     setWaiting(true);
     m_streamRow = -1;
     m_thought = false;
-    const AiRequest request{.system = aiSystemPrompt(m_context, m_snapshot, m_snapshotProblem),
+    const AiRequest request{.system = aiSystemPrompt(seenContext(), m_snapshot, m_snapshotProblem, m_logs),
                             .turns = m_history,
                             .tools = m_offered,
                             .pictures = m_pictures};
@@ -1058,8 +1256,7 @@ void AiConversation::runNext()
         ranTool(row, call, refused(call.problem));
         return;
     }
-    const AiGuarded guarded = aiGuard(call.name, call.arguments, m_offered,
-                                      AiScope{.serial = m_context.serial, .profile = m_context.profile});
+    const AiGuarded guarded = aiGuard(call.name, call.arguments, m_offered, m_scope);
     if (!guarded.refusal.isEmpty()) {
         ranTool(row, call, refused(guarded.refusal));
         return;
@@ -1068,13 +1265,70 @@ void AiConversation::runNext()
         ranTool(row, call, refused(u"No tools are available."_s));
         return;
     }
+    m_arguments = guarded.arguments;
+    if (aiNeedsAsking(call.name, m_offered, m_scope) && !m_alwaysAllowed) {
+        m_deciding = row;
+        setPhase(Phase::Deciding);
+        setWaiting(false);
+        Item& item = at(row);
+        item.running = false;
+        item.decided.clear();
+        changed(row, {RunningRole, DecidedRole, AwaitingRole});
+        return;
+    }
+    execute(row);
+}
+
+void AiConversation::execute(int row)
+{
+    const AiToolCall call = m_queue[static_cast<std::size_t>(m_next)];
+    {
+        Item& item = at(row);
+        item.title = aiToolRunningTitle(call.name, call.arguments);
+        item.running = true;
+        item.failed = false;
+        changed(row, {TitleRole, RunningRole, FailedRole});
+    }
+    m_toolRow = row;
+    setPhase(Phase::Tools);
     const quint64 generation = m_generation;
     QPointer<AiConversation> self(this);
-    m_tools->run(call.name, guarded.arguments, [self, generation, row, call](McpOutcome outcome) {
+    m_running = m_tools->deliver(call.name, m_arguments, [self, generation, row, call](McpOutcome outcome) {
         if (self != nullptr && self->m_generation == generation) {
+            self->m_running = 0;
             self->ranTool(row, call, std::move(outcome));
         }
     });
+}
+
+void AiConversation::allow(int row, bool always)
+{
+    if (m_phase != Phase::Deciding || row != m_deciding || row < 0 || row >= count()) {
+        return;
+    }
+    m_deciding = -1;
+    m_alwaysAllowed = always;
+    Item& item = at(row);
+    item.decided = always ? QCoreApplication::translate("AiConversation", "Allowed, and for the rest of this question")
+                          : QCoreApplication::translate("AiConversation", "Allowed");
+    changed(row, {DecidedRole, AwaitingRole});
+    execute(row);
+}
+
+void AiConversation::refuse(int row)
+{
+    if (m_phase != Phase::Deciding || row != m_deciding || row < 0 || row >= count()) {
+        return;
+    }
+    m_deciding = -1;
+    m_alwaysAllowed = false;
+    const AiToolCall call = m_queue[static_cast<std::size_t>(m_next)];
+    Item& item = at(row);
+    item.decided = QCoreApplication::translate("AiConversation", "You did not allow it");
+    changed(row, {DecidedRole, AwaitingRole});
+    ranTool(row, call,
+            refused(u"The user did not allow this change, so nothing was changed. Do not try the same change again "
+                    u"without asking; say what is left to do."_s));
 }
 
 void AiConversation::ranTool(int row, const AiToolCall& call, McpOutcome outcome)
@@ -1107,6 +1361,9 @@ void AiConversation::finishTurn()
     m_callRows.clear();
     m_next = 0;
     m_toolRow = -1;
+    m_deciding = -1;
+    m_running = 0;
+    m_arguments = {};
     setPhase(Phase::Idle);
     if (ended) {
         emit turnFinished();
@@ -1189,7 +1446,11 @@ QVariantMap AiConversation::runOf(int row) const
 void AiConversation::setPhase(Phase phase)
 {
     const bool before = busy();
+    const bool asked = asking();
     m_phase = phase;
+    if (asking() != asked) {
+        emit askingChanged();
+    }
     if (busy() != before) {
         emit busyChanged();
     }
@@ -1245,6 +1506,9 @@ QJsonObject AiConversation::saved() const
         }
         if (!item.changes.isEmpty()) {
             entry.insert(u"changes"_s, item.changes);
+        }
+        if (!item.decided.isEmpty()) {
+            entry.insert(u"decided"_s, item.decided);
         }
         items.append(entry);
     }
@@ -1307,7 +1571,8 @@ void AiConversation::restore(const QJsonObject& saved)
                              .output = entry.value(u"output"_s).toString(),
                              .failed = entry.value(u"failed"_s).toBool(),
                              .seconds = entry.value(u"seconds"_s).toInt(),
-                             .changes = entry.value(u"changes"_s).toString()});
+                             .changes = entry.value(u"changes"_s).toString(),
+                             .decided = entry.value(u"decided"_s).toString()});
     }
     std::vector<AiTurn> turns;
     for (const QJsonValue& value : saved.value(u"history"_s).toArray()) {

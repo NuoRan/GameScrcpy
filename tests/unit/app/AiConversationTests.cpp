@@ -80,32 +80,40 @@ public:
 
     [[nodiscard]] QJsonArray tools() const override
     {
-        return QJsonArray{tool(u"read_profile"_s, {u"profile"_s, u"draft"_s}),
-                          tool(u"get_frame"_s, {u"serial"_s, u"maxSide"_s}),
-                          tool(u"list_profiles"_s, {}),
-                          tool(u"read_logs"_s, {u"lines"_s, u"source"_s}),
-                          tool(u"run_replay"_s, {u"session"_s, u"profile"_s, u"untilMs"_s}),
-                          tool(u"read_draft"_s, {u"target"_s})};
+        return QJsonArray{tool(u"read_profile"_s, McpToolKind::Read, {u"profile"_s, u"draft"_s}),
+                          tool(u"get_frame"_s, McpToolKind::Read, {u"serial"_s, u"maxSide"_s}),
+                          tool(u"list_profiles"_s, McpToolKind::Read, {}),
+                          tool(u"read_logs"_s, McpToolKind::Read, {u"lines"_s, u"source"_s}),
+                          tool(u"run_replay"_s, McpToolKind::Read, {u"session"_s, u"profile"_s, u"untilMs"_s}),
+                          tool(u"read_draft"_s, McpToolKind::Read, {u"target"_s}),
+                          tool(u"write_profile"_s, McpToolKind::Write, {u"profile"_s, u"files"_s}),
+                          tool(u"run_script"_s, McpToolKind::Phone, {u"serial"_s, u"code"_s})};
     }
 
     void run(const QString& name, const QJsonObject& arguments, McpToolHost::Reply reply) override
     {
+        static_cast<void>(deliver(name, arguments, std::move(reply)));
+    }
+
+    quint64 deliver(const QString& name, const QJsonObject& arguments, McpToolHost::Reply reply) override
+    {
         calls.push_back(Call{.tool = name, .arguments = arguments});
         if (name == held) {
             waiting.push_back(std::move(reply));
-            return;
+            return 0;
         }
         if (name == u"read_profile") {
             reply(McpOutcome{.content = text(u"{\"profile.json\": \"shooter\"}"_s)});
-            return;
+            return 0;
         }
         if (name == u"get_frame") {
             QJsonArray content = text(u"1080 x 2400"_s);
             content.append(QJsonObject{{u"type"_s, u"image"_s}, {u"data"_s, u"AAAA"_s}, {u"mimeType"_s, u"image/png"_s}});
             reply(McpOutcome{.content = content});
-            return;
+            return 0;
         }
         reply(McpOutcome{.content = text(u"done: "_s + name)});
+        return 0;
     }
 
     [[nodiscard]] std::vector<Call> without(const QString& name) const
@@ -129,13 +137,14 @@ public:
     std::vector<McpToolHost::Reply> waiting;
 
 private:
-    static QJsonObject tool(const QString& name, const QStringList& names)
+    static QJsonObject tool(const QString& name, McpToolKind kind, const QStringList& names)
     {
         QJsonObject properties;
         for (const QString& each : names) {
             properties.insert(each, QJsonObject{{u"type"_s, u"string"_s}});
         }
         return {{u"name"_s, name},
+                {u"kind"_s, gs::app::mcpToolKindName(kind)},
                 {u"description"_s, u"Test tool"_s},
                 {u"inputSchema"_s, QJsonObject{{u"type"_s, u"object"_s}, {u"properties"_s, properties}}}};
     }
@@ -801,4 +810,205 @@ TEST_CASE("ADR-0099 01:5x: three or more tool calls in a row fold into one group
     pair.script->steps.push_back(replyWith(answer(u"Done."_s)));
     REQUIRE(pair.conversation.send(u"Look"_s));
     CHECK_FALSE(pair.role(1, AiConversation::RunRole).toMap().value(u"grouped"_s).toBool());
+}
+
+TEST_CASE("R11: tools are offered by the kind their registry entry declares, never by their name")
+{
+    const QJsonArray all = FakeTools().tools();
+    CHECK(all.size() == 8);
+    for (const QJsonValue& value : all) {
+        CHECK(gs::app::mcpToolKindOf(value.toObject()).has_value());
+    }
+    const auto names = [](const QJsonArray& tools) {
+        QStringList listed;
+        for (const QJsonValue& value : tools) {
+            listed.append(value.toObject().value(u"name"_s).toString());
+        }
+        return listed;
+    };
+
+    const gs::app::AiScope readingOnly{.read = true, .write = false, .phone = false};
+    const QStringList readable = names(gs::app::aiOfferedTools(all, readingOnly));
+    CHECK(readable.contains(u"read_profile"));
+    CHECK(readable.contains(u"get_frame"));
+    CHECK_FALSE(readable.contains(u"write_profile"));
+    CHECK_FALSE(readable.contains(u"run_script"));
+
+    const gs::app::AiScope writingOnly{.read = false, .write = true, .phone = false};
+    CHECK(names(gs::app::aiOfferedTools(all, writingOnly)) == QStringList{u"write_profile"});
+
+    const gs::app::AiScope withPhone{.read = true, .write = true, .phone = true};
+    CHECK(names(gs::app::aiOfferedTools(all, withPhone)).contains(u"run_script"));
+
+    const gs::app::AiScope off{.read = false, .write = false, .phone = false};
+    CHECK(gs::app::aiOfferedTools(all, off).isEmpty());
+
+    CHECK(gs::app::aiNeedsAsking(u"write_profile"_s, all, gs::app::AiScope{.ask = true}));
+    CHECK_FALSE(gs::app::aiNeedsAsking(u"read_profile"_s, all, gs::app::AiScope{.ask = true}));
+    CHECK_FALSE(gs::app::aiNeedsAsking(u"run_script"_s, all, gs::app::AiScope{.ask = true}));
+    CHECK_FALSE(gs::app::aiNeedsAsking(u"write_profile"_s, all, gs::app::AiScope{.ask = false}));
+    CHECK_FALSE(gs::app::aiNeedsAsking(u"write_profile"_s, gs::app::aiOfferedTools(all, off), gs::app::AiScope{}));
+}
+
+TEST_CASE("R11: a change waits for Allow in the conversation, and runs only once it is allowed")
+{
+    Setup setup;
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"c1"_s, .name = u"write_profile"_s,
+                                                               .arguments = {{u"profile"_s, u"shooter"_s}}}})));
+    setup.script->steps.push_back(replyWith(answer(u"Written."_s)));
+    REQUIRE(setup.conversation.send(u"Add a key"_s));
+
+    REQUIRE(setup.conversation.count() == 3);
+    const int row = 1;
+    CHECK(setup.conversation.asking());
+    CHECK(setup.conversation.busy());
+    CHECK(setup.role(row, AiConversation::AwaitingRole).toBool());
+    CHECK_FALSE(setup.role(row, AiConversation::RunningRole).toBool());
+    CHECK(setup.role(row, AiConversation::DecidedRole).toString().isEmpty());
+    CHECK(setup.tools.without(u"read_profile"_s).empty());
+
+    setup.conversation.allow(row, false);
+    CHECK_FALSE(setup.conversation.asking());
+    CHECK_FALSE(setup.conversation.busy());
+    CHECK_FALSE(setup.role(row, AiConversation::AwaitingRole).toBool());
+    CHECK_FALSE(setup.role(row, AiConversation::DecidedRole).toString().isEmpty());
+    REQUIRE(setup.tools.without(u"read_profile"_s).size() == 1);
+    CHECK(setup.tools.without(u"read_profile"_s).front().tool == u"write_profile");
+    CHECK(setup.kind(setup.conversation.count() - 1) == u"assistant");
+}
+
+TEST_CASE("R11: a change the user does not allow runs nothing and tells the model so")
+{
+    Setup setup;
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"c1"_s, .name = u"write_profile"_s,
+                                                               .arguments = {{u"profile"_s, u"shooter"_s}}}})));
+    setup.script->steps.push_back(replyWith(answer(u"Left it as it was."_s)));
+    REQUIRE(setup.conversation.send(u"Add a key"_s));
+    REQUIRE(setup.conversation.asking());
+
+    setup.conversation.refuse(1);
+    CHECK_FALSE(setup.conversation.asking());
+    CHECK_FALSE(setup.conversation.busy());
+    CHECK(setup.tools.without(u"read_profile"_s).empty());
+    CHECK(setup.role(1, AiConversation::FailedRole).toBool());
+    CHECK(setup.role(1, AiConversation::DecidedRole).toString().contains(u"did not allow"));
+
+    REQUIRE(setup.script->requests.size() == 2);
+    const AiTurn& results = setup.script->requests[1].turns.back();
+    CHECK(results.role == AiTurn::Role::Tools);
+    REQUIRE(results.results.size() == 1);
+    CHECK(results.results[0].failed);
+    CHECK(gs::app::aiContentText(results.results[0].content).contains(u"did not allow"));
+    CHECK(setup.kind(setup.conversation.count() - 1) == u"assistant");
+}
+
+TEST_CASE("R11: allowing lets the rest of the question change things without asking again")
+{
+    Setup setup;
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"c1"_s, .name = u"write_profile"_s,
+                                                               .arguments = {{u"profile"_s, u"shooter"_s}}},
+                                                    AiToolCall{.id = u"c2"_s, .name = u"write_profile"_s,
+                                                               .arguments = {{u"profile"_s, u"shooter"_s}}}})));
+    setup.script->steps.push_back(replyWith(answer(u"Both written."_s)));
+    REQUIRE(setup.conversation.send(u"Add two keys"_s));
+    REQUIRE(setup.conversation.asking());
+
+    setup.conversation.allow(1, true);
+    CHECK_FALSE(setup.conversation.busy());
+    const auto ran = setup.tools.without(u"read_profile"_s);
+    REQUIRE(ran.size() == 2);
+    CHECK(ran[0].tool == u"write_profile");
+    CHECK(ran[1].tool == u"write_profile");
+    CHECK(setup.role(1, AiConversation::DecidedRole).toString().contains(u"rest of this question"));
+}
+
+TEST_CASE("R11: while the phone tools are off the assistant is not given them, so it cannot act on a phone")
+{
+    Setup setup;
+    setup.conversation.setScopePhone(false);
+    setup.script->always = replyWith(answer(u"Understood."_s));
+    REQUIRE(setup.conversation.send(u"Tap the fire button"_s));
+    const QJsonArray offered = setup.script->requests.front().tools;
+    for (const QJsonValue& value : offered) {
+        const QJsonObject tool = value.toObject();
+        CHECK(gs::app::mcpToolKindOf(tool) != gs::app::McpToolKind::Phone);
+    }
+
+    setup.conversation.setScopePhone(true);
+    REQUIRE(setup.conversation.send(u"And now?"_s));
+    bool seen = false;
+    for (const QJsonValue& value : setup.script->requests.back().tools) {
+        seen = seen || value.toObject().value(u"name"_s).toString() == u"run_script";
+    }
+    CHECK(seen);
+}
+
+TEST_CASE("R11: turning the read-only tools off leaves the model without them")
+{
+    Setup setup;
+    setup.conversation.setScopeRead(false);
+    setup.script->always = replyWith(answer(u"Nothing to read with."_s));
+    REQUIRE(setup.conversation.send(u"Read the profile"_s));
+    for (const QJsonValue& value : setup.script->requests.front().tools) {
+        CHECK(gs::app::mcpToolKindOf(value.toObject()) != gs::app::McpToolKind::Read);
+    }
+    CHECK(setup.tools.calls.empty());
+}
+
+TEST_CASE("R11: a question reaches a decision on each change, and stop while it waits ends the question")
+{
+    Setup setup;
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"c1"_s, .name = u"write_profile"_s,
+                                                               .arguments = {{u"profile"_s, u"shooter"_s}}}})));
+    REQUIRE(setup.conversation.send(u"Add a key"_s));
+    REQUIRE(setup.conversation.asking());
+    const int rows = setup.conversation.count();
+
+    setup.conversation.stop();
+    CHECK_FALSE(setup.conversation.asking());
+    CHECK_FALSE(setup.conversation.busy());
+    CHECK(setup.tools.without(u"read_profile"_s).empty());
+    CHECK(setup.role(1, AiConversation::FailedRole).toBool());
+    CHECK(setup.conversation.count() == rows + 1);
+    CHECK(setup.kind(setup.conversation.count() - 1) == u"notice");
+    CHECK(setup.conversation.history().back().role == AiTurn::Role::Tools);
+    REQUIRE(setup.conversation.history().back().results.size() == 1);
+    CHECK(setup.conversation.history().back().results[0].failed);
+}
+
+TEST_CASE("R11: stop while a tool the user allowed is running cancels it at its host")
+{
+    Setup setup;
+    setup.tools.held = u"write_profile"_s;
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"c1"_s, .name = u"write_profile"_s,
+                                                               .arguments = {{u"profile"_s, u"shooter"_s}}}})));
+    setup.conversation.setScopeAsk(false);
+    REQUIRE(setup.conversation.send(u"Add a key"_s));
+    CHECK(setup.conversation.busy());
+    CHECK_FALSE(setup.conversation.asking());
+    REQUIRE(setup.tools.waiting.size() == 1);
+
+    setup.conversation.stop();
+    CHECK_FALSE(setup.conversation.busy());
+    CHECK(setup.conversation.history().back().role == AiTurn::Role::Tools);
+    CHECK(setup.conversation.history().back().results.front().failed);
+    CHECK(gs::app::aiContentText(setup.conversation.history().back().results.front().content).contains(u"unknown"));
+}
+
+TEST_CASE("R11: a decision row keeps its word when a conversation is saved and opened again")
+{
+    Setup setup;
+    setup.script->steps.push_back(replyWith(asking({AiToolCall{.id = u"c1"_s, .name = u"write_profile"_s,
+                                                               .arguments = {{u"profile"_s, u"shooter"_s}}}})));
+    setup.script->steps.push_back(replyWith(answer(u"Done."_s)));
+    REQUIRE(setup.conversation.send(u"Add a key"_s));
+    setup.conversation.allow(1, false);
+    const QJsonObject saved = setup.conversation.saved();
+
+    Setup again;
+    again.conversation.restore(saved);
+    REQUIRE(again.conversation.count() == setup.conversation.count());
+    CHECK(again.role(1, AiConversation::DecidedRole) == setup.role(1, AiConversation::DecidedRole));
+    CHECK_FALSE(again.role(1, AiConversation::AwaitingRole).toBool());
+    CHECK_FALSE(again.conversation.asking());
 }

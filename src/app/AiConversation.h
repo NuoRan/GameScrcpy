@@ -28,6 +28,7 @@ struct AiScope {
     bool read = true;
     bool write = true;
     bool phone = false;
+    bool ask = true;
 };
 
 struct AiGuarded {
@@ -44,20 +45,32 @@ struct AiContext {
     QString window;
     QString page;
     QString selection;
+    QString blueprint;
 
     friend bool operator==(const AiContext&, const AiContext&) = default;
+};
+
+struct AiSight {
+    bool device = true;
+    bool profile = true;
+    bool blueprint = true;
+    bool logs = true;
+
+    friend bool operator==(const AiSight&, const AiSight&) = default;
 };
 
 inline constexpr int kAiFrameSide = 1280;
 inline constexpr qsizetype kAiMostSavedResultChars = 20'000;
 
 [[nodiscard]] QJsonArray aiOfferedTools(const QJsonArray& tools, const AiScope& scope);
+[[nodiscard]] bool aiNeedsAsking(const QString& tool, const QJsonArray& offered, const AiScope& scope);
 [[nodiscard]] AiGuarded aiGuard(const QString& tool, const QJsonObject& arguments, const QJsonArray& offered,
                                 const AiScope& scope);
 [[nodiscard]] QString aiToolTitle(const QString& tool, const QJsonObject& arguments);
 [[nodiscard]] QString aiToolRunningTitle(const QString& tool, const QJsonObject& arguments);
 [[nodiscard]] QString aiChangeSummary(const QString& result);
-[[nodiscard]] QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const QString& problem);
+[[nodiscard]] QString aiSystemPrompt(const AiContext& context, const QString& snapshot, const QString& problem,
+                                     const QString& logs = {});
 
 class AiConversation : public QAbstractListModel
 {
@@ -72,6 +85,15 @@ class AiConversation : public QAbstractListModel
     Q_PROPERTY(bool waiting READ waiting NOTIFY busyChanged FINAL)
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(QVariantMap choice READ choice WRITE setChoice NOTIFY choiceChanged FINAL)
+    Q_PROPERTY(bool asking READ asking NOTIFY askingChanged FINAL)
+    Q_PROPERTY(bool scopeWrite READ scopeWrite WRITE setScopeWrite NOTIFY scopeChanged FINAL)
+    Q_PROPERTY(bool scopeAsk READ scopeAsk WRITE setScopeAsk NOTIFY scopeChanged FINAL)
+    Q_PROPERTY(bool scopePhone READ scopePhone WRITE setScopePhone NOTIFY scopeChanged FINAL)
+    Q_PROPERTY(bool scopeRead READ scopeRead WRITE setScopeRead NOTIFY scopeChanged FINAL)
+    Q_PROPERTY(bool seesDevice READ seesDevice WRITE setSeesDevice NOTIFY sightChanged FINAL)
+    Q_PROPERTY(bool seesProfile READ seesProfile WRITE setSeesProfile NOTIFY sightChanged FINAL)
+    Q_PROPERTY(bool seesBlueprint READ seesBlueprint WRITE setSeesBlueprint NOTIFY sightChanged FINAL)
+    Q_PROPERTY(bool seesLogs READ seesLogs WRITE setSeesLogs NOTIFY sightChanged FINAL)
 
 public:
     static constexpr int kMostRounds = 24;
@@ -90,6 +112,8 @@ public:
         SecondsRole,
         ChangesRole,
         RunRole,
+        DecidedRole,
+        AwaitingRole,
     };
     Q_ENUM(Role)
 
@@ -131,7 +155,26 @@ public:
 
     Q_INVOKABLE bool send(const QString& text);
     Q_INVOKABLE void stop();
+    Q_INVOKABLE void allow(int row, bool always);
+    Q_INVOKABLE void refuse(int row);
     Q_INVOKABLE void clear();
+    [[nodiscard]] bool asking() const noexcept { return m_phase == Phase::Deciding; }
+    [[nodiscard]] bool scopeRead() const noexcept { return m_scope.read; }
+    [[nodiscard]] bool scopeWrite() const noexcept { return m_scope.write; }
+    [[nodiscard]] bool scopePhone() const noexcept { return m_scope.phone; }
+    [[nodiscard]] bool scopeAsk() const noexcept { return m_scope.ask; }
+    void setScopeRead(bool on);
+    void setScopeWrite(bool on);
+    void setScopePhone(bool on);
+    void setScopeAsk(bool on);
+    [[nodiscard]] bool seesDevice() const noexcept { return m_sight.device; }
+    [[nodiscard]] bool seesProfile() const noexcept { return m_sight.profile; }
+    [[nodiscard]] bool seesBlueprint() const noexcept { return m_sight.blueprint; }
+    [[nodiscard]] bool seesLogs() const noexcept { return m_sight.logs; }
+    void setSeesDevice(bool on);
+    void setSeesProfile(bool on);
+    void setSeesBlueprint(bool on);
+    void setSeesLogs(bool on);
     Q_INVOKABLE void note(const QString& text);
     void noteArchived(const QString& text);
     void noteArchiveProblem(const QString& text);
@@ -145,10 +188,13 @@ signals:
     void busyChanged();
     void countChanged();
     void choiceChanged();
+    void askingChanged();
+    void scopeChanged();
+    void sightChanged();
     void turnFinished();
 
 private:
-    enum class Phase : std::uint8_t { Idle, Context, Asking, Tools };
+    enum class Phase : std::uint8_t { Idle, Context, Asking, Tools, Deciding };
 
     struct Item {
         enum class Kind : std::uint8_t { User, Assistant, Tool, Notice, Problem, Thinking };
@@ -163,9 +209,11 @@ private:
         qint64 started = 0;
         int seconds = 0;
         QString changes;
+        QString decided;
     };
 
     void readContext();
+    [[nodiscard]] AiContext seenContext() const;
     void ask();
     void thought(const QString& delta);
     void endThinking();
@@ -175,6 +223,7 @@ private:
     void answered(AiReply reply);
     void runNext();
     void ranTool(int row, const AiToolCall& call, McpOutcome outcome);
+    void execute(int row);
     void finishTurn();
     int append(Item item);
     void changed(int row, const QList<int>& roles);
@@ -192,8 +241,11 @@ private:
     std::vector<AiTurn> m_history;
     AiChoice m_choice;
     AiContext m_context;
+    AiScope m_scope;
+    AiSight m_sight;
     QString m_snapshot;
     QString m_snapshotProblem;
+    QString m_logs;
     QJsonArray m_offered;
     std::vector<AiToolCall> m_queue;
     std::size_t m_next = 0;
@@ -204,6 +256,10 @@ private:
     int m_streamRow = -1;
     int m_thinkRow = -1;
     int m_toolRow = -1;
+    int m_deciding = -1;
+    quint64 m_running = 0;
+    bool m_alwaysAllowed = false;
+    QJsonObject m_arguments;
     std::vector<int> m_callRows;
     quint64 m_generation = 0;
     quint64 m_calls = 0;

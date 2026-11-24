@@ -750,6 +750,17 @@ AiChats::AiChats(AiConversation::ProviderFactory provider, AiToolRunner* tools, 
         tools, help, [this](const QString& page, const QString& section) { emit pageWanted(page, section); });
     m_conversation = std::make_unique<AiConversation>(std::move(provider), m_tools.get());
     QJSEngine::setObjectOwnership(m_conversation.get(), QJSEngine::CppOwnership);
+    if (AppSettings* settings = AppSettings::instance()) {
+        const auto follow = [this, settings] {
+            const settings::Assistant chosen = settings->effective({}).assistant;
+            m_conversation->setScopeRead(chosen.readTools);
+            m_conversation->setScopeWrite(true);
+            m_conversation->setScopeAsk(chosen.askBeforeChanges);
+            m_conversation->setScopePhone(chosen.phoneTools);
+        };
+        follow();
+        connect(settings, &AppSettings::valuesChanged, this, follow);
+    }
     connect(m_conversation.get(), &AiConversation::turnFinished, this, &AiChats::save);
     load();
 }
@@ -789,7 +800,8 @@ bool AiChats::send(const QString& text, const QVariantMap& context)
                                          .profileName = field(u"profileName"),
                                          .window = field(u"window"),
                                          .page = field(u"page"),
-                                         .selection = field(u"selection")});
+                                         .selection = field(u"selection"),
+                                         .blueprint = field(u"blueprint")});
     return m_conversation->send(text);
 }
 
