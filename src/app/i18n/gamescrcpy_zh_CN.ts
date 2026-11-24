@@ -1748,19 +1748,19 @@
     </message>
     <message>
         <source>Found</source>
-        <translation>找到</translation>
+        <translation>是否找到</translation>
     </message>
     <message>
-        <source>Not found</source>
+        <source>Not Found</source>
         <translation>未找到</translation>
     </message>
     <message>
         <source>Appeared</source>
-        <translation>已出现</translation>
+        <translation>是否已出现</translation>
     </message>
     <message>
-        <source>Timed out</source>
-        <translation>超时</translation>
+        <source>Timed Out</source>
+        <translation>是否超时</translation>
     </message>
     <message>
         <source>Times</source>
@@ -1768,7 +1768,7 @@
     </message>
     <message>
         <source>Index</source>
-        <translation>索引</translation>
+        <translation>下标</translation>
     </message>
     <message>
         <source>List</source>
@@ -1776,11 +1776,15 @@
     </message>
     <message>
         <source>Each</source>
-        <translation>每个</translation>
+        <translation>每一项</translation>
     </message>
     <message>
-        <source>Each time</source>
+        <source>Each Time</source>
         <translation>每次</translation>
+    </message>
+    <message>
+        <source>Current Item</source>
+        <translation>当前项</translation>
     </message>
     <message>
         <source>Current</source>
@@ -1831,8 +1835,8 @@
         <translation>只运行逻辑</translation>
     </message>
     <message>
-        <source>Presses first</source>
-        <translation>先照常按下</translation>
+        <source>Run Default Action First</source>
+        <translation>先执行默认动作</translation>
     </message>
     <message>
         <source>Objects</source>
@@ -1868,14 +1872,14 @@
     </message>
     <message>
         <source>Make JSON</source>
-        <translation>转成 JSON</translation>
+        <translation>创建 JSON</translation>
     </message>
     <message>
         <source>Set Members in %1</source>
         <translation>设置 %1 的成员</translation>
     </message>
     <message>
-        <source>Choose a type</source>
+        <source>Choose a Type</source>
         <translation>选择类型</translation>
     </message>
     <message>
@@ -1900,11 +1904,11 @@
     </message>
     <message>
         <source>Valid</source>
-        <translation>有效</translation>
+        <translation>是否有效</translation>
     </message>
     <message>
         <source>Is Not Valid</source>
-        <translation>无效</translation>
+        <translation>是否无效</translation>
     </message>
     <message>
         <source>Fallback</source>
@@ -1919,40 +1923,40 @@
         <translation>定时器</translation>
     </message>
     <message>
-        <source>Set Timer by Event</source>
-        <translation>按事件设置定时器</translation>
+        <source>Set Timer</source>
+        <translation>设置定时器</translation>
     </message>
     <message>
-        <source>Clear and Invalidate Timer by Handle</source>
-        <translation>按句柄清除并作废定时器</translation>
+        <source>Clear Timer by Handle</source>
+        <translation>按句柄清除定时器</translation>
     </message>
     <message>
         <source>Pause Timer by Handle</source>
         <translation>按句柄暂停定时器</translation>
     </message>
     <message>
-        <source>Unpause Timer by Handle</source>
+        <source>Resume Timer by Handle</source>
         <translation>按句柄继续定时器</translation>
     </message>
     <message>
-        <source>Is Timer Active by Handle</source>
-        <translation>按句柄查询定时器是否在运行</translation>
+        <source>Is Timer Active</source>
+        <translation>定时器是否在运行</translation>
     </message>
     <message>
-        <source>Is Timer Paused by Handle</source>
-        <translation>按句柄查询定时器是否暂停</translation>
+        <source>Is Timer Paused</source>
+        <translation>定时器是否已暂停</translation>
     </message>
     <message>
-        <source>Is Timer Valid Handle</source>
+        <source>Is Timer Valid</source>
         <translation>定时器句柄是否有效</translation>
     </message>
     <message>
-        <source>Get Timer Remaining Time by Handle</source>
-        <translation>按句柄获取定时器剩余时间</translation>
+        <source>Get Timer Remaining Time</source>
+        <translation>获取定时器剩余时间</translation>
     </message>
     <message>
-        <source>Get Timer Elapsed Time by Handle</source>
-        <translation>按句柄获取定时器已用时间</translation>
+        <source>Get Timer Elapsed Time</source>
+        <translation>获取定时器已用时间</translation>
     </message>
     <message>
         <source>Timer Handle</source>
@@ -1960,7 +1964,7 @@
     </message>
     <message>
         <source>Looping</source>
-        <translation>循环</translation>
+        <translation>是否循环</translation>
     </message>
     <message>
         <source>Initial Delay</source>
@@ -1983,7 +1987,7 @@
         <translation>创建事件 %1</translation>
     </message>
     <message>
-        <source>Function or event</source>
+        <source>Function or Event</source>
         <translation>函数或事件</translation>
     </message>
     <message>
@@ -2087,15 +2091,19 @@
         <translation>H</translation>
     </message>
     <message>
+        <source>Ignore Case</source>
+        <translation>忽略大小写</translation>
+    </message>
+    <message>
         <source>Ignore case</source>
         <translation>不区分大小写</translation>
     </message>
     <message>
-        <source>Include the minimum</source>
+        <source>Include Minimum</source>
         <translation>包含最小值</translation>
     </message>
     <message>
-        <source>Include the maximum</source>
+        <source>Include Maximum</source>
         <translation>包含最大值</translation>
     </message>
     <message>
@@ -2120,39 +2128,39 @@
     </message>
     <message>
         <source>Append</source>
-        <translation>拼接</translation>
+        <translation>追加</translation>
     </message>
     <message>
-        <source>Left</source>
-        <translation>左边</translation>
+        <source>Left Part</source>
+        <translation>左侧部分</translation>
     </message>
     <message>
-        <source>Right</source>
-        <translation>右边</translation>
+        <source>Right Part</source>
+        <translation>右侧部分</translation>
     </message>
     <message>
-        <source>Mid</source>
-        <translation>中间</translation>
+        <source>Middle Part</source>
+        <translation>中间部分</translation>
     </message>
     <message>
-        <source>Starts With</source>
-        <translation>开头是</translation>
+        <source>StartsWith</source>
+        <translation>是否以…开头</translation>
     </message>
     <message>
         <source>Ends With</source>
-        <translation>结尾是</translation>
+        <translation>是否以…结尾</translation>
     </message>
     <message>
         <source>Contains</source>
-        <translation>包含</translation>
+        <translation>是否包含</translation>
     </message>
     <message>
-        <source>To Int</source>
-        <translation>转成整数</translation>
+        <source>To Integer</source>
+        <translation>转换为整数</translation>
     </message>
     <message>
-        <source>To Float</source>
-        <translation>转成小数</translation>
+        <source>To Decimal</source>
+        <translation>转换为小数</translation>
     </message>
     <message>
         <source>Digits Only</source>
@@ -2175,8 +2183,8 @@
         <translation>是否为空</translation>
     </message>
     <message>
-        <source>Equal (Ignore Case)</source>
-        <translation>等于（忽略大小写）</translation>
+        <source>Equals Ignoring Case</source>
+        <translation>忽略大小写比较</translation>
     </message>
     <message>
         <source>Get Character</source>
@@ -2187,7 +2195,7 @@
         <translation>从后查找</translation>
     </message>
     <message>
-        <source>Right Pad</source>
+        <source>Pad Right</source>
         <translation>右侧补齐</translation>
     </message>
     <message>
@@ -2195,7 +2203,7 @@
         <translation>数字转文字</translation>
     </message>
     <message>
-        <source>Print String</source>
+        <source>Print Text</source>
         <translation>打印文字</translation>
     </message>
     <message>
@@ -2220,10 +2228,10 @@
     </message>
     <message>
         <source>On %1</source>
-        <translation>%1 时</translation>
+        <translation>事件 %1</translation>
     </message>
     <message>
-        <source>Event dispatcher</source>
+        <source>Event Dispatcher</source>
         <translation>事件分派器</translation>
     </message>
     <message>
@@ -2235,8 +2243,8 @@
         <translation>日期与时间</translation>
     </message>
     <message>
-        <source>Now</source>
-        <translation>现在</translation>
+        <source>Current Time</source>
+        <translation>当前时间</translation>
     </message>
     <message>
         <source>Make Date Time</source>
@@ -2252,19 +2260,19 @@
     </message>
     <message>
         <source>Add Time</source>
-        <translation>加上时间</translation>
+        <translation>增加时间</translation>
     </message>
     <message>
         <source>Time Between</source>
         <translation>相隔时间</translation>
     </message>
     <message>
-        <source>Start of Day</source>
-        <translation>当天零点</translation>
+        <source>Get Start of Day</source>
+        <translation>获取当天零点</translation>
     </message>
     <message>
         <source>Today At</source>
-        <translation>今天的某时刻</translation>
+        <translation>当天某时刻</translation>
     </message>
     <message>
         <source>Is Time of Day Between</source>
@@ -2449,10 +2457,6 @@
     <message>
         <source>Direction Event</source>
         <translation>方向事件</translation>
-    </message>
-    <message>
-        <source>Event Dispatcher</source>
-        <translation>事件分派器</translation>
     </message>
     <message>
         <source>Drawing</source>
@@ -2864,15 +2868,15 @@
     </message>
     <message>
         <source>Aborted</source>
-        <translation>已中止</translation>
+        <translation>是否已中止</translation>
     </message>
     <message>
         <source>Add Event Listener</source>
         <translation>添加事件监听</translation>
     </message>
     <message>
-        <source>On Abort</source>
-        <translation>中止时</translation>
+        <source>On Aborted</source>
+        <translation>事件 已中止</translation>
     </message>
     <message>
         <source>Remove Event Listener</source>
@@ -2904,7 +2908,7 @@
     </message>
     <message>
         <source>On Close</source>
-        <translation>关闭时</translation>
+        <translation>事件 关闭</translation>
     </message>
     <message>
         <source>Read</source>
@@ -2979,16 +2983,16 @@
         <translation>跟踪</translation>
     </message>
     <message>
-        <source>On Log</source>
-        <translation>有日志时</translation>
+        <source>On Log Received</source>
+        <translation>事件 收到日志</translation>
     </message>
     <message>
-        <source>On Output</source>
-        <translation>输出时</translation>
+        <source>On Output Received</source>
+        <translation>事件 收到输出</translation>
     </message>
     <message>
         <source>On Progress</source>
-        <translation>进度变化时</translation>
+        <translation>事件 进度变化</translation>
     </message>
     <message>
         <source>Read Text</source>
@@ -3004,7 +3008,7 @@
     </message>
     <message>
         <source>On Report</source>
-        <translation>收到报告时</translation>
+        <translation>事件 收到报告</translation>
     </message>
     <message>
         <source>Send Feature Report</source>
@@ -3072,7 +3076,7 @@
     </message>
     <message>
         <source>On Message</source>
-        <translation>收到消息时</translation>
+        <translation>事件 收到消息</translation>
     </message>
     <message>
         <source>Protocol</source>
@@ -3084,7 +3088,7 @@
     </message>
     <message>
         <source>On Data</source>
-        <translation>收到数据时</translation>
+        <translation>事件 收到数据</translation>
     </message>
     <message>
         <source>Set Signals</source>
@@ -3096,7 +3100,7 @@
     </message>
     <message>
         <source>On Item Picked</source>
-        <translation>选中菜单项时</translation>
+        <translation>事件 选中菜单项</translation>
     </message>
     <message>
         <source>Set Items</source>
@@ -3104,7 +3108,7 @@
     </message>
     <message>
         <source>On Panel Event</source>
-        <translation>面板事件时</translation>
+        <translation>事件 面板事件</translation>
     </message>
     <message>
         <source>Render</source>
@@ -3112,7 +3116,7 @@
     </message>
     <message>
         <source>On Click</source>
-        <translation>点击时</translation>
+        <translation>事件 点击</translation>
     </message>
     <message>
         <source>Set State</source>
@@ -3136,7 +3140,7 @@
     </message>
     <message>
         <source>On Change</source>
-        <translation>变化时</translation>
+        <translation>事件 变化</translation>
     </message>
     <message>
         <source>Set</source>
@@ -3312,7 +3316,7 @@
     </message>
     <message>
         <source>Checked</source>
-        <translation>已勾选</translation>
+        <translation>是否已勾选</translation>
     </message>
     <message>
         <source>Children</source>
@@ -3384,7 +3388,7 @@
     </message>
     <message>
         <source>Enabled</source>
-        <translation>已启用</translation>
+        <translation>是否启用</translation>
     </message>
     <message>
         <source>File Extensions</source>
@@ -3491,8 +3495,8 @@
         <translation>确定按钮</translation>
     </message>
     <message>
-        <source>When Someone Wants It</source>
-        <translation>别人要用时</translation>
+        <source>On Resource Requested</source>
+        <translation>事件 资源被请求</translation>
     </message>
     <message>
         <source>Opacity</source>
@@ -3723,8 +3727,8 @@
         <translation>等待</translation>
     </message>
     <message>
-        <source>Wait Time (ms)</source>
-        <translation>等待时间（毫秒）</translation>
+        <source>Timeout</source>
+        <translation>超时</translation>
     </message>
     <message>
         <source>Fill</source>
@@ -3735,7 +3739,7 @@
         <translation>小数位数</translation>
     </message>
     <message>
-        <source>Group digits</source>
+        <source>Group Digits</source>
         <translation>千位分隔</translation>
     </message>
     <message>
@@ -3763,11 +3767,11 @@
         <translation>创建列表</translation>
     </message>
     <message>
-        <source>Get (a copy)</source>
-        <translation>获取（副本）</translation>
+        <source>Get Copy</source>
+        <translation>获取副本</translation>
     </message>
     <message>
-        <source>Set Array Element</source>
+        <source>Set List Item</source>
         <translation>设置列表项</translation>
     </message>
     <message>
@@ -3812,7 +3816,7 @@
         <translation>清空</translation>
     </message>
     <message>
-        <source>Append Array</source>
+        <source>Append List</source>
         <translation>追加列表</translation>
     </message>
     <message>
@@ -3825,11 +3829,11 @@
         <translation>打乱</translation>
     </message>
     <message>
-        <source>Max of Array</source>
+        <source>Max of List</source>
         <translation>列表最大值</translation>
     </message>
     <message>
-        <source>Min of Array</source>
+        <source>Min of List</source>
         <translation>列表最小值</translation>
     </message>
     <message>
@@ -3849,12 +3853,25 @@
         <translation>查找</translation>
     </message>
     <message>
-        <source>Keys</source>
+        <source>Get All Keys</source>
         <translation>获取所有键</translation>
     </message>
     <message>
-        <source>Values</source>
+        <source>Keys</source>
+        <translation>键</translation>
+    </message>
+    <message>
+        <source>Get All Values</source>
         <translation>获取所有值</translation>
+    </message>
+    <message>
+        <source>Values</source>
+        <translation>值</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <comment>collection size</comment>
+        <translation>大小</translation>
     </message>
     <message>
         <source>Length</source>
@@ -3874,8 +3891,8 @@
         <translation>差集</translation>
     </message>
     <message>
-        <source>To Array</source>
-        <translation>转成列表</translation>
+        <source>To List</source>
+        <translation>转换为列表</translation>
     </message>
     <message>
         <source>Random Item</source>
@@ -3913,7 +3930,7 @@
     </message>
     <message>
         <source>Removed</source>
-        <translation>已移除</translation>
+        <translation>是否已移除</translation>
     </message>
     <message>
         <source>Source</source>
@@ -3956,8 +3973,8 @@
         <translation>点位插值</translation>
     </message>
     <message>
-        <source>Distance between Points</source>
-        <translation>获取两点距离</translation>
+        <source>Distance Between Points</source>
+        <translation>两点距离</translation>
     </message>
     <message>
         <source>Offset Point</source>
@@ -3969,7 +3986,7 @@
     </message>
     <message>
         <source>Region from Corners</source>
-        <translation>用两个角创建区域</translation>
+        <translation>由两角创建区域</translation>
     </message>
     <message>
         <source>Break Region</source>
@@ -3977,11 +3994,11 @@
     </message>
     <message>
         <source>Region Center</source>
-        <translation>获取区域中心</translation>
+        <translation>区域中心</translation>
     </message>
     <message>
         <source>Region Size</source>
-        <translation>获取区域大小</translation>
+        <translation>区域大小</translation>
     </message>
     <message>
         <source>Region Contains</source>
@@ -4024,14 +4041,6 @@
         <translation>距离</translation>
     </message>
     <message>
-        <source>X offset</source>
-        <translation>X 偏移</translation>
-    </message>
-    <message>
-        <source>Y offset</source>
-        <translation>Y 偏移</translation>
-    </message>
-    <message>
         <source>By</source>
         <translation>扩展量</translation>
     </message>
@@ -4040,16 +4049,16 @@
         <translation>是否重叠</translation>
     </message>
     <message>
-        <source>Delay Until Next Frame</source>
-        <translation>延迟到下一帧</translation>
+        <source>Wait One Frame</source>
+        <translation>等待一帧</translation>
     </message>
     <message>
         <source>Fail</source>
-        <translation>失败</translation>
+        <translation>报错</translation>
     </message>
     <message>
         <source>For Each Loop (Reverse)</source>
-        <translation>反向遍历循环</translation>
+        <translation>反向遍历列表</translation>
     </message>
     <message>
         <source>For Each Map</source>
@@ -4058,10 +4067,6 @@
     <message>
         <source>For Each Enum</source>
         <translation>遍历枚举</translation>
-    </message>
-    <message>
-        <source>Timeout</source>
-        <translation>超时</translation>
     </message>
     <message>
         <source>Choose the enum to loop over</source>
@@ -4092,11 +4097,11 @@
         <translation>符号</translation>
     </message>
     <message>
-        <source>Abs</source>
+        <source>Absolute Value</source>
         <translation>绝对值</translation>
     </message>
     <message>
-        <source>Sqrt</source>
+        <source>Square Root</source>
         <translation>平方根</translation>
     </message>
     <message>
@@ -4128,11 +4133,11 @@
         <translation>双参数反正切（角度）</translation>
     </message>
     <message>
-        <source>Exp</source>
-        <translation>指数函数</translation>
+        <source>Exponential</source>
+        <translation>指数</translation>
     </message>
     <message>
-        <source>Loge</source>
+        <source>Natural Log</source>
         <translation>自然对数</translation>
     </message>
     <message>
@@ -4140,7 +4145,7 @@
         <translation>取模</translation>
     </message>
     <message>
-        <source>Integer Divide</source>
+        <source>Integer Division</source>
         <translation>整数除法</translation>
     </message>
     <message>
@@ -4152,8 +4157,8 @@
         <translation>范围内随机小数</translation>
     </message>
     <message>
-        <source>Random Bool</source>
-        <translation>随机真假</translation>
+        <source>Random Boolean</source>
+        <translation>随机布尔值</translation>
     </message>
     <message>
         <source>Wrap</source>
@@ -4374,7 +4379,7 @@
     </message>
     <message>
         <source>Waiting</source>
-        <translation>等待</translation>
+        <translation>等待中</translation>
     </message>
     <message>
         <source>Variables</source>
@@ -4489,8 +4494,8 @@
         <translation>任意</translation>
     </message>
     <message>
-        <source>Tap button</source>
-        <translation>点击</translation>
+        <source>Tap Button</source>
+        <translation>点击按钮</translation>
     </message>
     <message>
         <source>Hold</source>
@@ -4561,32 +4566,28 @@
         <translation>按键事件</translation>
     </message>
     <message>
-        <source>When it counts</source>
-        <translation>什么时候算</translation>
+        <source>Trigger Condition</source>
+        <translation>触发条件</translation>
     </message>
     <message>
-        <source>Hold for</source>
+        <source>Hold Time</source>
         <translation>按住时长</translation>
     </message>
     <message>
-        <source>Every</source>
-        <translation>每隔</translation>
+        <source>Interval</source>
+        <translation>间隔</translation>
     </message>
     <message>
-        <source>When the key is pressed</source>
-        <translation>按这个键时</translation>
+        <source>Default Action</source>
+        <translation>默认动作</translation>
     </message>
     <message>
         <source>With only the logic, the component no longer presses the screen by itself; put its press or tap block where it should press</source>
-        <translation>只运行逻辑时，组件自己不再按屏幕；要它按，就把它的“按下”或“点一下”方块放在该按的那一步</translation>
+        <translation>只运行逻辑时，组件自己不再按屏幕；要它按，就把它的“按下触点”或“点击位置”方块放在该按的那一步</translation>
     </message>
     <message>
         <source>Only run the logic</source>
         <translation>只运行逻辑</translation>
-    </message>
-    <message>
-        <source>Press it as usual, then run the logic</source>
-        <translation>照常按下，再运行逻辑</translation>
     </message>
     <message>
         <source>Note</source>
@@ -4605,6 +4606,14 @@
         <translation>名称</translation>
     </message>
     <message>
+        <source>Field Name</source>
+        <translation>字段名称</translation>
+    </message>
+    <message>
+        <source>On Key Pressed</source>
+        <translation>事件 按键按下</translation>
+    </message>
+    <message>
         <source>Key Event</source>
         <translation>按键事件</translation>
     </message>
@@ -4614,11 +4623,11 @@
     </message>
     <message>
         <source>For Each Loop</source>
-        <translation>遍历</translation>
+        <translation>遍历列表</translation>
     </message>
     <message>
         <source>While Loop</source>
-        <translation>While 循环</translation>
+        <translation>条件循环</translation>
     </message>
     <message>
         <source>Break</source>
@@ -4633,10 +4642,6 @@
         <translation>代码块</translation>
     </message>
     <message>
-        <source>Delay</source>
-        <translation>延迟</translation>
-    </message>
-    <message>
         <source>Set Variable %1</source>
         <translation>设置变量 %1</translation>
     </message>
@@ -4646,15 +4651,15 @@
     </message>
     <message>
         <source>On Logic Loaded</source>
-        <translation>逻辑载入时</translation>
+        <translation>事件 逻辑载入</translation>
     </message>
     <message>
         <source>On Component Ready</source>
-        <translation>组件就绪时</translation>
+        <translation>事件 组件就绪</translation>
     </message>
     <message>
         <source>On Task Started</source>
-        <translation>任务开始时</translation>
+        <translation>事件 任务开始</translation>
     </message>
     <message>
         <source>Call Parent · %1</source>
@@ -4686,7 +4691,7 @@
     </message>
     <message>
         <source>Go to State %1</source>
-        <translation>切换到状态 %1</translation>
+        <translation>转到状态 %1</translation>
     </message>
     <message>
         <source>Exit State Machine</source>
@@ -4702,30 +4707,30 @@
     </message>
     <message>
         <source>For Loop</source>
-        <translation>按范围循环</translation>
+        <translation>范围循环</translation>
     </message>
     <message>
         <source>For Each Loop with Index</source>
-        <translation>带索引遍历</translation>
+        <translation>遍历列表（带索引）</translation>
     </message>
     <message>
         <source>Default</source>
         <translation>默认</translation>
     </message>
     <message>
-        <source>Start state</source>
-        <translation>开始状态</translation>
+        <source>Initial State</source>
+        <translation>初始状态</translation>
     </message>
     <message>
-        <source>On entering</source>
+        <source>On Enter</source>
         <translation>进入时</translation>
     </message>
     <message>
-        <source>When it leaves</source>
-        <translation>什么时候离开</translation>
+        <source>Exit Condition</source>
+        <translation>离开条件</translation>
     </message>
     <message>
-        <source>Transitions</source>
+        <source>Transition Log</source>
         <translation>转移记录</translation>
     </message>
     <message>
@@ -4873,14 +4878,6 @@
         <translation>当前</translation>
     </message>
     <message>
-        <source>Interval</source>
-        <translation>间隔</translation>
-    </message>
-    <message>
-        <source>Time limit</source>
-        <translation>最多等</translation>
-    </message>
-    <message>
         <source>Options</source>
         <translation>选项</translation>
     </message>
@@ -4897,12 +4894,12 @@
         <translation>容差</translation>
     </message>
     <message>
-        <source>Compare by</source>
+        <source>Match By</source>
         <translation>匹配方式</translation>
     </message>
     <message>
-        <source>Most results</source>
-        <translation>最多几个</translation>
+        <source>Max Results</source>
+        <translation>最多结果数</translation>
     </message>
     <message>
         <source>Label</source>
@@ -4913,12 +4910,8 @@
         <translation>从</translation>
     </message>
     <message>
-        <source>Default Action</source>
-        <translation>默认动作</translation>
-    </message>
-    <message>
         <source>Switch on Value</source>
-        <translation>多路分支</translation>
+        <translation>按值分支</translation>
     </message>
     <message>
         <source>Sequence</source>
@@ -4929,12 +4922,12 @@
         <translation>到</translation>
     </message>
     <message>
-        <source>Start over</source>
-        <translation>循环</translation>
+        <source>Return to Initial State</source>
+        <translation>回到初始状态</translation>
     </message>
     <message>
-        <source>Random order</source>
-        <translation>随机</translation>
+        <source>Random Order</source>
+        <translation>随机顺序</translation>
     </message>
     <message>
         <source>Done</source>
@@ -4953,12 +4946,16 @@
         <translation>订阅</translation>
     </message>
     <message>
+        <source>Is Failed</source>
+        <translation>是否失败</translation>
+    </message>
+    <message>
         <source>Failed</source>
         <translation>失败</translation>
     </message>
     <message>
         <source>Fraction</source>
-        <translation>比例</translation>
+        <translation>小数部分</translation>
     </message>
     <message>
         <source>Status</source>
@@ -4998,8 +4995,8 @@
         <translation>从末尾反向播放</translation>
     </message>
     <message>
-        <source>Set New Time</source>
-        <translation>设置新时间</translation>
+        <source>Set Time</source>
+        <translation>设置时间</translation>
     </message>
     <message>
         <source>New Time</source>
@@ -5011,7 +5008,7 @@
     </message>
     <message>
         <source>Finished</source>
-        <translation>完成</translation>
+        <translation>是否完成</translation>
     </message>
     <message>
         <source>Time</source>
@@ -5044,11 +5041,11 @@
         <translation>照 JSON 写：{ &quot;threshold&quot;: 0.8 }、[1, 2] 或 &quot;text&quot;</translation>
     </message>
     <message>
-        <source>Key from a variable</source>
+        <source>Key from Variable</source>
         <translation>按键来自变量</translation>
     </message>
     <message>
-        <source>The key above</source>
+        <source>Key Above</source>
         <translation>上面填的键</translation>
     </message>
     <message>
@@ -5069,11 +5066,11 @@
         <translation>循环</translation>
     </message>
     <message>
-        <source>Play when the blueprint loads</source>
-        <translation>蓝图加载时播放</translation>
+        <source>Auto Play</source>
+        <translation>自动播放</translation>
     </message>
     <message>
-        <source>Edit timeline</source>
+        <source>Edit Timeline</source>
         <translation>编辑时间轴</translation>
     </message>
     <message>
@@ -5085,7 +5082,7 @@
         <translation>表达式</translation>
     </message>
     <message>
-        <source>No arguments</source>
+        <source>No Arguments</source>
         <translation>没有参数</translation>
     </message>
     <message>
@@ -5093,15 +5090,15 @@
         <translation>重载</translation>
     </message>
     <message>
-        <source>Start closed</source>
-        <translation>初始关闭</translation>
+        <source>Initially Closed</source>
+        <translation>初始状态：关闭</translation>
     </message>
     <message>
-        <source>Start index</source>
+        <source>Start Index</source>
         <translation>起始下标</translation>
     </message>
     <message>
-        <source>Select on</source>
+        <source>Select By</source>
         <translation>选择依据</translation>
     </message>
     <message>
@@ -5318,19 +5315,19 @@
     </message>
     <message>
         <source>On Timer</source>
-        <translation>定时触发</translation>
+        <translation>事件 定时器触发</translation>
     </message>
     <message>
         <source>Run After Delay</source>
         <translation>延迟执行</translation>
     </message>
     <message>
-        <source>On Speech Heard</source>
-        <translation>听到语音时</translation>
+        <source>On Speech Recognized</source>
+        <translation>事件 识别到语音</translation>
     </message>
     <message>
         <source>On Network Request</source>
-        <translation>收到网络请求时</translation>
+        <translation>事件 收到网络请求</translation>
     </message>
     <message>
         <source>Wait Until</source>
@@ -5401,24 +5398,16 @@
         <translation>结束计时</translation>
     </message>
     <message>
-        <source>Tap Screen</source>
-        <translation>点击屏幕</translation>
+        <source>Tap at Position</source>
+        <translation>点击位置</translation>
     </message>
     <message>
-        <source>Long Press Screen</source>
-        <translation>长按屏幕</translation>
+        <source>Long Press at Position</source>
+        <translation>长按位置</translation>
     </message>
     <message>
-        <source>Swipe Screen</source>
-        <translation>滑动屏幕</translation>
-    </message>
-    <message>
-        <source>Touch Down</source>
+        <source>Press Touch</source>
         <translation>按下触点</translation>
-    </message>
-    <message>
-        <source>Pinch Screen</source>
-        <translation>双指缩放屏幕</translation>
     </message>
     <message>
         <source>Release All Touches</source>
@@ -5449,11 +5438,11 @@
         <translation>按电源键</translation>
     </message>
     <message>
-        <source>Volume Up</source>
+        <source>Turn Volume Up</source>
         <translation>调高音量</translation>
     </message>
     <message>
-        <source>Volume Down</source>
+        <source>Turn Volume Down</source>
         <translation>调低音量</translation>
     </message>
     <message>
@@ -5473,8 +5462,8 @@
         <translation>发送设备按键</translation>
     </message>
     <message>
-        <source>Input Text</source>
-        <translation>输入文本</translation>
+        <source>Type Text</source>
+        <translation>输入文字</translation>
     </message>
     <message>
         <source>Launch App</source>
@@ -5494,11 +5483,11 @@
     </message>
     <message>
         <source>On Foreground App Changed</source>
-        <translation>前台应用切换时</translation>
+        <translation>事件 前台应用切换</translation>
     </message>
     <message>
         <source>On Screen Rotated</source>
-        <translation>屏幕旋转时</translation>
+        <translation>事件 屏幕旋转</translation>
     </message>
     <message>
         <source>Set Screen Orientation</source>
@@ -5510,15 +5499,15 @@
     </message>
     <message>
         <source>On Device Disconnected</source>
-        <translation>设备断开时</translation>
+        <translation>事件 设备断开</translation>
     </message>
     <message>
         <source>On Device Reconnected</source>
-        <translation>设备重连时</translation>
+        <translation>事件 设备重连</translation>
     </message>
     <message>
         <source>On Input Box Changed</source>
-        <translation>输入框变化时</translation>
+        <translation>事件 输入框变化</translation>
     </message>
     <message>
         <source>Get All Components</source>
@@ -5670,15 +5659,15 @@
     </message>
     <message>
         <source>On Window Focused</source>
-        <translation>窗口获得焦点时</translation>
+        <translation>事件 窗口获得焦点</translation>
     </message>
     <message>
         <source>On Window Unfocused</source>
-        <translation>窗口失去焦点时</translation>
+        <translation>事件 窗口失去焦点</translation>
     </message>
     <message>
         <source>On Extension Event</source>
-        <translation>扩展事件时</translation>
+        <translation>事件 扩展事件</translation>
     </message>
     <message>
         <source>Get Pixel Color</source>
@@ -5726,7 +5715,7 @@
     </message>
     <message>
         <source>On Region Changed</source>
-        <translation>区域变化时</translation>
+        <translation>事件 区域变化</translation>
     </message>
     <message>
         <source>Recognize Text</source>
@@ -5797,6 +5786,10 @@
         <translation>向上取整</translation>
     </message>
     <message>
+        <source>Ceiling</source>
+        <translation>向上取整</translation>
+    </message>
+    <message>
         <source>Absolute</source>
         <translation>绝对值</translation>
     </message>
@@ -5818,7 +5811,7 @@
     </message>
     <message>
         <source>Remove List Item at Index</source>
-        <translation>按索引移除列表项</translation>
+        <translation>按下标移除列表项</translation>
     </message>
     <message>
         <source>Remove from List</source>
@@ -5826,15 +5819,11 @@
     </message>
     <message>
         <source>Find List Index</source>
-        <translation>查找列表索引</translation>
+        <translation>查找列表下标</translation>
     </message>
     <message>
         <source>Get List Item</source>
         <translation>获取列表项</translation>
-    </message>
-    <message>
-        <source>Set List Item</source>
-        <translation>设置列表项</translation>
     </message>
     <message>
         <source>Get List Length</source>
@@ -6022,11 +6011,11 @@
     </message>
     <message>
         <source>On Pressed</source>
-        <translation>按下时</translation>
+        <translation>事件 按下</translation>
     </message>
     <message>
         <source>On Released</source>
-        <translation>松开时</translation>
+        <translation>事件 松开</translation>
     </message>
     <message>
         <source>While Held</source>
@@ -6034,19 +6023,19 @@
     </message>
     <message>
         <source>On Enabled</source>
-        <translation>启用时</translation>
+        <translation>事件 启用</translation>
     </message>
     <message>
         <source>On Disabled</source>
-        <translation>禁用时</translation>
+        <translation>事件 禁用</translation>
     </message>
     <message>
         <source>On Touch Started</source>
-        <translation>开始触摸时</translation>
+        <translation>事件 开始触摸</translation>
     </message>
     <message>
         <source>On Touch Ended</source>
-        <translation>结束触摸时</translation>
+        <translation>事件 结束触摸</translation>
     </message>
     <message>
         <source>Set Position</source>
@@ -6098,11 +6087,11 @@
     </message>
     <message>
         <source>On Started</source>
-        <translation>开始时</translation>
+        <translation>事件 开始</translation>
     </message>
     <message>
         <source>On Ended</source>
-        <translation>结束时</translation>
+        <translation>事件 结束</translation>
     </message>
     <message>
         <source>Set Long Press Duration</source>
@@ -6186,15 +6175,15 @@
     </message>
     <message>
         <source>On Move Started</source>
-        <translation>开始移动时</translation>
+        <translation>事件 开始移动</translation>
     </message>
     <message>
         <source>On Move Stopped</source>
-        <translation>停止移动时</translation>
+        <translation>事件 停止移动</translation>
     </message>
     <message>
         <source>On Direction Changed</source>
-        <translation>方向变化时</translation>
+        <translation>事件 方向变化</translation>
     </message>
     <message>
         <source>Set Radius</source>
@@ -6222,11 +6211,11 @@
     </message>
     <message>
         <source>On Walk Started</source>
-        <translation>开始行走时</translation>
+        <translation>事件 开始行走</translation>
     </message>
     <message>
         <source>On Walk Stopped</source>
-        <translation>停止行走时</translation>
+        <translation>事件 停止行走</translation>
     </message>
     <message>
         <source>Turn View</source>
@@ -6250,11 +6239,11 @@
     </message>
     <message>
         <source>On Turn Started</source>
-        <translation>开始转动时</translation>
+        <translation>事件 开始转动</translation>
     </message>
     <message>
         <source>On Turn Ended</source>
-        <translation>停止转动时</translation>
+        <translation>事件 停止转动</translation>
     </message>
     <message>
         <source>Is Free Looking</source>
@@ -6274,11 +6263,11 @@
     </message>
     <message>
         <source>On View Locked</source>
-        <translation>视角锁定时</translation>
+        <translation>事件 视角锁定</translation>
     </message>
     <message>
         <source>On View Unlocked</source>
-        <translation>视角解锁时</translation>
+        <translation>事件 视角解锁</translation>
     </message>
     <message>
         <source>Lock View</source>
@@ -6318,15 +6307,15 @@
     </message>
     <message>
         <source>On Aim Started</source>
-        <translation>开始瞄准时</translation>
+        <translation>事件 开始瞄准</translation>
     </message>
     <message>
         <source>On Skill Cast</source>
-        <translation>技能施放时</translation>
+        <translation>事件 技能施放</translation>
     </message>
     <message>
         <source>On Skill Cancelled</source>
-        <translation>技能取消时</translation>
+        <translation>事件 技能取消</translation>
     </message>
     <message>
         <source>Is Open</source>
@@ -6342,11 +6331,11 @@
     </message>
     <message>
         <source>On Opened</source>
-        <translation>展开时</translation>
+        <translation>事件 展开</translation>
     </message>
     <message>
         <source>On Cell Selected</source>
-        <translation>选中格子时</translation>
+        <translation>事件 选中格子</translation>
     </message>
     <message>
         <source>Is Cursor Shown</source>
@@ -6354,11 +6343,11 @@
     </message>
     <message>
         <source>On Cursor Shown</source>
-        <translation>光标显示时</translation>
+        <translation>事件 光标显示</translation>
     </message>
     <message>
         <source>On Cursor Hidden</source>
-        <translation>光标隐藏时</translation>
+        <translation>事件 光标隐藏</translation>
     </message>
     <message>
         <source>Get Pointed Cell</source>
@@ -6374,14 +6363,14 @@
     </message>
     <message>
         <source>On Value Changed</source>
-        <translation>值变化时</translation>
+        <translation>事件 值变化</translation>
     </message>
     <message>
         <source>On Menu Item Picked</source>
-        <translation>选中菜单项时</translation>
+        <translation>事件 选中菜单项</translation>
     </message>
     <message>
-        <source>Menu event</source>
+        <source>Menu Event</source>
         <translation>菜单事件</translation>
     </message>
     <message>
@@ -6390,15 +6379,15 @@
     </message>
     <message>
         <source>On Tapped</source>
-        <translation>单击时</translation>
+        <translation>事件 点击</translation>
     </message>
     <message>
         <source>On Double Tapped</source>
-        <translation>双击时</translation>
+        <translation>事件 双击</translation>
     </message>
     <message>
         <source>On Long Pressed</source>
-        <translation>长按时</translation>
+        <translation>事件 长按</translation>
     </message>
     <message>
         <source>Get Global Variable</source>
@@ -6410,7 +6399,7 @@
     </message>
     <message>
         <source>On Global Variable Changed</source>
-        <translation>全局变量变化时</translation>
+        <translation>事件 全局变量变化</translation>
     </message>
     <message>
         <source>Open Gate</source>
@@ -6454,7 +6443,7 @@
     </message>
     <message>
         <source>On Event Fired</source>
-        <translation>事件触发时</translation>
+        <translation>事件 事件触发</translation>
     </message>
     <message>
         <source>Code types</source>
@@ -6465,8 +6454,8 @@
         <translation>构造 %1</translation>
     </message>
     <message>
-        <source>Cast To %1</source>
-        <translation>类型转换为 %1</translation>
+        <source>Cast to %1</source>
+        <translation>转换为 %1</translation>
     </message>
     <message>
         <source>Call %1</source>
@@ -6582,7 +6571,7 @@
         <translation>接口实现</translation>
     </message>
     <message>
-        <source>Name and types</source>
+        <source>Name and Types</source>
         <translation>名称与类型</translation>
     </message>
     <message>
@@ -6731,23 +6720,27 @@
     </message>
     <message>
         <source>On Blueprint Loaded</source>
-        <translation>蓝图载入时</translation>
+        <translation>事件 蓝图载入</translation>
+    </message>
+    <message>
+        <source>On Component Event</source>
+        <translation>事件 组件事件</translation>
     </message>
     <message>
         <source>Component Event</source>
         <translation>组件事件</translation>
     </message>
     <message>
-        <source>API Event</source>
-        <translation>接口事件</translation>
+        <source>On API Event</source>
+        <translation>事件 接口事件</translation>
     </message>
     <message>
-        <source>Custom Event</source>
-        <translation>自定义事件</translation>
+        <source>On Custom Event</source>
+        <translation>事件 自定义事件</translation>
     </message>
     <message>
-        <source>Override Event</source>
-        <translation>重写事件</translation>
+        <source>On Override Event</source>
+        <translation>事件 重写事件</translation>
     </message>
     <message>
         <source>Function Entry</source>
@@ -6850,6 +6843,10 @@
         <translation>完成</translation>
     </message>
     <message>
+        <source>Is Completed</source>
+        <translation>是否完成</translation>
+    </message>
+    <message>
         <source>Choose a value</source>
         <translation>选择一个值</translation>
     </message>
@@ -6898,8 +6895,8 @@
         <translation>分派器</translation>
     </message>
     <message>
-        <source>Retriggerable Delay</source>
-        <translation>可重触发延迟</translation>
+        <source>Retriggerable Wait</source>
+        <translation>可重触发等待</translation>
     </message>
     <message>
         <source>Unbind All Events from %1</source>
@@ -6927,11 +6924,11 @@
     </message>
     <message>
         <source>First</source>
-        <translation>起始</translation>
+        <translation>第一项</translation>
     </message>
     <message>
         <source>Last</source>
-        <translation>结束</translation>
+        <translation>最后一项</translation>
     </message>
     <message>
         <source>A</source>
@@ -6986,11 +6983,11 @@
         <translation>委托</translation>
     </message>
     <message>
-        <source>If true</source>
+        <source>If True</source>
         <translation>为真时</translation>
     </message>
     <message>
-        <source>If false</source>
+        <source>If False</source>
         <translation>为假时</translation>
     </message>
     <message>
@@ -7239,11 +7236,11 @@
         <translation>个数</translation>
     </message>
     <message>
-        <source>When it appears</source>
+        <source>On Appear</source>
         <translation>出现时</translation>
     </message>
     <message>
-        <source>When it is gone</source>
+        <source>On Disappear</source>
         <translation>消失时</translation>
     </message>
     <message>
@@ -7271,11 +7268,11 @@
         <translation>各段</translation>
     </message>
     <message>
-        <source>Looking for</source>
-        <translation>要找的</translation>
+        <source>Looking For</source>
+        <translation>要找的内容</translation>
     </message>
     <message>
-        <source>Replace with</source>
+        <source>Replace With</source>
         <translation>换成</translation>
     </message>
     <message>
@@ -7339,7 +7336,7 @@
         <translation>按下时刻</translation>
     </message>
     <message>
-        <source>Held Duration</source>
+        <source>Held Time</source>
         <translation>按住时长</translation>
     </message>
     <message>
@@ -7388,7 +7385,7 @@
     </message>
     <message>
         <source>Elapsed Time</source>
-        <translation>经过时间</translation>
+        <translation>已用时间</translation>
     </message>
     <message>
         <source>New variable</source>
@@ -7532,7 +7529,7 @@
     </message>
     <message>
         <source>Make %1</source>
-        <translation>构建 %1</translation>
+        <translation>创建 %1</translation>
     </message>
     <message>
         <source>Break %1</source>
@@ -7540,7 +7537,7 @@
     </message>
     <message>
         <source>Switch on %1</source>
-        <translation>按选项分支 %1</translation>
+        <translation>按 %1 分支</translation>
     </message>
     <message>
         <source>Constructor</source>
@@ -7555,7 +7552,7 @@
         <translation>是</translation>
     </message>
     <message>
-        <source>Is not</source>
+        <source>Is Not</source>
         <translation>不是</translation>
     </message>
     <message>
@@ -7591,19 +7588,19 @@
         <translation>选项</translation>
     </message>
     <message>
-        <source>Add a field</source>
-        <translation>加一个字段</translation>
+        <source>Add Field</source>
+        <translation>添加字段</translation>
     </message>
     <message>
-        <source>Add an option</source>
-        <translation>加一个选项</translation>
+        <source>Add Option</source>
+        <translation>添加选项</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
         <translation>去掉“%1”</translation>
     </message>
     <message>
-        <source>Remove the option “%1”</source>
+        <source>Remove Option “%1”</source>
         <translation>去掉选项“%1”</translation>
     </message>
     <message>
@@ -7672,7 +7669,7 @@
     </message>
     <message>
         <source>On</source>
-        <translation>开着</translation>
+        <translation>开启</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -7682,7 +7679,11 @@
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
-</context>
+
+    <message>
+        <source>Screen Press</source>
+        <translation>屏幕按下</translation>
+    </message></context>
 <context>
     <name>BlueprintCanvas</name>
     <message>
