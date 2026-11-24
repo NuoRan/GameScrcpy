@@ -607,6 +607,11 @@ int main(int argc, char* argv[])
     QObject::connect(&extensions, &gs::app::ExtensionHost::tasksChanged, &tasks,
                      [&tasks, &extensions] { tasks.setExtensionTasks(extensions.tasks()); });
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &extensions, &gs::app::ExtensionHost::finish);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &extensions, [&extensions] {
+        if (!extensions.waitStopped(std::chrono::milliseconds{5'000})) {
+            qWarning("extensions: an install was still running when GameScrcpy stopped, so it goes on in the background");
+        }
+    });
     gs::app::ExtensionLinks extensionLinks(data / "extensions" / ".staging");
     gs::app::ExtensionUpdates extensionUpdates(extensions, settings,
                                                {.state = data / "extension-updates.json",

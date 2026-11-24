@@ -746,6 +746,54 @@ TEST_CASE("ADR-0112: a frame tap in gs-exthost.exe gets its frames through a sha
     module->closeTap(tap);
 }
 
+TEST_CASE("R11: a frame tap that cannot start says why and hands back no id, in GameScrcpy and in gs-exthost.exe")
+{
+    ApplicationScope application;
+    Scratch scratch;
+    std::string problem;
+    const std::unique_ptr<exthost::InProcessModule> inside =
+        exthost::InProcessModule::load({.dll = kTestDll, .store = scratch / "store.json"}, problem);
+    REQUIRE_MESSAGE(inside != nullptr, problem);
+    const std::unique_ptr<exthost::HostedModule> outside =
+        exthost::HostedModule::start(hostedOptions(scratch), problem);
+    REQUIRE_MESSAGE(outside != nullptr, problem);
+    REQUIRE(outside->waitReady(20s));
+    for (exthost::Module* module : {static_cast<exthost::Module*>(inside.get()),
+                                    static_cast<exthost::Module*>(outside.get())}) {
+        TapWatch missing;
+        CHECK(module->openTap(7, {.device = "phone-1", .width = 64, .height = 36, .rotation = 0}, missing.events()) == 0);
+        REQUIRE(missing.waitFor([&missing] { return !missing.failures.empty(); }));
+        {
+            const std::scoped_lock lock(missing.mutex);
+            CHECK(missing.failures[0].find("frame tap") != std::string::npos);
+        }
+
+        TapWatch tooBig;
+        CHECK(module->openTap(0, {.device = "phone-1", .width = 9000, .height = 36, .rotation = 0}, tooBig.events()) == 0);
+        if (tooBig.waitFor([&tooBig] { return !tooBig.failures.empty(); })) {
+            const std::scoped_lock lock(tooBig.mutex);
+            CHECK(tooBig.failures[0].find("frame tap") != std::string::npos);
+        }
+    }
+}
+
+TEST_CASE("R11: a frame the extension cannot take is reported as not taken, and an unknown tap gives nothing back")
+{
+    ApplicationScope application;
+    Scratch scratch;
+    std::string problem;
+    const std::unique_ptr<exthost::InProcessModule> module =
+        exthost::InProcessModule::load({.dll = kTestDll, .store = scratch / "store.json"}, problem);
+    REQUIRE_MESSAGE(module != nullptr, problem);
+    const exthost::TapFrame brokenFrame{.pixels = nullptr, .stride = 0, .width = 64, .height = 36, .timeUs = 1};
+    const std::uint64_t tap =
+        module->openTap(0, {.device = "phone-1", .width = 64, .height = 36, .rotation = 0}, {});
+    REQUIRE(tap != 0);
+    CHECK_FALSE(module->offerFrame(tap, brokenFrame));
+    CHECK_FALSE(module->offerFrame(tap + 99, brokenFrame));
+    module->closeTap(tap);
+}
+
 TEST_CASE("ADR-0112: a script starts a job by name with checked arguments, hears its progress and gets its result; "
           "a cancelled or failing job says so, and a job ends with its script")
 {

@@ -307,8 +307,8 @@ std::unique_ptr<ScriptRuntime> ExtensionLogic::startScript(const ExtensionScript
     });
     connect(made, &ScriptRuntime::reported, this, [this, serial, app, script, made](const LogicReport& report) {
         emit reported(serial, report);
-        if (app && sandboxStopped(report)) {
-            appStopped(script, *made, report.text);
+        if (app && report.kind == script::ReportKind::ScriptFailed) {
+            appStopped(script, *made, report);
         }
     });
     wireAsking(*made, run, serial, extension);
@@ -448,9 +448,17 @@ void ExtensionLogic::dropRun(quint64 run)
     eraseDrawings(run);
 }
 
-void ExtensionLogic::appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const QString& text)
+void ExtensionLogic::appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const LogicReport& report)
 {
     if (m_stopped.contains(script.extensionId)) {
+        return;
+    }
+    const bool sandboxStoppedItself = sandboxStopped(report);
+    const QString reason = runtime.lastError().isEmpty() ? report.text : runtime.lastError();
+    if (!sandboxStoppedItself) {
+        qWarning("extension script %s: its logic failed (%s) and is not started again on its own",
+                 qUtf8Printable(runtime.source().name), qUtf8Printable(reason));
+        emit logicFailed(script.extensionId, script.extensionName, script.name, reason);
         return;
     }
     const Microseconds now = clockOf(m_clock).now();
@@ -459,8 +467,7 @@ void ExtensionLogic::appStopped(const ExtensionScript& script, ScriptRuntime& ru
     if (times.size() > kMostStops) {
         times.erase(times.begin());
     }
-    const QString reason = runtime.lastError().isEmpty() ? text : runtime.lastError();
-    qWarning("extension script %s: its logic crashed (%s), %s", qUtf8Printable(runtime.source().name),
+    qWarning("extension script %s: its logic sandbox stopped (%s), %s", qUtf8Printable(runtime.source().name),
              qUtf8Printable(reason),
              times.size() == kMostStops && now - times.front() < kStopWindow ? "turning the extension off"
                                                                             : "starting it again in a second");

@@ -730,3 +730,46 @@ TEST_CASE("R11: destroying the extension host while a native scan runs returns b
     CHECK(spent < std::chrono::seconds(3));
     CHECK_FALSE(fs::exists(fixture.user / "alice.scan"));
 }
+
+TEST_CASE("R11: the extension host says whether a running install stopped within a given time")
+{
+    ApplicationScope application;
+    const Fixture fixture;
+    const fs::path archive =
+        fixture.pack("scan", nativeManifest("alice.scan"), {.imports = {{"kernel32.dll", {"GetTickCount"}}}});
+    AppSettings settings(fixture.data);
+    std::mutex mutex;
+    std::condition_variable arrived;
+    std::condition_variable released;
+    bool scanning = false;
+    bool letGo = false;
+    ExtensionHost host(settings, gs::app::ExtensionRoots{fixture.user, {}, {}, {}, {}});
+    host.setScanner([&](std::string_view, std::string_view) {
+        {
+            std::unique_lock lock(mutex);
+            scanning = true;
+            arrived.notify_all();
+            released.wait(lock, [&] { return letGo; });
+        }
+        return ScanVerdict::Clean;
+    });
+    host.start(false);
+
+    host.installPackage(textOf(archive));
+    CHECK(host.installing());
+    {
+        std::unique_lock lock(mutex);
+        REQUIRE(arrived.wait_for(lock, kInstallTimeout, [&] { return scanning; }));
+    }
+
+    const auto before = std::chrono::steady_clock::now();
+    CHECK_FALSE(host.waitStopped(std::chrono::milliseconds{200}));
+    CHECK(std::chrono::steady_clock::now() - before < std::chrono::seconds(3));
+    {
+        const std::scoped_lock lock(mutex);
+        letGo = true;
+    }
+    released.notify_all();
+    CHECK(host.waitStopped(kInstallTimeout));
+    CHECK_FALSE(fs::exists(fixture.user / "alice.scan"));
+}

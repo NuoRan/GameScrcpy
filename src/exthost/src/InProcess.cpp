@@ -317,9 +317,11 @@ class EventPump
 {
 public:
     using Deliver = std::function<void(const std::string& topic, const std::string& json)>;
+    using Report = std::function<void(const std::string& problem)>;
 
-    explicit EventPump(Deliver deliver)
+    EventPump(Deliver deliver, Report report)
         : m_deliver(std::move(deliver))
+        , m_report(std::move(report))
         , m_thread([this] { run(); })
     {
     }
@@ -341,18 +343,51 @@ public:
 
     [[nodiscard]] bool push(std::string topic, std::string json)
     {
+        std::size_t dropped = 0;
         {
             const std::scoped_lock lock(m_mutex);
-            if (m_stopping || m_queue.size() >= kMostQueuedEvents) {
+            if (m_stopping) {
                 return false;
             }
-            m_queue.emplace_back(std::move(topic), std::move(json));
+            if (m_queue.size() >= kMostQueuedEvents) {
+                dropped = ++m_dropped;
+            } else {
+                m_queue.emplace_back(std::move(topic), std::move(json));
+            }
+        }
+        if (dropped != 0) {
+            reportDropped(dropped);
+            return false;
         }
         m_wake.notify_one();
         return true;
     }
 
+    [[nodiscard]] std::uint64_t dropped() const
+    {
+        const std::scoped_lock lock(m_mutex);
+        return m_dropped;
+    }
+
 private:
+    void reportDropped(std::uint64_t total)
+    {
+        bool tell = false;
+        {
+            const std::scoped_lock lock(m_mutex);
+            const auto now = std::chrono::steady_clock::now();
+            tell = !m_reported || now - m_reportedAt >= std::chrono::seconds(60);
+            if (tell) {
+                m_reported = true;
+                m_reportedAt = now;
+            }
+        }
+        if (tell && m_report) {
+            m_report(std::format("the extension is slow: {} event(s) did not fit in the queue and were dropped",
+                                 total));
+        }
+    }
+
     void run()
     {
         std::unique_lock lock(m_mutex);
@@ -370,10 +405,14 @@ private:
     }
 
     Deliver m_deliver;
-    std::mutex m_mutex;
+    Report m_report;
+    mutable std::mutex m_mutex;
     std::condition_variable m_wake;
     std::deque<std::pair<std::string, std::string>> m_queue;
+    std::uint64_t m_dropped = 0;
     bool m_stopping = false;
+    bool m_reported = false;
+    std::chrono::steady_clock::time_point m_reportedAt{};
     std::thread m_thread;
 };
 
@@ -381,9 +420,11 @@ class DeviceEvents
 {
 public:
     using Deliver = std::function<void(std::uint64_t device, const std::string& json)>;
+    using Report = std::function<void(const std::string& problem)>;
 
-    explicit DeviceEvents(Deliver deliver)
+    DeviceEvents(Deliver deliver, Report report)
         : m_deliver(std::move(deliver))
+        , m_report(std::move(report))
         , m_thread([this] { run(); })
     {
     }
@@ -405,18 +446,52 @@ public:
 
     [[nodiscard]] bool push(std::uint64_t device, std::string json)
     {
+        std::uint64_t dropped = 0;
         {
             const std::scoped_lock lock(m_mutex);
-            if (m_stopping || m_queue.size() >= kMostQueuedDeviceEvents) {
+            if (m_stopping) {
                 return false;
             }
-            m_queue.emplace_back(device, std::move(json));
+            if (m_queue.size() >= kMostQueuedDeviceEvents) {
+                dropped = ++m_dropped;
+            } else {
+                m_queue.emplace_back(device, std::move(json));
+            }
+        }
+        if (dropped != 0) {
+            reportDropped(dropped);
+            return false;
         }
         m_wake.notify_one();
         return true;
     }
 
+    [[nodiscard]] std::uint64_t dropped() const
+    {
+        const std::scoped_lock lock(m_mutex);
+        return m_dropped;
+    }
+
 private:
+    void reportDropped(std::uint64_t total)
+    {
+        bool tell = false;
+        {
+            const std::scoped_lock lock(m_mutex);
+            const auto now = std::chrono::steady_clock::now();
+            tell = !m_reported || now - m_reportedAt >= std::chrono::seconds(60);
+            if (tell) {
+                m_reported = true;
+                m_reportedAt = now;
+            }
+        }
+        if (tell && m_report) {
+            m_report(std::format("the extension is slow: {} message(s) from a device did not fit in the queue and "
+                                 "were dropped",
+                                 total));
+        }
+    }
+
     void run()
     {
         std::unique_lock lock(m_mutex);
@@ -434,10 +509,14 @@ private:
     }
 
     Deliver m_deliver;
-    std::mutex m_mutex;
+    Report m_report;
+    mutable std::mutex m_mutex;
     std::condition_variable m_wake;
     std::deque<std::pair<std::uint64_t, std::string>> m_queue;
+    std::uint64_t m_dropped = 0;
     bool m_stopping = false;
+    bool m_reported = false;
+    std::chrono::steady_clock::time_point m_reportedAt{};
     std::thread m_thread;
 };
 
@@ -3159,9 +3238,15 @@ void InProcessModule::appEvent(std::string_view topic, std::string_view json)
         return;
     }
     if (d.pump == nullptr) {
-        d.pump = std::make_unique<EventPump>([&d](const std::string& name, const std::string& value) {
-            d.described.on_event(d.described.context, name.data(), name.size(), value.data(), value.size());
-        });
+        d.pump = std::make_unique<EventPump>(
+            [&d](const std::string& name, const std::string& value) {
+                d.described.on_event(d.described.context, name.data(), name.size(), value.data(), value.size());
+            },
+            [&d](const std::string& problem) {
+                if (d.services != nullptr) {
+                    d.services->log(GS_EXT_LOG_WARNING, problem);
+                }
+            });
     }
     static_cast<void>(d.pump->push(std::string(topic), std::string(json)));
 }
@@ -3538,6 +3623,9 @@ std::uint64_t InProcessModule::openTap(std::size_t tap, const TapOpen& info, Tap
     Impl& d = *m_impl;
     if (tap >= d.nativeTaps.size() || info.width < 1 || info.height < 1 || info.width > kMostTapSide ||
         info.height > kMostTapSide || info.device.size() > kMostDeviceBytes) {
+        if (events.failed) {
+            events.failed("the extension has no such frame tap, or the picture is too large");
+        }
         return 0;
     }
     const gs_ext_frame_tap& entry = d.nativeTaps[tap];
@@ -3549,6 +3637,9 @@ std::uint64_t InProcessModule::openTap(std::size_t tap, const TapOpen& info, Tap
     open.rotation = info.rotation & 3U;
     void* state = nullptr;
     if (entry.open(entry.context, &open, &state) != GS_EXT_OK) {
+        if (events.failed) {
+            events.failed("the extension did not start the frame tap");
+        }
         return 0;
     }
     auto made = std::make_shared<Impl::Tap>();
@@ -3675,7 +3766,12 @@ void InProcessModule::deviceEvent(std::uint64_t device, std::string_view json)
     const std::scoped_lock lock(d.deviceMutex);
     if (d.devicePump == nullptr) {
         d.devicePump = std::make_unique<DeviceEvents>(
-            [&d](std::uint64_t which, const std::string& payload) { deliverDeviceEvent(d, which, payload); });
+            [&d](std::uint64_t which, const std::string& payload) { deliverDeviceEvent(d, which, payload); },
+            [&d](const std::string& problem) {
+                if (d.services != nullptr) {
+                    d.services->log(GS_EXT_LOG_WARNING, problem);
+                }
+            });
     }
     static_cast<void>(d.devicePump->push(device, std::string(json)));
 }

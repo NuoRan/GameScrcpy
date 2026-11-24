@@ -329,21 +329,27 @@ void runInstall(const PhoneAccess& phone, const InstallJob& job, const std::func
         },
         stop);
     if (!pushed) {
-        static_cast<void>(phone.run(serial, removeCommand(remote), stop));
+        const auto cleaned = static_cast<bool>(phone.run(serial, removeCommand(remote), stop));
         update(QStringLiteral("failed"), static_cast<double>(shown), total,
-               AppActions::tr("The APK could not be copied to the phone"));
+               cleaned ? AppActions::tr("The APK could not be copied to the phone")
+                       : AppActions::tr("The APK could not be copied to the phone, and the part that did arrive "
+                                        "stays in /data/local/tmp"));
         return;
     }
     update(QStringLiteral("installing"), total, total, {});
     const adb::AdbResult<adb::ShellResult> installed = phone.run(serial, installCommand(remote), stop);
-    static_cast<void>(phone.run(serial, removeCommand(remote), stop));
+    const auto cleaned = static_cast<bool>(phone.run(serial, removeCommand(remote), stop));
     if (!installed) {
-        update(QStringLiteral("failed"), total, total, AppActions::tr("The phone did not finish installing"));
+        update(QStringLiteral("failed"), total, total,
+               cleaned ? AppActions::tr("The phone did not finish installing")
+                       : AppActions::tr("The phone did not finish installing, and the copy of the APK it received "
+                                        "stays in /data/local/tmp"));
         return;
     }
     const PmResult result = parsePmResult(installed->out, installed->err);
     if (result.ok) {
-        update(QStringLiteral("done"), total, total, {});
+        update(QStringLiteral("done"), total, total,
+               cleaned ? QString() : AppActions::tr("The copy of the APK that was installed stays in /data/local/tmp"));
     } else {
         update(QStringLiteral("failed"), total, total, failureReason(result.code));
     }

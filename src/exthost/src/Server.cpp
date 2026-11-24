@@ -340,11 +340,7 @@ public:
     void tell(detail::Kind kind, std::uint64_t id, std::string_view payload)
     {
         if (!deliver(kind, id, payload)) {
-            static std::atomic<std::uint32_t> unsent{0};
-            if (unsent.fetch_add(1, std::memory_order_acq_rel) == 0) {
-                log::warning("ext", "the message ring between the extension host and GameScrcpy stayed full; a later "
-                                    "stream or job message was dropped");
-            }
+            noteUnsent("a stream or job message");
         }
     }
 
@@ -365,10 +361,7 @@ public:
             written = m_channel.toApp().write(kind, id, payload);
         }
         if (!written) {
-            static std::atomic<std::uint32_t> unsent{0};
-            if (unsent.fetch_add(1, std::memory_order_acq_rel) == 0) {
-                log::warning("ext", "a message could not be handed to GameScrcpy: the ring between them is full");
-            }
+            noteUnsent("a message");
             return false;
         }
         SetEvent(m_channel.toAppEvent());
@@ -441,6 +434,28 @@ public:
     }
 
 private:
+    void noteUnsent(std::string_view what)
+    {
+        std::string line;
+        bool tell = false;
+        {
+            const std::scoped_lock lock(m_mutex);
+            const std::uint64_t total = ++m_unsent;
+            const auto now = std::chrono::steady_clock::now();
+            tell = !m_unsentReported || now - m_unsentAt >= std::chrono::seconds(60);
+            if (tell) {
+                m_unsentReported = true;
+                m_unsentAt = now;
+                line = std::format("{} could not be handed to GameScrcpy because the message ring between them is "
+                                   "full ({} so far)",
+                                   what, total);
+            }
+        }
+        if (tell) {
+            log::warning("ext", "{}", line);
+        }
+    }
+
     void pump(std::uint64_t id, std::chrono::steady_clock::time_point deadline)
     {
         for (;;) {
@@ -551,6 +566,9 @@ private:
     std::mutex m_mutex;
     std::condition_variable m_room;
     std::size_t m_unacked = 0;
+    std::uint64_t m_unsent = 0;
+    bool m_unsentReported = false;
+    std::chrono::steady_clock::time_point m_unsentAt{};
     bool m_shut = false;
     std::mutex m_claimMutex;
     std::condition_variable m_answered;
@@ -1686,9 +1704,6 @@ int serve(int argc, wchar_t** argv)
             restricted = std::wstring_view(argv[index + 1]) == L"restricted";
         }
     }
-    if (!crashes.empty()) {
-        static_cast<void>(platform::installCrashHandler(crashes, log));
-    }
     std::optional<detail::Channel> channel = detail::Channel::open(handles);
     if (!channel) {
         return kUsage;
@@ -1710,6 +1725,9 @@ int serve(int argc, wchar_t** argv)
         return kBroken;
     }
     Link link(*channel, parent);
+    if (!crashes.empty() && !platform::installCrashHandler(crashes, log)) {
+        link.log(GS_EXT_LOG_WARNING, "a crash report cannot be written to the folder this extension was given");
+    }
     std::string problem;
     std::unique_ptr<InProcessModule> module = InProcessModule::load({.dll = pathOf(start->dll),
                                                                      .store = pathOf(start->store),

@@ -8,6 +8,7 @@
 
 #include <gs/base/JsonNesting.h>
 #include <gs/base/Log.h>
+#include <gs/base/Reaper.h>
 #include <gs/exthost/Hosted.h>
 #include <gs/exthost/InProcess.h>
 #include <gs/input/InputSource.h>
@@ -47,6 +48,7 @@ static_assert(static_cast<int>(ext::InputSlotKind::Stick) == static_cast<int>(ex
 namespace {
 
 constexpr std::string_view kCategory = "extensions";
+constexpr std::chrono::milliseconds kRetiringLimit = std::chrono::seconds(10);
 
 std::filesystem::path pathOf(std::string_view text)
 {
@@ -400,6 +402,28 @@ void releaseClaims(const std::string& holder)
     }
 }
 
+template <typename Retiring>
+void retireModule(const std::shared_ptr<Retiring>& retiring, exthost::Module* done, const std::string& holder,
+                  std::uint64_t loadKey, std::string name)
+{
+    {
+        const std::scoped_lock lock(retiring->mutex);
+        ++retiring->pending;
+    }
+    base::Reaper::shared().retire(
+        [retiring, done, holder, loadKey] {
+            delete done;
+            releaseClaims(holder);
+            HardwareAccess::endNative(loadKey);
+            {
+                const std::scoped_lock lock(retiring->mutex);
+                --retiring->pending;
+            }
+            retiring->done.notify_all();
+        },
+        name);
+}
+
 class EntryServices final : public exthost::HostServices
 {
 public:
@@ -716,6 +740,12 @@ NativeExtensions::~NativeExtensions()
         gone.swap(m_entries);
     }
     gone.clear();
+    m_modules.reset();
+    std::unique_lock lock(m_retiring->mutex);
+    if (!m_retiring->done.wait_for(lock, kRetiringLimit, [this] { return m_retiring->pending == 0; })) {
+        log::warning(kCategory, "{} extension modules were still being destroyed when the extensions stopped",
+                     m_retiring->pending);
+    }
 }
 
 std::vector<std::shared_ptr<NativeExtensions::Entry>> NativeExtensions::entries() const
@@ -768,11 +798,10 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
                                            problem);
         if (module != nullptr) {
             entry->module = std::shared_ptr<exthost::Module>(
-                module.release(), [services, holder, loadKey](exthost::Module* done) {
+                module.release(),
+                [services, holder, loadKey, id = wanted.id, retiring = m_retiring](exthost::Module* done) {
                     services->stop();
-                    delete done;
-                    releaseClaims(holder);
-                    HardwareAccess::endNative(loadKey);
+                    retireModule(retiring, done, holder, loadKey, "the DLL of " + id);
                 });
             slot->set(entry->module);
         }
@@ -911,11 +940,9 @@ std::shared_ptr<NativeExtensions::Entry> NativeExtensions::load(const NativeWant
             exthost::HostedModule::start(std::move(options), problem);
         const bool waiting = hosted != nullptr && !hosted->ready();
         if (hosted != nullptr) {
-            entry->module =
-                std::shared_ptr<exthost::Module>(hosted.release(), [holder, loadKey](exthost::Module* done) {
-                    delete done;
-                    releaseClaims(holder);
-                    HardwareAccess::endNative(loadKey);
+            entry->module = std::shared_ptr<exthost::Module>(
+                hosted.release(), [holder, loadKey, id = wanted.id, retiring = m_retiring](exthost::Module* done) {
+                    retireModule(retiring, done, holder, loadKey, "the extension process of " + id);
                 });
             slot->set(entry->module);
         }

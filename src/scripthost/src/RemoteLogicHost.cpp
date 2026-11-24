@@ -13,6 +13,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <exception>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -359,7 +360,22 @@ bool RemoteLogicHost::Impl::attempt(SandboxMode wanted, std::string& why)
     reader = std::jthread([this, current, pipe = std::move(pipe)]() mutable { readFrom(std::move(pipe), current); });
     Writer hello(Kind::Hello);
     detail::put(hello, detail::HelloMessage{.limits = limits, .services = services != nullptr, .label = options.label});
-    static_cast<void>(out->send(hello.frame()));
+    if (!out->send(hello.frame())) {
+        {
+            const std::scoped_lock lock(mutex);
+            if (process != nullptr) {
+                TerminateProcess(process, kKilledExit);
+                CloseHandle(process);
+                process = nullptr;
+            }
+            if (job != nullptr) {
+                CloseHandle(job);
+                job = nullptr;
+            }
+        }
+        why = "the pipe to the logic sandbox broke before it heard what to run";
+        return false;
+    }
     std::unique_lock lock(mutex);
     changed.wait_for(lock, kReadyWait,
                      [this, current] { return closing || generation != current || ready || !alive; });
@@ -379,12 +395,19 @@ bool RemoteLogicHost::Impl::attempt(SandboxMode wanted, std::string& why)
         if (rate > 0.0) {
             Writer again(Kind::FrameRate);
             again.f64(rate);
-            static_cast<void>(out->send(again.frame()));
+            if (!out->send(again.frame())) {
+                log::warning("logic", "{}: the logic sandbox did not hear the frame rate", options.label);
+            }
         }
         if (!places.empty()) {
             Writer again(Kind::Breakpoints);
             detail::put(again, places);
-            static_cast<void>(out->send(again.frame()));
+            if (!out->send(again.frame())) {
+                log::warning("logic", "{}: the logic sandbox did not hear the breakpoints, so none are set",
+                             options.label);
+                const std::scoped_lock againLock(mutex);
+                breakpoints.clear();
+            }
         }
         return true;
     }
@@ -405,8 +428,8 @@ bool RemoteLogicHost::Impl::attempt(SandboxMode wanted, std::string& why)
 void RemoteLogicHost::Impl::deliver(Outgoing& next, const std::shared_ptr<detail::PipeWriter>& pipe)
 {
     if (!next.load) {
-        if (pipe != nullptr) {
-            static_cast<void>(pipe->send(next.frame));
+        if (pipe != nullptr && !pipe->send(next.frame)) {
+            log::warning("logic", "{}: the logic sandbox did not hear a message", options.label);
         }
         return;
     }
@@ -995,7 +1018,10 @@ void RemoteLogicHost::Impl::emit(const script::Report& report)
     }
     try {
         sink(report);
+    } catch (const std::exception& error) {
+        log::warning("logic", "{}: a report of the logic was lost: {}", options.label, error.what());
     } catch (...) {
+        log::warning("logic", "{}: a report of the logic was lost", options.label);
     }
 }
 

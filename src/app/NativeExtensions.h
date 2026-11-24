@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <filesystem>
 #include <functional>
@@ -221,10 +222,17 @@ private:
 
     static inline std::atomic<NativeExtensions*> s_instance{nullptr};
 
+    struct Retiring {
+        std::mutex mutex;
+        std::condition_variable done;
+        std::size_t pending = 0;
+    };
+
     NativeOptions m_options;
     TouchOptions m_touchOptions;
     std::function<void(const QString& title, const QString& text)> m_noticeSink;
     std::shared_ptr<Shared> m_shared;
+    std::shared_ptr<Retiring> m_retiring = std::make_shared<Retiring>();
     mutable std::mutex m_mutex;
     std::vector<std::shared_ptr<Entry>> m_entries;
     std::unique_ptr<platform::TrayNotice> m_tray;

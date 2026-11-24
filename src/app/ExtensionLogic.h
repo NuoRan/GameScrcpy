@@ -84,6 +84,8 @@ signals:
     void stoppedWorking(const QString& extensionId, const QString& extensionName);
     void logicCrashed(const QString& extensionId, const QString& extensionName, const QString& scriptName,
                       const QString& reason, bool restarted);
+    void logicFailed(const QString& extensionId, const QString& extensionName, const QString& scriptName,
+                     const QString& reason);
 
 private:
     struct Running {
@@ -119,7 +121,7 @@ private:
     void cancelPromptsOn(const QString& serial);
     void eraseDrawings(quint64 run);
     void dropRun(quint64 run);
-    void appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const QString& text);
+    void appStopped(const ExtensionScript& script, ScriptRuntime& runtime, const LogicReport& report);
     void restartApp(const ExtensionScript& script, const QPointer<ScriptRuntime>& crashed);
     void stopExtension(const QString& id, const QString& name);
     [[nodiscard]] std::uint64_t nextGestureOffset();
