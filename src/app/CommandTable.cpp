@@ -1,5 +1,7 @@
 #include "CommandTable.h"
 
+#include <QDebug>
+
 #include <algorithm>
 
 namespace gs::app {
@@ -46,16 +48,28 @@ bool CommandTable::validId(QStringView id)
     return !wordStart && words >= 2;
 }
 
-bool CommandTable::add(Command command)
+CommandTable::Result CommandTable::add(Command command)
 {
-    if (!validId(command.id) || !command.run || find(command.id) != nullptr) {
-        return false;
+    if (!validId(command.id)) {
+        return Result::InvalidId;
+    }
+    if (!command.run) {
+        return Result::NoAction;
+    }
+    if (find(command.id) != nullptr) {
+        return Result::DuplicateId;
     }
     if (!command.enabled) {
         command.enabled = [](const QString&) { return true; };
     }
     m_commands.push_back(std::move(command));
-    return true;
+    return Result::Added;
+}
+
+void CommandTable::recordProblem(QString problem)
+{
+    m_problems.append(std::move(problem));
+    qWarning("command: %s", qUtf8Printable(m_problems.back()));
 }
 
 const Command* CommandTable::find(QStringView id) const
