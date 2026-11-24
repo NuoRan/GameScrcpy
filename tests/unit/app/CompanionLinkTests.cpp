@@ -338,10 +338,10 @@ private:
         if (service.starts_with(shell)) {
             const std::string command = service.substr(shell.size());
             const std::string out = imeReply(command).value_or(replyTo(command));
-            const bool refused = refused(command);
+            const bool turnedDown = refused(command);
             record(command);
-            c.write("OKAY" + shellPacket(refused ? 2 : 1, refused ? refusalOf(command) : out) +
-                    shellPacket(3, std::string(1, refused ? '\1' : '\0')));
+            c.write("OKAY" + shellPacket(turnedDown ? 2 : 1, turnedDown ? refusalOf(command) : out) +
+                    shellPacket(3, std::string(1, turnedDown ? '\1' : '\0')));
             return;
         }
         record("unknown " + service);

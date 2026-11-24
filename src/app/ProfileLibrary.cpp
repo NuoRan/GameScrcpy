@@ -1227,17 +1227,22 @@ void ProfileLibrary::reload()
             changed.append(id);
         }
     };
+    QHash<QString, QVariantMap> wasListed;
+    for (const QVariant& row : m_list) {
+        const QVariantMap map = row.toMap();
+        const QString id = map.value(QStringLiteral("id")).toString();
+        if (!id.isEmpty()) {
+            wasListed.insert(id, map);
+        }
+    }
     for (qsizetype at = 0; at < next.size(); ++at) {
         const QString id = listed.at(at);
-        const auto before = std::ranges::find(m_list, id, [](const QVariant& row) {
-            return row.toMap().value(QStringLiteral("id")).toString();
-        });
-        if (before == m_list.end() || *before != next.at(at)) {
+        const auto before = wasListed.constFind(id);
+        if (before == wasListed.constEnd() || *before != next.at(at).toMap()) {
             touch(id);
         }
     }
-    for (const QVariant& row : m_list) {
-        const QString id = row.toMap().value(QStringLiteral("id")).toString();
+    for (const QString& id : wasListed.keys()) {
         if (!listed.contains(id)) {
             touch(id);
         }

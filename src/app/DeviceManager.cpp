@@ -85,6 +85,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QScreen>
+#include <QSet>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QUrl>
@@ -7405,7 +7406,7 @@ void DeviceManager::refreshRows(const QStringList& changed, bool everything)
     if (!everything && changed.isEmpty()) {
         return;
     }
-    std::set<QString> apps;
+    QSet<QString> apps;
     bool removed = false;
     if (m_library != nullptr) {
         for (const QString& id : changed) {
