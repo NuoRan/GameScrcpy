@@ -1203,7 +1203,8 @@ bool MirrorWindow::handleEscape()
         return false;
     }
     for (const QQuickItem* item = activeFocusItem(); item != nullptr; item = item->parentItem()) {
-        if (item->inherits("QQuickPopupItem")) {
+        const QObject* popup = item->parent();
+        if (popup != nullptr && popup->property("opened").toBool()) {
             return false;
         }
     }
