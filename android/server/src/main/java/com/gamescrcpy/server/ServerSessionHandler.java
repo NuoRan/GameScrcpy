@@ -122,8 +122,10 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         InputController created = null;
         String inputProblem = "";
         try {
-            final InputInjector injector = InputInjector.create(reason -> notice(ErrorCode.INJECTION_DENIED,
-                    "input injection is not permitted (INJECT_EVENTS): " + reason));
+            final InputInjector injector = InputInjector.create(
+                reason -> notice(ErrorCode.INJECTION_DENIED,
+                        "input injection is not permitted (INJECT_EVENTS): " + reason),
+                reason -> notice(NoticeLevel.WARNING, ErrorCode.INJECTION_DENIED, reason));
             final InjectionReports refusals = new InjectionReports(
                     message -> notice(NoticeLevel.WARNING, ErrorCode.INJECTION_DENIED, message),
                     android.os.SystemClock::uptimeMillis);
@@ -252,7 +254,7 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         }
         if (apps != null) {
             capabilities |= Constants.CAPABILITY_APPS;
-            if (input.available() && video.supportsIndependentDisplays()) {
+            if (input.available() && video.supportsIndependentDisplays() && InputInjector.canTargetDisplays()) {
                 capabilities |= Constants.CAPABILITY_INDEPENDENT_DISPLAY;
             }
         }
