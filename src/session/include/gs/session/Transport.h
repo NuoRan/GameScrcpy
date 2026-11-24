@@ -32,6 +32,7 @@ public:
     virtual void drain(std::chrono::steady_clock::time_point deadline) = 0;
     virtual void interrupt() noexcept = 0;
     [[nodiscard]] virtual bool interrupted() const noexcept { return false; }
+    [[nodiscard]] virtual bool writeTimedOut() const noexcept { return false; }
     [[nodiscard]] virtual std::string closedReason() { return {}; }
 };
 

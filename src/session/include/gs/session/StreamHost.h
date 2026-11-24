@@ -33,6 +33,7 @@ public:
     [[nodiscard]] virtual bool readExact(std::span<std::uint8_t> bytes) = 0;
     [[nodiscard]] virtual std::size_t readSome(std::span<std::uint8_t> bytes) = 0;
     [[nodiscard]] virtual bool readTimedOut() const noexcept = 0;
+    [[nodiscard]] virtual bool writeTimedOut() const noexcept = 0;
     [[nodiscard]] virtual bool interrupted() const noexcept = 0;
     [[nodiscard]] virtual std::string closedReason() const = 0;
     virtual void interrupt() noexcept = 0;
@@ -74,6 +75,7 @@ public:
     [[nodiscard]] bool readExact(std::span<std::uint8_t> bytes);
     [[nodiscard]] std::size_t readSome(std::span<std::uint8_t> bytes);
     [[nodiscard]] bool readTimedOut() const noexcept;
+    [[nodiscard]] bool writeTimedOut() const noexcept;
     [[nodiscard]] bool interrupted() const noexcept;
     void interrupt() noexcept;
 
@@ -98,6 +100,7 @@ private:
     std::atomic<std::int64_t> m_readTimeoutMs{0};
     std::atomic<std::int64_t> m_writeTimeoutMs{0};
     std::atomic<bool> m_readTimedOut{false};
+    std::atomic<bool> m_writeTimedOut{false};
 };
 
 [[nodiscard]] std::unique_ptr<ByteStream> sessionEndOf(std::shared_ptr<TransportStream> stream);

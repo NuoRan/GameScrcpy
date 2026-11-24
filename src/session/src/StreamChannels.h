@@ -111,6 +111,8 @@ public:
 
     [[nodiscard]] bool interrupted() const noexcept override { return streamOf(m_stream).interrupted(); }
 
+    [[nodiscard]] bool writeTimedOut() const noexcept override { return streamOf(m_stream).writeTimedOut(); }
+
     [[nodiscard]] std::string closedReason() override { return closedFailure(streamOf(m_stream)).detail; }
 
 private:

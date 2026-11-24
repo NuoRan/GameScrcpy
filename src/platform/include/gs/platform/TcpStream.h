@@ -37,6 +37,7 @@ public:
     [[nodiscard]] IoStatus lastRead() const noexcept { return m_lastRead; }
     [[nodiscard]] IoStatus lastWrite() const noexcept { return m_lastWrite; }
     [[nodiscard]] bool readTimedOut() const noexcept { return m_lastRead == IoStatus::TimedOut; }
+    [[nodiscard]] bool writeTimedOut() const noexcept { return m_lastWrite == IoStatus::TimedOut; }
     [[nodiscard]] bool interrupted() const noexcept { return m_interrupted.load(std::memory_order_acquire); }
 
     void interrupt() noexcept;

@@ -870,7 +870,8 @@ private:
             batch.clear();
             if (!written) {
                 if (!channel.interrupted()) {
-                    std::string text = "the control connection broke while sending";
+                    std::string text = channel.writeTimedOut() ? "the phone did not take the control frames in time"
+                                                               : "the control connection broke while sending";
                     if (const std::string why = channel.closedReason(); !why.empty()) {
                         text += ": " + why;
                     }

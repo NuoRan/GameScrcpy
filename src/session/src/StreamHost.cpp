@@ -48,6 +48,7 @@ public:
     bool readExact(std::span<std::uint8_t> bytes) override { return m_stream->readExact(bytes); }
     std::size_t readSome(std::span<std::uint8_t> bytes) override { return m_stream->readSome(bytes); }
     bool readTimedOut() const noexcept override { return m_stream->readTimedOut(); }
+    bool writeTimedOut() const noexcept override { return m_stream->writeTimedOut(); }
     bool interrupted() const noexcept override { return m_stream->interrupted(); }
     std::string closedReason() const override { return m_stream->reason(); }
     void interrupt() noexcept override { m_stream->interrupt(); }
@@ -183,6 +184,7 @@ void TransportStream::setWriteTimeout(std::chrono::milliseconds timeout) noexcep
 bool TransportStream::writeAll(std::span<const std::uint8_t> bytes)
 {
     const std::lock_guard writing(m_writeMutex);
+    m_writeTimedOut.store(false, std::memory_order_relaxed);
     while (!bytes.empty()) {
         const std::span<const std::uint8_t> chunk = bytes.first(std::min(bytes.size(), kChunkBytes));
         std::uint64_t seen = 0;
@@ -209,7 +211,11 @@ bool TransportStream::writeAll(std::span<const std::uint8_t> bytes)
         }
         const auto ready = [&] { return m_interrupted || m_state != State::Open || m_writable != seen; };
         const std::chrono::milliseconds timeout(m_writeTimeoutMs.load(std::memory_order_relaxed));
-        if (!waitWithin(m_changed, lock, timeout, ready) || m_interrupted || m_state != State::Open) {
+        if (!waitWithin(m_changed, lock, timeout, ready)) {
+            m_writeTimedOut = true;
+            return false;
+        }
+        if (m_interrupted || m_state != State::Open) {
             return false;
         }
     }
@@ -257,6 +263,11 @@ std::size_t TransportStream::readSome(std::span<std::uint8_t> bytes)
 bool TransportStream::readTimedOut() const noexcept
 {
     return m_readTimedOut.load(std::memory_order_relaxed);
+}
+
+bool TransportStream::writeTimedOut() const noexcept
+{
+    return m_writeTimedOut.load(std::memory_order_relaxed);
 }
 
 bool TransportStream::interrupted() const noexcept
