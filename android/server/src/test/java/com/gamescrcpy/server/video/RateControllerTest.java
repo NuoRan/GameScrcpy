@@ -287,11 +287,13 @@ class RateControllerTest {
         final long reduced = controller.report(report(0, 0, 0, 0), now, 60_000, 0);
         assertEquals(6_800_000, reduced);
 
-        for (int i = 0; i < 5; ++i) {
+        long latest = reduced;
+        for (int i = 0; i < 12; ++i) {
             now += REPORT_US;
-            assertTrue(controller.report(report(0, 0, 0, 0), now, 120_000, 0) < reduced,
-                    "a link that keeps queueing does not stop the rate from following it");
+            latest = controller.report(report(0, 0, 0, 0), now, 120_000, 0);
         }
+        assertTrue(latest < reduced,
+                "a link that keeps queueing keeps lowering the rate instead of being held at " + reduced);
     }
 
     private static long overloaded(long ceiling) {

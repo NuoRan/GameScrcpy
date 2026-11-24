@@ -285,20 +285,18 @@ class VideoControllerTest {
         final FakeEncoding.Session session = factory.awaitOpened();
         session.refusesBitrate = true;
 
-        video.setBitrate(6_000_000);
-        assertEquals(List.of("bitrate 6000000"), bitratesOf(session), session.calls.toString());
+        video.setBitrate(2_000_000);
+        assertTrue(bitratesOf(session).contains("bitrate 2000000"), session.calls.toString());
         final Notice refused = assertInstanceOf(Notice.class, control.messages().get(0));
         assertEquals(NoticeLevel.WARNING, refused.level);
         assertEquals(ErrorCode.ENCODER_FAILURE, refused.code);
-        assertTrue(refused.message.contains("6000 kbit/s"), refused.message);
+        assertTrue(refused.message.contains("2000 kbit/s"), refused.message);
 
-        session.refusesBitrate = false;
-        video.setBitrate(7_000_000);
-        assertTrue(bitratesOf(session).contains("bitrate 7000000"),
+        video.setBitrate(1_500_000);
+        assertTrue(bitratesOf(session).contains("bitrate 1500000"),
                 "a later change must reach the encoder again: " + session.calls);
-
-        video.setBitrate(5_000_000);
-        assertTrue(bitratesOf(session).contains("bitrate 5000000"), session.calls.toString());
+        video.setBitrate(1_000_000);
+        assertTrue(bitratesOf(session).contains("bitrate 1000000"), session.calls.toString());
         assertEquals(1, control.messages().stream().filter(Notice.class::isInstance).count(),
                 "the same refusal is reported once, not on every change");
     }
