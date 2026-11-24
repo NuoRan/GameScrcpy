@@ -34,6 +34,7 @@ TEST_CASE("R11: a health record that cannot be written says so, and trying again
     REQUIRE(health.find("gstest.board") != nullptr);
     CHECK(health.saveProblem() == app::SaveProblem::None);
 
+    REQUIRE(std::filesystem::remove(file));
     std::filesystem::create_directories(file);
     health.record("gstest.board", crash(kStart + 1s));
     CHECK(health.saveProblem() != app::SaveProblem::None);

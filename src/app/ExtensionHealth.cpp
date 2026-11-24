@@ -198,8 +198,11 @@ void ExtensionHealth::record(std::string_view id, HealthEvent event)
         }
         next.records.erase(oldest);
     }
-    if (m_store != nullptr && !m_store->update(next)) {
-        return;
+    if (m_store != nullptr) {
+        if (!m_store->update(next)) {
+            return;
+        }
+        m_store->flush();
     }
     m_records = std::move(next.records);
 }
@@ -215,8 +218,11 @@ void ExtensionHealth::clearOff(std::string_view id)
     if (found->second.events.empty()) {
         next.records.erase(found);
     }
-    if (m_store != nullptr && !m_store->update(next)) {
-        return;
+    if (m_store != nullptr) {
+        if (!m_store->update(next)) {
+            return;
+        }
+        m_store->flush();
     }
     m_records = std::move(next.records);
 }
@@ -232,8 +238,11 @@ void ExtensionHealth::clear(std::string_view id)
     if (!found->second.off) {
         next.records.erase(found);
     }
-    if (m_store != nullptr && !m_store->update(next)) {
-        return;
+    if (m_store != nullptr) {
+        if (!m_store->update(next)) {
+            return;
+        }
+        m_store->flush();
     }
     m_records = std::move(next.records);
 }
@@ -272,8 +281,8 @@ SaveProblem ExtensionHealth::saveProblem() const
 
 void ExtensionHealth::retrySave()
 {
-    if (m_store != nullptr) {
-        m_store->retry();
+    if (m_store != nullptr && m_store->retry()) {
+        m_store->flush();
     }
 }
 

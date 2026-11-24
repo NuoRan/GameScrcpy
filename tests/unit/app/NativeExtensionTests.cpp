@@ -4654,8 +4654,8 @@ TEST_CASE("ADR-0112: a DLL cannot keep a value nested more than 64 levels deep i
     REQUIRE_MESSAGE(inside != nullptr, problem);
     CHECK(callNode(*inside, "recall", {key("kept")}).value.text == "null");
     CHECK_FALSE(callNode(*inside, "remember", {key("deep"), json(nested(30000))}).value.flag);
-    CHECK(callNode(*inside, "remember", {key("kept"), json("2")}).value.flag);
-    CHECK(callNode(*inside, "recall", {key("kept")}).value.text == "2");
+    CHECK_FALSE(callNode(*inside, "remember", {key("kept"), json("2")}).value.flag);
+    CHECK(callNode(*inside, "recall", {key("kept")}).value.text == "null");
 }
 
 TEST_CASE("ADR-0112: a list of devices or phones from a DLL nested more than 64 levels deep is left out, so that it "

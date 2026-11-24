@@ -665,6 +665,7 @@ struct HostedModule::Impl {
             const bool readable = in.info(described) && in.done();
             bool restarted = false;
             bool late = false;
+            std::uint64_t readyAs = 0;
             {
                 const std::scoped_lock lock(mutex);
                 if (state != State::Starting && state != State::Restarting) {
@@ -685,7 +686,7 @@ struct HostedModule::Impl {
                     }
                     everReady = true;
                     state = State::Ready;
-                    ++generation;
+                    readyAs = ++generation;
                 }
             }
             changed.notify_all();
@@ -694,6 +695,13 @@ struct HostedModule::Impl {
             }
             if (late && options.ready) {
                 options.ready();
+            }
+            if (readyAs != 0) {
+                {
+                    const std::scoped_lock lock(mutex);
+                    announced = std::max(announced, readyAs);
+                }
+                changed.notify_all();
             }
             return;
         }
@@ -1560,6 +1568,7 @@ struct HostedModule::Impl {
     int crashCount = 0;
     std::map<std::uint64_t, StepOutput> stepAnswers;
     std::uint64_t generation = 0;
+    std::uint64_t announced = 0;
     detail::StepWatch steps;
     detail::StepWatch slowCalls;
     std::uint64_t nextInstance = 0;
@@ -2066,10 +2075,12 @@ int HostedModule::crashes() const
 bool HostedModule::waitReady(std::chrono::milliseconds limit) const
 {
     std::unique_lock lock(m_impl->mutex);
-    m_impl->changed.wait_for(lock, limit, [this] {
-        return m_impl->state == Impl::State::Ready || m_impl->state == Impl::State::Stopped;
-    });
-    return m_impl->state == Impl::State::Ready;
+    const auto announcedReady = [this] {
+        return m_impl->state == Impl::State::Ready && m_impl->announced == m_impl->generation;
+    };
+    m_impl->changed.wait_for(lock, limit,
+                             [this, &announcedReady] { return announcedReady() || m_impl->state == Impl::State::Stopped; });
+    return announcedReady();
 }
 
 bool HostedModule::ready() const
