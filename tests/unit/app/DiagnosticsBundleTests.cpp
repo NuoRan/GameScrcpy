@@ -399,6 +399,40 @@ TEST_CASE("ADR-0112: the bundle holds the list of extensions and the newest cras
     CHECK(found[3].data.find("native.dll+0x10") != std::string::npos);
 }
 
+TEST_CASE("R11: a file the bundle could not read, or left out for its size, is named in the bundle")
+{
+    const TemporaryDirectory directory;
+    const std::filesystem::path data = directory.path();
+    write(data / "logs" / "gamescrcpy.log", "one line\n");
+    write(data / "settings.json", "{}\n");
+    {
+        std::ofstream big(data / "huge.log", std::ios::binary);
+        big << std::string(diagnostics::kLargestFile + 16, 'x');
+    }
+    const Sources sources{.system = "GameScrcpy 2.1.0\n",
+                          .devices = "Pixel 7\n",
+                          .settings = {data / "settings.json", data / "absent.json"},
+                          .logs = data / "logs",
+                          .crash = std::nullopt};
+    const std::vector<Entry> found = entries(sources, secretsForTests());
+    const auto missing = std::ranges::find(found, std::string("missing.txt"), &Entry::name);
+    REQUIRE(missing != found.end());
+    CHECK(missing->data.find("settings/absent.json: missing") != std::string::npos);
+    CHECK(missing->data.find("logs/huge.log: too large, left out") != std::string::npos);
+    CHECK(missing->data.find("logs/gamescrcpy.log") == std::string::npos);
+
+    Sources unreadable = sources;
+    unreadable.logs = data / "logs" / "gone";
+    const std::vector<Entry> second = entries(unreadable, secretsForTests());
+    const auto listed = std::ranges::find(second, std::string("missing.txt"), &Entry::name);
+    REQUIRE(listed != second.end());
+    CHECK(listed->data.find("logs: the folder cannot be read") != std::string::npos);
+
+    Sources clean{.system = "GameScrcpy 2.1.0\n", .devices = "Pixel 7\n", .settings = {}, .logs = data / "logs"};
+    const std::vector<Entry> third = entries(clean, secretsForTests());
+    CHECK(std::ranges::find(third, std::string("missing.txt"), &Entry::name) == third.end());
+}
+
 TEST_CASE("the device list names each device with its details, state and latest metrics (REL-009)")
 {
     QStandardItemModel model;
