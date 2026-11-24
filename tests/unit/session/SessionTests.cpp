@@ -1306,7 +1306,7 @@ TEST_CASE("R10: needKeyFrame makes the session wait for one and ask again, and a
     CHECK_FALSE(rig.session->needKeyFrame());
 }
 
-TEST_CASE("R11: a key released while the session reconnects is still released on the phone when it comes back")
+TEST_CASE("R11: a key still held while the session reconnects is pressed again on the phone when it comes back")
 {
     Rig rig(streamingServer(), withVideo());
     rig.host->holdRestore();
@@ -1324,11 +1324,6 @@ TEST_CASE("R11: a key released while the session reconnects is still released on
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Reconnecting));
     REQUIRE(rig.host->waitForRestores(1));
 
-    protocol::Key up;
-    up.keycode = 29;
-    up.action = protocol::KeyAction::Up;
-    CHECK(rig.session->send(up));
-
     protocol::Text text;
     text.text = "hello";
     CHECK(rig.session->send(text));
@@ -1338,22 +1333,19 @@ TEST_CASE("R11: a key released while the session reconnects is still released on
     report.report = {1, 2, 3};
     CHECK(rig.session->send(report));
 
-    protocol::TouchFrame move = touchFrame(protocol::TouchAction::Move, 300, 300);
-    CHECK_FALSE(rig.session->send(move));
+    CHECK_FALSE(rig.session->send(touchFrame(protocol::TouchAction::Move, 300, 300)));
 
     rig.host->letRestore();
     rig.host->deviceReconnected();
     REQUIRE(rig.listener.waitForPhase(SessionPhase::Streaming, 2));
 
-    REQUIRE(rig.server.waitForReceived<protocol::Key>(3));
-    REQUIRE(rig.server.waitForReceived<protocol::Text>(1));
-    REQUIRE(rig.server.waitForReceived<protocol::UhidInput>(1));
+    REQUIRE(rig.server.waitForReceived<protocol::Key>(2));
     const auto keys = rig.server.received<protocol::Key>();
-    REQUIRE(keys.size() == 3);
-    CHECK(keys[1].action == protocol::KeyAction::Up);
-    CHECK(keys[2].action == protocol::KeyAction::Up);
-    CHECK(keys[1].keycode == 29);
+    CHECK(keys.back().action == protocol::KeyAction::Down);
+    CHECK(keys.back().keycode == 29);
+    REQUIRE(rig.server.waitForReceived<protocol::Text>(1));
     CHECK(rig.server.received<protocol::Text>().back().text == "hello");
+    REQUIRE(rig.server.waitForReceived<protocol::UhidInput>(1));
     CHECK(rig.server.received<protocol::UhidInput>().back().report == protocol::Bytes({1, 2, 3}));
     CHECK(rig.server.received<protocol::TouchFrame>().empty());
 

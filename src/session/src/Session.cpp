@@ -294,6 +294,52 @@ public:
         }
     }
 
+    void keepUnsentLocked()
+    {
+        std::size_t at = 0;
+        while (at + protocol::kFrameHeaderSize <= m_outgoing.size()) {
+            const std::span<const std::uint8_t> rest(m_outgoing.data() + at, m_outgoing.size() - at);
+            const auto header = protocol::decodeFrameHeader(protocol::FrameContext::Control,
+                                                            protocol::Direction::ToServer,
+                                                            rest.first(protocol::kFrameHeaderSize));
+            if (!header) {
+                return;
+            }
+            const std::size_t total = protocol::kFrameHeaderSize + static_cast<std::size_t>(header->length);
+            if (total > rest.size()) {
+                return;
+            }
+            const auto type = static_cast<protocol::MessageType>(header->type);
+            if (type == protocol::MessageType::Key || type == protocol::MessageType::Text ||
+                type == protocol::MessageType::UhidInput || type == protocol::MessageType::UhidDestroy) {
+                const auto decoded = protocol::decodeToServerPayload(header->type,
+                                                                    rest.subspan(protocol::kFrameHeaderSize,
+                                                                                 header->length));
+                if (decoded) {
+                    keepLocked(keepOfMessage(*decoded), rest.first(total));
+                }
+            }
+            at += total;
+        }
+    }
+
+    [[nodiscard]] static SendKeep keepOfMessage(const protocol::ToServerMessage& message) noexcept
+    {
+        if (const auto* key = std::get_if<protocol::Key>(&message)) {
+            return Session::keepOf(*key);
+        }
+        if (const auto* text = std::get_if<protocol::Text>(&message)) {
+            return Session::keepOf(*text);
+        }
+        if (const auto* input = std::get_if<protocol::UhidInput>(&message)) {
+            return Session::keepOf(*input);
+        }
+        if (const auto* destroy = std::get_if<protocol::UhidDestroy>(&message)) {
+            return Session::keepOf(*destroy);
+        }
+        return {};
+    }
+
     void dropKeptLocked()
     {
         m_keptKeys.clear();
@@ -628,6 +674,7 @@ private:
         {
             const std::lock_guard lock(m_sendMutex);
             m_sendable = false;
+            keepUnsentLocked();
             m_outgoing.clear();
             m_moveQueuedUs = 0;
         }
