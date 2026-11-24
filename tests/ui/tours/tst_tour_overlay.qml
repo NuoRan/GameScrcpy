@@ -14,7 +14,7 @@ Item {
 
         property var seen: []
         property bool toursQuiet: false
-        property bool toursBusy: false
+        property int toursRunning: 0
         property int postponed: 0
         property bool welcomeDue: true
 
@@ -108,7 +108,7 @@ Item {
             test.placedAtStart = -1
             store.seen = []
             store.toursQuiet = false
-            store.toursBusy = false
+            store.toursRunning = 0
             store.postponed = 0
             store.welcomeDue = true
             spot.x = 40
@@ -612,22 +612,30 @@ Item {
         }
 
         function test_R11_aPageTourStaysQuietWhileTheWholeAppTourRuns() {
-            store.toursBusy = true
+            store.toursRunning = 1
             overlay.startWhen = true
             wait(20)
             verify(!overlay.running)
             compare(store.seen, [])
 
-            store.toursBusy = false
+            store.toursRunning = 0
             tryVerify(() => overlay.running)
         }
 
         function test_R11_theWholeAppTourIsNotHushedByARunningPageTour() {
             overlay.wholeApp = true
-            store.toursBusy = true
+            store.toursRunning = 1
             overlay.startWhen = true
             tryVerify(() => overlay.running)
             verify(overlay.visible)
+        }
+
+        function test_R11_theWholeAppTourSaysItIsRunningAndStopsWhenItEnds() {
+            overlay.wholeApp = true
+            overlay.start()
+            compare(store.toursRunning, 1)
+            overlay.skip()
+            compare(store.toursRunning, 0)
         }
 
         function test_R11_theCardShowsTheChapterTheTipAndTheArt() {

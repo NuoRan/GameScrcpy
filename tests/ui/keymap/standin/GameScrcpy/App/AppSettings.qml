@@ -4,7 +4,7 @@ import QtQuick
 
 QtObject {
     property bool toursQuiet: false
-    property bool toursBusy: false
+    property int toursRunning: 0
     property bool welcomeTourDue: false
     property var values: ({})
 

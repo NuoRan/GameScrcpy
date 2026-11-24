@@ -51,7 +51,7 @@ Item {
     readonly property bool shown: tour.running && tour.visible
     readonly property bool quiet: tour.settings !== null
                                   && (tour.settings.toursQuiet === true
-                                      || (tour.wholeApp !== true && tour.settings.toursBusy === true))
+                                      || (tour.wholeApp !== true && tour.settings.toursRunning > 0))
     readonly property bool hostShown: tour.parent !== null && tour.parent.visible && tour.width > 0
                                       && tour.height > 0
     readonly property bool waitingForClick: tour.current !== null && tour.current.waitForClick === true
@@ -277,8 +277,12 @@ Item {
     function startAt(index: int) {
         if (tour.steps.length === 0)
             return
-        if (!tour.running)
+        if (!tour.running) {
+            const wanted = index
             tour.start()
+            tour.step = Math.max(0, Math.min(wanted, tour.stepCount - 1))
+            return
+        }
         tour.step = Math.max(0, Math.min(index, tour.stepCount - 1))
     }
 
@@ -422,8 +426,9 @@ Item {
     onRunningChanged: {
         if (!tour.running)
             tour.contentsOpen = false
-        if (tour.settings !== null && tour.wholeApp)
-            tour.settings.toursBusy = tour.running
+        if (tour.settings === null || tour.wholeApp !== true)
+            return
+        tour.settings.toursRunning = Math.max(0, tour.settings.toursRunning + (tour.running ? 1 : -1))
     }
     Component.onCompleted: tour.offer()
 

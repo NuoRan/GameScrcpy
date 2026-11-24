@@ -822,6 +822,32 @@ TEST_CASE("R11: seeing the whole-app tour is remembered, and seeing it again is 
     }
 }
 
+TEST_CASE("R11: a running tour is counted so that page tours wait for it, and that is not saved")
+{
+    const TemporaryDirectory directory;
+    {
+        int changes = 0;
+        AppSettings settings(directory.path());
+        QObject::connect(&settings, &AppSettings::toursRunningChanged, &settings, [&changes] { ++changes; });
+        CHECK(settings.toursRunning() == 0);
+        settings.setToursRunning(1);
+        CHECK(settings.toursRunning() == 1);
+        CHECK(changes == 1);
+        settings.setToursRunning(1);
+        CHECK(changes == 1);
+        settings.setToursRunning(0);
+        CHECK(settings.toursRunning() == 0);
+        CHECK(changes == 2);
+        settings.setToursRunning(-3);
+        CHECK(settings.toursRunning() == 0);
+        CHECK(changes == 2);
+    }
+    {
+        AppSettings settings(directory.path());
+        CHECK(settings.toursRunning() == 0);
+    }
+}
+
 TEST_CASE("ADR-0110: tours keep quiet while the setup guide or a dialog is open, and that is not saved")
 {
     const TemporaryDirectory directory;

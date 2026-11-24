@@ -900,13 +900,14 @@ void AppSettings::setToursQuiet(bool quiet)
     emit toursQuietChanged();
 }
 
-void AppSettings::setToursBusy(bool busy)
+void AppSettings::setToursRunning(int running)
 {
-    if (busy == m_toursBusy) {
+    const int count = std::max(0, running);
+    if (count == m_toursRunning) {
         return;
     }
-    m_toursBusy = busy;
-    emit toursBusyChanged();
+    m_toursRunning = count;
+    emit toursRunningChanged();
 }
 
 bool AppSettings::welcomeTourDue() const
