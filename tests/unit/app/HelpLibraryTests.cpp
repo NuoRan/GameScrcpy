@@ -919,33 +919,49 @@ TEST_CASE("ADR-0112: an extension's help is read in time that grows with its len
     AppSettings settings(data.path().toStdWString());
     REQUIRE(settings.setValue(kLanguage, kEnglish));
     HelpLibrary help(settings, root.path());
-    constexpr qsizetype kRun = 200'000;
-    const QStringList texts{
-        QString(kRun, u'[') + QStringLiteral("]x(\n"),
-        QString(kRun, u'[') + QStringLiteral("]x [see](help:apples)\n"),
-        QStringLiteral("](").repeated(kRun / 2) + u'\n',
-        QString(kRun, QChar(0x201C)) + u'\n',
-        QStringLiteral("<kbd>").repeated(kRun / 5) + u'\n',
-        QStringLiteral("| Keys | Does |\n|---|---|\n| ") + QStringLiteral("<kbd>").repeated(kRun / 5) +
-            QStringLiteral(" | x |\n"),
-        QStringLiteral("## a") + QString(kRun, u' ') + QStringLiteral("b\n"),
-        QStringLiteral("## a ") + QStringLiteral("{}").repeated(kRun / 2) + u'\n',
-        QStringLiteral("```") + QString(kRun, u' ') + QStringLiteral("!\n"),
-        QStringLiteral("| a |\n|---") + QString(kRun, u' ') + QStringLiteral("x\n")};
-    std::vector<gs::app::ExtensionHelp> topics;
-    for (qsizetype index = 0; index < texts.size(); ++index) {
-        topics.push_back({.extension = QStringLiteral("mallory.slow"),
-                          .extensionName = QStringLiteral("Slow"),
-                          .id = QStringLiteral("t%1").arg(index),
-                          .titles = {{kEnglish, QStringLiteral("Slow %1").arg(index)}},
-                          .texts = {{kEnglish, texts[index]}}});
-    }
+    const auto timeOne = [&help](qsizetype index, qsizetype run) {
+        const auto textOf = [](qsizetype at, qsizetype size) {
+            return QStringList{
+                QString(size, u'[') + QStringLiteral("]x(\n"),
+                QString(size, u'[') + QStringLiteral("]x [see](help:apples)\n"),
+                QStringLiteral("](").repeated(size / 2) + u'\n',
+                QString(size, QChar(0x201C)) + u'\n',
+                QStringLiteral("<kbd>").repeated(size / 5) + u'\n',
+                QStringLiteral("| Keys | Does |\n|---|---|\n| ") + QStringLiteral("<kbd>").repeated(size / 5) +
+                    QStringLiteral(" | x |\n"),
+                QStringLiteral("## a") + QString(size, u' ') + QStringLiteral("b\n"),
+                QStringLiteral("## a ") + QStringLiteral("{}").repeated(size / 2) + u'\n',
+                QStringLiteral("```") + QString(size, u' ') + QStringLiteral("!\n"),
+                QStringLiteral("| a |\n|---") + QString(size, u' ') + QStringLiteral("x\n")}[at];
+        };
+        std::vector<gs::app::ExtensionHelp> topics;
+        for (qsizetype at = 0; at < 10; ++at) {
+            const QString text = at == index ? textOf(index, run) : textOf(at, 16);
+            topics.push_back({.extension = QStringLiteral("mallory.slow"),
+                              .extensionName = QStringLiteral("Slow"),
+                              .id = QStringLiteral("t%1").arg(at),
+                              .titles = {{kEnglish, QStringLiteral("Slow %1").arg(at)}},
+                              .texts = {{kEnglish, text}}});
+        }
+        QElapsedTimer timer;
+        timer.start();
+        help.setExtensionTopics(std::move(topics));
+        return timer.nsecsElapsed() / 1000;
+    };
     CHECK_FALSE(help.contents().isEmpty());
     REQUIRE(help.loaded());
-    QElapsedTimer timer;
-    timer.start();
-    help.setExtensionTopics(std::move(topics));
-    CHECK(timer.elapsed() < 2000);
+    static_cast<void>(timeOne(0, 1'000));
+    const char* const names[] = {"brackets", "brackets with a link", "closing brackets", "quotes", "keys",
+                                 "keys in a table", "heading spaces", "heading braces", "a fence", "a table"};
+    for (qsizetype index = 0; index < 10; ++index) {
+        const qint64 quarterUs = timeOne(index, 12'500);
+        const qint64 wholeUs = timeOne(index, 50'000);
+        CAPTURE(names[index]);
+        CAPTURE(quarterUs);
+        CAPTURE(wholeUs);
+        REQUIRE(quarterUs > 0);
+        CHECK(wholeUs < 8 * quarterUs + 3'000);
+    }
     CHECK(help.contains(QStringLiteral("ext/mallory.slow/t9")));
 
     const QVariantList blocks =
