@@ -122,15 +122,11 @@ Window {
         if (extensionsNotice.list.length === 0)
             return
         root.extensionsNoticeWanted = true
-        Qt.callLater(root.maybeShowExtensionsNotice)
+        root.maybeShowExtensionsNotice()
     }
 
     function maybeShowExtensionsNotice() {
-        if (!root.extensionsNoticeWanted || extensionsNotice.visible)
-            return
-        if (setupGuide.visible || sponsorDialog.visible || commandPalette.visible || about.visible
-                || disclaimerDialog.visible || installDialog.visible || bundleDialog.visible
-                || recordingDialog.visible)
+        if (!root.extensionsNoticeWanted || ModalStack.anyOpenIn(root))
             return
         root.extensionsNoticeWanted = false
         extensionsNotice.open()
@@ -299,9 +295,7 @@ Window {
     Binding {
         target: AppSettings
         property: "toursQuiet"
-        value: setupGuide.visible || sponsorDialog.visible || commandPalette.visible || about.visible
-               || disclaimerDialog.visible || installDialog.visible || bundleDialog.visible
-               || recordingDialog.visible || extensionsNotice.visible
+        value: ModalStack.anyOpenIn(root)
     }
 
     Binding {
@@ -996,7 +990,6 @@ Window {
         id: commandPalette
 
         backdrop: panel
-        onClosed: root.maybeShowExtensionsNotice()
     }
 
     Dialog {
@@ -1060,7 +1053,6 @@ Window {
         rejectText: ""
         alternativeText: qsTr("Sponsor")
         onAlternativeChosen: Qt.openUrlExternally(AppInfo.sponsorUrl)
-        onClosed: root.maybeShowExtensionsNotice()
 
         Column {
             width: parent.width
@@ -1117,19 +1109,14 @@ Window {
             else if (AppSettings.sponsorMilestone > 0)
                 Qt.callLater(sponsorDialog.ask, AppSettings.sponsorMilestone)
         }
-        onClosed: root.maybeShowExtensionsNotice()
     }
 
     GuideOverlay {
         id: setupGuide
-
-        onClosed: root.maybeShowExtensionsNotice()
     }
 
     SponsorDialog {
         id: sponsorDialog
-
-        onClosed: root.maybeShowExtensionsNotice()
     }
 
     Dialog {
@@ -1162,14 +1149,10 @@ Window {
 
     InstallDialog {
         id: installDialog
-
-        onClosed: root.maybeShowExtensionsNotice()
     }
 
     BundleDialog {
         id: bundleDialog
-
-        onClosed: root.maybeShowExtensionsNotice()
     }
 
     RecordingDialog {
@@ -1177,7 +1160,6 @@ Window {
 
         objectName: "recordingDialog"
         onNotified: message => root.notify(message, "bad")
-        onClosed: root.maybeShowExtensionsNotice()
     }
 
     ExtensionCompatibilityDialog {
@@ -1300,6 +1282,14 @@ Window {
 
         function onToursQuietChanged() {
             Qt.callLater(root.playWaitingTour)
+        }
+    }
+
+    Connections {
+        target: ModalStack
+
+        function onLayersChanged() {
+            root.maybeShowExtensionsNotice()
         }
     }
 

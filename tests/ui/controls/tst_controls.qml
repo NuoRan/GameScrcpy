@@ -1764,6 +1764,67 @@ Item {
             tryVerify(() => !actionToast.visible)
         }
 
+        function test_R11_aDialogRegistersItselfWhileItIsOpen() {
+            compare(ModalStack.openCount, 0)
+            const first = createTemporaryQmlObject('import GameScrcpy.Controls\nDialog { title: "One" }', root)
+            const second = createTemporaryQmlObject('import GameScrcpy.Controls\nDialog { title: "Two" }', root)
+            first.open()
+            tryVerify(() => first.opened)
+            compare(ModalStack.openCount, 1)
+            verify(ModalStack.anyOpen)
+            second.open()
+            tryVerify(() => second.opened)
+            compare(ModalStack.openCount, 2)
+            first.close()
+            tryVerify(() => !first.visible)
+            compare(ModalStack.openCount, 1)
+            second.close()
+            tryVerify(() => !second.visible)
+            compare(ModalStack.openCount, 0)
+            verify(!ModalStack.anyOpen)
+            first.destroy()
+            second.destroy()
+        }
+
+        function test_R11_theRegistryTellsWhichWindowHasALayer() {
+            const dialog = createTemporaryQmlObject('import GameScrcpy.Controls\nDialog { title: "Mine" }', root)
+            dialog.open()
+            tryVerify(() => dialog.opened)
+            verify(ModalStack.anyOpenIn(root.Window.window))
+            verify(!ModalStack.anyOpenIn(null))
+            compare(ModalStack.openCountIn(root.Window.window), 1)
+            dialog.close()
+            tryVerify(() => !dialog.visible)
+            verify(!ModalStack.anyOpenIn(root.Window.window))
+            dialog.destroy()
+        }
+
+        function test_R11_theRegistryAnnouncesEveryChange() {
+            const spy = createTemporaryQmlObject('import QtTest\nSignalSpy { signalName: "layersChanged" }', root)
+            spy.target = ModalStack
+            const only = createTemporaryQmlObject('import GameScrcpy.Controls\nDialog { title: "Only" }', root)
+            only.open()
+            tryVerify(() => only.opened)
+            compare(spy.count, 1)
+            only.close()
+            tryVerify(() => !only.visible)
+            compare(spy.count, 2)
+            only.destroy()
+            spy.destroy()
+        }
+
+        function test_R11_theRegistryCountsEachLayerOnce() {
+            const dialog = createTemporaryQmlObject('import GameScrcpy.Controls\nDialog { title: "Twice" }', root)
+            dialog.open()
+            tryVerify(() => dialog.opened)
+            compare(ModalStack.openCount, 1)
+            dialog.close()
+            tryVerify(() => !dialog.visible)
+            compare(ModalStack.openCount, 0)
+            verify(!ModalStack.anyOpen)
+            dialog.destroy()
+        }
+
         function test_dialogRejectsOnEscapeAndAcceptsOnItsButton() {
             dialog.open()
             tryVerify(() => dialog.opened)

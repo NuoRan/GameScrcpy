@@ -130,6 +130,12 @@ T.Popup {
     padding: 0
     closePolicy: T.Popup.CloseOnEscape
     onClosed: AppSettings.markSetupGuideShown()
+    onVisibleChanged: {
+        if (guide.visible)
+            ModalStack.hold(guide)
+        else
+            ModalStack.release(guide)
+    }
 
     Timer {
         interval: Theme.motion.guideStep

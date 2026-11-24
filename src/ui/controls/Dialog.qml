@@ -30,6 +30,12 @@ T.Dialog {
     modal: true
     focus: true
     closePolicy: T.Popup.CloseOnEscape
+    onVisibleChanged: {
+        if (control.visible)
+            ModalStack.hold(control)
+        else
+            ModalStack.release(control)
+    }
     horizontalPadding: Theme.space.xxl
     topPadding: Theme.space.md
     bottomPadding: 0

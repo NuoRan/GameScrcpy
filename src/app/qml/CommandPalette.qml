@@ -210,6 +210,12 @@ T.Popup {
     modal: true
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    onVisibleChanged: {
+        if (commandPalette.visible)
+            ModalStack.hold(commandPalette)
+        else
+            ModalStack.release(commandPalette)
+    }
 
     onAboutToShow: {
         input.clear()
