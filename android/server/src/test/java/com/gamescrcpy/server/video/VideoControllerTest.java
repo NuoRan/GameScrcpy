@@ -27,6 +27,7 @@ import com.gamescrcpy.server.device.DisplaySnapshot;
 import com.gamescrcpy.server.transport.Connection;
 import com.gamescrcpy.server.transport.StreamEndpoint;
 import com.gamescrcpy.server.video.FakeEncoding.Script;
+import com.gamescrcpy.server.wrappers.PlatformException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -355,6 +356,7 @@ class VideoControllerTest {
         final List<String> calls = java.util.Collections.synchronizedList(new ArrayList<>());
         final java.util.Map<Integer, DisplaySnapshot> shown = new java.util.concurrent.ConcurrentHashMap<>();
         int nextId = 7;
+        volatile boolean refusesResize;
 
         @Override
         public synchronized int create(int width, int height, int densityDpi) {
@@ -365,8 +367,12 @@ class VideoControllerTest {
         }
 
         @Override
-        public void resize(int displayId, int width, int height, int densityDpi) {
+        public void resize(int displayId, int width, int height, int densityDpi) throws PlatformException {
+            if (refusesResize) {
+                throw new PlatformException("the system refused the " + width + "x" + height + " size");
+            }
             calls.add("resize " + displayId + " " + width + "x" + height + " " + densityDpi);
+            shown.put(displayId, snapshot(displayId, width, height, 0, densityDpi));
         }
 
         @Override
@@ -522,6 +528,35 @@ class VideoControllerTest {
                 VideoController.independentSize(1220, 2712, 480, 0));
         assertEquals(new VideoController.IndependentSize(864, 1920, 340),
                 VideoController.independentSize(1220, 2712, 480, 1920));
+    }
+
+    @Test
+    void r11AnIndependentDisplayFollowsTheSizeTheEncoderActuallyMakes() throws Exception {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(0, 0, 0));
+        assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls));
+        factory.fail("the display size is refused").then(new Script().frame(1, true, 0x65));
+        final Pipe pipe = new Pipe();
+        apps.videoChannelOpened(new StreamEndpoint(pipe));
+        final VideoSessionInfo info = assertInstanceOf(VideoSessionInfo.class, pipe.nextPacket().session);
+        assertEquals("864x1920", info.frameWidth + "x" + info.frameHeight);
+        assertEquals("resize 7 864x1920 420", screens.calls.get(screens.calls.size() - 1),
+                "the display follows the picture size the encoder made");
+        apps.close();
+    }
+
+    @Test
+    void r11ARefusedResizeKeepsTheRecordedDisplaySize() {
+        final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
+        apps.configure(independent(0, 0, 0));
+        assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls));
+        screens.refusesResize = true;
+        final ConfigureVideo limited = independent(0, 0, 0);
+        limited.maxSize = 1200;
+        apps.configure(limited);
+        assertEquals(List.of("create 7 1080x2400 420"), List.copyOf(screens.calls),
+                "a refused resize is not recorded as done");
+        apps.close();
     }
 
     @Test

@@ -33,6 +33,7 @@ public final class VideoController {
     private static final long WINDOW_DIVISOR = 32;
     private static final long MIN_WINDOW_BYTES = 16 * 1024;
     private static final int INDEPENDENT_ALIGNMENT = 8;
+    private static final String BROKEN_RESIZE = "cannot resize the independent display";
 
     private final EncodingSession.Factory factory;
     private final Supplier<List<Encoder>> encoders;
@@ -310,13 +311,40 @@ public final class VideoController {
         final boolean across = (shown.width() > shown.height()) != (shown.fullWidth() > shown.fullHeight());
         final int width = across ? target.height() : target.width();
         final int height = across ? target.width() : target.height();
-        if (width == shown.width() && height == shown.height() && target.densityDpi() == shown.densityDpi()) {
+        resizeShown(width, height, target.densityDpi(), "for a video long side of at most " + maxSize + " px");
+    }
+
+    private synchronized void resizeShown(int width, int height, int densityDpi, String reason) {
+        if (shown == null || independent == null) {
+            return;
+        }
+        if (width == shown.width() && height == shown.height() && densityDpi == shown.densityDpi()) {
+            return;
+        }
+        try {
+            independent.resize(shown.displayId(), width, height, densityDpi);
+        } catch (PlatformException e) {
+            Log.w(reason + ": " + e.getMessage());
+            notice(NoticeLevel.WARNING, ErrorCode.CHANNEL_UNAVAILABLE, BROKEN_RESIZE + ": " + e.getMessage());
             return;
         }
         Log.i("independent display " + shown.displayId() + " resized to " + width + "x" + height + " at "
-                + target.densityDpi() + " dpi for a video long side of at most " + maxSize + " px");
-        independent.resize(shown.displayId(), width, height, target.densityDpi());
-        shown = shown.sized(width, height, target.densityDpi());
+                + densityDpi + " dpi " + reason);
+        shown = shown.sized(width, height, densityDpi);
+    }
+
+    private synchronized void matchIndependentToPicture(int displayId, int frameWidth, int frameHeight) {
+        if (shown == null || shown.displayId() != displayId || frameWidth <= 0 || frameHeight <= 0) {
+            return;
+        }
+        final boolean across = (frameWidth > frameHeight) != (shown.width() > shown.height());
+        if (!across && frameWidth == shown.width() && frameHeight == shown.height()) {
+            return;
+        }
+        final int width = across ? frameHeight : frameWidth;
+        final int height = across ? frameWidth : frameHeight;
+        resizeShown(width, height, shown.densityDpi(), "to the picture the encoder makes, "
+                + frameWidth + "x" + frameHeight);
     }
 
     public synchronized void setBitrate(long bitrate) {
@@ -445,8 +473,7 @@ public final class VideoController {
         Log.i("independent display " + shown.displayId() + " turned to rotation " + snapshot.rotation() + " at "
                 + snapshot.width() + "x" + snapshot.height() + " at " + shown.densityDpi()
                 + " dpi; resizing it so the picture stays upright");
-        independent.resize(shown.displayId(), snapshot.width(), snapshot.height(), shown.densityDpi());
-        shown = shown.sized(snapshot.width(), snapshot.height(), shown.densityDpi());
+        resizeShown(snapshot.width(), snapshot.height(), shown.densityDpi(), "as the content turned");
         return true;
     }
 
@@ -604,6 +631,7 @@ public final class VideoController {
             Log.i("video session " + session + ": " + info.codec.specName() + " " + info.frameWidth + "x"
                     + info.frameHeight + " of display " + info.displayId + " (" + info.displayWidth + "x"
                     + info.displayHeight + ", rotation " + info.rotation + ") with " + encoder);
+            matchIndependentToPicture((int) info.displayId, info.frameWidth, info.frameHeight);
         }
     }
 }

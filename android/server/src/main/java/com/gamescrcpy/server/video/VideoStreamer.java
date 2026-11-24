@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class VideoStreamer implements Runnable {
 
     static final long FIRST_FRAME_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(2);
-    static final int MAX_STREAM_RETRIES = 2;
+    static final long SOFTWARE_FIRST_FRAME_FACTOR = 2;
+    static final int MAX_BUSY_RETRIES = 1;
     static final long KEY_FRAME_REQUEST_MERGE_US = TimeUnit.MILLISECONDS.toMicros(500);
     static final long KEY_FRAME_RESPONSE_TIMEOUT_US = TimeUnit.SECONDS.toMicros(1);
     static final int KEY_FRAME_RESPONSE_STRIKES = 2;
@@ -56,7 +57,7 @@ public final class VideoStreamer implements Runnable {
 
     private EncoderLadder ladder;
     private VideoSettings ladderSettings;
-    private int streamRetries;
+    private final Map<String, Integer> busyRetries = new LinkedHashMap<>();
     private String lastFailure = "";
     private long keyFrameRequestUs;
     private boolean keyFrameRequestPending;
@@ -209,7 +210,6 @@ public final class VideoStreamer implements Runnable {
         }
         ladder = new EncoderLadder(wanted.codec(), encoders, wanted.maxSize(), sizeSupport);
         ladderSettings = wanted;
-        streamRetries = 0;
         forgetEncoderFailures();
     }
 
@@ -217,6 +217,7 @@ public final class VideoStreamer implements Runnable {
         synchronized (lock) {
             blockModelRefusals.clear();
             keyFrameRefusals.clear();
+            busyRetries.clear();
         }
     }
 
@@ -234,6 +235,23 @@ public final class VideoStreamer implements Runnable {
 
     private static String attemptKey(EncoderLadder.Attempt attempt) {
         return attempt.codec().specName() + " " + attempt.encoder() + " " + attempt.size();
+    }
+
+    private long firstFrameTimeoutFor(EncoderLadder.Attempt attempt) {
+        return attempt.hardware() ? firstFrameTimeoutNanos : firstFrameTimeoutNanos * SOFTWARE_FIRST_FRAME_FACTOR;
+    }
+
+    private boolean busyRetriesLeft(String key) {
+        synchronized (lock) {
+            final Integer used = busyRetries.get(key);
+            return used == null || used < MAX_BUSY_RETRIES;
+        }
+    }
+
+    private void noteBusyRetry(String key) {
+        synchronized (lock) {
+            busyRetries.merge(key, 1, Integer::sum);
+        }
     }
 
     private void stream(EncoderLadder.Attempt attempt, DisplaySnapshot display, VideoSettings wanted)
@@ -270,14 +288,15 @@ public final class VideoStreamer implements Runnable {
             final VideoSessionInfo info = describe(attempt, display);
             packets.session(number, info);
             listener.sessionStarted(number, info, attempt.encoder());
-            final long deadline = display.isOn() && !startPaused ? System.nanoTime() + firstFrameTimeoutNanos
+            final long timeoutNanos = firstFrameTimeoutFor(attempt);
+            final long deadline = display.isOn() && !startPaused ? System.nanoTime() + timeoutNanos
                     : EncodingSession.NO_DEADLINE;
             if (Log.enabled(Log.Level.DEBUG)) {
                 Log.d("session " + number + ": " + attempt + (deadline == EncodingSession.NO_DEADLINE
                         ? ", no first-frame deadline (display state " + display.state() + ", paused " + startPaused + ")"
-                        : ", first frame due within " + TimeUnit.NANOSECONDS.toMillis(firstFrameTimeoutNanos) + " ms"));
+                        : ", first frame due within " + TimeUnit.NANOSECONDS.toMillis(timeoutNanos) + " ms"));
             }
-            drain(session, attempt, display, number, deadline, key);
+            drain(session, attempt, display, number, deadline, timeoutNanos, key);
         } finally {
             synchronized (lock) {
                 current = null;
@@ -287,7 +306,7 @@ public final class VideoStreamer implements Runnable {
     }
 
     private void drain(EncodingSession session, EncoderLadder.Attempt attempt, DisplaySnapshot display, int number,
-                       long firstFrameDeadline, String key) throws IOException {
+                       long firstFrameDeadline, long frameTimeoutNanos, String key) throws IOException {
         final boolean judgeKeyFrameRequests = keyFramesAllowed(key);
         boolean formatReported = false;
         long handledRequests = keyFrameRequests.get();
@@ -303,10 +322,10 @@ public final class VideoStreamer implements Runnable {
                 reportBlockModelStopped(session, attempt, key, e);
                 return;
             } catch (EncoderException e) {
-                if (frameSeen && streamRetries < MAX_STREAM_RETRIES) {
-                    ++streamRetries;
+                if (e.kind() == EncoderException.Kind.BUSY && busyRetriesLeft(key)) {
+                    noteBusyRetry(key);
                     listener.notice(NoticeLevel.WARNING, ErrorCode.ENCODER_FAILURE,
-                            attempt + " failed while streaming (" + e.describe() + "); restarting it");
+                            attempt + " is busy (" + e.describe() + "); trying it once more");
                 } else {
                     fallBack(attempt, display, e.describe());
                 }
@@ -314,7 +333,7 @@ public final class VideoStreamer implements Runnable {
             }
             if (output == null) {
                 fallBack(attempt, display, "no frame within "
-                        + TimeUnit.NANOSECONDS.toMillis(firstFrameTimeoutNanos) + " ms");
+                        + TimeUnit.NANOSECONDS.toMillis(frameTimeoutNanos) + " ms");
                 return;
             }
             try {
@@ -327,7 +346,6 @@ public final class VideoStreamer implements Runnable {
                     case FRAME -> {
                         if (!frameSeen) {
                             frameSeen = true;
-                            streamRetries = 0;
                         }
                         final int flags = (output.keyFrame ? Media.FLAG_KEY_FRAME : 0)
                                 | (NalUnits.discardable(attempt.codec(), output.data) ? Media.FLAG_DISCARDABLE : 0);
@@ -426,7 +444,6 @@ public final class VideoStreamer implements Runnable {
 
     private void fallBack(EncoderLadder.Attempt failed, DisplaySnapshot display, String reason) {
         lastFailure = failed + ": " + reason;
-        streamRetries = 0;
         ladder.failed();
         final EncoderLadder.Attempt next = ladder.current(display.width(), display.height());
         if (next != null) {

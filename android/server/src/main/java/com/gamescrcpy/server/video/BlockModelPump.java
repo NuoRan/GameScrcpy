@@ -176,7 +176,7 @@ final class BlockModelPump {
     void fail(String reason) {
         synchronized (lock) {
             if (failure == null && !closed && !stopped) {
-                failure = new EncoderException(reason, null);
+                failure = new EncoderException(EncoderException.Kind.FAILURE, reason, null);
             }
             wakeLocked();
         }
@@ -239,7 +239,8 @@ final class BlockModelPump {
                 final long remaining = deadlineNanos == EncodingSession.NO_DEADLINE
                         ? Long.MAX_VALUE : deadlineNanos - clock.nowNanos();
                 if (remaining <= 0) {
-                    failure = new EncoderException("no frame before the first-frame deadline", null);
+                    failure = new EncoderException(EncoderException.Kind.FAILURE,
+                            "no frame before the first-frame deadline", null);
                     throw failure;
                 }
                 try {
@@ -417,7 +418,8 @@ final class BlockModelPump {
                         sent.held.release();
                     }
                     if (failure == null && !closed && !stopped) {
-                        failure = new EncoderException("the encoder refused a frame", null);
+                        failure = new EncoderException(EncoderException.Kind.FAILURE, "the encoder refused a frame",
+                                null);
                     }
                     wakeLocked();
                     return;

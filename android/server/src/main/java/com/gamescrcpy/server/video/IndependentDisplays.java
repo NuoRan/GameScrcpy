@@ -6,7 +6,7 @@ public interface IndependentDisplays {
 
     int create(int width, int height, int densityDpi) throws PlatformException;
 
-    void resize(int displayId, int width, int height, int densityDpi);
+    void resize(int displayId, int width, int height, int densityDpi) throws PlatformException;
 
     void release(int displayId);
 }

@@ -225,9 +225,9 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
             throws PlatformException {
         if (independent != null && independent.owns(display.displayId())) {
             if (attempt.size().width() != display.width() || attempt.size().height() != display.height()) {
-                Log.w(attempt.encoder() + " makes " + attempt.size() + " of the " + display.width() + "x"
+                Log.i(attempt.encoder() + " makes " + attempt.size() + " of the " + display.width() + "x"
                         + display.height() + " independent display " + display.displayId()
-                        + ": only part of it is sent");
+                        + "; the display follows the size the encoder makes");
             }
             independent.attach(display.displayId(), surface);
             return () -> {
@@ -350,7 +350,21 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     }
 
     static EncoderException encoderFailure(EncoderLadder.Attempt attempt, String stage, Throwable cause) {
-        return new EncoderException(attempt.encoder() + " cannot " + stage + " " + attempt.size(), cause);
+        return new EncoderException(kindOf(cause), attempt.encoder() + " cannot " + stage + " " + attempt.size(),
+                cause);
+    }
+
+    static EncoderException.Kind kindOf(Throwable cause) {
+        if (cause instanceof MediaCodec.CodecException codec) {
+            if (codec.isTransient()) {
+                return EncoderException.Kind.BUSY;
+            }
+            return codec.isRecoverable() ? EncoderException.Kind.FAILURE : EncoderException.Kind.UNSUPPORTED;
+        }
+        if (cause instanceof IllegalArgumentException || cause instanceof UnsupportedOperationException) {
+            return EncoderException.Kind.UNSUPPORTED;
+        }
+        return EncoderException.Kind.FAILURE;
     }
 
     @SuppressLint("InlinedApi")
@@ -463,7 +477,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 try {
                     index = codec.dequeueOutputBuffer(info, timeoutUs);
                 } catch (IllegalStateException e) {
-                    throw new EncoderException("the encoder failed", e);
+                    throw new EncoderException(EncoderException.Kind.FAILURE, "the encoder failed", e);
                 }
                 if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
                     if (deadlineNanos == NO_DEADLINE) {

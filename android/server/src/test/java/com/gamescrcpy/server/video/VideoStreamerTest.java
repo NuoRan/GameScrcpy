@@ -195,18 +195,81 @@ class VideoStreamerTest {
     }
 
     @Test
-    void failureWhileStreamingRestartsTheSameEncoder() throws Exception {
+    void r11AnEncoderThatFailsWhileStreamingGivesWayToTheNextAttemptAtOnce() throws Exception {
         final Script dying = new Script().frame(1, true, 0x65);
         dying.failAfterOutputs = true;
-        factory.then(dying).then(new Script().frame(2, true, 0x65));
+        final Script dyingAgain = new Script().frame(2, true, 0x65);
+        dyingAgain.failAfterOutputs = true;
+        factory.then(dying).then(dyingAgain);
         start(VideoCodec.H264);
 
         expectSession(1);
         expect(MediaKind.FRAME);
-        assertTrue(listener.nextNotice().endsWith("failed while streaming (scripted failure: IllegalStateException "
-                + "codec died); restarting it"));
+        assertTrue(listener.nextNotice().endsWith("failed (scripted failure: IllegalStateException codec died); "
+                + "trying h264 encoder avc.hw at 864x1920"));
         expectSession(2);
+        expect(MediaKind.FRAME);
+        assertTrue(listener.nextNotice().endsWith("failed (scripted failure: IllegalStateException codec died); "
+                + "trying h264 encoder avc.hw at 720x1600"));
+        assertEquals(3, factory.attempts.size());
+        assertEquals("864x1920", factory.attempts.get(1).size().toString(),
+                "a failure after a frame moves down the ladder instead of restarting the same picture size");
+    }
+
+    @Test
+    void r11AnEncoderThatSaysItIsBusyIsTriedOnceMoreBeforeTheLadderGivesWay() throws Exception {
+        final Script busy = new Script().frame(1, true, 0x65);
+        busy.failKind = EncoderException.Kind.BUSY;
+        busy.failAfterOutputs = true;
+        factory.then(busy).then(new Script().frame(2, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        assertTrue(listener.nextNotice().endsWith("is busy (scripted failure: IllegalStateException codec died); "
+                + "trying it once more"));
+        expectSession(2);
+        expect(MediaKind.FRAME);
         assertEquals(factory.attempts.get(0), factory.attempts.get(1));
+        assertEquals(2, factory.attempts.size());
+    }
+
+    @Test
+    void r11TheBusyRetryIsSpentOnceForTheSameAttempt() throws Exception {
+        final Script busy = new Script().frame(1, true, 0x65);
+        busy.failKind = EncoderException.Kind.BUSY;
+        busy.failAfterOutputs = true;
+        final Script busyAgain = new Script().frame(2, true, 0x65);
+        busyAgain.failKind = EncoderException.Kind.BUSY;
+        busyAgain.failAfterOutputs = true;
+        factory.then(busy).then(busyAgain).then(new Script().frame(3, true, 0x65));
+        start(VideoCodec.H264);
+
+        expectSession(1);
+        expect(MediaKind.FRAME);
+        assertTrue(listener.nextNotice().contains("is busy"));
+        expectSession(2);
+        expect(MediaKind.FRAME);
+        assertTrue(listener.nextNotice().endsWith("failed (scripted failure: IllegalStateException codec died); "
+                + "trying h264 encoder avc.hw at 864x1920"));
+        assertEquals(3, factory.attempts.size());
+    }
+
+    @Test
+    void r11ASoftwareEncoderGetsLongerForItsFirstFrameThanAHardwareOne() throws Exception {
+        final Script silent = new Script();
+        silent.silent = true;
+        factory.then(silent);
+        start(settings(VideoCodec.H264), List.of(FakeEncoding.AVC_SW), false);
+
+        expectSession(1);
+        final FakeEncoding.Session software = factory.awaitOpened();
+        final long deadline = software.awaitDeadline();
+        assertTrue(deadline != EncodingSession.NO_DEADLINE);
+        assertEquals("avc.sw", factory.attempts.get(0).encoder());
+        final long left = deadline - System.nanoTime();
+        assertTrue(left > TimeUnit.MILLISECONDS.toNanos(1_500) && left < TimeUnit.SECONDS.toNanos(2),
+                "a software encoder starts slowly, so its first frame is due after twice the hardware timeout");
     }
 
     @Test

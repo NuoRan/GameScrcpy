@@ -15,7 +15,7 @@ public final class EncoderLadder {
         boolean supports(Encoder encoder, int width, int height);
     }
 
-    public record Attempt(VideoCodec codec, String encoder, VideoSize size) {
+    public record Attempt(VideoCodec codec, String encoder, VideoSize size, boolean hardware) {
         @Override
         public String toString() {
             return codec.specName() + " encoder " + encoder + " at " + size;
@@ -65,7 +65,7 @@ public final class EncoderLadder {
                 sizeIndex = 0;
                 continue;
             }
-            return new Attempt(encoder.codec(), encoder.name(), sizes.get(sizeIndex));
+            return new Attempt(encoder.codec(), encoder.name(), sizes.get(sizeIndex), encoder.hardware());
         }
         return null;
     }
