@@ -16,6 +16,7 @@ import com.gamescrcpy.protocol.Messages.Notice;
 import com.gamescrcpy.protocol.Messages.ReceiverReport;
 import com.gamescrcpy.protocol.Messages.RequestAppIcon;
 import com.gamescrcpy.protocol.Messages.RequestAppList;
+import com.gamescrcpy.protocol.Messages.RequestFailed;
 import com.gamescrcpy.protocol.Messages.RequestKeyFrame;
 import com.gamescrcpy.protocol.Messages.RequestScreenshot;
 import com.gamescrcpy.protocol.Messages.Scroll;
@@ -44,6 +45,7 @@ import com.gamescrcpy.server.device.BulkRequests;
 import com.gamescrcpy.server.device.ClipboardSync;
 import com.gamescrcpy.server.device.DeviceStatusSampler;
 import com.gamescrcpy.server.device.ForegroundTracker;
+import com.gamescrcpy.server.device.MissingParts;
 import com.gamescrcpy.server.device.OrientationLock;
 import com.gamescrcpy.server.device.ScreenPower;
 import com.gamescrcpy.server.device.ScreenStateReporter;
@@ -425,14 +427,20 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
         } else if (message instanceof RequestAppList request) {
             if (apps != null) {
                 apps.list(request);
+            } else {
+                answerWithoutApps(request.requestId, "the apps of this phone cannot be listed");
             }
         } else if (message instanceof RequestAppIcon request) {
             if (apps != null) {
                 apps.icon(request);
+            } else {
+                answerWithoutApps(request.requestId, "the icons of this phone cannot be read");
             }
         } else if (message instanceof RequestScreenshot request) {
             if (screenshots != null) {
                 screenshots.capture(request);
+            } else {
+                answerWithoutApps(request.requestId, "lossless screenshots cannot be taken on this phone");
             }
         } else if (message instanceof StartApp start) {
             if (apps != null) {
@@ -508,6 +516,15 @@ final class ServerSessionHandler implements SessionServer.SessionHandler {
 
     private void notice(ErrorCode code, String message) {
         notice(NoticeLevel.ERROR, code, message);
+    }
+
+    private void answerWithoutApps(long requestId, String message) {
+        Log.w("bulk request " + requestId + " cannot be run: " + message);
+        final RequestFailed failed = new RequestFailed();
+        failed.requestId = requestId;
+        failed.code = ErrorCode.CHANNEL_UNAVAILABLE;
+        failed.message = message.length() > 1000 ? message.substring(0, 1000) : message;
+        control.write(failed);
     }
 
     private void notice(NoticeLevel level, ErrorCode code, String message) {
