@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   client:
-    name: Client (Windows, MSVC, Qt 6.10)
+    name: Client (Windows, MSVC, Qt 6.12)
     runs-on: windows-2022
     timeout-minutes: 150
     env:
@@ -31,11 +31,12 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.10.1"
+          version: "6.12.1"
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: qtshadertools
+          modules: qtshadertools qttasktree
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
           cache: true
 
       - uses: actions/setup-java@v6
@@ -77,11 +78,12 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.10.1"
+          version: "6.12.1"
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: qtshadertools
+          modules: qtshadertools qttasktree
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
           cache: true
 
       - name: MSVC developer environment
@@ -111,11 +113,12 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.10.1"
+          version: "6.12.1"
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: qtshadertools
+          modules: qtshadertools qttasktree
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
           cache: true
 
       - name: MSVC developer environment
@@ -150,11 +153,12 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.10.1"
+          version: "6.12.1"
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: qtshadertools
+          modules: qtshadertools qttasktree
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
           cache: true
 
       - name: MSVC developer environment

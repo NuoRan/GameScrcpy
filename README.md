@@ -130,10 +130,10 @@ GameScrcpy 2.x 的电脑端程序、手机端服务和通信协议均为重新�
 
 ## 从源码构建
 
-需要 Windows 10/11 x64、Visual Studio 2022（MSVC）、Qt 6.10（msvc2022_64）、CMake 3.28 及以上和 Python 3.10 及以上；构建手机端还需要 JDK 17 和 Android SDK。所有第三方依赖都随仓库提供，构建过程不联网。
+需要 Windows 10/11 x64、Visual Studio 2022（MSVC）、Qt 6.12（msvc2022_64）、CMake 3.28 及以上和 Python 3.10 及以上；构建手机端还需要 JDK 17 和 Android SDK。所有第三方依赖都随仓库提供，构建过程不联网。
 
 ```powershell
-$env:GS_QT_DIR = 'C:\Qt\6.10.1\msvc2022_64'
+$env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
 . .\tools\dev-env.ps1
 cmake --workflow --preset msvc-debug
 ```

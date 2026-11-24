@@ -40,7 +40,7 @@
 |:--|:--|
 | 操作系统 | Windows 10 / 11 x64 |
 | Visual Studio 2022 或更新（MSVC） | 安装"使用 C++ 的桌面开发"工作负载 |
-| Qt | 6.10，msvc2022_64 套件（含 Qt Quick、Qt Quick Controls 2、Qt Shader Tools、Qt Test） |
+| Qt | 6.12，msvc2022_64 套件（含 Qt Quick、Qt Quick Controls 2、Qt Shader Tools、Qt TaskTree、Qt Test） |
 | CMake | 3.28 或更新，生成器为 Ninja |
 | Python | 3.10 或更新 |
 | JDK | 17 |
@@ -53,7 +53,7 @@
 先把 `GS_QT_DIR` 设为你的 Qt 套件位置，再导入开发环境（每个新终端执行一次）：
 
 ```powershell
-$env:GS_QT_DIR = 'C:\Qt\6.10.1\msvc2022_64'
+$env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
 . .\tools\dev-env.ps1
 cmake --workflow --preset msvc-debug
 ```

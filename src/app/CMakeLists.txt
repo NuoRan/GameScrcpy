@@ -6,11 +6,18 @@ set(GS_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/resources/GameScrcpy.ico")
 configure_file(GameScrcpy.rc.in "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc" @ONLY)
 target_sources(GameScrcpy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/GameScrcpy.rc")
 set_source_files_properties(qml/DialogFolders.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/TabOrder.js PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
+
+set(gs_app_qml_module_options)
+if(Qt6Qml_VERSION VERSION_LESS 6.12.2)
+    list(APPEND gs_app_qml_module_options NO_GENERATE_AOT_VALIDATION)
+endif()
 
 qt_add_qml_module(GameScrcpy
     URI GameScrcpy.App
     VERSION 1.0
     IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}"
+    ${gs_app_qml_module_options}
     QML_FILES
         qml/AboutPage.qml
         qml/AccentSetting.qml

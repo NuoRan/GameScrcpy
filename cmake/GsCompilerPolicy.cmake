@@ -31,6 +31,7 @@ function(gs_apply_compiler_policy target)
             /Zc:preprocessor
             /Zc:inline
             /utf-8
+            /bigobj
             /external:W0
             /diagnostics:caret
         )

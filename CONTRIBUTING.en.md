@@ -40,7 +40,7 @@ For larger changes (new features, protocol or profile format changes), open an i
 |:--|:--|
 | Operating system | Windows 10 / 11 x64 |
 | Visual Studio 2022 or later (MSVC) | With the "Desktop development with C++" workload |
-| Qt | 6.10, the msvc2022_64 kit (with Qt Quick, Qt Quick Controls 2, Qt Shader Tools and Qt Test) |
+| Qt | 6.12, the msvc2022_64 kit (with Qt Quick, Qt Quick Controls 2, Qt Shader Tools, Qt TaskTree and Qt Test) |
 | CMake | 3.28 or later, with Ninja |
 | Python | 3.10 or later |
 | JDK | 17 |
@@ -53,7 +53,7 @@ Every dependency lives in `third_party/` and configuring never goes online; plea
 Point `GS_QT_DIR` at your Qt kit and load the development environment (once per terminal):
 
 ```powershell
-$env:GS_QT_DIR = 'C:\Qt\6.10.1\msvc2022_64'
+$env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
 . .\tools\dev-env.ps1
 cmake --workflow --preset msvc-debug
 ```

@@ -130,10 +130,10 @@ Both packages include adb and the runtime libraries; neither the Android SDK nor
 
 ## Building from source
 
-Building requires Windows 10/11 x64, Visual Studio 2022 (MSVC), Qt 6.10 (msvc2022_64), CMake 3.28 or later and Python 3.10 or later; the phone side also needs JDK 17 and the Android SDK. All third-party dependencies are in the repository, and the build does not download anything.
+Building requires Windows 10/11 x64, Visual Studio 2022 (MSVC), Qt 6.12 (msvc2022_64), CMake 3.28 or later and Python 3.10 or later; the phone side also needs JDK 17 and the Android SDK. All third-party dependencies are in the repository, and the build does not download anything.
 
 ```powershell
-$env:GS_QT_DIR = 'C:\Qt\6.10.1\msvc2022_64'
+$env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
 . .\tools\dev-env.ps1
 cmake --workflow --preset msvc-debug
 ```

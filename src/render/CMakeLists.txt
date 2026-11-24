@@ -1,7 +1,7 @@
 # gs_render: the shared Direct3D 11 device and the video item of Qt Quick (PLAN 4.5).
 
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
-find_package(Qt6 6.10 REQUIRED COMPONENTS GuiPrivate)
+find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)
 
 qt_add_library(gs_render STATIC)
 qt_add_qml_module(gs_render

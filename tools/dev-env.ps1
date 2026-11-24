@@ -3,7 +3,7 @@
     Imports the MSVC x64 developer environment and the Qt kit location into the current PowerShell session.
 
 .EXAMPLE
-    $env:GS_QT_DIR = 'C:\Qt\6.10.1\msvc2022_64'
+    $env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
     . .\tools\dev-env.ps1
     cmake --workflow --preset msvc-debug
 #>

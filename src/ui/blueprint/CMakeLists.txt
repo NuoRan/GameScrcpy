@@ -1,4 +1,4 @@
-find_package(Qt6 6.10 REQUIRED COMPONENTS ShaderTools)
+find_package(Qt6 6.12 REQUIRED COMPONENTS ShaderTools)
 
 set_source_files_properties(BlueprintLook.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 

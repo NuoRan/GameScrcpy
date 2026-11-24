@@ -13,7 +13,7 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
-option(GS_BUILD_APP "Build the Qt Quick application (requires Qt 6.10)" ON)
+option(GS_BUILD_APP "Build the Qt Quick application (requires Qt 6.12)" ON)
 option(GS_BUILD_TESTS "Build the unit tests" ON)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -33,8 +33,9 @@ if(GS_BUILD_TESTS)
 endif()
 
 if(GS_BUILD_APP)
-    find_package(Qt6 6.10 REQUIRED COMPONENTS Core Concurrent Gui Network Qml Quick QuickTemplates2 LinguistTools)
-    qt_standard_project_setup(REQUIRES 6.10)
+    set(QT_NO_PRIVATE_MODULE_WARNING ON)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Core CorePrivate Concurrent Gui GuiPrivate Network Qml Quick QuickPrivate QuickTemplates2 LinguistTools)
+    qt_standard_project_setup(REQUIRES 6.12)
 
     set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")
 endif()

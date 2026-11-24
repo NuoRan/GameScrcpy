@@ -1001,7 +1001,7 @@ if(GS_BUILD_APP)
         FIXTURES_REQUIRED gs_app_tests_data
         ENVIRONMENT_MODIFICATION "GS_DATA_DIR=set:${GS_APP_TESTS_DATA_DIR}")
 
-    find_package(Qt6 6.10 REQUIRED COMPONENTS QuickTest)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS QuickTest)
     file(TO_CMAKE_PATH "$ENV{SystemRoot}/Fonts" GS_SYSTEM_FONTS)
     set(GS_QT_TEST_ENVIRONMENT
         "PATH=path_list_prepend:${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}"
@@ -1097,7 +1097,7 @@ if(GS_BUILD_APP)
                 -import "${CMAKE_CURRENT_SOURCE_DIR}/ui/app/standin")
     set_tests_properties(gs_app_ui_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    find_package(Qt6 6.10 REQUIRED COMPONENTS Test)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     add_executable(gs_shortcut_tests
         unit/app/ShortcutDispatcherTests.cpp
         "${PROJECT_SOURCE_DIR}/src/app/Commands.cpp"

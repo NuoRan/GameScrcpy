@@ -18,7 +18,7 @@ GameScrcpy mirrors an Android phone to Windows and maps keyboard, mouse and game
 ## Build and test
 
 ```powershell
-$env:GS_QT_DIR = 'C:\Qt\6.10.1\msvc2022_64'
+$env:GS_QT_DIR = 'C:\Qt\6.12.1\msvc2022_64'
 . .\tools\dev-env.ps1
 cmake --workflow --preset msvc-debug
 cmake --build --preset msvc-debug --target all_qmllint
