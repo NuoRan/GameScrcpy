@@ -2076,6 +2076,23 @@ void DeviceManager::connectDevice(const QString& serial)
                 [this, controller = row.controller](bool ok, const QString& text) {
                     phoneClipboardRead(controller, ok, text);
                 });
+        connect(row.controller, &SessionController::clipboardCutShort, this,
+                [this, serial](qsizetype kept, qsizetype whole) {
+                    const int at = indexOf(serial);
+                    if (at < 0) {
+                        return;
+                    }
+                    Row& cut = m_rows[static_cast<std::size_t>(at)];
+                    if (cut.mirror == nullptr) {
+                        return;
+                    }
+                    cut.mirror->showToast(
+                        tr("The clipboard is %1 bytes, more than the %2 the phone takes, so only its beginning was "
+                           "shared")
+                            .arg(whole)
+                            .arg(kept),
+                        QStringLiteral("triangle-alert"));
+                });
         row.controller->setAudioMuted(row.muted);
         row.controller->setAudioVolume(static_cast<float>(row.volume));
         row.controller->setScreenOff(row.screenOff);
