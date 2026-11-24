@@ -5,6 +5,7 @@
 #include "InputHost.h"
 #include "TranslateNoop.h"
 
+#include <gs/bp/Asset.h>
 #include <gs/ext/Archive.h>
 #include <gs/input/KeyHints.h>
 #include <gs/input/ProfileDiff.h>
@@ -1415,7 +1416,14 @@ std::string logicEntryOf(const std::filesystem::path& folder)
             return name;
         }
     }
-    return script::controlModules(folder).empty() ? std::string() : std::string("logic.ts");
+    std::error_code error;
+    const std::filesystem::path start = folder / std::string(bp::kGlobalFolder) / "方案启动.gsbp";
+    if (std::filesystem::is_regular_file(start, error)) {
+        return (std::filesystem::path(bp::kGlobalFolder) / "方案启动.gsbp").generic_string();
+    }
+    const bool parts = !script::controlModules(folder).empty() ||
+                       std::filesystem::is_directory(folder / std::string(bp::kKeyFolder), error);
+    return parts ? std::string("logic.ts") : std::string();
 }
 
 ProfileChoice chooseForApp(const ProfileLibrary& library,

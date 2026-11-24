@@ -7,6 +7,7 @@
 #include "NativeExtensions.h"
 #include "VisionSearch.h"
 
+#include <gs/bp/Asset.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/Permissions.h>
 #include <gs/script/Resources.h>
@@ -3078,6 +3079,22 @@ void ScriptRuntime::load()
         if (m_source.entry != "logic.gsbp" &&
             std::filesystem::is_regular_file(m_source.folder / "logic.gsbp", blueprint)) {
             source.modules.push_back("logic.gsbp");
+        }
+        blueprint.clear();
+        for (const std::string_view subfolder : {gs::bp::kGlobalFolder, gs::bp::kKeyFolder, gs::bp::kLibraryFolder}) {
+            const std::filesystem::path where = m_source.folder / std::string(subfolder);
+            std::filesystem::directory_iterator entry(where, blueprint);
+            const std::filesystem::directory_iterator last;
+            for (auto each = entry; !blueprint && each != last; each.increment(blueprint)) {
+                if (!each->is_regular_file(blueprint) || each->path().extension() != gs::bp::kExtension) {
+                    continue;
+                }
+                const std::string module = std::string(subfolder) + "/" + each->path().filename().string();
+                if (module != m_source.entry) {
+                    source.modules.push_back(module);
+                }
+            }
+            blueprint.clear();
         }
     }
     if (!m_source.extension.isEmpty()) {
