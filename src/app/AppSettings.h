@@ -72,9 +72,11 @@ public:
 
     [[nodiscard]] QVariantMap values() const;
     Q_INVOKABLE bool setValue(const QString& path, const QVariant& value);
+    Q_INVOKABLE bool setValues(const QVariantMap& values);
     [[nodiscard]] QVariantMap overrides() const;
     [[nodiscard]] QVariantMap invalidOverrides() const;
     Q_INVOKABLE bool setDeviceValue(const QString& id, const QString& path, const QVariant& value);
+    Q_INVOKABLE bool setDeviceValues(const QString& id, const QVariantMap& values);
     Q_INVOKABLE void resetDeviceValue(const QString& id, const QString& path);
 
     Q_INVOKABLE bool placeWindow(QWindow* window, const QString& which = QStringLiteral("hub"));

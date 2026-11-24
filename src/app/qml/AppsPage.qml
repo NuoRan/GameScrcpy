@@ -23,6 +23,17 @@ Item {
 
     signal back()
 
+    property string openSerial: ""
+    property string openTarget: ""
+
+    function openPhone() {
+        if (page.serial === page.openSerial && page.target === page.openTarget)
+            return
+        page.openSerial = page.serial
+        page.openTarget = page.target
+        AppCatalog.openFor(page.serial, page.target)
+    }
+
     function choose(packageName: string) {
         AppCatalog.current = packageName
     }
@@ -57,9 +68,9 @@ Item {
         return found
     }
 
-    onSerialChanged: AppCatalog.openFor(serial, target)
-    onTargetChanged: AppCatalog.openFor(serial, target)
-    Component.onCompleted: AppCatalog.openFor(serial, target)
+    onSerialChanged: page.openPhone()
+    onTargetChanged: page.openPhone()
+    Component.onCompleted: page.openPhone()
     Component.onDestruction: AppCatalog.close()
 
     Row {

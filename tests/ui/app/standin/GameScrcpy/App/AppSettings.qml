@@ -26,16 +26,26 @@ QtObject {
     property bool systemReducedTransparency: false
 
     function setValue(path, value) {
-        const next = Object.assign({}, values)
-        next[path] = value
-        values = next
+        return setValues({ [path]: value })
+    }
+
+    function setValues(values) {
+        const next = Object.assign({}, this.values)
+        for (const path of Object.keys(values))
+            next[path] = values[path]
+        this.values = next
         globalWrites += 1
         return true
     }
 
     function setDeviceValue(device, path, value) {
+        return setDeviceValues(device, { [path]: value })
+    }
+
+    function setDeviceValues(device, values) {
         const devices = Object.assign({}, deviceValues)
-        devices[device + "/" + path] = value
+        for (const path of Object.keys(values))
+            devices[device + "/" + path] = values[path]
         deviceValues = devices
         deviceWrites += 1
         return true
