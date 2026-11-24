@@ -59,12 +59,12 @@ void upsert(Values& values, std::string_view id, bool value)
     }
 }
 
-void sendKey(ControlChannel& channel, std::uint32_t keycode, bool down)
+bool sendKey(ControlChannel& channel, std::uint32_t keycode, bool down)
 {
     protocol::Key key;
     key.action = down ? protocol::KeyAction::Down : protocol::KeyAction::Up;
     key.keycode = keycode;
-    static_cast<void>(channel.send(key));
+    return channel.send(key);
 }
 
 input::Vec2 along(input::Vec2 from, input::Vec2 to, Microseconds start, Microseconds end, Microseconds now)
@@ -707,7 +707,9 @@ void InputHost::typeText(const ControlChannel* channel, std::string_view text)
     if (lane == nullptr || !usable(*lane)) {
         return;
     }
-    static_cast<void>(lane->channel->type(text));
+    if (!lane->channel->type(text)) {
+        tellProblem(*lane, "typed text did not reach the phone");
+    }
 }
 
 void InputHost::tellScript(Lane& lane, const input::DeviceEvent& event)
@@ -884,7 +886,9 @@ void InputHost::androidKey(const ControlChannel* channel, std::uint32_t keycode,
     if (lane == nullptr || (down && !usable(*lane))) {
         return;
     }
-    sendKey(*lane->channel, keycode, down);
+    if (!sendKey(*lane->channel, keycode, down)) {
+        tellProblem(*lane, "a key press did not reach the phone");
+    }
 }
 
 std::size_t InputHost::setFollowers(const std::shared_ptr<ControlChannel>& master,
