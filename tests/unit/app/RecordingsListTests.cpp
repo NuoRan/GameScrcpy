@@ -42,13 +42,14 @@ void writeFile(const QString& path, const QByteArray& bytes)
 }
 
 QString makeRecording(const QString& location, const QString& name, std::int64_t startedAtMs, int operations,
-                      bool filmed = false)
+                      bool filmed = false, std::size_t omittedOperations = 0)
 {
     const QString folder = QDir(location).filePath(name + QStringLiteral(".gsrec"));
     script::Session session;
     session.device = script::DeviceInfo{.model = "Test phone", .android = 15, .width = 1080, .height = 2400};
     session.startedAtMs = startedAtMs;
     session.durationMs = 65'000;
+    session.omittedOperations = omittedOperations;
     if (filmed) {
         session.video = "video.media";
     }
@@ -179,6 +180,22 @@ TEST_CASE("R10: a recording whose picture file was cut short is marked as incomp
     CHECK(second.value(QStringLiteral("folder")).toString() == QDir::toNativeSeparators(cut));
     CHECK(second.value(QStringLiteral("truncated")).toBool());
     CHECK_FALSE(second.value(QStringLiteral("broken")).toBool());
+}
+
+TEST_CASE("R11: a recording that left out operations says in the list how many were not saved")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QString location = root.path();
+    const QString whole = makeRecording(location, QStringLiteral("Pixel 8 2026-11-07 10.00.00"), 1'762'509'600'000, 2);
+    const QString cut = makeRecording(location, QStringLiteral("Pixel 8 2026-11-06 09.00.00"), 1'762'419'600'000, 2,
+                                      false, 5);
+    const QVariantList list = recordingEntries(location, QString(), QStringLiteral("Pixel 8"), 100);
+    REQUIRE(list.size() == 2);
+    CHECK(list[0].toMap().value(QStringLiteral("folder")).toString() == QDir::toNativeSeparators(whole));
+    CHECK(list[0].toMap().value(QStringLiteral("note")).toString().isEmpty());
+    CHECK(list[1].toMap().value(QStringLiteral("folder")).toString() == QDir::toNativeSeparators(cut));
+    CHECK(list[1].toMap().value(QStringLiteral("note")).toString().contains(QStringLiteral("5")));
 }
 
 TEST_CASE("R10: the recordings folder is made the first time a picker asks for it")

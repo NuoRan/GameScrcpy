@@ -596,6 +596,30 @@ TEST_CASE("recording: operations keep touches, keys and wheel turns, and only th
     CHECK(session->events[1].kind == script::SessionEventKind::Answer);
 }
 
+TEST_CASE("R11: a recording that holds more events than one session file does says how many were left out")
+{
+    const Folder root;
+    const auto clock = std::make_shared<ManualClock>();
+    auto started = record::Recorder::start(record::RecorderOptions{.folder = root.path() / "many.gsrec", .clock = clock});
+    REQUIRE(started);
+    const std::shared_ptr<record::Recorder> recorder = *started;
+    for (std::size_t index = 0; index <= gs::script::kMostSessionEvents; ++index) {
+        recorder->event(script::SessionEventKind::Press, "fire");
+    }
+    recorder->operation(record::textOf("x"));
+    const record::RecorderSummary summary = recorder->stop();
+    CHECK(summary.events == gs::script::kMostSessionEvents);
+    CHECK(summary.omittedEvents == 1);
+    CHECK(summary.operations == 1);
+    CHECK(summary.omittedOperations == 0);
+
+    const auto opened = record::openRecording(root.path() / "many.gsrec");
+    REQUIRE(opened);
+    CHECK(opened->session.events.size() == gs::script::kMostSessionEvents);
+    CHECK(opened->session.omittedEvents == 1);
+    CHECK(opened->session.omittedOperations == 0);
+}
+
 TEST_CASE("recording: a recording killed at any moment keeps a readable session and whole packets")
 {
     const Folder root;

@@ -180,6 +180,20 @@ ReplayRun replaySession(const ReplayRequest& request, const ReplayKit& kit)
         }
         services.setVision(vision.get());
     }
+    if (session->omittedEvents > 0 || session->omittedOperations > 0) {
+        std::string missing = "the session holds only part of what was done on the phone: ";
+        if (session->omittedEvents > 0) {
+            missing += std::format("{} more event(s)", session->omittedEvents);
+        }
+        if (session->omittedEvents > 0 && session->omittedOperations > 0) {
+            missing += " and ";
+        }
+        if (session->omittedOperations > 0) {
+            missing += std::format("{} more operation(s)", session->omittedOperations);
+        }
+        missing += " went over the size one session file holds and were not saved";
+        services.note(std::move(missing));
+    }
     bool failed = false;
     const ScriptHost::Sink sink = [&services, &failed](const Report& report) {
         if (report.kind == ReportKind::Log) {

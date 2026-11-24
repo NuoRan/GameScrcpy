@@ -98,6 +98,8 @@ struct Session {
     std::int64_t videoStartPtsUs = 0;
     std::int64_t durationMs = 0;
     std::vector<SessionOperation> operations;
+    std::size_t omittedEvents = 0;
+    std::size_t omittedOperations = 0;
 };
 
 inline constexpr std::string_view kSessionFormat = "gamescrcpy.session";
