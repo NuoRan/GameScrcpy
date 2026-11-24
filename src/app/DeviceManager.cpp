@@ -254,8 +254,7 @@ QString backgroundProblemText(BackgroundProblem problem)
 
 QByteArray demoLogName(int number)
 {
-    return number > 0 ? QByteArrayLiteral("demo device ") + QByteArray::number(number)
-                      : QByteArrayLiteral("demo device");
+    return number > 1 ? QByteArrayLiteral("demo device ") + QByteArray::number(number) : QByteArrayLiteral("demo device");
 }
 
 QString jsonText(const QString& text)
@@ -660,7 +659,7 @@ int DeviceManager::rowCount(const QModelIndex& parent) const
 QString DeviceManager::Row::name() const
 {
     if (demo != nullptr) {
-        return demoNumber > 0 ? DeviceManager::tr("Demo device %1").arg(demoNumber) : DeviceManager::tr("Demo device");
+        return demoNumber > 1 ? DeviceManager::tr("Demo device %1").arg(demoNumber) : DeviceManager::tr("Demo device");
     }
     if (capture != nullptr) {
         return captureCardName(capture->name);
@@ -1786,13 +1785,8 @@ void DeviceManager::closeWindows()
 
 bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
 {
-    const int number =
-        1 + static_cast<int>(std::ranges::count_if(m_rows, [](const Row& each) { return each.demo != nullptr; }));
+    int number = demoNumberFree([this](const QString& serial) { return indexOf(serial) >= 0; });
     const QString serial = demoSerialOf(number);
-    if (indexOf(serial) >= 0) {
-        qWarning("demo device: %s is already added", qUtf8Printable(serial));
-        return false;
-    }
     if (m_graphics == nullptr) {
         qWarning("demo device: not added, there is no graphics device to decode and draw video");
         return false;
@@ -1802,20 +1796,6 @@ bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
         qWarning("demo device: not added, %s", qUtf8Printable(demo->problem()));
         return false;
     }
-    if (number == 2) {
-        for (std::size_t i = 0; i < m_rows.size(); ++i) {
-            Row& first = m_rows[i];
-            if (first.demo == nullptr) {
-                continue;
-            }
-            first.demoNumber = 1;
-            logDemoAs(*first.demoChannel, first.demoSink, *first.demo, first.demoNumber);
-            if (first.mirror != nullptr) {
-                first.mirror->setTitle(first.name());
-            }
-            rowChanged(static_cast<int>(i));
-        }
-    }
     const int at = static_cast<int>(m_rows.size());
     beginInsertRows({}, at, at);
     Row row;
@@ -1824,7 +1804,7 @@ bool DeviceManager::addDemoDevice(const QString& recording, const QString& game)
     row.reach = DeviceReach::Online;
     row.state = adb::DeviceState::Device;
     row.deviceId = serial;
-    row.demoNumber = number > 1 ? number : 0;
+    row.demoNumber = number;
     row.session = {session::SessionPhase::Streaming, std::nullopt};
     row.demo = std::move(demo);
     row.demoChannel = std::make_shared<ControlChannel>();
@@ -9319,11 +9299,6 @@ void DeviceManager::dropOnMirror(const QString& serial, const QList<QUrl>& urls)
         names.append(QFileInfo(path).fileName());
     }
     showDropNotice(serial, m_drops[serial].startPush(ids, names));
-    for (const qint64 id : ids) {
-        if (const std::optional<TransferJob> job = m_transfers->job(id); job && job->finished()) {
-            dropTransferUpdated(transferVariant(*job));
-        }
-    }
 }
 
 void DeviceManager::showDropNotice(const QString& serial, const DropNotice& notice)
