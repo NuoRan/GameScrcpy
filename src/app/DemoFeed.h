@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -35,6 +36,7 @@ struct DemoDevice {
 };
 
 [[nodiscard]] QString demoSerialOf(int number);
+[[nodiscard]] int demoNumberFree(const std::function<bool(const QString&)>& taken);
 [[nodiscard]] std::vector<DemoDevice> demoDevicesOf(const QStringList& recordings, const QStringList& games);
 [[nodiscard]] QString demoDecodeProblem(const QString& reason);
 

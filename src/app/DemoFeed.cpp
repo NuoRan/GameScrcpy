@@ -115,6 +115,15 @@ QString demoSerialOf(int number)
     return number > 1 ? QStringLiteral("gs-demo-%1").arg(number) : QStringLiteral("gs-demo");
 }
 
+int demoNumberFree(const std::function<bool(const QString&)>& taken)
+{
+    int number = 1;
+    while (taken(demoSerialOf(number))) {
+        ++number;
+    }
+    return number;
+}
+
 QString demoDecodeProblem(const QString& reason)
 {
     return QCoreApplication::translate("DemoFeed", "The recording cannot be decoded: %1.").arg(reason);

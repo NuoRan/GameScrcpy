@@ -40,6 +40,7 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
     private static final String KEY_MAX_FPS_TO_ENCODER = "max-fps-to-encoder";
     static final String KEY_QTI_LOW_LATENCY = "vendor.qti-ext-enc-low-latency.enable";
     private static final int NOMINAL_FPS = 60;
+    static final int UNKNOWN_FPS = 0;
     private static final int MAX_FPS = 240;
     private static final int PRIORITY = 0;
     private static final long BLOCK_MODEL_USAGE = HardwareBuffer.USAGE_VIDEO_ENCODE;
@@ -94,8 +95,22 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         if (settings.maxFps() > 0) {
             return settings.maxFps();
         }
-        final long hz = Math.round(Math.max(display.refreshMilliHz(), display.peakRefreshMilliHz()) / 1000.0);
-        return hz > 0 ? (int) Math.min(hz, MAX_FPS) : NOMINAL_FPS;
+        return frameRateOf(display.refreshMilliHz(), display.peakRefreshMilliHz());
+    }
+
+    static int frameRateOf(long refreshMilliHz, long peakRefreshMilliHz) {
+        final long peak = Math.max(refreshMilliHz, peakRefreshMilliHz);
+        if (peak <= 0) {
+            return UNKNOWN_FPS;
+        }
+        return (int) Math.min(Math.round(peak / 1000.0), MAX_FPS);
+    }
+
+    static int frameRate(DisplaySnapshot display, VideoSettings settings) {
+        if (settings.maxFps() > 0) {
+            return settings.maxFps();
+        }
+        return frameRateOf(display.refreshMilliHz(), display.peakRefreshMilliHz());
     }
 
     @Override
@@ -103,8 +118,12 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                                 boolean keyFramesOnRequest, boolean blockModelAllowed) throws EncoderException {
         final int intervalSeconds = keyFrameIntervalSeconds(keyFramesOnRequest);
         final String blockModelProblem;
-        if (blockModelAllowed
-                && blockModelWanted(blockInput, Build.VERSION.SDK_INT, peakFrameRate(display, settings))) {
+        final int peak = peakFrameRate(display, settings);
+        if (blockModelAllowed && peak == UNKNOWN_FPS && blockInput != Options.BLOCK_INPUT_ON) {
+            Log.w(attempt.encoder() + ": the block model stays off because this phone does not say how fast its "
+                    + "display refreshes");
+        }
+        if (blockModelAllowed && blockModelWanted(blockInput, Build.VERSION.SDK_INT, peak)) {
             final BlockAttempt block = openBlockModel(attempt, display, settings, keyFramesOnRequest, intervalSeconds);
             if (block.session() != null) {
                 return block.session();
@@ -239,14 +258,6 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
         return mirror::close;
     }
 
-    static int frameRate(DisplaySnapshot display, VideoSettings settings) {
-        if (settings.maxFps() > 0) {
-            return settings.maxFps();
-        }
-        final long hz = Math.round(display.refreshMilliHz() / 1000.0);
-        return hz > 0 ? (int) Math.min(hz, MAX_FPS) : NOMINAL_FPS;
-    }
-
     static int keyFrameIntervalSeconds(boolean keyFramesOnRequest) {
         return keyFramesOnRequest ? KEY_FRAME_INTERVAL_SECONDS : FALLBACK_KEY_FRAME_INTERVAL_SECONDS;
     }
@@ -335,6 +346,10 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
                 : null;
         final EncoderFormat keys = formatKeys(display, settings, sdkInt, keyFramesOnRequest, attempt.codec(),
                 highLevel);
+        if (frameRate(display, settings) == UNKNOWN_FPS) {
+            Log.w(attempt.encoder() + ": this phone does not say how fast its display refreshes, so the encoder is "
+                    + "told " + keys.frameRate + " frames a second");
+        }
         final Map<String, Object> values = encoderKeys(vendorParameters, sdkInt, settings.priority(), keys);
         Log.i(attempt.encoder() + ": vendor parameters " + vendorParameters + (values.containsKey(KEY_QTI_LOW_LATENCY)
                 ? "; setting the low-latency key" : "; not setting the low-latency key"));
@@ -404,7 +419,8 @@ public final class MediaCodecSessionFactory implements EncodingSession.Factory {
 
     static EncoderFormat formatKeys(DisplaySnapshot display, VideoSettings settings, int sdkInt,
                                     boolean keyFramesOnRequest, VideoCodec codec, Integer avcHighLevel) {
-        final int fps = frameRate(display, settings);
+        final int reported = frameRate(display, settings);
+        final int fps = reported > 0 ? reported : NOMINAL_FPS;
         final Integer maxBFrames = sdkInt >= Build.VERSION_CODES.Q ? Integer.valueOf(0) : null;
         final Float maxFpsToEncoder = settings.maxFps() > 0 ? Float.valueOf(settings.maxFps()) : null;
         final Integer intraRefreshPeriod = settings.intraRefreshMs() > 0

@@ -29,6 +29,7 @@ public final class ForegroundApps implements AutoCloseable {
 
     private static final String LISTENER = "android.app.ITaskStackListener";
     private static final int TASKS_PER_DISPLAY_LOOKUP = 32;
+    private static final int NO_DISPLAY = -1;
 
     private final ActivityManager activities;
     private final PackageManager packages;
@@ -146,14 +147,20 @@ public final class ForegroundApps implements AutoCloseable {
 
     @SuppressWarnings("deprecation")
     private ComponentName topActivity() {
+        final int wanted = display.getAsInt();
+        if (wanted == NO_DISPLAY) {
+            return null;
+        }
         final List<ActivityManager.RunningTaskInfo> running =
                 activities.getRunningTasks(taskDisplay != null ? TASKS_PER_DISPLAY_LOOKUP : 1);
         if (running == null) {
             return null;
         }
-        final int wanted = display.getAsInt();
         for (ActivityManager.RunningTaskInfo task : running) {
-            if (taskDisplay == null || displayOf(task) == wanted) {
+            if (taskDisplay == null) {
+                return task.topActivity;
+            }
+            if (displayOf(task) == wanted) {
                 return task.topActivity;
             }
         }
@@ -164,7 +171,8 @@ public final class ForegroundApps implements AutoCloseable {
         try {
             return taskDisplay.getInt(task);
         } catch (IllegalAccessException e) {
-            return 0;
+            Log.d("the display of a task is not readable: " + e);
+            return NO_DISPLAY;
         }
     }
 

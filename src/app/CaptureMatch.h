@@ -26,21 +26,11 @@ struct PhoneMatch {
 };
 
 struct CaptureProbeState {
-    static constexpr int kCropsToSettle = 2;
+    bool settled = false;
 
-    int cropped = 0;
-    bool ready = false;
+    explicit CaptureProbeState(bool manualCrop = false) noexcept : settled(manualCrop) {}
 
-    explicit CaptureProbeState(bool manualCrop = false) noexcept
-        : ready(manualCrop)
-    {
-    }
-
-    void croppedOnce() noexcept
-    {
-        ++cropped;
-        ready = ready || cropped >= kCropsToSettle;
-    }
+    void settledNow() noexcept { settled = true; }
 };
 
 [[nodiscard]] std::optional<PhoneMatch> bestPhoneMatch(const QImage& capture, const std::vector<PhoneCandidate>& phones,

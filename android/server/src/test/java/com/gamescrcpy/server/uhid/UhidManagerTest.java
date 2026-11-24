@@ -37,6 +37,7 @@ class UhidManagerTest {
     private static final String NAME = "GameScrcpy Touch";
     private static final int VENDOR = 0x1209;
     private static final int PRODUCT = 0x0001;
+    private static final long LATE_MS = 2000;
 
     private final List<FakeUhidFile> opened = new ArrayList<>();
     private final BlockingQueue<UhidOutput> outputs = new LinkedBlockingQueue<>();
@@ -311,15 +312,28 @@ class UhidManagerTest {
     }
 
     @Test
-    void aDeviceThatNeverShowsUpIsReportedRefusedAfterTheLimit() throws Exception {
+    void r11ADeviceThatShowsUpLateIsStillReportedRecognized() throws Exception {
         inputs.devices.add(new InputDevices.Device(4, VENDOR, PRODUCT));
-        inputs.vibrating.add(4);
         manager.create(create(2));
+        final Consumer<InputDevices.Device> added = watcher();
+        TimeUnit.MILLISECONDS.sleep(UhidManagerTest.LATE_MS);
+        assertNull(statuses.poll(100, TimeUnit.MILLISECONDS));
+        inputs.vibrating.add(9);
+        added.accept(new InputDevices.Device(9, VENDOR, PRODUCT));
         final UhidStatus status = statuses.poll(5, TimeUnit.SECONDS);
         assertNotNull(status);
         assertEquals(2, status.id);
-        assertEquals(UhidStatus.REFUSED, status.state);
-        assertEquals(UhidStatus.VIBRATION_UNKNOWN, status.vibration);
+        assertEquals(UhidStatus.RECOGNIZED, status.state);
+        assertEquals(UhidStatus.VIBRATION_PRESENT, status.vibration);
+    }
+
+    @Test
+    void r11ADeviceThatIsDestroyedWhileStillUnconfirmedSaysNothing() throws Exception {
+        inputs.devices.add(new InputDevices.Device(4, VENDOR, PRODUCT));
+        manager.create(create(3));
+        watcher();
+        manager.destroy(destroy(3));
+        assertNull(statuses.poll(300, TimeUnit.MILLISECONDS));
     }
 
     @Test

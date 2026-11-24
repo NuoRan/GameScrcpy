@@ -433,22 +433,18 @@ TEST_CASE("ADR-0108: a matcher deleted before its answer is ready says nothing")
     CHECK(heard == 0);
 }
 
-TEST_CASE("R10: a capture card is ready to compare after two crops or a manual crop, and one that never settled is not")
+TEST_CASE("R11: a capture card is ready to compare once its picture has settled, and a manual crop is settled at once")
 {
     gs::app::CaptureProbeState fresh;
-    CHECK_FALSE(fresh.ready);
-    fresh.croppedOnce();
-    CHECK_FALSE(fresh.ready);
-    fresh.croppedOnce();
-    CHECK(fresh.ready);
-    fresh.croppedOnce();
-    CHECK(fresh.ready);
-    CHECK(fresh.cropped == 3);
+    CHECK_FALSE(fresh.settled);
+    fresh.settledNow();
+    CHECK(fresh.settled);
+    fresh.settledNow();
+    CHECK(fresh.settled);
 
     const gs::app::CaptureProbeState manual(true);
-    CHECK(manual.ready);
-    CHECK(manual.cropped == 0);
+    CHECK(manual.settled);
 
     const gs::app::CaptureProbeState never;
-    CHECK_FALSE(never.ready);
+    CHECK_FALSE(never.settled);
 }

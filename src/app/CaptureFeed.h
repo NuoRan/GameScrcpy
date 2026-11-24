@@ -38,7 +38,7 @@ class Recorder;
 
 namespace gs::app {
 
-enum class CaptureEvent : std::uint8_t { Opened, Cropped, Failed, Thumbnailed };
+enum class CaptureEvent : std::uint8_t { Opened, Cropped, Settled, Failed, Thumbnailed };
 
 struct CaptureOptions {
     std::string format;
@@ -142,6 +142,7 @@ private:
     std::optional<capture::CaptureFormat> m_chosen;
     std::optional<capture::CropBox> m_autoCrop;
     std::optional<capture::CropBox> m_manualCrop;
+    bool m_settled = false;
     int m_frameWidth = 0;
     int m_frameHeight = 0;
     std::uint16_t m_touchSession = 0;

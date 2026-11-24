@@ -28,8 +28,10 @@ class FrameRateTest {
     }
 
     @Test
-    void anUnknownRefreshRateFallsBackToSixty() {
-        assertEquals(60, MediaCodecSessionFactory.frameRate(display(0), limit(0)));
+    void r11AnUnknownRefreshRateIsReportedAsUnknownInsteadOfSixty() {
+        assertEquals(MediaCodecSessionFactory.UNKNOWN_FPS, MediaCodecSessionFactory.frameRate(display(0), limit(0)));
+        assertEquals(MediaCodecSessionFactory.UNKNOWN_FPS, MediaCodecSessionFactory.peakFrameRate(display(0), limit(0)));
+        assertEquals(60, MediaCodecSessionFactory.frameRate(display(0), limit(60)));
     }
 
     @Test

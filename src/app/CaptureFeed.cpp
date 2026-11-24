@@ -62,6 +62,7 @@ bool CaptureFeed::start(const CaptureOptions& options)
         m_options = options;
         m_manualCrop = options.manualCrop;
         m_autoCrop.reset();
+        m_settled = options.manualCrop.has_value();
         m_problem.clear();
         m_problemCode = capture::CaptureProblem::None;
         m_problemAt = {};
@@ -161,9 +162,13 @@ void CaptureFeed::setManualCrop(std::optional<capture::CropBox> crop)
         }
         m_manualCrop = crop;
         m_touchSession = nextSession(m_touchSession);
+        m_settled = m_manualCrop.has_value();
     }
     applyCrop();
     notify(CaptureEvent::Cropped);
+    if (m_manualCrop) {
+        notify(CaptureEvent::Settled);
+    }
 }
 
 void CaptureFeed::setMuted(bool muted)
@@ -480,6 +485,7 @@ void CaptureFeed::measure(Clock::time_point now)
 void CaptureFeed::cropFound(const capture::CropBox& box)
 {
     bool changed = false;
+    bool settledNow = false;
     {
         const std::scoped_lock lock(m_mutex);
         if (m_autoCrop != box) {
@@ -488,6 +494,9 @@ void CaptureFeed::cropFound(const capture::CropBox& box)
                 m_touchSession = nextSession(m_touchSession);
                 changed = true;
             }
+        } else if (!m_settled && !m_manualCrop) {
+            m_settled = true;
+            settledNow = true;
         }
     }
     if (changed) {
@@ -495,6 +504,9 @@ void CaptureFeed::cropFound(const capture::CropBox& box)
               box.height);
         applyCrop();
         notify(CaptureEvent::Cropped);
+    }
+    if (settledNow) {
+        notify(CaptureEvent::Settled);
     }
 }
 

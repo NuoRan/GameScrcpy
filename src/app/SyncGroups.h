@@ -1,8 +1,13 @@
 #pragma once
 
+#include "ControlChannel.h"
+
+#include <gs/input/Profile.h>
+
 #include <QString>
 #include <QStringList>
 
+#include <memory>
 #include <vector>
 
 namespace gs::app {
@@ -13,6 +18,14 @@ struct SyncGroup {
     int tone = 0;
 
     friend bool operator==(const SyncGroup&, const SyncGroup&) = default;
+};
+
+struct SyncFollower {
+    QString serial;
+    std::shared_ptr<ControlChannel> channel;
+    std::shared_ptr<const input::Profile> profile;
+
+    [[nodiscard]] bool sameAs(const SyncFollower& other) const noexcept;
 };
 
 class SyncGroups

@@ -623,6 +623,7 @@ void CompanionLink::run(const std::stop_token& stop)
         log::warning(kLog, "[{}] the companion ended: {}", m_serial,
                      end.detail.empty() ? std::string_view("stopped on the phone") : std::string_view(end.detail));
     }
+    m_ended.store(true, std::memory_order_release);
     notify(end);
 }
 

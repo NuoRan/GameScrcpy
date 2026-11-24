@@ -2,6 +2,7 @@
 
 #include "ControlChannel.h"
 #include "InputHost.h"
+#include "SyncGroups.h"
 
 #include <gs/input/Profile.h>
 #include <gs/platform/Cursor.h>
@@ -24,14 +25,6 @@
 #include <vector>
 
 namespace gs::app {
-
-struct SyncFollower {
-    QString serial;
-    std::shared_ptr<ControlChannel> channel;
-    std::shared_ptr<const input::Profile> profile;
-
-    friend bool operator==(const SyncFollower&, const SyncFollower&) = default;
-};
 
 class InputController final : public QObject
 {

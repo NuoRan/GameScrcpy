@@ -23,6 +23,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -1145,6 +1146,24 @@ std::vector<M> othersOf(const FakeCompanion& companion)
     return found;
 }
 
+}
+
+
+TEST_CASE("R11: a link whose listener was taken away still says when it has ended, so the phone can be asked again")
+{
+    Rig rig;
+    rig.phone.reply(std::string(kListPackages), std::string(kCurrent));
+    auto link = rig.link(apkOf(2));
+    REQUIRE(rig.notices.waitFor(CompanionEvent::Connected));
+    CHECK_FALSE(link->ended());
+    link->detachListener();
+    link->stop();
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    while (!link->ended() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(1ms);
+    }
+    CHECK(link->ended());
+    CHECK_FALSE(rig.notices.waitFor(CompanionEvent::Ended, 0ms).has_value());
 }
 
 TEST_CASE("companion link: the input method to go back to and long text are read exactly")

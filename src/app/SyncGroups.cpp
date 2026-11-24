@@ -4,6 +4,11 @@
 
 namespace gs::app {
 
+bool SyncFollower::sameAs(const SyncFollower& other) const noexcept
+{
+    return serial == other.serial && channel == other.channel && profile == other.profile;
+}
+
 bool SyncGroups::setFollowers(const QString& master, const QStringList& followers)
 {
     if (master.isEmpty() || !masterOf(master).isEmpty()) {

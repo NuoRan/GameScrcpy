@@ -35,6 +35,7 @@ import java.util.Set;
 public final class Apps implements AppService.Platform {
 
     private static final int USER_CURRENT = -2;
+    private static final int NO_DISPLAY = -1;
     private static final int TASKS_PER_DISPLAY_LOOKUP = 32;
     private static final Field TASK_DISPLAY = taskField("displayId");
     private static final Field TASK_BOUNDS = taskField("bounds");
@@ -251,7 +252,8 @@ public final class Apps implements AppService.Platform {
         try {
             return TASK_DISPLAY.getInt(task);
         } catch (IllegalAccessException e) {
-            return 0;
+            Log.d("the display of a task is not readable: " + e);
+            return NO_DISPLAY;
         }
     }
 
@@ -291,7 +293,8 @@ public final class Apps implements AppService.Platform {
             return;
         }
         for (ActivityManager.RunningTaskInfo task : running) {
-            if (displayOf(task) != displayId) {
+            final int shown = displayOf(task);
+            if (shown == NO_DISPLAY || shown != displayId) {
                 continue;
             }
             final ComponentName top = task.topActivity;

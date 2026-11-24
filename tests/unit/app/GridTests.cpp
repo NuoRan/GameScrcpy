@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <string_view>
 #include <vector>
 
@@ -452,6 +453,11 @@ TEST_CASE("each --demo-device adds a demo device of its own, paired with a --dem
     CHECK(gs::app::demoSerialOf(1) == u"gs-demo"_s);
     CHECK(gs::app::demoSerialOf(2) == u"gs-demo-2"_s);
     CHECK(gs::app::demoSerialOf(12) == u"gs-demo-12"_s);
+    const std::set<QString> used{u"gs-demo"_s, u"gs-demo-2"_s};
+    CHECK(gs::app::demoNumberFree([&used](const QString& serial) { return used.contains(serial); }) == 3);
+    const std::set<QString> firstGone{u"gs-demo-2"_s};
+    CHECK(gs::app::demoNumberFree([&firstGone](const QString& serial) { return firstGone.contains(serial); }) == 1);
+    CHECK(gs::app::demoNumberFree([](const QString&) { return false; }) == 1);
 }
 
 TEST_CASE("ADR-0107: three portrait phones give a grid window wider than tall whose cells fit the pictures")
