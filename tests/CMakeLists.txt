@@ -771,8 +771,6 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/InputHost.h"
             "${PROJECT_SOURCE_DIR}/src/app/InputReadGrants.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/InputReadGrants.h"
-            "${PROJECT_SOURCE_DIR}/src/app/JsSequence.cpp"
-            "${PROJECT_SOURCE_DIR}/src/app/JsSequence.h"
             "${PROJECT_SOURCE_DIR}/src/app/JsonFile.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/JsonFile.h"
             "${PROJECT_SOURCE_DIR}/src/app/KeyHintModel.cpp"

@@ -28,7 +28,6 @@
 #include "HelpLibrary.h"
 #include "LocalServers.h"
 #include "InputReadGrants.h"
-#include "JsSequence.h"
 #include "LanguagePacks.h"
 #include "LogFile.h"
 #include "McpDevices.h"
@@ -464,7 +463,6 @@ int main(int argc, char* argv[])
             qputenv("QT_D3D_MAX_FRAME_LATENCY", "1");
         }
     }
-    gs::app::installJsSequence();
     if (!gs::platform::keepTimerResolution()) {
         qWarning("timer resolution may be throttled while the window is hidden");
     }

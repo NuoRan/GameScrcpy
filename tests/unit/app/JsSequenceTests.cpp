@@ -1,11 +1,8 @@
-#include "JsSequence.h"
-
 #include <QCoreApplication>
 #include <QJSEngine>
 #include <QJSValue>
-#include <QMetaContainer>
+#include <QMetaSequence>
 #include <QMetaType>
-#include <QSequentialIterable>
 #include <QString>
 #include <QVariant>
 #include <QVariantList>
@@ -33,15 +30,15 @@ struct Application {
 
 constexpr qsizetype kMostSteps = 1000;
 
-QSequentialIterable sequenceOf(const QVariant& held)
+QMetaSequence::Iterable sequenceOf(const QVariant& held)
 {
-    QSequentialIterable iterable;
-    REQUIRE(QMetaType::convert(held.metaType(), held.constData(), QMetaType::fromType<QSequentialIterable>(),
+    QMetaSequence::Iterable iterable;
+    REQUIRE(QMetaType::convert(held.metaType(), held.constData(), QMetaType::fromType<QMetaSequence::Iterable>(),
                                &iterable));
     return iterable;
 }
 
-QVariantList walk(const QSequentialIterable& iterable)
+QVariantList walk(const QMetaSequence::Iterable& iterable)
 {
     QVariantList seen;
     for (auto it = iterable.constBegin(), end = iterable.constEnd(); it != end && seen.size() < kMostSteps; ++it) {
@@ -57,31 +54,22 @@ QVariant objectOf(QJSEngine& engine)
 
 }
 
-TEST_CASE("R11: the sequence Qt registers by itself gives a JavaScript object no end, so a walk of it never stops")
+TEST_CASE("R11: the sequence Qt gives a JavaScript object has an end, so marking a frame that holds one finishes")
 {
     const Application application;
     QJSEngine engine;
-    const QVariant beforeHeld = objectOf(engine);
-    const QSequentialIterable before = sequenceOf(beforeHeld);
-    CHECK_FALSE(before.metaContainer().hasSize());
-    CHECK_FALSE(before.metaContainer().hasConstIterator());
-    CHECK(before.constBegin() != before.constEnd());
-
-    gs::app::installJsSequence();
-
-    const QVariant afterHeld = objectOf(engine);
-    const QSequentialIterable after = sequenceOf(afterHeld);
-    CHECK(after.metaContainer().hasSize());
-    CHECK(after.metaContainer().hasConstIterator());
-    CHECK(after.constBegin() == after.constEnd());
-    CHECK(walk(after).isEmpty());
+    const QVariant held = objectOf(engine);
+    const QMetaSequence::Iterable sequence = sequenceOf(held);
+    CHECK(sequence.metaContainer().hasSize());
+    CHECK(sequence.metaContainer().hasConstIterator());
+    CHECK(sequence.constBegin() == sequence.constEnd());
+    CHECK(walk(sequence).isEmpty());
 }
 
-TEST_CASE("R11: the installed sequence converter walks a JavaScript array as its items and keeps an object empty")
+TEST_CASE("R11: Qt walks a JavaScript array as its items and keeps an object or a text empty")
 {
     const Application application;
     QJSEngine engine;
-    gs::app::installJsSequence();
 
     const QVariant nothingHeld = objectOf(engine);
     CHECK(walk(sequenceOf(nothingHeld)).isEmpty());
@@ -98,9 +86,4 @@ TEST_CASE("R11: the installed sequence converter walks a JavaScript array as its
     CHECK(array.at(0).toInt() == 1);
     CHECK(array.at(1).toString() == QStringLiteral("two"));
     CHECK(array.at(2).toMap().value(QStringLiteral("three")).toInt() == 3);
-
-    gs::app::installJsSequence();
-    const QVariant againHeld = objectOf(engine);
-    const QSequentialIterable again = sequenceOf(againHeld);
-    CHECK(again.constBegin() == again.constEnd());
 }
