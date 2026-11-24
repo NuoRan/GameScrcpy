@@ -114,7 +114,7 @@ private:
         QRectF crop{0.0, 0.0, 1.0, 1.0};
     };
 
-    [[nodiscard]] bool routePress(const QMouseEvent& mouse, bool doubleClick);
+    [[nodiscard]] bool routePress(const QMouseEvent& mouse, bool doubleClick, bool forwarded);
     [[nodiscard]] bool popupOpen() const;
     [[nodiscard]] bool overlayTakes(QPointF at) const;
     void layoutCells();

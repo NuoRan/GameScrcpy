@@ -74,30 +74,22 @@ public:
     [[nodiscard]] std::size_t knownAspects() const;
     void layout(const QRectF& area, const Metrics& metrics);
     [[nodiscard]] QSize windowSize(QSize workArea, double top, const Metrics& metrics, double heightShare) const;
-    void setDoubleClick(std::int64_t intervalMs, double distance);
-    [[nodiscard]] Press press(QPointF at, Qt::MouseButton button, std::int64_t timeMs);
+    [[nodiscard]] Press press(QPointF at, Qt::MouseButton button, bool doubleClick);
 
 private:
-    struct LastPress {
+    struct FirstPress {
         QString serial;
-        QPointF at;
-        std::int64_t timeMs = 0;
         bool header = false;
         bool selecting = false;
     };
 
     [[nodiscard]] Cell* cellOf(const QString& serial);
     [[nodiscard]] std::vector<GridItem> items(const Metrics& metrics) const;
-    [[nodiscard]] bool repeats(const QString& serial, QPointF at, Qt::MouseButton button, std::int64_t timeMs) const;
-    void remember(const Cell& cell, QPointF at, Qt::MouseButton button, std::int64_t timeMs, bool header,
-                  bool selecting);
 
     std::vector<Cell> m_cells;
     QString m_target;
     GridShape m_shape;
-    std::int64_t m_doubleClickMs = 400;
-    double m_doubleClickDistance = 5;
-    std::optional<LastPress> m_last;
+    std::optional<FirstPress> m_first;
 };
 
 struct GridHints {

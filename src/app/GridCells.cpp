@@ -30,8 +30,8 @@ bool GridCells::remove(const QString& serial)
     if (m_target == serial) {
         m_target.clear();
     }
-    if (m_last && m_last->serial == serial) {
-        m_last.reset();
+    if (m_first && m_first->serial == serial) {
+        m_first.reset();
     }
     return true;
 }
@@ -118,7 +118,7 @@ bool GridCells::setSeparate(const QString& serial, bool separate)
     if (separate && m_target == serial) {
         m_target.clear();
     }
-    m_last.reset();
+    m_first.reset();
     return true;
 }
 
@@ -177,62 +177,45 @@ QSize GridCells::windowSize(QSize workArea, double top, const Metrics& metrics, 
                           heightShare);
 }
 
-void GridCells::setDoubleClick(std::int64_t intervalMs, double distance)
-{
-    m_doubleClickMs = std::max<std::int64_t>(intervalMs, 0);
-    m_doubleClickDistance = std::max(distance, 0.0);
-}
-
-GridCells::Press GridCells::press(QPointF at, Qt::MouseButton button, std::int64_t timeMs)
+GridCells::Press GridCells::press(QPointF at, Qt::MouseButton button, bool doubleClick)
 {
     const auto found = std::ranges::find_if(m_cells, [at](const Cell& each) { return each.area.contains(at); });
     if (found == m_cells.end()) {
-        m_last.reset();
+        m_first.reset();
         return {};
     }
     const Cell& cell = *found;
     if (cell.menu.contains(at)) {
-        m_last.reset();
+        m_first.reset();
         return {.action = Action::Menu, .serial = cell.serial};
     }
     const bool header = cell.header.contains(at);
-    const bool repeated = repeats(cell.serial, at, button, timeMs);
+    const bool leftDouble = doubleClick && button == Qt::LeftButton;
     if (cell.separate) {
-        if (repeated) {
-            m_last.reset();
+        if (leftDouble) {
+            m_first.reset();
             return {.action = Action::BackToGrid, .serial = cell.serial};
         }
-        remember(cell, at, button, timeMs, header, false);
+        remember(cell, header, false);
         return {.action = Action::None, .serial = cell.serial};
+    }
+    if (leftDouble && m_first && m_first->serial == cell.serial &&
+        (m_first->selecting || (header && m_first->header))) {
+        m_first.reset();
+        return {.action = Action::OwnWindow, .serial = cell.serial};
     }
     if (cell.serial != m_target) {
         m_target = cell.serial;
-        remember(cell, at, button, timeMs, header, true);
+        remember(cell, header, true);
         return {.action = Action::Select, .serial = cell.serial};
     }
-    if (repeated && (m_last->selecting || (header && m_last->header))) {
-        m_last.reset();
-        return {.action = Action::OwnWindow, .serial = cell.serial};
-    }
-    remember(cell, at, button, timeMs, header, false);
+    remember(cell, header, false);
     return {.action = header ? Action::None : Action::Forward, .serial = cell.serial};
 }
 
-bool GridCells::repeats(const QString& serial, QPointF at, Qt::MouseButton button, std::int64_t timeMs) const
+void GridCells::remember(const Cell& cell, bool header, bool selecting)
 {
-    return button == Qt::LeftButton && m_last && m_last->serial == serial && timeMs >= m_last->timeMs &&
-           timeMs - m_last->timeMs <= m_doubleClickMs &&
-           std::hypot(at.x() - m_last->at.x(), at.y() - m_last->at.y()) <= m_doubleClickDistance;
-}
-
-void GridCells::remember(const Cell& cell, QPointF at, Qt::MouseButton button, std::int64_t timeMs, bool header,
-                         bool selecting)
-{
-    if (button != Qt::LeftButton) {
-        m_last.reset();
-        return;
-    }
-    m_last = LastPress{.serial = cell.serial, .at = at, .timeMs = timeMs, .header = header, .selecting = selecting};
+    m_first = FirstPress{.serial = cell.serial, .header = header, .selecting = selecting};
 }
 
 GridHints gridHints(const GridCells& cells, bool keymap, bool textInput, bool foreground, const QString& wheelSerial)

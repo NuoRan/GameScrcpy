@@ -17,7 +17,6 @@
 #include <QQmlEngine>
 #include <QResizeEvent>
 #include <QScreen>
-#include <QStyleHints>
 #include <QVariant>
 #include <QVariantMap>
 
@@ -56,9 +55,6 @@ GridWindow::GridWindow(const render::GraphicsDevice& graphics)
     graphics.share(*this);
     setColor(Qt::black);
     setMinimumSize(QSize(kLeastWidth, kLeastHeight));
-    if (const QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
-        m_cells.setDoubleClick(hints->mouseDoubleClickInterval(), hints->mouseDoubleClickDistance());
-    }
     if (const QScreen* primary = QGuiApplication::primaryScreen(); primary != nullptr) {
         const QRect area = primary->availableGeometry();
         const QSize wanted(qRound(area.width() * kScreenShare), qRound(area.height() * kScreenShare));
@@ -401,7 +397,8 @@ bool GridWindow::event(QEvent* event)
     } else if (type == QEvent::Move) {
         applyPointer();
     } else if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {
-        if (routePress(*static_cast<const QMouseEvent*>(event), type == QEvent::MouseButtonDblClick)) {
+        const auto* mouse = static_cast<const QMouseEvent*>(event);
+        if (routePress(*mouse, type == QEvent::MouseButtonDblClick, m_forwarded)) {
             event->accept();
             return true;
         }
@@ -422,18 +419,17 @@ bool GridWindow::event(QEvent* event)
     return QQuickWindow::event(event);
 }
 
-bool GridWindow::routePress(const QMouseEvent& mouse, bool doubleClick)
+bool GridWindow::routePress(const QMouseEvent& mouse, bool doubleClick, bool forwarded)
 {
     if (overlayTakes(mouse.position())) {
         m_forwarded = true;
         return false;
     }
-    if (doubleClick) {
-        return !m_forwarded;
+    if (doubleClick && forwarded) {
+        return false;
     }
     m_swallowed &= mouse.buttons();
-    const GridCells::Press press =
-        m_cells.press(mouse.position(), mouse.button(), static_cast<std::int64_t>(mouse.timestamp()));
+    const GridCells::Press press = m_cells.press(mouse.position(), mouse.button(), doubleClick);
     m_forwarded = press.action == GridCells::Action::Outside || press.action == GridCells::Action::Forward ||
                   press.action == GridCells::Action::Menu;
     switch (press.action) {

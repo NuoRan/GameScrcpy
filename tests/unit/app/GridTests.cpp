@@ -115,7 +115,6 @@ GridCells laidOut(const QStringList& serials)
     for (const QString& serial : serials) {
         REQUIRE(cells.add(serial, u"Phone "_s + serial, kPortrait, false));
     }
-    cells.setDoubleClick(400, 5.0);
     cells.layout(QRectF(0.0, 40.0, 1600.0, 860.0), {});
     return cells;
 }
@@ -314,7 +313,7 @@ TEST_CASE("a click on another cell makes that phone the input target and lets go
     host.setProfile(std::make_shared<const gs::input::Profile>(loaded.profile), 0us);
     host.setActive(true, 0us);
     const auto click = [&](const QString& serial, std::int64_t timeMs) {
-        const GridCells::Press press = cells.press(middleOf(cells, serial), Qt::LeftButton, timeMs);
+        const GridCells::Press press = cells.press(middleOf(cells, serial), Qt::LeftButton, false);
         if (press.action == GridCells::Action::Select) {
             host.setChannel(channels.at(press.serial), std::chrono::milliseconds(timeMs));
         }
@@ -348,36 +347,54 @@ TEST_CASE("a double click opens the phone's own window and another brings it bac
     GridCells cells = laidOut({u"A"_s, u"B"_s});
     const QPointF a = middleOf(cells, u"A"_s);
 
-    CHECK(cells.press(a, Qt::LeftButton, 1000).action == GridCells::Action::Select);
-    const GridCells::Press open = cells.press(a, Qt::LeftButton, 1200);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Select);
+    const GridCells::Press open = cells.press(a, Qt::LeftButton, true);
     CHECK(open.action == GridCells::Action::OwnWindow);
     CHECK(open.serial == u"A"_s);
     CHECK(cells.setSeparate(u"A"_s, true));
     CHECK(cells.target().isEmpty());
 
-    CHECK(cells.press(a, Qt::LeftButton, 2000).action == GridCells::Action::None);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::None);
     CHECK(cells.target().isEmpty());
-    const GridCells::Press back = cells.press(a, Qt::LeftButton, 2200);
+    const GridCells::Press back = cells.press(a, Qt::LeftButton, true);
     CHECK(back.action == GridCells::Action::BackToGrid);
     CHECK(back.serial == u"A"_s);
     CHECK(cells.setSeparate(u"A"_s, false));
 
-    CHECK(cells.press(a, Qt::LeftButton, 3000).action == GridCells::Action::Select);
-    CHECK(cells.press(a, Qt::LeftButton, 5000).action == GridCells::Action::Forward);
-    CHECK(cells.press(a, Qt::LeftButton, 5100).action == GridCells::Action::Forward);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Select);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Forward);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Forward);
 
     const QPointF title = headerOf(cells, u"A"_s);
-    CHECK(cells.press(title, Qt::LeftButton, 7000).action == GridCells::Action::None);
-    CHECK(cells.press(title, Qt::LeftButton, 7100).action == GridCells::Action::OwnWindow);
+    CHECK(cells.press(title, Qt::LeftButton, false).action == GridCells::Action::None);
+    CHECK(cells.press(title, Qt::LeftButton, true).action == GridCells::Action::OwnWindow);
 
     const QPointF b = middleOf(cells, u"B"_s);
-    CHECK(cells.press(b, Qt::RightButton, 8000).action == GridCells::Action::Select);
-    CHECK(cells.press(b, Qt::LeftButton, 8100).action == GridCells::Action::Forward);
+    CHECK(cells.press(b, Qt::RightButton, false).action == GridCells::Action::Select);
+    CHECK(cells.press(b, Qt::LeftButton, false).action == GridCells::Action::Forward);
 
-    CHECK(cells.press(a, Qt::LeftButton, 9000).action == GridCells::Action::Select);
-    CHECK(cells.press(a + QPointF(20.0, 0.0), Qt::LeftButton, 9100).action == GridCells::Action::Forward);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Select);
+    CHECK(cells.press(a + QPointF(20.0, 0.0), Qt::LeftButton, false).action == GridCells::Action::Forward);
 
-    CHECK(cells.press(QPointF(1.0, 1.0), Qt::LeftButton, 9500).action == GridCells::Action::Outside);
+    CHECK(cells.press(QPointF(1.0, 1.0), Qt::LeftButton, false).action == GridCells::Action::Outside);
+}
+
+TEST_CASE("R11: the grid opens and closes the phone's own window only on the double clicks the window system reports")
+{
+    GridCells cells = laidOut({u"A"_s, u"B"_s});
+    const QPointF a = middleOf(cells, u"A"_s);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Select);
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::Forward);
+    CHECK(cells.press(a, Qt::LeftButton, true).action == GridCells::Action::OwnWindow);
+
+    GridCells presses = laidOut({u"A"_s, u"B"_s});
+    for (int click = 0; click < 4; ++click) {
+        CAPTURE(click);
+        CHECK(presses.press(a, Qt::LeftButton, false).action != GridCells::Action::OwnWindow);
+    }
+
+    GridCells rightButton = laidOut({u"A"_s, u"B"_s});
+    CHECK(rightButton.press(a, Qt::RightButton, true).action == GridCells::Action::Select);
 }
 
 TEST_CASE("only the cell that has the keyboard and mouse shows key hints and the action wheel (ADR-0096, ADR-0094)")
