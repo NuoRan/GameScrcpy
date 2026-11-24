@@ -783,7 +783,7 @@ void Maker::keyEvent()
     s.icon = "keyboard";
     const std::string key = dataText(n, "key", "F");
     const std::string trigger = dataText(n, "trigger", "onPress");
-    s.title = say("node:keyEvent", "Key Event");
+    s.title = say("node:keyEvent", "On Key Pressed");
     const std::string variable = dataText(n, "keyVariable");
     std::string keyText = keyName(key);
     if (!variable.empty()) {
@@ -833,7 +833,7 @@ void Maker::controlEvent()
         shape = control->type;
         name = control->name.empty() ? control->id : control->name;
     }
-    s.title = say("node:controlEvent", "Component Event");
+    s.title = say("node:controlEvent", "On Component Event");
     s.subtitle = own ? "this" : id;
     execOut("then");
     const ApiMember* handler = c.api != nullptr ? c.api->member(shape, event) : nullptr;
@@ -917,7 +917,7 @@ void Maker::customEvent()
     s.event = true;
     s.tone = Tone::Event;
     s.icon = "puzzle";
-    s.title = say("node:customEvent", "Custom Event");
+    s.title = say("node:customEvent", "On Custom Event");
     s.subtitle = dataText(n, "name");
     if (dataBool(n, "public", false)) {
         s.badge = say("badge:global", "Global");
@@ -1428,8 +1428,8 @@ bool Maker::flow()
         s.tone = Tone::Wait;
         s.icon = "timer";
         s.latent = true;
-        s.title = type == "flow.delay" ? say("node:wait", "Delay")
-                                       : say("node:retriggerableDelay", "Retriggerable Delay");
+        s.title = type == "flow.delay" ? say("node:wait", "Wait")
+                                       : say("node:retriggerableDelay", "Retriggerable Wait");
         execIn();
         dataIn("duration", pinLabel("param:durationMs", "Duration"), "duration", false);
         execOut("then");
@@ -1888,7 +1888,7 @@ bool Maker::apiCall(const ApiMember& member, std::string_view path, Tone tone)
     s.latent = awaitable(member.returns);
     s.title = memberTitle(member);
     if (path == "sleep") {
-        s.title = say("node:wait", "Delay");
+        s.title = say("node:wait", "Wait");
         s.icon = "timer";
     } else if (path == "vision.find" || path == "vision.waitFor") {
         s.title = say(path == "vision.find" ? "node:find" : "node:waitFor",
@@ -2174,7 +2174,7 @@ bool Maker::calls()
             return true;
         }
         const std::string name = dataText(*event, "name");
-        s.title = fill(say("node:callEvent", "Call Event %1"), name);
+        s.title = fill(say("node:callEvent", "Call %1"), name);
         s.subtitle = name;
         execIn();
         for (const Param& param : paramsOf(event->data)) {

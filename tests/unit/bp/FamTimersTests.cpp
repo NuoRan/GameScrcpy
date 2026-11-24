@@ -59,9 +59,9 @@ const bp_test::KeyLabels& timerLabels()
 {
     static const bp_test::KeyLabels made = [] {
         bp_test::KeyLabels labels;
-        labels.texts["node:timerSet"] = "Set Timer by Event";
-        labels.texts["node:timerRemaining"] = "Get Timer Remaining Time by Handle";
-        labels.texts["node:timerElapsed"] = "Get Timer Elapsed Time by Handle";
+        labels.texts["node:timerSet"] = "Set Timer";
+        labels.texts["node:timerRemaining"] = "Get Timer Remaining Time";
+        labels.texts["node:timerElapsed"] = "Get Timer Elapsed Time";
         labels.texts["unit:s"] = "s";
         return labels;
     }();
@@ -157,7 +157,7 @@ TEST_CASE("R10: the timer blocks have their pins")
     using gs::bp::NodeSpec;
     const NodeSpec set = specFor("timer.set");
     REQUIRE(set.known);
-    CHECK(set.title == "Set Timer by Event");
+    CHECK(set.title == "Set Timer");
     CHECK_FALSE(set.pure);
     CHECK_FALSE(set.latent);
     CHECK(pinList(set.inputs) == "exec:exec,event:object:Delegate,time:float,looping:bool,initialDelay:float");
@@ -191,11 +191,11 @@ TEST_CASE("R10: the timer blocks have their pins")
     const NodeSpec remaining = specFor("timer.remaining");
     CHECK(remaining.pure);
     CHECK(pinList(remaining.outputs) == "remaining:float");
-    CHECK(remaining.title == "Get Timer Remaining Time by Handle");
+    CHECK(remaining.title == "Get Timer Remaining Time");
     const NodeSpec elapsed = specFor("timer.elapsed");
     CHECK(elapsed.pure);
     CHECK(pinList(elapsed.outputs) == "elapsed:float");
-    CHECK(elapsed.title == "Get Timer Elapsed Time by Handle");
+    CHECK(elapsed.title == "Get Timer Elapsed Time");
 }
 
 TEST_CASE("R10: the timer blocks are in the picker under timers")
@@ -213,7 +213,7 @@ TEST_CASE("R10: the timer blocks are in the picker under timers")
     }
     const gs::bp::CatalogEntry* set = entryOf(entries, "timer.set");
     REQUIRE(set != nullptr);
-    CHECK(set->title == "Set Timer by Event");
+    CHECK(set->title == "Set Timer");
     CHECK(set->node.values["time"] == 1);
 
     const gs::bp::Asset asset = assetOf();

@@ -438,7 +438,7 @@ TEST_CASE("R10 BP-APP-107 find lists what matches and focusing a node switches t
     BlueprintModel model;
     model.setDocument(&text);
     REQUIRE(model.ready());
-    CHECK_FALSE(model.find(QStringLiteral("Delay")).isEmpty());
+    CHECK_FALSE(model.find(QStringLiteral("Wait")).isEmpty());
 
     const QString eventPage = pageWith(model, 2);
     REQUIRE_FALSE(eventPage.isEmpty());
@@ -482,7 +482,7 @@ TEST_CASE("R10 BP-APP-108 the marks of a draft compare its blocks with the block
     }
     REQUIRE(model.diffRemoved().size() == 1);
     CHECK(model.diffRemoved().front().toMap().value(QStringLiteral("key")).toString() == QStringLiteral("n2"));
-    CHECK(model.diffRemoved().front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Delay"));
+    CHECK(model.diffRemoved().front().toMap().value(QStringLiteral("title")).toString() == QStringLiteral("Wait"));
 
     model.setDiffBase(QString());
     CHECK(model.diffRemoved().isEmpty());
@@ -542,7 +542,7 @@ TEST_CASE("R10 BP-APP-111 references are searched in the file and in the whole p
     QVariantMap references = model.blueprintReferences();
     CHECK(references.value(QStringLiteral("open")).toBool());
     CHECK(references.value(QStringLiteral("scope")).toString() == QStringLiteral("blueprint"));
-    CHECK(references.value(QStringLiteral("name")).toString() == QStringLiteral("Tap Screen"));
+    CHECK(references.value(QStringLiteral("name")).toString() == QStringLiteral("Tap at Position"));
     CHECK(references.value(QStringLiteral("count")).toInt() == 1);
     REQUIRE(references.value(QStringLiteral("rows")).toList().size() == 1);
     QVariantMap row = references.value(QStringLiteral("rows")).toList().at(0).toMap();
@@ -1471,7 +1471,7 @@ TEST_CASE("R10 BP-APP-174 a text search covers every blueprint of the profile an
     CHECK(row.value(QStringLiteral("here")).toBool() == false);
 
     QVariantMap logicRow;
-    for (const QVariant& value : model.findInProfile(QStringLiteral("Delay")).value(QStringLiteral("rows")).toList()) {
+    for (const QVariant& value : model.findInProfile(QStringLiteral("Wait")).value(QStringLiteral("rows")).toList()) {
         const QVariantMap each = value.toMap();
         if (each.value(QStringLiteral("file")).toString() == QStringLiteral("logic.gsbp")) {
             logicRow = each;

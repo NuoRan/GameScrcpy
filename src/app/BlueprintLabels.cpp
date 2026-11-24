@@ -2,6 +2,7 @@
 
 #include "Declarations.h"
 #include "KeyLabels.h"
+#include "PreviousNames.h"
 #include "QtConversions.h"
 
 #include <gs/input/InputSource.h>
@@ -1279,6 +1280,11 @@ std::string BlueprintLabels::keyName(std::string_view key) const
         }
     }
     return std::string(key);
+}
+
+std::string BlueprintLabels::earlierNames(std::string_view name) const
+{
+    return earlierNamesOf(name);
 }
 
 }

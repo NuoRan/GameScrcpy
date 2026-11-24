@@ -147,7 +147,7 @@ TEST_CASE("R10 BP-APP-126 one English word with two meanings keeps its labels ap
     const Application application;
     FakeTranslator translator;
     translator.add("Length", QStringLiteral("length"));
-    translator.add("Length", QStringLiteral("length-size"), "collection size");
+    translator.add("Size", QStringLiteral("length-size"), "collection size");
     translator.add("Length", QStringLiteral("length-time"), "timeline");
     translator.add("Add", QStringLiteral("add-sum"), "addition");
     translator.add("Add", QStringLiteral("add-collection"), "collection");
@@ -158,7 +158,7 @@ TEST_CASE("R10 BP-APP-126 one English word with two meanings keeps its labels ap
     translator.add("Interface", QStringLiteral("interface-ui"));
     translator.add("Interface", QStringLiteral("interface-blueprint"), "blueprint interface");
     translator.add("Log", QStringLiteral("log"));
-    translator.add("Loge", QStringLiteral("loge"));
+    translator.add("Natural Log", QStringLiteral("loge"));
     REQUIRE(QCoreApplication::installTranslator(&translator));
 
     const BlueprintLabels labels;

@@ -58,7 +58,7 @@ KeyLabels& labelsWithTexts()
         labels.texts["node:math.truncate"] = "Truncate";
         labels.texts["node:math.round"] = "Round";
         labels.texts["node:math.floor"] = "Floor";
-        labels.texts["node:math.ceil"] = "Ceil";
+        labels.texts["node:math.ceil"] = "Ceiling";
         labels.texts["node:math.clamp"] = "Clamp";
         labels.texts["node:math.lerp"] = "Lerp";
         labels.texts["node:math.mapRange"] = "Map Range";
@@ -73,7 +73,7 @@ KeyLabels& labelsWithTexts()
         labels.texts["node:math.sign"] = "Sign";
         labels.texts["node:math.sin"] = "Sin (Degrees)";
         labels.texts["node:math.randomInt"] = "Random Integer in Range";
-        labels.texts["node:math.randomBool"] = "Random Bool";
+        labels.texts["node:math.randomBool"] = "Random Boolean";
         labels.texts["pin:value"] = "Value";
         labels.texts["pin:result"] = "Result";
         labels.texts["pin:min"] = "Min";

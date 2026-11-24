@@ -336,8 +336,8 @@ TEST_CASE("R10: an event block names its event in words and a keyless event says
     bp_test::KeyLabels labels;
     labels.missingIsEmpty = true;
     labels.texts["Component.onEnabled"] = "On Enabled";
-    labels.texts["detail:consume"] = "When the key is pressed";
-    labels.texts["detail:consumeScreen"] = "Screen press";
+    labels.texts["detail:consume"] = "Default Action";
+    labels.texts["detail:consumeScreen"] = "Screen Press";
     const char* asset = R"json({
       "format": "gamescrcpy.blueprint", "version": 1, "kind": "component",
       "component": { "name": "View", "description": "", "icon": "pointer", "category": "", "base": "builtin:Component" },
@@ -364,14 +364,14 @@ TEST_CASE("R10: an event block names its event in words and a keyless event says
 
     const Json* consume = detailField(details, "consume");
     REQUIRE(consume != nullptr);
-    CHECK((*consume)["label"] == "Screen press");
+    CHECK((*consume)["label"] == "Screen Press");
 
     Fixture keyed;
     keyed.context->labels = &labels;
     const Json pressed = keyed.blueprint->details("g1", "n1");
     const Json* actions = detailField(pressed, "consume");
     REQUIRE(actions != nullptr);
-    CHECK((*actions)["label"] == "When the key is pressed");
+    CHECK((*actions)["label"] == "Default Action");
 }
 
 TEST_CASE("R10: a custom event shows and changes its name, parameters and public flag")

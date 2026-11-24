@@ -338,7 +338,7 @@ void codeEventsFields(const Asset&, const Graph&, const Node& node, const Contex
     if (node.type == kBindType || node.type == kUnbindType) {
         named.insert("event");
     }
-    nlohmann::ordered_json which = detailField("dispatcher", nodeText(context, "detail:codeDispatcher", "Event dispatcher"),
+    nlohmann::ordered_json which = detailField("dispatcher", nodeText(context, "detail:codeDispatcher", "Event Dispatcher"),
                                                "choice", textData(node, "name"));
     which["choices"].push_back(detailChoice("", nodeText(context, "detail:codeDispatcherNone", "None")));
     for (const External& external : context.external) {

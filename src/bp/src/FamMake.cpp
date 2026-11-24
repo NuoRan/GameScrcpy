@@ -345,7 +345,7 @@ void makeFields(const Asset& asset, const Graph&, const Node& node, const Contex
         named.insert("apiType");
         nlohmann::ordered_json choice = detailField("apiType", nodeText(context, "detail:apiType", "Type"), "choice",
                                                     textData(node, "type"));
-        choice["choices"].push_back(detailChoice("", nodeText(context, "detail:chooseType", "Choose a type")));
+        choice["choices"].push_back(detailChoice("", nodeText(context, "detail:chooseType", "Choose a Type")));
         for (const std::string& name : shapeNames(context)) {
             choice["choices"].push_back(detailChoice(name, name));
         }

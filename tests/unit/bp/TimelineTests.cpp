@@ -136,14 +136,14 @@ KeyLabels& labelsWithTexts()
         labels.texts["detail:length"] = "Length";
         labels.texts["detail:loop"] = "Loop";
         labels.texts["detail:autoPlay"] = "Auto Play";
-        labels.texts["detail:editTimeline"] = "Edit timeline";
+        labels.texts["detail:editTimeline"] = "Edit Timeline";
         labels.texts["unit:s"] = "s";
         labels.texts["pin:play"] = "Play";
         labels.texts["pin:playFromStart"] = "Play from Start";
         labels.texts["pin:stop"] = "Stop";
         labels.texts["pin:reverse"] = "Reverse";
         labels.texts["pin:reverseFromEnd"] = "Reverse from End";
-        labels.texts["pin:setNewTime"] = "Set New Time";
+        labels.texts["pin:setNewTime"] = "Set Time";
         labels.texts["pin:newTime"] = "New Time";
         labels.texts["pin:update"] = "Update";
         labels.texts["pin:finished"] = "Finished";

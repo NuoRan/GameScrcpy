@@ -87,8 +87,8 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.pure = true;
         spec.icon = "type";
         const bool left = type == "text.left";
-        spec.title = left ? nodeText(context, "node:textLeft", "Left")
-                          : nodeText(context, "node:textRight", "Right");
+        spec.title = left ? nodeText(context, "node:textLeft", "Left Part")
+                          : nodeText(context, "node:textRight", "Right Part");
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
         spec.inputs.push_back(
             textPin(asset, context, "count", nodeText(context, "pin:count", "Count"), "int"));
@@ -99,7 +99,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.tone = Tone::Pure;
         spec.pure = true;
         spec.icon = "type";
-        spec.title = nodeText(context, "node:textMid", "Mid");
+        spec.title = nodeText(context, "node:textMid", "Middle Part");
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
         spec.inputs.push_back(textPin(asset, context, "start", nodeText(context, "pin:start", "Start"), "int"));
         spec.inputs.push_back(
@@ -112,7 +112,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.pure = true;
         spec.icon = "type";
         if (type == "text.startsWith") {
-            spec.title = nodeText(context, "node:textStartsWith", "Starts With");
+            spec.title = nodeText(context, "node:textStartsWith", "StartsWith");
         } else if (type == "text.endsWith") {
             spec.title = nodeText(context, "node:textEndsWith", "Ends With");
         } else {
@@ -123,7 +123,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         }
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
         spec.inputs.push_back(
-            textPin(asset, context, "part", nodeText(context, "pin:part", "Looking for"), "text"));
+            textPin(asset, context, "part", nodeText(context, "pin:part", "Looking For"), "text"));
         spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "bool"));
         return true;
     }
@@ -132,8 +132,8 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.pure = true;
         spec.icon = "type";
         const bool whole = type == "text.toInt";
-        spec.title = whole ? nodeText(context, "node:textToInt", "To Int")
-                           : nodeText(context, "node:textToFloat", "To Float");
+        spec.title = whole ? nodeText(context, "node:textToInt", "To Integer")
+                           : nodeText(context, "node:textToFloat", "To Decimal");
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
         spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"),
                                        whole ? "int" : "float"));
@@ -195,7 +195,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.tone = Tone::Pure;
         spec.pure = true;
         spec.icon = "type";
-        spec.title = nodeText(context, "node:textEqualsIgnoreCase", "Equal (Ignore Case)");
+        spec.title = nodeText(context, "node:textEqualsIgnoreCase", "Equals Ignoring Case");
         spec.inputs.push_back(textPin(asset, context, "a", nodeText(context, "pin:a", "A"), "text"));
         spec.inputs.push_back(textPin(asset, context, "b", nodeText(context, "pin:b", "B"), "text"));
         spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "bool"));
@@ -217,7 +217,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.icon = "type";
         spec.title = nodeText(context, "node:textFindLast", "Find Last");
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
-        spec.inputs.push_back(textPin(asset, context, "part", nodeText(context, "pin:part", "Looking for"), "text"));
+        spec.inputs.push_back(textPin(asset, context, "part", nodeText(context, "pin:part", "Looking For"), "text"));
         spec.outputs.push_back(textPin(asset, context, "index", nodeText(context, "pin:index", "Index"), "int"));
         return true;
     }
@@ -225,7 +225,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         spec.tone = Tone::Pure;
         spec.pure = true;
         spec.icon = "type";
-        spec.title = nodeText(context, "node:textPadRight", "Right Pad");
+        spec.title = nodeText(context, "node:textPadRight", "Pad Right");
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
         spec.inputs.push_back(textPin(asset, context, "width", nodeText(context, "pin:width", "Width"), "int"));
         spec.inputs.push_back(textPin(asset, context, "fill", nodeText(context, "pin:fill", "Fill"), "text"));
@@ -246,7 +246,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
         decimals.step = 1.0;
         spec.inputs.push_back(std::move(decimals));
         PinSpec grouping =
-            textPin(asset, context, "grouping", nodeText(context, "pin:grouping", "Group digits"), "bool", true);
+            textPin(asset, context, "grouping", nodeText(context, "pin:grouping", "Group Digits"), "bool", true);
         grouping.defaultValue = false;
         spec.inputs.push_back(std::move(grouping));
         spec.outputs.push_back(textPin(asset, context, "result", nodeText(context, "pin:result", "Result"), "text"));
@@ -255,7 +255,7 @@ bool textSpec(const Asset& asset, const Graph&, const Node& node, const Context&
     if (type == "text.print") {
         spec.tone = Tone::Action;
         spec.icon = "terminal";
-        spec.title = nodeText(context, "node:printString", "Print String");
+        spec.title = nodeText(context, "node:printString", "Print Text");
         spec.inputs.push_back(execPinOf("exec", ""));
         spec.inputs.push_back(textPin(asset, context, "text", nodeText(context, "pin:text", "Text"), "text"));
         PinSpec screenPin =
@@ -414,7 +414,7 @@ void textFields(const Asset&, const Graph&, const Node& node, const Context& con
     }
     if (searchingType(node.type)) {
         fields.push_back(detailField("ignoreCase",
-                                     nodeText(context, "detail:ignoreCase", "Ignore case"), "toggle",
+                                     nodeText(context, "detail:ignoreCase", "Ignore Case"), "toggle",
                                      ignoreCaseOf(node)));
         named.insert("ignoreCase");
     }

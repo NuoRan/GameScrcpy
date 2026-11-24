@@ -416,7 +416,7 @@ void compareFields(const Asset& asset, const Graph&, const Node& node, const Con
 {
     const std::string& type = node.type;
     if (isComparison(type)) {
-        fields.push_back(detailField("ignoreCase", nodeText(context, "detail:ignoreCase", "Ignore case"), "toggle",
+        fields.push_back(detailField("ignoreCase", nodeText(context, "detail:ignoreCase", "Ignore Case"), "toggle",
                                      boolData(node, "ignoreCase", false)));
         return;
     }
@@ -425,9 +425,9 @@ void compareFields(const Asset& asset, const Graph&, const Node& node, const Con
         return;
     }
     if (type == "compare.inRange") {
-        fields.push_back(detailField("includeMin", nodeText(context, "detail:inclusiveMin", "Include the minimum"),
+        fields.push_back(detailField("includeMin", nodeText(context, "detail:inclusiveMin", "Include Minimum"),
                                      "toggle", boolData(node, "includeMin", true)));
-        fields.push_back(detailField("includeMax", nodeText(context, "detail:inclusiveMax", "Include the maximum"),
+        fields.push_back(detailField("includeMax", nodeText(context, "detail:inclusiveMax", "Include Maximum"),
                                      "toggle", boolData(node, "includeMax", true)));
         return;
     }
@@ -437,7 +437,7 @@ void compareFields(const Asset& asset, const Graph&, const Node& node, const Con
     const std::string on = textData(node, "on", "int");
     named.insert("on");
     nlohmann::ordered_json choose =
-        detailField("on", nodeText(context, "detail:selectOn", "Select on"), "choice", on);
+        detailField("on", nodeText(context, "detail:selectOn", "Select By"), "choice", on);
     choose["choices"].push_back(detailChoice("int", nodeText(context, "mode:int", "Int")));
     choose["choices"].push_back(detailChoice("text", nodeText(context, "mode:text", "Text")));
     for (const EnumDef& def : asset.enums) {

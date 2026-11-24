@@ -105,7 +105,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         timeout.step = 10;
         s.inputs.push_back(std::move(timeout));
         s.outputs.push_back(execPinOf("then", std::string()));
-        s.outputs.push_back(dataPinOf("timedOut", nodeText(context, "pin:timedOut", "Timed out"), "bool", false, asset,
+        s.outputs.push_back(dataPinOf("timedOut", nodeText(context, "pin:timedOut", "Timed Out"), "bool", false, asset,
                                       context));
         return true;
     }
@@ -113,7 +113,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.tone = Tone::Wait;
         s.icon = "activity";
         s.latent = true;
-        s.title = nodeText(context, "node:nextFrame", "Delay Until Next Frame");
+        s.title = nodeText(context, "node:nextFrame", "Wait One Frame");
         s.inputs.push_back(execPinOf("exec", std::string()));
         s.outputs.push_back(execPinOf("then", std::string()));
         return true;
@@ -151,7 +151,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.outputs.push_back(execPinOf("body", nodeText(context, "pin:body", "Body")));
         s.outputs.push_back(dataPinOf("key", nodeText(context, "pin:key", "Key"), "text", false, asset, context));
         s.outputs.push_back(dataPinOf("value", nodeText(context, "pin:value", "Value"), "any", false, asset, context));
-        s.outputs.push_back(execPinOf("completed", nodeText(context, "pin:completed", "Completed")));
+        s.outputs.push_back(execPinOf("completed", nodeText(context, "pin:completed", "Is Completed")));
         s.latent = loopBodyLatent(asset, graph, node.id, context, 0);
         return true;
     }
@@ -166,7 +166,7 @@ bool flowSpec(const Asset& asset, const Graph& graph, const Node& node, const Co
         s.outputs.push_back(dataPinOf("value", nodeText(context, "pin:value", "Value"),
                                       def != nullptr ? "enum:" + def->id : std::string("any"), false, asset, context));
         s.outputs.push_back(dataPinOf("index", nodeText(context, "pin:index", "Index"), "int", false, asset, context));
-        s.outputs.push_back(execPinOf("completed", nodeText(context, "pin:completed", "Completed")));
+        s.outputs.push_back(execPinOf("completed", nodeText(context, "pin:completed", "Is Completed")));
         if (def == nullptr) {
             const std::string chosen = textData(node, "enum");
             s.problem = chosen.empty()

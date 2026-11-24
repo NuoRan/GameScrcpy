@@ -51,22 +51,22 @@ const bp_test::KeyLabels& labelsOf()
     static const bp_test::KeyLabels labels = [] {
         bp_test::KeyLabels made;
         made.texts["node:textAppend"] = "Append";
-        made.texts["node:textLeft"] = "Left";
-        made.texts["node:textRight"] = "Right";
-        made.texts["node:textMid"] = "Mid";
-        made.texts["node:textStartsWith"] = "Starts With";
+        made.texts["node:textLeft"] = "Left Part";
+        made.texts["node:textRight"] = "Right Part";
+        made.texts["node:textMid"] = "Middle Part";
+        made.texts["node:textStartsWith"] = "StartsWith";
         made.texts["node:textEndsWith"] = "Ends With";
         made.texts["node:textContains"] = "Contains";
-        made.texts["node:textToInt"] = "To Int";
-        made.texts["node:textToFloat"] = "To Float";
+        made.texts["node:textToInt"] = "To Integer";
+        made.texts["node:textToFloat"] = "To Decimal";
         made.texts["node:textDigits"] = "Digits Only";
         made.texts["node:textPadLeft"] = "Pad Left";
         made.texts["node:textRepeat"] = "Repeat";
-        made.texts["node:printString"] = "Print String";
+        made.texts["node:printString"] = "Print Text";
         made.texts["pin:result"] = "Result";
         made.texts["pin:value"] = "Value";
         made.texts["pin:text"] = "Text";
-        made.texts["pin:part"] = "Looking for";
+        made.texts["pin:part"] = "Looking For";
         made.texts["pin:count"] = "Count";
         made.texts["pin:start"] = "Start";
         made.texts["pin:times"] = "Times";
@@ -77,8 +77,8 @@ const bp_test::KeyLabels& labelsOf()
         made.texts["pin:toLog"] = "To Log";
         made.texts["pin:duration"] = "Duration";
         made.texts["param:count"] = "Count";
-        made.texts["detail:ignoreCase"] = "Ignore case";
-        made.texts["badge:ignoreCase"] = "Ignore case";
+        made.texts["detail:ignoreCase"] = "Ignore Case";
+        made.texts["badge:ignoreCase"] = "Ignore Case";
         made.texts["reason:textCount"] = "The count must be a whole number from %1 to %2";
         made.texts["reason:textFlag"] = "This setting must be on or off";
         made.texts["diag:printSilent"] = "This print shows nothing; turn on the screen or the log";
@@ -280,13 +280,13 @@ TEST_CASE("R10: the text blocks have the pins of the contract")
 
     const gs::bp::NodeSpec left = specOf("text.left");
     CHECK(left.pure);
-    CHECK(left.title == "Left");
+    CHECK(left.title == "Left Part");
     CHECK(ids(left.inputs) == "text,count");
     CHECK(types(left.inputs) == "text,int");
     CHECK(ids(left.outputs) == "result");
 
     const gs::bp::NodeSpec right = specOf("text.right");
-    CHECK(right.title == "Right");
+    CHECK(right.title == "Right Part");
     CHECK(ids(right.inputs) == "text,count");
 
     const gs::bp::NodeSpec mid = specOf("text.mid");
@@ -296,7 +296,7 @@ TEST_CASE("R10: the text blocks have the pins of the contract")
 
     const gs::bp::NodeSpec starts = specOf("text.startsWith");
     CHECK(starts.pure);
-    CHECK(starts.title == "Starts With");
+    CHECK(starts.title == "StartsWith");
     CHECK(ids(starts.inputs) == "text,part");
     CHECK(starts.outputs[0].type == "bool");
     CHECK(specOf("text.endsWith").title == "Ends With");
@@ -304,11 +304,11 @@ TEST_CASE("R10: the text blocks have the pins of the contract")
 
     const gs::bp::NodeSpec whole = specOf("text.toInt");
     CHECK(whole.pure);
-    CHECK(whole.title == "To Int");
+    CHECK(whole.title == "To Integer");
     CHECK(ids(whole.outputs) == "result,valid");
     CHECK(types(whole.outputs) == "int,bool");
     const gs::bp::NodeSpec real = specOf("text.toFloat");
-    CHECK(real.title == "To Float");
+    CHECK(real.title == "To Decimal");
     CHECK(types(real.outputs) == "float,bool");
 
     const gs::bp::NodeSpec digits = specOf("text.digits");
@@ -330,7 +330,7 @@ TEST_CASE("R10: the text blocks have the pins of the contract")
     const gs::bp::NodeSpec print = specOf("text.print");
     CHECK_FALSE(print.pure);
     CHECK_FALSE(print.latent);
-    CHECK(print.title == "Print String");
+    CHECK(print.title == "Print Text");
     CHECK(ids(print.inputs) == "exec,text,toScreen,toLog,duration");
     CHECK(types(print.inputs) == "exec,text,bool,bool,duration");
     CHECK(print.inputs[2].defaultValue == true);
@@ -576,7 +576,7 @@ TEST_CASE("R10: the added text blocks have the pins of the contract")
 
     const gs::bp::NodeSpec equal = englishSpecOf("text.equalsIgnoreCase");
     CHECK(equal.pure);
-    CHECK(equal.title == "Equal (Ignore Case)");
+    CHECK(equal.title == "Equals Ignoring Case");
     CHECK(ids(equal.inputs) == "a,b");
     CHECK(types(equal.inputs) == "text,text");
     CHECK(types(equal.outputs) == "bool");
@@ -594,7 +594,7 @@ TEST_CASE("R10: the added text blocks have the pins of the contract")
     CHECK(types(last.outputs) == "int");
 
     const gs::bp::NodeSpec pad = englishSpecOf("text.padRight");
-    CHECK(pad.title == "Right Pad");
+    CHECK(pad.title == "Pad Right");
     CHECK(ids(pad.inputs) == "text,width,fill");
     CHECK(types(pad.inputs) == "text,int,text");
     CHECK(types(pad.outputs) == "text");

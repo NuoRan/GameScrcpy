@@ -159,6 +159,15 @@ std::string text(const Context& context, std::string_view key, std::string_view 
     return std::string(english);
 }
 
+std::string earlierNames(const Context& context, std::string_view name)
+{
+    if (context.labels == nullptr || name.empty()) {
+        return {};
+    }
+    const std::string names = context.labels->earlierNames(name);
+    return names.empty() ? std::string() : " " + names;
+}
+
 std::string fill(std::string text, std::string_view first, std::string_view second = {})
 {
     if (const std::size_t at = text.find("%1"); at != std::string::npos) {
@@ -313,6 +322,7 @@ private:
         if (!spec.subtitle.empty()) {
             item.keywords += " " + spec.subtitle;
         }
+        item.keywords += earlierNames(c, item.entry.title) + earlierNames(c, item.english);
         item.kind = std::move(kind);
         item.entry.node = std::move(node);
         item.spec = spec;
@@ -372,7 +382,7 @@ void Builder::events()
     }
     add("event.custom", "events", made("event.custom", {{"name", ""}, {"params", nlohmann::json::array()},
                                                        {"public", false}}),
-        "Custom Event", "custom event");
+        "On Custom Event", "custom event");
     if (c.api != nullptr) {
         for (const ApiMember* member : c.api->members("Key")) {
             if (!isEventMember(*c.api, *member)) {
@@ -434,7 +444,7 @@ void Builder::flows()
         "MultiGate", "multi gate order");
     add("flow.switch", "flow", made("flow.switch", {{"on", "int"}, {"cases", nlohmann::json::array({1, 2})}}),
         "Switch on Value", "switch case");
-    add("flow.delay", "wait", made("flow.delay"), "Delay", "wait sleep timer");
+    add("flow.delay", "wait", made("flow.delay"), "Wait", "wait sleep timer");
     if (g.kind == GraphKind::Event) {
         nlohmann::json keys = nlohmann::json::array();
         keys.push_back(nlohmann::json{{"t", 0}, {"v", 0}, {"interp", "linear"}});
@@ -447,7 +457,7 @@ void Builder::flows()
                                    {"autoPlay", false}, {"tracks", tracks}}),
             "Timeline", "timeline animate curve track");
     }
-    add("flow.retriggerableDelay", "wait", made("flow.retriggerableDelay"), "Retriggerable Delay",
+    add("flow.retriggerableDelay", "wait", made("flow.retriggerableDelay"), "Retriggerable Wait",
         "retriggerable wait restart timer");
     add("flow.stop", "flow", made("flow.stop"), "Stop", "stop end");
     add("flow.machine", "flow", made("flow.machine", {{"machine", ""}}), "State Machine", "state machine");

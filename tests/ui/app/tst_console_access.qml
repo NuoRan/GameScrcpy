@@ -74,7 +74,7 @@ Item {
             root.panel.blueprintMode = true
             root.panel.blueprintProblems = [{
                 severity: "error", code: "bp.requiredPin", page: "g1", pageTitle: "Events", node: "n2",
-                pin: "text", title: "Print String", detail: "bp.requiredPin · g1 · n2 · text",
+                pin: "text", title: "Print Text", detail: "bp.requiredPin · g1 · n2 · text",
                 text: "“Text” needs a value or a wire"
             }]
             root.panel.showProblems()
