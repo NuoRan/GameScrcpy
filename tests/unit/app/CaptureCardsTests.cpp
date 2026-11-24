@@ -186,6 +186,7 @@ TEST_CASE("R11: a device the driver does not register as a capture source goes t
     CHECK(automatic.others[0].serial == nameless);
     CHECK_FALSE(automatic.others[0].hidden);
     CHECK(automatic.others[1].serial == obs);
+    CHECK_FALSE(automatic.others[1].hidden);
 
     const CapturePlan backToAutomatic = planCaptureCards({kCard, kObs}, {card, obs}, {});
     CHECK(backToAutomatic.added.empty());
