@@ -529,7 +529,7 @@ class BlockModelPumpTest {
         fast.frame(new FakeImage(FRAME_NANOS));
         fast.slotAvailable(0);
         fast.frame(new FakeImage(FRAME_NANOS + 2_500_000L));
-        assertEquals(1, slots.size(), "a frame 2.5 ms after one of a 4.2 ms interval is too early by a quarter of the interval");
+        assertEquals(1, slots.size(), "a frame 2.5 ms after one of a 4.2 ms interval is a quarter early, so it is dropped");
         assertEquals(1, fast.droppedFrames());
     }
 
