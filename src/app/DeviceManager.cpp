@@ -8176,6 +8176,9 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         break;
     case CompanionEvent::InstallFailed:
         row.companionHeld = true;
+        row.companionProblem =
+            tr("GameScrcpy Companion could not be installed on this phone (%1)")
+                .arg(QString::fromStdString(notice.detail));
         if (mirror != nullptr) {
             const ProblemText::Message missing = ProblemText::of("companion.missing");
             const ProblemText::Message failed =
@@ -8187,6 +8190,8 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         break;
     case CompanionEvent::Failed:
         row.companionHeld = true;
+        row.companionProblem = tr("GameScrcpy Companion could not be started on this phone (%1)")
+                                   .arg(QString::fromStdString(notice.detail));
         if (mirror != nullptr) {
             mirror->showToast(tr("GameScrcpy Companion could not be started on the phone"),
                               QStringLiteral("triangle-alert"));
@@ -8194,6 +8199,7 @@ void DeviceManager::companionNotice(const QString& serial, quint64 ticket, const
         break;
     case CompanionEvent::StoppedOnPhone:
         row.companionHeld = true;
+        row.companionProblem = tr("GameScrcpy Companion was stopped from the phone");
         if (mirror != nullptr) {
             mirror->showToast(tr("GameScrcpy Companion was stopped from the phone"), QStringLiteral("smartphone"));
         }
