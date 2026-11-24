@@ -279,6 +279,9 @@ private:
     void retire(JSContext* ctx);
     void collectRetired();
     void reportRejections();
+    void noteFailure(std::string_view stage) noexcept;
+    void taskEndFailed(TaskId id) noexcept;
+    void loadEndFailed(ScriptId id) noexcept;
     void checkMemory();
     void account(Microseconds end, Microseconds duration, bool interrupted);
     [[nodiscard]] bool claimSpike(Owner owner);
@@ -329,6 +332,8 @@ private:
     std::priority_queue<Timer, std::vector<Timer>, std::greater<>> m_timers;
     std::vector<std::uint64_t> m_frameWaits;
     std::vector<Rejection> m_rejections;
+    std::size_t m_droppedRejections = 0;
+    Owner m_droppedRejectionOwner;
     std::vector<JSContext*> m_retired;
     std::deque<std::function<void()>> m_deferred;
     std::string m_importFailure;

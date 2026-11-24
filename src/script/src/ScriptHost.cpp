@@ -1,6 +1,9 @@
 #include "gs/script/ScriptHost.h"
 
 #include "Engine.h"
+#include "Failure.h"
+
+#include <gs/base/Log.h>
 
 #include <windows.h>
 
@@ -75,7 +78,7 @@ struct ScriptHost::Impl {
     std::atomic<TaskId> lastTask{0};
     mutable std::mutex mutex;
     std::deque<Command> commands;
-    std::string problem;
+    std::vector<std::string> problems;
     std::optional<Microseconds> armedFor;
     Microseconds frameInterval{0};
     std::optional<Microseconds> nextFrame;
@@ -103,7 +106,7 @@ void ScriptHost::Impl::run()
                 engine.frame();
             }
         } catch (...) {
-            fail("a script timer failed");
+            fail(detail::describeFailure("a script timer failed"));
         }
         std::optional<Microseconds> due = engine.nextTimer();
         if (frameInterval.count() > 0 && engine.waitingForFrame()) {
@@ -128,7 +131,7 @@ void ScriptHost::Impl::run()
     try {
         engine.shutdown();
     } catch (...) {
-        fail("the scripts could not be stopped cleanly");
+        fail(detail::describeFailure("the scripts could not be stopped cleanly"));
     }
 }
 
@@ -155,7 +158,7 @@ void ScriptHost::Impl::runCommands(detail::Engine& engine)
         try {
             command(engine);
         } catch (...) {
-            fail("a script command failed");
+            fail(detail::describeFailure("a script command failed"));
         }
     }
 }
@@ -179,9 +182,25 @@ void ScriptHost::Impl::arm(std::optional<Microseconds> due, Microseconds now)
 
 void ScriptHost::Impl::fail(std::string what)
 {
-    const std::scoped_lock lock(mutex);
-    if (problem.empty()) {
-        problem = std::move(what);
+    {
+        const std::scoped_lock lock(mutex);
+        if (std::ranges::find(problems, what) != problems.end()) {
+            return;
+        }
+        problems.push_back(what);
+    }
+    if (!sink) {
+        return;
+    }
+    try {
+        sink(Report{.kind = ReportKind::ScriptFailed, .level = log::Level::Error, .message = what});
+    } catch (...) {
+        try {
+            sink(Report{.kind = ReportKind::ScriptFailed,
+                        .level = log::Level::Error,
+                        .message = "a script host failure could not be reported"});
+        } catch (...) {
+        }
     }
 }
 
@@ -222,7 +241,14 @@ bool ScriptHost::started() const noexcept
 std::string ScriptHost::problem() const
 {
     const std::scoped_lock lock(m_impl->mutex);
-    return m_impl->problem;
+    std::string text;
+    for (const std::string& one : m_impl->problems) {
+        if (!text.empty()) {
+            text += "; ";
+        }
+        text += one;
+    }
+    return text;
 }
 
 ScriptId ScriptHost::load(ScriptSource source)

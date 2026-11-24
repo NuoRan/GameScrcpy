@@ -1,5 +1,6 @@
 #include "Engine.h"
 
+#include "Failure.h"
 #include "ModulePath.h"
 #include "Prelude.h"
 #include "StackTrace.h"
@@ -772,6 +773,7 @@ void Engine::freeRuntime()
                 try {
                     (*callback)();
                 } catch (...) {
+                    noteFailure("a script cleanup step failed");
                 }
             }
         }
@@ -1145,6 +1147,7 @@ void Engine::liftGestures(TaskId task)
             try {
                 cut();
             } catch (...) {
+                noteFailure("a gesture of a stopped task could not be lifted");
             }
         }
         settle(wait, false, JS_UNDEFINED);
@@ -2276,6 +2279,7 @@ void Engine::settle(Wait& wait, bool rejected, JSValueConst value)
         try {
             cut();
         } catch (...) {
+            noteFailure("a cancelled gesture could not be lifted");
         }
     }
     if (wait.done) {
@@ -2284,6 +2288,7 @@ void Engine::settle(Wait& wait, bool rejected, JSValueConst value)
         try {
             done();
         } catch (...) {
+            noteFailure("a request could not be withdrawn");
         }
     }
     JSValue argument = value;
@@ -2376,6 +2381,7 @@ void Engine::releaseScript(ScriptId id)
                         try {
                             (*callback)();
                         } catch (...) {
+                            noteFailure("a gesture of an unloaded script could not be lifted");
                         }
                     }
                 }
@@ -2459,6 +2465,15 @@ void Engine::reportRejections()
         JS_FreeValue(rejection.context, rejection.promise);
         JS_FreeValue(rejection.context, rejection.reason);
     }
+    if (m_droppedRejections == 0) {
+        return;
+    }
+    const std::size_t dropped = std::exchange(m_droppedRejections, 0);
+    Report report =
+        reportFor(ReportKind::UnhandledRejection, log::Level::Warning, m_droppedRejectionOwner);
+    report.message = std::format("{} more unhandled rejections were not listed (only the first {} are shown)",
+                                 dropped, kMostRejections);
+    emit(report);
 }
 
 void Engine::checkMemory()
@@ -2565,6 +2580,68 @@ void Engine::emit(const Report& report) noexcept
     try {
         m_sink(report);
     } catch (...) {
+        const std::string lost = detail::describeFailure("a script report was lost");
+        log::error("logic", "{}: {}", lost, report.message);
+    }
+}
+
+void Engine::noteFailure(std::string_view stage) noexcept
+{
+    std::string text;
+    try {
+        text = detail::describeFailure(stage);
+    } catch (...) {
+        text = std::string(stage);
+    }
+    log::warning("logic", "{}", text);
+    try {
+        emit(Report{.kind = ReportKind::Log, .level = log::Level::Warning, .message = text});
+    } catch (...) {
+    }
+}
+
+void Engine::taskEndFailed(TaskId id) noexcept
+{
+    try {
+        Task* task = findTask(id);
+        if (task == nullptr || task->ended) {
+            return;
+        }
+        ErrorInfo error{.message = "Error: the end of the task could not be reported"};
+        if (Script* script = findScript(task->script); script != nullptr && script->context != nullptr) {
+            error = describeError(script->context, JS_GetException(script->context));
+        }
+        task = findTask(id);
+        if (task == nullptr || task->ended) {
+            return;
+        }
+        endTask(id, ReportKind::TaskFailed, &error);
+    } catch (...) {
+        const Task* failed = nullptr;
+        if (const auto found = m_tasks.find(id); found != m_tasks.end()) {
+            failed = &found->second;
+        }
+        log::error("logic", "a task that failed at its end could not be reported (task {}, handler {})", id,
+                   failed != nullptr ? failed->handler : std::string());
+    }
+}
+
+void Engine::loadEndFailed(ScriptId id) noexcept
+{
+    try {
+        Script* script = findScript(id);
+        if (script == nullptr || script->state != ScriptState::Loading) {
+            return;
+        }
+        ErrorInfo error{.message = "Error: the end of the load could not be reported"};
+        if (script->context != nullptr) {
+            error = describeError(script->context, JS_GetException(script->context));
+        }
+        failLoad(id, std::move(error));
+    } catch (...) {
+        const Script* failed = findScript(id);
+        log::error("logic", "a load that failed at its end could not be reported (script {}, entry {})", id,
+                   failed != nullptr ? failed->entry : std::string());
     }
 }
 
@@ -2605,6 +2682,10 @@ void Engine::jsRejection(JSContext* ctx, JSValueConst promise, JSValueConst reas
             return;
         }
         if (engine.m_rejections.size() >= kMostRejections) {
+            if (engine.m_droppedRejections == 0) {
+                engine.m_droppedRejectionOwner = engine.m_owner;
+            }
+            ++engine.m_droppedRejections;
             return;
         }
         Rejection& rejection = engine.m_rejections.emplace_back();
@@ -2613,6 +2694,10 @@ void Engine::jsRejection(JSContext* ctx, JSValueConst promise, JSValueConst reas
         rejection.promise = JS_DupValue(ctx, promise);
         rejection.reason = JS_DupValue(ctx, reason);
     } catch (...) {
+        if (engine.m_droppedRejections == 0) {
+            engine.m_droppedRejectionOwner = engine.m_owner;
+        }
+        ++engine.m_droppedRejections;
     }
 }
 
@@ -2876,13 +2961,18 @@ JSValue Engine::jsLog(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv
 JSValue Engine::jsTaskSettled(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
                               int rejected, JSValueConst* data) noexcept
 {
+    std::int64_t id = 0;
     try {
-        std::int64_t id = 0;
         if (JS_ToInt64(ctx, &id, data[0]) == 0) {
             of(ctx).taskSettled(ctx, static_cast<TaskId>(id), rejected != 0,
                                 argc > 0 ? argv[0] : JS_UNDEFINED);
         }
     } catch (...) {
+        Engine& engine = of(ctx);
+        engine.noteFailure("a task that settled could not be reported");
+        if (id != 0) {
+            engine.taskEndFailed(static_cast<TaskId>(id));
+        }
     }
     return JS_UNDEFINED;
 }
@@ -2890,12 +2980,17 @@ JSValue Engine::jsTaskSettled(JSContext* ctx, JSValueConst, int argc, JSValueCon
 JSValue Engine::jsMountSettled(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
                                int rejected, JSValueConst* data) noexcept
 {
+    std::int64_t id = 0;
     try {
-        std::int64_t id = 0;
         if (rejected != 0 && JS_ToInt64(ctx, &id, data[0]) == 0) {
             of(ctx).loadSettled(ctx, static_cast<ScriptId>(id), true, argc > 0 ? argv[0] : JS_UNDEFINED);
         }
     } catch (...) {
+        Engine& engine = of(ctx);
+        engine.noteFailure("a mount that failed could not be reported");
+        if (id != 0) {
+            engine.loadEndFailed(static_cast<ScriptId>(id));
+        }
     }
     return JS_UNDEFINED;
 }
@@ -2903,13 +2998,18 @@ JSValue Engine::jsMountSettled(JSContext* ctx, JSValueConst, int argc, JSValueCo
 JSValue Engine::jsLoadSettled(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
                               int rejected, JSValueConst* data) noexcept
 {
+    std::int64_t id = 0;
     try {
-        std::int64_t id = 0;
         if (JS_ToInt64(ctx, &id, data[0]) == 0) {
             of(ctx).loadSettled(ctx, static_cast<ScriptId>(id), rejected != 0,
                                 argc > 0 ? argv[0] : JS_UNDEFINED);
         }
     } catch (...) {
+        Engine& engine = of(ctx);
+        engine.noteFailure("a load that settled could not be reported");
+        if (id != 0) {
+            engine.loadEndFailed(static_cast<ScriptId>(id));
+        }
     }
     return JS_UNDEFINED;
 }
