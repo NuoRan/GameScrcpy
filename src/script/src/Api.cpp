@@ -3917,7 +3917,8 @@ constexpr Failure kMcpFailures[] = {
 constexpr Function kMcp[] = {
     {"tool", kMcpToolParams, "Subscription",
      "Offers a function of this extension to AI clients as a tool of the local MCP connection. The user confirms each "
-     "call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops.",
+     "call, as for running a script on a phone. The tool is gone when the subscription is disposed or the logic stops, "
+     "not when the task that registered it ends.",
      "mcp.tool(\"greet\", { description: \"Says hello to someone\", input: { type: \"object\", properties: { name: { "
      "type: \"string\" } } } }, (input) => \"Hello \" + input.name);",
      nullptr, 0, kMcpFailures},
