@@ -1,8 +1,8 @@
 #include "gs/bp/Blueprint.h"
 
 #include "gs/bp/Nodes.h"
-#include "gs/bp/Starter.h"
 #include "gs/bp/References.h"
+#include "gs/bp/Starter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -195,6 +195,17 @@ const std::vector<Diagnostic>& Blueprint::diagnostics() const
 bool Blueprint::hasPage(std::string_view page) const
 {
     return findGraph(asset(), page) != nullptr;
+}
+
+bool Blueprint::isDefault() const
+{
+    return isControlStarter(asset(), context());
+}
+
+bool Blueprint::canRestoreDefault() const
+{
+    return asset().kind == AssetKind::Control && asset().scope == Scope::Local
+        && !context().ownControl.empty() && !controlStarter(context(), context().ownControl).graphs.empty();
 }
 
 std::string Blueprint::mainPage() const

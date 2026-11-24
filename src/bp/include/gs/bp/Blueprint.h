@@ -147,6 +147,9 @@ public:
     [[nodiscard]] Outcome addInterface(std::string_view name) const;
     [[nodiscard]] Outcome removeInterface(std::string_view name) const;
 
+    [[nodiscard]] bool isDefault() const;
+    [[nodiscard]] bool canRestoreDefault() const;
+
 private:
     std::shared_ptr<const Asset> m_asset;
     std::shared_ptr<const Context> m_context;

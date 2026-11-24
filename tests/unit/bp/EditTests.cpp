@@ -406,6 +406,30 @@ TEST_CASE("R11: a starter is recognised as unchanged, and any edit is not")
     CHECK_FALSE(isControlStarter(widened, *camera));
 }
 
+TEST_CASE("R11: an untouched key file says it is the default, and a changed one says it is not")
+{
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Blueprint fresh(std::make_shared<const Asset>(Blueprint::starter(AssetKind::Control, *hold)), hold);
+    CHECK(fresh.isDefault());
+    CHECK(fresh.canRestoreDefault());
+
+    const Outcome added = fresh.add("g1", "call.api:ui.toast", 620, 60, {}, {});
+    REQUIRE_MESSAGE(added.ok(), added.reason);
+    const Blueprint edited(added.asset, hold);
+    CHECK_FALSE(edited.isDefault());
+    CHECK(edited.canRestoreDefault());
+
+    const Blueprint profileFile(std::make_shared<const Asset>(Blueprint::starter(AssetKind::Profile, *hold)), hold);
+    CHECK_FALSE(profileFile.isDefault());
+    CHECK_FALSE(profileFile.canRestoreDefault());
+
+    std::shared_ptr<Context> blind = context("controls/holdF.gsbp");
+    blind->controls.clear();
+    const Blueprint waiting(std::make_shared<const Asset>(Blueprint::starter(AssetKind::Control, *blind)), blind);
+    CHECK_FALSE(waiting.isDefault());
+    CHECK_FALSE(waiting.canRestoreDefault());
+}
+
 TEST_CASE("R11: a control blueprint made before its component is known fills in its default logic when it arrives")
 {
     std::shared_ptr<Context> blind = context("controls/camera.gsbp");
