@@ -33,9 +33,11 @@ Item {
         if (keymapEditor.logicShown)
             tour.cancel()
     }
-    readonly property var backdrop: noPicture && DeviceManager.backgroundRevision >= 0
-                                    ? DeviceManager.keymapBackground(serial) : ({})
-    readonly property string backdropUrl: backdrop.url !== undefined ? backdrop.url.toString() : ""
+    readonly property var backdropFacts: DeviceManager.backdropOf(serial)
+    readonly property string backdropUrl: noPicture && backdropFacts !== null
+                                          ? backdropFacts.url.toString() : ""
+    readonly property bool backdropCanShoot: noPicture && backdropFacts !== null && backdropFacts.canShoot
+    readonly property bool backdropShooting: noPicture && backdropFacts !== null && backdropFacts.shooting
 
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool readOnly: editor !== null && editor.preview
@@ -1653,10 +1655,10 @@ Item {
                     MenuItem {
                         objectName: "shootBackground"
                         iconName: "camera"
-                        enabled: keymapEditor.backdrop.canShoot === true && keymapEditor.backdrop.shooting !== true
-                        text: keymapEditor.backdrop.shooting === true ? qsTr("Taking a screenshot on the phone…")
-                                                                      : qsTr("Screenshot from the phone")
-                        description: keymapEditor.backdrop.canShoot === true
+                        enabled: keymapEditor.backdropCanShoot && !keymapEditor.backdropShooting
+                        text: keymapEditor.backdropShooting ? qsTr("Taking a screenshot on the phone…")
+                                                           : qsTr("Screenshot from the phone")
+                        description: keymapEditor.backdropCanShoot
                                      ? qsTr("The phone asks once to allow screen recording")
                                      : qsTr("Connect GameScrcpy Companion first: scan the code in this window")
                         onTriggered: DeviceManager.shootBackground(keymapEditor.serial)

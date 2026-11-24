@@ -8,17 +8,17 @@ SettingRow {
     id: row
 
     property var labels: ({})
-    readonly property var facts: DeviceManager.linkRevision >= 0 && device !== ""
-                                 ? DeviceManager.pictureAndTouch(device) : ({})
-    readonly property var choiceStates: facts.pictureChoices ?? []
-    readonly property var captureCard: facts.capture ?? ({})
+    readonly property var linkFacts: DeviceManager.linkFactsOf(device)
+    readonly property var facts: linkFacts !== null ? linkFacts.facts : ({})
+    readonly property var choiceStates: linkFacts !== null ? linkFacts.pictureChoices : []
+    readonly property var captureCard: linkFacts !== null ? linkFacts.capture : ({})
     readonly property string current: value === undefined ? "" : String(value)
     readonly property var options: {
         const list = entry ? entry.choices : []
         return current === "" || list.indexOf(current) >= 0 ? list : list.concat([current])
     }
     readonly property string captureSerial: current === "capture" ? captureCard.serial ?? "" : ""
-    readonly property bool captureOpenable: DeviceManager.linkRevision >= 0 && captureSerial !== ""
+    readonly property bool captureOpenable: captureSerial !== ""
                                             && Commands.isEnabled("device.settings", captureSerial)
     readonly property string captureLine: current === "capture" && (captureCard.name ?? "") !== ""
                                           ? qsTr("Capture card · %1").arg(captureCard.name) : ""

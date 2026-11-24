@@ -1,0 +1,84 @@
+#include "DeviceLinkFacts.h"
+
+#include <QSignalSpy>
+#include <QUrl>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include <doctest/doctest.h>
+
+#include <memory>
+
+using gs::app::DeviceBackdrop;
+using gs::app::DeviceLinkFacts;
+
+TEST_CASE("R11: a phone's link facts say when the picture and touch choices change")
+{
+    DeviceLinkFacts facts(QStringLiteral("aid:1"));
+    CHECK(facts.deviceId() == QStringLiteral("aid:1"));
+    CHECK(facts.pictureChoices().isEmpty());
+    CHECK(facts.touchChoices().isEmpty());
+    CHECK(facts.capture().isEmpty());
+    CHECK(facts.note().isEmpty());
+
+    QSignalSpy changed(&facts, &DeviceLinkFacts::changed);
+    const QVariantList pictures{QVariantMap{{QStringLiteral("id"), QStringLiteral("phone")},
+                                            {QStringLiteral("enabled"), true}}};
+    const QVariantList touches{QVariantMap{{QStringLiteral("id"), QStringLiteral("aoa")},
+                                           {QStringLiteral("enabled"), false},
+                                           {QStringLiteral("reason"), QStringLiteral("no driver")}}};
+    facts.setFacts(QVariantMap{{QStringLiteral("pictureChoices"), pictures},
+                               {QStringLiteral("touchChoices"), touches},
+                               {QStringLiteral("capture"),
+                                QVariantMap{{QStringLiteral("serial"), QStringLiteral("card")},
+                                            {QStringLiteral("name"), QStringLiteral("Card")}}},
+                               {QStringLiteral("note"), QStringLiteral("next mirroring")}});
+    CHECK(changed.count() == 1);
+    CHECK(facts.pictureChoices() == pictures);
+    CHECK(facts.touchChoices() == touches);
+    CHECK(facts.capture().value(QStringLiteral("serial")).toString() == QStringLiteral("card"));
+    CHECK(facts.note() == QStringLiteral("next mirroring"));
+    CHECK(facts.facts().value(QStringLiteral("note")).toString() == QStringLiteral("next mirroring"));
+
+    facts.setFacts(facts.facts());
+    CHECK(changed.count() == 1);
+
+    facts.setFacts(QVariantMap{});
+    CHECK(changed.count() == 2);
+    CHECK(facts.touchChoices().isEmpty());
+}
+
+TEST_CASE("R11: a phone's backdrop reports its own picture and whether it can be shot, and only says so when it changes")
+{
+    DeviceBackdrop backdrop(QStringLiteral("serial-1"));
+    CHECK(backdrop.serial() == QStringLiteral("serial-1"));
+    CHECK(backdrop.url().isEmpty());
+    CHECK_FALSE(backdrop.landscape());
+    CHECK_FALSE(backdrop.canShoot());
+    CHECK_FALSE(backdrop.shooting());
+
+    QSignalSpy changed(&backdrop, &DeviceBackdrop::changed);
+    const QUrl first = QUrl::fromLocalFile(QStringLiteral("/tmp/portrait.jpg"));
+    backdrop.setShown(first, 1, false, true, false);
+    CHECK(changed.count() == 1);
+    CHECK(backdrop.url().toString().startsWith(first.toString()));
+    CHECK(backdrop.url().query() == QStringLiteral("v=1"));
+    CHECK(backdrop.canShoot());
+
+    backdrop.setShown(first, 1, false, true, false);
+    CHECK(changed.count() == 1);
+
+    backdrop.setShown(first, 1, false, true, true);
+    CHECK(changed.count() == 2);
+    CHECK(backdrop.shooting());
+
+    const QUrl sideways = QUrl::fromLocalFile(QStringLiteral("/tmp/landscape.jpg"));
+    backdrop.setShown(sideways, 2, true, false, false);
+    CHECK(changed.count() == 3);
+    CHECK(backdrop.landscape());
+    CHECK(backdrop.url().query() == QStringLiteral("v=2"));
+
+    backdrop.setShown(QUrl(), 0, false, false, false);
+    CHECK(changed.count() == 4);
+    CHECK(backdrop.url().isEmpty());
+}

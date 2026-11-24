@@ -6,10 +6,70 @@ QtObject {
     property var calls: []
     property var mirrors: []
     property var hiddenCaptureCards: []
-    property int linkRevision: 0
     property int mirroringCount: 0
     property var phones: []
     property var pictures: ({})
+    property var linkFacts: ({})
+
+    component Links: QtObject {
+        property string deviceId
+        readonly property var facts: {
+            const found = DeviceManager.pictures[deviceId]
+            return found !== undefined ? found : ({})
+        }
+        readonly property var pictureChoices: facts.pictureChoices ?? []
+        readonly property var touchChoices: facts.touchChoices ?? []
+        readonly property var capture: facts.capture ?? ({})
+        readonly property string note: facts.note ?? ""
+    }
+
+    component Backdrop: QtObject {
+        property string serial
+        readonly property url url: ""
+        readonly property bool landscape: false
+        readonly property bool canShoot: false
+        readonly property bool shooting: false
+    }
+
+    property var backdrops: ({})
+
+    function linkFactsOf(device) {
+        if (device === "")
+            return null
+        let found = linkFacts[device]
+        if (found === undefined) {
+            found = linksComponent.createObject(DeviceManager, { deviceId: device })
+            const next = Object.assign({}, linkFacts)
+            next[device] = found
+            linkFacts = next
+        }
+        return found
+    }
+
+    function backdropOf(serial) {
+        if (serial === "")
+            return null
+        let found = backdrops[serial]
+        if (found === undefined) {
+            found = backdropComponent.createObject(DeviceManager, { serial: serial })
+            const next = Object.assign({}, backdrops)
+            next[serial] = found
+            backdrops = next
+        }
+        return found
+    }
+
+    Component {
+        id: linksComponent
+
+        Links {}
+    }
+
+    Component {
+        id: backdropComponent
+
+        Backdrop {}
+    }
 
     property QtObject batch: QtObject {
         property bool selecting: false
@@ -28,10 +88,6 @@ QtObject {
 
     function phoneDetails(serial) {
         return phones.find(phone => phone.serial === serial) ?? ({})
-    }
-
-    function pictureAndTouch(device) {
-        return pictures[device] ?? ({})
     }
 
     function noPictureLimits() {
