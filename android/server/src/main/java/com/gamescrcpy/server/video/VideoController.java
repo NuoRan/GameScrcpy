@@ -153,8 +153,10 @@ public final class VideoController {
         }
         synchronized (lifecycle) {
             final Thread previous;
+            final long dropped;
             synchronized (this) {
                 previous = detach();
+                dropped = takeDropped();
                 channel = video;
                 receivedBytes = 0;
                 if (rate != null) {
@@ -162,11 +164,13 @@ public final class VideoController {
                 }
             }
             awaitEnd(previous);
+            reportDropped(dropped);
             synchronized (this) {
                 startIfReady();
             }
         }
     }
+   170|
 
     public void configure(ConfigureVideo message) {
         final boolean independentWanted = message.source != VideoSource.DISPLAY;
@@ -453,12 +457,15 @@ public final class VideoController {
     public void connectionLost() {
         synchronized (lifecycle) {
             final Thread previous;
+            final long dropped;
             synchronized (this) {
                 previous = detach();
+                dropped = takeDropped();
                 channel = null;
                 writer = null;
             }
             awaitEnd(previous);
+            reportDropped(dropped);
         }
     }
 
@@ -489,7 +496,6 @@ public final class VideoController {
         }
         streamer.stop();
         queue.close();
-        reportDropped(queue);
         final Thread stopping = thread;
         streamer = null;
         queue = null;
@@ -498,8 +504,11 @@ public final class VideoController {
         return stopping;
     }
 
-    private void reportDropped(VideoSendQueue ending) {
-        final long dropped = ending != null ? ending.droppedFrames() : 0;
+    private long takeDropped() {
+        return queue != null ? queue.droppedFrames() : 0;
+    }
+
+    private void reportDropped(long dropped) {
         if (dropped > 0) {
             notice(NoticeLevel.INFO, ErrorCode.NONE, "video: " + dropped + " frames were dropped for the link");
         }
@@ -550,20 +559,24 @@ public final class VideoController {
         }
     }
 
-    private synchronized void streamerEnded(VideoStreamer ended) {
-        if (streamer != ended) {
-            return;
+    private void streamerEnded(VideoStreamer ended) {
+        final long dropped;
+        synchronized (this) {
+            if (streamer != ended) {
+                return;
+            }
+            streamer = null;
+            queue.close();
+            dropped = queue.droppedFrames();
+            queue = null;
+            thread = null;
+            current = null;
+            if (channel != null) {
+                channel.close();
+                channel = null;
+            }
         }
-        streamer = null;
-        queue.close();
-        reportDropped(queue);
-        queue = null;
-        thread = null;
-        current = null;
-        if (channel != null) {
-            channel.close();
-            channel = null;
-        }
+        reportDropped(dropped);
     }
 
     private void notice(NoticeLevel level, ErrorCode code, String message) {
