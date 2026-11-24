@@ -75,6 +75,24 @@ void PointerMerge::setButtons(std::uint32_t buttons)
     m_held.back() = buttons;
 }
 
+void PointerMerge::restore(const MouseStep& step)
+{
+    m_dx += step.dx;
+    m_dy += step.dy;
+    m_wheel += step.wheel;
+    if (step.buttons != wanted()) {
+        if (m_heldCount > 0 && m_held[m_heldCount - 1] == step.buttons) {
+            return;
+        }
+        if (m_heldCount < m_held.size()) {
+            m_held[m_heldCount] = step.buttons;
+            ++m_heldCount;
+        } else {
+            m_held.back() = step.buttons;
+        }
+    }
+}
+
 std::uint32_t PointerMerge::wanted() const noexcept
 {
     return m_heldCount > 0 ? m_held[m_heldCount - 1] : m_buttons;

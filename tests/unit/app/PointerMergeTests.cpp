@@ -104,6 +104,48 @@ TEST_CASE("R9: a change of buttons sends the motion it was holding first, then t
     CHECK(released->buttons == 0U);
 }
 
+TEST_CASE("R11: a step the sink refused can be put back, and it leaves again with the motion that came after it")
+{
+    ManualClock clock;
+    PointerMerge merge(kTick, clock);
+    merge.addMotion(5, -3);
+    const std::optional<MouseStep> step = merge.take();
+    REQUIRE(step.has_value());
+    CHECK_FALSE(merge.busy());
+
+    merge.restore(*step);
+    CHECK(merge.busy());
+    merge.addMotion(2, 1);
+    const std::optional<MouseStep> again = merge.take();
+    REQUIRE(again.has_value());
+    CHECK(again->dx == 7);
+    CHECK(again->dy == -2);
+    CHECK_FALSE(merge.busy());
+}
+
+TEST_CASE("R11: a step refused before the pointer is back is put back in order, and the buttons keep their last state")
+{
+    ManualClock clock;
+    PointerMerge merge(kTick, clock);
+    merge.recenter(400, 600);
+    const std::optional<MouseStep> corner = merge.take();
+    REQUIRE(corner.has_value());
+    merge.restore(*corner);
+    CHECK(merge.holding());
+
+    clock.advance(gs::app::kRecenterPause);
+    const std::optional<MouseStep> back = merge.take();
+    REQUIRE(back.has_value());
+    CHECK(back->dx == 400);
+    CHECK(back->dy == 600);
+    merge.restore(*back);
+    CHECK(merge.busy());
+    const std::optional<MouseStep> retry = merge.take();
+    REQUIRE(retry.has_value());
+    CHECK(retry->dx == 400);
+    CHECK(retry->dy == 600);
+}
+
 TEST_CASE("R9: nothing is sent when there is nothing to send")
 {
     ManualClock clock;

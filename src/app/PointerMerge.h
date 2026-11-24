@@ -37,6 +37,7 @@ public:
 
     void addMotion(int dx, int dy, int wheel = 0);
     void setButtons(std::uint32_t buttons);
+    void restore(const MouseStep& step);
     void recenter(int x, int y);
     void park();
     void reset();

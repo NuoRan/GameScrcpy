@@ -177,13 +177,12 @@ Microseconds AoaSession::mouseTick() const
     return input::pacingTickFor(m_channel->refreshHz(), m_channel->touchRateHz());
 }
 
-void AoaSession::sendMouse(const MouseStep& step)
+bool AoaSession::sendMouse(const MouseStep& step)
 {
     if (m_sink == nullptr) {
-        return;
+        return false;
     }
-    static_cast<void>(m_sink->moveMouse(step.dx, step.dy));
-    static_cast<void>(m_sink->setMouseButtons(static_cast<std::uint8_t>(step.buttons)));
+    return m_sink->moveMouse(step.dx, step.dy) && m_sink->setMouseButtons(static_cast<std::uint8_t>(step.buttons));
 }
 
 void AoaSession::flushMouse()
@@ -200,7 +199,13 @@ void AoaSession::flushMouse()
         m_mouseTimer.setInterval(interval); // source-rule-allow R9: the merged mouse steps go out on the next tick and the moves start the timer
     }
     while (const std::optional<MouseStep> step = m_merge.take()) {
-        sendMouse(*step);
+        if (!sendMouse(*step)) {
+            m_merge.restore(*step);
+            if (!m_mouseTimer.isActive()) {
+                m_mouseTimer.start();
+            }
+            return;
+        }
     }
     if (m_merge.busy()) {
         if (!m_mouseTimer.isActive()) {

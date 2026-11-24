@@ -196,13 +196,13 @@ Microseconds TouchBoxSession::mouseTick() const
     return input::pacingTickFor(m_channel->refreshHz(), m_channel->touchRateHz());
 }
 
-void TouchBoxSession::sendMouse(const MouseStep& step)
+bool TouchBoxSession::sendMouse(const MouseStep& step)
 {
     if (m_sink == nullptr) {
-        return;
+        return false;
     }
     m_sink->setButtons(step.buttons);
-    static_cast<void>(m_sink->mouse(step.dx, step.dy, step.wheel));
+    return m_sink->mouse(step.dx, step.dy, step.wheel);
 }
 
 void TouchBoxSession::flushMouse()
@@ -219,7 +219,13 @@ void TouchBoxSession::flushMouse()
         m_mouseTimer.setInterval(interval); // source-rule-allow R9: the merged mouse steps go out on the next tick and the moves start the timer
     }
     while (const std::optional<MouseStep> step = m_merge.take()) {
-        sendMouse(*step);
+        if (!sendMouse(*step)) {
+            m_merge.restore(*step);
+            if (!m_mouseTimer.isActive()) {
+                m_mouseTimer.start();
+            }
+            return;
+        }
     }
     if (m_merge.busy()) {
         if (!m_mouseTimer.isActive()) {
