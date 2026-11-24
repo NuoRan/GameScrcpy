@@ -1294,6 +1294,25 @@ public:
         m_writer = nullptr;
     }
 
+    void gestureFailed(std::uint64_t gesture)
+    {
+        script::LogicHost* host = nullptr;
+        {
+            const std::scoped_lock lock(m_mutex);
+            host = m_host;
+        }
+        if (host != nullptr) {
+            host->refuse(gesture,
+                         "the touch did not reach the phone; the mirror window says why");
+        }
+    }
+
+    void forgetHeld(std::uint64_t gesture)
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_holding.erase(gesture + m_gestureOffset);
+    }
+
     void setStorePath(std::filesystem::path path)
     {
         const std::scoped_lock lock(m_mutex);
@@ -1623,9 +1642,13 @@ public:
         }
         count();
         noteDebug({{QStringLiteral("kind"), QStringLiteral("tap")}, {QStringLiteral("x"), at.x}, {QStringLiteral("y"), at.y}});
-        post([channel = m_channel, gesture = gesture + m_gestureOffset, at,
-              duration = micros(durationMs)](InputHost& host, Microseconds now) {
-            host.tap(channel, gesture, {at.x, at.y}, duration, now);
+        post([weak = weak_from_this(), channel = m_channel, gesture = gesture + m_gestureOffset, at,
+              duration = micros(durationMs), id = gesture](InputHost& host, Microseconds now) {
+            if (!host.tap(channel, gesture, {at.x, at.y}, duration, now)) {
+                if (const std::shared_ptr<Link> link = weak.lock()) {
+                    link->gestureFailed(id);
+                }
+            }
         });
     }
 
@@ -1637,9 +1660,13 @@ public:
         count();
         noteDebug({{QStringLiteral("kind"), QStringLiteral("swipe")}, {QStringLiteral("x"), from.x}, {QStringLiteral("y"), from.y},
                    {QStringLiteral("x2"), to.x}, {QStringLiteral("y2"), to.y}});
-        post([channel = m_channel, gesture = gesture + m_gestureOffset, from, to,
-              duration = micros(durationMs)](InputHost& host, Microseconds now) {
-            host.swipe(channel, gesture, {from.x, from.y}, {to.x, to.y}, duration, now);
+        post([weak = weak_from_this(), channel = m_channel, gesture = gesture + m_gestureOffset, from, to,
+              duration = micros(durationMs), id = gesture](InputHost& host, Microseconds now) {
+            if (!host.swipe(channel, gesture, {from.x, from.y}, {to.x, to.y}, duration, now)) {
+                if (const std::shared_ptr<Link> link = weak.lock()) {
+                    link->gestureFailed(id);
+                }
+            }
         });
     }
 
@@ -2070,8 +2097,15 @@ public:
             const std::scoped_lock lock(m_mutex);
             m_holding.insert(gesture + m_gestureOffset);
         }
-        post([channel = m_channel, gesture = gesture + m_gestureOffset, at](InputHost& host, Microseconds now) {
-            host.holdGesture(channel, gesture, {at.x, at.y}, now);
+        post([weak = weak_from_this(), channel = m_channel, gesture = gesture + m_gestureOffset, at,
+              id = gesture](InputHost& host, Microseconds now) {
+            if (host.holdGesture(channel, gesture, {at.x, at.y}, now)) {
+                return;
+            }
+            if (const std::shared_ptr<Link> link = weak.lock()) {
+                link->forgetHeld(gesture);
+                link->gestureFailed(id);
+            }
         });
     }
 

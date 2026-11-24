@@ -69,12 +69,13 @@ public:
     void setVideo(std::uint16_t session, int rotation);
 
     [[nodiscard]] bool usesUhid() const;
+    [[nodiscard]] bool createRefused() const;
     [[nodiscard]] int ignoredContacts() const;
 
 private:
     [[nodiscard]] bool inject(const protocol::TouchFrame& frame);
     [[nodiscard]] bool touch(const protocol::TouchFrame& frame);
-    void create();
+    [[nodiscard]] bool create();
     void destroy();
     void forget();
 
@@ -86,6 +87,7 @@ private:
     bool m_created = false;
     bool m_routed = false;
     bool m_detached = false;
+    bool m_createRefused = false;
     std::uint32_t m_injected = 0;
     TouchscreenEncoder m_encoder;
     std::uint16_t m_videoSession = 0;
