@@ -62,6 +62,7 @@ Item {
             const stop = findChild(root.panel, "stopCheck")
             tryCompare(findChild(root.panel, "checking"), "visible", true)
             tryCompare(stop, "visible", true)
+            waitForItemPolished(stop.parent)
             mouseClick(stop, stop.width / 2, stop.height / 2)
             compare(bench.cancelChecks, 1)
             bench.checking = false

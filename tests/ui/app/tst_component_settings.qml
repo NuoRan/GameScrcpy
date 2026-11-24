@@ -33,13 +33,18 @@ Item {
             settings.ref = "alpha"
         }
 
+        function typeText(text) {
+            for (const character of text)
+                keyClick(character)
+        }
+
         function test_R11_theNameFieldShowsTheNextComponent() {
             const nameField = findChild(settings, "componentName")
             verify(nameField !== null)
             compare(nameField.text, "Alpha")
             nameField.forceActiveFocus(Qt.TabFocusReason)
             nameField.selectAll()
-            keyClicks("mine")
+            typeText("mine")
             keyClick(Qt.Key_Return)
             let calls = ComponentLibrary.calls.filter(call => call.call === "setInfo")
             compare(calls.length, 1)
@@ -51,7 +56,7 @@ Item {
             compare(nameField.text, "Beta")
             nameField.forceActiveFocus(Qt.TabFocusReason)
             nameField.selectAll()
-            keyClicks("other")
+            typeText("other")
             keyClick(Qt.Key_Return)
             calls = ComponentLibrary.calls.filter(call => call.call === "setInfo")
             compare(calls.length, 2)
@@ -69,7 +74,7 @@ Item {
             compare(description.text, "Second")
             description.forceActiveFocus(Qt.TabFocusReason)
             description.selectAll()
-            keyClicks("next")
+            typeText("next")
             keyClick(Qt.Key_Return)
             const calls = ComponentLibrary.calls.filter(call => call.call === "setInfo")
             compare(calls.length, 1)

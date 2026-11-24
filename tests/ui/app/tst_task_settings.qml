@@ -72,13 +72,18 @@ Item {
             compare(findChild(panel, "onError").currentIndex, 1)
         }
 
+        function typeText(text) {
+            for (const character of text)
+                keyClick(character)
+        }
+
         function test_R11_theNameFieldRenamesTheTaskItShows() {
             const panel = loader.item
             const name = findChild(panel, "taskName")
             compare(name.text, "Morning")
             name.forceActiveFocus(Qt.TabFocusReason)
             name.selectAll()
-            keyClicks("daily")
+            typeText("daily")
             keyClick(Qt.Key_Return)
             let calls = TaskLibrary.calls.filter(call => call.call === "rename")
             compare(calls.length, 1)
@@ -88,7 +93,7 @@ Item {
             compare(name.text, "Evening")
             name.forceActiveFocus(Qt.TabFocusReason)
             name.selectAll()
-            keyClicks("nightly")
+            typeText("nightly")
             keyClick(Qt.Key_Return)
             calls = TaskLibrary.calls.filter(call => call.call === "rename")
             compare(calls.length, 2)

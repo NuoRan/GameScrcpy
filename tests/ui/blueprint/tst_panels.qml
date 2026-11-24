@@ -571,6 +571,11 @@ Item {
             compare(argsOf(edits, 0), ["text", "unused"])
         }
 
+        function typeText(text) {
+            for (const character of text)
+                keyClick(character)
+        }
+
         function test_R11_aRefusedTextFieldCommitsAgainAfterTheModelExplains() {
             details.details = {
                 icon: "", tone: "", title: "打印文字", subtitle: "", code: "", codeLine: 0,
@@ -583,7 +588,7 @@ Item {
             compare(field.text, "old")
             field.forceActiveFocus(Qt.TabFocusReason)
             field.selectAll()
-            keyClicks("first")
+            typeText("first")
             keyClick(Qt.Key_Return)
             compare(edits.count, 1)
             compare(argsOf(edits, 0), ["text", "first"])
@@ -591,7 +596,7 @@ Item {
             details.problemText = "This text is not allowed"
             compare(field.text, "old")
             field.selectAll()
-            keyClicks("second")
+            typeText("second")
             keyClick(Qt.Key_Return)
             compare(edits.count, 2)
             compare(argsOf(edits, 1), ["text", "second"])
@@ -617,7 +622,7 @@ Item {
             compare(nameField.text, "count")
             nameField.forceActiveFocus(Qt.TabFocusReason)
             nameField.selectAll()
-            keyClicks("used")
+            typeText("used")
             keyClick(Qt.Key_Return)
             compare(edits.count, 1)
             compare(argsOf(edits, 0)[1][0].name, "used")
@@ -928,8 +933,8 @@ Item {
             }
             typeEditorProbe.open()
             tryVerify(() => typeEditorProbe.opened)
-            const nameField = findChild(typeEditorProbe, "bpTypeOptionName_1")
-            const remove = findChild(typeEditorProbe, "bpTypeOptionRemove_1")
+            const nameField = findChild(typeEditorProbe.contentItem, "bpTypeOptionName_1")
+            const remove = findChild(typeEditorProbe.contentItem, "bpTypeOptionRemove_1")
             verify(nameField !== null)
             verify(remove !== null)
             compare(remove.description, "Remove the option “选项2”")
@@ -1353,6 +1358,9 @@ Item {
             wait(0)
             other.forceActiveFocus()
             verify(other.activeFocus)
+            findBar.open()
+            verify(other.activeFocus)
+            findBar.visible = true
             findBar.open()
             tryVerify(() => field.activeFocus)
             findBar.visible = false

@@ -19,7 +19,7 @@ class ThreadCpu final : public QObject
 public:
     ThreadCpu() = default;
 
-    [[nodiscard]] bool usable() const { return m_clock.usable(); }
+    Q_INVOKABLE bool usable() const { return m_clock.usable(); }
 
     [[nodiscard]] bool optimized() const
     {

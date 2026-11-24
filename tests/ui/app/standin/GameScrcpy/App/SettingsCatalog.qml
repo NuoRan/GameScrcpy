@@ -17,7 +17,6 @@ QtObject {
     property var pageHits: ({})
     property var pageOverrides: ({})
     property int hitCount: 0
-    property string query: ""
 
     function enterGlobal() {
         if (!scopedState)
