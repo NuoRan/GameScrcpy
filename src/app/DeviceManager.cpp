@@ -2009,12 +2009,18 @@ void DeviceManager::connectDevice(const QString& serial)
             }
         });
         connect(row.controller, &SessionController::refused, this,
-                [this, serial](protocol::ErrorCode code, const QString&) {
+                [this, serial](protocol::ErrorCode code, const QString& message) {
                     const int at = indexOf(serial);
                     if (at < 0) {
                         return;
                     }
                     Row& refused = m_rows[static_cast<std::size_t>(at)];
+                    if (code == protocol::ErrorCode::None) {
+                        if (refused.mirror != nullptr && !message.isEmpty()) {
+                            refused.mirror->showToast(message, QStringLiteral("info"));
+                        }
+                        return;
+                    }
                     if (code == protocol::ErrorCode::VideoRestored) {
                         if (refused.refusalCode == protocol::ErrorCode::VideoReduced) {
                             refused.refusalProblem.clear();
