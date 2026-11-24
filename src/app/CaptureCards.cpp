@@ -9,7 +9,6 @@
 #include <QtLogging>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <utility>
 
