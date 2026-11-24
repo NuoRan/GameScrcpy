@@ -64,6 +64,8 @@ std::string_view failureName(FailureKind kind) noexcept
         return "no address for WiFi direct";
     case FailureKind::DirectUnreachable:
         return "WiFi direct unreachable";
+    case FailureKind::DisplaySizeUnknown:
+        return "no screen size for an independent display";
     }
     return "unknown";
 }

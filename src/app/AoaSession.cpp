@@ -73,7 +73,7 @@ void AoaSession::start(const platform::UsbPhone& phone, int rotation, QSize canv
         qWarning("AOA on %s: the phone's screen size is not known, so touches have no positions to use",
                  qUtf8Printable(m_name));
         session::SessionFailure failure;
-        failure.kind = session::FailureKind::ConnectFailed;
+        failure.kind = session::FailureKind::DisplaySizeUnknown;
         failure.phase = session::SessionPhase::Connecting;
         failure.detail = "the phone's screen size is not known yet; mirror its screen once first";
         enter(session::SessionPhase::Failed, failure);

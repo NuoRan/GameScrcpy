@@ -1114,7 +1114,7 @@ void SessionController::start(session::TransportChoice transport, const settings
         if (!display.ok()) {
             m_phase = session::SessionPhase::Failed;
             session::SessionFailure failure;
-            failure.kind = session::FailureKind::HandshakeRejected;
+            failure.kind = session::FailureKind::DisplaySizeUnknown;
             failure.phase = session::SessionPhase::Deploying;
             failure.detail = appDisplayProblemText(display.problem).toStdString();
             failure.code = protocol::ErrorCode::None;
