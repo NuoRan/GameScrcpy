@@ -80,6 +80,7 @@ class AoaPort
 public:
     enum class Merge : std::uint8_t { None, Touch, Motion };
     using Listener = std::function<void(AoaState state)>;
+    using Failures = std::function<void(std::string_view problem)>;
 
     explicit AoaPort(std::unique_ptr<AoaLink> link, Listener listener = {});
     ~AoaPort();
@@ -88,7 +89,9 @@ public:
 
     [[nodiscard]] bool add(std::uint16_t id, std::span<const std::uint8_t> descriptor);
     [[nodiscard]] bool event(std::uint16_t id, std::span<const std::uint8_t> report, Merge merge = Merge::None);
+    [[nodiscard]] bool lift(std::uint16_t id, std::span<const std::uint8_t> report);
     [[nodiscard]] bool remove(std::uint16_t id);
+    void setFailures(Failures failures);
     void flush();
     [[nodiscard]] AoaState state() const;
     [[nodiscard]] int failedEvents() const;
@@ -101,16 +104,20 @@ private:
         std::uint16_t id = 0;
         std::vector<std::uint8_t> bytes;
         Merge merge = Merge::None;
+        bool lifts = false;
     };
 
     [[nodiscard]] bool queue(Item item);
     [[nodiscard]] static bool merged(Item& pending, const Item& next);
+    [[nodiscard]] static bool makeRoom(std::deque<Item>& queue);
     void run(const std::stop_token& stop);
     [[nodiscard]] bool perform(const Item& item);
     void publish(AoaState state);
+    void noteFailure(std::string_view problem);
 
     std::unique_ptr<AoaLink> m_link;
     Listener m_listener;
+    Failures m_failures;
     mutable std::mutex m_mutex;
     std::condition_variable_any m_wake;
     std::condition_variable_any m_drained;
@@ -118,6 +125,7 @@ private:
     bool m_idle = false;
     AoaState m_state = AoaState::Starting;
     int m_failedEvents = 0;
+    int m_reportedFailures = 0;
     std::jthread m_thread;
 };
 

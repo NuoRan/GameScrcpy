@@ -117,6 +117,8 @@ void writeSigned(std::uint8_t* out, int value) noexcept
     out[1] = static_cast<std::uint8_t>(raw >> 8U);
 }
 
+namespace {
+
 bool numberedReports(std::span<const std::uint8_t> descriptor) noexcept
 {
     constexpr std::uint8_t kLongItem = 0xFE;
@@ -244,6 +246,15 @@ bool AoaPort::event(std::uint16_t id, std::span<const std::uint8_t> report, Merg
     return queue({.kind = Kind::Event, .id = id, .bytes = {report.begin(), report.end()}, .merge = merge});
 }
 
+bool AoaPort::lift(std::uint16_t id, std::span<const std::uint8_t> report)
+{
+    return queue({.kind = Kind::Event,
+                  .id = id,
+                  .bytes = {report.begin(), report.end()},
+                  .merge = Merge::None,
+                  .lifts = true});
+}
+
 bool AoaPort::remove(std::uint16_t id)
 {
     return queue({.kind = Kind::Unregister, .id = id});
@@ -259,6 +270,28 @@ AoaState AoaPort::state() const
 {
     const std::scoped_lock lock(m_mutex);
     return m_state;
+}
+
+void AoaPort::setFailures(Failures failures)
+{
+    const std::scoped_lock lock(m_mutex);
+    m_failures = std::move(failures);
+}
+
+void AoaPort::noteFailure(std::string_view problem)
+{
+    Failures failures;
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (m_reportedFailures > 0 && m_failedEvents == m_reportedFailures) {
+            return;
+        }
+        m_reportedFailures = m_failedEvents;
+        failures = m_failures;
+    }
+    if (failures) {
+        failures(problem);
+    }
 }
 
 int AoaPort::failedEvents() const
@@ -277,13 +310,25 @@ bool AoaPort::queue(Item item)
         if (!m_queue.empty() && item.merge != Merge::None && merged(m_queue.back(), item)) {
             return true;
         }
-        if (m_queue.size() >= aoa::kMostQueued && item.kind == Kind::Event) {
+        if (m_queue.size() >= aoa::kMostQueued && item.kind == Kind::Event && !makeRoom(m_queue)) {
             return false;
         }
         m_queue.push_back(std::move(item));
     }
     m_wake.notify_all();
     return true;
+}
+
+bool AoaPort::makeRoom(std::deque<Item>& queue)
+{
+    for (auto oldest = queue.begin(); oldest != queue.end(); ++oldest) {
+        if (oldest->kind != Kind::Event || oldest->lifts) {
+            continue;
+        }
+        queue.erase(oldest);
+        return true;
+    }
+    return false;
 }
 
 bool AoaPort::merged(Item& pending, const Item& next)
@@ -373,8 +418,12 @@ void AoaPort::run(const std::stop_token& stop)
         if (item.kind == Kind::Register) {
             publish(AoaState::Failed);
         } else if (item.kind == Kind::Event) {
-            const std::scoped_lock lock(m_mutex);
-            ++m_failedEvents;
+            {
+                const std::scoped_lock lock(m_mutex);
+                ++m_failedEvents;
+            }
+            noteFailure(item.lifts ? "a finger lift could not be sent over the USB cable"
+                                   : "an input report could not be sent over the USB cable");
         }
     }
     const std::scoped_lock lock(m_mutex);
@@ -636,7 +685,11 @@ bool AoaTouchSink::attached() const
 bool AoaTouchSink::touch(const TouchReport& report)
 {
     const bool moveOnly = m_lastReport && sameContacts(*m_lastReport, report);
-    if (!m_port.event(aoa::kTouchscreen, report, moveOnly ? AoaPort::Merge::Touch : AoaPort::Merge::None)) {
+    const bool lifts = m_lastReport && heldContacts(report) < heldContacts(*m_lastReport);
+    const bool sent = lifts ? m_port.lift(aoa::kTouchscreen, report)
+                            : m_port.event(aoa::kTouchscreen, report,
+                                           moveOnly ? AoaPort::Merge::Touch : AoaPort::Merge::None);
+    if (!sent) {
         return false;
     }
     m_lastReport = report;

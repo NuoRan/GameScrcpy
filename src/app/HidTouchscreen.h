@@ -26,6 +26,7 @@ using TouchReport = std::array<std::uint8_t, kUhidTouchReportSize>;
 [[nodiscard]] UhidPosition naturalPosition(std::uint16_t pictureX, std::uint16_t pictureY, int rotation) noexcept;
 [[nodiscard]] std::span<const std::uint8_t> uhidTouchDescriptor() noexcept;
 [[nodiscard]] bool sameContacts(const TouchReport& a, const TouchReport& b) noexcept;
+[[nodiscard]] int heldContacts(const TouchReport& report) noexcept;
 
 class TouchscreenEncoder
 {
