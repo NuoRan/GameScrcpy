@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -305,6 +306,26 @@ TEST_CASE("saving writes the edited profile over its file and announces the chan
     CHECK(entry->name == QStringLiteral("Shooter edited"));
     CHECK(entry->controls == 1);
     CHECK_FALSE(library.save(QStringLiteral("missing"), edited));
+}
+
+TEST_CASE("R11: saving a profile again while the library is watching does not meet a file shared with the library itself")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("shooter.json")), kShooter);
+    QStringList discarded;
+    ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    gs::input::Profile edited = *library.profile(QStringLiteral("shooter"));
+    for (int round = 0; round < 50; ++round) {
+        edited.meta.name = "Shooter " + std::to_string(round);
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 0);
+        REQUIRE(library.save(QStringLiteral("shooter"), edited));
+        CHECK_FALSE(library.lastWriteBusy());
+    }
+    CHECK(library.find(QStringLiteral("shooter"))->name == QStringLiteral("Shooter 49"));
+    CHECK(QFileInfo(dir.filePath(QStringLiteral("shooter.json"))).size() > 0);
 }
 
 TEST_CASE("R9: a profile is renamed in its own file and keeps its id and file name")
