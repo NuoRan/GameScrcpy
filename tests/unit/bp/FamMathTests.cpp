@@ -68,7 +68,7 @@ KeyLabels& labelsWithTexts()
         labels.texts["node:math.subtract"] = "Subtract";
         labels.texts["node:math.multiply"] = "Multiply";
         labels.texts["node:math.divide"] = "Divide";
-        labels.texts["node:math.abs"] = "Abs";
+        labels.texts["node:math.abs"] = "Absolute Value";
         labels.texts["node:math.power"] = "Power";
         labels.texts["node:math.sign"] = "Sign";
         labels.texts["node:math.sin"] = "Sin (Degrees)";

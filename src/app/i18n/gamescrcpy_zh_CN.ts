@@ -5782,16 +5782,8 @@
         <translation>向下取整</translation>
     </message>
     <message>
-        <source>Ceil</source>
-        <translation>向上取整</translation>
-    </message>
-    <message>
         <source>Ceiling</source>
         <translation>向上取整</translation>
-    </message>
-    <message>
-        <source>Absolute</source>
-        <translation>绝对值</translation>
     </message>
     <message>
         <source>Min</source>
