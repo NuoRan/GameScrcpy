@@ -14,6 +14,15 @@ QtObject {
         return "copied"
     }
 
+    function add(name, kind) {
+        remember({ call: "add", name: name, kind: kind })
+        return "new-task"
+    }
+
+    function phonesToRun(phones, serials) {
+        return serials
+    }
+
     function remember(what: var) {
         calls = calls.concat([what])
     }
