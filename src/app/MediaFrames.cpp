@@ -250,6 +250,7 @@ struct MediaFrames::Feed {
         std::uint32_t height = 0;
         int rotation = 0;
         bool failed = false;
+        bool lossReported = false;
         bool tried = false;
         std::uint64_t last = 0;
         Clock::time_point due{};
@@ -477,6 +478,7 @@ struct MediaFrames::Feed {
             tap->height = state.height;
             tap->rotation = state.rotation;
             tap->failed = tap->failed || state.failed;
+            tap->lossReported = state.lossReported;
             tap->tried = true;
             tap->last = seen;
             tap->due = now + intervalOf(state.fps);
@@ -555,7 +557,6 @@ struct MediaFrames::Feed {
                                          eventsOf(tap));
             if (tap.opened == 0) {
                 tap.failed = true;
-                report(tap, QStringLiteral("the frame tap did not start"));
                 return;
             }
         }
@@ -564,12 +565,19 @@ struct MediaFrames::Feed {
         if (pixels.empty()) {
             return;
         }
-        static_cast<void>(module->offerFrame(tap.opened, {.pixels = pixels.data(),
-                                                          .stride = 4 * width,
-                                                          .width = width,
-                                                          .height = height,
-                                                          .timeUs = static_cast<std::uint64_t>(
-                                                              std::max<std::int64_t>(shot.ptsUs, 0))}));
+        if (!module->offerFrame(tap.opened, {.pixels = pixels.data(),
+                                             .stride = 4 * width,
+                                             .width = width,
+                                             .height = height,
+                                             .timeUs = static_cast<std::uint64_t>(
+                                                 std::max<std::int64_t>(shot.ptsUs, 0))})) {
+            if (!tap.lossReported) {
+                tap.lossReported = true;
+                report(tap, QStringLiteral("the frame tap did not take a frame"));
+            }
+        } else {
+            tap.lossReported = false;
+        }
     }
 
     [[nodiscard]] exthost::TapEvents eventsOf(const Tap& tap) const

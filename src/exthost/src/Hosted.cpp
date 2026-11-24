@@ -539,15 +539,21 @@ struct HostedModule::Impl {
         bool failed = false;
     };
 
-    bool openTapRemote(std::uint64_t id, TapRemote& remote)
+    std::string openTapRemote(std::uint64_t id, TapRemote& remote)
     {
-        if (state != State::Ready || !channel || process == nullptr || remote.section == nullptr) {
-            return false;
+        if (state != State::Ready || !channel) {
+            return "the extension is not running";
+        }
+        if (process == nullptr) {
+            return "the extension has no process";
+        }
+        if (remote.section == nullptr) {
+            return "the shared picture of the frame tap is gone";
         }
         HANDLE copy = nullptr;
         if (DuplicateHandle(GetCurrentProcess(), remote.section->mapping(), process, &copy, 0, FALSE,
                             DUPLICATE_SAME_ACCESS) == FALSE) {
-            return false;
+            return "the frame tap's shared picture cannot be handed to the extension";
         }
         remote.section->clear();
         detail::WireWriter payload;
@@ -560,12 +566,12 @@ struct HostedModule::Impl {
         payload.u64(remote.section->bytes());
         if (!channel->toHost().write(detail::Kind::TapOpen, id, payload.bytes())) {
             DuplicateHandle(process, copy, nullptr, nullptr, 0, FALSE, DUPLICATE_CLOSE_SOURCE);
-            return false;
+            return "the message ring to the extension is full";
         }
         SetEvent(channel->toHostEvent());
         remote.generation = generation;
         remote.opened = true;
-        return true;
+        return {};
     }
 
     [[nodiscard]] const Clock& clock() const noexcept { return options.clock != nullptr ? *options.clock : steady; }
@@ -1998,24 +2004,45 @@ std::uint64_t HostedModule::openTap(std::size_t tap, const TapOpen& info, TapEve
 {
     Impl& d = *m_impl;
     if (tap >= d.info.frameTaps.size() || info.device.size() > kMostDeviceBytes) {
+        if (events.failed) {
+            events.failed("the extension has no such frame tap");
+        }
         return 0;
     }
     std::shared_ptr<detail::TapSection> section = detail::TapSection::create(info.width, info.height);
     if (section == nullptr) {
+        if (events.failed) {
+            events.failed("the frame tap's shared picture cannot be made");
+        }
         return 0;
     }
-    const std::scoped_lock lock(d.mutex);
-    if (d.state == Impl::State::Stopped) {
-        return 0;
+    std::string why;
+    std::uint64_t id = 0;
+    {
+        const std::scoped_lock lock(d.mutex);
+        if (d.state == Impl::State::Stopped) {
+            if (events.failed) {
+                events.failed("the extension is not running");
+            }
+            return 0;
+        }
+        id = d.nextTap + 1;
+        Impl::TapRemote remote;
+        remote.index = static_cast<std::uint32_t>(tap);
+        remote.info = info;
+        remote.section = std::move(section);
+        why = d.openTapRemote(id, remote);
+        if (why.empty()) {
+            ++d.nextTap;
+            remote.events = std::move(events);
+            d.taps.emplace(id, std::move(remote));
+            return id;
+        }
     }
-    const std::uint64_t id = ++d.nextTap;
-    Impl::TapRemote& remote = d.taps[id];
-    remote.index = static_cast<std::uint32_t>(tap);
-    remote.info = info;
-    remote.events = std::move(events);
-    remote.section = std::move(section);
-    static_cast<void>(d.openTapRemote(id, remote));
-    return id;
+    if (events.failed) {
+        events.failed(why);
+    }
+    return 0;
 }
 
 bool HostedModule::offerFrame(std::uint64_t tap, const TapFrame& frame)
@@ -2025,6 +2052,8 @@ bool HostedModule::offerFrame(std::uint64_t tap, const TapFrame& frame)
         return false;
     }
     std::shared_ptr<detail::TapSection> section;
+    std::function<void(std::string)> failed;
+    std::string why;
     {
         const std::scoped_lock lock(d.mutex);
         const auto found = d.taps.find(tap);
@@ -2035,19 +2064,30 @@ bool HostedModule::offerFrame(std::uint64_t tap, const TapFrame& frame)
             return true;
         }
         Impl::TapRemote& remote = found->second;
-        if ((!remote.opened || remote.generation != d.generation) && !d.openTapRemote(tap, remote)) {
-            return true;
+        if (!remote.opened || remote.generation != d.generation) {
+            why = d.openTapRemote(tap, remote);
+            if (!why.empty()) {
+                remote.failed = true;
+                failed = remote.events.failed;
+            }
         }
         section = remote.section;
     }
+    if (!why.empty()) {
+        if (failed) {
+            failed(why);
+        }
+        return false;
+    }
     if (!section->put(frame)) {
-        return true;
+        return false;
     }
     const std::scoped_lock lock(d.mutex);
     if (d.channel && d.taps.contains(tap) && d.channel->toHost().write(detail::Kind::TapFrame, tap, {})) {
         SetEvent(d.channel->toHostEvent());
+        return true;
     }
-    return true;
+    return false;
 }
 
 void HostedModule::closeTap(std::uint64_t tap)
