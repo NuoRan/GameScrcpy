@@ -135,6 +135,14 @@ TEST_CASE("R10: a hardware frame that cannot be sampled as it is goes through th
     CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV11, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
 }
 
+TEST_CASE("R11: the picture reader stages P010 the same way as NV12, and a format it cannot read is refused")
+{
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV12, 0) == HardwareSurface::Staged);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_P010, 0) == HardwareSurface::Staged);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_B8G8R8A8_UNORM, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
+    CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV11, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
+}
+
 TEST_CASE("R11: a picture in a graphic format the device cannot show says why once instead of retrying every frame")
 {
     const auto slot = std::make_shared<FrameSlot>();

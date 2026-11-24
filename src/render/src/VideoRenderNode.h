@@ -91,6 +91,7 @@ private:
     void installWake();
     void postWake();
     void reportProblem(const char* text);
+    void clearProblem();
     bool createPipeline(ID3D11Device* device);
     void createGpuQueries(ID3D11Device* device);
     void startGpuTiming(ID3D11DeviceContext* context);

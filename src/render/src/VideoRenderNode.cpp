@@ -257,8 +257,11 @@ void VideoRenderNode::prepare()
         m_frameChanged = false;
         m_ready = m_frame.hardware() ? bindSurface(device, context) : uploadPlanes(device, context);
         if (!m_ready) {
-            reportProblem(m_frame.hardware() ? "a frame in this graphic format cannot be read on this device"
-                                             : "a frame cannot be uploaded to the graphics device");
+            if (m_pipelineProblem.empty()) {
+                reportProblem("a frame cannot be uploaded to the graphics device");
+            }
+        } else {
+            clearProblem();
         }
     }
     if (!m_ready) {
@@ -446,6 +449,15 @@ void VideoRenderNode::reportProblem(const char* text)
     log::warning("video", "the video cannot be drawn: {}", m_pipelineProblem);
 }
 
+void VideoRenderNode::clearProblem()
+{
+    if (m_pipelineProblem.empty()) {
+        return;
+    }
+    m_pipelineProblem.clear();
+    m_reportedProblem.clear();
+}
+
 bool VideoRenderNode::createPipeline(ID3D11Device* device)
 {
     D3D11_BUFFER_DESC buffer{};
@@ -620,8 +632,11 @@ bool VideoRenderNode::bindSurface(ID3D11Device* device, ID3D11DeviceContext* con
                                   "through the CPU like a software frame",
                          static_cast<unsigned>(description.Format));
         }
-        return surface == HardwareSurface::Staged && stageSurface(device, context, *texture, slice, description,
-                                                                  frame->width, frame->height);
+        if (surface == HardwareSurface::Refused) {
+            reportProblem("a frame in this graphic format has no way to be drawn on this graphics card");
+            return false;
+        }
+        return stageSurface(device, context, *texture, slice, description, frame->width, frame->height);
     }
     if (m_frame.session() != m_surfacesSession) {
         m_surfaces.clear();
