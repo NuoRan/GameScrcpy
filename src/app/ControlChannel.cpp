@@ -136,7 +136,6 @@ void ControlChannel::attach(ControlSink& sink)
             m_sink->detached();
         }
         m_sink = &sink;
-        m_screen.reset();
         m_sink->setTouchWaitLimit(touchWaitLimit());
     }
     changed();
@@ -150,7 +149,6 @@ void ControlChannel::detach()
             m_sink->detached();
         }
         m_sink = nullptr;
-        m_screen.reset();
         m_sendersDone.wait(lock, [this] { return m_senders == 0; });
     }
     changed();
@@ -161,9 +159,6 @@ void ControlChannel::setVideo(std::uint16_t videoSession, std::uint16_t width, s
     ScreenObserver observer;
     {
         const std::scoped_lock lock(m_mutex);
-        if (m_sink == nullptr) {
-            return;
-        }
         InputScreen next;
         next.videoSession = videoSession;
         next.geometry.width = width;

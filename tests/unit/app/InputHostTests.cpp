@@ -344,6 +344,62 @@ TEST_CASE("typed text goes out in pieces of at most 4096 bytes without splitting
     CHECK(sink.texts[2] == "\xE4\xB8\xAD" "b");
 }
 
+TEST_CASE("R11: a sink that replaces another keeps the screen the channel already knows, so a press still goes out")
+{
+    RecordingSink first;
+    RecordingSink second;
+    ControlChannel channel;
+    channel.attach(first);
+    channel.setVideo(7, 1080, 2400);
+
+    channel.attach(second);
+    const std::optional<InputScreen> screen = channel.screen();
+    REQUIRE(screen.has_value());
+    CHECK(screen->videoSession == 7);
+    CHECK(screen->geometry.width == 1080);
+    CHECK(screen->geometry.height == 2400);
+
+    protocol::TouchFrame frame;
+    frame.videoSession = 7;
+    frame.points.push_back(protocol::TouchPoint{.action = protocol::TouchAction::Down, .pointerId = 0});
+    CHECK(channel.send(frame));
+    REQUIRE(second.frames.size() == 1);
+    CHECK(second.frames.front().videoSession == 7);
+}
+
+TEST_CASE("R11: a video session that arrives before a sink is kept for the sink that comes later")
+{
+    class ScreenSink final : public ControlSink
+    {
+    public:
+        bool send(const protocol::TouchFrame& frame) override
+        {
+            frames.push_back(frame);
+            return true;
+        }
+        bool send(const protocol::Key&) override { return true; }
+        bool send(const protocol::Scroll&) override { return true; }
+        bool send(const protocol::Text&) override { return true; }
+
+        std::vector<protocol::TouchFrame> frames;
+    };
+
+    ControlChannel channel;
+    channel.setVideo(3, 1080, 2400);
+    protocol::TouchFrame frame;
+    frame.videoSession = 3;
+    frame.points.push_back(protocol::TouchPoint{.action = protocol::TouchAction::Down, .pointerId = 0});
+    CHECK_FALSE(channel.send(frame));
+
+    ScreenSink sink;
+    int screenChanges = 0;
+    channel.setScreenObserver([&screenChanges] { ++screenChanges; });
+    channel.attach(sink);
+    CHECK(screenChanges == 0);
+    CHECK(channel.send(frame));
+    REQUIRE(sink.frames.size() == 1);
+}
+
 TEST_CASE("ADR-0115: a channel tells its sink how long a touch frame may wait, on the pacing tick with a floor")
 {
     LimitSink sink;
