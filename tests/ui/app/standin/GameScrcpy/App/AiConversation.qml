@@ -2,8 +2,7 @@ pragma Singleton
 
 import QtQuick
 
-QtObject {
-    property ListModel rows: ListModel {}
+ListModel {
     property bool busy: false
     property bool waiting: false
     property bool asking: false
@@ -21,10 +20,6 @@ QtObject {
 
     function stop() {
         calls = calls.concat([{ call: "stop" }])
-    }
-
-    function clear() {
-        calls = calls.concat([{ call: "clear" }])
     }
 
     function note(text) {

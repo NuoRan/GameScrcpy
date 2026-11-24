@@ -138,7 +138,7 @@ Item {
         }
 
         function test_R11_whatTheAssistantCanSeeIsListedAndCanBeSwitchedOff() {
-            AiChats.conversation.rows.clear()
+            AiChats.conversation.clear()
             AiChats.conversation.seesDevice = true
             AiChats.conversation.seesProfile = true
             AiChats.conversation.seesBlueprint = true
@@ -205,8 +205,8 @@ Item {
         }
 
         function test_R11_theConversationShowsTheCardForTheToolThatWaits() {
-            AiChats.conversation.rows.clear()
-            AiChats.conversation.rows.append({
+            AiChats.conversation.clear()
+            AiChats.conversation.append({
                 kind: "tool", text: "", blocks: [], title: "write_profile", input: "{}",
                 output: "", running: false, failed: false, seconds: 0, changes: "", run: {},
                 decided: "", awaiting: true
