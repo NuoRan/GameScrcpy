@@ -560,7 +560,7 @@ public:
         }
     }
 
-    [[nodiscard]] std::string problem() const
+    [[nodiscard]] std::string problem()
     {
         const std::lock_guard lock(m_mutex);
         return m_problem;
