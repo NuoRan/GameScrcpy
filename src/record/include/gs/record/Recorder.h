@@ -25,6 +25,15 @@ struct RecorderOptions {
     std::shared_ptr<const Clock> clock;
 };
 
+enum class RecordingProblem : std::uint8_t {
+    None,
+    FolderExists,
+    FolderUnwritable,
+    SessionUnwritable,
+    DiskSlow,
+    WriteFailed,
+};
+
 struct RecorderSummary {
     std::filesystem::path folder;
     std::int64_t durationMs = 0;
@@ -36,7 +45,13 @@ struct RecorderSummary {
     std::size_t videoSessions = 0;
     bool video = false;
     bool audio = false;
+    RecordingProblem problemCode = RecordingProblem::None;
     std::string problem;
+};
+
+struct RecordingStartProblem {
+    RecordingProblem code = RecordingProblem::None;
+    std::string text;
 };
 
 class Recorder
@@ -45,7 +60,7 @@ public:
     static constexpr std::size_t kMostQueuedBytes = std::size_t{128} << 20;
     static constexpr std::chrono::milliseconds kKeyFrameRetry{1000};
 
-    [[nodiscard]] static Expected<std::shared_ptr<Recorder>, std::string> start(RecorderOptions options);
+    [[nodiscard]] static Expected<std::shared_ptr<Recorder>, RecordingStartProblem> start(RecorderOptions options);
 
     ~Recorder();
     Recorder(const Recorder&) = delete;
@@ -64,6 +79,7 @@ public:
     [[nodiscard]] std::size_t operationCount() const;
     [[nodiscard]] bool hasVideo() const;
     [[nodiscard]] std::string problem() const;
+    [[nodiscard]] RecordingProblem problemCode() const;
     [[nodiscard]] const std::filesystem::path& folder() const noexcept;
     RecorderSummary stop();
 

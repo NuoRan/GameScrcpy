@@ -135,19 +135,32 @@ TEST_CASE("R10: a problem without an English original has no detail")
     CHECK_FALSE(message.hasDetail());
 }
 
-TEST_CASE("R10: a recording failure is recognised from the recorder's own words")
+TEST_CASE("R11: a recording problem is named by the code the recorder gives it, not by the words it wrote")
 {
     const Application application;
     CHECK(ProblemText::of("", {}, {}).summary == ProblemText::unknownSummary());
-    CHECK(ProblemText::forRecordingStart(QStringLiteral("the recording folder exists already")).code ==
+    CHECK(ProblemText::forRecording(record::RecordingProblem::FolderExists, QStringLiteral("anything at all")).code ==
           QStringLiteral("record.folder-exists"));
-    CHECK(ProblemText::forRecordingStart(QStringLiteral("the recording folder cannot be made: access denied")).code ==
-          QStringLiteral("record.folder-unwritable"));
-    CHECK(ProblemText::forRecordingStart(QStringLiteral("something else")).code ==
-          QStringLiteral("record.start-failed"));
-    CHECK(ProblemText::forRecordingRun(QStringLiteral("the disk does not keep up with the recording")).code ==
+    CHECK(ProblemText::forRecording(record::RecordingProblem::FolderUnwritable, QStringLiteral("anything at all"))
+              .code == QStringLiteral("record.folder-unwritable"));
+    CHECK(ProblemText::forRecording(record::RecordingProblem::SessionUnwritable,
+                                    QStringLiteral("the recording's session could not be written to the disk"))
+              .code == QStringLiteral("record.session-write-failed"));
+    CHECK(ProblemText::forRecording(record::RecordingProblem::DiskSlow, QStringLiteral("anything at all")).code ==
           QStringLiteral("record.disk-slow"));
-    CHECK(ProblemText::forRecordingRun(QStringLiteral("something else")).code == QStringLiteral("record.failed"));
+    CHECK(ProblemText::forRecording(record::RecordingProblem::WriteFailed, QStringLiteral("anything at all")).code ==
+          QStringLiteral("record.write-failed"));
+    CHECK(ProblemText::forRecording(record::RecordingProblem::None, QStringLiteral("anything at all")).code.isEmpty());
+
+    const ProblemText::Message written = ProblemText::forRecording(
+        record::RecordingProblem::SessionUnwritable, QStringLiteral("the recording's session could not be written"));
+    CHECK(written.summary.contains(QStringLiteral("session")));
+    CHECK(written.detail.startsWith(QStringLiteral("the recording's session could not be written")));
+}
+
+TEST_CASE("R10: a recording read failure says which file could not be read")
+{
+    const Application application;
     CHECK(ProblemText::forRecordingRead(QStringLiteral("session.json: $.version: must be 1 or 2"),
                                         QStringLiteral("session.json"))
               .code == QStringLiteral("record.read-failed"));

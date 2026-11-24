@@ -61,6 +61,7 @@ struct Recorder::State {
     bool stopping = false;
     std::optional<Microseconds> endedAt;
     std::string problem;
+    RecordingProblem problemCode = RecordingProblem::None;
     Track video;
     Track audio;
     std::optional<std::int64_t> videoStartPtsUs;
@@ -83,11 +84,21 @@ struct Recorder::State {
         queued = 0;
     }
 
+    void fail(RecordingProblem code, std::string reason)
+    {
+        if (problem.empty()) {
+            problem = std::move(reason);
+            problemCode = code;
+        }
+        queue.clear();
+        queued = 0;
+    }
+
     bool enqueue(protocol::MediaChannel channel, const protocol::MediaPacket& packet, Track& track)
     {
         std::vector<std::uint8_t> bytes = packetBytes(packet);
         if (queued + bytes.size() > kMostQueuedBytes) {
-            fail("the disk does not keep up with the recording");
+            fail(RecordingProblem::DiskSlow, "the disk does not keep up with the recording");
             return false;
         }
         queued += bytes.size();
@@ -150,7 +161,7 @@ struct Recorder::State {
             }
             if (broken) {
                 const std::scoped_lock lock(mutex);
-                fail("the recording could not be written to the disk");
+                fail(RecordingProblem::WriteFailed, "the recording could not be written to the disk");
             }
             if (!finishing && Steady::now() < due) {
                 continue;
@@ -169,7 +180,7 @@ struct Recorder::State {
                 platform::writeFileAtomically(options.folder / pathOf(kSessionFile), script::writeSession(draft));
             if (error) {
                 const std::scoped_lock lock(mutex);
-                fail("the recording's session could not be written to the disk");
+                fail(RecordingProblem::SessionUnwritable, "the recording's session could not be written to the disk");
             }
             interval = std::max<Steady::duration>(options.rewriteEvery, (Steady::now() - began) * kRewriteCostFactor);
             due = Steady::now() + interval;
@@ -187,15 +198,17 @@ Recorder::~Recorder()
     static_cast<void>(stop());
 }
 
-Expected<std::shared_ptr<Recorder>, std::string> Recorder::start(RecorderOptions options)
+Expected<std::shared_ptr<Recorder>, RecordingStartProblem> Recorder::start(RecorderOptions options)
 {
     std::error_code error;
     if (std::filesystem::exists(options.folder, error)) {
-        return makeUnexpected(std::string("the recording folder exists already"));
+        return makeUnexpected(
+            RecordingStartProblem{.code = RecordingProblem::FolderExists, .text = "the recording folder exists already"});
     }
     std::filesystem::create_directories(options.folder, error);
     if (error) {
-        return makeUnexpected(std::string("the recording folder cannot be made: ") + error.message());
+        return makeUnexpected(RecordingStartProblem{.code = RecordingProblem::FolderUnwritable,
+                                                    .text = "the recording folder cannot be made: " + error.message()});
     }
     auto state = std::make_unique<State>();
     state->clock = options.clock != nullptr ? options.clock : std::make_shared<SteadyClock>();
@@ -206,7 +219,9 @@ Expected<std::shared_ptr<Recorder>, std::string> Recorder::start(RecorderOptions
     if (const std::error_code written = platform::writeFileAtomically(state->options.folder / pathOf(kSessionFile),
                                                                        script::writeSession(first))) {
         std::filesystem::remove_all(state->options.folder, error);
-        return makeUnexpected(std::string("the recording's session cannot be written: ") + written.message());
+        return makeUnexpected(RecordingStartProblem{.code = RecordingProblem::SessionUnwritable,
+                                                    .text = "the recording's session cannot be written: " +
+                                                            written.message()});
     }
     std::shared_ptr<Recorder> recorder(new Recorder(std::move(state)));
     State* const running = recorder->m_state.get();
@@ -381,6 +396,12 @@ std::string Recorder::problem() const
     return m_state->problem;
 }
 
+RecordingProblem Recorder::problemCode() const
+{
+    const std::scoped_lock lock(m_state->mutex);
+    return m_state->problemCode;
+}
+
 const std::filesystem::path& Recorder::folder() const noexcept
 {
     return m_state->options.folder;
@@ -412,6 +433,7 @@ RecorderSummary Recorder::stop()
         summary.videoSessions = state.videoSessions;
         summary.video = state.video.frames > 0;
         summary.audio = state.audio.written;
+        summary.problemCode = state.problemCode;
         summary.problem = state.problem;
     }
     for (const std::string_view name : {kVideoFile, kAudioFile, kSessionFile}) {

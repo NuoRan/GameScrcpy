@@ -1,5 +1,7 @@
 #include "ProblemText.h"
 
+#include <gs/record/Recorder.h>
+
 #include <QCoreApplication>
 
 #include <algorithm>
@@ -102,30 +104,6 @@ const Template* find(std::string_view code)
     return found == std::end(kTemplates) ? nullptr : &*found;
 }
 
-std::string_view recordingCode(const QString& english)
-{
-    struct Known {
-        const char* english;
-        const char* code;
-        bool prefix;
-    };
-    static constexpr Known kKnown[] = {
-        {"the recording folder exists already", "record.folder-exists", false},
-        {"the recording folder cannot be made", "record.folder-unwritable", true},
-        {"the recording's session cannot be written", "record.session-write-failed", true},
-        {"the disk does not keep up with the recording", "record.disk-slow", false},
-        {"the recording could not be written to the disk", "record.write-failed", false},
-    };
-    for (const Known& known : kKnown) {
-        const bool match = known.prefix ? english.startsWith(QLatin1StringView(known.english))
-                                        : english == QLatin1StringView(known.english);
-        if (match) {
-            return known.code;
-        }
-    }
-    return {};
-}
-
 }
 
 ProblemText::Message ProblemText::of(std::string_view code, const QStringList& arguments, const QString& english)
@@ -163,16 +141,23 @@ ProblemText::Message ProblemText::of(std::string_view code, const QStringList& a
     return message;
 }
 
-ProblemText::Message ProblemText::forRecordingStart(const QString& english)
+ProblemText::Message ProblemText::forRecording(const record::RecordingProblem problem, const QString& english)
 {
-    const std::string_view code = recordingCode(english);
-    return of(code.empty() ? std::string_view("record.start-failed") : code, {}, english);
-}
-
-ProblemText::Message ProblemText::forRecordingRun(const QString& english)
-{
-    const std::string_view code = recordingCode(english);
-    return of(code.empty() ? std::string_view("record.failed") : code, {}, english);
+    switch (problem) {
+    case record::RecordingProblem::None:
+        return {};
+    case record::RecordingProblem::FolderExists:
+        return of("record.folder-exists", {}, english);
+    case record::RecordingProblem::FolderUnwritable:
+        return of("record.folder-unwritable", {}, english);
+    case record::RecordingProblem::SessionUnwritable:
+        return of("record.session-write-failed", {}, english);
+    case record::RecordingProblem::DiskSlow:
+        return of("record.disk-slow", {}, english);
+    case record::RecordingProblem::WriteFailed:
+        return of("record.write-failed", {}, english);
+    }
+    return {};
 }
 
 ProblemText::Message ProblemText::forRecordingRead(const QString& english, const QString& file)

@@ -376,6 +376,8 @@ TEST_CASE("recording: the recorder appends the video packets it gets byte for by
     REQUIRE(started);
     const std::shared_ptr<record::Recorder> recorder = *started;
     CHECK_FALSE(record::Recorder::start(record::RecorderOptions{.folder = root.path() / "whole.gsrec"}));
+    CHECK(record::Recorder::start(record::RecorderOptions{.folder = root.path() / "whole.gsrec"}).error().code ==
+          record::RecordingProblem::FolderExists);
     const auto firstFrame = std::ranges::find_if(packets, [](const MediaPacket& packet) {
         return packet.header.kind == MediaKind::Frame;
     });
