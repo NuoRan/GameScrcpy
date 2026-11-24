@@ -64,7 +64,7 @@ enum class AudioStatus : std::uint8_t { Available = 0, UnsupportedAndroid = 1, C
 enum class ChannelId : std::uint8_t { Video = 1, Audio = 2, Bulk = 3 };
 enum class ScreenshotFormat : std::uint8_t { Png = 0 };
 enum class MediaKind : std::uint8_t { Session = 0, Config = 1, Frame = 2 };
-enum class OverlayStatus : std::uint8_t { Granted = 0, NoPermission = 1 };
+enum class OverlayStatus : std::uint8_t { Granted = 0, NoPermission = 1, Failed = 2 };
 enum class ImeAction : std::uint8_t {
     Unspecified = 0,
     None = 1,
@@ -241,9 +241,10 @@ struct EnumTraits<MediaKind> {
 
 template <>
 struct EnumTraits<OverlayStatus> {
-    static constexpr std::array<EnumEntry<OverlayStatus>, 2> entries{{
+    static constexpr std::array<EnumEntry<OverlayStatus>, 3> entries{{
         {OverlayStatus::Granted, "granted"},
         {OverlayStatus::NoPermission, "noPermission"},
+        {OverlayStatus::Failed, "failed"},
     }};
 };
 

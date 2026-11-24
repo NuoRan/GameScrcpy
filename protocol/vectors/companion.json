@@ -83,11 +83,12 @@
       "fields": {
         "version": 1,
         "overlay": "granted",
+        "problem": "",
         "width": 1080,
         "height": 2400,
         "rotation": 0
       },
-      "hex": "8601000000080001000438096000"
+      "hex": "860100000009000100000438096000"
     },
     {
       "name": "companion-welcome-no-permission",
@@ -97,11 +98,27 @@
       "fields": {
         "version": 1,
         "overlay": "noPermission",
+        "problem": "",
         "width": 0,
         "height": 0,
         "rotation": 1
       },
-      "hex": "8601000000080001010000000001"
+      "hex": "860100000009000101000000000001"
+    },
+    {
+      "name": "companion-welcome-overlay-failed",
+      "message": "CompanionWelcome",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "version": 2,
+        "overlay": "failed",
+        "problem": "WindowManager$BadTokenException: Unable to add window",
+        "width": 0,
+        "height": 0,
+        "rotation": 0
+      },
+      "hex": "86010000003e0002023557696e646f774d616e6167657224426164546f6b656e457863657074696f6e3a20556e61626c6520746f206164642077696e646f770000000000"
     },
     {
       "name": "overlay-changed-rotated",
@@ -110,11 +127,12 @@
       "direction": "toClient",
       "fields": {
         "overlay": "granted",
+        "problem": "",
         "width": 2400,
         "height": 1080,
         "rotation": 1
       },
-      "hex": "860200000006000960043801"
+      "hex": "86020000000700000960043801"
     },
     {
       "name": "overlay-changed-max",
@@ -123,11 +141,40 @@
       "direction": "toClient",
       "fields": {
         "overlay": "granted",
+        "problem": "",
         "width": 65535,
         "height": 65535,
         "rotation": 3
       },
-      "hex": "86020000000600ffffffff03"
+      "hex": "8602000000070000ffffffff03"
+    },
+    {
+      "name": "overlay-changed-failed",
+      "message": "OverlayChanged",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "overlay": "failed",
+        "problem": "SecurityException: permission denied for window type 2038",
+        "width": 0,
+        "height": 0,
+        "rotation": 2
+      },
+      "hex": "86020000004002395365637572697479457863657074696f6e3a207065726d697373696f6e2064656e69656420666f722077696e646f77207479706520323033380000000002"
+    },
+    {
+      "name": "overlay-changed-problem-max",
+      "message": "OverlayChanged",
+      "channel": "companion",
+      "direction": "toClient",
+      "fields": {
+        "overlay": "failed",
+        "problem": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字a",
+        "width": 0,
+        "height": 0,
+        "rotation": 3
+      },
+      "hex": "860200000086027fe5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97e5ad97610000000003"
     },
     {
       "name": "companion-ping",
@@ -2230,11 +2277,12 @@
       "fields": {
         "version": 2,
         "overlay": "granted",
+        "problem": "",
         "width": 1080,
         "height": 2400,
         "rotation": 0
       },
-      "hex": "8601000000080002000438096000"
+      "hex": "860100000009000200000438096000"
     },
     {
       "name": "companion-settings-usb",

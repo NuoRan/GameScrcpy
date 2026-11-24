@@ -29,8 +29,8 @@
               "direction": "toComputer",
               "counter": 0,
               "message": "CompanionWelcome",
-              "frame": "8601000000080001000438096000",
-              "hex": "0000001e9e5eee2a03250b1bea2042b2327005397a1b500960d73747a6811e28bf84"
+              "frame": "860100000009000100000438096000",
+              "hex": "0000001f9e5eee2a03240b1bea247e835b10bf279749b580317881e0e3ef0489dbae8c"
             },
             {
               "direction": "toComputer",
@@ -83,8 +83,8 @@
               "direction": "toComputer",
               "counter": 0,
               "message": "CompanionWelcome",
-              "frame": "8601000000080001010000000001",
-              "hex": "0000001e511e6743ea2bc4a7b98facb6cbfa6405d4cc6d4747dd9b48547bc84c85fa"
+              "frame": "860100000009000101000000000001",
+              "hex": "0000001f511e6743ea2ac4a7b98facb6cbfb219050ce7630e7fac5e404f744b715e1b3"
             },
             {
               "direction": "toCompanion",

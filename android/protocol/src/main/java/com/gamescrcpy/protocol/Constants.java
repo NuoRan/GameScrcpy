@@ -33,6 +33,7 @@ public final class Constants {
     public static final int MIN_PHONE_HINT_OPACITY = 10;
     public static final int MAX_PHONE_HINT_OPACITY = 100;
     public static final int DEFAULT_PHONE_HINT_OPACITY = 60;
+    public static final int MAX_OVERLAY_PROBLEM = 128;
     public static final long CAPABILITY_MASK = 0x3FFFL;
 
     public static final long CAPABILITY_CLIPBOARD = 1L << 0;

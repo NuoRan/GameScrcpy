@@ -969,6 +969,7 @@ public final class Messages {
     public static final class CompanionWelcome implements Message {
         public int version = Constants.COMPANION_VERSION;
         public OverlayStatus overlay = OverlayStatus.GRANTED;
+        public String problem = "";
         public int width;
         public int height;
         public int rotation;
@@ -979,6 +980,7 @@ public final class Messages {
         public void visit(FieldVisitor v) {
             version = v.u16("version", version);
             overlay = v.enumeration("overlay", overlay, OverlayStatus.CODEC);
+            problem = v.str8("problem", problem, Constants.MAX_OVERLAY_PROBLEM);
             width = v.u16("width", width);
             height = v.u16("height", height);
             rotation = v.u8Range("rotation", rotation, 0, 3);
@@ -987,6 +989,7 @@ public final class Messages {
 
     public static final class OverlayChanged implements Message {
         public OverlayStatus overlay = OverlayStatus.GRANTED;
+        public String problem = "";
         public int width;
         public int height;
         public int rotation;
@@ -996,6 +999,7 @@ public final class Messages {
         @Override
         public void visit(FieldVisitor v) {
             overlay = v.enumeration("overlay", overlay, OverlayStatus.CODEC);
+            problem = v.str8("problem", problem, Constants.MAX_OVERLAY_PROBLEM);
             width = v.u16("width", width);
             height = v.u16("height", height);
             rotation = v.u8Range("rotation", rotation, 0, 3);

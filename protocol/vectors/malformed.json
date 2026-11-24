@@ -540,14 +540,28 @@
       "channel": "companion",
       "direction": "toClient",
       "error": "OutOfRange",
-      "hex": "8601000000080001000438096004"
+      "hex": "860100000009000100000438096004"
     },
     {
       "name": "overlay-changed-invalid-status",
       "channel": "companion",
       "direction": "toClient",
       "error": "InvalidEnum",
-      "hex": "860200000006020438096000"
+      "hex": "86020000000703000438096000"
+    },
+    {
+      "name": "overlay-changed-problem-too-long",
+      "channel": "companion",
+      "direction": "toClient",
+      "error": "LengthExceeded",
+      "hex": "86020000008802810000000000616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+    },
+    {
+      "name": "overlay-changed-problem-truncated",
+      "channel": "companion",
+      "direction": "toClient",
+      "error": "Truncated",
+      "hex": "8602000000050208616161"
     },
     {
       "name": "cursor-state-on-control",
@@ -575,14 +589,14 @@
       "channel": "handshake",
       "direction": "toClient",
       "error": "UnexpectedType",
-      "hex": "8601000000080001000438096000"
+      "hex": "860100000009000100000438096000"
     },
     {
       "name": "companion-wrong-direction",
       "channel": "companion",
       "direction": "toServer",
       "error": "WrongDirection",
-      "hex": "8601000000080001000438096000"
+      "hex": "860100000009000100000438096000"
     },
     {
       "name": "companion-frame-too-large",

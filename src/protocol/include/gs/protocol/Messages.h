@@ -1217,6 +1217,7 @@ struct CompanionWelcome {
 
     std::uint16_t version = kCompanionVersion;
     OverlayStatus overlay = OverlayStatus::Granted;
+    std::string problem;
     std::uint16_t width = 0;
     std::uint16_t height = 0;
     std::uint8_t rotation = 0;
@@ -1226,6 +1227,7 @@ struct CompanionWelcome {
     {
         v.u16("version", m.version);
         v.enumeration("overlay", m.overlay);
+        v.str8("problem", m.problem, kCompanionOverlayProblemLimit);
         v.u16("width", m.width);
         v.u16("height", m.height);
         v.u8Range("rotation", m.rotation, 0, 3);
@@ -1239,6 +1241,7 @@ struct OverlayChanged {
     static constexpr std::string_view kName = "OverlayChanged";
 
     OverlayStatus overlay = OverlayStatus::Granted;
+    std::string problem;
     std::uint16_t width = 0;
     std::uint16_t height = 0;
     std::uint8_t rotation = 0;
@@ -1247,6 +1250,7 @@ struct OverlayChanged {
     static void visit(V& v, Self& m)
     {
         v.enumeration("overlay", m.overlay);
+        v.str8("problem", m.problem, kCompanionOverlayProblemLimit);
         v.u16("width", m.width);
         v.u16("height", m.height);
         v.u8Range("rotation", m.rotation, 0, 3);

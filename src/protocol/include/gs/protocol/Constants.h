@@ -37,6 +37,7 @@ inline constexpr std::uint32_t kAccentMask = 0x00FFFFFFU;
 inline constexpr std::uint8_t kMinPhoneHintOpacity = 10;
 inline constexpr std::uint8_t kMaxPhoneHintOpacity = 100;
 inline constexpr std::uint8_t kDefaultPhoneHintOpacity = 60;
+inline constexpr std::size_t kCompanionOverlayProblemLimit = 128;
 
 enum class FrameContext : std::uint8_t {
     Handshake,

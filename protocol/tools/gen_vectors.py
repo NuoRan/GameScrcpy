@@ -44,7 +44,7 @@ NOTICE_LEVEL = ["info", "warning", "error"]
 AUDIO_STATUS = ["available", "unsupportedAndroid", "captureFailed"]
 CHANNEL = {"video": 1, "audio": 2, "bulk": 3}
 SCREENSHOT_FORMAT = ["png"]
-OVERLAY_STATUS = ["granted", "noPermission"]
+OVERLAY_STATUS = ["granted", "noPermission", "failed"]
 IME_ACTION = ["unspecified", "none", "go", "search", "send", "next", "done", "previous"]
 KEY_HINT_SHAPE = ["tap", "hold", "longPress", "turbo", "camera", "aim", "freeLook", "swipe", "key", "ring",
                   "unbound"]
@@ -519,7 +519,9 @@ def _request_failed(w: Writer, f: dict) -> None:
 
 def encode_overlay(w: Writer, f: dict) -> None:
     assert 0 <= f["rotation"] <= 3
+    assert f["problem"] == "" or f["overlay"] == "failed"
     w.u8(enum_value(OVERLAY_STATUS, f["overlay"]))
+    w.string("u8", f["problem"], 128)
     w.u16(f["width"])
     w.u16(f["height"])
     w.u8(f["rotation"])
@@ -1133,13 +1135,21 @@ def companion_vectors() -> list[dict]:
            {"x": 65535, "y": 0, "visible": True, "pressed": True}),
         ok("cursor-state-hidden", "CursorState", {"x": 0, "y": 0, "visible": False, "pressed": False}),
         ok("companion-welcome-granted", "CompanionWelcome",
-           {"version": 1, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
+           {"version": 1, "overlay": "granted", "problem": "", "width": 1080, "height": 2400, "rotation": 0}),
         ok("companion-welcome-no-permission", "CompanionWelcome",
-           {"version": 1, "overlay": "noPermission", "width": 0, "height": 0, "rotation": 1}),
+           {"version": 1, "overlay": "noPermission", "problem": "", "width": 0, "height": 0, "rotation": 1}),
+        ok("companion-welcome-overlay-failed", "CompanionWelcome",
+           {"version": 2, "overlay": "failed", "problem": "WindowManager$BadTokenException: Unable to add window",
+            "width": 0, "height": 0, "rotation": 0}),
         ok("overlay-changed-rotated", "OverlayChanged",
-           {"overlay": "granted", "width": 2400, "height": 1080, "rotation": 1}),
+           {"overlay": "granted", "problem": "", "width": 2400, "height": 1080, "rotation": 1}),
         ok("overlay-changed-max", "OverlayChanged",
-           {"overlay": "granted", "width": 0xFFFF, "height": 0xFFFF, "rotation": 3}),
+           {"overlay": "granted", "problem": "", "width": 0xFFFF, "height": 0xFFFF, "rotation": 3}),
+        ok("overlay-changed-failed", "OverlayChanged",
+           {"overlay": "failed", "problem": "SecurityException: permission denied for window type 2038",
+            "width": 0, "height": 0, "rotation": 2}),
+        ok("overlay-changed-problem-max", "OverlayChanged",
+           {"overlay": "failed", "problem": "字" * 42 + "a", "width": 0, "height": 0, "rotation": 3}),
         ok("companion-ping", "Ping", {"nonce": 7, "clientTimeUs": "123456789"}, channel="companion"),
         ok("companion-pong", "Pong", {"nonce": 7, "clientTimeUs": "123456789", "serverTimeUs": "987654321"},
            channel="companion"),
@@ -1209,7 +1219,7 @@ def companion_vectors() -> list[dict]:
            {"requestId": 0xFFFFFFFF, "reason": "error", "message": "无法读取画面"}),
         ok("companion-hello-version-2", "CompanionHello", {"version": 2, "token": pattern(16, 0x20)}),
         ok("companion-welcome-version-2", "CompanionWelcome",
-           {"version": 2, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
+           {"version": 2, "overlay": "granted", "problem": "", "width": 1080, "height": 2400, "rotation": 0}),
         ok("companion-settings-usb", "CompanionSettings",
            {"computer": pattern(16, 0xA0), "name": "DESKTOP-7Q2K1LM", "link": "usb", "accent": 0xFF6B3D,
             "applied": 0, "cursor": False, "hints": False, "hintOpacity": 60, "ime": True, "autoConnect": True}),
@@ -1416,9 +1426,13 @@ def malformed_vectors() -> list[dict]:
         bad("companion-hello-token-truncated", "companion", "toServer", "Truncated",
             raw_frame(0x0601, struct.pack(">HB", 1, 16) + b"\x00" * 15)),
         bad("companion-welcome-rotation-out-of-range", "companion", "toClient", "OutOfRange",
-            raw_frame(0x8601, struct.pack(">HBHHB", 1, 0, 1080, 2400, 4))),
+            raw_frame(0x8601, struct.pack(">HBBHHB", 1, 0, 0, 1080, 2400, 4))),
         bad("overlay-changed-invalid-status", "companion", "toClient", "InvalidEnum",
-            raw_frame(0x8602, struct.pack(">BHHB", 2, 1080, 2400, 0))),
+            raw_frame(0x8602, struct.pack(">BBHHB", 3, 0, 1080, 2400, 0))),
+        bad("overlay-changed-problem-too-long", "companion", "toClient", "LengthExceeded",
+            raw_frame(0x8602, struct.pack(">BBHHB", 2, 129, 0, 0, 0) + b"a" * 129)),
+        bad("overlay-changed-problem-truncated", "companion", "toClient", "Truncated",
+            raw_frame(0x8602, struct.pack(">BB", 2, 8) + b"a" * 3)),
         bad("cursor-state-on-control", "control", "toServer", "UnexpectedType",
             raw_frame(0x0602, struct.pack(">HHB", 1, 2, 1))),
         bad("touch-on-companion", "companion", "toServer", "UnexpectedType",
@@ -1426,9 +1440,9 @@ def malformed_vectors() -> list[dict]:
         bad("receiver-report-on-companion", "companion", "toServer", "UnexpectedType",
             raw_frame(0x0403, b"\x00" * 48)),
         bad("companion-welcome-on-handshake", "handshake", "toClient", "UnexpectedType",
-            raw_frame(0x8601, struct.pack(">HBHHB", 1, 0, 1080, 2400, 0))),
+            raw_frame(0x8601, struct.pack(">HBBHHB", 1, 0, 0, 1080, 2400, 0))),
         bad("companion-wrong-direction", "companion", "toServer", "WrongDirection",
-            raw_frame(0x8601, struct.pack(">HBHHB", 1, 0, 1080, 2400, 0))),
+            raw_frame(0x8601, struct.pack(">HBBHHB", 1, 0, 0, 1080, 2400, 0))),
         bad("companion-frame-too-large", "companion", "toServer", "FrameTooLarge",
             raw_frame(0x0601, b"", length=COMPANION_MAX + 1)),
         bad("commit-text-malformed-utf8", "companion", "toServer", "MalformedUtf8",
@@ -2231,7 +2245,7 @@ def companion_lan_vectors() -> list[dict]:
     pairing = handshake("pairing", token, pattern_bytes(16, 3), pattern_bytes(16, 9), [
         ("toCompanion", "CompanionHello", {"version": 1, "token": ""}),
         ("toComputer", "CompanionWelcome",
-         {"version": 1, "overlay": "granted", "width": 1080, "height": 2400, "rotation": 0}),
+         {"version": 1, "overlay": "granted", "problem": "", "width": 1080, "height": 2400, "rotation": 0}),
         ("toComputer", "InputBoxChanged",
          {"shown": True, "multiLine": False, "inputType": 0x00004001, "action": "send"}),
         ("toCompanion", "CommitText", {"text": "你好"}),
@@ -2241,7 +2255,7 @@ def companion_lan_vectors() -> list[dict]:
     reconnect = handshake("reconnect", "", pattern_bytes(16, 41), pattern_bytes(16, 77), [
         ("toCompanion", "CompanionHello", {"version": 1, "token": ""}),
         ("toComputer", "CompanionWelcome",
-         {"version": 1, "overlay": "noPermission", "width": 0, "height": 0, "rotation": 1}),
+         {"version": 1, "overlay": "noPermission", "problem": "", "width": 0, "height": 0, "rotation": 1}),
         ("toCompanion", "Ping", {"nonce": 1, "clientTimeUs": "5000000"}),
         ("toComputer", "Pong", {"nonce": 1, "clientTimeUs": "5000000", "serverTimeUs": "7000000"}),
     ])
