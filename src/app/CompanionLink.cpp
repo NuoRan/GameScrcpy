@@ -579,7 +579,7 @@ void CompanionLink::run(const std::stop_token& stop)
     CompanionNotice end = connected ? converse(std::move(*connected), stop)
                                     : stopping() ? noticeOf(CompanionEvent::Ended)
                                                  : std::move(connected.error());
-    finish(end, stop);
+    finish(end);
     if (end.event == CompanionEvent::Ended) {
         log::info(kLog, "[{}] the companion is off", m_serial);
     } else {
@@ -964,7 +964,7 @@ CompanionNotice CompanionLink::talk(CompanionChannel& channel, const std::stop_t
             if (*ime) {
                 switchIme(stop);
             } else {
-                restoreIme(stop);
+                restoreIme();
             }
         }
         if (settings) {
@@ -1131,16 +1131,16 @@ void CompanionLink::switchIme(const std::stop_token& stop)
     notify(noticeOf(CompanionEvent::ImeSwitched));
 }
 
-void CompanionLink::restoreIme(const std::stop_token& stop)
+void CompanionLink::restoreIme()
 {
     if (!std::exchange(m_imeSwitched, false)) {
         return;
     }
-    const auto current = m_client.shell(m_serial, kCurrentIme, stop);
+    const auto current = m_client.shell(m_serial, kCurrentIme);
     if (!current || trimmed(current->out) != kCompanionIme || m_previousIme.empty()) {
         return;
     }
-    const auto restored = m_client.shell(m_serial, std::format("ime set {}", m_previousIme), stop);
+    const auto restored = m_client.shell(m_serial, std::format("ime set {}", m_previousIme));
     log::info(kLog, "[{}] the phone's input method is {} again{}", m_serial, m_previousIme,
               restored && imeSelected(outputOf(*restored)) ? "" : ", or it could not be switched back");
 }
@@ -1153,18 +1153,18 @@ void CompanionLink::openImeSettings(const std::stop_token& stop)
     notify(noticeOf(CompanionEvent::ImeRefused));
 }
 
-void CompanionLink::finish(const CompanionNotice& end, const std::stop_token& stop)
+void CompanionLink::finish(const CompanionNotice& end)
 {
     if (m_lan) {
         return;
     }
     m_imeApplied = false;
-    restoreIme(stop);
+    restoreIme();
     if (m_serviceStarted && end.event != CompanionEvent::StoppedOnPhone) {
-        static_cast<void>(m_client.shell(m_serial, std::format("am stop-service -n {}", kService), stop));
+        static_cast<void>(m_client.shell(m_serial, std::format("am stop-service -n {}", kService)));
     }
     if (m_port != 0) {
-        static_cast<void>(m_client.removeForward(m_serial, m_port, stop));
+        static_cast<void>(m_client.removeForward(m_serial, m_port));
         m_port = 0;
     }
 }

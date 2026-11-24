@@ -132,8 +132,8 @@ void WirelessController::cancel()
 void WirelessController::disconnectDevice(const QString& serial)
 {
     base::Reaper::shared().retireThread(m_disconnecting, "disconnecting a phone");
-    m_disconnecting = std::jthread([serial = serial.toStdString(), client = m_adb](const std::stop_token& stop) {
-        (void)client.disconnect(serial, stop);
+    m_disconnecting = std::jthread([serial = serial.toStdString(), client = m_adb] {
+        (void)client.disconnect(serial);
     });
 }
 

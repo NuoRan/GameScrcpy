@@ -163,9 +163,9 @@ private:
     [[nodiscard]] CompanionNotice talk(CompanionChannel& channel, const std::stop_token& stop);
     void listen(CompanionChannel& channel);
     void switchIme(const std::stop_token& stop);
-    void restoreIme(const std::stop_token& stop);
+    void restoreIme();
     void openImeSettings(const std::stop_token& stop);
-    void finish(const CompanionNotice& end, const std::stop_token& stop);
+    void finish(const CompanionNotice& end);
     void notify(const CompanionNotice& notice);
     [[nodiscard]] bool stopping();
 
