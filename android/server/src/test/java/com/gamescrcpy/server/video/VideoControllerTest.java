@@ -305,32 +305,30 @@ class VideoControllerTest {
 
     @Test
     void r11TheRateControlKeepsFollowingTheLinkAfterTheEncoderRefusesAChange() throws Exception {
+        final AtomicLong now = new AtomicLong(1_000_000);
+        final VideoController stepping = controller(FakeEncoding.ENCODERS, now::get);
         factory.then(new Script().frame(1, true, 0x65));
-        video.configure(configure(VideoSource.DISPLAY));
         final Pipe control = new Pipe();
-        video.controlConnected(new StreamEndpoint(control));
+        stepping.controlConnected(new StreamEndpoint(control));
+        stepping.configure(configure(VideoSource.DISPLAY));
         final Pipe pipe = new Pipe();
-        video.videoChannelOpened(new StreamEndpoint(pipe));
+        stepping.videoChannelOpened(new StreamEndpoint(pipe));
         pipe.nextPacket();
         pipe.nextPacket();
         final FakeEncoding.Session session = factory.awaitOpened();
         session.refusesBitrate = true;
 
-        video.receiverReport(report(50_000, 51_000, 100_000));
-        video.receiverReport(report(50_000, 160_000, 50_000));
-        assertTrue(bitratesOf(session).contains("bitrate 3400000"), session.calls.toString());
-        final Notice refused = assertInstanceOf(Notice.class, control.messages().get(0));
-        assertEquals(ErrorCode.ENCODER_FAILURE, refused.code);
-
-        for (int i = 0; i < 12; ++i) {
-            video.receiverReport(report(50_000, 400_000, 0));
+        for (int i = 0; i < 3; ++i) {
+            now.addAndGet(2_000_000);
+            stepping.receiverReport(report(50_000, 500_000, 0));
         }
         assertTrue(bitratesOf(session).size() > 1,
-                "the rate control must not freeze when the encoder refuses nothing but is still asked: "
+                "the rate control must follow the link instead of freezing when the encoder refuses: "
                         + session.calls);
         assertEquals(1, control.messages().stream().filter(Notice.class::isInstance).map(Notice.class::cast)
                 .filter(notice -> notice.code == ErrorCode.ENCODER_FAILURE).count(),
-                "the link keeps the rate control moving without reporting the same refusal again");
+                "the same refusal is reported once while the rate keeps being sent");
+        stepping.connectionLost();
     }
 
     private static List<String> bitratesOf(FakeEncoding.Session session) {

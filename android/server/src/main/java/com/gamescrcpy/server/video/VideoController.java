@@ -398,10 +398,11 @@ public final class VideoController {
                 fitShown(streamed().maxSize());
                 streamer.updateSettings(streamed());
                 announcement = announcement(change, base);
+                bitrateRefusal = null;
             } else {
                 announcement = null;
+                bitrateRefusal = after != before ? setEncoderBitrate(streamer, after) : null;
             }
-            bitrateRefusal = after != before ? setEncoderBitrate(streamer, after) : null;
             if (after < before) {
                 Log.i("video bit rate down to " + after / 1000 + " kbit/s for the link (queueing "
                         + rate.lastQueueingUs() / 1000 + " ms, " + rate.lastReceivedBps() / 1000 + " kbit/s arriving)");
@@ -572,9 +573,10 @@ public final class VideoController {
         } else {
             Log.w(message);
         }
+        final Notice notice = noticeOf(level, code, message);
         final ControlWriter through = writer;
         if (through != null) {
-            through.write(noticeOf(level, code, message));
+            through.write(notice);
         }
     }
 
