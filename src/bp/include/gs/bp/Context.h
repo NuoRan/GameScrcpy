@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace gs::bp {
@@ -46,6 +48,23 @@ struct ProfileVariable {
     std::string name;
     std::string kind;
 };
+
+struct BlueprintVariable {
+    std::string file;
+    std::string id;
+    std::string name;
+    std::string type;
+};
+
+struct KeyFile {
+    std::string file;
+    std::string control;
+};
+
+inline constexpr char kBlueprintVariableSeparator = '|';
+
+[[nodiscard]] std::string blueprintVariableRef(std::string_view file, std::string_view id);
+[[nodiscard]] std::optional<std::pair<std::string, std::string>> blueprintVariableOf(std::string_view ref);
 
 struct ImageInfo {
     std::string name;
@@ -126,6 +145,8 @@ struct Context {
     std::vector<ControlInfo> controls;
     std::vector<ControlInfo> gone;
     std::vector<ProfileVariable> vars;
+    std::vector<BlueprintVariable> blueprintVars;
+    std::vector<KeyFile> keyFiles;
     std::vector<ImageInfo> images;
     std::vector<std::string> regions;
     std::vector<std::string> points;

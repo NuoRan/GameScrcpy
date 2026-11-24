@@ -2,6 +2,8 @@
 #include "CodeTypes.h"
 #include "Families.h"
 
+#include "gs/bp/Context.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -924,6 +926,15 @@ std::string boolText(bool value)
 void emitAssign(Build& b, const Graph& graph, const Node& node, const std::string& value)
 {
     const std::string variable = textData(node, "variable");
+    if (variable.empty()) {
+        const std::optional<std::pair<std::string, std::string>> shared =
+            blueprintVariableOf(textData(node, "blueprintVar"));
+        if (shared) {
+            put(b, "const __v = " + value + ";");
+            put(b, variableCellName(shared->first, shared->second) + ".value = __v;");
+            return;
+        }
+    }
     if (!variable.empty()) {
         const Graph* owner = nullptr;
         const Variable* found = findVariable(b.asset, variable, &owner);
@@ -1261,6 +1272,11 @@ std::string varRead(Build& b, const Graph& graph, const Node& node)
 {
     const std::string variable = textData(node, "variable");
     if (variable.empty()) {
+        const std::optional<std::pair<std::string, std::string>> shared =
+            blueprintVariableOf(textData(node, "blueprintVar"));
+        if (shared) {
+            return variableCellName(shared->first, shared->second) + ".value";
+        }
         const std::string profile = textData(node, "profileVar");
         if (!profile.empty()) {
             return "globalThis.vars[" + jsString(profile) + "].value";
@@ -1288,6 +1304,11 @@ std::string varTarget(Build& b, const Graph& graph, const Node& node)
 {
     const std::string variable = textData(node, "variable");
     if (variable.empty()) {
+        const std::optional<std::pair<std::string, std::string>> shared =
+            blueprintVariableOf(textData(node, "blueprintVar"));
+        if (shared) {
+            return variableCellName(shared->first, shared->second) + ".value";
+        }
         const std::string profile = textData(node, "profileVar");
         if (!profile.empty()) {
             return "globalThis.vars[" + jsString(profile) + "].value";

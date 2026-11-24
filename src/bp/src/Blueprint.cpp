@@ -403,6 +403,15 @@ Definition Blueprint::definition(std::string_view node) const
             }
             return found;
         }
+        const std::string shared = dataText(*block, "blueprintVar");
+        if (!shared.empty()) {
+            found.kind = "variable";
+            found.node = "bpvar:" + shared;
+            const std::optional<std::pair<std::string, std::string>> ref = blueprintVariableOf(shared);
+            found.symbol = ref ? ref->second : shared;
+            found.file = ref ? ref->first : std::string();
+            return found;
+        }
         const std::string profile = dataText(*block, "profileVar");
         if (profile.empty()) {
             return found;
@@ -440,6 +449,15 @@ Definition Blueprint::definition(std::string_view node) const
         found.symbol = control;
         found.file = "controls/" + control + std::string(kExtension);
         for (const std::string& file : context.files) {
+            if (std::string_view(file).starts_with(std::string(kKeyFolder) + "/")) {
+                const auto entry = std::find_if(context.keyFiles.begin(), context.keyFiles.end(),
+                                                [&file](const KeyFile& each) { return each.file == file; });
+                if (entry != context.keyFiles.end() && entry->control == control) {
+                    found.file = file;
+                    break;
+                }
+                continue;
+            }
             if (file == "controls/" + control + ".ts" || file == "controls/" + control + ".js") {
                 found.file = file;
                 break;

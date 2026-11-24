@@ -534,6 +534,32 @@ void readMacros(Context& context, const std::vector<LoadedBlueprint>& blueprints
     }
 }
 
+void readBlueprintVariables(Context& context, const std::vector<LoadedBlueprint>& blueprints)
+{
+    for (const LoadedBlueprint& blueprint : blueprints) {
+        if (blueprint.asset.scope == Scope::Global) {
+            for (const Variable& variable : blueprint.asset.variables) {
+                if (!variable.isPublic || variable.name.empty()) {
+                    continue;
+                }
+                context.blueprintVars.push_back(
+                    {.file = blueprint.file, .id = variable.id, .name = variable.name, .type = variable.type});
+            }
+        }
+        if (blueprint.asset.kind == AssetKind::Control && !blueprint.asset.control.empty()
+            && blueprint.file.starts_with(std::string(kKeyFolder) + "/")) {
+            context.keyFiles.push_back({.file = blueprint.file, .control = blueprint.asset.control});
+        }
+    }
+    std::sort(context.blueprintVars.begin(), context.blueprintVars.end(),
+              [](const BlueprintVariable& left, const BlueprintVariable& right) {
+                  return left.file == right.file ? left.id < right.id : left.file < right.file;
+              });
+    std::sort(context.keyFiles.begin(), context.keyFiles.end(), [](const KeyFile& left, const KeyFile& right) {
+        return left.control == right.control ? left.file < right.file : left.control < right.control;
+    });
+}
+
 void listInterfaces(Context& context, const std::filesystem::path& folder)
 {
     std::error_code failure;
@@ -628,6 +654,17 @@ void listFiles(Context& context, const std::filesystem::path& folder)
         }
         entry.increment(failure);
     }
+    failure.clear();
+    for (const std::string_view subfolder : {kKeyFolder, kGlobalFolder, kLibraryFolder}) {
+        std::filesystem::directory_iterator other(folder / std::string(subfolder), failure);
+        while (!failure && other != last) {
+            if (other->is_regular_file(failure) && other->path().extension().string() == kExtension) {
+                context.files.push_back(std::string(subfolder) + "/" + other->path().filename().string());
+            }
+            other.increment(failure);
+        }
+        failure.clear();
+    }
     std::sort(context.files.begin(), context.files.end());
 }
 
@@ -659,6 +696,20 @@ std::string ownControlOf(std::string_view module)
         return {};
     }
     return std::string(rest.substr(0, dot));
+}
+
+std::string blueprintVariableRef(std::string_view file, std::string_view id)
+{
+    return std::string(file) + kBlueprintVariableSeparator + std::string(id);
+}
+
+std::optional<std::pair<std::string, std::string>> blueprintVariableOf(std::string_view ref)
+{
+    const std::size_t bar = ref.rfind(kBlueprintVariableSeparator);
+    if (bar == std::string_view::npos || bar == 0 || bar + 1 >= ref.size()) {
+        return std::nullopt;
+    }
+    return std::pair<std::string, std::string>{std::string(ref.substr(0, bar)), std::string(ref.substr(bar + 1))};
 }
 
 std::vector<External> externalsOf(const Asset& asset, std::string_view file)
@@ -766,6 +817,7 @@ std::shared_ptr<Context> readContext(const std::filesystem::path& folder, std::s
     }
     fillLatent(*context, blueprints);
     readMacros(*context, blueprints);
+    readBlueprintVariables(*context, blueprints);
     listInterfaces(*context, folder);
     readInterfaceImplementers(*context, blueprints);
     listFiles(*context, folder);
