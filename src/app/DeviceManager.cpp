@@ -4454,6 +4454,15 @@ QString DeviceManager::showVisionWorkbench(const QString& serial, const QString&
         m_visionWindow->requestActivate();
         return {};
     }
+    if (m_vision != nullptr && m_visionWindow != nullptr && !m_vision->requestClose()) {
+        if (m_visionWindow->visibility() == QWindow::Minimized) {
+            m_visionWindow->showNormal();
+        }
+        m_visionWindow->raise();
+        m_visionWindow->requestActivate();
+        return tr("The changes to %1 are not saved yet, so it stays open until they are saved or left out")
+            .arg(m_vision->profileName());
+    }
     closeVisionWorkbench(false);
     QQmlEngine* engine = m_engine.data();
     if (engine->imageProvider(QStringLiteral("vision")) == nullptr) {

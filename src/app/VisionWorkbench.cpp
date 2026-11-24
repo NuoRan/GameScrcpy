@@ -306,6 +306,7 @@ VisionWorkbench::~VisionWorkbench()
 
 void VisionWorkbench::shutdown()
 {
+    m_closeWanted = false;
     abandonRequest();
     if (m_feeding && m_feed.feed) {
         m_feed.feed(false);
@@ -1786,6 +1787,33 @@ void VisionWorkbench::setSaved(bool saved)
         m_saved = saved;
         emit savedChanged();
     }
+}
+
+bool VisionWorkbench::requestClose()
+{
+    if (!m_saved) {
+        m_closeWanted = true;
+        emit closeWantedChanged();
+        return false;
+    }
+    keepOpen();
+    return true;
+}
+
+void VisionWorkbench::keepOpen()
+{
+    if (!m_closeWanted) {
+        return;
+    }
+    m_closeWanted = false;
+    emit closeWantedChanged();
+}
+
+void VisionWorkbench::discardChanges()
+{
+    keepOpen();
+    m_saved = true;
+    emit savedChanged();
 }
 
 void VisionWorkbench::publishPictures()

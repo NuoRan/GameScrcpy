@@ -97,6 +97,7 @@ class VisionWorkbench final : public QObject
     Q_PROPERTY(QString profileId READ profileId CONSTANT FINAL)
     Q_PROPERTY(QString profileName READ profileName CONSTANT FINAL)
     Q_PROPERTY(bool saved READ saved NOTIFY savedChanged FINAL)
+    Q_PROPERTY(bool closeWanted READ closeWanted NOTIFY closeWantedChanged FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
     Q_PROPERTY(bool frozen READ frozen NOTIFY frozenChanged FINAL)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
@@ -140,6 +141,7 @@ public:
     [[nodiscard]] QString profileId() const { return m_setup.profileId; }
     [[nodiscard]] QString profileName() const { return m_setup.profileName; }
     [[nodiscard]] bool saved() const noexcept { return m_saved; }
+    [[nodiscard]] bool dirty() const noexcept { return !m_saved; }
     [[nodiscard]] QString problem() const { return m_problem; }
     [[nodiscard]] bool frozen() const noexcept { return m_frozen; }
     [[nodiscard]] bool busy() const noexcept { return m_busy > 0; }
@@ -174,6 +176,10 @@ public:
     [[nodiscard]] const script::Resources& resources() const noexcept { return m_state.resources; }
     [[nodiscard]] QByteArray imageOf(const QString& templateName) const;
     void startPick(const QString& kind, const QString& prompt, std::function<void(const QString&)> done);
+    [[nodiscard]] bool closeWanted() const noexcept { return m_closeWanted; }
+    [[nodiscard]] bool requestClose();
+    void keepOpen();
+    void discardChanges();
 
     Q_INVOKABLE void attachVideo(QQuickItem* host);
     Q_INVOKABLE void setPhone(const QString& serial);
@@ -218,6 +224,7 @@ signals:
     void resultsChanged();
     void pickChanged();
     void renamingChanged();
+    void closeWantedChanged();
     void requestChanged();
     void requestCurrentChanged();
     void notice(const QString& text, const QString& tone);
@@ -289,6 +296,7 @@ private:
     std::map<std::string, QByteArray> m_onDisk;
     bool m_blocked = false;
     bool m_saved = true;
+    bool m_closeWanted = false;
     QString m_problem;
     QString m_kind;
     QString m_name;
