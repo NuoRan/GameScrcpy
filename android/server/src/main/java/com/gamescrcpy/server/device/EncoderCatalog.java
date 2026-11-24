@@ -115,7 +115,7 @@ public final class EncoderCatalog {
             for (boolean hardwarePass : new boolean[] {true, false}) {
                 for (CodecDescription description : descriptions) {
                     if (!description.encoder() || description.alias()
-                            || description.name().contains(".secure")
+                            || isSecureName(description.name())
                             || !description.mimeTypes().contains(mimeType(codec))) {
                         continue;
                     }
@@ -132,5 +132,9 @@ public final class EncoderCatalog {
 
     static boolean isSoftwareName(String name) {
         return name.startsWith("OMX.google.") || name.startsWith("c2.android.");
+    }
+
+    static boolean isSecureName(String name) {
+        return name.endsWith(".secure");
     }
 }

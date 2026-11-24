@@ -185,9 +185,11 @@ public final class VideoStreamer implements Runnable {
                 }
                 final EncoderLadder.Attempt attempt = ladder.current(display.width(), display.height());
                 if (attempt == null) {
+                    final String skipped = ladder.skippedSizes();
                     listener.notice(NoticeLevel.ERROR, ErrorCode.ENCODER_FAILURE,
                             "no video encoder works on this device" + (lastFailure.isEmpty() ? ""
-                                    : "; last failure: " + lastFailure));
+                                    : "; last failure: " + lastFailure)
+                                    + (skipped.isEmpty() ? "" : "; " + skipped));
                     return;
                 }
                 stream(attempt, display, wanted);
