@@ -4,6 +4,7 @@
 #include "gs/record/Recording.h"
 
 #include <gs/platform/AtomicFile.h>
+#include <gs/base/Log.h>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -36,6 +37,8 @@ constexpr int kOpusFrameSamples = 960;
 constexpr int kAacFrameSamples = 1024;
 constexpr std::int64_t kLongestSoundStartUs = 5 * 60 * 1'000'000;
 constexpr std::int64_t kLongestSoundFillSeconds = 300;
+
+constexpr std::string_view kLog = "record";
 
 int opusFrameSamples(int config) noexcept
 {
@@ -111,6 +114,7 @@ std::vector<Segment> segmentsOf(MediaReader& reader)
 {
     std::vector<Segment> segments;
     std::optional<Segment> open;
+    std::optional<Segment> repeated;
     const auto close = [&](std::uint64_t at) {
         if (open && open->frames > 0 && !open->config.empty()) {
             open->end = at;
@@ -125,6 +129,16 @@ std::vector<Segment> segmentsOf(MediaReader& reader)
             break;
         }
         if (header->kind == protocol::MediaKind::Frame) {
+            if (repeated && repeated->session == header->session) {
+                if (open && open->frames > 0 && header->ptsUs < open->lastPts) {
+                    log::info(kLog,
+                              "the picture starts again at {} ms, {}, so the rest is a video of its own",
+                              header->ptsUs / 1000, open->lastPts / 1000);
+                    close(repeated->start);
+                    open = Segment{.info = repeated->info, .session = repeated->session, .start = repeated->start};
+                }
+                repeated.reset();
+            }
             if (open && !open->config.empty() && header->session == open->session) {
                 open->firstPts = open->frames == 0 ? header->ptsUs : open->firstPts;
                 open->lastPts = open->frames == 0 ? header->ptsUs : std::max(open->lastPts, header->ptsUs);
@@ -139,10 +153,11 @@ std::vector<Segment> segmentsOf(MediaReader& reader)
         }
         if (packet->header.kind == protocol::MediaKind::Session) {
             const auto* info = std::get_if<protocol::VideoSessionInfo>(&packet->session);
-            if (info != nullptr && open && open->session == packet->header.session &&
-                open->info == *info) {
+            if (info != nullptr && open && open->session == packet->header.session && open->info == *info) {
+                repeated = Segment{.info = *info, .session = packet->header.session, .start = at};
                 continue;
             }
+            repeated.reset();
             close(at);
             if (info != nullptr) {
                 open = Segment{.info = *info, .session = packet->header.session, .start = at};
@@ -352,7 +367,12 @@ public:
                                          std::span<const std::uint8_t> data)
     {
         AVStream* stream = m_context->streams[m_video];
-        const std::int64_t at = std::max(av_rescale_q(ptsUs, kMicroseconds, stream->time_base), m_lastVideo + 1);
+        const std::int64_t wanted = av_rescale_q(ptsUs, kMicroseconds, stream->time_base);
+        const std::int64_t at = std::max(wanted, m_lastVideo + 1);
+        if (wanted < m_lastVideo) {
+            log::warning(kLog, "the picture goes back from {} to {} on the 90 kHz clock, so it is held at its place",
+                         m_lastVideo, wanted);
+        }
         m_lastVideo = at;
         return writePacket(m_video, at,
                            std::max<std::int64_t>(av_rescale_q(durationUs, kMicroseconds, stream->time_base), 0),
