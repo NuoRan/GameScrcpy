@@ -160,16 +160,21 @@ MappingEngine::MappingEngine(const Profile& profile, const EngineConfig& config,
     , m_sink(touches)
     , m_pointers(config.maxPointers)
     , m_builder(config.pacingTick.value_or(pacingTickFor(config.refreshHz, config.touchRateHz)))
-    , m_out(m_pointers, m_builder)
+    , m_out(m_pointers, m_builder, nullptr, [this] { m_listener.notice(EngineNotice::NoPointer); })
     , m_frame(Microseconds{static_cast<long long>(1'000'000.0 / std::max(config.refreshHz, 1.0))})
+    , m_profile(profile)
 {
     compile(profile);
+    if (m_config.locked && m_hasCamera) {
+        applyLock(true, Microseconds{0});
+    }
 }
 
 MappingEngine::~MappingEngine() = default;
 
 void MappingEngine::compile(const Profile& profile)
 {
+    m_profile = profile;
     m_mapper.emplace(m_config.screen, profile.screen.scaleMode, profile.screen.safeArea);
     const CoordinateMapper& mapper = *m_mapper;
 
@@ -211,6 +216,7 @@ void MappingEngine::compile(const Profile& profile)
     m_live.assign(m_controls.size(), false);
     m_aiming.assign(m_controls.size(), false);
     m_status.assign(m_controls.size(), ControlStatus{});
+    m_tuned.assign(m_controls.size(), std::nullopt);
     refresh(Microseconds{0});
     m_compiled = true;
     m_listener.liveChanged(m_live);
@@ -523,7 +529,8 @@ void MappingEngine::addChain(std::size_t index, const Control& control, const Co
     }
     ControlState& state = m_controls[index];
     auto chain = std::make_unique<detail::AttachmentChain>(m_pointers, m_builder, m_now, *m_config.modules,
-                                                           control.id, state.lanes.size());
+                                                           control.id, state.lanes.size(),
+                                                           [this] { m_listener.notice(EngineNotice::NoPointer); });
     const Vec2 position = mapper.position(control.anchor, control.offset);
     const Vec2 unit = mapper.extent({1.0, 1.0});
     const auto add = [&](const std::string& module, const std::string& params, std::size_t place) {
@@ -726,6 +733,10 @@ bool MappingEngine::retuneControl(const Control& control, Microseconds now)
             m_entries[entry].trigger.retune(made.press);
         }
     }
+    if (m_tuned.size() <= *index) {
+        m_tuned.resize(m_controls.size());
+    }
+    m_tuned[*index] = control;
     settle(now);
     return true;
 }
@@ -1518,6 +1529,44 @@ void MappingEngine::setTouchRateHz(int hz) noexcept
     if (!m_config.pacingTick) {
         m_builder.setTick(pacingTickFor(m_config.refreshHz, m_config.touchRateHz));
     }
+}
+
+bool MappingEngine::retarget(const ScreenGeometry& geometry, std::uint16_t session, Microseconds now)
+{
+    const bool moved = !(geometry == m_config.screen);
+    const bool sessionChanged = m_builder.videoSession() != session;
+    if (!moved && !sessionChanged) {
+        return false;
+    }
+    resetAll(now);
+    m_builder.setVideoSession(session);
+    if (!moved) {
+        return true;
+    }
+    m_config.screen = geometry;
+    m_mapper.emplace(m_config.screen, m_profile.screen.scaleMode, m_profile.screen.safeArea);
+    for (std::size_t index = 0; index < m_controls.size(); ++index) {
+        ControlState& state = m_controls[index];
+        const Control& basis = index < m_tuned.size() && m_tuned[index] ? *m_tuned[index] : m_profile.controls[index];
+        Built made = build(basis, *m_mapper);
+        if (const auto* behavior = std::get_if<BehaviorControl>(&basis.kind)) {
+            made.component = makeBehavior(basis, *behavior, index, *m_mapper);
+        }
+        state.component = std::move(made.component);
+        for (const std::size_t entry : state.entries) {
+            const auto* target = std::get_if<ControlTarget>(&m_entries[entry].target);
+            if (target != nullptr && target->slot == Slot::Press) {
+                m_entries[entry].trigger.retune(made.press);
+            }
+        }
+        if (state.chain) {
+            state.chain.reset();
+            addChain(index, basis, *m_mapper);
+        }
+    }
+    refresh(now);
+    settle(now);
+    return true;
 }
 
 void MappingEngine::cursor(CursorPhase phase, Vec2 position, Microseconds now)

@@ -20,7 +20,8 @@ public:
     using Events = std::vector<ModuleEvent>;
 
     AttachmentChain(PointerAllocator& pointers, TouchFrameBuilder& frames, const Microseconds& clock,
-                    ModuleFactory& factory, std::string control, std::size_t inputs);
+                    ModuleFactory& factory, std::string control, std::size_t inputs,
+                    TouchOutput::Callback starved = {});
     AttachmentChain(const AttachmentChain&) = delete;
     AttachmentChain& operator=(const AttachmentChain&) = delete;
 

@@ -31,6 +31,13 @@ public:
     void mouse(const RawMouse&, Microseconds) override { mice.fetch_add(1); }
     void gamepad(const PadState&, Microseconds) override { pads.fetch_add(1); }
 
+    void resync(Microseconds now) override
+    {
+        const std::scoped_lock lock(mutex);
+        resyncs.push_back(now);
+        changed.notify_all();
+    }
+
     void wake(Microseconds now) override
     {
         const std::scoped_lock lock(mutex);
@@ -65,6 +72,7 @@ public:
     std::condition_variable changed;
     std::optional<Microseconds> due;
     std::vector<Microseconds> wakes;
+    std::vector<Microseconds> resyncs;
 };
 
 std::optional<HWND> registeredTarget(USHORT usage)

@@ -958,12 +958,7 @@ void SessionController::aoaChanged(AoaState state)
     m_aoaFailure = state == AoaState::Gone ? platform::UsbFailure::Gone : platform::UsbFailure::Refused;
     qInfo("touch on %s goes through injection again: %s", qUtf8Printable(m_serial),
           state == AoaState::Gone ? "the USB cable for AOA was unplugged" : "the phone refused the AOA touch screen");
-    const std::optional<InputScreen> screen = m_channel->screen();
     m_channel->attach(*m_controlSink);
-    if (screen) {
-        m_channel->setVideo(screen->videoSession, static_cast<std::uint16_t>(screen->geometry.width),
-                            static_cast<std::uint16_t>(screen->geometry.height));
-    }
     updatePadLink();
     emit touchUnavailable();
 }

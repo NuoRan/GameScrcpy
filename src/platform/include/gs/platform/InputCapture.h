@@ -61,6 +61,7 @@ public:
     virtual void gamepad(const PadState& state, Microseconds now) = 0;
     virtual void wake(Microseconds now) = 0;
     [[nodiscard]] virtual std::optional<Microseconds> nextWakeup() const = 0;
+    virtual void resync(Microseconds now) = 0;
 };
 
 class InputCapture

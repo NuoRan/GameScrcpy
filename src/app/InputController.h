@@ -90,6 +90,7 @@ signals:
     void actionWheelChanged(const QString& control, bool open, int cell);
     void textInputChanged(bool on);
     void noCamera();
+    void noPointer();
     void controlsLiveChanged(const QString& serial, const QList<bool>& live, quintptr profile);
     void controlsAimingChanged(const QString& serial, const QList<bool>& aiming, quintptr profile);
     void gamepadNotice(const QString& serial, const QString& text);
@@ -100,6 +101,8 @@ private:
     void lockChanged(bool locked);
     void updateCursorTarget();
     [[nodiscard]] std::optional<input::Vec2> locateCursor() const;
+    [[nodiscard]] bool heldKey(const input::Chord& chord) const;
+    [[nodiscard]] bool heldOnTarget(input::InputSource source) const;
     [[nodiscard]] QString serialOf(const ControlChannel* channel) const;
 
     mutable std::mutex m_cursorMutex;

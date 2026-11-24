@@ -359,6 +359,23 @@ TEST_CASE("the phone's pointer moves by relative reports that merge while the ca
     CHECK(events[4].data[5] == 1);
 }
 
+TEST_CASE("R11: a button change the full AOA queue refused is not taken as sent, so trying again sends it")
+{
+    Rig rig(false);
+    rig.bench->pause(true);
+    for (std::size_t step = 0; step < aoa::kMostQueued; ++step) {
+        REQUIRE(rig.frame({pressAt(0, 0.1, 0.1)}));
+        REQUIRE(rig.frame({liftAt(0, 0.1, 0.1)}));
+    }
+    CHECK_FALSE(rig.sink.setMouseButtons(0x01));
+    rig.bench->pause(false);
+    rig.port.flush();
+    REQUIRE(rig.sink.setMouseButtons(0x01));
+    const std::vector<AoaTransfer> events = rig.events(aoa::kMouse);
+    REQUIRE(events.size() == 1);
+    CHECK(events[0].data[0] == 0x01);
+}
+
 TEST_CASE("R11: a lift is never dropped when the AOA queue is full, an old move makes way for it and is counted")
 {
     Rig rig;

@@ -188,7 +188,7 @@ public:
 
     void notice(input::EngineNotice notice) override
     {
-        if (target() && !host.m_relocking && host.m_callbacks.notice) {
+        if (target() && host.m_callbacks.notice) {
             host.m_callbacks.notice(notice);
         }
     }
@@ -263,6 +263,7 @@ public:
     std::optional<input::MappingEngine> engine;
     std::uint64_t revision = 0;
     std::uint64_t pacing = 0;
+    std::uint64_t sinkEpoch = 0;
     bool restoring = false;
     bool synced = false;
     Memory memory;
@@ -1185,6 +1186,45 @@ void InputHost::wake(Microseconds now)
     m_passthrough.wake(now);
 }
 
+void InputHost::resync(Microseconds now)
+{
+    if (!m_active || m_target == nullptr) {
+        return;
+    }
+    std::vector<input::InputSource> released;
+    for (const input::InputSource source : m_down) {
+        if (m_callbacks.held && !m_callbacks.held(source)) {
+            released.push_back(source);
+        }
+    }
+    if (released.empty()) {
+        return;
+    }
+    for (const input::InputSource source : released) {
+        std::erase(m_down, source);
+    }
+    m_pushed.erase(std::remove_if(m_pushed.begin(), m_pushed.end(),
+                                  [this](const std::pair<input::InputSource, input::Vec2>& pushed) {
+                                      return m_callbacks.held && !m_callbacks.held(pushed.first);
+                                  }),
+                   m_pushed.end());
+    const auto up = [this, &released](input::MappingEngine& engine, Lane& lane, Microseconds when) {
+        for (const input::InputSource source : released) {
+            const input::DeviceEvent event{.source = source, .action = input::DeviceAction::Up, .value = {}};
+            input::deliver(event, engine, when);
+            tellScript(lane, event);
+        }
+    };
+    if (input::MappingEngine* engine = engineOf(*m_target, now)) {
+        up(*engine, *m_target, now);
+    }
+    for (Lane* follower : followersOf(*m_target)) {
+        if (input::MappingEngine* engine = engineOf(*follower, now)) {
+            up(*engine, *follower, now);
+        }
+    }
+}
+
 std::optional<Microseconds> InputHost::nextWakeup() const
 {
     std::optional<Microseconds> earliest;
@@ -1224,10 +1264,36 @@ input::MappingEngine* InputHost::engineOf(Lane& lane, Microseconds now)
         }
         return &*lane.engine;
     }
+    if (!lane.channel->attached()) {
+        dropEngine(lane, now);
+        lane.revision = revision;
+        lane.pacing = lane.channel->pacing();
+        return nullptr;
+    }
+    const std::optional<InputScreen> screen = lane.channel->screen();
+    if (lane.engine && screen) {
+        bool anew = lane.engine->retarget(screen->geometry, screen->videoSession, now);
+        lane.revision = revision;
+        if (const std::uint64_t pacing = lane.channel->pacing(); pacing != lane.pacing) {
+            lane.pacing = pacing;
+            lane.engine->setRefreshHz(lane.channel->refreshHz());
+            lane.engine->setTouchRateHz(lane.channel->touchRateHz());
+        }
+        const std::uint64_t epoch = lane.channel->sinkEpoch();
+        if (epoch != lane.sinkEpoch) {
+            lane.sinkEpoch = epoch;
+            lane.engine->resetAll(now);
+            anew = true;
+        }
+        if (anew && m_active && m_target != nullptr && (&lane == m_target || lane.leader == m_target)) {
+            resumeHeld(*lane.engine, now);
+        }
+        return &*lane.engine;
+    }
     dropEngine(lane, now);
     lane.revision = revision;
     lane.pacing = lane.channel->pacing();
-    const std::optional<InputScreen> screen = lane.channel->screen();
+    lane.sinkEpoch = lane.channel->sinkEpoch();
     if (!screen) {
         return nullptr;
     }
@@ -1239,6 +1305,7 @@ input::MappingEngine* InputHost::engineOf(Lane& lane, Microseconds now)
     config.defaultLockKey = m_lockKey;
     config.seed = m_seed;
     config.modules = m_modules;
+    config.locked = lane.target() && m_locked;
     lane.engine.emplace(lane.profile != nullptr ? *lane.profile : noProfile(), config,
                         static_cast<input::TouchFrameSink&>(lane), static_cast<input::EngineListener&>(lane));
     lane.engine->setVideoSession(screen->videoSession);
@@ -1260,13 +1327,8 @@ input::MappingEngine* InputHost::engineOf(Lane& lane, Microseconds now)
         lane.engine->retuneControl(control, now);
     }
     lane.engine->setHandedOver(lane.handedOver);
-    if (lane.target() && m_locked) {
-        m_relocking = true;
-        lane.engine->setCameraLock(input::Switch::On, now);
-        m_relocking = false;
-        if (!lane.engine->cameraLocked()) {
-            unlock();
-        }
+    if (lane.target() && m_locked && !lane.engine->cameraLocked()) {
+        unlock();
     }
     if (m_active && m_target != nullptr && (&lane == m_target || lane.leader == m_target)) {
         resumeHeld(*lane.engine, now);

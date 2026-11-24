@@ -56,7 +56,7 @@ private:
     void enter(session::SessionPhase phase, std::optional<session::SessionFailure> failure = std::nullopt);
     void release();
     void flushMouse();
-    void sendMouse(const MouseStep& step);
+    bool sendMouse(const MouseStep& step);
     [[nodiscard]] Microseconds mouseTick() const;
 
     const QString m_name;

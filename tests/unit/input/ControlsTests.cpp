@@ -483,6 +483,29 @@ TEST_CASE("a swipe follows its path at uniform speed and lifts at the end")
     CHECK_FALSE(swipe.nextDeadline().has_value());
 }
 
+TEST_CASE("R11: a press that finds no free touch point is reported instead of silently doing nothing")
+{
+    PointerAllocator pointers{1};
+    TouchFrameBuilder builder{Microseconds{0}};
+    int starved = 0;
+    TouchOutput out{pointers, builder, nullptr, [&starved] { ++starved; }};
+    ButtonComponent first{{.position = {0.2, 0.2}}};
+    ButtonComponent second{{.position = {0.8, 0.8}}};
+
+    first.signal(Slot::Press, TriggerSignal::Activate, ms(0), out);
+    second.signal(Slot::Press, TriggerSignal::Activate, ms(0), out);
+    CHECK(starved == 1);
+    CHECK(pointers.activeCount() == 1);
+
+    second.signal(Slot::Press, TriggerSignal::Activate, ms(10), out);
+    CHECK(starved == 1);
+
+    first.signal(Slot::Press, TriggerSignal::Deactivate, ms(20), out);
+    second.signal(Slot::Press, TriggerSignal::Activate, ms(30), out);
+    CHECK(pointers.activeCount() == 1);
+    CHECK(starved == 1);
+}
+
 TEST_CASE("pinch gestures move two fingers symmetrically and lift both (MAP-016)")
 {
     Rig rig;

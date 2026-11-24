@@ -246,6 +246,30 @@ TEST_CASE("a new video session releases held touches and rebuilds, a detached ch
     CHECK(rig.host.activeTouches() == 0);
 }
 
+TEST_CASE("R11: a sink that replaces another gets the held fingers pressed again, and the engine keeps its state")
+{
+    Rig rig;
+    rig.host.setActive(true, 0us);
+    rig.host.key(kSpace, 1000us);
+    REQUIRE(rig.host.activeTouches() == 1);
+    REQUIRE(rig.sink.frames.size() == 1);
+
+    RecordingSink replacement;
+    rig.channel->attach(replacement);
+    rig.host.wake(2000us);
+    REQUIRE(replacement.frames.size() == 2);
+    CHECK(replacement.frames[0].videoSession == 7);
+    CHECK(replacement.frames[0].points[0].action == protocol::TouchAction::Cancel);
+    CHECK(replacement.frames[1].videoSession == 7);
+    CHECK(replacement.frames[1].points[0].action == protocol::TouchAction::Down);
+    CHECK(rig.host.activeTouches() == 1);
+
+    rig.host.key(kSpaceUp, 3000us);
+    REQUIRE(replacement.frames.size() == 3);
+    CHECK(replacement.frames.back().points[0].action == protocol::TouchAction::Up);
+    CHECK(rig.sink.frames.size() == 1);
+}
+
 TEST_CASE("deactivating releases every held touch (ADR-0069)")
 {
     Rig rig;
@@ -280,6 +304,38 @@ TEST_CASE("a mouse button already down when the keymap turns on stays out until 
     CHECK(rig.host.activeTouches() == 1);
     rig.host.mouse({.buttonFlags = input::rawmouse::kLeftUp}, 3000us);
     CHECK(rig.host.activeTouches() == 0);
+}
+
+TEST_CASE("R11: a capture layer that lost a key release frees the finger once the host resyncs with the keyboard")
+{
+    RecordingSink sink;
+    const auto channel = streaming(sink, 7);
+    bool spaceDown = true;
+    InputHost host({.pressedMouse = noButtons,
+                    .held = [&spaceDown](input::InputSource source) {
+                        return source != *input::parseSource("Space") || spaceDown;
+                    }});
+    host.setChannel(channel, 0us);
+    host.setProfile(profileOf(kProfile), 0us);
+    host.setActive(true, 0us);
+    host.key(kSpace, 1000us);
+    REQUIRE(host.activeTouches() == 1);
+
+    spaceDown = false;
+    host.resync(2000us);
+    CHECK(host.activeTouches() == 0);
+    REQUIRE(sink.frames.size() == 2);
+    CHECK(sink.frames.back().points[0].action == protocol::TouchAction::Up);
+
+    host.key(kSpace, 3000us);
+    CHECK(host.activeTouches() == 1);
+    host.key(kSpaceUp, 4000us);
+    CHECK(host.activeTouches() == 0);
+
+    host.key(kSpace, 5000us);
+    spaceDown = true;
+    host.resync(6000us);
+    CHECK(host.activeTouches() == 1);
 }
 
 TEST_CASE("mouse buttons and gamepad buttons reach their targets (ADR-0069)")
@@ -344,6 +400,62 @@ TEST_CASE("typed text goes out in pieces of at most 4096 bytes without splitting
     CHECK(sink.texts[0] == "hello");
     CHECK(sink.texts[1] == run);
     CHECK(sink.texts[2] == "\xE4\xB8\xAD" "b");
+}
+
+TEST_CASE("R11: a sink that replaces another keeps the screen the channel already knows, so a press still goes out")
+{
+    RecordingSink first;
+    RecordingSink second;
+    ControlChannel channel;
+    channel.attach(first);
+    channel.setVideo(7, 1080, 2400);
+
+    channel.attach(second);
+    const std::optional<InputScreen> screen = channel.screen();
+    REQUIRE(screen.has_value());
+    CHECK(screen->videoSession == 7);
+    CHECK(screen->geometry.width == 1080);
+    CHECK(screen->geometry.height == 2400);
+
+    protocol::TouchFrame frame;
+    frame.videoSession = 7;
+    frame.points.push_back(protocol::TouchPoint{.action = protocol::TouchAction::Down, .pointerId = 0});
+    CHECK(channel.send(frame));
+    REQUIRE(second.frames.size() == 1);
+    CHECK(second.frames.front().videoSession == 7);
+}
+
+TEST_CASE("R11: a video session that arrives before a sink is kept for the sink that comes later")
+{
+    class ScreenSink final : public ControlSink
+    {
+    public:
+        bool send(const protocol::TouchFrame& frame) override
+        {
+            frames.push_back(frame);
+            return true;
+        }
+        bool send(const protocol::Key&) override { return true; }
+        bool send(const protocol::Scroll&) override { return true; }
+        bool send(const protocol::Text&) override { return true; }
+
+        std::vector<protocol::TouchFrame> frames;
+    };
+
+    ControlChannel channel;
+    channel.setVideo(3, 1080, 2400);
+    protocol::TouchFrame frame;
+    frame.videoSession = 3;
+    frame.points.push_back(protocol::TouchPoint{.action = protocol::TouchAction::Down, .pointerId = 0});
+    CHECK_FALSE(channel.send(frame));
+
+    ScreenSink sink;
+    int screenChanges = 0;
+    channel.setScreenObserver([&screenChanges] { ++screenChanges; });
+    channel.attach(sink);
+    CHECK(screenChanges == 0);
+    CHECK(channel.send(frame));
+    REQUIRE(sink.frames.size() == 1);
 }
 
 TEST_CASE("ADR-0115: a channel tells its sink how long a touch frame may wait, on the pacing tick with a floor")

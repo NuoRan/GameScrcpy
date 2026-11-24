@@ -135,12 +135,14 @@ void ControlChannel::attach(ControlSink& sink)
         std::unique_lock lock(m_mutex);
         m_sendersDone.wait(lock, [this] { return m_senders == 0; });
         replaced = std::exchange(m_sink, &sink);
-        m_screen.reset();
         limit = touchWaitLimit();
         ++m_senders;
     }
     if (replaced != nullptr && replaced != &sink) {
         replaced->detached();
+    }
+    if (replaced != &sink) {
+        m_sinkEpoch.fetch_add(1, std::memory_order_acq_rel);
     }
     sink.setTouchWaitLimit(limit);
     giveBackSink();
@@ -153,7 +155,6 @@ void ControlChannel::detach()
     {
         std::unique_lock lock(m_mutex);
         sink = std::exchange(m_sink, nullptr);
-        m_screen.reset();
         if (sink != nullptr) {
             ++m_senders;
         }
@@ -165,6 +166,9 @@ void ControlChannel::detach()
     {
         std::unique_lock lock(m_mutex);
         m_sendersDone.wait(lock, [this] { return m_senders == 0; });
+    }
+    if (sink != nullptr) {
+        m_sinkEpoch.fetch_add(1, std::memory_order_acq_rel);
     }
     changed();
 }
@@ -192,9 +196,6 @@ void ControlChannel::setVideo(std::uint16_t videoSession, std::uint16_t width, s
     ScreenObserver observer;
     {
         const std::scoped_lock lock(m_mutex);
-        if (m_sink == nullptr) {
-            return;
-        }
         InputScreen next;
         next.videoSession = videoSession;
         next.geometry.width = width;
@@ -267,6 +268,12 @@ std::optional<InputScreen> ControlChannel::screen() const
 {
     const std::scoped_lock lock(m_mutex);
     return m_screen;
+}
+
+bool ControlChannel::attached() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_sink != nullptr;
 }
 
 SinkCapabilities ControlChannel::capabilities() const

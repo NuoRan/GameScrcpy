@@ -85,6 +85,9 @@ public:
 
     [[nodiscard]] bool mouse(const exthost::MouseEvent& mouse) override
     {
+        if (refuseMouse) {
+            return false;
+        }
         mice.push_back(mouse);
         return true;
     }
@@ -99,6 +102,7 @@ public:
     std::vector<exthost::MouseEvent> mice;
     bool broken = false;
     bool refuse = false;
+    bool refuseMouse = false;
     bool closed = false;
 };
 
@@ -268,6 +272,25 @@ TEST_CASE("R10: a frame a live touch box could not take is kept for a retry, and
     CHECK(box.fellBack());
     CHECK(fell == 1);
     CHECK(injection.frames.size() == 1);
+}
+
+TEST_CASE("R11: a mouse step the box could not take stays in the merger and goes out on the next tick")
+{
+    const auto app = ensureApp();
+    BoxSource source;
+    TouchBoxSession control(QStringLiteral("Touch box"), std::string(kBoxMethod));
+    control.start(&source, "box-1", 0, QSize(1080, 2400));
+    REQUIRE(control.phase() == session::SessionPhase::Streaming);
+    const std::vector<exthost::MouseEvent>& mice = source.port->mice;
+
+    source.port->refuseMouse = true;
+    control.moveMouse(5, -3);
+    CHECK(mice.empty());
+
+    source.port->refuseMouse = false;
+    REQUIRE(settle([&mice] { return mice.size() == 1; }, 3000ms));
+    CHECK(mice.back() == exthost::MouseEvent{.buttons = 0, .dx = 5, .dy = -3, .wheel = 0});
+    control.stop();
 }
 
 TEST_CASE("R9: mouse moves reach the box once per pacing tick and summed, and the wheel keeps its own way")

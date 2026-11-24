@@ -143,6 +143,8 @@ public:
     void setTouchRateHz(int hz);
 
     [[nodiscard]] std::optional<InputScreen> screen() const;
+    [[nodiscard]] bool attached() const;
+    [[nodiscard]] std::uint64_t sinkEpoch() const noexcept { return m_sinkEpoch.load(std::memory_order_acquire); }
     [[nodiscard]] SinkCapabilities capabilities() const;
     [[nodiscard]] std::uint64_t revision() const noexcept { return m_revision.load(std::memory_order_acquire); }
     [[nodiscard]] std::uint64_t pacing() const noexcept { return m_pacing.load(std::memory_order_acquire); }
@@ -191,6 +193,7 @@ private:
     int m_touchRateHz = 0;
     std::atomic<std::uint64_t> m_revision{1};
     std::atomic<std::uint64_t> m_pacing{1};
+    std::atomic<std::uint64_t> m_sinkEpoch{0};
     std::atomic<std::int64_t> m_touchWaitSumUs{0};
     std::atomic<std::int64_t> m_touchWaitMaxUs{0};
     std::atomic<std::uint32_t> m_touchWaitFrames{0};

@@ -645,8 +645,12 @@ bool AoaTouchSink::setMouseButtons(std::uint8_t buttons)
     if (next == m_buttons) {
         return true;
     }
-    m_buttons = next;
-    return mouseReport(0, 0, 0, 0, AoaPort::Merge::None);
+    const std::uint8_t before = std::exchange(m_buttons, next);
+    if (mouseReport(0, 0, 0, 0, AoaPort::Merge::None)) {
+        return true;
+    }
+    m_buttons = before;
+    return false;
 }
 
 bool AoaTouchSink::scrollMouse(int vertical, int horizontal)

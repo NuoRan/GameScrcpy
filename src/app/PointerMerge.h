@@ -31,7 +31,7 @@ public:
 
     void setTick(Microseconds tick) noexcept { m_tick = tick; }
     [[nodiscard]] Microseconds tick() const noexcept { return m_tick; }
-    [[nodiscard]] std::uint32_t buttons() const noexcept { return m_buttons; }
+    [[nodiscard]] std::uint32_t buttons() const noexcept { return m_state.buttons; }
     [[nodiscard]] bool busy() const noexcept;
     [[nodiscard]] bool holding() const noexcept;
 
@@ -42,9 +42,26 @@ public:
     void reset();
 
     [[nodiscard]] std::optional<MouseStep> take();
+    void restore();
 
 private:
     enum class Phase : std::uint8_t { Idle, Hold, Parked };
+
+    struct State {
+        std::optional<Microseconds> last;
+        Microseconds cornerAt{0};
+        Phase phase = Phase::Idle;
+        bool corner = false;
+        int dx = 0;
+        int dy = 0;
+        int wheel = 0;
+        std::uint32_t buttons = 0;
+        std::array<std::uint32_t, kMostHeldButtons> held{};
+        std::size_t heldCount = 0;
+        std::size_t replay = 0;
+        int targetX = 0;
+        int targetY = 0;
+    };
 
     [[nodiscard]] bool due(Microseconds now) const noexcept;
     [[nodiscard]] std::optional<MouseStep> next(Microseconds now);
@@ -56,19 +73,8 @@ private:
     SteadyClock m_wall;
     const Clock* m_clock = nullptr;
     Microseconds m_tick{0};
-    std::optional<Microseconds> m_last;
-    Microseconds m_cornerAt{0};
-    Phase m_phase;
-    bool m_corner = false;
-    int m_dx = 0;
-    int m_dy = 0;
-    int m_wheel = 0;
-    std::uint32_t m_buttons = 0;
-    std::array<std::uint32_t, kMostHeldButtons> m_held{};
-    std::size_t m_heldCount = 0;
-    std::size_t m_replay = 0;
-    int m_targetX = 0;
-    int m_targetY = 0;
+    State m_state;
+    std::optional<State> m_before;
 };
 
 }
