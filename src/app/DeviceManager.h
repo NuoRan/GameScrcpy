@@ -514,6 +514,7 @@ private:
         QString refusalAction;
         protocol::ErrorCode refusalCode = protocol::ErrorCode::None;
         std::optional<protocol::AudioStatus> silenceStatus;
+        QString bulkProblem;
         bool silent = false;
         bool muted = false;
         double volume = 1.0;

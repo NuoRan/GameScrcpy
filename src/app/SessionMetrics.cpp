@@ -68,6 +68,11 @@ void SessionMetrics::decoderHolds(int frames) noexcept
     }
 }
 
+void SessionMetrics::audioLost(std::uint32_t packets) noexcept
+{
+    m_audioLostPackets.fetch_add(packets, std::memory_order_relaxed);
+}
+
 void SessionMetrics::heartbeat(const session::Heartbeat& heartbeat) noexcept
 {
     m_roundTripUs.store(heartbeat.roundTrip.count(), std::memory_order_relaxed);
@@ -173,6 +178,7 @@ SessionMetrics::Sample SessionMetrics::sample(std::chrono::microseconds elapsed)
     result.stalls = m_stalls.exchange(0, std::memory_order_relaxed);
     result.longestStallMs = milliseconds(m_longestStallUs.exchange(0, std::memory_order_relaxed));
     result.lostPackets = m_stallLostPackets.exchange(0, std::memory_order_relaxed);
+    result.audioLostPackets = m_audioLostPackets.exchange(0, std::memory_order_relaxed);
     const std::uint32_t mergeFrames = m_mergeFrames.exchange(0, std::memory_order_relaxed);
     const std::int64_t mergeSumUs = m_mergeSumUs.exchange(0, std::memory_order_relaxed);
     const std::int64_t mergeMaxUs = m_mergeMaxUs.exchange(0, std::memory_order_relaxed);
