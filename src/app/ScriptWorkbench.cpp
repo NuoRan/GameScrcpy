@@ -8,6 +8,7 @@
 #include "QtConversions.h"
 #include "Recordings.h"
 
+#include <gs/bp/Blueprint.h>
 #include <gs/input/Profile.h>
 #include <gs/media/FrameSnapshot.h>
 #include <gs/platform/AtomicFile.h>
@@ -1258,10 +1259,12 @@ int ScriptWorkbench::openFresh(const QString& path, const QString& initial, Scri
             if (context == nullptr) {
                 return false;
             }
-            if (text != blueprintStarter(gs::bp::AssetKind::Control, folder, module)) {
+            const gs::bp::ReadResult read = gs::bp::readAsset(text.toStdString());
+            if (!read.asset) {
                 return false;
             }
-            return !gs::bp::Blueprint::starter(gs::bp::AssetKind::Control, *context).graphs.empty();
+            const gs::bp::Blueprint blueprint(std::make_shared<const gs::bp::Asset>(*read.asset), context);
+            return blueprint.isDefault();
         });
     }
     const int index = adopt(document, path);

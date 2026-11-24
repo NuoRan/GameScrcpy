@@ -375,7 +375,6 @@ MigrationState migrateProfile(const std::filesystem::path& folder)
         }
         main = std::move(*read.asset);
     }
-    std::vector<Asset> fresh;
     std::map<std::string, Asset, std::less<>> keys;
     std::map<std::string, Asset, std::less<>> library;
     std::set<std::string, std::less<>> libraryNames;
@@ -447,9 +446,6 @@ MigrationState migrateProfile(const std::filesystem::path& folder)
             loose.push_back(globalAsset(graph.id, std::move(graph)));
         }
     }
-    fresh.push_back(std::move(variables));
-    fresh.push_back(std::move(start));
-
     std::string libraryText;
     if (readText(folder / "library.gsbp", libraryText)) {
         ReadResult read = readAsset(libraryText);
@@ -495,10 +491,10 @@ MigrationState migrateProfile(const std::filesystem::path& folder)
         made.emplace_back(name);
         return true;
     };
-    if (!step(globalFolder + std::string(roleFileName(FileRole::Variables)) + std::string(kExtension), fresh[0])) {
+    if (!step(globalFolder + std::string(roleFileName(FileRole::Variables)) + std::string(kExtension), variables)) {
         return state;
     }
-    if (!step(globalFolder + std::string(roleFileName(FileRole::Start)) + std::string(kExtension), fresh[1])) {
+    if (!step(globalFolder + std::string(roleFileName(FileRole::Start)) + std::string(kExtension), start)) {
         return state;
     }
     std::set<std::string, std::less<>> keyNames;

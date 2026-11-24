@@ -55,7 +55,6 @@ struct FolderPlan {
 [[nodiscard]] std::string baseNameOf(std::string_view file);
 [[nodiscard]] std::string folderOfFile(std::string_view file);
 [[nodiscard]] std::string controlOfKeyFile(const std::filesystem::path& folder, std::string_view file);
-[[nodiscard]] std::string blueprintFolderOf(std::string_view file);
 
 [[nodiscard]] FolderPlan planKeyFile(const std::filesystem::path& folder, const input::Profile& profile,
                                      const Context& environment, std::string_view control);

@@ -219,11 +219,6 @@ std::string pathOfFile(std::string_view file)
     return std::string(file);
 }
 
-std::string blueprintFolderOf(std::string_view file)
-{
-    return folderOfFile(file);
-}
-
 std::string controlOfKeyFile(const std::filesystem::path& folder, std::string_view file)
 {
     std::error_code failure;
