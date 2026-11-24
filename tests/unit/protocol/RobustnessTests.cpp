@@ -482,3 +482,59 @@ TEST_CASE("R10: the picture priority message is one byte on the control channel 
     REQUIRE(onBulk.has_value());
     CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *onBulk).has_value());
 }
+
+TEST_CASE("R12: RestartVideo carries the reason in one byte and every byte value is taken")
+{
+    const auto keyFrameTimeout = encodeFrame(RestartVideo{.reason = RestartVideo::kReasonKeyFrameTimeout});
+    REQUIRE(keyFrameTimeout.has_value());
+    CHECK(*keyFrameTimeout == Bytes{0x02, 0x07, 0x00, 0x00, 0x00, 0x01, 0x01});
+
+    const auto decoded = decodeToServerFrame(FrameContext::Control, *keyFrameTimeout);
+    REQUIRE(decoded.has_value());
+    REQUIRE(std::holds_alternative<RestartVideo>(*decoded));
+    CHECK(std::get<RestartVideo>(*decoded).reason == 1);
+
+    const Bytes reserved{0x02, 0x07, 0x00, 0x00, 0x00, 0x01, 0x7F};
+    const auto reservedDecoded = decodeToServerFrame(FrameContext::Control, reserved);
+    REQUIRE(reservedDecoded.has_value());
+    CHECK(std::get<RestartVideo>(*reservedDecoded).reason == 0x7F);
+
+    const Bytes empty{0x02, 0x07, 0x00, 0x00, 0x00, 0x00};
+    const auto truncated = decodeToServerFrame(FrameContext::Control, empty);
+    REQUIRE_FALSE(truncated.has_value());
+    CHECK(truncated.error() == DecodeError::Truncated);
+
+    const auto onVideo = encodeFrame(RestartVideo{.reason = 1});
+    REQUIRE(onVideo.has_value());
+    CHECK_FALSE(decodeToServerFrame(FrameContext::Bulk, *onVideo).has_value());
+}
+
+TEST_CASE("R12: ConfigureVideo ends with the encoder's name, which is empty when the phone picks one")
+{
+    ConfigureVideo automatic;
+    automatic.codec = VideoCodec::H264;
+    automatic.maxSize = 1080;
+    const auto bare = encodeFrame(automatic);
+    REQUIRE(bare.has_value());
+    CHECK(bare->back() == 0x00);
+    const auto bareDecoded = decodeToServerFrame(FrameContext::Control, *bare);
+    REQUIRE(bareDecoded.has_value());
+    CHECK(std::get<ConfigureVideo>(*bareDecoded).encoder.empty());
+
+    ConfigureVideo named = automatic;
+    named.encoder = "c2.android.avc.encoder";
+    const auto chosen = encodeFrame(named);
+    REQUIRE(chosen.has_value());
+    CHECK(chosen->size() == bare->size() + named.encoder.size());
+    const auto chosenDecoded = decodeToServerFrame(FrameContext::Control, *chosen);
+    REQUIRE(chosenDecoded.has_value());
+    CHECK(std::get<ConfigureVideo>(*chosenDecoded).encoder == named.encoder);
+
+    named.encoder.assign(ConfigureVideo::kMaxEncoderName + 1, 'e');
+    CHECK_FALSE(encodeFrame(named).has_value());
+
+    const Bytes withoutName(bare->begin(), bare->end() - 1);
+    const auto refused = decodeToServerFrame(FrameContext::Control, withoutName);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == DecodeError::Truncated);
+}

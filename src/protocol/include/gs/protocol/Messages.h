@@ -39,6 +39,7 @@ enum class MessageType : std::uint16_t {
     RequestKeyFrame = 0x0204,
     SetVideoPaused = 0x0205,
     SetVideoPriority = 0x0206,
+    RestartVideo = 0x0207,
     ConfigureAudio = 0x0211,
 
     SetClipboard = 0x0301,
@@ -507,6 +508,7 @@ struct UhidFeature {
 struct ConfigureVideo {
     static constexpr MessageType kType = MessageType::ConfigureVideo;
     static constexpr std::string_view kName = "ConfigureVideo";
+    static constexpr std::size_t kMaxEncoderName = 128;
 
     VideoSource source = VideoSource::Display;
     std::uint32_t displayId = 0;
@@ -518,6 +520,7 @@ struct ConfigureVideo {
     std::uint16_t maxFps = 0;
     std::uint32_t bitrate = 0;
     std::uint16_t intraRefreshMs = 0;
+    std::string encoder;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -532,6 +535,7 @@ struct ConfigureVideo {
         v.u16("maxFps", m.maxFps);
         v.u32("bitrate", m.bitrate);
         v.u16("intraRefreshMs", m.intraRefreshMs);
+        v.str8("encoder", m.encoder, kMaxEncoderName);
     }
 
     friend bool operator==(const ConfigureVideo&, const ConfigureVideo&) = default;
@@ -607,6 +611,22 @@ struct SetVideoPriority {
     }
 
     friend bool operator==(const SetVideoPriority&, const SetVideoPriority&) = default;
+};
+
+struct RestartVideo {
+    static constexpr MessageType kType = MessageType::RestartVideo;
+    static constexpr std::string_view kName = "RestartVideo";
+    static constexpr std::uint8_t kReasonKeyFrameTimeout = 1;
+
+    std::uint8_t reason = kReasonKeyFrameTimeout;
+
+    template <typename V, typename Self>
+    static void visit(V& v, Self& m)
+    {
+        v.u8("reason", m.reason);
+    }
+
+    friend bool operator==(const RestartVideo&, const RestartVideo&) = default;
 };
 
 struct ConfigureAudio {

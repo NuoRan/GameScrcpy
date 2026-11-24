@@ -219,6 +219,38 @@ class RobustnessTest {
     }
 
     @Test
+    void r12RestartVideoCarriesItsReasonInOneByteAndConfigureVideoEndsWithTheEncoderName() {
+        final Messages.RestartVideo restart = new Messages.RestartVideo();
+        assertEquals(Messages.RestartVideo.REASON_KEY_FRAME_TIMEOUT, restart.reason);
+        final byte[] frame = Codec.encodeFrame(restart);
+        assertEquals("02070000000101", Json.toHex(frame));
+        final Message decoded = Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, frame, 0,
+                frame.length);
+        assertEquals(1, ((Messages.RestartVideo) decoded).reason);
+
+        final Messages.ConfigureVideo automatic = new Messages.ConfigureVideo();
+        final byte[] bare = Codec.encodeFrame(automatic);
+        assertEquals(0, bare[bare.length - 1]);
+        assertEquals("", ((Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER,
+                bare, 0, bare.length)).encoder);
+
+        automatic.encoder = "c2.android.avc.encoder";
+        final byte[] named = Codec.encodeFrame(automatic);
+        assertEquals(bare.length + automatic.encoder.length(), named.length);
+        assertEquals(automatic.encoder, ((Messages.ConfigureVideo) Codec.decodeFrame(FrameContext.CONTROL,
+                Direction.TO_SERVER, named, 0, named.length)).encoder);
+
+        automatic.encoder = "e".repeat(Messages.ConfigureVideo.MAX_ENCODER_NAME + 1);
+        assertEncodeError(EncodeError.FIELD_TOO_LONG, () -> Codec.encodeFrame(automatic));
+
+        final byte[] withoutName = Arrays.copyOf(bare, bare.length - 1);
+        final DecodeException truncated = assertThrows(DecodeException.class,
+                () -> Codec.decodeFrame(FrameContext.CONTROL, Direction.TO_SERVER, withoutName, 0,
+                        withoutName.length));
+        assertEquals(DecodeError.TRUNCATED, truncated.error());
+    }
+
+    @Test
     void theCompanionContextAdmitsItsOwnMessagesAndTheKeepAliveMessagesOnly() {
         assertTrue(FrameContext.COMPANION.allows(MessageType.COMPANION_HELLO));
         assertTrue(FrameContext.COMPANION.allows(MessageType.OVERLAY_CHANGED));
