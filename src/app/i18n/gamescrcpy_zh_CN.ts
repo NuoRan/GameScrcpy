@@ -15550,7 +15550,7 @@
     </message>
     <message>
         <source>Claim</source>
-        <translation>什么时候生效</translation>
+        <translation>生效方式</translation>
     </message>
     <message>
         <source>Position and Size</source>
