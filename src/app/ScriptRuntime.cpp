@@ -1135,9 +1135,13 @@ private:
                                   query.image, kMostCaptures);
             return nullptr;
         }
-        const QImage scaled = scaledPicture(kept->picture, kept->source, width, height);
+        const std::optional<QImage> scaled = scaledPictureTo(kept->picture, kept->source, width, height);
+        if (!scaled) {
+            problem = std::format("GS-API-016 {} cannot be scaled to the picture's size", query.image);
+            return nullptr;
+        }
         const bool color = query.match == script::MatchMode::Color;
-        const PatternKey key{query.image, color, scaled.width(), scaled.height()};
+        const PatternKey key{query.image, color, scaled->width(), scaled->height()};
         if (const auto found = m_patterns.find(key); found != m_patterns.end()) {
             problem = found->second.problem;
             return found->second.pattern;
@@ -1146,7 +1150,7 @@ private:
             m_patterns.clear();
         }
         Pattern& made = m_patterns[key];
-        made.pattern = templateOf(scaled, color, query.image, made.problem);
+        made.pattern = templateOf(*scaled, color, query.image, made.problem);
         problem = made.problem;
         return made.pattern;
     }
@@ -1161,9 +1165,14 @@ private:
         if (picture == nullptr) {
             return nullptr;
         }
-        const QImage scaled = scaledPicture(picture->picture, query.source, width, height);
+        const QImage source = picture->picture;
+        const std::optional<QImage> scaled = scaledPictureTo(source, query.source, width, height);
+        if (!scaled) {
+            problem = std::format("GS-API-016 {} cannot be scaled to the picture's size", labelOf(query));
+            return nullptr;
+        }
         const bool color = query.match == script::MatchMode::Color;
-        const PatternKey key{query.file, color, scaled.width(), scaled.height()};
+        const PatternKey key{query.file, color, scaled->width(), scaled->height()};
         if (const auto found = m_patterns.find(key);
             found != m_patterns.end() && found->second.written == picture->written && found->second.size == picture->size) {
             problem = found->second.problem;
@@ -1174,7 +1183,7 @@ private:
         }
         Pattern& made = m_patterns[key];
         made = Pattern{.written = picture->written, .size = picture->size};
-        made.pattern = templateOf(scaled, color, labelOf(query), made.problem);
+        made.pattern = templateOf(*scaled, color, labelOf(query), made.problem);
         problem = made.problem;
         return made.pattern;
     }

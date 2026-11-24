@@ -19,6 +19,8 @@ namespace gs::app {
 
 [[nodiscard]] QImage readPicture(const QString& path, const std::string& label, std::string& problem);
 [[nodiscard]] QImage scaledPicture(const QImage& picture, script::PictureSize source, int width, int height);
+[[nodiscard]] std::optional<QImage> scaledPictureTo(const QImage& picture, script::PictureSize source, int width,
+                                                    int height);
 [[nodiscard]] std::shared_ptr<const vision::Template> templateOf(const QImage& picture, bool color,
                                                                  const std::string& label, std::string& problem);
 [[nodiscard]] vision::Rect pixelArea(const script::Region& region, int width, int height);

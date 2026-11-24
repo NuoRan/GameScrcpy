@@ -157,6 +157,16 @@ QSGNode* VideoItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
             },
             Qt::QueuedConnection);
     }
+    if (const char* problem = node->problem(); m_pictureProblem != QString::fromUtf8(problem)) {
+        const QString text = QString::fromUtf8(problem);
+        QMetaObject::invokeMethod(
+            this,
+            [this, text] {
+                m_pictureProblem = text;
+                emit pictureProblemChanged();
+            },
+            Qt::QueuedConnection);
+    }
     node->setSource(m_slot, m_frozen, this);
     if (const QSize size = node->frameSize(); size != m_frameSize) {
         m_frameSize = size;

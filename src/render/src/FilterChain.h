@@ -71,6 +71,7 @@ private:
     bool createShared(ID3D11Device* device);
     [[nodiscard]] Compiled compile(ID3D11Device* device, const VideoFilter& filter) const;
     bool ensureTarget(ID3D11Device* device, Target& target, QSize size, DXGI_FORMAT format) const;
+    void reportTargetFailure();
     void writeParams(ID3D11DeviceContext* context, Compiled& compiled) const;
     void resetTimings(ID3D11Device* device);
     void collectTimings(ID3D11DeviceContext* context, Timing& timing);

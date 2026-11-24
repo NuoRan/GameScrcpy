@@ -338,8 +338,13 @@ struct RecordedVision::State {
                 patterns.clear();
             }
             Pattern made;
-            const Picture scaled = pictures.scaled(picture, targetWidth, targetHeight);
-            made.pattern = templateOf(scaled, color, labelOf(query), made.problem);
+            const std::optional<Picture> scaled = pictures.scaled(picture, targetWidth, targetHeight);
+            if (!scaled) {
+                made.problem = std::format("GS-API-016 {} cannot be scaled to {} x {} pixels", labelOf(query),
+                                           targetWidth, targetHeight);
+            } else {
+                made.pattern = templateOf(*scaled, color, labelOf(query), made.problem);
+            }
             found = patterns.emplace(key, std::move(made)).first;
         }
         problem = found->second.problem;

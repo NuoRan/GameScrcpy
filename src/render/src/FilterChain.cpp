@@ -97,6 +97,9 @@ bool FilterChain::prepare(ID3D11Device* device, ID3D11DeviceContext* context, QS
     m_active = !original.isEmpty() && std::ranges::any_of(m_filters, &Compiled::ready) && createShared(device) &&
                ensureTarget(device, m_original, original, DXGI_FORMAT_R8G8B8A8_UNORM);
     if (!m_active) {
+        if (!original.isEmpty() && std::ranges::any_of(m_filters, &Compiled::ready)) {
+            reportTargetFailure();
+        }
         return false;
     }
     for (Compiled& compiled : m_filters) {
@@ -106,6 +109,7 @@ bool FilterChain::prepare(ID3D11Device* device, ID3D11DeviceContext* context, QS
         for (Pass& pass : compiled.passes) {
             if (!ensureTarget(device, pass.output, scaled(original, pass.scale), pass.format)) {
                 m_active = false;
+                reportTargetFailure();
                 return false;
             }
         }
@@ -115,6 +119,20 @@ bool FilterChain::prepare(ID3D11Device* device, ID3D11DeviceContext* context, QS
         }
     }
     return true;
+}
+
+void FilterChain::reportTargetFailure()
+{
+    bool fresh = false;
+    for (Compiled& compiled : m_filters) {
+        if (compiled.ready && compiled.error.empty()) {
+            compiled.error = "the filter's picture cannot be made at this size: the graphics device has no room for it";
+            fresh = true;
+        }
+    }
+    if (fresh) {
+        m_statusChanged = true;
+    }
 }
 
 ID3D11ShaderResourceView* FilterChain::run(ID3D11DeviceContext* context)
@@ -223,6 +241,7 @@ void FilterChain::release()
     m_rasterizer.Reset();
     m_timings = {};
     m_timingAt = 0;
+    m_statusChanged = true;
 }
 
 bool FilterChain::createShared(ID3D11Device* device)

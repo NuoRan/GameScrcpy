@@ -17,8 +17,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -55,6 +57,8 @@ public:
     [[nodiscard]] RenderingFlags flags() const override;
     [[nodiscard]] QRectF rect() const override;
 
+    [[nodiscard]] const char* problem() const noexcept { return m_reportedProblem.c_str(); }
+
 private:
     template <typename T>
     using ComPtr = Microsoft::WRL::ComPtr<T>;
@@ -86,6 +90,7 @@ private:
     void takeFrame();
     void installWake();
     void postWake();
+    void reportProblem(const char* text);
     bool createPipeline(ID3D11Device* device);
     void createGpuQueries(ID3D11Device* device);
     void startGpuTiming(ID3D11DeviceContext* context);
@@ -112,6 +117,9 @@ private:
     media::VideoFrame m_frame;
     bool m_frameChanged = false;
     bool m_ready = false;
+    bool m_pipelineTried = false;
+    std::string m_pipelineProblem;
+    std::string m_reportedProblem;
     QSize m_reportedSize;
     QRectF m_bounds;
     QRectF m_drawnRect;
@@ -135,6 +143,7 @@ private:
     ComPtr<ID3D11DepthStencilState> m_depthStencil;
 
     std::map<std::pair<ID3D11Texture2D*, UINT>, SurfaceViews> m_surfaces;
+    std::deque<std::pair<ID3D11Texture2D*, UINT>> m_surfaceOrder;
     std::uint16_t m_surfacesSession = 0;
     std::array<Plane, 3> m_planes;
     ComPtr<ID3D11Texture2D> m_staging;

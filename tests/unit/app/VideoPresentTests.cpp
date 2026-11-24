@@ -134,3 +134,33 @@ TEST_CASE("R10: a hardware frame that cannot be sampled as it is goes through th
     CHECK(hardwareSurfaceOf(DXGI_FORMAT_R10G10B10A2_UNORM, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
     CHECK(hardwareSurfaceOf(DXGI_FORMAT_NV11, D3D11_BIND_SHADER_RESOURCE) == HardwareSurface::Refused);
 }
+
+TEST_CASE("R11: a picture in a graphic format the device cannot show says why once instead of retrying every frame")
+{
+    const auto slot = std::make_shared<FrameSlot>();
+    PaintedVideo video;
+    video.setSource(slot);
+    slot->setDisplayIntervalUs(0);
+    slot->put(makeFrame(4, 4, 1'000));
+    video.paint();
+    CHECK(video.pictureProblem().isEmpty());
+    CHECK(slot->taken() == 1);
+    CHECK_FALSE(slot->pending());
+}
+
+TEST_CASE("R11: a surface table that is full forgets only the entry used longest ago, not every entry")
+{
+    const auto slot = std::make_shared<FrameSlot>();
+    PaintedVideo video;
+    video.setSource(slot);
+    slot->setDisplayIntervalUs(0);
+    std::vector<std::uint64_t> taken;
+    for (int i = 0; i < 200; ++i) {
+        slot->put(makeFrame(4, 4, 1'000 * (i + 1)));
+        video.paint();
+        taken.push_back(slot->taken());
+    }
+    CHECK(taken.front() == 1);
+    CHECK(taken.back() == 200);
+    CHECK_FALSE(slot->pending());
+}

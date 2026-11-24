@@ -39,6 +39,7 @@ public:
     void setFrozen(bool frozen);
     void setFilters(std::vector<VideoFilter> filters);
     [[nodiscard]] const std::vector<FilterStatus>& filterStatus() const { return m_filterStatus; }
+    [[nodiscard]] QString pictureProblem() const { return m_pictureProblem; }
     void setImmediate(bool immediate);
     void setPlaceholderSize(QSize size);
 
@@ -47,6 +48,7 @@ signals:
     void sharpnessChanged();
     void frozenChanged();
     void filterStatusChanged();
+    void pictureProblemChanged();
     void cropChanged();
 
 protected:
@@ -68,6 +70,7 @@ private:
     std::vector<VideoFilter> m_filters;
     bool m_filtersChanged = false;
     std::vector<FilterStatus> m_filterStatus;
+    QString m_pictureProblem;
     QMetaObject::Connection m_screenWatch;
     QRectF m_crop{0.0, 0.0, 1.0, 1.0};
 };

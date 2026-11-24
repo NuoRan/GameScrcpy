@@ -7,6 +7,7 @@
 #include <wincodec.h>
 #include <wrl/client.h>
 
+#include <optional>
 #include <system_error>
 
 namespace gs::record {
@@ -103,28 +104,31 @@ PictureProblem PictureReader::read(const std::filesystem::path& file, Picture& p
     return PictureProblem::None;
 }
 
-Picture PictureReader::scaled(const Picture& picture, int width, int height)
+std::optional<Picture> PictureReader::scaled(const Picture& picture, int width, int height)
 {
     IWICImagingFactory* factory = m_state->factory.Get();
-    if (picture.empty() || width <= 0 || height <= 0 || (width == picture.width && height == picture.height)
-        || factory == nullptr) {
+    if (picture.empty() || width <= 0 || height <= 0) {
+        return std::nullopt;
+    }
+    if (width == picture.width && height == picture.height) {
         return picture;
     }
     ComPtr<IWICBitmap> bitmap;
     ComPtr<IWICBitmapScaler> scaler;
-    if (FAILED(factory->CreateBitmapFromMemory(static_cast<UINT>(picture.width), static_cast<UINT>(picture.height),
-                                               GUID_WICPixelFormat32bppRGBA,
-                                               static_cast<UINT>(picture.width) * kBytesPerPixel,
-                                               static_cast<UINT>(picture.rgba.size()),
-                                               const_cast<BYTE*>(picture.rgba.data()), &bitmap))
+    if (factory == nullptr
+        || FAILED(factory->CreateBitmapFromMemory(static_cast<UINT>(picture.width), static_cast<UINT>(picture.height),
+                                                 GUID_WICPixelFormat32bppRGBA,
+                                                 static_cast<UINT>(picture.width) * kBytesPerPixel,
+                                                 static_cast<UINT>(picture.rgba.size()),
+                                                 const_cast<BYTE*>(picture.rgba.data()), &bitmap))
         || FAILED(factory->CreateBitmapScaler(&scaler))
         || FAILED(scaler->Initialize(bitmap.Get(), static_cast<UINT>(width), static_cast<UINT>(height),
                                      WICBitmapInterpolationModeFant))) {
-        return picture;
+        return std::nullopt;
     }
     Picture result{.width = width, .height = height, .alpha = picture.alpha};
     if (!copyRgba(*factory, *scaler.Get(), static_cast<UINT>(width), static_cast<UINT>(height), result.rgba)) {
-        return picture;
+        return std::nullopt;
     }
     return result;
 }

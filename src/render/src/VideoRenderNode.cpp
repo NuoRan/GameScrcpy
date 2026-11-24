@@ -127,6 +127,9 @@ void VideoRenderNode::setSource(std::shared_ptr<FrameSlot> slot, bool frozen, co
         m_slot = std::move(slot);
         m_wakeOwner = owner;
         m_gpuMeasuring = false;
+        m_pipelineTried = false;
+        m_pipelineProblem.clear();
+        m_reportedProblem.clear();
         installWake();
     }
     m_frozen = frozen;
@@ -227,13 +230,31 @@ void VideoRenderNode::prepare()
     auto* device = static_cast<ID3D11Device*>(renderer->getResource(m_window, QSGRendererInterface::DeviceResource));
     auto* context = static_cast<ID3D11DeviceContext*>(
         renderer->getResource(m_window, QSGRendererInterface::DeviceContextResource));
-    if (device == nullptr || context == nullptr || !m_frame || (!m_vertexShader && !createPipeline(device))) {
+    if (device == nullptr || context == nullptr || !m_frame) {
+        m_ready = false;
+        return;
+    }
+    if (!m_vertexShader && !m_pipelineTried) {
+        m_pipelineTried = true;
+        if (!createPipeline(device)) {
+            reportProblem("the graphics device did not accept the video shaders or their buffers");
+            m_ready = false;
+            return;
+        }
+        m_pipelineProblem.clear();
+        m_reportedProblem.clear();
+    }
+    if (!m_vertexShader) {
         m_ready = false;
         return;
     }
     if (m_frameChanged) {
         m_frameChanged = false;
         m_ready = m_frame.hardware() ? bindSurface(device, context) : uploadPlanes(device, context);
+        if (!m_ready) {
+            reportProblem(m_frame.hardware() ? "a frame in this graphic format cannot be read on this device"
+                                             : "a frame cannot be uploaded to the graphics device");
+        }
     }
     if (!m_ready) {
         return;
@@ -362,10 +383,12 @@ void VideoRenderNode::draw(ID3D11DeviceContext* context, ID3D11Buffer* parameter
 void VideoRenderNode::releaseResources()
 {
     m_ready = false;
+    m_pipelineTried = false;
     m_frameChanged = static_cast<bool>(m_frame);
     m_views = {};
     m_viewCount = 0;
     m_surfaces.clear();
+    m_surfaceOrder.clear();
     m_planes = {};
     m_staging.Reset();
     m_stagingFormat = DXGI_FORMAT_UNKNOWN;
@@ -406,6 +429,16 @@ QSGRenderNode::RenderingFlags VideoRenderNode::flags() const
 QRectF VideoRenderNode::rect() const
 {
     return m_bounds;
+}
+
+void VideoRenderNode::reportProblem(const char* text)
+{
+    m_pipelineProblem = text;
+    if (m_reportedProblem == m_pipelineProblem) {
+        return;
+    }
+    m_reportedProblem = m_pipelineProblem;
+    log::warning("video", "the video cannot be drawn: {}", m_pipelineProblem);
 }
 
 bool VideoRenderNode::createPipeline(ID3D11Device* device)
@@ -585,12 +618,18 @@ bool VideoRenderNode::bindSurface(ID3D11Device* device, ID3D11DeviceContext* con
         return surface == HardwareSurface::Staged && stageSurface(device, context, *texture, slice, description,
                                                                   frame->width, frame->height);
     }
-    if (m_frame.session() != m_surfacesSession || m_surfaces.size() >= kMaxCachedSurfaces) {
+    if (m_frame.session() != m_surfacesSession) {
         m_surfaces.clear();
+        m_surfaceOrder.clear();
         m_surfacesSession = m_frame.session();
     }
-    SurfaceViews& views = m_surfaces[{texture, slice}];
+    const auto key = std::pair{texture, slice};
+    SurfaceViews& views = m_surfaces[key];
     if (!views.luma) {
+        while (m_surfaces.size() > kMaxCachedSurfaces && !m_surfaceOrder.empty()) {
+            m_surfaces.erase(m_surfaceOrder.front());
+            m_surfaceOrder.pop_front();
+        }
         D3D11_SHADER_RESOURCE_VIEW_DESC view{};
         view.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
         view.Texture2DArray.MipLevels = 1;
@@ -608,6 +647,13 @@ bool VideoRenderNode::bindSurface(ID3D11Device* device, ID3D11DeviceContext* con
         views.texture = texture;
         views.width = description.Width;
         views.height = description.Height;
+        m_surfaceOrder.push_back(key);
+    } else {
+        const auto used = std::ranges::find(m_surfaceOrder, key);
+        if (used != m_surfaceOrder.end()) {
+            m_surfaceOrder.erase(used);
+        }
+        m_surfaceOrder.push_back(key);
     }
     m_views = {views.luma.Get(), views.chroma.Get(), nullptr};
     m_viewCount = 2;
