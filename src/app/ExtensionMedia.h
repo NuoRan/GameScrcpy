@@ -14,7 +14,6 @@
 #include <stop_token>
 #include <string>
 #include <thread>
-#include <variant>
 #include <vector>
 
 namespace gs::app {
