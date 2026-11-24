@@ -79,7 +79,8 @@ HANDLE connectTo(const std::wstring& path, DWORD& error)
         if (error != ERROR_PIPE_BUSY) {
             return INVALID_HANDLE_VALUE;
         }
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        const auto left =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
         if (left.count() <= 0) {
             return INVALID_HANDLE_VALUE;
         }
@@ -202,9 +203,13 @@ private:
 
 std::string refuseText(DWORD error, const std::wstring& pipe)
 {
-    std::string name(pipe.size(), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, pipe.data(), static_cast<int>(pipe.size()), name.data(),
-                        static_cast<int>(name.size()), nullptr, nullptr);
+    const int bytes = WideCharToMultiByte(CP_UTF8, 0, pipe.data(), static_cast<int>(pipe.size()), nullptr, 0, nullptr,
+                                          nullptr);
+    std::string name(bytes > 0 ? static_cast<std::size_t>(bytes) : 0, '\0');
+    if (bytes > 0) {
+        WideCharToMultiByte(CP_UTF8, 0, pipe.data(), static_cast<int>(pipe.size()), name.data(), bytes, nullptr,
+                            nullptr);
+    }
     const std::string said = systemSaid(error);
     if (error == ERROR_FILE_NOT_FOUND) {
         return std::format("no GameScrcpy AI connection at {} ({}). Either GameScrcpy is not running, or AI "
