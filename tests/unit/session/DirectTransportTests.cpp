@@ -135,8 +135,11 @@ private:
                     static_cast<void>(m_socket.sendTo(m_peer, datagram));
                 }
             }
-            const auto wake = std::min(m_control ? m_control->deadline() : SteadyClock::time_point::max(),
-                                       m_bulk ? m_bulk->deadline() : SteadyClock::time_point::max());
+            const auto due = [](const std::optional<SteadyClock::time_point>& at) {
+                return at ? *at : SteadyClock::time_point::max();
+            };
+            const auto wake = std::min(m_control ? due(m_control->deadline(now)) : SteadyClock::time_point::max(),
+                                       m_bulk ? due(m_bulk->deadline(now)) : SteadyClock::time_point::max());
             const auto wait = wake == SteadyClock::time_point::max()
                                   ? 50ms
                                   : std::clamp(std::chrono::ceil<std::chrono::milliseconds>(wake - now), 1ms, 50ms);

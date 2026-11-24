@@ -27,9 +27,13 @@ bool sameTag(std::span<const std::uint8_t> expected, std::span<const std::uint8_
 }
 
 ReliableStream::ReliableStream(Kind kind, std::uint32_t connection, const Token& token, std::size_t receiveLimit)
-    : m_kind(kind), m_connection(connection), m_token(token), m_receiveLimit(receiveLimit),
-      m_maxSegment(kind == Kind::Control ? protocol::kMaxControlSegment : protocol::kMaxBulkSegment)
+    : m_kind(kind), m_connection(connection), m_token(token), m_receiveLimit(receiveLimit), m_maxSegment(0)
 {
+    std::array<std::uint8_t, protocol::kReliableDatagramLimit> probe{};
+    const ReliableWriter writer = kind == Kind::Control
+                                      ? ReliableWriter::control(probe, connection, 1, 0, 0)
+                                      : ReliableWriter::bulk(probe, connection, 0, 0);
+    m_maxSegment = writer.room();
 }
 
 void ReliableStream::send(std::span<const std::uint8_t> bytes)
@@ -86,40 +90,42 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
         m_backoff = std::min(m_backoff + 1, kMaxBackoff);
     }
 
+    const auto open = [this](std::span<std::uint8_t> out, std::uint64_t counter) {
+        return m_kind == Kind::Control
+                   ? protocol::ReliableWriter::control(out, m_connection, counter, m_ack, sackBits())
+                   : protocol::ReliableWriter::bulk(out, m_connection, m_ack, sackBits());
+    };
+    std::array<std::uint8_t, protocol::kReliableDatagramLimit> plan{};
+    auto planner = open(plan, 1);
     std::array<std::size_t, 255> chosen{};
     std::size_t count = 0;
-    std::size_t room = protocol::kReliableDatagramLimit -
-                       (m_kind == Kind::Control ? protocol::kControlOverhead : protocol::kBulkOverhead);
-    const auto fits = [&](const Outgoing& segment) {
-        return count < chosen.size() && protocol::kSegmentHeaderSize + segment.bytes.size() <= room;
-    };
     const auto choose = [&](std::size_t index) {
+        if (!planner.add(m_outgoing[index].seq, m_outgoing[index].bytes)) {
+            return false;
+        }
         chosen[count++] = index;
-        room -= protocol::kSegmentHeaderSize + m_outgoing[index].bytes.size();
+        return true;
     };
 
     const std::size_t sent = sentCount();
     std::size_t retransmissions = 0;
     for (std::size_t i = 0; i < sent; ++i) {
-        if (m_outgoing[i].lost && !m_outgoing[i].acked && fits(m_outgoing[i])) {
-            choose(i);
+        if (m_outgoing[i].lost && !m_outgoing[i].acked && choose(i)) {
             ++retransmissions;
         }
     }
     std::size_t fresh = 0;
-    for (std::size_t i = sent; i < m_outgoing.size(); ++i) {
-        if (m_outgoing[i].seq - m_base >= kWindow || !fits(m_outgoing[i])) {
+    for (std::size_t i = sent; i < m_outgoing.size() && count < chosen.size(); ++i) {
+        if (m_outgoing[i].seq - m_base >= kWindow || !choose(i)) {
             break;
         }
-        choose(i);
         ++fresh;
     }
     std::size_t riders = 0;
     if (m_kind == Kind::Control && fresh != 0) {
         for (std::size_t i = sent; i-- > 0 && riders < kPiggyback;) {
             const Outgoing& segment = m_outgoing[i];
-            if (!segment.acked && !segment.lost && fits(segment)) {
-                choose(i);
+            if (!segment.acked && !segment.lost && choose(i)) {
                 ++riders;
             }
         }
@@ -129,20 +135,17 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
     }
     std::sort(chosen.begin(), chosen.begin() + static_cast<std::ptrdiff_t>(count));
 
-    auto writer = m_kind == Kind::Control
-                      ? protocol::ReliableWriter::control(m_datagram, m_connection, ++m_counter, m_ack, sackBits())
-                      : protocol::ReliableWriter::bulk(m_datagram, m_connection, m_ack, sackBits());
+    auto writer = open(m_datagram, ++m_counter);
     const std::uint64_t transmission = ++m_transmissions;
     std::size_t written = 0;
     for (std::size_t k = 0; k < count; ++k) {
         Outgoing& segment = m_outgoing[chosen[k]];
         if (!writer.add(segment.seq, segment.bytes)) {
-            if (!m_writeRefused) {
-                m_writeRefused = true;
-                log::error(kLog, "a segment of {} bytes did not fit in its datagram and waits for the next one",
-                           segment.bytes.size());
-            }
-            break;
+            m_broken = true;
+            m_brokenWhy = "a segment the planner had room for was refused when it was written";
+            log::error(kLog, "a segment of {} bytes the planner had room for was refused; the stream stops",
+                       segment.bytes.size());
+            return {};
         }
         ++written;
         if (segment.lastTransmission == 0) {
@@ -157,7 +160,6 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
         return {};
     }
     m_ackDue.reset();
-    ++m_stats.datagramsSent;
     m_stats.segmentsSent += written;
     if (written == count) {
         m_stats.retransmitted += retransmissions;
@@ -171,10 +173,10 @@ std::span<const std::uint8_t> ReliableStream::poll(TimePoint now)
     return writer.seal(controlTag(m_token, body));
 }
 
-ReliableStream::TimePoint ReliableStream::deadline() const noexcept
+std::optional<ReliableStream::TimePoint> ReliableStream::deadline(TimePoint now) const noexcept
 {
     if (sendable()) {
-        return TimePoint{};
+        return now;
     }
     TimePoint next = TimePoint::max();
     if (m_ackDue) {
@@ -183,12 +185,24 @@ ReliableStream::TimePoint ReliableStream::deadline() const noexcept
     if (const auto oldest = oldestUnacked(); oldest != nullptr) {
         next = std::min(next, oldest->lastSent + rto());
     }
+    if (next == TimePoint::max()) {
+        return std::nullopt;
+    }
     return next;
 }
 
 std::span<const std::uint8_t> ReliableStream::readable() const noexcept
 {
     return std::span(m_readable).subspan(m_readOffset);
+}
+
+void ReliableStream::noteSendResult(bool sent) noexcept
+{
+    if (sent) {
+        ++m_stats.datagramsSent;
+    } else {
+        ++m_stats.datagramsFailed;
+    }
 }
 
 void ReliableStream::consume(std::size_t count) noexcept

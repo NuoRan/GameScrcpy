@@ -71,6 +71,7 @@ public:
                                              std::uint32_t sack) noexcept;
 
     [[nodiscard]] std::size_t room() const noexcept;
+    [[nodiscard]] bool fits(std::size_t payloadSize) const noexcept;
     [[nodiscard]] bool add(std::uint32_t seq, std::span<const std::uint8_t> bytes) noexcept;
     [[nodiscard]] std::uint8_t count() const noexcept { return m_count; }
 

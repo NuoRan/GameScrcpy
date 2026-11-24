@@ -3,6 +3,7 @@
 #include "DirectHandshake.h"
 #include "ReliableStream.h"
 
+#include "gs/base/Log.h"
 #include "gs/platform/Thread.h"
 #include "gs/protocol/Codec.h"
 #include "gs/protocol/Datagram.h"
@@ -26,6 +27,7 @@ namespace {
 
 using SteadyClock = std::chrono::steady_clock;
 
+constexpr std::string_view kLog = "session";
 constexpr std::size_t kControlReceiveLimit = std::size_t{1} << 20;
 constexpr std::size_t kBulkReceiveLimit = std::size_t{protocol::kBulkPayloadLimit} + protocol::kFrameHeaderSize;
 constexpr std::size_t kReceiveBufferBytes = std::size_t{4} << 20;
@@ -51,6 +53,27 @@ SessionFailure failure(FailureKind kind, std::string detail, protocol::ErrorCode
     result.code = code;
     result.detail = std::move(detail);
     return result;
+}
+
+bool dueEarlier(const std::optional<ReliableStream::TimePoint>& next,
+                const std::optional<ReliableStream::TimePoint>& was)
+{
+    if (!next) {
+        return false;
+    }
+    return !was || *next < *was;
+}
+
+std::optional<ReliableStream::TimePoint> earliest(const std::optional<ReliableStream::TimePoint>& first,
+                                                  const std::optional<ReliableStream::TimePoint>& second)
+{
+    if (!first) {
+        return second;
+    }
+    if (!second) {
+        return first;
+    }
+    return std::min(*first, *second);
 }
 
 class DirectLink;
@@ -295,7 +318,7 @@ private:
                     ReliableStream& stream = control ? m_controlStream : m_bulkStream;
                     const std::size_t wasReadable = stream.readable().size();
                     const bool wasSettled = stream.settled();
-                    const auto wasDue = stream.deadline();
+                    const auto wasDue = stream.deadline(now);
                     if (stream.receive(datagram, SteadyClock::now()).verdict == ReliableStream::Verdict::Broken) {
                         m_broken = true;
                         allWake = true;
@@ -305,7 +328,7 @@ private:
                         } else {
                             bulkWake = stream.readable().size() > wasReadable;
                         }
-                        senderWake = stream.deadline() < wasDue;
+                        senderWake = dueEarlier(stream.deadline(SteadyClock::now()), wasDue);
                     }
                 }
             }
@@ -337,14 +360,15 @@ private:
             const auto now = SteadyClock::now();
             for (ReliableStream* stream : {&m_controlStream, &m_bulkStream}) {
                 for (auto datagram = stream->poll(now); !datagram.empty(); datagram = stream->poll(now)) {
-                    static_cast<void>(m_socket.sendTo(m_server, datagram));
+                    stream->noteSendResult(m_socket.sendTo(m_server, datagram));
                 }
             }
-            const auto wake = std::min(m_controlStream.deadline(), m_bulkStream.deadline());
-            if (wake == SteadyClock::time_point::max()) {
+            const std::optional<ReliableStream::TimePoint> wake = earliest(m_controlStream.deadline(now),
+                                                                          m_bulkStream.deadline(now));
+            if (!wake) {
                 m_sendChanged.wait(lock);
-            } else if (wake > now) {
-                m_sendChanged.wait_until(lock, wake);
+            } else if (*wake > now) {
+                m_sendChanged.wait_until(lock, *wake);
             }
         }
     }
@@ -429,14 +453,14 @@ bool ControlChannel::send(std::span<const std::uint8_t> frames)
             m_link.m_goodbyeSent = m_link.m_goodbyeSent || type == static_cast<std::uint16_t>(protocol::Goodbye::kType);
             rest = rest.subspan(std::min<std::size_t>(rest.size(), protocol::kFrameHeaderSize + length));
         }
-        const auto wasDue = m_link.m_controlStream.deadline();
-        m_link.m_controlStream.send(frames);
         const auto now = SteadyClock::now();
+        const auto wasDue = m_link.m_controlStream.deadline(now);
+        m_link.m_controlStream.send(frames);
         for (auto datagram = m_link.m_controlStream.poll(now); !datagram.empty();
              datagram = m_link.m_controlStream.poll(now)) {
-            static_cast<void>(m_link.m_socket.sendTo(m_link.m_server, datagram));
+            m_link.m_controlStream.noteSendResult(m_link.m_socket.sendTo(m_link.m_server, datagram));
         }
-        senderWake = m_link.m_controlStream.deadline() < wasDue;
+        senderWake = dueEarlier(m_link.m_controlStream.deadline(now), wasDue);
     }
     if (senderWake) {
         m_link.m_sendChanged.notify_one();
@@ -537,7 +561,9 @@ Expected<std::unique_ptr<Link>, SessionFailure> DirectTransport::establish(const
     if (!socket) {
         return makeUnexpected(failure(FailureKind::ConnectFailed, "cannot open a UDP socket"));
     }
-    static_cast<void>(socket->setReceiveBufferSize(kReceiveBufferBytes));
+    if (const bool sized = socket->setReceiveBufferSize(kReceiveBufferBytes); !sized) {
+        log::warning(kLog, "the UDP socket keeps the system receive buffer instead of {} bytes", kReceiveBufferBytes);
+    }
     static_cast<void>(socket->markAsVideo(m_server));
     const auto started = SteadyClock::now();
     DirectHandshake handshake(token, clientVersion, m_server, started);
